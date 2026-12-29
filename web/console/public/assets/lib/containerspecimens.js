@@ -9,7 +9,8 @@ import { dangerButton, destructiveButton, ghostButton, iconButton, primaryButton
 import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, hero, listOf, listRow, mixedValue, notice, noticeWith,
   pageHeader, panel, panelButtons, panelSection, rowAside, sectionHeader, statusSentence, waysForward, well } from "./ui/containers.js";
 import { fileDocument } from "./ui/code.js";
-import { agentAvatar, personAvatar, principal } from "./ui/people.js";
+import { formField, textField } from "./ui/forms.js";
+import { agentAvatar, personAvatar, principal, principalFace } from "./ui/people.js";
 import { codeChip, pill, statusIcon, statusWord } from "./ui/status.js";
 
 // lines and titled are what a Notice of each tone says, in a line and under a title with what can be done about it.
@@ -25,20 +26,24 @@ const stands = () => [["success", "circle-check", "Ready to merge.", "Every chec
   ["warning", "triangle-alert", "Behind main.", "Nine commits landed since it started.", secondaryButton("Update", { size: "m" })], ["danger", "circle-x", "Can’t merge yet.", "Job test fails at this head, and Rosa asked for changes."],
   ["ai", "sparkles", "Builder works on it.", "It answers Rosa’s review, for 4 minutes so far."], ["neutral", "circle", "Merged.", "Noa merged it 2 hours ago, as 8d10c4e."]];
 
-// noa is a member's row, held as attrs say, and passed a job's, a row of one line. shot is a picture of a file.
-const noa = (attrs) => listOf(listRow({ lead: personAvatar("Noa Levi", { size: 32 }), title: "Noa Levi", meta: "noa · here 12 minutes ago", ...attrs }, rowAside("Developer"), iconButton("ellipsis", "More for Noa Levi")));
-const passed = (attrs) => listOf(listRow({ lead: statusIcon("success", "circle-check", "Successful"), title: "test", meta: "48 passed", line: true, ...attrs }, rowAside("1 min 12 s")));
+// noa is a member's row, held as attrs say, passed a job's, a row of one line, and commit a commit's. facts are what a
+// card says of a branch, and noFile what one says that holds no file yet. shot is a picture of a file.
+const noa = (attrs) => listRow({ lead: personAvatar("Noa Levi", { size: 32 }), title: "Noa Levi", meta: "noa · here 12 minutes ago", ...attrs }, rowAside("Developer"), iconButton("ellipsis", "More for Noa Levi"));
+const passed = (attrs) => listRow({ lead: statusIcon("success", "circle-check", "Successful"), title: "test", meta: "48 passed", line: true, ...attrs }, rowAside("1 min 12 s"));
+const commit = () => listRow({ lead: personAvatar("Noa Levi", { size: 24 }), title: "Hand pushes to the push worker before returning", href: "#", meta: "Noa Levi committed 12 minutes ago" }, rowAside("9f3c2e1", { code: true }));
+const facts = () => [fact("Reviews", "1 approval"), fact("Namespace", "storefront-main", { code: true }), fact("Assignee", principal(personAvatar("Noa Levi"), "Noa Levi", { href: "#" }))];
+const noFile = () => cardNote("No file yet. Add a screenshot, a log or anything else, and say who may open it.");
 const shot = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 32"><path fill="#eaf1ff" d="M0 0h48v32H0z"/></svg>');
 // said is what happened at an Event's time.
 const said = (at, words) => ({ at, words, exactly: words });
 
 // containerSpecimens are the family's sections on the page, each as section(title, says, names, ...specimens) lays one out.
 export const containerSpecimens = (section) => [
-  section("Cards", "Card is the surface that most of a page is: its shadow alone sets it off, and it holds one table, one list, one form or a few words. Its header says what it holds, and what can be done with all of it at the end; its footer is a form's actions, primary last, or a word on what the card holds. A card that holds several things names each with a Section line, a notice at its head is as wide as it, and in place of what it doesn't hold yet it says so. The cards of a document that stands in a card are sunken in it.",
+  section("Cards", "Card is the surface that most of a page is: its shadow alone sets it off, and it holds one table, one list, one form or a few words. Its header says what it holds, and what can be done with all of it at the end; its footer is a form's actions, primary last, or a word on what the card holds. A card that holds several things names each with a Section line, a notice at its head is as wide as it, and in place of what it doesn't hold yet it says so. A card in a card is a part of it, under a line. The cards of a document that stands in a card are sunken in it.",
     [["Card", "card() cardBody() cardNote()"], ["Card header", "cardHeader() cardSection()"], ["Card footer", "cardFooter() cardFootnote()"]],
     states(["Title", card({}, cardHeader({ title: "Merge queue" }))], ["Title and note", card({}, cardHeader({ title: "Commits", meta: "4 ahead of main" }))],
       ["Title and action", card({}, cardHeader({ title: "Relations", meta: "2 issues", actions: secondaryButton("Add", { glyph: "plus" }) }))],
-      ["Led", card({}, cardHeader({ lead: agentAvatar("Builder", { size: 24 }), title: "Builder", meta: "works on it now", actions: secondaryButton("Pause") }))],
+      ["Led", card({}, cardHeader({ lead: agentAvatar("Builder", { size: 24, state: "working" }), title: "Builder", meta: "works on it now", actions: secondaryButton("Pause") }))],
       ["Marked", card({}, cardHeader({ title: "Kubernetes", mark: statusWord("success", "circle-check", "Healthy", { size: "s" }), meta: "reported 2 minutes ago" }))],
       ["Section", card({}, cardSection("Objects", "12 in the release"))],
       ["Footer", card({}, cardFooter(secondaryButton("Cancel"), primaryButton("Save")))], ["Footer, a note", card({}, cardFootnote("Each repository checks its own history, under its Publication setting."))],
@@ -46,28 +51,34 @@ export const containerSpecimens = (section) => [
         cardBody(h("p", { class: "muted-paragraph" }, "Git asks for a user name and a password. The password is a personal token of yours, or a credential this page makes for an hour.")),
         cardFooter(secondaryButton("Cancel"), primaryButton("Save")))],
       ["A notice at its head", card({}, notice("danger", "/cobranch.yaml doesn’t parse at 9f3c2e1", "Its jobs run nothing at this head until it does."),
-        cardBody("The jobs it declares, and what they run."))],
-      ["Nothing yet", card({ title: "Files" }, cardNote("No file yet. Add a screenshot, a log or anything else, and say who may open it."))],
+        factsOf(facts()))],
+      ["Rows", card({ title: "Members", meta: "3 people", actions: secondaryButton("Add", { glyph: "plus" }) }, listOf([noa(),
+        listRow({ lead: personAvatar("Rosa Diaz", { size: 32 }), title: "Rosa Diaz", meta: "rosa · here yesterday" }, rowAside("Admin"), iconButton("ellipsis", "More for Rosa Diaz")), passed()]))],
+      ["A form", card({ title: "Profile", onsubmit: (e) => e.preventDefault() }, cardBody([formField("Name", textField({ size: "l", value: "Noa Levi" }), "As everyone here reads it."),
+        formField("Username", textField({ size: "l", value: "noa" }), "People and agents name you by it.")]), cardFooter(secondaryButton("Cancel"), primaryButton("Save", { type: "submit" })))],
+      ["Nothing yet", card({ title: "Files" }, noFile())],
+      ["Cards in a card", card({ title: "ACME-42" }, factsOf(facts()), card({ title: "Files" }, noFile()), card({ title: "Relations", meta: "1 issue", actions: secondaryButton("Add", { glyph: "plus" }) }, listOf(commit())))],
       ["A document’s cards", card({}, fileDocument(renderedFrame("<h2>Where to clone from</h2>" + card({ title: "Clone", meta: "over HTTPS" },
         cardBody("Git asks for a user name and a password. The password is a personal token of yours, or a credential this page makes for an hour.")).outerHTML)))])),
   section("Lists", "List holds rows, each one thing: its title over what more there is to say, and at its end how it stands and what can be done. Pointing at a row tints it, and the one that a pane or a form shows is picked; no line divides them. A row about a thing leads with its icon in a square, or with a picture of the file. A row of one line says the rest beside its title. What is longer than its line is cut, and shows whole under the pointer; a setting's words, and those a page says nowhere else, wrap. An Event is what someone did, and when.",
     [["List row", "listOf() listRow() rowAside()"], ["Row lead", "glyph, picture"], ["Event", "eventsOf() eventRow()"]],
-    states(["Default", card({}, noa())], ["Hover", card({}, noa({ "data-held": "hover" }))], ["Selected", card({}, noa({ selected: true }))], ["Focus", card({}, noa({ href: "#", whole: true, "data-held": "focus" }))],
-      ["A branch", card({}, listOf(listRow({ glyph: "git-branch", title: "feature/search", href: "#", code: true, meta: ["#412 · ", principal(personAvatar("Noa Levi"), "Noa Levi", { href: "#" }), " wants to merge 4 commits into main"] },
-        pill("Ready", { tone: "success" }))))],
+    states(["Default", card({}, listOf(noa()))], ["Hover", card({}, listOf(noa({ "data-held": "hover" })))], ["Selected", card({}, listOf(noa({ selected: true })))], ["Focus", card({}, listOf(noa({ href: "#", whole: true, "data-held": "focus" })))],
+      ["A branch", card({}, listOf(listRow({ glyph: "git-branch", title: "feature/search", href: "#", code: true, mark: iconButton("copy", "Copy branch name"), meta: ["#412 · ", principal(null, "Noa Levi", { href: "#" }), " wants to merge 4 commits into main"] },
+        pill("Ready", { tone: "success" }), principalFace(personAvatar("Noa Levi")))))],
       ["A file", card({}, listOf(listRow({ picture: shot, title: "checkout.png", href: "#", code: true, meta: "240 KB · added by Noa Levi 2 hours ago" }, ghostButton("Open"), iconButton("ellipsis", "More for checkout.png"))))],
       ["A setting", card({}, listOf(listRow({ title: "Delete this repository", wrapped: true, meta: "Its branches, runs, issues’ links and settings go for good, and its address is free for another. It asks for the name first." }, destructiveButton("Delete"))))],
-      ["One line", card({}, passed())], ["One line, hover", card({}, passed({ "data-held": "hover" }))],
-      ["A commit", card({},
-        listOf(listRow({ lead: personAvatar("Noa Levi", { size: 24 }), title: "Hand pushes to the push worker before returning", href: "#", meta: "Noa Levi committed 12 minutes ago" }, rowAside("9f3c2e1", { code: true }))))],
-      ["Outside a card", listOf(listRow({ title: "Acme", meta: "as Member, until Jan 1" }, secondaryButton("Accept")), { flush: true })],
+      ["One line", card({}, listOf(passed()))], ["One line, hover", card({}, listOf(passed({ "data-held": "hover" })))],
+      ["A commit", card({}, listOf(commit()))],
+      ["A requirement, whose words wrap", card({}, listOf(listRow({ lead: statusIcon("danger", "list-x"), line: true, wrapped: true,
+        title: "Left the merge queue: feature/search and main both change docs/brand.mdx and css/site.css: merge main into feature/search, resolve them, and push it again" }, rowAside("2 hours ago"))))],
+      ["Outside a card", listOf(listRow({ title: "Acme", meta: "as Member, until Jan 1", wrapped: true }, secondaryButton("Accept")), { flush: true })],
       ["Events", card({ title: "Activity" }, eventsOf([
         eventRow({ face: personAvatar("Noa Levi"), name: "Noa Levi", when: said("2026-12-29T08:00:00Z", "2 hours ago") }, " pushed 1 commit to feature/search, and asked for a review of it"),
         eventRow({ face: agentAvatar("Reviewer"), name: "Reviewer", when: said("2026-12-29T08:00:00Z", "2 hours ago") }, " approved 9f3c2e1"),
         eventRow({ name: "Noa Levi", when: said("2026-12-29T08:00:00Z", "2 hours ago") }, " moved it to In review")]))])),
   section("Facts", "Fact is one property of a card's thing: its name, then its value, which wraps beside it. The names share a column, as wide as the widest. A value is words, code, whoever it is, or the button that changes it, and Mixed where several things differ.",
     [["Fact", "factsOf() fact() mixedValue()"]],
-    states(["Default", card({}, factsOf(fact("Reviews", "1 approval"), fact("Namespace", "storefront-main", { code: true }), fact("Assignee", principal(personAvatar("Noa Levi"), "Noa Levi", { href: "#" })),
+    states(["Default", card({}, factsOf(facts(),
       fact("Priority", valueButton("High", { size: "xs", menu: true, "aria-label": "Priority: change it" })), fact("Status", mixedValue())))])),
   section("Wells", "Well is a sunken part of a card or a notice: a few words that read apart from the rest, or lines as they are written. A code chip in it is on the surface, which sets it apart there too. In a notice, whose ground is tinted already, the well is on the surface instead.",
     [["Well", "well()"]],
@@ -96,7 +107,7 @@ export const containerSpecimens = (section) => [
     [["Status sentence", "statusSentence()"]],
     states(...stands().map(([tone, ...stand]) => [toneNames[tone], statusSentence(tone, ...stand)]),
       ["Status over rows", card({}, statusSentence("warning", "triangle-alert", "Behind main.", "Nine commits landed since it started.", secondaryButton("Update", { size: "m" })),
-        listOf([listRow({ lead: statusIcon("success", "circle-check", "Successful"), title: "test", meta: "48 passed", line: true }, rowAside("1 min 12 s")), listRow({ lead: statusIcon("neutral", "clock", "Waiting"), title: "One approval of two", line: true })]))])),
+        listOf([passed(), listRow({ lead: statusIcon("neutral", "clock", "Waiting"), title: "One approval of two", line: true })]))])),
   section("Headers", "Page header is the one title of a page, with a line on what the page holds or where it stands, and what can be done here, primary last. The avatar of whom the page is about leads it, a line that is too long for its room is cut and shows whole under the pointer, a branch's name is in code type, and a task's number stands ahead of its title. Its buttons are of size m. Section header is the same for a group of cards. Panel is the whole of a page without a shell around it, under the logo, and its buttons are of size l, as wide as it.",
     [["Hero", "hero()"], ["Page header", "pageHeader() pageTitle()"], ["Section header", "sectionHeader() sectionTitle()"], ["Panel", "panel() panelSection() panelButtons()"]],
     states(["Hero", hero("Two branches wait for your review.", "Everything else moves by itself.", { over: "Good morning, Noa · Friday, 26 June" })],
