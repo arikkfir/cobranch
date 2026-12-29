@@ -10,7 +10,7 @@ import { conditionWords, epicsAsked, groupsPath, listedKind } from "./issueviews
 import { countOf } from "./sentences/words.js";
 import { base, me } from "./state.js";
 import { issueStatuses } from "./statusicons.js";
-import { phoneWidth, pickedChoice, unpicked, withConditions } from "./viewchange.js";
+import { phoneWidth, pickedChoice, withConditions } from "./viewchange.js";
 import { iconButton, primaryButton } from "./ui/actions.js";
 import { card, emptyState, hero, hint, waysForward } from "./ui/containers.js";
 import { lineOfStops } from "./ui/data.js";
@@ -34,7 +34,7 @@ export function newIssueButton(v, size) {
 // keptConditions are the conditions that v keeps whatever is cleared, since they say what it is of: a view of epics stays
 // one. isNarrowed is whether v's list has a condition besides them, or a search.
 export const keptConditions = (v) => (listedKind(v.saved.filter) === "epic" ? v.shown.filter.conditions.filter(epicsAsked) : []);
-export const isNarrowed = (v) => Boolean(v.q) || unpicked(v).filter.conditions.length > keptConditions(v).length;
+export const isNarrowed = (v) => Boolean(v.q) || v.shown.filter.conditions.length > keptConditions(v).length;
 // isEmpty is whether v's list held no issue though nothing narrowed it, as v last counted them (lib/viewhead.js), and
 // isUnmatched whether no issue met its conditions and its search.
 export const isEmpty = ({ standing }) => standing?.issueCount === 0 && !standing.isNarrowed;

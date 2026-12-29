@@ -47,6 +47,7 @@ function answerTo(url, method) {
 globalThis.fetch = (url, { method = "GET", body: sent } = {}) => {
   if (String(url).includes("waitSeconds")) return new Promise(() => {});
   calls.push({ method, path: new URL(url, location.href).pathname, sent: sent && JSON.parse(sent) });
+  if (method === "PATCH") return new Promise(() => {}); // once saved, the Console draws the page again, which isn't here
   const data = answerTo(String(url), method);
   return Promise.resolve({ status: data ? 200 : 404, ok: Boolean(data), headers: { get: () => '"1"' }, json: async () => data ?? { detail: "Not found" } });
 };
@@ -59,11 +60,11 @@ const issue = (number, status, more) => ({ id: "i" + number, number, identifier:
   createdAt: "2026-12-01T10:00:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 1, ...more });
 const needsYou = { property: "agent", operator: "is", values: ["needs_you"] };
 const settled = async () => { for (let n = 0; n < 12; n++) await new Promise((resolve) => setTimeout(resolve, 0)); };
-// show puts view v1 on the page, at address, with the filter's conditions and what else it says of itself.
-async function show({ address = "/acme/issues", conditions = [], isPhone = false, options = {}, ...said } = {}) {
+// show puts view v1 on the page, at address, with the filter's conditions, how many of them an issue meets (match) and what else it says of itself.
+async function show({ address = "/acme/issues", conditions = [], match = "all", isPhone = false, options = {}, ...said } = {}) {
   location.href = "https://console.test" + address;
   phone.matches = isPhone;
-  view = { id: "v1", name: "All issues", builtIn: true, ...said, definition: { layout: "table", filter: { match: "all", conditions }, groupBy: [], sort: [], properties: ["status"], groupLayout: "grids", emptyGroupsShown: false } };
+  view = { id: "v1", name: "All issues", builtIn: true, ...said, definition: { layout: "table", filter: { match, conditions }, groupBy: [], sort: [], properties: ["status"], groupLayout: "grids", emptyGroupsShown: false } };
   body.replaceChildren(...await issuesView({ org, can: () => true, choicesRead: Promise.resolve({ members: [], agents: [], labels: [], epics: [], repositories: [] }), viewID: "v1", ...options }));
   await settled();
 }
@@ -249,7 +250,7 @@ test("a phone's quick choices narrow the list, and are no change to keep", async
   shownOf(".facet")[0].click();
   await settled();
   assert.deepEqual([choices()[0], choices()[3], conditionsShown(), wordsOf(".change-note")], [["Needs you1", "true"], ["All5", "false"], [], []]);
-  assert.deepEqual([JSON.parse(new URLSearchParams(location.search).get("filter")).conditions, new URLSearchParams(location.search).get("choice")], [[needsYou], "needs-you"]);
+  assert.deepEqual([location.search, shownOf("[data-number]").length], ["?choice=needs-you", 1]);
   shownOf(".facet")[2].click();
   await settled();
   assert.deepEqual([wordsOf(".hint"), sentence()], [["No agent works on these issues."], "Four issues are open. One waits for a person."]);
@@ -272,7 +273,6 @@ test("a phone's quick choice never shows what its view leaves out", async (t) =>
       shownOf(".facet")[at].click();
       await settled();
       assert.deepEqual([sentence(), facets(), wordsOf(".hint"), listed(), wordsOf(".change-note-words")], [says, choices, [hint], 0, []]);
-      assert.deepEqual(JSON.parse(new URLSearchParams(location.search).get("filter")).conditions[0], condition);
       issues.pop();
     });
   }
@@ -287,6 +287,27 @@ test("a condition that a quick choice asks for too is a change to keep on a phon
   button("Save as new view").click();
   assert.match(body.querySelector(".view-saved-issues").textContent, /Needs you/);
   body.querySelector("dialog").close();
+});
+
+test("a phone's quick choice leaves what its view saves alone, and is over once an issue has any of its conditions to meet", async (t) => {
+  const facets = () => shownOf(".facet").map((el) => el.textContent), inProgress = { property: "status", operator: "is", values: ["in_progress"] };
+  await t.test("a view of one condition, any of them met, has no choices, with a search or without", async () => {
+    await show({ isPhone: true, match: "any", conditions: [inProgress], address: "/acme/issues?choice=needs-you" });
+    assert.deepEqual([facets(), shownOf("[data-number]").length, sentence()], [[], 2, "Two issues are open. One waits for a person."]);
+    await show({ isPhone: true, match: "any", conditions: [inProgress], address: "/acme/issues?choice=needs-you&q=3" });
+    assert.deepEqual([facets(), shownOf("[data-number]").length, sentence()], [[], 3, "Three issues are open. One waits for a person."]);
+  });
+  await t.test("a choice and another change", async () => {
+    await show({ isPhone: true, builtIn: false, owner: { id: "u1" }, match: "any" });
+    shownOf(".facet")[0].click();
+    await settled();
+    button("Board").click();
+    await settled();
+    assert.deepEqual([facets().length, location.search], [4, "?layout=board&groupBy=status&choice=needs-you"]);
+    button("Save").click();
+    await settled();
+    assert.deepEqual(calls.find(({ method }) => method === "PATCH").sent, { definition: { layout: "board", groupBy: ["status"] } });
+  });
 });
 
 test("a view stops hearing of the window's width, and counting, once the Console draws another", async () => {
@@ -325,7 +346,7 @@ test("a wide window's address names no quick choice, so that a phone shows what 
     assert.deepEqual([conditionsShown(), choiceIn(location.search || "/")], [["Agent is Needs you"], null]);
   });
   await t.test("as a view opened with a phone's choice changes", async () => {
-    await show({ address: "/acme/issues?choice=needs-you&filter=" + encodeURIComponent(JSON.stringify({ match: "all", conditions: [needsYou] })) });
+    await show({ address: "/acme/issues?choice=needs-you" });
     button("Board").click();
     await settled();
     assert.deepEqual([conditionsShown(), choiceIn(location.search)], [["Agent is Needs you"], null]);

@@ -8,7 +8,7 @@ import { ask, openDialog } from "./dialog.js";
 import { h, putChildren } from "./dom.js";
 import { optionsOf } from "./issuegroups.js";
 import { holdsIssues, issuePath } from "./issues.js";
-import { chosenFilter, listSentence, narrowedFilter, offeredChoices, quickChoices, standingGroups, standingOf } from "./sentences/issues.js";
+import { chosenFilter, listSentence, narrowedFilter, quickChoices, standingGroups, standingOf } from "./sentences/issues.js";
 import { groupsPath, leafPath, listedKind } from "./issueviews.js";
 import { replaceKeeping } from "./keepstate.js";
 import { readTagged } from "./live.js";
@@ -17,7 +17,7 @@ import { go } from "./router.js";
 import { readSection } from "./sections.js";
 import { base, follows, me } from "./state.js";
 import { firstIssue, isEmpty, isNarrowed, newIssueButton, noneSentence } from "./viewempty.js";
-import { addressOf, change, editsView, phoneWidth, pickedChoice, unpicked, viewHref, viewIcons } from "./viewchange.js";
+import { addressOf, change, editsView, keepAddress, offeredOn, phoneWidth, pickedChoice, viewHref, viewIcons, widen } from "./viewchange.js";
 import { facet, moveAlong, secondaryButton, titleMenu } from "./ui/actions.js";
 import { leadSentence, showLead } from "./ui/containers.js";
 import { formField, textField } from "./ui/forms.js";
@@ -81,6 +81,8 @@ export function viewHead(v) {
   const stop = new AbortController();
   follows(stop, "standing");
   phoneWidth.addEventListener("change", () => {
+    widen(v);
+    keepAddress(v, location.hash);
     refresh();
     v.bar.refresh();
     read();
@@ -97,13 +99,13 @@ export function viewHead(v) {
 // which the next read asks for what changed alone. blockedKey is the key of the only one that is blocked, where the
 // sentence names it, and mineCount how many are the viewer's own, for a phone's quick choice.
 async function countsOf(v, before) {
-  const isPhone = phoneWidth.matches, isListNarrowed = isNarrowed(v), visits = visiting(v.org), shown = unpicked(v), options = optionsOf(v), answers = new Map();
+  const isPhone = phoneWidth.matches, isListNarrowed = isNarrowed(v), visits = visiting(v.org), { shown } = v, options = optionsOf(v), answers = new Map();
   const read = async (path) => {
     const last = before.get(path), answer = await readTagged(path, last?.tag) ?? last;
     answers.set(path, answer);
     return answer.data;
   };
-  const mine = isPhone && me && !visits ? chosenFilter(shown.filter, quickChoices.find(({ id }) => id === "mine"), Boolean(v.q)) : null;
+  const mine = isPhone && me && !visits ? chosenFilter(shown.filter, quickChoices.find(({ id }) => id === "mine")) : null;
   const [counts, mineCounts] = await Promise.all([read(groupsPath(v.org, { ...shown, groupBy: standingGroups(visits) }, options)), mine ? read(groupsPath(v.org, { ...shown, filter: mine, groupBy: [] }, options)) : null]);
   const standing = { ...standingOf(counts), isNarrowed: isListNarrowed };
   const blocked = !isPhone && standing.openCount > 1 && standing.counts.status.blocked === 1 ? await read(leafPath(v.org, { ...shown, groupBy: ["status"] }, ["blocked"], options, 1)) : null;
@@ -123,8 +125,8 @@ function saidOf(v) {
 // list there. The focus goes on to what now narrows the list, since the sentence that had it says something else.
 function saidPart(v, { words, key, narrowsTo, waits }) {
   if (key) return { words: key, key: "blocked-issue", code: true, href: base + issuePath(v.org, { identifier: key }).slice(1), "data-nav": "" };
-  const choice = narrowsTo && phoneWidth.matches ? offeredChoices(v.saved.filter).find(({ property, value }) => property === narrowsTo.property && value === narrowsTo.value) : null;
-  const filter = narrowsTo ? (choice ? chosenFilter : narrowedFilter)(unpicked(v).filter, narrowsTo, Boolean(v.q)) : null;
+  const choice = narrowsTo && phoneWidth.matches ? offeredOn(v).find(({ property, value }) => property === narrowsTo.property && value === narrowsTo.value) : null;
+  const filter = choice ? v.shown.filter : narrowsTo ? narrowedFilter(v.shown.filter, narrowsTo, Boolean(v.q)) : null;
   if (!filter) return waits ? { words, waits } : words;
   const shown = { ...v.shown, filter }, choiceID = choice?.id;
   return { words, waits, key: narrowsTo.value, href: base + addressOf(v, shown, choiceID).slice(1), onclick: (e) => {
@@ -138,16 +140,13 @@ function saidPart(v, { words, key, narrowsTo, waits }) {
 }
 
 // choiceFacets are a phone's quick choices over v, each a Facet with how many issues it keeps, and All, which takes the
-// choice back; none for a visitor, who reads no agent's work and has no issue, nor where a choice could only widen the list.
+// choice back; none where there is no issue or no choice to make.
 function choiceFacets(v) {
-  if (!phoneWidth.matches || !v.standing?.issueCount || !me || visiting(v.org)) return [];
-  const { filter } = unpicked(v), picked = pickedChoice(v), { agent } = v.standing.counts;
-  const countOf = { "needs-you": agent.needs_you ?? 0, mine: v.mineCount, working: agent.working ?? 0 };
-  const offered = offeredChoices(v.saved.filter).flatMap((choice) => {
-    const narrowed = chosenFilter(filter, choice, Boolean(v.q));
-    return narrowed ? [facet(choice.words, { "data-key": choice.id, chosen: picked?.id === choice.id, count: countOf[choice.id], onclick: () => change(v, { ...v.shown, filter: narrowed }, choice.id) })] : [];
-  });
-  return offered.length ? [...offered, facet("All", { "data-key": "all", chosen: !picked, count: v.standing.issueCount, onclick: () => change(v, unpicked(v)) })] : [];
+  const offered = phoneWidth.matches && v.standing?.issueCount ? offeredOn(v) : [];
+  if (!offered.length) return [];
+  const picked = pickedChoice(v), { agent } = v.standing.counts;
+  const countOf = { "needs-you": agent.needs_you ?? 0, mine: v.mineCount, working: agent.working ?? 0, all: v.standing.issueCount };
+  return [...offered, { id: "all", words: "All" }].map(({ id, words }) => facet(words, { "data-key": id, chosen: (picked?.id ?? "all") === id, count: countOf[id], onclick: () => change(v, v.shown, id) }));
 }
 
 // viewItems are the views menu's items, under their headings: the built-in views, those shared with the organization, and

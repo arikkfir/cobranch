@@ -81,24 +81,10 @@ export const quickChoices = [
   { id: "working", words: "Working", property: "agent", value: "working" },
 ];
 
-// chosenFilter is filter once a quick choice is made over it, null as narrowedFilter is. The choice asks beside what filter
-// asks, of the same property too, so that it leaves none of the issues that filter leaves out.
-export const chosenFilter = (filter, choice, hasSearch = false) => (isWidened(filter, hasSearch) ? null : { match: "all", conditions: [...filter.conditions, asked(choice)] });
+// offeredChoices are the quick choices that a view saved with filter leaves to make: those that it doesn't ask for itself.
+export const offeredChoices = (filter) => quickChoices.filter(({ property, value }) => !filter.conditions.some((c) => c.property === property && c.operator === "is" && c.values.length === 1 && c.values[0] === value));
 
-// choiceAt is where filter asks for a quick choice as chosenFilter makes it ask, among its conditions, or -1.
-export const choiceAt = (filter, { property, value }) => filter.conditions.findLastIndex((c) => c.property === property && c.operator === "is" && c.values.length === 1 && c.values[0] === value);
-const asksFor = (filter, choice) => choiceAt(filter, choice) >= 0;
-
-// quickChoiceOf is the quick choice of id while the filter shown asks for it and the saved one doesn't, or null: the same
-// condition added with Filter is a change of the view, as any other is. offeredChoices are those that the saved one leaves
-// to make.
-export const quickChoiceOf = (saved, shown, id) => (shown.match === "all" && quickChoices.find((choice) => choice.id === id && asksFor(shown, choice) && !asksFor(saved, choice))) || null;
-export const offeredChoices = (saved) => quickChoices.filter((choice) => !asksFor(saved, choice));
-
-// withoutChoice is the filter shown without the quick choice of id: what the choice was made over.
-export function withoutChoice(saved, shown, id) {
-  const choice = quickChoiceOf(saved, shown, id);
-  if (!choice) return shown;
-  const conditions = shown.conditions.toSpliced(choiceAt(shown, choice), 1);
-  return { match: conditions.length === saved.conditions.length && saved.match === "any" ? "any" : shown.match, conditions };
-}
+// chosenFilter is what a list asks for once a quick choice is made over filter: the choice beside what filter asks, of the
+// same property too, so that it leaves none of the issues that filter leaves out. It is null for a filter whose issues meet
+// any of its conditions, which nothing narrows.
+export const chosenFilter = ({ match, conditions }, choice) => (match === "any" && conditions.length ? null : { match: "all", conditions: [...conditions, asked(choice)] });

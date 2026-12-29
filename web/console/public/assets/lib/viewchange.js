@@ -3,7 +3,7 @@
 // and its bar both change it, here, on the view that they share, v (issuesView).
 
 import { holdsIssues, issuePath } from "./issues.js";
-import { quickChoiceOf, withoutChoice } from "./sentences/issues.js";
+import { chosenFilter, offeredChoices, quickChoices } from "./sentences/issues.js";
 import { alikeProperties, changesOf, viewAddress } from "./issueviews.js";
 import { visiting } from "./organization.js";
 import { base, me } from "./state.js";
@@ -17,34 +17,46 @@ export const viewHref = (org, { repository, epic }, id) => (epic ? issuePath(org
 // phoneWidth is whether the window is as narrow as a phone's, where quick choices narrow a list (lib/sentences/issues.js).
 // Paper isn't, however narrow.
 export const phoneWidth = matchMedia("screen and (max-width: 767px)");
-// choiceOn is the quick choice of id that the definition shown makes of saved there, or null: a wide window has none, so its
-// address names none, and a phone that opens it shows as a condition what it asks for.
-const choiceOn = (saved, shown, id) => (phoneWidth.matches ? quickChoiceOf(saved.filter, shown.filter, id) : null);
-// pickedChoice is the quick choice that the viewer made there, v's choiceID, or null, and unpicked the definition v shows
-// without it: what they would keep of their changes, and what the counts over the list are of.
-export const pickedChoice = (v) => choiceOn(v.saved, v.shown, v.choiceID);
-export const unpicked = (v) => (phoneWidth.matches ? { ...v.shown, filter: withoutChoice(v.saved.filter, v.shown.filter, v.choiceID) } : v.shown);
+// offeredOn are the quick choices that the definition shown leaves to make in a view saved as saved, for someone who works
+// in the organization: none where they could only widen the list.
+export const offeredOn = (v, shown = v.shown, saved = v.saved) => (me && !visiting(v.org) && chosenFilter(shown.filter, quickChoices[0]) ? offeredChoices(saved.filter) : []);
+// pickedChoice is the quick choice that the viewer made on a phone, of v's choiceID, or null. It is no part of the definition
+// that v shows, which the counts over the list are of and which Save keeps, and listedDefinition is that with it: what the
+// list asks for.
+export const pickedChoice = (v, shown = v.shown, choiceID = v.choiceID, saved = v.saved) => (phoneWidth.matches && offeredOn(v, shown, saved).find(({ id }) => id === choiceID)) || null;
+export function listedDefinition(v) {
+  const picked = pickedChoice(v);
+  return picked ? { ...v.shown, filter: chosenFilter(v.shown.filter, picked) } : v.shown;
+}
+// widen makes a condition of the quick choice of v, which its address may name, once the window is a wide one, which has no
+// choices. Paper is as wide, and leaves the choice for the phone that prints.
+export function widen(v) {
+  if (phoneWidth.matches || matchMedia("print").matches) return;
+  const picked = offeredOn(v).find(({ id }) => id === v.choiceID);
+  if (picked) v.shown = { ...v.shown, filter: chosenFilter(v.shown.filter, picked) };
+  v.choiceID = null;
+}
 
 // addressOf is the address of v with the definition shown and the quick choice of choiceID, as what the viewer changed of
 // saved, and keepAddress writes v to the address. It holds the issue that v's side panel shows too.
 export function addressOf(v, shown, choiceID = v.choiceID, saved = v.saved) {
   const params = changesOf(saved, shown, v.q);
-  if (choiceOn(saved, shown, choiceID)) params.set("choice", choiceID);
+  if (pickedChoice(v, shown, choiceID, saved)) params.set("choice", choiceID);
   return viewAddress(v.path, v.issueKey, params);
 }
 export const keepAddress = (v, hash = "") => history.replaceState(history.state, "", base + addressOf(v, v.shown).slice(1) + hash);
 
 // change shows v with the definition shown and the quick choice of choiceID, writing both to the address in place of the
-// ones before. A choice that the filter no longer asks for is over.
+// ones before. A choice that can't narrow what shows is over.
 export function change(v, shown, choiceID = v.choiceID) {
   v.error.el.hidden = true;
-  v.choiceID = choiceOn(v.saved, shown, choiceID)?.id ?? null;
+  v.choiceID = pickedChoice(v, shown, choiceID)?.id ?? null;
   v.shown = shown;
   keepAddress(v);
   v.head.refresh();
   v.bar.refresh();
   v.head.read();
-  return v.body.show(shown, v.q);
+  return v.body.show(listedDefinition(v), v.q);
 }
 
 // withConditions is the definition v shows with the filter's conditions in place of its own.

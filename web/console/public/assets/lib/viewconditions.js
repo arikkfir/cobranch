@@ -6,10 +6,9 @@ import { agentStateWord, labelPill, propertyIcon } from "./issues.js";
 import { agentStates, conditionOf, conditionWords, editedCondition, epicName, filterProperties, issueEstimates, issueKinds, issuePriorities, operatorOf, operatorsOf, operatorWords, propertyWords,
   takesValues } from "./issueviews.js";
 import { handOver } from "./menu.js";
-import { choiceAt } from "./sentences/issues.js";
 import { me } from "./state.js";
 import { issueStatuses } from "./statusicons.js";
-import { change, offeredProperties, pickedChoice, withConditions } from "./viewchange.js";
+import { change, offeredProperties, withConditions } from "./viewchange.js";
 import { filterChip, ghostButton } from "./ui/actions.js";
 import { dateField, select, selectBox, textField } from "./ui/forms.js";
 import { menuButton, menuItem, openPopover, showChecked } from "./ui/overlay.js";
@@ -22,15 +21,8 @@ export function viewConditions(v) {
   const chips = h("div", { class: "view-conditions" });
   const add = ghostButton("Filter", { glyph: "plus" });
   menuButton(add, () => offeredProperties(v, filterProperties).map((p) => menuItem(propertyWords[p], { onclick: () => conditionPanel(v, add, -1, p) })));
-  const openerOf = (n) => chips.children[n]?.querySelector(":not([hidden]) > [aria-haspopup]") ?? add;
-  const refresh = () => {
-    const picked = pickedChoice(v), pickedAt = picked ? choiceAt(v.shown.filter, picked) : -1;
-    chips.replaceChildren(...v.shown.filter.conditions.map((c, n) => {
-      const el = chip(v, c, n);
-      el.hidden = n === pickedAt; // a phone's quick choice says it already
-      return el;
-    }));
-  };
+  const openerOf = (n) => chips.children[n]?.querySelector("[aria-haspopup]") ?? add;
+  const refresh = () => chips.replaceChildren(...v.shown.filter.conditions.map((c, n) => chip(v, c, n)));
   return { chips, add, refresh, openerOf };
 }
 

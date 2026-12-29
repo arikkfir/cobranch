@@ -20,7 +20,7 @@ import { readTagged } from "./live.js";
 import { visiting } from "./organization.js";
 import { go } from "./router.js";
 import { base, me } from "./state.js";
-import { addressOf, change, editsView, keepAddress, offeredProperties, unpicked, viewHref, withConditions } from "./viewchange.js";
+import { addressOf, change, editsView, keepAddress, listedDefinition, offeredProperties, viewHref, widen, withConditions } from "./viewchange.js";
 import { viewConditions } from "./viewconditions.js";
 import { isEmpty, isUnmatched, keptConditions, noneHint } from "./viewempty.js";
 import { noSuchView, viewHead } from "./viewhead.js";
@@ -55,6 +55,7 @@ export async function issuesView({ org, can: orgCan, repository = null, epic = n
   v.shown = shownDefinition(v.saved, params);
   v.q = params.get("q")?.trim() || "";
   v.choiceID = params.get("choice"); // the quick choice made on a phone (lib/viewchange.js)
+  widen(v);
   // The identifier of the one issue the side panel shows, which the address names, so a link to it opens the panel too.
   v.issueKey = params.get("issue");
   const number = issueNumber(v.issueKey);
@@ -70,7 +71,7 @@ export async function issuesView({ org, can: orgCan, repository = null, epic = n
     v.panel.show();
   } });
   v.head.refresh();
-  await Promise.all([v.body.show(v.shown, v.q), v.panel.show(), v.head.read()]);
+  await Promise.all([v.body.show(listedDefinition(v), v.q), v.panel.show(), v.head.read()]);
   return [v.head.el, v.bar.el, v.error.el, h("div", { class: "issues-body" }, v.body.el, v.panel.el)];
 }
 
@@ -125,7 +126,7 @@ function viewBar(v) {
     const { filter, groupBy, sort: keys } = v.shown;
     showStanding();
     conditions.refresh();
-    note.replaceChildren(...(changedParts(v.saved, unpicked(v)).length ? [changeNote("Changed", ...editActions(v))] : []));
+    note.replaceChildren(...(changedParts(v.saved, v.shown).length ? [changeNote("Changed", ...editActions(v))] : []));
     match.hidden = filter.conditions.length + (v.q ? 1 : 0) < 2;
     showSetting(match, "Match", matchWords[filter.match]);
     showSetting(group, ...(v.shown.layout === "board" ? ["Lanes", groupWords(groupBy.slice(1))] : ["Group", groupWords(groupBy)]));
@@ -263,10 +264,9 @@ function editActions(v) {
   const save = ghostButton("Save", { size: "xs", onclick: async () => {
     showBusy(save);
     try {
-      const kept = unpicked(v);
-      await api("PATCH", "/orgs/" + v.org.slug + "/issue-views/" + encodeURIComponent(v.view.id), { definition: patchOf(v.saved, kept) },
+      await api("PATCH", "/orgs/" + v.org.slug + "/issue-views/" + encodeURIComponent(v.view.id), { definition: patchOf(v.saved, v.shown) },
         { "Content-Type": "application/merge-patch+json", "If-Match": v.viewTag });
-      go(addressOf(v, v.shown, v.choiceID, kept), true);
+      go(addressOf(v, v.shown, v.choiceID, v.shown), true);
     } catch (err) {
       v.error.fail(err);
       showReady(save);
@@ -281,12 +281,12 @@ function saveDialog(v) {
   const name = textField({ size: "l", name: "name", required: true, maxlength: 100, value: v.view.builtIn ? "" : v.view.name + " (copy)", autocomplete: "off" });
   const sharing = holdsIssues(v.org, "issues.write");
   const shared = checkbox({ name: "shared", checked: sharing });
-  const words = viewWords(unpicked(v), v.choices, { meID: me?.id, inEpic: Boolean(v.epic) });
+  const words = viewWords(v.shown, v.choices, { meID: me?.id, inEpic: Boolean(v.epic) });
   openDialog({ title: "Save as a new view", action: "Save view",
     body: [formField("Name", name), h("div", { class: "view-saved" }, icon("list-filter"), h("div", {}, h("p", { class: "view-saved-issues" }, words.issues), h("p", { class: "view-saved-layout" }, words.layout))), sharing ? option(shared, "Share it with everyone in " + v.org.name,
       "A shared view belongs to the organization: its members read it and pin it.") : null],
     submit: async () => {
-      const view = await api("POST", "/orgs/" + v.org.slug + "/issue-views", { name: name.value.trim(), shared: sharing && shared.checked, definition: unpicked(v) });
+      const view = await api("POST", "/orgs/" + v.org.slug + "/issue-views", { name: name.value.trim(), shared: sharing && shared.checked, definition: v.shown });
       go(viewHref(v.org, v, view.id));
     } });
 }
