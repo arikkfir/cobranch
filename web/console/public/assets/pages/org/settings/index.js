@@ -4,10 +4,10 @@
 
 import { api } from "../../../lib/api.js";
 import { confirmByName } from "../../../lib/danger.js";
+import { andList } from "../../../lib/format.js";
 import { drawAgain } from "../../../lib/live.js";
 import { readOrganizations } from "../../../lib/orgs.js";
 import { publicAccessAllowed } from "../../../lib/publication.js";
-import { andList } from "../../../lib/reviewerdata.js";
 import { render } from "../../../lib/router.js";
 import { saverOf } from "../../../lib/settingvalues.js";
 import { base, config, roles } from "../../../lib/state.js";

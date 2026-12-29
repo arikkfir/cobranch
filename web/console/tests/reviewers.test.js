@@ -6,7 +6,7 @@ import { test } from "node:test";
 
 // lib/dom.js, which lib/format.js imports, looks the page's root up as it loads.
 globalThis.document = { getElementById: () => null };
-const { adviceFrom, andList, instructionsLine, latestReviews, lines, openTask, patternLists, patternText, pendingWhy, requiredReviewers, reviewerBody,
+const { adviceFrom, instructionsLine, latestReviews, lines, openTask, patternLists, patternText, pendingWhy, requiredReviewers, reviewerBody,
   reviewerStanding, reviewerState, reviewerStates, reviewersOf, reviewingShort, reviewsWhat, reviewsWords, takesEverything, takesWords } = await import("../public/assets/lib/reviewerdata.js");
 
 const security = { id: "a-security", displayName: "Security", username: "security" };
@@ -15,16 +15,6 @@ const noa = { id: "p-noa", displayName: "Noa", username: "noa" };
 const sha = "9f3c2e1";
 // text is what parts read as: a detail or a sentence with the head as text.
 const text = (parts) => [parts].flat(Infinity).join("");
-
-test("andList joins names as a sentence lists them", () => {
-  const cases = [
-    { name: "none", names: [], want: "" },
-    { name: "one", names: ["A"], want: "A" },
-    { name: "two", names: ["A", "B"], want: "A and B" },
-    { name: "three", names: ["A", "B", "C"], want: "A, B and C" },
-  ];
-  for (const c of cases) assert.equal(andList(c.names), c.want, c.name);
-});
 
 test("patternLists are the lists that narrow a reviewer's pushes, each with its label", () => {
   const cases = [
