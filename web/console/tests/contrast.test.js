@@ -4,7 +4,7 @@
 // give, as tokens.css has them. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { rulesOf, sourceOf } from "./support/stylesheet.js";
+import { blocksOf, rulesOf, sourceOf } from "./support/stylesheet.js";
 
 // light and dark are the tokens' values in each theme: :root's own, and those that the system's preference or the person's
 // choice puts over them.
@@ -200,4 +200,9 @@ test("what is written on glass passes AA whatever scrolls under it, and so does 
       });
     }
   }
+});
+
+test("what has the focus is told in the colours that a viewer sets, which draw no shadow", () => {
+  const [forced] = blocksOf(sourceOf("console.css")).filter((block) => block.startsWith("@media (forced-colors: active)"));
+  assert.match(forced, /:focus-visible:not\(h1, main\) \{ outline: 2px solid Highlight !important; \}/);
 });
