@@ -1,0 +1,44 @@
+// Tests of what the rows of an organization's settings say: an API key's (lib/sentences/keys.js) and a connected app's
+// (lib/sentences/apps.js). Run with `node --test web/console/tests/`.
+import assert from "node:assert/strict";
+import { mock, test } from "node:test";
+import "./support/dom.js";
+import { appDeeds } from "../public/assets/lib/sentences/apps.js";
+import { keyStanding, keyWords } from "../public/assets/lib/sentences/keys.js";
+
+mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-29T12:00:00Z") });
+const day = 24 * 60 * 60 * 1000;
+const at = (days) => new Date(Date.now() + days * day).toISOString();
+// secret is one of a key's, made so many days ago.
+const secret = (hint, days, more) => ({ id: hint, hint, createdAt: at(-days), ...more });
+const key = (days, ...secrets) => ({ createdAt: at(-days), secrets });
+
+test("a key says how each of its secrets stands, and what asks for somebody's eye", async (t) => {
+  const cases = [
+    { name: "used, with time left", key: key(120, secret("4f2c", 120, { lastUsedAt: at(-1 / 12), expiresAt: at(245) })), words: "…4f2c used 2 h ago, ends Aug 31, 2027 · made Aug 31, 2026", standing: null },
+    { name: "new, not used yet", key: key(7, secret("4f2c", 7, { expiresAt: at(358) })), words: "…4f2c never used, ends Dec 22, 2027 · made Dec 22, 2026", standing: null },
+    { name: "older, never used, without an end", key: key(8, secret("e6f1", 8)), words: "…e6f1 never used, never ends · made Dec 21, 2026", standing: ["warning", "circle-alert", "Never used"] },
+    { name: "ending in a week", key: key(360, secret("0b9a", 360, { lastUsedAt: at(-1), expiresAt: at(7) })), words: "…0b9a used yesterday, ends Jan 5, 2027 · made Jan 3, 2026", standing: ["warning", "clock", "Ends in 7 days"] },
+    { name: "ending in over a week", key: key(360, secret("0b9a", 360, { lastUsedAt: at(-1), expiresAt: at(7.5) })), words: "…0b9a used yesterday, ends Jan 6, 2027 · made Jan 3, 2026", standing: null },
+    { name: "ending today, and never used", key: key(360, secret("0b9a", 360, { expiresAt: at(0.5) })), words: "…0b9a never used, ends Dec 30, 2026 · made Jan 3, 2026", standing: ["warning", "clock", "Ends within a day"] },
+    { name: "rotated, the old secret ending soon", key: key(300, secret("81d0", 300, { lastUsedAt: at(-1), expiresAt: at(3) }), secret("c7e5", 0, { expiresAt: at(365) })),
+      words: "…81d0 used yesterday, ends Jan 1, 2027 · …c7e5 never used, ends Dec 29, 2027 · made Mar 4, 2026", standing: null },
+    { name: "rotated, the old secret revoked", key: key(300, secret("81d0", 300, { lastUsedAt: at(-3), revokedAt: at(-2) }), secret("c7e5", 9, { lastUsedAt: at(-1) })), words: "…c7e5 used yesterday, never ends · made Mar 4, 2026", standing: null },
+    { name: "ended", key: key(380, secret("22c8", 380, { lastUsedAt: at(-20), expiresAt: at(-15) })), words: "…22c8 expired Dec 14, 2026 · made Dec 14, 2025", standing: ["neutral", "circle-x", "Expired"] },
+    { name: "revoked", key: key(200, secret("9d34", 200, { revokedAt: at(-27) })), words: "…9d34 revoked Dec 2, 2026 · made Jun 12, 2026", standing: ["neutral", "ban", "Revoked"] },
+    { name: "without a secret", key: key(200), words: "no secret · made Jun 12, 2026", standing: ["neutral", "circle-x", "Expired"] },
+  ];
+  for (const c of cases) await t.test(c.name, () => assert.deepEqual([keyWords(c.key), keyStanding(c.key)], [c.words, c.standing]));
+});
+
+test("a connected app says what it does, and as whom", async (t) => {
+  const by = (access, displayName) => ({ access, person: displayName ? { displayName } : undefined });
+  const cases = [
+    { name: "one person", connections: [by("write", "Noa Levi")], want: "reads and writes as Noa Levi" },
+    { name: "one who is gone", connections: [by("read")], want: "reads as someone since gone" },
+    { name: "one who runs the installation", connections: [by("administer", "Noa Levi")], want: "reads, writes and runs the installation as Noa Levi" },
+    { name: "several, who let it do the same", connections: [by("read", "Noa Levi"), by("read", "Dan Cohen")], want: "reads as each of them" },
+    { name: "several, who don't", connections: [by("read", "Noa Levi"), by("write", "Dan Cohen"), by("write", "Avi Bar")], want: "reads and writes as two of them, reads as one" },
+  ];
+  for (const { name, connections, want } of cases) await t.test(name, () => assert.equal(appDeeds(connections), want));
+});
