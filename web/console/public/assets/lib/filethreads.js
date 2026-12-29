@@ -28,13 +28,13 @@ export const readFileThreads = (path, branch, file) => api("GET", chatOf(path, b
 
 // fileThreads is the card of threads, those of branch's conversation on file f: each by its lines, its first words, who
 // started it and when. A viewer who may post starts another on the lines that they picked of lines (lib/file.js fileLines),
-// at the commit that the page shows; for one who may not, a file without threads has no card.
+// at the commit that the page shows; for one who may not, or where the file has no lines, one without threads has no card.
 export async function fileThreads({ path, at, can }, branch, f, lines, { threads, err }) {
-  const mayPost = can("messages.post"), { el: failed, fail } = failure();
+  const mayStart = Boolean(lines) && can("messages.post"), { el: failed, fail } = failure();
   if (err) fail(err);
-  if (!threads.length && !err && !mayPost) return null;
-  return card({ title: "Threads on this file", meta: threads.length || !mayPost ? threads.length || null : "Pick a line by its number to start one" }, failed,
-    threads.length ? listOf(threads.map((t) => threadRow(at, branch, f, t))) : null, mayPost ? threadStart({ path, at }, branch, f, lines, fail) : null);
+  if (!threads.length && !err && !mayStart) return null;
+  return card({ title: "Threads on this file", meta: threads.length || !mayStart ? threads.length || null : "Pick a line by its number to start one" }, failed,
+    threads.length ? listOf(threads.map((t) => threadRow(at, branch, f, t))) : null, mayStart ? threadStart({ path, at }, branch, f, lines, fail) : null);
 }
 
 // threadRow is thread t of branch as the card lists it. One on another commit than the page's says which.

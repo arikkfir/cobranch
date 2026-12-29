@@ -44,7 +44,7 @@ test("a click opens a menu on its first row, and another closes it", () => {
 
 test("a menu opens at the row that it says is chosen, wherever that is in it", async (t) => {
   const cases = [
-    { name: "the page shown", chosen: { "aria-current": "true" }, want: "Row 9" }, { name: "the choice made", chosen: { checked: true }, want: "Row 9" },
+    { name: "the thing shown", chosen: { "aria-current": "true" }, want: "Row 9" }, { name: "the page shown", chosen: { "aria-current": "page" }, want: "Row 9" }, { name: "the choice made", chosen: { checked: true }, want: "Row 9" },
     { name: "one of several, which says nothing of where to start", chosen: { checked: true, several: true }, want: "Row 0" }, { name: "none", chosen: {}, want: "Row 0" },
   ];
   for (const { name, chosen, want } of cases) {

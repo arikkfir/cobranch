@@ -88,7 +88,7 @@ export function openOver(el, anchor, { align = "start", box = null, focusOn = "f
     close(escaped);
     if (isFocusHere) shown.anchor.focus({ preventScroll: true });
   };
-  const chosen = isMenu(el) ? el.querySelector('[aria-current="true"], [role=menuitemradio][aria-checked="true"]') : null;
+  const chosen = isMenu(el) ? el.querySelector('[aria-current], [role=menuitemradio][aria-checked="true"]') : null;
   const focusWithin = (which) => ((isMenu(el) ? (which === "last" ? rowsOf(el).at(-1) : chosen ?? rowsOf(el)[0]) : null) ?? stopsOf(el)[0] ?? el).focus({ preventScroll: Boolean(chosen) });
   const stand = () => {
     const by = box || shown.anchor;

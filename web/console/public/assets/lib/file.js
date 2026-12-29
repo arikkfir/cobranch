@@ -28,7 +28,7 @@ const shownCommitCount = 6; // the latest of the commits that changed a file, be
 const commitsTimeout = 1000; // milliseconds a page waits for them, since reading them walks all of the history
 
 // repositoryFile is the page of what lies at file of ref: a directory's path goes to its directory's page, and what can't be
-// read says why. On a branch, a text file's lines start threads of the branch's conversation. The commits that take long to
+// read says why. On a branch, the page lists the threads of the branch's conversation on the file, and a text file's lines start others. The commits that take long to
 // read show once they come. Drawn again, it answers once it holds all it shows, in the view and with the commit that its
 // reader picked, and brings no line into view.
 export async function repositoryFile(ctx, ref, file, branch) {
@@ -59,7 +59,7 @@ export async function repositoryFile(ctx, ref, file, branch) {
   if (again) await Promise.all([blamed, stops.pickAgain()]);
   else lines?.revealPicked();
   return [top, views, h("div", { class: "file-columns" },
-    h("div", { class: "file-column" }, blame?.failed, el, lines && threads ? await fileThreads(ctx, branch, f, lines, await threads) : null), stops.el)];
+    h("div", { class: "file-column" }, blame?.failed, el, threads ? await fileThreads(ctx, branch, f, lines, await threads) : null), stops.el)];
 }
 
 // imageFile reports whether a file's name is an image's, which its page shows from its bytes.

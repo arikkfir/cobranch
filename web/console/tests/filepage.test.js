@@ -266,6 +266,12 @@ test("the threads on a file", async (t) => {
     assert.equal(threadsIn((await filePage()).page), null);
     assert.equal(threadsIn((await filePage(goFile, { ref: "c0", mayPost: true })).page), null);
   });
+  await t.test("those on a file that has no lines any more, which starts none", async () => {
+    const emptied = { ...goFile, text: "", size: 0 };
+    const { page } = await filePage(emptied, { mayPost: true, others: { "/chat": { threads: [older] } } });
+    assert.deepEqual([threadsIn(page).querySelectorAll(".list-row").length, page.querySelector(".file-thread")], [1, null]);
+    assert.equal(threadsIn((await filePage(emptied, { mayPost: true })).page), null);
+  });
   await t.test("a viewer who may starts one on the lines they picked, and what they typed stays meanwhile", async () => {
     const { page } = await filePage(goFile, { mayPost: true });
     assert.equal(threadsIn(page).querySelector(".card-meta").textContent, "Pick a line by its number to start one");
