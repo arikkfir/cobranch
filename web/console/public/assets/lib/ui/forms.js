@@ -26,6 +26,12 @@ function identified(el) {
 // names has el named, or described, by part, as attribute says: aria-labelledby or aria-describedby.
 const names = (el, attribute, part) => el.setAttribute(attribute, identified(part).getAttribute("id"));
 
+// describes adds part to what describes el, if anything does.
+function describes(el, part) {
+  const partIDs = el.getAttribute("aria-describedby")?.split(" ") ?? [], id = identified(part).getAttribute("id");
+  if (!partIDs.includes(id)) el.setAttribute("aria-describedby", [...partIDs, id].join(" "));
+}
+
 // textField is a Field, for one line of text, or for a number where its type says so. size is s, the height of the pages
 // that still have today's layout, or l; code sets a value that is read as code, such as a key or a path.
 export const textField = ({ size = "s", code, class: layoutClass, ...attrs } = {}) =>
@@ -188,10 +194,10 @@ export const optionsField = (label, options, help, { class: layoutClass, ...attr
   groupField(label, options, help, { class: classes("form-field-options", layoutClass), ...attrs });
 
 // fieldRow is Form fields side by side, or one under the other where they have no room, over help on them all, if any, which
-// may change as what they hold does.
+// may change as what they hold does. The help describes what each field's own does: a groupField, or another's control.
 export function fieldRow(fields, help) {
   const line = help ? h("p", { class: "form-field-help", "aria-live": "polite" }, help) : null;
-  if (line) for (const control of fields.map((field) => controlIn(field))) control.setAttribute("aria-describedby", control.getAttribute("aria-describedby") + " " + identified(line).getAttribute("id"));
+  if (line) for (const field of fields) describes(field.getAttribute("role") ? field : controlIn(field), line);
   return h("div", { class: "form-row" }, fields, line);
 }
 
@@ -201,8 +207,7 @@ export function showError(el, words, control = controlIn(el)) {
   const { line } = said.get(el);
   clearRefusal(el);
   const describedBy = control.getAttribute("aria-describedby");
-  const lineID = identified(line).getAttribute("id");
-  if (!describedBy?.split(" ").includes(lineID)) control.setAttribute("aria-describedby", describedBy ? describedBy + " " + lineID : lineID);
+  describes(control, line);
   control.setAttribute("aria-invalid", "true");
   Object.assign(said.get(el), { refused: control, describedBy });
   line.className = "form-field-help form-field-error";
