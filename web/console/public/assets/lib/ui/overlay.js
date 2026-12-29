@@ -60,8 +60,8 @@ const nameOf = (button) => button.getAttribute("aria-label") || button.textConte
 // menuButton makes button open a Menu under it of what rows answers, as it opens: rows, a promise of them, for those read
 // first, or nothing, when there is none to open. name says what the menu is of where the button doesn't. The rest is how
 // it opens (opens in lib/menu.js): align, hover and onClose.
-export function menuButton(button, rows, { name, class: layoutClass, ...opening } = {}) {
-  const draw = (drawn) => (drawn ? menu(name || nameOf(button), drawn, { class: layoutClass }) : null);
+export function menuButton(button, rows, { name, ...opening } = {}) {
+  const draw = (drawn) => (drawn ? menu(name || nameOf(button), drawn) : null);
   button.setAttribute("aria-haspopup", "menu");
   return opens(button, () => {
     const drawn = rows();
@@ -137,7 +137,6 @@ export const tooltip = (words, attrs) => h("div", { class: "tooltip", role: "too
 
 let dialogCount = 0; // numbers the dialogs, for the ids their labels and forms refer to
 
-// dialog is a Dialog named title, over its body, an answer or a form's fields, and its actions: Cancel, then action, in
 // scrimClose are the attributes that have a press on the scrim around a dialog close it: one that began there, so that a
 // selection in a field whose end is out there leaves the dialog open.
 function scrimClose() {
@@ -145,6 +144,7 @@ function scrimClose() {
   return { onpointerdown: (e) => { isPressed = e.target === e.currentTarget; }, onclick: (e) => { if (isPressed && e.target === e.currentTarget) e.currentTarget.close(); } };
 }
 
+// dialog is a Dialog named title, over its body, an answer or a form's fields, and its actions: Cancel, then action, in
 // danger where it can't be undone, which sends the form; without an action, Close alone. lead stands at the actions'
 // start, away from them. With wide, it is 720 wide, for a table. The x, Cancel and a press on the scrim close it. It
 // answers its element, its form and its action's button, and refusal, the failure at its body's head.

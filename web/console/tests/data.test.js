@@ -4,7 +4,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
-import { rulesOf, sourceOf } from "./support/stylesheet.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { actionsCell, actionsColumn, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellTags, codeCell, figure, groupHead, groupRow, limitTone, lineOfStops, menuCell, meter, mutedCell, numberCell, numberedSteps, rail, shareMeter, table, tableBody,
   tableRow } from "../public/assets/lib/ui/data.js";
