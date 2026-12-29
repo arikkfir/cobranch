@@ -387,7 +387,7 @@ The bar is the composer of the page's own subject. What it says is written befor
 
 #### The palette
 
-⌘K, or Ctrl+K elsewhere than on a Mac, opens a search field in the bar's place, over which the names that its words find stand. So do Search on the island, the magnifier of a phone's header and the key at the bar's end. It has two groups: **Jump to** finds, by name, what the Console already lists, and **Give work** hands an agent a task, for whoever holds `agents.assign`. Jump to is here, and Give work comes in a branch of its own.
+⌘K, or Ctrl+K elsewhere than on a Mac, opens a search field in the bar's place, over which the names that its words find stand. So do Search on the island, the magnifier of a phone's header and the key at the bar's end. It has two groups: **Jump to** finds, by name, what the Console already lists, and **Give work** hands an agent a task, for whoever holds `agents.assign`.
 
 | Jump to finds                                        | By                             | For a visitor                            |
 | ---------------------------------------------------- | ------------------------------ | ---------------------------------------- |
@@ -406,6 +406,19 @@ The bar is the composer of the page's own subject. What it says is written befor
 - **Enter waits for the row it goes to,** when it is pressed before that row has come. It then goes only to one whose name holds what was typed, and for an issue's identifier only to that issue. Whoever pressed it saw no other.
 - **Before a word is typed it shows what the viewer had to do with last,** as the island's menus do: the branches of the repository on screen that changed last, then issues, agents and artifacts.
 - **It holds no request open,** so no budget counts it, and no page back: it lies in the shell, where a page that draws itself again leaves it as it is.
+
+Give work stands under the names, with three agents at most, of those that have a model and aren't retired:
+
+| Typed                                                     | Give work offers                                                        |
+| --------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Nothing                                                   | "Give Researcher a task"                                                |
+| An agent's name                                           | That agent, "Give Builder a task"                                       |
+| More than one word, or one that turns out to name nothing | The words as a task, "Ask Researcher to compare queue times this month" |
+| One word that names something else, or an identifier      | Nobody                                                                  |
+
+- **Nothing starts from the palette.** A row opens the dialog that the agent's page has, with the agent picked, the words as the task's title, and the repository of the page. The task starts once its viewer presses Assign there. Words too long for a title are its instructions too.
+- **The free come first,** then those that the viewer opened last. An agent is "free now" while no task of its is queued, runs or waits, which the read of the island's Agents says, and "busy" otherwise. Where that read failed, the row says neither. On a repository's pages an agent of another repository isn't offered before its name is typed, since it works in its own alone.
+- **What is typed is a name before it is a task.** So the first name found stays the marked row, and with none found no row is marked until the issues have come: Enter pressed before then waits, and opens the dialog only if no issue has those words in its name.
 
 `lib/palette.js` reads and opens, `lib/palettedata.js` says what matches and in which order, and `lib/ui/palette.js` draws.
 

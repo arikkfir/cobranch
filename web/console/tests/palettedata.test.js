@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 
-const { distanceOf, inPlace, isIdentifier, isMeant, jumpRows, latelyRows, notesOf, saidOf, stillFound, wordsOf } = await import("../public/assets/lib/palettedata.js");
+const { distanceOf, inPlace, isIdentifier, isMeant, jumpRows, latelyRows, notesOf, saidOf, stillFound, wordsOf, workRows } = await import("../public/assets/lib/palettedata.js");
 
 const thing = (kind, name, more = {}) => ({ kind, key: name, name, href: "/acme/" + name, ...more });
 const branch = (number, name, more) => thing("branch", name, { aliases: ["#" + number, String(number)], ...more });
@@ -135,8 +135,42 @@ test("notesOf says what doesn't show, and never too soon that there is nothing",
   for (const { name, of, want } of cases) await t.test(name, () => assert.deepEqual(notesOf({ hasRows: false, ...of }), want));
 });
 
+test("workRows says which agents to give work to, and what", async (t) => {
+  const agent = (name, more) => thing("work", name, { aliases: [name.toLowerCase() + "-bot"], isBusy: false, ...more });
+  const agents = [agent("Builder", { isBusy: true }), agent("Critic"), agent("Planner"), agent("Researcher"), agent("Scribe", { repositoryID: "r1", visitRank: 0 })];
+  const cases = [
+    { name: "nothing typed: the free ones first, those opened last before the others", typed: " ", want: ["Scribe", "Critic", "Planner"] },
+    { name: "a busy one, where no three are free", typed: "", of: agents.slice(0, 3), want: ["Critic", "Planner", "Builder"] },
+    { name: "one not known to be free counts as one that is", typed: "", of: [agent("Builder", { isBusy: true }), agent("Critic", { isBusy: undefined })], want: ["Critic", "Builder"] },
+    { name: "on the pages of another repository than its own, not it", typed: "", options: { repositoryID: "r2" }, want: ["Critic", "Planner", "Researcher"] },
+    { name: "on those of its own, it too", typed: "", options: { repositoryID: "r1" }, want: ["Scribe", "Critic", "Planner"] },
+    { name: "a name, whatever else has it", typed: "crit", options: { hasNames: true, isSearching: true }, want: ["Critic"] },
+    { name: "a name of its own, on another repository's page", typed: "scribe", options: { repositoryID: "r2" }, want: ["Scribe"] },
+    { name: "a username", typed: "planner-b", want: ["Planner"] },
+    { name: "letters within a name are none", typed: "ild", options: { hasNames: true }, want: [] },
+    { name: "a word that names something else", typed: "push", options: { hasNames: true }, want: [] },
+    { name: "a word that may still name an issue", typed: "push", options: { isSearching: true }, want: [] },
+    { name: "a word that names nothing", typed: "push", want: ["Scribe", "Critic", "Planner"], title: "push" },
+    { name: "more words than one, whatever they name", typed: " Queue  times ", options: { hasNames: true, isSearching: true }, want: ["Scribe", "Critic", "Planner"], title: "Queue  times" },
+    { name: "an issue's identifier", typed: "acme-7", options: { issueKey: "ACME" }, want: [] },
+    { name: "another's isn't one", typed: "utf-8", options: { issueKey: "ACME" }, want: ["Scribe", "Critic", "Planner"], title: "utf-8" },
+    { name: "those that show stay where they are, as they are by now", typed: "", options: { shown: [agent("Builder", { isBusy: undefined })] }, of: agents.slice(0, 3), want: ["Builder", "Critic", "Planner"] },
+  ];
+  for (const { name, typed, of = agents, options, want, title = "" } of cases) {
+    await t.test(name, () => {
+      const rows = workRows(of, typed, options);
+      assert.deepEqual(names(rows), want);
+      assert.ok(rows.every((row) => row.kind === "work" && row.title === title && row.isBusy === of.find((one) => one.name === row.name).isBusy));
+    });
+  }
+  assert.deepEqual(workRows([], "queue times"), []);
+  assert.deepEqual(names(workRows(agents, "", { shown: [agent("Gone")] })), ["Gone", "Scribe", "Critic"], "three at most, with one that shows and is gone by now");
+});
+
 test("saidOf counts the rows, and says what the notes do", () => {
   assert.equal(saidOf(1, []), "One result");
   assert.equal(saidOf(8, ["Couldn’t read the artifacts."]), "Eight results. Couldn’t read the artifacts.");
   assert.equal(saidOf(0, ["Reading…"]), "Reading…");
+  assert.equal(saidOf(2, [], 3), "Two results. Three agents to give work to");
+  assert.equal(saidOf(0, ["Searching issues…"], 1), "Searching issues… One agent to give work to");
 });

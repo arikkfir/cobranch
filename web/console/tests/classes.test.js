@@ -15,7 +15,7 @@ import * as data from "../public/assets/lib/ui/data.js";
 import { checkbox, copyField, editableWord, fieldRow, formField, option, optionsField, radio, searchField, select, selectBox, sentence, sentences, showError, switchControl, textArea, textField,
   wordPanel } from "../public/assets/lib/ui/forms.js";
 import * as overlay from "../public/assets/lib/ui/overlay.js";
-import { palette, paletteBranchRow, paletteRow } from "../public/assets/lib/ui/palette.js";
+import { palette, paletteBranchRow, paletteRow, paletteWorkRow } from "../public/assets/lib/ui/palette.js";
 import { agentAvatar, avatarStack, machineAvatar, personAvatar, principal, principalCard, principalFace, unclaimedAvatar } from "../public/assets/lib/ui/people.js";
 import * as shell from "../public/assets/lib/ui/shell.js";
 import { codeChip, key, pill, statusDisc, statusIcon, statusWord } from "../public/assets/lib/ui/status.js";
@@ -232,7 +232,7 @@ function drawnAskBar() {
 }
 function drawnPalette() {
   const { el, show } = palette({ placeholder: "Jump to", close() {} });
-  show({ heading: "Jump to", rows: [paletteRow("api", { stands: "Repository" }), paletteBranchRow("a", 1, { stands: "Blocked", isBlocked: true })], notes: ["Reading…"] });
+  show([{ heading: "Jump to", rows: [paletteRow("api", { stands: "Repository" }), paletteBranchRow("a", 1, { stands: "Blocked", isBlocked: true })], notes: ["Reading…"] }, { heading: "Give work", rows: [paletteWorkRow("Builder", "", { isBusy: false })] }]);
   return [el];
 }
 
@@ -242,7 +242,7 @@ function drawnPalette() {
 for (const [path, drawn, others] of [["ui/actions.css", drawnActions, []], ["ui/forms.css", drawnForms, ["ui/actions.css"]], ["ui/status-and-people.css", drawnStatusAndPeople, []],
   ["ui/containers.css", drawnContainers, ["ui/actions.css", "ui/data.css", "ui/status-and-people.css"]], ["ui/conversation.css", drawnConversation, ["components.css", "ui/actions.css", "ui/status-and-people.css"]], ["ui/data.css", drawnData, ["components.css", "ui/actions.css"]],
   ["ui/overlay.css", drawnOverlays, ["ui/actions.css", "ui/containers.css", "ui/status-and-people.css"]], ["ui/shell.css", drawnShell, ["components.css", "ui/actions.css", "ui/overlay.css", "ui/status-and-people.css"]],
-  ["ui/askbar.css", drawnAskBar, ["ui/actions.css", "ui/containers.css", "ui/conversation.css", "ui/status-and-people.css"]], ["ui/palette.css", drawnPalette, ["ui/actions.css", "ui/overlay.css"]]]) {
+  ["ui/askbar.css", drawnAskBar, ["ui/actions.css", "ui/containers.css", "ui/conversation.css", "ui/status-and-people.css"]], ["ui/palette.css", drawnPalette, ["ui/actions.css", "ui/overlay.css", "ui/status-and-people.css"]]]) {
   test(path + " rules each class its builders write, at rest too, and no other", () => {
     const css = readFileSync(new URL("public/assets/" + path, root), "utf8");
     const own = [css.replace(/:not\([^()]*\)/g, ""), withoutStates(css)].map((rules) => [...ruledIn(rules)].filter((name) => name !== "icon").sort());

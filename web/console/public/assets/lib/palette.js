@@ -3,10 +3,14 @@
 // what the Console lists already, as its viewer may read it, and searches no code, message or log: a visitor finds what the
 // organization makes public. Enter goes to the marked row, and what is typed is sent to nobody.
 //
+// Under the names it offers agents to give work to, for a viewer who may (Give work), what is typed being the task: a press
+// or Enter opens the dialog that an agent's page has, and nothing starts before Assign is pressed there.
+//
 // It lies in the shell, beside the page's main element and never in it, and holds no request: it reads its lists as it
 // opens (lib/sections.js), and asks for issues as the viewer types. What it finds, and in which order, is
 // lib/palettedata.js's, and how it looks lib/ui/palette.js's.
 
+import { assignTask } from "./agentdialogs.js";
 import { api } from "./api.js";
 import { orgPages } from "./assets.js";
 import { branchStatuses } from "./branchdata.js";
@@ -14,7 +18,7 @@ import { branchHref, holdsIssues, issuePath, issuesPath } from "./issues.js";
 import { closeMenu, closeMenuIn } from "./menu.js";
 import { shownStatus } from "./mergequeue.js";
 import { visiting } from "./organization.js";
-import { inPlace, isIdentifier, isMeant, jumpRows, keyOf, kindNames, latelyRows, notesOf, saidOf, stillFound, wordsOf } from "./palettedata.js";
+import { inPlace, isIdentifier, isMeant, jumpRows, keyOf, kindNames, latelyRows, notesOf, saidOf, stillFound, wordsOf, workRows } from "./palettedata.js";
 import { readStore } from "./reads.js";
 import { revealInPart, shows } from "./scroll.js";
 import { latestItems, openedKeys, readSection, sectionEntry } from "./sections.js";
@@ -24,7 +28,7 @@ import { issueStatuses, issueStatusIcon } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
 import { iconButton } from "./ui/actions.js";
 import { askBarSearch } from "./ui/askbar.js";
-import { palette, paletteBranchRow, paletteRow } from "./ui/palette.js";
+import { palette, paletteBranchRow, paletteRow, paletteWorkRow } from "./ui/palette.js";
 import { agentAvatar } from "./ui/people.js";
 import { islandSearch } from "./ui/shell.js";
 
@@ -39,7 +43,7 @@ let page = null; // { org, can } of the page on screen, or null where it is no o
 let back = null; // what had the focus as the palette opened, which gets it back
 let opened = null; // { isLate, sayTimer, stop } while it is open: whether its lists have had their time, and what stops what waits
 let typed = "", isMoved = false; // what is typed, and whether the viewer moved among its rows since
-let rows = [], markedKey = null; // the things that show, and the marked one's (keyOf)
+let rows = [], agentRows = [], markedKey = null; // the things that show, the agents to give work to under them, and the marked one's (keyOf)
 let drawnRows = new Map(); // what draws each of them, by keyOf: { says, row }
 let isGoing = false; // whether Enter was pressed before the row that it goes to had come
 let search = null; // { key, issues, isSearching, hasFailed, stop } of the search for issues with what is typed
@@ -127,6 +131,7 @@ function startOver() {
   typed = field.value;
   isMoved = isGoing = false;
   rows = [];
+  agentRows = [];
   markedKey = null;
   toStart();
 }
@@ -140,7 +145,7 @@ function read() {
 }
 
 // things are what the lists hold, by name, each as lib/palettedata.js has them: all that is found by name in all, and
-// what shows before a word is typed in lately.
+// what shows before a word is typed in lately, with the agents that the viewer may give work to (workers).
 function things(listsByName) {
   const { org } = page, slug = repositoryOnScreen(org), valueOf = (name) => valueIn(listsByName, name);
   const visitRanks = (part) => { const keys = openedKeys(org, part); return ({ key }) => { const at = keys.indexOf(key); return at < 0 ? undefined : at; }; };
@@ -148,11 +153,13 @@ function things(listsByName) {
   const branches = (valueOf("branches") ?? []).map((b) => ({ kind: "branch", key: b.name, name: b.name, aliases: b.status ? ["#" + b.number, String(b.number)] : [], number: b.status ? b.number : null, status: b.status ? shownStatus(b) : null, updatedAt: b.updatedAt, href: branchHref(org, slug, b.name) }));
   const repositories = (valueOf("repositories")?.items ?? []).map((r) => ({ kind: "repository", key: r.key, name: r.key, aliases: r.name ? [r.name] : [], glyph: r.icon, href: r.href, isHere: r.key === slug }));
   const views = (valueOf("issues")?.views ?? []).map((v) => ({ kind: "view", key: v.id, name: v.name, glyph: v.glyph, href: v.href }));
+  const agents = valueOf("agents")?.items ?? [];
   const agentOf = (a) => ({ kind: "agent", key: a.key, name: a.name, aliases: a.username ? [a.username] : [], href: a.href, visitRank: agentRank(a) });
   const artifactOf = (a) => ({ kind: "artifact", key: a.key, name: a.title, glyph: "file", href: a.href, visitRank: artifactRank(a) });
   const latestOf = (name, part) => (valueOf(name) ? latestItems(org, part) : []);
   return {
-    all: [...branches, ...repositories, ...views, ...(valueOf("agents")?.items ?? []).map(agentOf), ...(valueOf("artifacts")?.items ?? []).map(artifactOf)],
+    all: [...branches, ...repositories, ...views, ...agents.map(agentOf), ...(valueOf("artifacts")?.items ?? []).map(artifactOf)],
+    workers: page.can("agents.assign") ? agents.filter(({ hasModel }) => hasModel).map((a) => ({ ...agentOf(a), kind: "work", isBusy: a.isBusy, repositoryID: a.repositoryID })) : [],
     lately: { branches, repositories, issues: latestOf("issues", "issues").map(issueOf), agents: latestOf("agents", "agents").map(agentOf), artifacts: latestOf("artifacts", "artifacts").map(artifactOf) },
   };
 }
@@ -160,12 +167,15 @@ function things(listsByName) {
 const valueIn = (listsByName, name) => { const entry = listsByName.get(name)?.entry; return entry?.failed ? undefined : entry?.value; };
 const issueOf = (i) => ({ kind: i.kind === "epic" ? "epic" : "issue", key: i.identifier, name: plainSubject(i.title), title: i.title, aliases: [i.identifier], status: i.status, href: i.href });
 
+// repositoryItem is the repository that the page on screen is in, as the island's menu has it, once that is read.
+const repositoryItem = (listsByName) => valueIn(listsByName, "repositories")?.items.find(({ key }) => key === repositoryOnScreen(page.org));
+
 // searchedIssues is where the issues are searched, as the API's list of them takes it: all that a member reads, or, for a
 // visitor, those of the repository on screen; null where there are none to search.
 function searchedIssues(listsByName) {
   const { org } = page;
   if (!visiting(org)) return holdsIssues(org, "issues.read") ? {} : null;
-  const repository = valueIn(listsByName, "repositories")?.items.find(({ key }) => key === repositoryOnScreen(org));
+  const repository = repositoryItem(listsByName);
   return repository ? { repository: repository.id } : null;
 }
 
@@ -195,9 +205,10 @@ function drawRow(thing) {
   const { kind, name, href, glyph, number, status } = thing, kindName = kindNames[kind];
   const moveHere = () => {
     holdHeight();
-    if (!isMoved || keyOf(thing) !== markedKey) moveTo(rows.findIndex((one) => keyOf(one) === keyOf(thing)));
+    if (!isMoved || keyOf(thing) !== markedKey) moveTo(shownRows().findIndex((one) => keyOf(one) === keyOf(thing)));
   };
   const attrsOf = (stands, ...said) => ({ href, stands, name: said.filter(Boolean).join(", "), onpointermove: moveHere, onpointerdown: moveHere });
+  if (kind === "work") return paletteWorkRow(name, thing.title, { isBusy: thing.isBusy, onclick: () => giveWork(thing), onpointermove: moveHere, onpointerdown: moveHere });
   if (kind === "branch") {
     const statusWord = status && branchStatuses[status].word;
     return paletteBranchRow(name, number, { ...attrsOf(statusWord ?? kindName, name, number && "#" + number, kindName, statusWord), isBlocked: status === "blocked" });
@@ -206,10 +217,20 @@ function drawRow(thing) {
   return paletteRow(name, { ...attrsOf(kindName, name, kindName), ...(kind === "agent" ? { lead: agentAvatar(name) } : { glyph }) });
 }
 
+// giveWork opens the dialog that gives an agent a task, that of its row, in the repository on screen, in the palette's place.
+function giveWork({ key, name, repositoryID, title }) {
+  const { org } = page, agent = { id: key, name, repositoryID }, repository = repositoryItem(lists());
+  close();
+  assignTask(org, [agent], agent, undefined, { title, repositoryID: repository?.id });
+}
+
+// shownRows are the things that show, in their order: those to jump to, then the agents to give work to.
+const shownRows = () => [...rows, ...agentRows];
+
 // drawRows draws the rows, those that say what they did already as they are, so that a press on one is never lost.
 function drawRows() {
   const before = drawnRows;
-  drawnRows = new Map(rows.map((thing) => {
+  drawnRows = new Map(shownRows().map((thing) => {
     const key = keyOf(thing), says = JSON.stringify({ ...thing, updatedAt: null, visitRank: null });
     return [key, before.get(key)?.says === says ? before.get(key) : { says, row: drawRow(thing) }];
   }));
@@ -221,25 +242,30 @@ function drawRows() {
 function draw() {
   const { org } = page, listsByName = lists(), entries = [...listsByName.values()].map(({ entry }) => entry), isReading = !opened.isLate && entries.some((entry) => !entry?.settled);
   searchIssues(listsByName);
-  const { all, lately } = things(listsByName), { issues = [], isSearching = false, hasFailed = false } = search ?? {}, hasWords = typed.trim() !== "";
+  const { all, workers, lately } = things(listsByName), { issues = [], isSearching = false, hasFailed = false } = search ?? {}, hasWords = typed.trim() !== "";
   if (isReading) rows = [];
   else if (hasWords) rows = jumpRows(all, typed, { issues, isSearching, isMoved, shown: rows });
   else rows = isMoved ? inPlace(latelyRows(lately, location.pathname), rows) : latelyRows(lately, location.pathname);
+  agentRows = isReading ? [] : workRows(workers, typed, { issueKey: org.issueKey, repositoryID: repositoryItem(listsByName)?.id, hasNames: rows.length > 0, isSearching, shown: hasWords || isMoved ? agentRows : [] });
   const isUnread = (entry) => (entry?.failed && !entry.reading) || (opened.isLate && !entry?.settled);
   const unread = [...listsByName].filter(([, { entry }]) => isUnread(entry)).map(([name]) => name);
   if (valueIn(listsByName, "issues")?.views === null) unread.push("views");
   const notes = notesOf({ typed, hasRows: rows.length > 0, isReading, isSearching, unread: [...new Set([...unread, ...(hasFailed ? ["issues"] : [])])] });
-  show({ heading: hasWords || !rows.length || rows[0].kind === "repository" ? "Jump to" : "Lately", rows: drawRows(), notes });
-  markAt(hasWords && !isMoved ? 0 : Math.max(0, markedIndex()));
+  const drawn = drawRows(), jumpTo = { heading: hasWords || !rows.length || rows[0].kind === "repository" ? "Jump to" : "Lately", rows: drawn.slice(0, rows.length), notes };
+  show(agentRows.length ? [jumpTo, { heading: "Give work", rows: drawn.slice(rows.length) }] : [jumpTo]);
+  if (isMoved) markAt(Math.max(0, markedIndex()));
+  else markAt(hasWords ? (isSearching && !rows.length ? -1 : 0) : Math.max(0, markedIndex()));
   clearTimeout(opened.sayTimer);
-  if (!isReading && !isSearching) opened.sayTimer = setTimeout(() => say(saidOf(rows.length, notes)), saidRest);
-  if (isGoing && !isWaiting() && rows.length && isMeant(rows[0], typed, org.issueKey)) go();
+  if (!isReading && !isSearching) opened.sayTimer = setTimeout(() => say(saidOf(rows.length, notes, agentRows.length)), saidRest);
+  const [first] = shownRows();
+  if (isGoing && !isWaiting() && first && (first.kind === "work" ? hasWords : isMeant(first, typed, org.issueKey))) go();
 }
 
-const markedIndex = () => rows.findIndex((thing) => keyOf(thing) === markedKey);
-// markAt marks the row at index, and answers it.
+const markedIndex = () => shownRows().findIndex((thing) => keyOf(thing) === markedKey);
+// markAt marks the row at index, or none at -1, and answers it.
 function markAt(index) {
-  markedKey = rows[index] ? keyOf(rows[index]) : null;
+  const thing = shownRows()[index];
+  markedKey = thing ? keyOf(thing) : null;
   return mark(index);
 }
 // moveTo marks the row at index, for a viewer who moves there, and answers it: no row that comes later takes its place.
@@ -251,7 +277,7 @@ function moveTo(index) {
 
 // isWaiting is whether the row that Enter goes to may still be on its way: the first that comes, or the issue whose
 // identifier is typed whole.
-const isWaiting = () => !isMoved && (search?.isSearching ? isIdentifier(typed, page.org.issueKey) || !rows.length : !rows.length && [...lists().values()].some(({ entry }) => !entry?.settled));
+const isWaiting = () => !isMoved && (search?.isSearching ? isIdentifier(typed, page.org.issueKey) || !rows.length : !shownRows().length && [...lists().values()].some(({ entry }) => !entry?.settled));
 // go goes to the marked row, as a press on it does, or once it has come, if it is what was meant (isMeant).
 function go() {
   isGoing = isWaiting();
@@ -270,8 +296,9 @@ el.addEventListener("keydown", (e) => {
   } else if (e.target !== field) return;
   else if (e.key === "Enter") {
     if (!e.repeat) go(); // the Enter that opened the palette, still held, goes nowhere
-  } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && rows.length) {
-    revealInPart(moveTo((markedIndex() + (e.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length), "nearest");
+  } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && shownRows().length) {
+    const { length } = shownRows(), at = markedIndex();
+    revealInPart(moveTo((e.key === "ArrowDown" ? at + 1 : Math.max(at, 0) - 1 + length) % length), "nearest");
   } else return;
   e.preventDefault();
 });

@@ -692,7 +692,7 @@ test("opened again, it shows what it had, then what is new", async (t) => {
 });
 
 test("what a screen reader is told of it", async () => {
-  const path = organization();
+  const path = organization({ permissions: ["org.read", "agents.assign"], agents: [agent("a1", "Builder", { model: "opus" })] });
   await show("/website");
   pressShortcut();
   await settled();
@@ -701,17 +701,25 @@ test("what a screen reader is told of it", async () => {
   assert.equal(el().getAttribute("role"), "dialog");
   assert.equal(el().getAttribute("aria-label"), "Jump to");
   for (const [name, value] of Object.entries({ role: "combobox", "aria-autocomplete": "list", "aria-controls": list.id, "aria-expanded": "true", "aria-label": "Jump to" })) assert.equal(field().getAttribute(name), value, name);
-  assert.equal(list.getAttribute("aria-label"), "Lately");
-  assert.ok(options().every((row) => row.parentElement === list && row.getAttribute("tabindex") === "-1" && row.hasAttribute("data-nav")));
-  assert.equal(list.querySelector(".menu-note, .menu-heading"), null, "the list holds its options alone");
+  assert.equal(list.getAttribute("aria-label"), "Jump to");
+  assert.deepEqual([...list.children].map((group) => [group.getAttribute("role"), group.getAttribute("aria-label")]), [["group", "Lately"], ["group", "Give work"]]);
+  assert.ok(options().every((row) => [...list.children].includes(row.parentElement) && row.getAttribute("tabindex") === "-1"));
+  assert.deepEqual(options().map((row) => [row.tagName, row.hasAttribute("data-nav")]).slice(-2), [["A", true], ["BUTTON", false]], "what gives work goes nowhere");
   assert.equal(list.parentElement.getAttribute("tabindex"), "-1", "and what scrolls is no stop of Tab's");
   answers[path + "/issues"] = { issues: [] };
   typeWords("nothing like it");
   await passed(searchRest);
+  assert.ok(el().querySelectorAll(".menu-heading, .menu-note").every((line) => line.getAttribute("role") === "presentation"), "neither is an option");
+  assert.equal(field().getAttribute("aria-activedescendant"), options()[0].id);
+  await passed(saidRest);
+  assert.equal(status(), "Nothing here is called “nothing like it”. Jump to finds names, not code, messages or logs. One agent to give work to");
+  answers[path + "/agents"] = { agents: [] };
+  pressShortcut();
+  await openRead();
+  typeWords("nothing like it");
+  await passed(searchRest);
   assert.equal(field().getAttribute("aria-expanded"), "false");
   assert.equal(field().getAttribute("aria-activedescendant"), null);
-  await passed(saidRest);
-  assert.match(status(), /^Nothing here is called “nothing like it”/);
 });
 
 test("a visitor finds what the organization makes public, and is asked for nothing else", async (t) => {
@@ -881,4 +889,217 @@ test("it holds no page back, and no request", async () => {
   main.replaceChildren(h("h1", {}, "Drawn again"));
   assert.ok(isOpen());
   assert.equal(document.activeElement, field());
+});
+
+// givers is an organization whose viewer may give work, with four agents: two busy, one of a repository's own, and two that
+// can't take a task.
+const givers = (more = {}) => {
+  const path = organization({ permissions: ["org.read", "agents.assign"], agents: [agent("a1", "Builder", { model: "opus" }), agent("a2", "Planner", { model: "opus" }), agent("a3", "Researcher", { model: "opus" }), agent("a4", "Scribe", { model: "opus", repositoryID: "r-push-relay" }), agent("a5", "Newborn"), agent("a6", "Gone", { model: "opus", retiredAt: "2026-12-01T09:00:00Z" })], ...more });
+  answers[path + "/tasks"] = { tasks: [{ number: 6, state: "queued", title: "Wait", agent: { id: "a1" } }, { number: 5, state: "waiting", title: "Ask", agent: { id: "a2" } }] };
+  return path;
+};
+const work = () => [...(el().querySelector('[role=group][aria-label="Give work"]')?.querySelectorAll("[role=option]") ?? [])].map(said);
+
+test("it offers agents to give work to, for what is typed", async (t) => {
+  const path = givers();
+  await show("/website");
+  await t.test("the free ones first before a word is typed, by one read of the tasks", async () => {
+    const requests = await queried(openRead);
+    assert.deepEqual(work(), ["Give Researcher a task, free now", "Give Builder a task, busy", "Give Planner a task, busy"], "without the one that works in another repository, one without a model and a retired one");
+    assert.equal(asked.filter((one) => one === path + "/tasks").length, 1);
+    assert.deepEqual(requests.map((query) => query.getAll("state")).filter((states) => states.length), [["queued", "running", "waiting"]]);
+    assert.deepEqual(marked(), ["feature/push-worker, #412, Branch, Blocked"], "and the first name stays the marked row");
+  });
+  await t.test("the one whose name is typed", async () => {
+    await openRead();
+    typeWords("scri");
+    assert.deepEqual([rowsSaid(), marked()], [["Scribe, Agent", "Give Scribe a task, free now"], ["Scribe, Agent"]]);
+  });
+  answers[path + "/issues"] = { issues: [] };
+  await t.test("the words as a task, at once for more than one, with none marked before the issues have come", async () => {
+    await openRead();
+    typeWords(" Compare queue times ");
+    assert.deepEqual([rowsSaid(), marked()], [["Ask Researcher to Compare queue times, free now", "Ask Builder to Compare queue times, busy", "Ask Planner to Compare queue times, busy"], []]);
+    await passed(searchRest);
+    assert.deepEqual(marked(), ["Ask Researcher to Compare queue times, free now"]);
+  });
+  await t.test("one word that names nothing, once that is known", async () => {
+    await openRead();
+    typeWords("tidy");
+    assert.deepEqual([work(), notes()], [[], ["Searching issues…"]]);
+    await passed(searchRest);
+    assert.equal(work()[0], "Ask Researcher to tidy, free now");
+    typeWords("relay");
+    await passed(searchRest);
+    assert.deepEqual([rowsSaid(), work()], [["push-relay, Repository"], []]);
+  });
+  await t.test("none for an issue's identifier, whatever it finds", async () => {
+    await openRead();
+    typeWords("acme-99");
+    await passed(searchRest);
+    assert.deepEqual(rowsSaid(), []);
+    typeWords("utf-8");
+    await passed(searchRest);
+    assert.equal(work()[0], "Ask Researcher to utf-8, free now", "whose key is the organization's");
+  });
+});
+
+test("who may give no work is offered none", async () => {
+  givers({ permissions: ["org.read"] });
+  await show("/website");
+  await openRead();
+  assert.deepEqual(el().querySelectorAll("[role=group]").map((group) => group.getAttribute("aria-label")), ["Lately"]);
+  typeWords("builder");
+  assert.deepEqual(rowsSaid(), ["Builder, Agent"]);
+  typeWords("compare queue times");
+  assert.deepEqual(work(), []);
+});
+
+test("where the tasks can't be read, it doesn't say who is free", async () => {
+  const path = givers();
+  statuses[path + "/tasks"] = 500;
+  await show("/website");
+  await openRead();
+  assert.deepEqual(work(), ["Give Builder a task", "Give Planner a task", "Give Researcher a task"]);
+});
+
+test("a row that gives work opens the agent's dialog, and nothing starts before Assign", async (t) => {
+  const opened = async (typed, choose) => {
+    const path = givers(), main = await show("/website"), button = h("button", {}, "On the page");
+    main.append(button);
+    button.focus();
+    await openRead();
+    answers[path + "/issues"] = { issues: [] };
+    typeWords(typed);
+    await passed(searchRest);
+    asked.length = 0;
+    choose();
+    assert.ok(!isOpen());
+    assert.equal(document.activeElement, button, "the focus is back for the dialog to give back");
+    await settled();
+    assert.deepEqual(asked, [path + "/repos"], "it reads the repositories, and sends nothing");
+    const dialog = document.querySelector("dialog"), [title, repository] = [dialog.querySelector("input"), dialog.querySelectorAll("select").at(-1)];
+    return { dialog, title, repository, instructions: dialog.querySelector("textarea") };
+  };
+  await t.test("with the words as the title, in the repository on screen, by Enter", async () => {
+    const { dialog, title, repository, instructions } = await opened("Compare queue times", () => press("Enter"));
+    assert.match(dialog.textContent, /Give Researcher a task/);
+    assert.deepEqual([title.value, instructions.defaultValue], ["Compare queue times", ""]);
+    assert.equal(repository.querySelectorAll("option").find((option) => option.selected)?.value, "r-website");
+  });
+  await t.test("without a title for an agent whose name is typed, in its own repository, by a press", async () => {
+    const { dialog, title, repository } = await opened("scribe", () => options().at(-1).click());
+    assert.match(dialog.textContent, /Give Scribe a task/);
+    assert.equal(title.value, "");
+    assert.deepEqual(repository.querySelectorAll("option").map((option) => option.value), ["r-push-relay"]);
+  });
+  await t.test("with words too long for a title as its instructions too", async () => {
+    const words = "word ".repeat(60).trim(), { title, instructions } = await opened(words, () => press("Enter"));
+    assert.deepEqual([title.value, instructions.defaultValue], [words.slice(0, 200), words]);
+  });
+});
+
+test("Enter pressed before the issues came opens no dialog for words that one of them holds", async (t) => {
+  const path = givers();
+  await show("/website");
+  const went = [];
+  el().addEventListener("click", (e) => { const row = e.target.closest("[role=option]"); if (row) went.push(said(row)); });
+  for (const [name, issues, want] of [["the issue, once it came", [issue(88, "Queue times grow")], "ACME-88 Queue times grow, Issue, In progress"], ["the task, once none did", [], "Ask Researcher to queue times, free now"]]) {
+    await t.test(name, async () => {
+      went.length = 0;
+      if (!isOpen()) await openRead();
+      answers[path + "/issues"] = { issues };
+      typeWords("queue times");
+      press("Enter");
+      assert.deepEqual(went, []);
+      await passed(searchRest);
+      assert.deepEqual(went, [want]);
+      await settled();
+      if (isOpen()) pressShortcut();
+    });
+  }
+});
+
+test("the arrows and the mouse go from the names on to the agents, and around", async () => {
+  givers();
+  await show("/website");
+  await openRead();
+  const all = rowsSaid(), row = options().at(-3);
+  for (const words of all) {
+    assert.deepEqual(marked(), [words]);
+    press("ArrowDown");
+  }
+  assert.deepEqual(marked(), [all[0]]);
+  press("ArrowUp");
+  press("ArrowUp");
+  assert.deepEqual(marked(), [all.at(-2)]);
+  row.dispatchEvent({ type: "pointermove", bubbles: true });
+  assert.deepEqual(marked(), ["Give Researcher a task, free now"]);
+  press("ArrowDown");
+  assert.deepEqual(marked(), ["Give Builder a task, busy"]);
+  const pressed = { type: "mousedown", bubbles: true };
+  row.dispatchEvent(pressed);
+  assert.ok(pressed.defaultPrevented, "and a press on one leaves the focus in the field");
+  typeWords("compare queue times");
+  press("ArrowUp");
+  assert.deepEqual(marked(), [rowsSaid().at(-1)], "up from none is the last");
+});
+
+test("no agent's row moves as who is free changes, once words are typed or the viewer moved", async (t) => {
+  const path = givers();
+  await show("/website");
+  await openRead();
+  answers[path + "/tasks"] = { tasks: [{ number: 7, state: "queued", title: "Next", agent: { id: "a3" } }] };
+  const ways = { "before that": [() => {}, ["Give Builder a task, free now", "Give Planner a task, free now", "Give Researcher a task, busy"]], "once moved": [() => press("ArrowDown"), ["Give Researcher a task, busy", "Give Builder a task, free now", "Give Planner a task, free now"]],
+    "with words typed": [() => typeWords("queue times"), ["Ask Researcher to queue times, busy", "Ask Builder to queue times, free now", "Ask Planner to queue times, free now"]] };
+  const tasks = answers[path + "/tasks"];
+  for (const [name, [act, want]] of Object.entries(ways)) {
+    await t.test(name, async () => {
+      answers[path + "/tasks"] = { tasks: [{ number: 6, state: "queued", title: "Wait", agent: { id: "a1" } }, { number: 5, state: "waiting", title: "Ask", agent: { id: "a2" } }] };
+      await openRead();
+      pressShortcut();
+      answers[path + "/tasks"] = tasks;
+      pressShortcut();
+      act();
+      assert.match(work()[0], /Researcher .*free now$/, "what was read last shows at once");
+      await settled();
+      await settled();
+      assert.deepEqual(work(), want);
+    });
+  }
+});
+
+test("Enter pressed early goes to no agent that nobody named, and waits for no list once one is marked", async (t) => {
+  const went = [], answered = () => new Promise((resolve) => setImmediate(resolve));
+  const watched = async (after, more) => {
+    const path = givers(more);
+    await show(after);
+    went.length = 0;
+    return path;
+  };
+  el().addEventListener("click", (e) => { const row = e.target.closest("[role=option]"); if (row) went.push(said(row)); });
+  await t.test("before a word is typed", async () => {
+    await watched("/agents/a1", { repositories: [], issues: [], artifacts: [], agents: [agent("a1", "Builder", { model: "opus" })] });
+    pressShortcut();
+    press("Enter");
+    await settled();
+    await settled();
+    assert.deepEqual([rowsSaid(), went], [["Give Builder a task, busy"], []]);
+  });
+  await t.test("with a list still on its way after its time", async (t) => {
+    const path = await watched("/website"), release = hold(path + "/artifacts");
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    pressShortcut();
+    await answered();
+    t.mock.timers.tick(2100); // the time that the lists have to answer
+    answers[path + "/issues"] = { issues: [] };
+    typeWords("queue times");
+    t.mock.timers.tick(searchRest);
+    await answered();
+    assert.deepEqual(marked(), ["Ask Researcher to queue times, free now"]);
+    press("Enter");
+    assert.deepEqual(went, ["Ask Researcher to queue times, free now"]);
+    release();
+    await answered();
+  });
 });
