@@ -14,6 +14,9 @@ beforeEach(() => body.replaceChildren());
 const settled = () => new Promise(setImmediate);
 const buttonIn = (el, words) => el.querySelectorAll("button").find((button) => (button.getAttribute("aria-label") || button.textContent) === words);
 const submit = (el) => { el.querySelector("form").dispatchEvent({ type: "submit" }); return settled(); };
+// press presses the pointer on one element and lets it go on another, or on the same: the click is the dialog's where the
+// two differ, as a browser gives it to what holds both.
+const press = (from, to = from) => { from.dispatchEvent({ type: "pointerdown", bubbles: true }); (from === to ? to : from.closest("dialog")).click(); };
 const focused = () => document.activeElement.getAttribute("name") ?? document.activeElement.textContent;
 
 test("a dialog opens with the focus on what a person does first", async (t) => {
@@ -38,7 +41,7 @@ test("a dialog leaves the page as it closes, however that is, and closes what wa
   const cases = [
     { name: "Cancel", close: (el) => buttonIn(el, "Cancel").click() },
     { name: "the x", close: (el) => buttonIn(el, "Close").click() },
-    { name: "a press on the scrim", close: (el) => el.click() },
+    { name: "a press on the scrim", close: (el) => press(el) },
     { name: "Escape, which the browser hears", close: (el) => el.close() },
   ];
   for (const { name, close } of cases) {
@@ -47,8 +50,10 @@ test("a dialog leaves the page as it closes, however that is, and closes what wa
       const el = openDialog({ title: "Invite someone", body: role, action: "Invite", submit: () => assert.fail("it does nothing") });
       assert.equal(el.open, true);
       role.click();
-      el.querySelector(".dialog-title").click();
-      assert.equal(body.contains(el), true, "a press in it doesn't close it");
+      const title = el.querySelector(".dialog-title");
+      press(title);
+      press(title, el);
+      assert.equal(body.contains(el), true, "a press in it doesn't close it, nor does a selection that ends outside it");
       close(el);
       assert.deepEqual([body.contains(el), role.getAttribute("aria-expanded")], [false, "false"]);
     });
@@ -98,8 +103,9 @@ test("ask takes its step once its button is pressed, and answers once it is clos
 test("a drawing at its full size closes on a press outside it, and its page hears it", () => {
   let closedCount = 0;
   const el = showDialog(fullSizeDialog("Diagram", h("img", {}), { onclose: () => closedCount++ }));
-  el.querySelector("img").click();
+  press(el.querySelector("img"));
+  press(el.querySelector("img"), el);
   assert.equal(closedCount, 0);
-  el.click();
+  press(el);
   assert.deepEqual([closedCount, body.contains(el)], [1, false]);
 });

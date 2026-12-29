@@ -137,6 +137,13 @@ export const tooltip = (words, attrs) => h("div", { class: "tooltip", role: "too
 let dialogCount = 0; // numbers the dialogs, for the ids their labels and forms refer to
 
 // dialog is a Dialog named title, over its body, an answer or a form's fields, and its actions: Cancel, then action, in
+// scrimClose are the attributes that have a press on the scrim around a dialog close it: one that began there, so that a
+// selection in a field whose end is out there leaves the dialog open.
+function scrimClose() {
+  let isPressed = false;
+  return { onpointerdown: (e) => { isPressed = e.target === e.currentTarget; }, onclick: (e) => { if (isPressed && e.target === e.currentTarget) e.currentTarget.close(); } };
+}
+
 // danger where it can't be undone, which sends the form; without an action, Close alone. lead stands at the actions'
 // start, away from them. With wide, it is 720 wide, for a table. The x, Cancel and a press on the scrim close it. It
 // answers its element, its form and its action's button, and refusal, the failure at its body's head.
@@ -146,7 +153,7 @@ export function dialog({ title, body, action, danger = false, lead, wide = false
   const close = () => el.close();
   const button = action ? (danger ? destructiveButton : primaryButton)(action, { size: "l", type: "submit", form: id + "-form" }) : null;
   const form = h("form", { class: "dialog-body", id: id + "-form" }, refusal.el, body);
-  const el = h("dialog", { class: "dialog" + (wide ? " dialog-wide" : ""), "aria-labelledby": id + "-title", onclick: (e) => { if (e.target === el) close(); }, onclose: () => closeMenu() },
+  const el = h("dialog", { class: "dialog" + (wide ? " dialog-wide" : ""), "aria-labelledby": id + "-title", ...scrimClose(), onclose: () => closeMenu() },
     h("header", { class: "dialog-header" }, h("h2", { class: "dialog-title", id: id + "-title" }, title), iconButton("x", "Close", { size: 32, onclick: close })),
     form, h("footer", { class: "dialog-actions" }, lead ? h("div", { class: "dialog-lead" }, lead) : null, secondaryButton(action ? "Cancel" : "Close", { size: "l", onclick: close }), button));
   return { el, form, button, refusal };
@@ -154,8 +161,5 @@ export function dialog({ title, body, action, danger = false, lead, wide = false
 
 // fullSizeDialog is a Dialog of a drawing alone, at its full size, named name: as wide as it, up to the window, where it
 // scrolls. It takes the focus itself, so that the arrows scroll it.
-export function fullSizeDialog(name, drawing, attrs) {
-  const el = h("dialog", { class: "dialog dialog-full-size", "aria-label": name, onclick: (e) => { if (e.target === el) el.close(); }, ...attrs },
-    h("div", { class: "dialog-drawing", tabindex: "-1", autofocus: "" }, drawing));
-  return el;
-}
+export const fullSizeDialog = (name, drawing, attrs) => h("dialog", { class: "dialog dialog-full-size", "aria-label": name, ...scrimClose(), ...attrs },
+  h("div", { class: "dialog-drawing", tabindex: "-1", autofocus: "" }, drawing));

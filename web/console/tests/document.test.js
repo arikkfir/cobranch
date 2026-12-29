@@ -114,9 +114,10 @@ test("diagramDialog is named after its frame, and closes on a click outside its 
   const frame = documentFrame("", { title: "Diagram at full size" }), dialog = diagramDialog(frame, 640, () => closedCount++);
   assert.deepEqual([dialog.tagName, dialog.className, dialog.getAttribute("aria-label")], ["DIALOG", "dialog dialog-full-size", "Diagram at full size"]);
   assert.equal(frame.style.getPropertyValue("--document-width"), "640px");
-  dialog.dispatchEvent({ type: "click", target: dialog.firstChild });
+  const click = (target) => { for (const type of ["pointerdown", "click"]) dialog.dispatchEvent({ type, target }); };
+  click(dialog.firstChild);
   assert.equal(closedCount, 0);
-  dialog.dispatchEvent({ type: "click", target: dialog });
+  click(dialog);
   assert.equal(closedCount, 1);
 });
 
