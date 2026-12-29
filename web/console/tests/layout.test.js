@@ -7,12 +7,12 @@ import { app, hold } from "./support/shell.js";
 
 const { orgPages } = await import("../public/assets/lib/assets.js");
 const { h } = await import("../public/assets/lib/dom.js");
-const { frame, nameCrumb, pageHeading, showMove, showPanel } = await import("../public/assets/lib/layout.js");
+const { frame, nameCrumb, pageHeading, recrumb, showMove, showPanel } = await import("../public/assets/lib/layout.js");
 const { closeMenu, openOver } = await import("../public/assets/lib/menu.js");
 const { go } = await import("../public/assets/lib/router.js");
 const state = await import("../public/assets/lib/state.js");
 const { menu, menuItem } = await import("../public/assets/lib/ui/overlay.js");
-for (const page of ["", "issues", "repos", "settings"]) orgPages.set(page, await import("../public/assets/pages/org/" + (page || "index") + ".js"));
+for (const page of ["", "artifacts", "issues", "repos", "settings"]) orgPages.set(page, await import("../public/assets/pages/org/" + (page || "index") + ".js"));
 
 const org = { id: "o1", slug: "acme", name: "Acme", viewerPermissions: ["org.read", "issues.read"], viewerIssuePermissions: ["issues.read"] };
 const can = (permission) => org.viewerPermissions.includes(permission);
@@ -57,6 +57,11 @@ test("the island, and what has it, stay as the page changes", () => {
   moveTo("/acme/issues");
   page("Issues").draws();
   assert.deepEqual([app.querySelector(".island") === island, island.querySelector('[href="/acme/issues"]') === issues], [true, true]);
+});
+
+test("a phone's bar holds the places it has room for, and the island them all", () => {
+  const placesIn = (part) => app.querySelector(part).querySelectorAll("a").map((a) => a.textContent).filter(Boolean);
+  assert.deepEqual([placesIn(".island nav"), placesIn(".phone-bar")], [["Overview", "Issues", "Repositories", "Artifacts"], ["Overview", "Issues", "Repositories"]]);
 });
 
 test("the menus open as the viewer moves", async (t) => {
@@ -141,5 +146,12 @@ test("what a phone's header leads back to", async (t) => {
     draws();
     nameCrumb(main, { label: "ACME-2" });
     assert.deepEqual(parent(), ["Issues", "/acme/issues"]);
+  });
+  await t.test("the page above it, once it has read which that is", () => {
+    moveTo("/acme/issues/ACME-2");
+    const { main, draws } = page("Issue", issues);
+    draws();
+    recrumb(main, [{ label: "Acme", href: "/acme" }, issues, { label: "ACME-1", href: "/acme/issues/ACME-1" }, { label: "ACME-2" }]);
+    assert.deepEqual(parent(), ["ACME-1", "/acme/issues/ACME-1"]);
   });
 });

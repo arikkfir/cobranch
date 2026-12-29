@@ -10,6 +10,8 @@ const { currentHref, shellOf } = await import("../public/assets/lib/island.js");
 const { h } = await import("../public/assets/lib/dom.js");
 const state = await import("../public/assets/lib/state.js");
 for (const page of ["", "activity", "agents", "artifacts", "issues", "new", "repos", "settings"]) orgPages.set(page, await import("../public/assets/pages/org/" + (page || "index") + ".js"));
+const { issuesView } = await import("../public/assets/lib/viewbar.js");
+const { default: showSettings } = await import("../public/assets/pages/settings.js");
 const { repoItem, standsTail } = await import("../public/assets/pages/org/repos.js");
 
 const everything = ["org.read", "issues.read", "repos.create"];
@@ -131,6 +133,57 @@ test("what each menu says", async (t) => {
   }
 });
 
+test("what a menu offers to make, to whoever may make it", async (t) => {
+  const reader = organization(["org.read", "issues.read"]);
+  reader.viewerIssuePermissions = ["issues.read"];
+  const cases = [{ name: "a member who may make both", org: organization(), want: ["New issue", "New repository"] }, { name: "one who may only read", org: reader, want: [] }];
+  for (const { name, org, want } of cases) {
+    await t.test(name, async () => {
+      Object.assign(answers, { ["/orgs/" + org.slug + "/issues"]: { issues: [] }, ["/orgs/" + org.slug + "/repos"]: { repositories: [] } });
+      const offered = [];
+      for (const place of ["Issues", "Repositories"]) {
+        const { says, close } = opened(placeOf(org, place));
+        await settled();
+        offered.push(...says().filter((row) => row.startsWith("New ")));
+        close();
+      }
+      assert.deepEqual(offered, want);
+    });
+  }
+});
+
+test("Repositories lists every one, however many", async () => {
+  const org = organization(), slugs = ["a", "b", "c", "d", "e", "f", "g"];
+  answers["/orgs/" + org.slug + "/repos"] = { repositories: slugs.map((slug) => ({ slug, visibility: "private", createdAt: new Date().toISOString() })) };
+  const { says, close } = opened(placeOf(org, "Repositories"));
+  await settled();
+  assert.deepEqual(says(), ["All repositories | 7", ...slugs, "New repository"]);
+  close();
+});
+
+test("a menu whose list didn't load reads it again, and says that it loads meanwhile", async (t) => {
+  const cases = [
+    { name: "by Try again", again: ({ menu }) => menu.querySelectorAll(".menu-item").find((row) => row.textContent === "Try again").click() },
+    { name: "as it opens the next time", again: ({ close }, place) => { close(); return opened(place); } },
+  ];
+  for (const { name, again } of cases) {
+    await t.test(name, async () => {
+      const org = organization(), path = "/orgs/" + org.slug + "/artifacts", place = placeOf(org, "Artifacts");
+      const first = opened(place);
+      await settled();
+      assert.deepEqual(first.says(), ["All artifacts", "The artifacts didn’t load", "Try again"]);
+      answers[path] = { artifacts: [{ id: "f1", title: "The plan", updatedAt: new Date().toISOString(), permissions: ["artifacts.read"] }] };
+      const release = hold(path);
+      const { says, close } = again(first, place) ?? first;
+      assert.deepEqual(says(), ["All artifacts", "Loading"]);
+      release();
+      await settled();
+      assert.deepEqual(says(), ["All artifacts | 1", "The plan | just now"]);
+      close();
+    });
+  }
+});
+
 test("Agents shows the agents at once, and what they spent once the month is read", async () => {
   const org = organization(), prefix = "/orgs/" + org.slug;
   Object.assign(answers, { [prefix + "/agents"]: { agents: [{ id: "a1", name: "Builder" }] }, [prefix + "/tasks"]: { tasks: [] }, [prefix + "/overview"]: { members: 1, totals: { spentUSD: "41.204" } } });
@@ -167,6 +220,10 @@ test("one menu follows at a time, though the next opens before the one before it
   const first = opened(placeOf(org, "Artifacts"));
   await settled();
   const second = opened(placeOf(org, "Repositories"));
+  const readCount = () => asked.filter((path) => path === prefix + "/artifacts").length, before = readCount();
+  change(prefix + "/artifacts");
+  await settled();
+  assert.equal(readCount(), before, "the first still follows its list");
   first.close();
   await settled();
   answers[prefix + "/repos"] = { repositories: [{ slug: "web", visibility: "private" }] };
@@ -174,6 +231,28 @@ test("one menu follows at a time, though the next opens before the one before it
   await settled();
   assert.deepEqual(second.says(), ["All repositories | 1", "web | quiet", "New repository"]);
   second.close();
+});
+
+test("a view that its viewer pins, or no longer, is so in the menu of Issues as it opens next", async (t) => {
+  globalThis.IntersectionObserver ??= class { observe() {} disconnect() {} };
+  const org = organization(), prefix = "/orgs/" + org.slug, path = prefix + "/issue-views/v1";
+  const definition = { layout: "table", filter: { match: "all", conditions: [] }, groupBy: [], sort: [], properties: ["status"], groupLayout: "grids", emptyGroupsShown: false };
+  Object.assign(answers, { [prefix + "/issues"]: { issues: [] }, [prefix + "/issue-groups"]: { groups: [] }, [path + "/pin"]: {} });
+  for (const [pinned, words, want] of [[false, "Pin to the Issues menu", ["All issues", "Bugs"]], [true, "Unpin from the Issues menu", ["All issues"]]]) {
+    const view = { id: "v1", name: "Bugs", pinned, definition };
+    answers[path] = view;
+    const shown = h("div", {}, await issuesView({ org, can: canIn(org), choicesRead: Promise.resolve({ members: [], agents: [], labels: [], epics: [], repositories: [] }), viewID: "v1" }));
+    document.body.append(shown);
+    shown.querySelector('[aria-label="More"]').click();
+    answers[prefix + "/issue-views"] = { views: [{ ...view, pinned: !pinned }] };
+    document.body.querySelectorAll(".menu-item").find((row) => row.textContent === words).click();
+    await settled();
+    await settled();
+    const { says, close } = opened(placeOf(org, "Issues"));
+    assert.deepEqual(says().slice(0, want.length + 1), [...want, "No issue yet."]);
+    close();
+    shown.remove();
+  }
 });
 
 test("the menu of the organization's name", async (t) => {
@@ -206,6 +285,15 @@ test("the menu of the organization's name", async (t) => {
       assert.equal(asked.filter((read) => read === path).length, want);
     }
   });
+  await t.test("Settings is current on its pages, but for Members, which is a row of its own", () => {
+    const org = organization();
+    for (const [path, want] of [["/settings", ["Settings"]], ["/settings/roles", ["Settings"]], ["/settings/members", ["Members"]]]) {
+      location.href = "https://cobranch.test/" + org.slug + path;
+      const { menu, close } = opened(heldFor(org).island.organization);
+      assert.deepEqual(menu.querySelectorAll('.menu-item[aria-current="page"] .menu-item-words').map((words) => words.textContent), want);
+      close();
+    }
+  });
   await t.test("a visitor signed out: none", () => {
     state.setMe(null);
     assert.equal(heldFor(organization([])).island.organization.rows, undefined);
@@ -218,6 +306,14 @@ test("the viewer's end", async (t) => {
     assert.deepEqual(says(), ["Account", "Connected apps", "SSH keys and tokens", "Preferences", "Your page | @noa", "Sign out", "Cobranch is a Kfirs project"]);
     assert.equal(menu.querySelector(".menu-heading").textContent, "Noa Levi · noa@acme.test");
     assert.deepEqual(menu.querySelectorAll("[aria-pressed]").map((segment) => segment.title), ["Light", "Dark", "System"]);
+  });
+  await t.test("each of its rows that leads to a part of Account names one", async () => {
+    Object.assign(answers, { "/me/tokens": { tokens: [] }, "/me/connected-apps": { connectedApps: [] }, "/me/ssh-keys": { sshKeys: [] }, "/me/artifact-access": { grants: [] } });
+    const main = h("main");
+    await showSettings({ main, rest: [] });
+    const { menu } = opened(heldFor(organization()).island.viewer);
+    const parts = menu.querySelectorAll("a").map((a) => a.getAttribute("href").split("#")).filter(([, id]) => id);
+    assert.deepEqual(parts.map(([path, id]) => [path, main.querySelector(`[id="${id}"] h2`)?.textContent]), [["/settings", "Connected apps"], ["/settings", "SSH keys"]]);
   });
   await t.test("Sign in, which returns to the address shown as it is pressed", () => {
     state.setMe(null);

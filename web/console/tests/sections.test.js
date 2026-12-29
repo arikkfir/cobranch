@@ -130,6 +130,14 @@ test("followSection", async (t) => {
     await followed;
     assert.deepEqual([seen, sectionEntry(org, "things").failed], [[""], true]);
   });
+  await t.test("ends after one that failed too where an earlier read said what to follow, whose items stay", async () => {
+    let readCount = 0;
+    const { seen, followed } = begin(async () => { if (readCount++) throw new Error("refused"); return things(); });
+    await settled();
+    change("/things");
+    await followed;
+    assert.deepEqual([seen, change("/things")], [["Item 1", "Item 1"], false]);
+  });
   await t.test("ends after a read of no list that can be followed", async () => {
     const { seen, followed } = begin(async () => ({ items: [item("1")] }));
     await followed;
