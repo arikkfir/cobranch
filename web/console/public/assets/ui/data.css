@@ -73,7 +73,7 @@ li:last-child > .line-stop::after { content: none; }
 .rail-main { position: relative; display: inline-flex; align-items: center; grid-column: -2 / -1; gap: var(--space-6); justify-self: end; padding: var(--space-4) 0 var(--space-4) var(--space-6); background: var(--color-bg-canvas); color: var(--tone-fg); font: var(--text-small-medium); white-space: nowrap; }
 .rail-main > .icon svg { width: 15px; height: 15px; stroke-width: 1.25; }
 /* The card of the branch that is pointed at or focused, over it: its name, and why it stands there in its tone. */
-.rail-card { position: absolute; bottom: calc(100% + var(--space-6)); left: calc(-1 * var(--space-40)); z-index: 1; display: none; gap: var(--space-2); width: max-content; max-width: 280px; padding: var(--space-10) var(--space-14); border-radius: var(--radius-xl); background: var(--color-bg-surface); box-shadow: var(--shadow-floating); color: var(--color-fg-default); font: var(--text-code-bold); }
+.rail-card { position: absolute; bottom: calc(100% + var(--space-6)); left: calc(-1 * var(--space-40)); z-index: var(--layer-part); display: none; gap: var(--space-2); width: max-content; max-width: 280px; padding: var(--space-10) var(--space-14); border-radius: var(--radius-xl); background: var(--color-bg-surface); box-shadow: var(--shadow-floating); color: var(--color-fg-default); font: var(--text-code-bold); }
 .rail-branch:is(:hover, :focus-visible) > .rail-card { display: grid; }
 .rail-reason { color: var(--tone-fg); font: var(--text-caption-regular); }
 
@@ -122,17 +122,12 @@ a.meter:hover .meter-label { text-decoration: underline; }
 .bars { display: grid; gap: var(--space-12); min-width: 0; }
 .bars-days { display: grid; gap: var(--space-8); }
 .bars-plot { display: flex; gap: var(--space-2); height: 96px; }
-.bars-day { position: relative; display: flex; flex: 1 1 0; flex-direction: column; justify-content: flex-end; gap: 1px; min-width: 0; }
+.bars-day { display: flex; flex: 1 1 0; flex-direction: column; justify-content: flex-end; gap: 1px; min-width: 0; }
 .bars-part { flex: none; min-height: 3px; border-radius: var(--radius-2xs); background: var(--tone-solid); }
 .bars-part-past { opacity: 0.42; }
 .bars-part-none { background: var(--color-bg-sunken); }
 .bars-day:focus-visible { box-shadow: none; }
 .bars-day:is(:hover, :focus-visible) > .bars-part { opacity: 1; }
-/* A focused day looks as one that is pointed at, its tooltip over its bar, and within the plot where the bar is near its start or its end.
-   In a chart of few days a bar is near both, and its tooltip stays over it. */
-.bars-day:is(:hover, :focus-visible)::after { top: auto; bottom: calc(var(--day-height) + var(--space-6)); }
-.bars-day:nth-child(-n + 5):not(:nth-last-child(-n + 5)):is(:hover, :focus-visible)::after { left: 0; translate: none; }
-.bars-day:nth-last-child(-n + 5):not(:nth-child(-n + 5)):is(:hover, :focus-visible)::after { right: 0; left: auto; translate: none; }
 .bars-axis { display: flex; justify-content: space-between; gap: var(--space-8); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 .bars-legend { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-16); }
 .bars-key { --mark-radius: var(--radius-full); display: inline-flex; align-items: center; gap: var(--space-6); color: var(--color-fg-muted); font: var(--text-caption-regular); }

@@ -3,7 +3,6 @@ import { consolePages, orgPages } from "./assets.js";
 import { privateSubject } from "./chat.js";
 import { h } from "./dom.js";
 import { frame, notFound, pageHeading, showPanel } from "./layout.js";
-import { checkButton } from "./menu.js";
 import { leavePreview, previewing } from "./preview.js";
 import { showRepository } from "./repository.js";
 import { go } from "./router.js";
@@ -12,17 +11,18 @@ import { showSignIn } from "../pages/sign-in.js";
 import { secondaryButton } from "./ui/actions.js";
 import { panelButtons } from "./ui/containers.js";
 import { select } from "./ui/forms.js";
+import { choicesValue } from "./ui/overlay.js";
 import { pill } from "./ui/status.js";
 
 export const roleSelect = (selected) => select(roles.map((r) => [r.id, r.name]), { name: "roleID", value: selected });
 
-// rolesMenu is the roles a principal holds at the organization (a member, an API key), a check button (checkButton)
+// rolesMenu is the roles a principal holds at the organization (a member, an API key), a value of several choices (choicesValue)
 // over the organization's roles, each checked when held, whose menu stays open for several picks and, once it closes,
 // hands save(granted, revoked) the roles to grant and those to revoke, showing them saving until the promise it
 // answers settles; title names whose roles they are. With keepOne, the principal's last role can't be unchecked, as an
 // API key's can't.
 export function rolesMenu(heldRoles, title, save, keepOne = false) {
-  return checkButton({ choices: roles.map((r) => ({ id: r.id, name: r.name, title: r.description, checked: heldRoles.some((x) => x.id === r.id) })),
+  return choicesValue({ name: "Roles", choices: roles.map((r) => ({ id: r.id, name: r.name, title: r.description, checked: heldRoles.some((x) => x.id === r.id) })),
     save, empty: "No role", align: "end", keepOne, why: "A key holds at least one role; grant another first.", title });
 }
 

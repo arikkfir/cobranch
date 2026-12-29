@@ -4,9 +4,7 @@ import { api } from "../../../lib/api.js";
 import { markCode } from "../../../lib/codemarks.js";
 import { ask, openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { icon } from "../../../lib/icons.js";
 import { followLists, readTagged } from "../../../lib/live.js";
-import { popover } from "../../../lib/menu.js";
 import { inCatalog, modelGroups, modelKey } from "../../../lib/modeldata.js";
 import { go } from "../../../lib/router.js";
 import { base, roles } from "../../../lib/state.js";
@@ -14,6 +12,7 @@ import { destructiveButton, iconButton, primaryButton, secondaryButton, showBusy
 import { card, cardBody, cardFooter, emptyCard, failure, notice, sectionHeader } from "../../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellNothing, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { checkbox, formField, groupField, option, select, selectBox, showChoices, showError, showHelp, textArea, textField } from "../../../lib/ui/forms.js";
+import { menuItem, moreButton } from "../../../lib/ui/overlay.js";
 import { pill } from "../../../lib/ui/status.js";
 import { usernameField } from "../../../lib/usernames.js";
 
@@ -82,18 +81,11 @@ function repositoryAgents(org, declared, models, report, monthly) {
 
 // rowMenu is an agent's menu: edit it and open its page, and delete it for a viewer who manages the organization's
 // principals, unless Cobranch made it; a repository's agent's opens its lines of main's /cobranch.yaml instead.
-function rowMenu(org, a, can) {
-  const items = [
-    mayEdit(a, can) ? ["Edit", "pencil", () => go(tabPath(org, a.id))] : null,
-    ["Open its page", "bot", () => go("/" + org.slug + "/agents/" + a.id)],
-    a.repositoryID ? ["Open its lines", "file", () => go(declaredIn(org, a).slice(base.length - 1))] : null,
-    can("org.principals.manage") && !a.builtIn && !a.repositoryID ? ["Delete " + a.name, "trash-2", () => remove(org, a), true] : null,
-  ].filter(Boolean);
-  const button = iconButton("ellipsis", "More for " + a.name, { "aria-haspopup": "menu" });
-  button.addEventListener("click", () => popover(button, "end", (close) => items.map(([word, glyph, run, danger]) =>
-    h("button", { class: "menu-item" + (danger ? " menu-item-danger" : ""), type: "button", role: "menuitem", onclick: () => { close(); run(); } }, icon(glyph), h("span", {}, word)))));
-  return button;
-}
+const rowMenu = (org, a, can) => moreButton("More for " + a.name, () => [
+  mayEdit(a, can) ? menuItem("Edit", { glyph: "pencil", href: base + tabPath(org, a.id).slice(1), "data-nav": "" }) : null,
+  menuItem("Open its page", { glyph: "bot", href: base + org.slug + "/agents/" + a.id, "data-nav": "" }),
+  a.repositoryID ? menuItem("Open its lines", { glyph: "file", href: declaredIn(org, a), "data-nav": "" }) : null,
+  can("org.principals.manage") && !a.builtIn && !a.repositoryID ? menuItem("Delete " + a.name, { glyph: "trash-2", danger: true, onclick: () => remove(org, a) }) : null]);
 
 // remove asks before it deletes agent a, with its grants and its tasks, then lists the agents left.
 function remove(org, a) {

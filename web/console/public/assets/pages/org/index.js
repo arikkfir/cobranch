@@ -3,12 +3,12 @@ import { calendarDay, dayLabel, plural } from "../../lib/format.js";
 import { icon } from "../../lib/icons.js";
 import { pageHeading } from "../../lib/layout.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
-import { popover } from "../../lib/menu.js";
 import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
 import { primaryButton, secondaryButton } from "../../lib/ui/actions.js";
 import { card, cardBody, cardNote, emptyCard, emptyState, waysForward } from "../../lib/ui/containers.js";
 import { bars, cellLed, codeCell, figure, numberCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
+import { menuButton, menuItem } from "../../lib/ui/overlay.js";
 
 export const nav = { label: "Overview", order: 0, icon: "house" };
 // allowed keeps the Overview, its spend among it, to members: a visitor's home is the repositories (lib/organization.js).
@@ -40,13 +40,8 @@ export const heading = ({ org }) => {
 };
 
 // periodButton opens the Menu of the periods, the one shown checked; picking one shows the Overview over it.
-function periodButton(org, period) {
-  const button = secondaryButton(period.label, { size: "m", glyph: "calendar", menu: true });
-  button.addEventListener("click", () => popover(button, "end", (close) => periods.map((p) => h("button", {
-    class: "menu-item", type: "button", role: "menuitemradio", "aria-checked": String(p === period),
-    onclick: () => { close(); go("/" + org.slug + (p.key ? "?period=" + p.key : ""), true); } }, h("span", {}, p.label)))));
-  return button;
-}
+const periodButton = (org, period) => menuButton(secondaryButton(period.label, { size: "m", glyph: "calendar", menu: true }), () => periods.map((p) =>
+  menuItem(p.label, { checked: p === period, onclick: () => go("/" + org.slug + (p.key ? "?period=" + p.key : ""), true) })), { name: "Period", align: "end" });
 
 // An organization's Overview over a period, in the browser's time zone: how its work stands as Figures, its tasks, spend
 // and job minutes by day as Bars, and the repositories the viewer reads that saw anything, costliest first; or

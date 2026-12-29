@@ -117,7 +117,7 @@ export function bars(label, total, note, days, { tone = "inverse", stack = null,
   const height = (amount) => (100 * amount / most).toFixed(1) + "%";
   const part = (amount, i, tone) => (amount ? h("span", { class: classes("bars-part", !stack && i < last && "bars-part-past", "tone-" + tone), style: "height: " + height(amount) }) : null);
   const drawn = all.map(({ name, says, amounts, sum, ...more }, i) => h("span", { class: "bars-day", role: "img", "aria-label": name + " \u00b7 " + says, "data-tooltip": name + " \u00b7 " + says,
-    tabindex: i === last ? "0" : "-1", style: "--day-height: " + height(sum), ...more }, sum ? amounts.map((amount, k) => part(amount, i, stack ? stack[k].tone : tone)) : h("span", { class: "bars-part bars-part-none" })));
+    tabindex: i === last ? "0" : "-1", ...more }, sum ? amounts.map((amount, k) => part(amount, i, stack ? stack[k].tone : tone)) : h("span", { class: "bars-part bars-part-none" })));
   return frame(h("div", { class: "bars-days" }, h("div", { class: "bars-plot", onkeydown: moveDay, onfocusin: keepDay }, drawn), h("div", { class: "bars-axis" }, h("span", {}, all[0].name), h("span", {}, all[last].name)),
     stack ? h("div", { class: "bars-legend" }, stack.map(({ tone, words, agent = false }) => h("span", { class: classes("bars-key", agent && "bars-key-agent", "tone-" + tone) }, words))) : null));
 }

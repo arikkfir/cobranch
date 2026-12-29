@@ -87,6 +87,5 @@ async function reviewerDialog(org, path, r) {
       paths: paths.value, instructions: instructions.value, include: include.value, maxDiffLines: maxDiffLines.value }, !!r);
     return r ? api("PATCH", path, sent, { "If-Match": '"' + r.version + '"', "Content-Type": "application/merge-patch+json" }) : api("POST", path, sent);
   };
-  openDialog({ title: r ? "Change reviewer" : "Add reviewer", action: r ? "Save" : "Add", body, submit: () => send().then(render) }).classList.add("reviewer-dialog");
-  agent.focus();
+  openDialog({ title: r ? "Change reviewer" : "Add reviewer", action: r ? "Save" : "Add", body, submit: () => send().then(render) });
 }

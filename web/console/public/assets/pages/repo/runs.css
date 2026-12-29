@@ -34,7 +34,6 @@
 .runs-table th:nth-child(6) { width: 90px; }
 .runs-table th:nth-child(7) { width: 190px; }
 .runs-table th:nth-child(8) { width: 56px; }
-.runs-menu { width: 260px; max-height: 360px; overflow-y: auto; }
 /* Narrower, as beside the conversation pane, the table drops its Commit column and narrows Branch, then drops Branch
    and Started and narrows Duration, which cuts how long a run has left, and on a phone drops Waited and Duration, so a
    run's job keeps its room. */

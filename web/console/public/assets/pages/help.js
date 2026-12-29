@@ -7,7 +7,7 @@ import { conversationSpecimens } from "../lib/conversationspecimens.js";
 import { dataSpecimens } from "../lib/dataspecimens.js";
 import { icon } from "../lib/icons.js";
 import { agentStateWord, blockedByMark, progressMeter } from "../lib/issues.js";
-import { checkButton } from "../lib/menu.js";
+import { overlaySpecimens } from "../lib/overlayspecimens.js";
 import { answerLine, planAsks } from "../lib/plan.js";
 import { base } from "../lib/state.js";
 import { branchStatusIcon, issueStatuses, issueStatusIcon } from "../lib/statusicons.js";
@@ -20,8 +20,9 @@ import { card, cardBody, fact, factsOf, notice, sectionTitle } from "../lib/ui/c
 import { dropLineClasses } from "../lib/ui/data.js";
 import { checkbox, copyField, dateField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, showError, showRefusal, switchControl, textArea,
   textField, wordPanel } from "../lib/ui/forms.js";
+import { popover } from "../lib/ui/overlay.js";
 import { agentAvatar, personAvatar } from "../lib/ui/people.js";
-import { key, pill } from "../lib/ui/status.js";
+import { pill } from "../lib/ui/status.js";
 
 // Help: the Console's reference pages, behind the sign-in. /help/components draws every component of the Console and the
 // brand's marks, in the Figma file's order and under its names, so a reviewer holds the page beside the Figma file's
@@ -71,7 +72,7 @@ const everyState = (build, staysOn) => [...heldStates(build), staysOn ? build({ 
 function components() {
   return [h("h1", { class: "display-title" }, "Components"),
     h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma files draw them. Buttons, links, choices, options and fields hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item and Brand/Credit) are drawn by the shell, not here."),
-    brand(), actions(), choices(), options(), statusSpecimens(section, grid), fields(), sentences(), tabs(), menus(), surfaces(), containerSpecimens(section), dataSpecimens(section), codeSpecimens(section), conversationSpecimens(section), patterns()].flat();
+    brand(), actions(), choices(), options(), statusSpecimens(section, grid), fields(), sentences(), tabs(), overlaySpecimens(section, grid), containerSpecimens(section), dataSpecimens(section), codeSpecimens(section), conversationSpecimens(section), patterns()].flat();
 }
 
 function brand() {
@@ -189,7 +190,7 @@ function sentences() {
   };
   const panel = (error, busy) => {
     const field = formField("What it holds", textField({ size: "l", value: "Its value" }), "What it is for");
-    const el = wordPanel(field, kept, () => {});
+    const el = popover("Name", wordPanel(field, kept, () => {}));
     if (error) showError(field, error);
     if (busy) showBusy(el.querySelector(".button-primary"));
     return el;
@@ -213,27 +214,6 @@ function tabs() {
     h("div", { class: "tab-bar", role: "tablist" }, tab("Overview", true), tab("Commits", false, "12"), tab("Files"), tab("Chat", false, "3")));
 }
 
-function menus() {
-  const item = (glyph, label, extra = {}, ...after) => h("button", { class: "menu-item", type: "button", role: "menuitem", ...extra }, icon(glyph), label, ...after);
-  // several is a check button over three roles whose save only pauses, so the specimen shows its saving state.
-  const several = checkButton({ choices: ["Owner", "Member", "Release manager"].map((name, i) => ({ id: name, name, checked: i === 1 })), empty: "No role",
-    save: () => new Promise((resolve) => setTimeout(resolve, 1500)), "aria-label": "Roles: change them" });
-  return section("Menus", "Menus hold secondary actions behind a button or a right click. Items are 32px, icon then label then an optional shortcut. Destructive items come last, after a divider, in danger colour. A value of several choices (roles, labels) is a check button: its menu stays open through the picks and saves them once it closes, Escape closes it without saving. A choice that only some of several objects have shows a dash, Mixed. Every menu that saves by itself, single-choice ones too, shows its button saving, the new value beside a spinning loader-circle, until the save ends; a menu inside a form that saves as a whole doesn't.",
-    [["Menu", ".menu"], ["Menu item", ".menu-item .menu-key"], ["Tone=Danger", ".menu-item-danger"], ["Mixed", "aria-checked=mixed"], ["Divider", ".menu-divider"],
-      ["Menu heading", ".menu-heading"], ["Menu note", ".menu-note"], ["Menu panel", ".menu-panel"]],
-    h("div", { class: "specimens-row" },
-      h("div", { class: "menu specimens-menu", role: "menu" }, item("pencil", "Rename branch"), item("link", "Copy link", {}, key("⌘L", { class: "menu-key" })), item("copy", "Copy SHA"),
-        h("hr", { class: "menu-divider" }), item("archive", "Archive branch"), Object.assign(item("trash-2", "Delete repository"), { className: "menu-item menu-item-danger" })),
-      h("div", { class: "menu specimens-menu", role: "menu" }, item("user", "Owner", { role: "menuitemradio", "aria-checked": "true" }), item("user", "Member", { role: "menuitemradio", "aria-checked": "false" }),
-        item("user", "Guest", { role: "menuitemradio", "aria-checked": "false", disabled: true })),
-      h("div", { class: "menu specimens-menu", role: "menu" }, [["bug", "true"], ["docs", "mixed"], ["design", "false"]].map(([label, checked]) =>
-        h("button", { class: "menu-item", type: "button", role: "menuitemcheckbox", "aria-checked": checked }, label))),
-      h("div", { class: "menu specimens-menu", role: "menu" }, h("div", { class: "menu-heading" }, "Shared with Kfirs"), item("pin", "Bugs this week"), item("layers", "Ready to review"),
-        h("p", { class: "menu-note" }, "A note says what the items above can't.")),
-      h("div", { class: "menu menu-panel specimens-menu" }, secondaryButton("Status", { size: "xs", menu: true }),
-        h("p", { class: "menu-note" }, "A panel holds fields instead of items.")), several));
-}
-
 // keyLink is an issue's key as the specimens show it, the link to the issue's page.
 const keyLink = (key) => h("a", { class: "issue-key-link", href: "#" }, h("code", {}, key));
 // issueCard is an Issue card specimen, with a property of each kind.
@@ -246,25 +226,6 @@ h("div", { class: "issue-card-branch" }, icon("git-branch"), h("a", { href: "#" 
 const epicLine = (key) => { const el = icon("boxes", "Epic"); el.className += " epic-icon"; return [el, keyLink(key)]; };
 // progress is how far an epic is, as a card shows it.
 const progress = progressMeter({ deliveredCount: 2, issueCount: 5 });
-
-function surfaces() {
-  const close = () => iconButton("x", "Close");
-  const dialog = (title, body, action, attrs = {}) => h("dialog", { class: "dialog", ...attrs },
-    h("div", { class: "dialog-header" }, h("h2", { class: "dialog-title" }, title), close()), h("div", { class: "dialog-body" }, h("p", {}, body)),
-    h("div", { class: "dialog-footer" }, secondaryButton("Cancel"), action));
-  const modal = dialog("Delete repository?", "website, its 12 branches and its 48 issues are deleted for everyone in the organization. This cannot be undone.",
-    destructiveButton("Delete"));
-  for (const b of modal.querySelectorAll("button")) b.addEventListener("click", () => modal.close());
-  modal.addEventListener("click", (e) => { if (e.target === modal) modal.close(); });
-  return section("Surfaces", "Overlays: the dialog and the tooltip. Spacing, radius and colour are tokens; a page composes these and writes no surface CSS of its own.",
-    [["Dialog", ".dialog .dialog-header .dialog-title .dialog-body .dialog-footer"], ["Tooltip", ".tooltip [data-tooltip]"]],
-    h("div", { class: "specimens-row" },
-      dialog("Dialog title", "What the dialog asks or shows. Keep it to a sentence or two; a form goes here as fields with labels above them.",
-        primaryButton("Save"), { open: true })),
-    h("div", { class: "specimens-row" }, secondaryButton("Open a dialog over the scrim", { onclick: () => modal.showModal() }), modal),
-    h("div", { class: "specimens-row" }, h("span", { class: "tooltip" }, "Tooltip"),
-      iconButton("copy", "Copy the SHA", { type: "outlined", size: 32, title: null, "data-tooltip": "Copy the SHA" }), h("span", { class: "specimens-head" }, "Hover or focus the button")));
-}
 
 // agentAtWork is the agent that works on an issue, whose plan waits for a yes.
 const agentAtWork = () => card({ lead: agentAvatar("Builder", { size: 24 }), title: "Builder", actions: ghostButton("Pause", { size: "xs", glyph: "pause" }), class: "agent-at-work" },

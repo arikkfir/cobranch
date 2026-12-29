@@ -1,5 +1,6 @@
 import { citationLinksIn } from "./branchlinks.js";
 import { drawDiagrams, drawingWidth, markShrunkDiagrams, shrunkDiagram } from "./diagrams.js";
+import { showDialog } from "./dialog.js";
 import { selectTab } from "./mdx.js";
 import { mentionsIn } from "./principal.js";
 import { go } from "./router.js";
@@ -72,9 +73,7 @@ function enlarge(e) {
   e.preventDefault();
   const svg = figure.querySelector("svg");
   const full = renderedFrame(diagram(svg.cloneNode(true)).outerHTML, { title: "Diagram at full size" });
-  const el = diagramDialog(full, Math.ceil(drawingWidth(svg.getAttribute("viewBox"))), () => { frames.delete(full); el.remove(); figure.focus({ preventScroll: true }); });
-  document.body.append(el);
-  el.showModal();
+  showDialog(diagramDialog(full, Math.ceil(drawingWidth(svg.getAttribute("viewBox"))), () => { frames.delete(full); figure.focus({ preventScroll: true }); }));
   return true;
 }
 

@@ -19,7 +19,7 @@
    keep the page's layout as it was. The Files card and the file headers that stick below sit under it. Its
    height here is that of one line, until the page measures the row (lib/diff.js). */
 .app-content:has(.diff-stats-pinned) { --diff-pinned-height: calc(30px + 2 * var(--space-8) + var(--space-6)); }
-.diff-stats-pinned { position: sticky; top: var(--sticky-top); z-index: 3;
+.diff-stats-pinned { position: sticky; top: var(--sticky-top); z-index: var(--layer-page-header);
   margin: calc(-1 * var(--space-8)) calc(-1 * var(--app-content-padding)) calc(-1 * (var(--space-8) + var(--space-6)));
   padding: var(--space-8) var(--app-content-padding) calc(var(--space-8) + var(--space-6)); background: var(--color-bg-canvas); }
 .diff-stats-meter { position: absolute; right: 0; bottom: 0; left: 0; }

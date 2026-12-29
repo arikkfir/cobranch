@@ -11,7 +11,7 @@ import { ask, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { ago, capitalized, since, when, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
-import { blockedByMark, branchHref, causeWords, epicIcon, epicItems, epicMark, exampleOf, issueKeyLink, issuePath, issueStatuses, issueStatusPill, item, labelPill, linkEventWords,
+import { blockedByMark, branchHref, causeWords, epicIcon, epicItems, epicMark, exampleOf, issueKeyLink, issuePath, issueStatuses, issueStatusPill, labelPill, linkEventWords,
   linkOrigins, linkVerbs, mayMove, moveDialog, needsYouMark, otherNumber, propertyIcon, statusItems } from "./issues.js";
 import { takeFiles } from "./issuefiles.js";
 import { issueEstimates, issuePriorities } from "./issueviews.js";
@@ -19,7 +19,6 @@ import { readTagged } from "./live.js";
 import { renderedFrame, writtenFrame } from "./markdown.js";
 import { renderDescription, sentence } from "./mdx.js";
 import { mentionMenu } from "./mentionmenu.js";
-import { checkButton, closeMenu, popover, saving, showSaving } from "./menu.js";
 import { visiting } from "./organization.js";
 import { principal, principalAvatar, principalParts } from "./principal.js";
 import { base, me } from "./state.js";
@@ -28,6 +27,7 @@ import { plainSubject, subjectLine } from "./subjectline.js";
 import { aiButton, ghostButton, iconButton, link, segmentedControl, valueButton } from "./ui/actions.js";
 import { card, cardHeader, cardNote, eventRow, eventsOf, fact, listOf, listRow, notice, pageTitle, rowAside } from "./ui/containers.js";
 import { formField, select, textArea, textField } from "./ui/forms.js";
+import { choicesValue, menuButton, menuDivider, menuItem, moreButton, showSaving } from "./ui/overlay.js";
 import { agentAvatar, personAvatar, unclaimedAvatar } from "./ui/people.js";
 import { pill, statusWord } from "./ui/status.js";
 
@@ -75,36 +75,35 @@ export function propertyValue(property, issue) {
 export const propertyChoices = { status: issueStatuses, priority: issuePriorities, estimate: issueEstimates };
 
 // factMenu is a Fact whose value is an XS Value button that opens a Menu of the items build(choose) returns;
-// choose(value, patch) closes it and saves patch with save, the button showing value saving meanwhile (showSaving).
+// choose(value, patch) saves patch with save, the button showing value saving meanwhile (showSaving).
 export function factMenu(label, value, build, save) {
   const button = valueButton(value, { size: "xs", menu: true, "aria-label": label + ": change it" });
-  button.addEventListener("click", () => saving(button) || popover(button, "start", (close) => build((picked, patch) => { close(); showSaving(button, picked, save(patch)); })));
-  return fact(label, button);
+  return fact(label, menuButton(button, () => build((picked, patch) => showSaving(button, picked, save(patch))), { name: label }));
 }
 
 // choiceItems are the items of a menu that picks a value of property among choices, words by value, each with its
 // icon, the one at value checked.
 export const choiceItems = (property, choices, value, choose) => Object.entries(choices).map(([v, { word }]) =>
-  item(word, v === value, () => choose([propertyIcon(property, v, 14), word], { [property]: v }), propertyIcon(property, v)));
+  menuItem(word, { lead: propertyIcon(property, v), checked: v === value, onclick: () => choose([propertyIcon(property, v, 14), word], { [property]: v }) }));
 
 // assigneeItems are the items of a menu that assigns to nobody, to one of members or to one of agents, the one of ID
 // assigneeID checked: null for nobody, undefined for none of them.
 export const assigneeItems = ({ members, agents }, assigneeID, choose) => [
-  item("Nobody", assigneeID === null, () => choose([unclaimedAvatar(), "Nobody yet"], { assigneeID: null }), unclaimedAvatar()),
-  members.map((m) => item(m.displayName + (m.userID === me.id ? " (you)" : ""), m.userID === assigneeID,
-    () => choose([personAvatar(m.displayName), m.displayName], { assigneeID: m.userID }), personAvatar(m.displayName))),
-  agents.map((a) => item(a.name, a.id === assigneeID, () => choose([agentAvatar(a.name), a.name], { assigneeID: a.id }), agentAvatar(a.name)))];
+  menuItem("Nobody", { lead: unclaimedAvatar(), checked: assigneeID === null, onclick: () => choose([unclaimedAvatar(), "Nobody yet"], { assigneeID: null }) }),
+  members.map((m) => menuItem(m.displayName + (m.userID === me.id ? " (you)" : ""), { lead: personAvatar(m.displayName), checked: m.userID === assigneeID,
+    onclick: () => choose([personAvatar(m.displayName), m.displayName], { assigneeID: m.userID }) })),
+  agents.map((a) => menuItem(a.name, { lead: agentAvatar(a.name), checked: a.id === assigneeID, onclick: () => choose([agentAvatar(a.name), a.name], { assigneeID: a.id }) }))];
 
-// labelChoices are the organization's labels as the choices of a check menu (lib/menu.js checkMenu), marks(label)
+// labelChoices are the organization's labels as the choices of a menu (choicesButton in lib/ui/overlay.js), marks(label)
 // saying how each is marked.
-export const labelChoices = (labels, marks) => labels.map((l) => ({ id: l.id, name: l.name, title: l.description, lead: labelPill(l), ...marks(l) }));
+export const labelChoices = (labels, marks) => labels.map((l) => ({ id: l.id, name: l.name, words: labelPill(l), title: l.description, ...marks(l) }));
 
 // issueFacts are an issue's properties as Facts: its status, priority, estimate, assignee, the task its agent
 // works on it in where no card of the agent's shows it (agentAtWork), labels, the epic it is in unless it is one itself, repository, and when and by whom it was created
 // and closed. Its status, priority, estimate, assignee, epic and repository lead with their icon, and so does an empty
 // one, which keeps the values in line. For a viewer with issues.write each of the first is an XS Value button that
 // opens a Menu of its choices, each with its icon, checked as the issue stands, and saves a pick at once, showing it
-// saving (showSaving); its labels open a check menu (checkButton), which saves them all once it closes. The Status
+// saving (showSaving); its labels open a menu of them all (choicesValue), which saves them all once it closes. The Status
 // menu's Duplicate asks first which issue it duplicates (duplicateDialog), and the Repository menu, of those the viewer
 // may move it to (mayMove), whether to move it there (moveDialog). page is the issue's issueContext.
 export function issueFacts(page) {
@@ -118,7 +117,7 @@ export function issueFacts(page) {
   const repositoryValue = [propertyIcon("repository", repositories.find((r) => r.id === issue.repository?.id)), issue.repository?.slug ?? "One you can’t read"];
   const targets = repositories.filter((r) => r.id === issue.repository?.id || mayMove(can, issue, r));
   const movable = targets.some((r) => r.id !== issue.repository?.id);
-  const moveTo = (r) => { closeMenu(); if (r.id !== issue.repository?.id) moveDialog({ org, issue, repository: r, move: () => save({ repositoryID: r.id }) }); };
+  const moveTo = (r) => { if (r.id !== issue.repository?.id) moveDialog({ org, issue, repository: r, move: () => save({ repositoryID: r.id }) }); };
   const offered = agents.filter((a) => (can("agents.assign") && worksIn(a, issue.repository?.id)) || a.id === issue.assignee?.id);
   return [
     menu("Status", propertyValue("status", issue), (choose) => statusItems(page, choose)),
@@ -127,13 +126,13 @@ export function issueFacts(page) {
     menu("Assignee", propertyValue("assignee", issue), (choose) => assigneeItems({ members, agents: offered }, issue.assignee?.id ?? null, choose)),
     !issue.drive && issue.task && taskAtWork[issue.task.state] ? fact("Task", [link("#" + issue.task.number, taskPage(org, issue.task, issue.assignee.id), { class: "issue-task", "data-nav": "" }),
       statusWord(...taskAtWork[issue.task.state])]) : null,
-    write && labels.length ? fact("Labels", checkButton({ choices: labelChoices(labels, (l) => ({ checked: labelIDs.includes(l.id) })),
+    write && labels.length ? fact("Labels", choicesValue({ name: "Labels", choices: labelChoices(labels, (l) => ({ checked: labelIDs.includes(l.id) })),
       save: (added, removed) => save({ labelIDs: [...labelIDs.filter((id) => !removed.some((l) => l.id === id)), ...added.map((l) => l.id)] }),
       empty: "None", "aria-label": "Labels: change them" }))
       : menu("Labels", issue.labels.length ? issue.labels.map((l) => l.name).join(", ") : "None", () =>
-        [h("a", { class: "menu-item", href: base + org.slug + "/issues/labels", "data-nav": "", role: "menuitem" }, h("span", {}, "No labels yet: make one"))]),
+        [menuItem("No labels yet: make one", { href: base + org.slug + "/issues/labels", "data-nav": "" })]),
     issue.kind === "epic" ? null : menu("Epic", propertyValue("epic", issue), (choose) => epicItems(epics, issue.epic?.number ?? null, choose)),
-    movable ? menu("Repository", repositoryValue, () => targets.map((r) => item(r.slug, r.id === issue.repository?.id, () => moveTo(r), propertyIcon("repository", r))))
+    movable ? menu("Repository", repositoryValue, () => targets.map((r) => menuItem(r.slug, { lead: propertyIcon("repository", r), checked: r.id === issue.repository?.id, onclick: () => moveTo(r) })))
       : fact("Repository", repositoryValue),
     fact("Created", [h("span", { title: whenExactly(issue.createdAt) }, createdLabel(issue.createdAt)), " by ", issue.createdBy ? principal(issue.createdBy, { org }) : "someone since gone"]),
     issue.closedAt ? fact("Closed", h("span", { title: whenExactly(issue.closedAt) }, when(issue.closedAt))) : null,
@@ -205,17 +204,13 @@ function mdxDescription(org, issue, ground) {
 function issueKeyLine({ org, issue, can, save, fail, path, tag, onDelete }, compact = false) {
   const name = branchName(issue);
   const epic = issue.kind === "epic";
-  const copy = (word, glyph, text) => h("button", { class: "menu-item", type: "button", role: "menuitem", title: text,
-    onclick: () => { closeMenu(); navigator.clipboard.writeText(text).catch(fail); } }, icon(glyph), h("span", {}, word));
-  const more = visiting(org) ? null : iconButton("ellipsis", "More", { "aria-haspopup": "menu" });
-  more?.addEventListener("click", () => popover(more, "end", (close) => [epic ? null : copy("Copy branch name", "git-branch", name),
+  const copy = (word, glyph, text) => menuItem(word, { glyph, title: text, onclick: () => navigator.clipboard.writeText(text).catch(fail) });
+  const more = visiting(org) ? null : moreButton("More", () => [epic ? null : copy("Copy branch name", "git-branch", name),
     copy("Copy link", "link", location.origin + base + issuePath(org, issue).slice(1)),
-    can("issues.manage") ? [h("hr", { class: "menu-divider" }), h("button", { class: "menu-item menu-item-danger", type: "button", role: "menuitem", onclick: () => {
-      close();
+    can("issues.manage") ? [menuDivider(), menuItem(epic ? "Delete epic" : "Delete issue", { glyph: "x", danger: true, onclick: () =>
       ask("Delete " + issue.identifier + "?", epic ? "It goes with its activity and comments. Its issues stay, in no epic. An epic that won't be done is Canceled instead."
         : "It goes with its activity and comments. An issue that won't be done is Canceled instead.", "Delete",
-        () => api("DELETE", path, undefined, { "If-Match": tag }).then(() => onDelete()));
-    } }, icon("x"), h("span", {}, epic ? "Delete epic" : "Delete issue"))] : null], "issue-more-menu"));
+        () => api("DELETE", path, undefined, { "If-Match": tag }).then(() => onDelete())) })] : null]);
   const edit = () => {
     const title = textField({ name: "title", required: true, maxlength: 200, value: issue.title });
     const description = takeFiles(textArea({ name: "description", value: issue.description, rows: 10, maxlength: 65536 }), org, issue.number, fail);
@@ -290,12 +285,11 @@ export function relationsCard(page, relations) {
 // issue by its key and number. Duplicates makes it a duplicate of the other.
 function relateDialog({ issue, path, refresh }) {
   const kind = select(relationChoices.map((k) => [k, relationKinds[k].word]), { name: "kind" });
-  const other = textField({ name: "other", required: true, autocomplete: "off" });
+  const other = textField({ name: "other", required: true, autocomplete: "off", autofocus: true });
   openDialog({ title: "Relate " + issue.identifier, action: "Relate",
     body: [formField("Relation", kind, "How " + issue.identifier + " relates to the other issue."),
       formField("Issue", other, "Its key and number, such as " + exampleOf(issue) + ". Two issues have one relation at most.")],
     submit: () => api("PUT", path + "/relations/" + kind.value + "/" + otherNumber(other.value, exampleOf(issue))).then(() => refresh()) });
-  other.focus();
 }
 
 // branchesCard is an issue's Fixed by card: the branches linked to it, each a row, its name, linked to its
@@ -390,8 +384,7 @@ export function eventWords(issue, e) {
 // assign it, for an epic, on which no agent works, while an agent works on it, and where none works on what it is about.
 export function assignToAgent({ issue, can, choices, save }) {
   if (issue.kind === "epic" || issue.drive || !can("issues.write") || !can("agents.assign") || !choices.agents.some((a) => worksIn(a, issue.repository?.id))) return null;
-  const button = aiButton("Assign to an agent", { glyph: "sparkles", class: "issue-assign", "aria-haspopup": "menu" });
-  button.addEventListener("click", () => saving(button) || popover(button, "start", (close) => choices.agents.filter((a) => worksIn(a, issue.repository?.id)).map((a) =>
-    item(a.name, a.id === issue.assignee?.id, () => { close(); showSaving(button, [icon("sparkles"), "Assigning to " + a.name], save({ assigneeID: a.id })); }, agentAvatar(a.name)))));
-  return button;
+  const button = aiButton("Assign to an agent", { glyph: "sparkles", class: "issue-assign" });
+  return menuButton(button, () => choices.agents.filter((a) => worksIn(a, issue.repository?.id)).map((a) =>
+    menuItem(a.name, { lead: agentAvatar(a.name), checked: a.id === issue.assignee?.id, onclick: () => showSaving(button, [icon("sparkles"), "Assigning to " + a.name], save({ assigneeID: a.id })) })));
 }

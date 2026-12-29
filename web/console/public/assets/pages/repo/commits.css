@@ -42,5 +42,4 @@
 .commit-meta strong { color: var(--color-fg-default); font: var(--text-body-medium); }
 .commit-meta-shas { font: var(--text-code-small-regular); }
 .commit-jobs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); min-height: 20px; }
-.commit-annotation-menu { width: 220px; }
 .commit-jobs-count { font: var(--text-small-regular); }

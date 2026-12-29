@@ -20,7 +20,6 @@ import { icon } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
 import { changeOf, sentence } from "./mdx.js";
 import { chosenView, commentsNote, draftsOn, hasFolds, isMDX, previewable, previewURL, sidesOf, splitSides } from "./mdview.js";
-import { popover } from "./menu.js";
 import { foldReadingOn } from "./readon.js";
 import { resizeHandle } from "./resizehandle.js";
 import { reveal } from "./scroll.js";
@@ -30,6 +29,7 @@ import { card, cardHeader, notice } from "./ui/containers.js";
 import { shareMeter } from "./ui/data.js";
 import { documentTitles } from "./ui/document.js";
 import { checkbox, option, switchControl } from "./ui/forms.js";
+import { menuItem, moreButton } from "./ui/overlay.js";
 import { chosenWhitespace, whitespaceURL } from "./whitespace.js";
 
 // layoutKey is where this browser keeps how its viewer last read a diff, split or unified, on every page.
@@ -464,7 +464,7 @@ function copyPath(f, className) {
 // split, with a Full file of its own, which opens the document's folds.
 function changedFileCard(f, i, at, d, drafting, threads, layout, marks, folds, ex, preview) {
   const file = f.status === "deleted" ? (d.base ? at.blob(d.base, f.path) : null) : at.blob(d.head, f.path);
-  const more = iconButton("ellipsis", "More for " + f.path, { title: "More", "aria-haspopup": "menu", onclick: () => fileMenu(more, f, file) });
+  const more = moreButton("More for " + f.path, () => fileItems(f, file));
   const { el: card, header } = diffCard("file-" + (i + 1), f.path, pathOf(f), copyPath(f), f.binary ? null : diffStat(f.additions, f.deletions),
     threads ? countOf(f, threads, "card") : null);
   const notes = [];
@@ -809,13 +809,9 @@ function noFullFileButton(f) {
   return button;
 }
 
-// fileMenu opens a file's menu under anchor: View file, at the commit that holds it, and Copy path.
-function fileMenu(anchor, f, file) {
-  popover(anchor, "end", (close) => [
-    file ? h("a", { class: "menu-item", href: file, "data-nav": "", role: "menuitem", onclick: close }, icon("file"), h("span", {}, "View file")) : null,
-    h("button", { class: "menu-item", type: "button", role: "menuitem", onclick: () => { close(); navigator.clipboard.writeText(f.path).catch(() => {}); } },
-      icon("copy"), h("span", {}, "Copy path"))]);
-}
+// fileItems are the rows of a file's menu: View file, at the commit that holds it, and Copy path.
+const fileItems = (f, file) => [file ? menuItem("View file", { glyph: "file", href: file, "data-nav": "" }) : null,
+  menuItem("Copy path", { glyph: "copy", onclick: () => navigator.clipboard.writeText(f.path).catch(() => {}) })];
 
 // hunkHead is a hunk's header line: its ranges in the old file and the new, and the section it falls in.
 const hunkHead = (hk) => "@@ -" + hk.oldStart + "," + hk.oldLines + " +" + hk.newStart + "," + hk.newLines + " @@" + (hk.section ? " " + hk.section : "");

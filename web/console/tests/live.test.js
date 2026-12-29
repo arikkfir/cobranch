@@ -3,45 +3,10 @@
 // (lib/popovers.js); keeping the page's filter. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, mock, test } from "node:test";
+import "./support/dom.js";
 
-// matches is whether el is what selector, of one element, names: a tag, classes, and attributes with or without a value.
-const matches = (el, selector) => [...selector.matchAll(/^\w+|\.[\w-]+|\[([\w-]+)(?:="([^"]*)")?\]/g)].every(([part, name, value]) =>
-  name ? el.attributes.has(name) && (value === undefined || el.attributes.get(name) === value)
-    : part.startsWith(".") ? el.className.split(" ").includes(part.slice(1)) : el.tagName === part.toUpperCase());
-// found is whether el is what one of the selectors in list names, each an element's or that of one within another.
-const found = (el, list) => list.split(", ").some((selector) => {
-  const [last, within] = selector.split(" ").reverse();
-  return matches(el, last) && (!within || !!el.parent?.closest(within));
-});
-
-// Element is as much of a DOM element as the menus, the Principal card and a page's redraw use.
-class Element {
-  constructor(tagName) {
-    Object.assign(this, { tagName: tagName.toUpperCase(), className: "", innerHTML: "", value: "", defaultValue: "", children: [], attributes: new Map(), listeners: {}, parent: null, dataset: {}, style: {},
-      classList: { contains: (name) => matches(this, "." + name) } });
-  }
-  get type() { return this.attributes.get("type") || "text"; }
-  get childNodes() { return this.children; }
-  get parentElement() { return this.parent; }
-  get isConnected() { return this === body || !!this.parent?.isConnected; }
-  setAttribute(k, v) { this.attributes.set(k, String(v)); }
-  removeAttribute(k) { this.attributes.delete(k); }
-  addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
-  dispatchEvent(e) { (this.listeners[e.type] || []).forEach((fn) => fn(e)); }
-  append(...children) { for (const c of children) if (c instanceof Element) { c.remove(); c.parent = this; this.children.push(c); } }
-  replaceChildren(...children) { [...this.children].forEach((c) => c.remove()); this.append(...children); }
-  remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); this.parent = null; }
-  contains(el) { return el === this || this.children.some((c) => c.contains(el)); }
-  closest(list) { return found(this, list) ? this : this.parent?.closest(list) || null; }
-  querySelectorAll(list) { return this.children.flatMap((c) => [...(found(c, list) ? [c] : []), ...c.querySelectorAll(list)]); }
-  querySelector(list) { return this.querySelectorAll(list)[0] || null; }
-  getBoundingClientRect() { return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }; }
-  focus() { document.activeElement = this; }
-  blur() { document.activeElement = body; this.dispatchEvent(new Event("blur")); }
-}
-const body = new Element("body");
-globalThis.document = { createElement: (tag) => new Element(tag), createElementNS: (_, tag) => new Element(tag), getElementById: () => null, addEventListener() {}, removeEventListener() {},
-  querySelector: (list) => body.querySelector(list), querySelectorAll: (list) => body.querySelectorAll(list), documentElement: new Element("html"), body, activeElement: body, hidden: false };
+const { body } = document;
+Object.assign(document, { hidden: false });
 globalThis.window = globalThis;
 globalThis.innerHeight = 900;
 globalThis.location = new URL("http://console.test/acme");
@@ -54,9 +19,10 @@ globalThis.setInterval = () => 0;
 const { h } = await import("../public/assets/lib/dom.js");
 const { drawAgain, followLists, keepingFilter } = await import("../public/assets/lib/live.js");
 const { mentionMenu } = await import("../public/assets/lib/mentionmenu.js");
-const { closeMenu, popover } = await import("../public/assets/lib/menu.js");
+const { closeMenu, openOver } = await import("../public/assets/lib/menu.js");
 const { mentionsIn, principal } = await import("../public/assets/lib/principal.js");
 const { setAgents } = await import("../public/assets/lib/state.js");
+const { menu, menuItem } = await import("../public/assets/lib/ui/overlay.js");
 setAgents({ id: "o1", slug: "acme", name: "Acme" }, [{ id: "a1", name: "Builder", username: "builder" }], true);
 
 let sidebar, heading, main, pane;
@@ -81,7 +47,7 @@ async function passes(millis) {
 function menuOf(part, onClose) {
   const button = h("button");
   part.append(button);
-  popover(button, "start", () => [h("button", { class: "menu-item" })], "", onClose);
+  openOver(menu("More", menuItem("Rename")), button, { onClose });
   return closeMenu;
 }
 // writes types text in a text box in part, with the @ menu every Markdown text box has, and answers what clears it.
@@ -120,7 +86,7 @@ test("a page whose list changes draws itself again", async (t) => {
     { name: "after the @ menu of one of its text boxes closes", open: () => writes(main, "ask @bui"), popoverCount: 1, wantWaits: true },
     { name: "after the card of one of its principals closes", open: () => { const el = principal(alice); main.append(el); return hovers(el); }, popoverCount: 1, wantWaits: true },
     { name: "after the card of a principal in one of its documents closes", open: () => {
-      const mention = Object.assign(h("a", { class: "mention" }), { dataset: { username: "alice", kind: "user" }, textContent: "@alice" });
+      const mention = h("a", { class: "mention", "data-username": "alice", "data-kind": "user" }, "@alice");
       Object.defineProperty(mention, "isConnected", { value: true });
       const frame = Object.assign(h("iframe"), { contentDocument: { querySelectorAll: () => [mention] } });
       main.append(frame);

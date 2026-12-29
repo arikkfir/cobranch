@@ -12,14 +12,15 @@ import { logo, mark } from "./brand.js";
 import { h } from "./dom.js";
 import { icon } from "./icons.js";
 import { watchLists } from "./live.js";
-import { popover } from "./menu.js";
 import { busyUntil, readStore } from "./reads.js";
 import { go } from "./router.js";
 import { base, me, orgs } from "./state.js";
 import { issueStatusIcon } from "./statusicons.js";
-import { plainSubject, subjectLine } from "./subjectline.js";
+import { subjectLine } from "./subjectline.js";
 import { revealedRange, shownRange } from "./subwindow.js";
 import { iconButton } from "./ui/actions.js";
+import { cutWords } from "./ui/containers.js";
+import { menuButton, menuDivider, menuGroup, menuItem } from "./ui/overlay.js";
 import { agentAvatar } from "./ui/people.js";
 
 // subItemCount is how many sub items a section shows.
@@ -107,12 +108,12 @@ function current(href, exact = false) {
 // subItem is a section's row (Nav/Sub item): its leading icon, Status icon or an agent's avatar, its label, its
 // status dot, and a small icon after the dot for an item with a badge (a repository's visibility, which badgeLabel
 // names). The dot pulses while what the row names is working (Pulsing). An issue's label holds its subject line,
-// which renders.
+// which renders. A label that is cut shows whole in the row's tooltip, unless the item has a title that says more.
 export function subItem(i) {
   const glyph = i.avatar === "agent" ? agentAvatar(i.label, { class: "nav-sub-item-avatar" }) : i.statusIcon ? issueStatusIcon(i.statusIcon) : icon(i.icon || "circle");
-  const label = i.subject ? subjectLine(i.label, "small") : i.label;
-  return h("a", { class: "nav-sub-item", href: i.href, "data-nav": "", "aria-current": current(i.href, i.exact) ? "page" : null, title: i.title || (i.subject ? plainSubject(i.label) : i.label) },
-    glyph, h(i.code ? "code" : "span", { class: "nav-sub-item-label" }, label),
+  const label = h(i.code ? "code" : "span", { class: "nav-sub-item-label" }, i.subject ? subjectLine(i.label, "small") : i.label);
+  return h("a", { class: "nav-sub-item", href: i.href, "data-nav": "", "aria-current": current(i.href, i.exact) ? "page" : null, ...(i.title ? { title: i.title } : cutWords(label)) },
+    glyph, label,
     i.dot ? h("span", { class: "nav-sub-item-dot tone-" + i.dot + (i.pulsing ? " nav-sub-item-dot-pulsing" : ""), role: "img", "aria-label": i.dotLabel || null }) : null,
     i.badge ? h("span", { class: "nav-sub-item-badge", role: "img", "aria-label": i.badgeLabel || null }, icon(i.badge)) : null);
 }
@@ -217,10 +218,14 @@ async function watch(org, can, part, m, anew = false) {
 
 // navItem is one of the sidebar's places (Nav item): its icon, its label and, for a section, its count. On the rail
 // (Nav/Rail item) it shows its icon alone, and a section's carries its Working dot, in the tone its nav names (info
-// unless it names another), while one of its items is working.
-export const navItem = (org, part, m, selected) => h("a", { class: "nav-item", href: base + org.slug + (part ? "/" + part : ""), "data-nav": "", "aria-current": selected ? "page" : null, title: m.nav.label },
-  icon(m.nav.icon || "circle"), h("span", { class: "nav-item-label" }, m.nav.label), m.nav.items ? h("span", { class: "nav-item-count" }) : null,
-  m.nav.items ? h("span", { class: "nav-item-dot nav-sub-item-dot nav-sub-item-dot-pulsing tone-" + (m.nav.workingTone || "info"), hidden: true, role: "img", "aria-label": "Working" }) : null);
+// unless it names another), while one of its items is working. There its label is in its tooltip, but for a section's,
+// which heads the rows that open beside it.
+export function navItem(org, part, m, selected) {
+  const label = h("span", { class: "nav-item-label" }, m.nav.label), isSection = Boolean(m.nav.items);
+  return h("a", { class: "nav-item", href: base + org.slug + (part ? "/" + part : ""), "data-nav": "", "aria-current": selected ? "page" : null, ...(isSection ? {} : cutWords(label)) },
+    icon(m.nav.icon || "circle"), label, isSection ? h("span", { class: "nav-item-count" }) : null,
+    isSection ? h("span", { class: "nav-item-dot nav-sub-item-dot nav-sub-item-dot-pulsing tone-" + (m.nav.workingTone || "info"), hidden: true, role: "img", "aria-label": "Working" }) : null);
+}
 
 // railed is whether the viewer collapsed the sidebar to its rail in this browser.
 export function railed() {
@@ -259,16 +264,11 @@ export const orgMark = (org) => h("span", { class: "app-org-mark", "aria-hidden"
 // place, as a row that opens nothing.
 function switcher(org) {
   if (!me) return h("div", { class: "app-org-switcher app-org-visited", title: org.name }, orgMark(org), h("span", { class: "app-org-name" }, org.name));
-  const button = h("button", { class: "app-org-switcher", type: "button", "aria-haspopup": "menu", "aria-label": "Switch organization", title: org.name },
+  const button = h("button", { class: "app-org-switcher", type: "button", "aria-label": "Switch organization", title: org.name },
     orgMark(org), h("span", { class: "app-org-name" }, org.name), icon("chevron-down"));
-  button.addEventListener("click", () => popover(button, "above", (close) => [
-    h("div", { class: "app-org-menu-heading", "aria-hidden": "true" }, "Switch organization"),
-    ...orgs.map((o) => h("button", { class: "menu-item", type: "button", role: "menuitemradio", "aria-checked": String(o.slug === org.slug),
-      onclick: () => { close(); if (o.slug !== org.slug) go("/" + o.slug); } }, h("span", {}, o.name))),
-    h("hr", { class: "menu-divider" }),
-    h("button", { class: "menu-item", type: "button", role: "menuitem", onclick: () => { close(); go("/new"); } }, icon("plus"), h("span", {}, "Create or join an organization")),
-  ], "app-org-menu"));
-  return button;
+  return menuButton(button, () => [
+    menuGroup("Switch organization", orgs.map((o) => menuItem(o.name, { checked: o.slug === org.slug, onclick: () => { if (o.slug !== org.slug) go("/" + o.slug); } }))),
+    menuDivider(), menuItem("Create or join an organization", { glyph: "plus", href: base + "new", "data-nav": "" })], { align: "above" });
 }
 
 // sidebar draws the sidebar of org, which the viewer may act in with can, where the page shown is the organization's

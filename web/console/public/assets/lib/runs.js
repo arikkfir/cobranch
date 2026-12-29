@@ -2,6 +2,7 @@ import { annotationStatuses } from "./annotations.js";
 import { plainText } from "./ansi.js";
 import { api, apiPage } from "./api.js";
 import { copyBranchName } from "./code.js";
+import { ask } from "./dialog.js";
 import { h } from "./dom.js";
 import { cantStart, capitalized, commitLink, plural, shortSHA, since, successRates, timeLeft, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
@@ -350,7 +351,8 @@ export function runActions(path, at, r, can, fail) {
   const name = r.job.displayName + " #" + r.number;
   const active = ["waiting", "queued", "running"].includes(r.state);
   const start = r.state === "waiting" ? primaryButton("Start", { glyph: "play", title: "Start " + name, onclick: (e) => act("start", e.currentTarget, render) }) : null;
-  const cancel = active ? dangerButton("Cancel", { title: "Cancel " + name, onclick: (e) => confirm("Cancel " + name + "?") && act("cancel", e.currentTarget, render) }) : null;
+  const cancel = active ? dangerButton("Cancel", { title: "Cancel " + name, onclick: () => ask("Cancel " + name + "?", "It stops where it is, and its job's annotation reads Failed until the job runs again.", "Cancel run",
+    () => api("POST", path + "/runs/" + r.number + "/cancel").then(render)) }) : null;
   const rerun = active ? null : secondaryButton("Re-run", { title: "Run " + name + "'s definition again at its commit", onclick: (e) => act("rerun", e.currentTarget, (n) => go(at.run(n.number))) });
   return [start, cancel, rerun];
 }

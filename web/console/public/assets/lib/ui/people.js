@@ -61,7 +61,7 @@ export const agentPill = () => pill("Agent", { tone: "ai", glyph: "sparkles" });
 
 // principalCard is a Principal card: face, an avatar of 40, name over username, and what it is, a person or an agent
 // with isAgent; words say more of it, if there is more to say.
-export const principalCard = (face, name, { username, isAgent, words, class: layoutClass, ...attrs }) => h("div", { class: "principal-card" + (layoutClass ? " " + layoutClass : ""), role: "tooltip", ...attrs },
+export const principalCard = (face, name, { username, isAgent, words, ...attrs }) => h("div", { class: "principal-card", role: "tooltip", ...attrs },
   h("div", { class: "principal-card-head" }, face,
     h("div", { class: "principal-card-names" }, h("span", { class: "principal-card-name" }, name), username ? h("span", { class: "principal-card-username" }, "@" + username) : null),
     isAgent ? pill("Agent", { tone: "ai" }) : pill("Person")),
