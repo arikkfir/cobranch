@@ -5,7 +5,6 @@ import { copyBranchName } from "./code.js";
 import { h } from "./dom.js";
 import { cantStart, cantStartText, capitalized, fromNow, shortSHA, size, subject, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
-import { recrumb } from "./layout.js";
 import { newLines } from "./livelog.js";
 import { candidateFor } from "./mergequeue.js";
 import { principal } from "./principal.js";
@@ -42,7 +41,7 @@ const active = ["waiting", "queued", "running"];
 // log; and a run that hasn't started an Empty state. While it waits, is queued or runs, the page follows its stream:
 // its steps, and its logs' lines as they are written (followRun). An agent's run follows its task's transcript stream
 // while the task works (followAgentRun). Either draws again once the run's state changes.
-export async function repositoryRun({ org, repo, path, at, rest, can, root, fail }) {
+export async function repositoryRun({ org, repo, path, at, rest, can, root, fail, nameCrumb }) {
   const runPath = path + "/runs/" + encodeURIComponent(rest[0]);
   let r;
   try {
@@ -51,7 +50,7 @@ export async function repositoryRun({ org, repo, path, at, rest, can, root, fail
     if (err.status !== 404 && err.status !== 400) throw err;
     return [emptyCard("search", "No run #" + rest[0], "This repository has no run with that number. Jobs lists every run it has.")];
   }
-  recrumb([{ label: org.name, href: base + org.slug }, { label: repo.slug, href: root }, { label: r.job.displayName + " #" + r.number }]);
+  nameCrumb({ label: r.job.displayName + " #" + r.number });
   const pod = r.definition.kind !== "webhook" && r.definition.kind !== "agent";
   const podStarted = pod && Boolean(r.startedAt);
   // A commit or a first attempt that can't be read leaves the line without its subject or its pusher's name; steps

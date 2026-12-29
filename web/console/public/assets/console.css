@@ -3,9 +3,9 @@
    a table takes its look from a class, never from its tag (tests/bareelements.test.js). A page's or a module's own
    styles sit beside it, as a stylesheet of the same name (lib/assets.js). */
 * { box-sizing: border-box; }
-/* The measures of the app shell, which the design system has no token for: the shell it draws next has neither a top bar
-   nor a sidebar, and they go with this one. */
-:root { --topbar-height: 48px; --sidebar-width: 240px; --pane-width: 320px; }
+/* The measures that pages share, which the design system has no token for: the most a form's card is wide, and the width
+   of an aside beside a page's main column. */
+:root { --form-card-width: 720px; --aside-width: 320px; }
 body {
   margin: 0;
   min-height: 100vh;

@@ -178,12 +178,13 @@ test("reasonOf", async (t) => {
 test("link", async (t) => {
   const cases = [
     { name: "a page beside", href: "./merge-queue.mdx", want: "/acme/site/blob/main/docs/merge-queue.mdx" },
-    { name: "a page beside, at its anchor", href: "./branch-status.mdx#merging", want: "/acme/site/blob/main/docs/branch-status.mdx#user-content-merging" },
+    { name: "a page beside, at its anchor", href: "./branch-status.mdx#merging", want: "/acme/site/blob/main/docs/branch-status.mdx#merging" },
+    { name: "a file's lines, with its query", href: "../main.go?blame#L10-L12", want: "/acme/site/blob/main/main.go?blame#L10-L12" },
     { name: "an anchor of the page", href: "#scope", want: "#user-content-scope" },
     { name: "an anchor already prefixed", href: "#user-content-scope", want: "#user-content-scope" },
     { name: "a directory", href: "../web/", want: "/acme/site/tree/main/web" },
     { name: "the root", href: "..", want: "/acme/site/tree/main/" },
-    { name: "from the root, without its query", href: "/README.md?plain=1", want: "/acme/site/blob/main/README.md" },
+    { name: "from the root, with its query", href: "/README.md?plain=1", want: "/acme/site/blob/main/README.md?plain=1" },
     { name: "an escaped path", href: "./a%20b.mdx", want: "/acme/site/blob/main/docs/a b.mdx" },
     { name: "a web address", href: " https://example.com/x ", want: "https://example.com/x" },
     { name: "a mail address", href: "mailto:a@example.com", want: "mailto:a@example.com" },
@@ -201,8 +202,9 @@ test("link, of an issue's description", async (t) => {
   const consoleURL = "https://console.example";
   const cases = [
     { name: "an issue beside", href: "ACME-4", want: consoleURL + "/acme/issues/ACME-4" },
-    { name: "the issues, with a query", href: "../issues?status=todo#list", want: consoleURL + "/acme/issues?status=todo#user-content-list" },
-    { name: "a question mark in the fragment is no query", href: "ACME-4#plan?x", want: consoleURL + "/acme/issues/ACME-4#user-content-plan%3Fx" },
+    { name: "the issues, with a query", href: "../issues?status=todo#list", want: consoleURL + "/acme/issues?status=todo#list" },
+    { name: "a question mark in the fragment is no query", href: "ACME-4#plan?x", want: consoleURL + "/acme/issues/ACME-4#plan?x" },
+    { name: "a comment on an issue beside", href: "ACME-4#message-1", want: consoleURL + "/acme/issues/ACME-4#message-1" },
     { name: "a repository of the organization", href: "../site/tree/main/docs/", want: consoleURL + "/acme/site/tree/main/docs" },
     { name: "from the root, as it is written", href: "/beta/issues/", want: consoleURL + "/beta/issues/" },
     { name: "an escaped slash stays in its segment", href: "/%2F%2Fexample.com", want: consoleURL + "/%2F%2Fexample.com" },

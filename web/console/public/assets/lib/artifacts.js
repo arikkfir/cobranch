@@ -1,9 +1,12 @@
-// Artifacts as the Console draws them on the organization's Artifacts page, a repository's Artifacts tab and an
-// artifact's own page (pages/org/artifacts.js, pages/repo/artifacts.js): their kinds, formats and audiences as the
-// design system names them, the cells of their tables, and the menus that filter those.
+// Artifacts as the Console reads them, wherever it shows them, and as it draws them on the organization's Artifacts
+// page, a repository's Artifacts tab and an artifact's own page (pages/org/artifacts.js, pages/repo/artifacts.js): their
+// kinds, formats and audiences as the design system names them, the cells of their tables, and the menus that filter
+// those.
 
+import { api } from "./api.js";
 import { h } from "./dom.js";
 import { icon } from "./icons.js";
+import { readTagged } from "./live.js";
 import { principalParts } from "./principal.js";
 import { visibilityPill } from "./organization.js";
 import { base, me } from "./state.js";
@@ -11,6 +14,27 @@ import { secondaryButton } from "./ui/actions.js";
 import { cell, cellLed, cellLines, cellNothing } from "./ui/data.js";
 import { menuButton, menuDivider, menuItem } from "./ui/overlay.js";
 import { statusWord } from "./ui/status.js";
+
+// titles are the titles of the artifacts this browser read, by ID, as the last read of each has them.
+const titles = new Map();
+const keepTitle = (a) => titles.set(a.id, a.title);
+// titleOf is the title of the artifact of id, which the breadcrumbs of its page say before the page has read it.
+export const titleOf = (id) => titles.get(id) || "Artifact";
+
+// readArtifacts reads the list of artifacts at path in the API as readTagged does, and keeps their titles. Whoever shows
+// artifacts reads them with it, or one of them with readArtifact, so that each opens under its title.
+export async function readArtifacts(path) {
+  const list = await readTagged(path);
+  list.data.artifacts.forEach(keepTitle);
+  return list;
+}
+
+// readArtifact reads the artifact of id in the organization whose slug is orgSlug, and keeps its title.
+export async function readArtifact(orgSlug, id) {
+  const artifact = await api("GET", "/orgs/" + orgSlug + "/artifacts/" + encodeURIComponent(id));
+  keepTitle(artifact);
+  return artifact;
+}
 
 // kinds are what an artifact is for, each with its word and the icon its row leads with (Figma "Repository ·
 // Artifacts").

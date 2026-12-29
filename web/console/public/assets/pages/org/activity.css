@@ -3,7 +3,7 @@
 .activity-columns { display: flex; align-items: flex-start; gap: var(--space-24); }
 .activity-main, .activity-side { display: flex; flex-direction: column; gap: var(--space-24); min-width: 0; }
 .activity-main { flex: 1; }
-.activity-side { flex: none; width: var(--pane-width); }
+.activity-side { flex: none; width: var(--aside-width); }
 .activity-none { display: grid; justify-items: start; gap: var(--space-12); }
 @media (max-width: 1100px) {
   .activity-columns { flex-direction: column; align-items: stretch; }

@@ -35,6 +35,10 @@ export const isConsolePage = (url) => {
   return url.origin === location.origin && url.pathname.startsWith(base) && ![config.restURL, config.authURL, config.gitURL].some(under);
 };
 
+// shownAddress is the address of the page shown, with its query and its fragment, as go takes one (lib/router.js): under
+// the Console's root.
+export const shownAddress = () => location.pathname.slice(base.length - 1) + location.search + location.hash;
+
 export const setBase = (b) => { base = b; };
 export const setConfig = (c) => { config = c; };
 export const setMe = (m) => { me = m; };

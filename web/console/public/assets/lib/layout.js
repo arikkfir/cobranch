@@ -6,10 +6,11 @@ import { app, h } from "./dom.js";
 import { replaceKeeping } from "./keepstate.js";
 import { closeMenu } from "./menu.js";
 import { converse, leave, paneElement, paneToggle } from "./pane.js";
+import { openAtPlace } from "./place.js";
 import { previewNotice, previewing } from "./preview.js";
 import { setScroller } from "./scroll.js";
 import { bareSidebar, sidebar } from "./sidebar.js";
-import { base, config, me } from "./state.js";
+import { base, config, me, shownAddress } from "./state.js";
 import { showPage } from "./swap.js";
 import { setTheme, theme, themes } from "./theme.js";
 import { iconButton, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
@@ -66,9 +67,12 @@ const crumb = (c, last) => last ? h("li", { "aria-current": "page" }, h("code", 
 // The shell's elements, which every page shown in it keeps, the pane above all: it keeps following its conversation
 // while the viewer moves between pages.
 let shell = null;
+// latestMain is the main element of the page the shell drew last, null before the first, and latestCrumbs its
+// breadcrumbs.
+let latestMain = null, latestCrumbs = [];
 
 // signInHref is where a signed-out visitor's Sign in goes: the sign-in page, which returns to the page they read.
-const signInHref = () => base + "sign-in?" + new URLSearchParams({ return: "/" + location.pathname.slice(base.length) + location.search });
+const signInHref = () => base + "sign-in?" + new URLSearchParams({ return: shownAddress() });
 
 function build() {
   const menu = iconButton("menu", "Menu", { size: 32, class: "app-sidebar-toggle", onclick: () => shell.root.classList.toggle("app-sidebar-open") });
@@ -85,20 +89,21 @@ function build() {
   shell = { root, crumbs, content, signIn: me ? null : viewer };
 }
 
-// recrumb draws the breadcrumbs, each { label, href }, the last the page shown, and names the browser's tab after it,
-// as frame does, and as a page does again once it has read what it shows.
-// The last crumb may carry a copyButton.
-export function recrumb(crumbs) {
-  shell.crumbs.replaceChildren(...crumbs.map((c, i) => crumb(c, i === crumbs.length - 1)));
-  document.title = (crumbs.length ? crumbs[crumbs.length - 1].label + " · " : "") + "Cobranch";
+// recrumb draws the breadcrumbs of the page that draws into main, each { label, href }, the last the page itself, and
+// names the browser's tab after it, as frame does, and as a page does again once it has read what it shows, when the
+// crumb that has the focus keeps it. The last may carry a copyButton, and a windowTitle that names the tab in its
+// label's place. Nothing else writes either, so a page the viewer left before its read answered renames neither.
+export function recrumb(main, crumbs) {
+  if (main !== latestMain || !main.isConnected) return;
+  latestCrumbs = crumbs;
+  replaceKeeping(shell.crumbs, crumbs.map((c, i) => crumb(c, i === crumbs.length - 1)));
+  const last = crumbs.at(-1);
+  document.title = (last ? (last.windowTitle || last.label) + " · " : "") + "Cobranch";
 }
 
-// nameCrumb names the page shown, the last of the breadcrumbs, and the browser's tab after it: what a page calls once
-// it has read the name of what it shows, which its address doesn't hold. copyButton, when given, follows the name.
-export function nameCrumb(label, copyButton) {
-  shell.crumbs.lastElementChild?.replaceWith(crumb({ label, copyButton }, true));
-  document.title = label + " · Cobranch";
-}
+// nameCrumb draws the last of main's breadcrumbs again as last, a crumb of recrumb's: what a page calls once it has read
+// the name of what it shows, which its address doesn't hold.
+export const nameCrumb = (main, last) => recrumb(main, [...latestCrumbs.slice(0, -1), last]);
 
 // frame draws the shell for a page and answers the element the page draws into: the sidebar of org (where the viewer
 // acts with can, and the page shown is the organization's part), or of no organization when org is null; the
@@ -113,7 +118,6 @@ export function frame({ org, can, part, crumbs, subject, head }) {
   if (!shown) app.replaceChildren(shell.root);
   shell.root.classList.remove("app-sidebar-open");
   shell.root.querySelector(".app-sidebar-slot").replaceChildren(org ? sidebar(org, can, part) : bareSidebar());
-  recrumb(crumbs);
   if (shell.signIn) shell.signIn.href = signInHref();
   const main = h("main", { class: "page" });
   // A page that draws itself again keeps what its viewer did to it (lib/keepstate.js).
@@ -122,6 +126,11 @@ export function frame({ org, can, part, crumbs, subject, head }) {
   const header = notice && head ? head.querySelector(".page-header") : null;
   if (header) header.after(notice);
   showPage(shell.content, [head, header ? null : notice, main].filter(Boolean), main, shown);
+  latestMain = main;
+  // The last page's crumbs go first, or recrumb would give the focus one of them had to this page's at its place.
+  shell.crumbs.replaceChildren();
+  recrumb(main, crumbs);
+  openAtPlace(main);
   converse(subject, can("agents.assign"));
   return main;
 }

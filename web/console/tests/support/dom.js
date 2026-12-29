@@ -77,7 +77,7 @@ class Listening {
 class Element extends Listening {
   constructor(tagName) {
     super();
-    Object.assign(this, { tagName: tagName.toUpperCase(), className: "", hidden: false, disabled: false, checked: false, innerMarkup: "", childNodes: [], parentElement: null, attributes: new Map(), scrollLeft: 0, scrollTop: 0 });
+    Object.assign(this, { tagName: tagName.toUpperCase(), nodeType: 1, className: "", hidden: false, disabled: false, checked: false, innerMarkup: "", childNodes: [], parentElement: null, attributes: new Map(), scrollLeft: 0, scrollTop: 0 });
     if (tagName === "input" || tagName === "textarea") Object.assign(this, { value: "", defaultValue: "" });
     const properties = new Map();
     this.style = { setProperty: (name, value) => properties.set(name, value), getPropertyValue: (name) => properties.get(name) ?? "" };
@@ -87,6 +87,8 @@ class Element extends Listening {
   set className(names) { this.classNames = String(names); }
   get id() { return this.getAttribute("id") ?? ""; }
   set id(id) { this.setAttribute("id", id); }
+  get href() { return this.getAttribute("href") ?? ""; }
+  set href(href) { this.setAttribute("href", href); }
   // classList changes className's names.
   get classList() {
     const names = this.className.split(" ").filter(Boolean);
@@ -104,6 +106,7 @@ class Element extends Listening {
   get firstChild() { return this.childNodes[0] ?? null; }
   get firstElementChild() { return this.children[0] ?? null; }
   get lastElementChild() { return this.children.at(-1) ?? null; }
+  get childElementCount() { return this.children.length; }
   get nextSibling() { return this.parentElement?.childNodes[this.parentElement.childNodes.indexOf(this) + 1] ?? null; }
   get textContent() { return this.childNodes.map((node) => (node instanceof Element ? node.textContent : String(node))).join(""); }
   set textContent(text) { this.replaceChildren(...(text === "" ? [] : [text])); }
@@ -168,6 +171,8 @@ class Element extends Listening {
   querySelectorAll(selector) { return this.children.flatMap((el) => [...(el.matches(selector) ? [el] : []), ...el.querySelectorAll(selector)]); }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
   get isConnected() { return document.body.contains(this); }
+  get ownerDocument() { return document; }
+  scrollTo() {}
   focus() {
     const focused = document.activeElement;
     document.activeElement = this;

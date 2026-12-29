@@ -1,3 +1,4 @@
+import { readAgents } from "./agents.js";
 import { api } from "./api.js";
 import { consolePages, orgPages } from "./assets.js";
 import { privateSubject } from "./chat.js";
@@ -5,8 +6,8 @@ import { h } from "./dom.js";
 import { frame, notFound, pageHeading, showPanel } from "./layout.js";
 import { leavePreview, previewing } from "./preview.js";
 import { showRepository } from "./repository.js";
-import { go } from "./router.js";
-import { base, me, orgs, roles, setAgents, setRoles } from "./state.js";
+import { redirect } from "./router.js";
+import { agentsOrg, base, me, orgs, roles, setAgents, setRoles } from "./state.js";
 import { showSignIn } from "../pages/sign-in.js";
 import { secondaryButton } from "./ui/actions.js";
 import { panelButtons } from "./ui/containers.js";
@@ -115,19 +116,20 @@ export async function showOrganization(slug, page, sub, rest) {
     if (err.status === 404) return notFound(slug);
     throw err;
   }
-  if (org.slug !== slug) return go("/" + [org.slug, page, sub].filter(Boolean).join("/"), true);
+  if (org.slug !== slug) return redirect("/" + [org.slug, page, sub, ...rest].filter(Boolean).map(encodeURIComponent).join("/"));
   const visitor = visiting(org);
   // The Console's own pages draw in the sidebar of the organization the viewer opened last: one of theirs, never one they visit.
   if (!visitor) try { localStorage.setItem("cobranch.org", org.slug); } catch { /* a convenience */ }
   // Its roles, and its agents, which every principal on its pages is told apart and described by (lib/principal.js).
-  const [roleList, agentList] = visitor ? [[], []] : await Promise.all([api("GET", "/orgs/" + org.slug + "/roles").then((d) => d.roles),
-    api("GET", "/orgs/" + org.slug + "/agents").then((d) => d.agents, () => [])]);
+  const [roleList, agentList] = visitor ? [[], null] : await Promise.all([api("GET", "/orgs/" + org.slug + "/roles").then((d) => d.roles),
+    readAgents(org, true).then((r) => r.agents, () => null)]);
   setRoles(roleList);
-  setAgents(org, agentList, true);
+  // While its pages show, readAgents keeps its agents, which may be newer by now than those this move read.
+  if (!agentList || agentsOrg?.slug !== org.slug) setAgents(org, agentList || [], true);
   const can = (p) => org.viewerPermissions.includes(p);
   const home = !page && visitor;
   const pageModule = orgPages.get(home ? "repos" : page);
-  if (pageModule && pageModule.allowed && !pageModule.allowed(can, sub, org)) return go("/" + org.slug);
+  if (pageModule && pageModule.allowed && !pageModule.allowed(can, sub, org)) return redirect("/" + org.slug);
   const crumb = { label: org.name, href: base + org.slug };
   if (!pageModule) return showRepository(org, can, crumb, orgSubject(org, can), page, sub, rest);
   const ctx = { org, can, sub, rest, root: base + org.slug };

@@ -1,7 +1,7 @@
 // Where a diff's viewer reads on once they fold a file they had scrolled into: its header was pinned at the top over its
 // lines, so folding them away moves every file after it up by as much, and the next would show from its middle.
 
-import { reveal, scrollTop, setScrollTop, unanchored } from "./scroll.js";
+import { reveal, scrollTop, setScrollTop, shows, unanchored } from "./scroll.js";
 
 // foldReadingOn folds card, as fold does, and, when its header was pinned over the card's lines, scrolled past the
 // card's top, brings the card after it to the top, so its viewer reads on from the next file's first line; after the
@@ -24,6 +24,3 @@ export function foldReadingOn(card, header, fold, unfold) {
     if (top) setScrollTop(top); // folded at the page's top, they had read past nothing
   };
 }
-
-// shows tells whether el takes a place on the page: an element that isn't drawn has no boxes.
-const shows = (el) => el.getClientRects().length > 0;

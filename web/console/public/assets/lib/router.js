@@ -1,5 +1,6 @@
 import { consolePages, orgPages, repoPages } from "./assets.js";
 import { showConsolePage, showOrganization, showShellPage } from "./organization.js";
+import { arrive, goToPlace } from "./place.js";
 import { inPreview, leavePreview, previewing } from "./preview.js";
 import { drawnProgress, startProgress } from "./progress.js";
 import { base, config, me, unfollow } from "./state.js";
@@ -18,6 +19,16 @@ export function go(path, replace) {
   history[replace ? "replaceState" : "pushState"](null, "", base + path.replace(/^\//, ""));
   show("route");
 }
+// redirect goes to path in place of the address shown, whose page is at path now, and keeps that address's query and
+// fragment, so a link someone kept still opens the tab, the filters and the message it names. A parameter that path's own
+// query sets wins over the address's, and those of spentNames, which path says already, are left out.
+export function redirect(path, ...spentNames) {
+  const [pagePath, query = ""] = path.split("?");
+  const leftOut = [...new URLSearchParams(query).keys(), ...spentNames];
+  const kept = location.search.slice(1).split("&").filter((pair) => pair && !leftOut.includes([...new URLSearchParams(pair).keys()][0]));
+  const whole = [query, ...kept].filter(Boolean).join("&");
+  go(pagePath + (whole ? "?" + whole : "") + location.hash, true);
+}
 
 // The page views the Console times for the installation's metrics: how long each page took to show and how many
 // Git reads its API calls took, as their answers' Server-Timing names them. Nothing names who viewed what. view is
@@ -29,7 +40,9 @@ const views = [];
 // first load, from now for a move inside it. A move that starts while another is in flight, as a redirect does,
 // continues that one's wait. A page that fails to draw reports nothing. A move inside the Console shows a line until
 // its page shows (lib/progress.js): the last render ends it, or the shell as it shows the page it still holds back.
+// Every move is an arrival at its address, whose page opens at the part it names (lib/place.js).
 export function show(navigation) {
+  arrive();
   const v = view || (view = { navigation, started: navigation === "load" ? 0 : performance.now(), reads: 0 });
   const n = ++drawing;
   const move = navigation === "load" ? 0 : startProgress();
@@ -92,7 +105,8 @@ function route() {
   const decode = (part) => { try { return decodeURIComponent(part); } catch { return part; } };
   return rest ? rest.split("/").map(decode) : [];
 }
-window.addEventListener("popstate", () => show("route"));
+// Back and Forward fire popstate, and so does a link to a fragment, which the browser follows by itself.
+window.addEventListener("popstate", () => { if (!goToPlace()) show("route"); });
 document.addEventListener("click", (e) => {
   const a = e.target.closest("a[data-nav]");
   if (a && !e.metaKey && !e.ctrlKey) {
