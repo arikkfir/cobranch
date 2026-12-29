@@ -2,12 +2,15 @@
 // off the page once it closes. Escape, the x, Cancel and a press on the scrim close one.
 
 import { h } from "./dom.js";
+import { closeMenu } from "./menu.js";
 import { showBusy, showReady } from "./ui/actions.js";
 import { dialog } from "./ui/overlay.js";
 
 // showDialog shows el, a dialog, over the page, with the focus on what asks for it, else on its first field, or on the
-// first of its actions, which does nothing yet. It answers el, which fires close as it goes, and then leaves the page.
+// first of its actions, which does nothing yet. What is open over the page closes. It answers el, which fires close as it
+// goes, and then leaves the page.
 export function showDialog(el) {
+  closeMenu();
   el.addEventListener("close", () => el.remove());
   document.body.append(el);
   el.showModal();

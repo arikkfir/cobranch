@@ -3,7 +3,8 @@ import { api } from "./api.js";
 import { consolePages, orgPages } from "./assets.js";
 import { privateSubject } from "./chat.js";
 import { h } from "./dom.js";
-import { frame, notFound, pageHeading, showPanel } from "./layout.js";
+import { frame, frameAddress, pageHeading, showPanel } from "./layout.js";
+import { showNothing } from "./pagefailure.js";
 import { leavePreview, previewing } from "./preview.js";
 import { showRepository } from "./repository.js";
 import { redirect } from "./router.js";
@@ -106,7 +107,7 @@ function tabsOf(org, can, part, m) {
 //
 // A visitor (visiting) reads only what the organization makes public: the pages whose allowed admits them, its
 // repositories for its home, where its Overview is a member's. A signed-out browser that may not read the organization
-// signs in, since it may be one of its members.
+// signs in, since it may be one of its members, and so does a viewer whose session ended.
 export async function showOrganization(slug, page, sub, rest) {
   let org;
   try {
@@ -114,8 +115,10 @@ export async function showOrganization(slug, page, sub, rest) {
   } catch (err) {
     if (previewing() && err.code && err.code.startsWith("preview.")) return previewRefused(err);
     if (!me && (err.status === 401 || err.status === 404)) return showSignIn();
-    if (err.status === 404) return notFound(slug);
-    throw err;
+    if (err.status !== 404) throw err;
+    // To a session that ended the API answers 404 too, as to anyone who may not read the organization, but 401 of its viewer.
+    await api("GET", "/me");
+    return showNowhere();
   }
   if (org.slug !== slug) return redirect("/" + [org.slug, page, sub, ...rest].filter(Boolean).map(encodeURIComponent).join("/"));
   const visitor = visiting(org);
@@ -141,16 +144,22 @@ export async function showOrganization(slug, page, sub, rest) {
   return pageModule.default({ org, main, can, sub, rest, head });
 }
 
+// showNowhere says, under the island of the organization that the viewer opened last, that they may see none here.
+async function showNowhere() {
+  const org = await lastOrganization(), can = (p) => !!org && org.viewerPermissions.includes(p);
+  showNothing({ main: frameAddress(org, can), org, can });
+}
+
 // previewRefused says why the API refused the tab's preview, err, with Exit preview, which reads the page as the person.
 const previewRefused = (err) => showPanel({ title: "No preview", text: err.message },
   panelButtons(secondaryButton("Exit preview", { size: "l", onclick: leavePreview })));
 
 // lastOrganization reads the organization this browser opened last, or the viewer's first: null for a viewer in none,
-// and for one the API no longer answers.
+// and for one they may no longer see.
 export function lastOrganization() {
   const last = (() => { try { return localStorage.getItem("cobranch.org"); } catch { return null; } })();
   const lastOrg = orgs.find((o) => o.slug === last) || orgs[0];
-  return lastOrg ? api("GET", "/orgs/" + encodeURIComponent(lastOrg.slug)).catch(() => null) : null;
+  return lastOrg ? api("GET", "/orgs/" + encodeURIComponent(lastOrg.slug)).catch((err) => { if (err.status < 500) return null; throw err; }) : null;
 }
 
 // showConsolePage draws one of the Console's own pages (consolePages, pages/<part>.js) in the app shell, with the

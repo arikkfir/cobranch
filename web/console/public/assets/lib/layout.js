@@ -10,39 +10,45 @@ import { closeMenu, closeMenuIn } from "./menu.js";
 import { closeOverPage, converse, leave, paneElement, paneToggle } from "./pane.js";
 import { arrival, openAtPlace } from "./place.js";
 import { previewNotice, previewing } from "./preview.js";
+import { endProgress } from "./progress.js";
 import { setScrollTop } from "./scroll.js";
 import { base, config, me } from "./state.js";
-import { showPage } from "./swap.js";
+import { dropPendingPage, showPage } from "./swap.js";
 import { setTheme, theme, themes } from "./theme.js";
 import { secondaryButton, segmentedControl } from "./ui/actions.js";
-import { pageHeader, panel, panelButtons } from "./ui/containers.js";
+import { pageHeader, panel } from "./ui/containers.js";
 import { crumbTrail, island, phoneBar, phoneHeader } from "./ui/shell.js";
 
 // outsideArrival is the arrival (lib/place.js) whose page was last drawn outside the shell.
 let outsideArrival = null;
 
-// showOutside draws nodes as a page outside the shell, in a body of the class given. It opens at its top, whatever page
-// the document scrolled before it, and one that draws itself again, as the welcome does, stays where it is read.
+// showOutside draws nodes as a page outside the shell, in a body of the class given, in place of the shell and of a page
+// that it still held back (lib/swap.js), and ends the line of the move there. It opens at its top, whatever page the
+// document scrolled before it, and one that draws itself again, as the welcome does, stays where it is read.
 export function showOutside({ class: className }, ...nodes) {
   leave();
   closeMenu();
+  dropPendingPage();
   document.body.className = className;
   app.replaceChildren(...nodes);
+  endProgress();
   if (outsideArrival !== arrival) setScrollTop(0);
   outsideArrival = arrival;
+  takeFocus();
 }
 
-// showPanel draws a page outside the shell, a Panel of what says and body (panel).
-export const showPanel = (says, ...body) => showOutside({ class: "centered" }, panel(says, ...body));
+// showPanel draws a page outside the shell, a Panel of what says and body (panel), and names the browser's tab after it.
+export function showPanel(says, ...body) {
+  showOutside({ class: "centered" }, panel(says, ...body));
+  document.title = says.title + " · Cobranch";
+}
 
 export function signOut() {
   fetch(config.authURL + "/sign-out", { method: "POST", credentials: "include" }).finally(() => location.replace(base));
 }
 
-export function notFound(slug) {
-  showPanel({ title: "No such organization", text: ["There is no organization ", h("code", {}, slug), " that you may see."] },
-    panelButtons(secondaryButton("Back", { size: "l", href: base, "data-nav": "" })));
-}
+// showUnreachable says, before there is a shell to say it in, that Cobranch doesn't answer.
+export const showUnreachable = () => showPanel({ title: "REST API unreachable", text: "The Console couldn't reach this installation's REST API. Try again in a moment." });
 
 // themeLooks are the icon and the name of each theme that lib/theme.js knows.
 const themeLooks = { light: ["sun", "Light"], dark: ["moon", "Dark"], system: ["monitor", "System"] };
@@ -63,8 +69,9 @@ export const pageHeading = ({ tabs, ...header }) => h("div", { class: "app-page-
 // The shell's elements, which every page shown in it keeps, the pane above all: it keeps following its conversation
 // while the viewer moves between pages. island, header and bar show what they are told (lib/ui/shell.js).
 let shell = null;
-// latest is what the page that the shell drew last gave it: main, its main element, org, crumbs, its breadcrumbs, trail,
-// the element that holds them, and held, what the island and a phone's header and bar hold (lib/island.js shellOf).
+// latest is what the page that the shell drew last gave it: main, its main element, org, can, crumbs, its breadcrumbs,
+// trail, the element that holds them, subject, the conversation's, and held, what the island and a phone's header and bar
+// hold (lib/island.js shellOf); then pathname, the address it is at, and isLeft, once the viewer moves on from it.
 let latest = null;
 // movedFrom is what had the focus as the viewer last moved to another address, until the page there takes it.
 let movedFrom = null;
@@ -98,10 +105,12 @@ function build() {
   return { root, content, ...parts };
 }
 
+// shown is the first element of the page shown that selector matches, but for one in what somebody wrote, as in a message.
+const shown = (selector) => [...(shell?.root.isConnected ? shell.content : app).querySelectorAll(selector)].find((el) => !el.closest(".app-pending, .message-body"));
+
 // focusPage puts the focus at the head of the page shown: on its own main heading, or else the one it shares with a group
-// of pages (pageHeading), or on its main element while it has neither. One in what somebody wrote, as in a message, is none.
+// of pages (pageHeading), or on its main element while it has neither.
 function focusPage(options) {
-  const shown = (selector) => [...shell.content.querySelectorAll(selector)].find((el) => !el.closest(".app-pending, .message-body"));
   const heading = shown("main h1") ?? shown("h1") ?? shown("main");
   heading.tabIndex = -1; // for code alone: Tab goes on from it, and never to it
   heading.focus(options);
@@ -111,16 +120,22 @@ function focusPage(options) {
 // pane that covers the page too, and the place that the address is in becomes the current one.
 export function showMove() {
   movedFrom = document.activeElement;
+  if (latest) latest.isLeft = true;
   closeMenu();
   closeOverPage();
   if (shell?.root.isConnected) tellShell();
 }
 
-// takeFocus has a page that shows after a move take the focus, unless its viewer put it elsewhere meanwhile, or writes in
+// takeFocus has a page that shows after a move take the focus, in the field that it says comes first (autofocus), which a
+// browser heeds only as the Console loads, or else at its head, unless its viewer put it elsewhere meanwhile, or writes in
 // the conversation, which stays as the page changes.
 function takeFocus() {
   const focused = document.activeElement, isWriting = !paneElement().hidden && paneElement().contains(focused) && focused.matches("textarea, input");
-  if (movedFrom && !isWriting && [movedFrom, document.body].includes(focused)) focusPage({ preventScroll: true });
+  if (movedFrom && !isWriting && [movedFrom, document.body].includes(focused)) {
+    const field = shown("main [autofocus]:enabled");
+    if (field) field.focus();
+    else focusPage({ preventScroll: true });
+  }
   movedFrom = null;
 }
 
@@ -157,7 +172,7 @@ export function frame({ org, can, crumbs, subject, head }) {
   const main = h("main", { class: "page" });
   // A page that draws itself again keeps what its viewer did to it (lib/keepstate.js).
   main.replaceChildren = (...nodes) => replaceKeeping(main, nodes);
-  latest = { main, org, crumbs, trail: h("div", { class: "app-crumbs" }, trailOf(crumbs)), held: shellOf(org, can) };
+  latest = { main, org, can, crumbs, trail: h("div", { class: "app-crumbs" }, trailOf(crumbs)), subject, held: shellOf(org, can), pathname: location.pathname, isLeft: false };
   shell ??= build();
   // What opened from the page before goes with it. What opened from the island since the move stays.
   closeMenuIn(shell.content);
@@ -174,3 +189,23 @@ export function frame({ org, can, crumbs, subject, head }) {
   converse(subject, can("agents.assign"));
   return main;
 }
+
+// frameAddress draws the shell for a page that nothing names but its address, under org, where the viewer acts with can,
+// or under no organization, and answers what frame does. The Console's root is Home, as its page says, and no organization's.
+export function frameAddress(org, can) {
+  const address = location.pathname.slice(base.length);
+  const crumbs = address ? [...(org ? [{ label: org.name, href: base + org.slug }] : []), { label: address, code: true }] : [{ label: "Home" }];
+  return frame({ org, can, crumbs, subject: null });
+}
+
+// frameAgain draws the shell for what stands in the place of a page that can't show, and answers its main element, with
+// org and can: under that page's own breadcrumbs once its address drew them, or else under the organization shown last;
+// null while there is no shell yet.
+export function frameAgain() {
+  if (!latest) return null;
+  const { org, can, crumbs, subject, pathname } = latest;
+  return { org, can, main: pathname === location.pathname ? frame({ org, can, crumbs, subject }) : frameAddress(org, can) };
+}
+
+// hasDrawn is whether the page of the address shown drew something in the shell since the viewer moved there.
+export const hasDrawn = () => !!latest && !latest.isLeft && latest.main.childElementCount > 0;

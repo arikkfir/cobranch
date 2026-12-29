@@ -56,7 +56,7 @@ async function createOrganization(fail) {
   const count = (n) => n + (n === 1 ? " organization" : " organizations");
   const reached = orgUsage.limit > 0 && orgUsage.amount >= orgUsage.limit;
   const slug = textField({ name: "slug", required: true, placeholder: "acme", pattern: "[a-z0-9]+(-[a-z0-9]+)*", title: "Lower case letters and digits, joined by single hyphens.", minlength: 2, maxlength: 39, disabled: reached });
-  const name = textField({ name: "name", required: true, placeholder: "Acme", disabled: reached });
+  const name = textField({ name: "name", required: true, autofocus: orgs.length ? true : null, placeholder: "Acme", disabled: reached });
   const submit = reached
     ? h("p", { class: "caption" }, "You created " + count(orgUsage.amount) + ", and a user may create at most " + orgUsage.limit + " here. An administrator can create more for you.")
     : panelButtons(primaryButton("Create", { size: "l", type: "submit" }));

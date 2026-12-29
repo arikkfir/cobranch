@@ -3,7 +3,7 @@
 // island.test.js, and the breadcrumbs in crumbs.test.js. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { app, hold } from "./support/shell.js";
+import { app, hold, settled } from "./support/shell.js";
 
 const { orgPages } = await import("../public/assets/lib/assets.js");
 const { h } = await import("../public/assets/lib/dom.js");
@@ -11,7 +11,7 @@ const { frame, nameCrumb, pageHeading, recrumb, showMove, showPanel } = await im
 const { closeMenu, openOver } = await import("../public/assets/lib/menu.js");
 const { go } = await import("../public/assets/lib/router.js");
 const state = await import("../public/assets/lib/state.js");
-const { menu, menuItem } = await import("../public/assets/lib/ui/overlay.js");
+const { menu, menuButton, menuItem } = await import("../public/assets/lib/ui/overlay.js");
 for (const page of ["", "artifacts", "issues", "repos", "settings"]) orgPages.set(page, await import("../public/assets/pages/org/" + (page || "index") + ".js"));
 
 const org = { id: "o1", slug: "acme", name: "Acme", viewerPermissions: ["org.read", "issues.read"], viewerIssuePermissions: ["issues.read"] };
@@ -27,7 +27,7 @@ function page(title, ...crumbs) {
   return { main, draws: (...nodes) => main.append(h("p", {}, "What it holds"), ...nodes) };
 }
 const currentPlaces = () => app.querySelectorAll("nav [aria-current]").filter((el) => el.matches("a")).map((a) => a.textContent);
-const focused = () => (document.activeElement === document.body ? "" : document.activeElement.textContent);
+const focused = () => (document.activeElement === document.body ? "" : document.activeElement.value || document.activeElement.textContent);
 const openMenus = () => document.body.querySelectorAll(".menu").map((el) => el.getAttribute("aria-label"));
 const opens = (name, from, options) => openOver(menu(name, menuItem("Rename")), from, options);
 
@@ -39,7 +39,7 @@ beforeEach(() => {
   page("Overview").draws(h("button", {}, "Period"));
 });
 
-test("a press of a link says at once where it leads, and the page follows once it draws", () => {
+test("a press of a link says at once where it leads, and the page follows once it draws", async () => {
   const release = hold("/orgs/acme");
   address("/acme/issues/ACME-2");
   go("/acme/issues/ACME-2");
@@ -50,6 +50,20 @@ test("a press of a link says at once where it leads, and the page follows once i
   draws();
   assert.deepEqual([currentPlaces(), titles()], [["Issues", "Issues"], ["Issues"]]);
   release();
+  await settled(); // the API of this test has no organization, which the Console says before the next one draws
+});
+
+test("a move wins over a menu of the island whose rows are still read", async () => {
+  const { promise, resolve } = Promise.withResolvers();
+  const ask = menuButton(h("button", {}, "Ask an agent"), () => promise);
+  app.querySelector(".island").append(ask);
+  ask.click();
+  moveTo("/acme/issues");
+  page("Issues").draws();
+  resolve([menuItem("Designer")]);
+  await settled();
+  assert.deepEqual(openMenus(), []);
+  ask.remove();
 });
 
 test("the island, and what has it, stay as the page changes", () => {
@@ -91,6 +105,10 @@ test("the focus after a move", async (t) => {
     { name: "goes to the page's main heading as the page shows", act: () => { press(); page("Issues").draws(); }, want: "Issues" },
     { name: "goes to the page's own heading, under the one its group shares", act: () => { press(); page("Storefront").draws(h("h1", {}, "test #24")); }, want: "test #24" },
     { name: "goes to the group's where the page's only one is in what someone wrote", act: () => { press(); page("Storefront").draws(h("div", { class: "message-body" }, h("h1", {}, "What it changes"))); }, want: "Storefront" },
+    { name: "goes to the field that the page says comes first", act: () => { press(); page("New issue").draws(h("input", {}), h("input", { autofocus: true, value: "Subject" })); }, want: "Subject", tagName: "INPUT" },
+    { name: "goes to the heading where that field can't be written in", act: () => { press(); page("New issue").draws(h("input", { autofocus: true, disabled: true })); }, want: "New issue" },
+    { name: "goes to the title of a page outside the shell", act: () => { press(); showPanel({ title: "Welcome, Noa" }); }, want: "Welcome, Noa" },
+    { name: "goes to the field that such a page says comes first", act: () => { press(); showPanel({ title: "Welcome, Noa" }, h("input", { autofocus: true, value: "Name" })); }, want: "Name", tagName: "INPUT" },
     { name: "stays on the link until then", act: () => { press(); page("Issues"); }, want: "Issues", tagName: "A" },
     { name: "goes to the main element of a page without one", act: () => { press(); const main = frame({ org, can, crumbs: [{ label: "Issues" }], subject: null }); main.append(h("p", {}, "No heading")); }, want: "No heading", tagName: "MAIN" },
     { name: "stays where the viewer put it since", act: () => { press(); app.querySelector(".island-organization").focus(); page("Issues").draws(); }, want: "Acme", tagName: "BUTTON" },
@@ -109,6 +127,11 @@ test("the focus after a move", async (t) => {
     main.replaceChildren(h("h1", {}, "Rotate every key"));
     assert.deepEqual([focused(), document.activeElement.tabIndex], ["Rotate every key", -1], "a browser gives a heading the focus only with a tab index");
   });
+});
+
+test("a page outside the shell names the window", () => {
+  showPanel({ title: "Sign in" });
+  assert.equal(document.title, "Sign in · Cobranch");
 });
 
 test("Skip to the page, the shell's first link, puts the focus on the page's heading, and leaves the address", () => {

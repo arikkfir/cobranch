@@ -3,7 +3,7 @@
 
 import { answer, api } from "./lib/api.js";
 import { load } from "./lib/assets.js";
-import { showPanel } from "./lib/layout.js";
+import { showPanel, showUnreachable } from "./lib/layout.js";
 import { followOrganizations, readOrganizations } from "./lib/orgs.js";
 import { startPreview } from "./lib/preview.js";
 import { show } from "./lib/router.js";
@@ -38,7 +38,7 @@ export function start(loaded, root, again) {
     }
     if (!(await assets)) return again() || unavailable();
     show("load");
-  }).catch(() => showPanel({ title: "REST API unreachable", text: "The Console couldn't reach this installation's REST API. Try again in a moment." }));
+  }).catch(showUnreachable);
 }
 
 // readViewer reads who the viewer is, from their call (a promise of its response), their preferences and organizations

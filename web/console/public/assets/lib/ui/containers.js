@@ -60,6 +60,11 @@ export const sectionHeader = (title, description, ...actions) => h("header", { c
 export const hero = (now, rest, { over, waits = false, actions } = {}) => h("header", { class: "hero" }, over ? h("p", { class: "hero-over" }, over) : null,
   h("h1", { class: "hero-title" }, now, " ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") }, rest)), actions ? h("div", { class: "hero-actions" }, actions) : null);
 
+// pageHero is all that a page says when it has nothing else to show: a Hero, over what can be done about it, Buttons of
+// size l, with a note beside them.
+export const pageHero = (now, rest, actions, note) => h("div", { class: "page-hero" }, hero(now, rest),
+  h("div", { class: "page-hero-actions" }, actions, note ? h("p", { class: "page-hero-note" }, note) : null));
+
 // statusSentence is a Status sentence: how the thing that a page or a card is about stands, in its tone, then why, muted,
 // and at its end what to do about it. The icon glyph names leads it in a disc, which says nothing by itself.
 export const statusSentence = (tone, glyph, standing, why, ...actions) => h("div", { class: "status-sentence status-sentence-" + tone }, statusDisc(tone, glyph),

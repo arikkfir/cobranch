@@ -8,7 +8,7 @@ import { go } from "./router.js";
 import { reveal, scrollTop } from "./scroll.js";
 import { base, isConsolePage } from "./state.js";
 import { onThemeChange } from "./theme.js";
-import { diagram, diagramDialog, documentFrame, documentTables, drawInTheme } from "./ui/document.js";
+import { diagram, diagramDialog, documentFrame, documentTables, drawInTheme, heightOnPaper, markWideTables } from "./ui/document.js";
 
 // frames are the rendered documents' frames on the page, each with what sizes it to its content, which draw again in the
 // theme's colours when it changes, their diagrams too. A frame joins them when it loads, which it does each time it
@@ -22,6 +22,15 @@ onThemeChange(() => frames.forEach((fit, frame) => {
   } else if (!frame.isConnected) frames.delete(frame);
 }));
 
+// On paper a document wraps anew and gets taller, and a browser prints no more of a frame than the height it had before the
+// page is laid out for the sheet. So each frame first gets the height it has on a narrow sheet, A5 between its margins, and
+// its own once the page is laid out, and again after the print.
+const printedFrames = () => [...frames.keys()].filter((frame) => frame.isConnected && frame.contentDocument);
+const fitFrames = () => printedFrames().forEach((frame) => frames.get(frame)());
+window.addEventListener("beforeprint", () => printedFrames().forEach((frame) => { frame.style.height = heightOnPaper(frame, 480) + "px"; }));
+window.addEventListener("afterprint", fitFrames);
+matchMedia("print").addEventListener("change", fitFrames);
+
 // renderedFrame shows a document's HTML, which the API rendered and sanitized, in a frame that runs nothing
 // (lib/ui/document.js documentFrame, which options are for). The Console sizes the frame to its content, draws its mermaid
 // blocks as their diagrams (lib/diagrams.js), switches its tabs (lib/mdx.js selectTab) and follows its links: its own pages
@@ -34,7 +43,9 @@ export function renderedFrame(html, { drawn = null, ...options } = {}) {
   let width = 0, loaded = false, leastHeight = 0;
   const fit = () => {
     const doc = frame.contentDocument;
-    if (loaded && doc && doc.body) frame.style.height = Math.max(leastHeight, Math.ceil(doc.documentElement.getBoundingClientRect().height)) + "px";
+    if (!loaded || !doc || !doc.body) return;
+    markWideTables(doc);
+    frame.style.height = Math.max(leastHeight, Math.ceil(doc.documentElement.getBoundingClientRect().height)) + "px";
   };
   frame.addEventListener("load", () => {
     const doc = frame.contentDocument;

@@ -140,6 +140,7 @@ a.meter:hover .meter-label { text-decoration: underline; }
 /* Table: objects of one kind on a ground of their own, which scrolls sideways once it is narrower than its columns. One
    that scrolls and holds nothing to focus takes the focus itself, with its ring inside its edge, where no card cuts it. */
 .table { container-type: inline-size; overflow-x: auto; min-width: 0; border-radius: var(--radius-4xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+@media print { .table { overflow: visible; } }
 .table > table { width: 100%; border-collapse: separate; border-spacing: 0; }
 .table-fixed > table { table-layout: fixed; }
 .table:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; }

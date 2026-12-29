@@ -24,6 +24,10 @@
 
 /* Diagrams: every fill and stroke is a token, so one SVG reads in both themes. */
 .dg { display: block; width: 100%; height: auto; min-width: calc(var(--dg-w) * 0.8px); }
+@media print {
+  .dg-scroll { overflow: visible; }
+  .dg { min-width: 0; }
+}
 .dg text { font-family: var(--font-sans); fill: var(--color-fg-default); }
 .dg .t-title { font-size: 13px; font-weight: 600; }
 .dg .t-title.mono { font-family: var(--font-mono); font-size: 12px; }

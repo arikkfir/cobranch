@@ -122,7 +122,7 @@ async function showNewIssue(org, main, can) {
   const inEpic = new URLSearchParams(location.search).get("epic");
   const epic = kind === "epic" ? null : select([["", "No epic"], ...epics.filter((e) => e.open || String(e.number) === inEpic).map((e) => [String(e.number), epicName(e)])],
     { name: "epicNumber", value: inEpic });
-  const title = textField({ name: "title", required: true, maxlength: 200, placeholder: kind === "epic" ? "Sign in with a passkey" : "Show pushes before the worker finishes" });
+  const title = textField({ name: "title", required: true, autofocus: true, maxlength: 200, placeholder: kind === "epic" ? "Sign in with a passkey" : "Show pushes before the worker finishes" });
   const description = textArea({ name: "description", rows: 4, maxlength: 65536 });
   const assign = can("agents.assign");
   // offer lists who may take the issue: its members, and the agents that work in the repository it is about, drawn
@@ -156,7 +156,6 @@ async function showNewIssue(org, main, can) {
       : "Nobody yet, or a member" + (assign ? " or an agent" : "") + " who may read the issue." + (assign ? " An agent plans it first." : ""))),
     formField("Labels", labelsInput, can("issues.manage") ? "Comma-separated; new ones are created." : "Comma-separated, of the organization's labels.")]),
   cardFooter(secondaryButton("Cancel", { href: base + org.slug + "/issues" + (kind === "epic" ? "/views/epics" : ""), "data-nav": "" }), create)));
-  title.focus();
 }
 
 // labelsNamed answers the IDs of the labels a comma-separated text names, by name in any case, making those the

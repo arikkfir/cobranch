@@ -77,6 +77,7 @@
    count says how many wait behind it. The bar scrolls sideways when its tabs don't fit, and never up or down: the
    underline reaches a pixel below it, which would let the bar take the wheel from the page under the pointer. */
 .tab-bar { display: flex; gap: var(--space-20); border-bottom: 1px solid var(--color-border-default); overflow-x: auto; overflow-y: hidden; }
+@media print { .tab-bar { flex-wrap: wrap; overflow: visible; } }
 /* A bar whose counts were never read yet (lib/tabs.js) keeps its place hidden, so it draws once, with them. */
 .tab-bar[aria-busy="true"] { visibility: hidden; }
 .tab {
@@ -127,6 +128,7 @@
 .issue-card {
   position: relative; display: flex; flex-direction: column; flex: none; gap: var(--space-8); padding: var(--space-12);
   border: 1px solid var(--color-border-default); border-radius: var(--radius-2xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised);
+  break-inside: avoid; /* on paper it goes to the next sheet whole */
 }
 .issue-card:hover { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
 .issue-card:focus { outline: none; }
@@ -193,6 +195,6 @@ a.row-branch:hover { text-decoration: underline; }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); min-width: 0; }
 .filters-search { flex: 1 1 200px; max-width: 320px; margin-right: auto; }
 .filters-count { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); white-space: nowrap; }
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
   .filters-search { flex-basis: 100%; max-width: none; }
 }

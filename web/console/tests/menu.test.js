@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
+import { showDialog } from "../public/assets/lib/dialog.js";
 import { closeMenu, handOver, openOver, place } from "../public/assets/lib/menu.js";
 import { ghostButton, secondaryButton, segmentedControl } from "../public/assets/lib/ui/actions.js";
 import { choicesButton, menu, menuButton, menuItem, openPopover, popoverButton } from "../public/assets/lib/ui/overlay.js";
@@ -346,6 +347,38 @@ test("only the opening that a menu's rows were read for has them drawn again", a
   await Promise.resolve();
   await Promise.resolve();
   assert.equal(shown(), null, "closed while its rows were read again");
+});
+
+test("a press whose rows are read first opens them unless its viewer asked for something else since", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const rest = (button) => { fire(button, "pointerenter", { pointerType: "mouse" }); t.mock.timers.tick(100); };
+  const cases = [
+    { name: "nothing since", act() {}, want: "Agent" },
+    { name: "another, which is open", act: ({ other }) => other.click(), want: "Labels" },
+    { name: "another, which is closed again", act: ({ other }) => { other.click(); other.click(); }, want: undefined },
+    { name: "another, whose rows come first", act: ({ slower }) => slower.click(), want: "Slower" },
+    { name: "none, though a hover opened a menu", act: ({ hovered }) => rest(hovered), want: "Agent" },
+    { name: "none, though a hover opened a menu that closed again", act: ({ hovered }) => { rest(hovered); fire(body, "pointerover"); t.mock.timers.tick(200); }, want: "Agent" },
+    { name: "one that keeps open what a hover opened", act: ({ hovered }) => { rest(hovered); hovered.click(); }, want: "Hovered" },
+    { name: "a row of a menu that a hover opened", act: ({ hovered }) => { rest(hovered); shown().querySelector("[role=menuitem]").click(); }, want: undefined },
+    { name: "Escape, which closes what a hover opened", act: ({ hovered }) => { rest(hovered); pressKey("Escape"); }, want: undefined },
+    { name: "one that opened a dialog", act: () => showDialog(h("dialog", {}, h("button", {}, "Create"))), want: undefined },
+  ];
+  for (const { name, act, want } of cases) {
+    await t.test(name, async () => {
+      closeMenu();
+      const { promise, resolve } = Promise.withResolvers();
+      const read = menuButton(secondaryButton("Agents"), () => promise), other = menuButton(secondaryButton("Labels"), () => [menuItem("Labels")]);
+      const slower = menuButton(secondaryButton("Slower"), () => Promise.resolve([menuItem("Slower")])), hovered = menuButton(secondaryButton("Hovered"), () => [menuItem("Hovered")], { hover: true });
+      body.replaceChildren(read, other, slower, hovered);
+      read.click();
+      act({ other, slower, hovered });
+      for (let turn = 0; turn < 4; turn++) await Promise.resolve();
+      resolve([menuItem("Agent")]);
+      for (let turn = 0; turn < 4; turn++) await Promise.resolve();
+      assert.equal(shown()?.textContent, want);
+    });
+  }
 });
 
 test("a row that has its menu drawn again leaves it open", () => {

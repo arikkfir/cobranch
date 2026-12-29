@@ -162,3 +162,8 @@ test("a press shows over the hover it comes with", () => {
   const [hovered, pressed] = [":hover", ":active"].map((state) => rules.findIndex(({ selectorText }) => selectorText.includes(state)));
   assert.ok(pressed > hovered && weightOf(rules[pressed].selectorText) >= weightOf(rules[hovered].selectorText));
 });
+
+test("a Ghost that has the focus lies on the canvas, but for the place shown and one that is on", () => {
+  const { selectorText } = rulesOf(sourceOf("ui/actions.css")).find(({ declarations }) => declarations["--action-ground"] === "var(--color-bg-canvas)");
+  assert.equal(selectorText, '.button-ghost:focus-visible:not([aria-current="page"], [aria-pressed="true"])');
+});

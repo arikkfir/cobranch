@@ -49,6 +49,7 @@
 .button-soft, .icon-button-soft { --action-ground: var(--fill-bg, var(--color-bg-sunken)); --action-veil-hovered: var(--color-bg-veil); }
 .button-ghost, .button-value, .icon-button-ghost { --action-ground-hovered: var(--fill-bg, var(--color-bg-sunken)); }
 .button-ghost, .icon-button-soft { color: var(--color-fg-muted); }
+.button-ghost:focus-visible:not([aria-current="page"], [aria-pressed="true"]) { --action-ground: var(--color-bg-canvas); }
 .icon-button-ghost { color: var(--color-fg-subtle); }
 :is(.button-ghost, .icon-button-soft, .icon-button-ghost):is(:hover, [aria-haspopup][aria-expanded="true"]):not([aria-busy="true"], [aria-current="page"]) { color: var(--color-fg-default); }
 .button-danger { --action-ground: var(--color-status-danger-bg); --action-veil-hovered: var(--color-bg-veil); color: var(--color-status-danger-fg); }
