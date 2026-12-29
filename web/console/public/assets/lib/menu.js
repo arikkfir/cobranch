@@ -165,17 +165,20 @@ export function toggleOver(anchor, build, { isWanted = () => true, ...options } 
   });
 }
 
+// nameOf is what tells a row from its menu's others across two draws: where it leads, or what it is called, but never its
+// tail, which says how that stands by now.
+const nameOf = (row) => row.getAttribute("href") ?? row.getAttribute("aria-label") ?? (row.querySelector(".menu-item-words") ?? row).textContent;
+
 // replaceRows has what is open hold what drawn, the same menu drawn anew, holds, in its place, scrolled as it was. The row
-// that had the focus has it again, by where it leads or what it says. Where it is gone the menu itself takes the focus, so
-// that no key meant for it presses another.
+// that had the focus has it again (nameOf). Where it is gone the menu itself takes the focus, so that no key meant for it
+// presses another.
 function replaceRows(drawn) {
   const { el, stand } = open;
   const had = rowsOf(el).find((row) => row === document.activeElement);
   el.replaceChildren(...drawn.childNodes);
   stand();
   if (!had) return;
-  const keyOf = (row) => row.getAttribute("href") ?? row.textContent;
-  (rowsOf(el).find((row) => keyOf(row) === keyOf(had)) ?? el).focus({ preventScroll: true });
+  (rowsOf(el).find((row) => nameOf(row) === nameOf(had)) ?? el).focus({ preventScroll: true });
 }
 
 // opens makes anchor, a button, open what build answers (toggleOver): on a click, which Enter, Space and a touch are too,

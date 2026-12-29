@@ -245,26 +245,43 @@ test("the mouse crosses the gap to a menu that opened on a hover over a bridge, 
 test("a menu's rows are drawn again in place, and the one that had the focus keeps it", async (t) => {
   const issue = (words, href) => menuItem(words, { href });
   const reading = [issue("All issues", "/issues"), issue("Rotate keys", "/issues/61"), menuItem("New issue")];
+  const agents = (builder) => [menuItem("All agents", { href: "/agents" }), menuItem("Builder", { tail: builder }), menuItem("Reviewer", { tail: "free" })];
+  const themes = () => segmentedControl("Theme", ["Light", "Dark"].map((name) => ({ value: name, glyph: "sun", "aria-label": name })), "Light", () => {});
   const cases = [
     { name: "by where it leads", focused: "Rotate keys", next: [issue("All issues", "/issues"), issue("Show pushes", "/issues/42"), issue("Rotate API keys", "/issues/61"), menuItem("New issue")], want: "Rotate API keys" },
     { name: "by what it says, where it leads nowhere", focused: "New issue", next: [issue("All issues", "/issues"), menuItem("New issue")], want: "New issue" },
+    { name: "by its words, whatever its tail says by now", reading: agents("fixing #1"), focused: "Builder", next: agents("free"), want: "Builder" },
+    { name: "by its name, where it is an icon alone", reading: [themes()], focused: "Dark", next: [themes()], want: "Dark" },
     { name: "the menu itself, once it is gone", focused: "Rotate keys", next: [issue("All issues", "/issues"), menuItem("New issue")], want: "Issues" },
   ];
-  for (const { name, focused, next, want } of cases) {
+  // nameOf is what a row, or the menu, is called, without its tail.
+  const nameOf = (row) => row.getAttribute("aria-label") ?? row.querySelector(".menu-item-words").textContent;
+  for (const { name, reading: rowsRead = reading, focused, next, want } of cases) {
     await t.test(name, () => {
       closeMenu();
-      let rows = reading, redraw;
+      let rows = rowsRead, redraw;
       const button = menuButton(secondaryButton("Issues"), (again) => { redraw = again; return rows; });
       body.append(button);
       button.click();
       const el = shown();
-      el.querySelectorAll(".menu-item").find((row) => row.textContent === focused).focus();
+      el.querySelectorAll(".menu-item, .segment").find((row) => nameOf(row) === focused).focus();
       rows = next;
       redraw();
-      assert.deepEqual([shown() === el, el.querySelectorAll(".menu-item").length], [true, next.length]);
-      assert.equal(document.activeElement === el ? el.getAttribute("aria-label") : focusedWords(), want);
+      assert.deepEqual([shown() === el, next.every((row) => el.contains(row)), el.contains(document.activeElement)], [true, true, true]);
+      assert.equal(nameOf(document.activeElement), want);
     });
   }
+});
+
+test("a menu whose rows are drawn again stands where its new size has the room", () => {
+  let redraw;
+  const button = Object.assign(menuButton(secondaryButton("Issues"), (again) => { redraw = again; return [menuItem("All issues")]; }, { align: "end" }), { left: 400, top: 800, offsetWidth: 100, offsetHeight: 32 });
+  body.append(button);
+  button.click();
+  assert.deepEqual([shown().style.left, shown().style.top], ["500px", "836px"]);
+  Object.assign(shown(), { offsetWidth: 280, scrollHeight: 300 });
+  redraw();
+  assert.deepEqual([shown().style.left, shown().style.top, shown().style.bottom], ["220px", "auto", "104px"], "over its button");
 });
 
 test("only the opening that a menu's rows were read for has them drawn again", async () => {
