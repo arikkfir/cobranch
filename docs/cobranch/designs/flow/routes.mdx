@@ -252,7 +252,7 @@ flowchart LR
 ```
 
 - **Two message links change meaning.** `/<org>#message-…` and `/<org>/<repo>#message-…` open the pane on pages that lose their conversation. Conversation host and Conversation pages take them before Root and Today and Repository root replace those two pages, and before the pane goes.
-- **A redirect keeps the whole address.** `redirect` (`lib/router.js`) opens the page's own address in place of the one asked for, and brings the query and the fragment along, so a message's link outlives a rename and an issue's old key. A parameter that the new path already says, such as `/tasks?agent=…`, is left out. Every redirect goes through it, those that a slice adds too.
+- **A redirect keeps the whole address.** `redirect` (`lib/router.js`) opens the page's own address in place of the one asked for, and brings the query and the fragment along, so a message's link outlives a rename and an issue's old key. A parameter that the new path already says, such as `/tasks?agent=…`, is left out. Every redirect goes through it, those that a slice adds too. A sign-in returns to the whole address too: the one asked for, or the one a visitor read (`shownAddress`, `lib/state.js`).
 - **The agents' settings keep their page.** Figma draws budgets alone there, which are [Later](./later.mdx). Until then the page keeps its list of agents, and its editor moves only once an agent's Setup is live.
 - **The Console links the archive's old address itself**, in `lib/archived.js` and `pages/repo/archived.js`. Repository root changes them with the redirect.
 - **A page-view name is a contract.** Each new page has its name in `PageView.page` of `api/openapi.yaml`, or its reports are refused. One early branch adds them all.

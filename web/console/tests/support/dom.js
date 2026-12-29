@@ -15,6 +15,8 @@ class Element {
   set className(names) { this.classNames = String(names); }
   get id() { return this.getAttribute("id") ?? ""; }
   set id(id) { this.setAttribute("id", id); }
+  get href() { return this.getAttribute("href") ?? ""; }
+  set href(href) { this.setAttribute("href", href); }
   // classList changes className's names.
   get classList() {
     const names = this.className.split(" ").filter(Boolean);

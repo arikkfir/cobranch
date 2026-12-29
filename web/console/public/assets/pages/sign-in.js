@@ -1,6 +1,6 @@
 import { h } from "../lib/dom.js";
 import { showPanel } from "../lib/layout.js";
-import { config } from "../lib/state.js";
+import { config, shownAddress } from "../lib/state.js";
 import { primaryButton, secondaryButton } from "../lib/ui/actions.js";
 import { notice, panelButtons, panelSection } from "../lib/ui/containers.js";
 
@@ -14,15 +14,17 @@ const signInErrors = {
   internal: "Something went wrong on our side. Try again in a moment.",
 };
 
-// returnPath is the Console's page a sign-in from this one returns to: the page a visitor was reading, which its Sign
-// in button names (lib/layout.js), when it is one of the Console's paths, or else its home. The Auth server keeps only
-// such a path, too.
+// returnPath is the Console's page a sign-in from this one returns to. Drawn in place of a page that takes signing in, it
+// is that page. At /sign-in it is the page a visitor was reading, which its Sign in button names (lib/layout.js), when
+// it is one of the Console's paths, or else its home. The Auth server keeps only such a path, too.
 const returnPath = (params) => {
+  const shown = shownAddress();
+  if (shown.split(/[/?#]/)[1] !== "sign-in") return shown;
   const path = params.get("return") || "/";
   return path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/\\") ? path : "/";
 };
 
-// showSignIn draws the sign-in page, which returns to back, a Console path, or else to the page its query names.
+// showSignIn draws the sign-in page, which returns to back, a Console path, or else to the page its address names.
 export async function showSignIn(back) {
   const card = [];
   const params = new URLSearchParams(location.search);

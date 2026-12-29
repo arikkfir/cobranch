@@ -14,7 +14,7 @@ import { popover } from "./menu.js";
 import { authorFace, authorParts, principal } from "./principal.js";
 import { go, redirect } from "./router.js";
 import { reveal } from "./scroll.js";
-import { base, config } from "./state.js";
+import { base, config, shownAddress } from "./state.js";
 import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { blameCell, codeLines, fileCard, fileDocument, fileLink, filePicture, fileText, tree, treeRow } from "./ui/code.js";
 import { card, cardNote, emptyCard, emptyState, failure, listOf, listRow, notice, rowAside, sectionTitle } from "./ui/containers.js";
@@ -254,7 +254,7 @@ function unreadable(err, repo, ref, path, isFile) {
     "path.submodule": ["folder-git-2", "A submodule", [h("code", {}, path), " is a submodule, whose files are another repository's."]],
     "git.unavailable": ["server", "No Git server", "This installation runs no Git server, so its files can't be shown."] }[err.code];
   if (what) return emptyState(...what);
-  const again = secondaryButton("Try again", { size: "m", glyph: "refresh-cw", onclick: () => go(location.pathname.slice(base.length - 1) + location.search + location.hash, true) });
+  const again = secondaryButton("Try again", { size: "m", glyph: "refresh-cw", onclick: () => go(shownAddress(), true) });
   return isFile ? emptyState("triangle-alert", "Can't read this file", path.split("/").pop() + " couldn't be read from the repository just now. Try again, or clone the repository and open it there.", again, { tone: "danger" })
     : emptyState("triangle-alert", "Can't read this directory", [repo.slug, path].filter(Boolean).join("/") + " couldn't be read from the repository just now. Try again, or clone the repository and read it there.", again, { tone: "danger" });
 }
