@@ -11,7 +11,7 @@ import { busyUntil, readStore } from "./reads.js";
 import { redirect, render } from "./router.js";
 import { base, carried, config, setCarried } from "./state.js";
 import { branchIcon } from "./statusicons.js";
-import { countTabs } from "./tabs.js";
+import { sectionFacets } from "./tabs.js";
 import { secondaryButton } from "./ui/actions.js";
 import { failure } from "./ui/containers.js";
 import { popoverButton } from "./ui/overlay.js";
@@ -65,10 +65,9 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
   const at = repoLinks(org, repo);
   const ctx = { org, repo, path, at, rest, can, orgCan, root };
   const headed = pageModule.heading === undefined || (typeof pageModule.heading === "function" ? pageModule.heading(rest) : pageModule.heading);
-  const tabLinks = headed ? tabs.map(([t, m]) => [h("a", { class: "tab", href: root + (t ? "/" + t : ""), "data-nav": "", "aria-current": t === tabOf ? "page" : null }, m.nav.label), m]) : [];
-  // A tab's count draws at once as it was read last, none for 0, and a count that fails to arrive leaves it so; a page
-  // without the heading reads none.
-  const counted = countTabs(tabLinks.filter(([, m]) => m.count).map(([a, m]) => [a, () => Promise.resolve(m.count(ctx)).then((n) => n || null)]));
+  // A tab's count is none for 0, and a page without the heading reads none.
+  const tabFacets = sectionFacets(repo.name, (headed ? tabs : []).map(([t, m]) => ({ words: m.nav.label, href: root + (t ? "/" + t : ""), current: t === tabOf,
+    count: m.count && (() => Promise.resolve(m.count(ctx)).then((n) => n || null)) })));
   const clone = popoverButton(secondaryButton("Clone", { size: "m", menu: true }), () => cloneWays(org, repo, can("repo.push")), { name: "Clone " + repo.slug, class: "clone-ways", align: "end" });
   // The heading says how many mirrors the repository has, once it has any, and links to them: at once as it counted
   // them last (mirrorCounts), then as each draw counts them again, following their list with the page's. The list
@@ -90,7 +89,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
     return data.mirrors.length;
   }), true, showMirrors);
   const head = headed ? pageHeading({ title: repo.name, mark: [visibilityPill(repo.visibility), mirrored],
-    description: repo.description, actions: clone, tabs: tabLinks.map(([a]) => a) }) : null;
+    description: repo.description, actions: clone, facets: tabFacets.el }) : null;
   const main = frame({ org, can: orgCan, crumbs: [orgCrumb, { label: repo.slug, href: root, code: true }, ...crumbsOf(pageModule, ctx)],
     subject: subjectOf(pageModule, ctx, repoSubject(org, repo, orgCan)), head });
   const { el: error, fail } = failure();
@@ -116,18 +115,18 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
       const at = key || path.split("?")[0];
       if (!tag || generation !== drawing || (lists.get(at)?.[0] === path && lists.get(at)[1] === tag)) return;
       // A change the page asks past still counts the tabs again, in place: a branch pushed while its files show.
-      lists.set(at, [path, tag, same && ((data) => same(data) && (counted.again(), true))]);
+      lists.set(at, [path, tag, same && ((data) => same(data) && (tabFacets.readAgain(), true))]);
       if (drawn) followAll();
     };
     const mirrorsCounted = headed && !visiting(org); // a visitor reads no mirror
-    const settled = counted.settled && (!mirrorsCounted || mirrorCounts.settled(mirrorList));
+    const settled = tabFacets.settled && (!mirrorsCounted || mirrorCounts.settled(mirrorList));
     const mirrorsRead = mirrorsCounted ? countMirrors(follow) : null;
     // A repository's first page keeps its heading hidden until its counts were read, so it draws once, with them.
-    if (!again && head) busyUntil(head, settled, [...counted.reads, mirrorsRead].filter(Boolean));
+    if (!again && head) busyUntil(head, settled, [...tabFacets.reads, mirrorsRead].filter(Boolean));
     const sections = await pageModule.default({ ...ctx, fail, follow, again, nameCrumb: (crumb) => nameCrumb(main, crumb) });
     if (!still() || generation !== drawing) return;
     main.replaceChildren(error, ...sections.filter(Boolean));
-    if (again) counted.again();
+    if (again) tabFacets.readAgain();
     drawn = true;
     if (lists.size) followAll();
   };

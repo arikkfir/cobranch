@@ -9,7 +9,7 @@ import { fullSizeDialog } from "./overlay.js";
 // hold, where the component's class starts the selector or one of the selectors it lists, in :is() too: a mention, a link
 // to a branch or an issue with its status, and those that stand in for Starlight's (frames/starlight.js).
 const ownClasses = /\.((document|diagram)(-[a-z-]+)?|md-[a-z]+)(?![\w-])/;
-const componentClasses = /^\.(mention(-agent)?|principal(-name)?|avatar(-[a-z0-9]+)*|icon(-spin)?|branch-link|status-icon(-[a-z0-9]+)*|pill(-[a-z]+)?|notice(-[a-z]+)?|card(-[a-z]+)?|steps|tab(-bar)?)(?![\w-])/;
+const componentClasses = /^\.(mention(-agent)?|principal(-name)?|avatar(-[a-z0-9]+)*|icon(-spin)?|branch-link|status-icon(-[a-z0-9]+)*|pill(-[a-z]+)?|notice(-[a-z]+)?|card(-[a-z]+)?|steps|facets?)(?![\w-])/;
 
 // listed are the selectors that selectorText lists: those between its commas, and those of the :is() or :where() that one
 // starts with.
@@ -32,9 +32,9 @@ function listed(selectorText) {
 }
 
 // isDocumentRule says whether a document draws with rule: one that names such a class, the turn of an In progress icon,
-// or a media query for what the reader prefers, less motion, whose rules are all a document's.
+// or a media query for what the reader prefers, less motion or colours of their own, whose rules are all a document's.
 const isDocumentRule = (rule) => rule.selectorText ? ownClasses.test(rule.selectorText) || listed(rule.selectorText).some((selector) => componentClasses.test(selector))
-  : rule.name === "icon-spin" || Boolean(rule.media?.mediaText.includes("prefers-")) && [...rule.cssRules].every(isDocumentRule);
+  : rule.name === "icon-spin" || Boolean(rule.media && /prefers-|forced-colors/.test(rule.media.mediaText)) && [...rule.cssRules].every(isDocumentRule);
 
 // documentRules are the rules of the page's own stylesheets that every document draws with, read once, so that it looks
 // as the page around it does.

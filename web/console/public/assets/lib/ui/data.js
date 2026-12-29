@@ -5,6 +5,7 @@
 
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
+import { moveAlong } from "./actions.js";
 
 // classes joins those of names that hold.
 const classes = (...names) => names.filter(Boolean).join(" ");
@@ -85,16 +86,6 @@ export const figure = (label, value, note = null, { tone, headingLevel, class: l
   h("div", { class: classes("figure", layoutClass), ...attrs }, h(headingLevel ? "h" + headingLevel : "span", { class: "figure-label" }, label), " ", h("span", { class: "figure-line" }, h("span", { class: "figure-value" }, value),
     note ? [" ", h("span", { class: classes("figure-note", tone && "tone-" + tone) }, note)] : null));
 
-// Which way a key moves between the days of Bars.
-const daySteps = { ArrowLeft: -1, ArrowRight: 1, Home: -Infinity, End: Infinity };
-// moveDay moves the focus from the day that has it to the one that a key asks for. With Alt, Control or Command the key
-// is the browser's, as Alt and the left arrow go back a page.
-function moveDay(e) {
-  const days = [...e.currentTarget.children], step = daySteps[e.key];
-  if (!step || e.altKey || e.ctrlKey || e.metaKey) return;
-  e.preventDefault();
-  days[Math.min(days.length - 1, Math.max(0, days.indexOf(e.target) + step))].focus();
-}
 // keepDay makes the day that takes the focus, from a key or a press, the plot's one stop of Tab.
 function keepDay(e) {
   for (const day of e.currentTarget.children) day.setAttribute("tabindex", day === e.target ? "0" : "-1");
@@ -118,7 +109,7 @@ export function bars(label, total, note, days, { tone = "inverse", stack = null,
   const part = (amount, i, tone) => (amount ? h("span", { class: classes("bars-part", !stack && i < last && "bars-part-past", "tone-" + tone), style: "height: " + height(amount) }) : null);
   const drawn = all.map(({ name, says, amounts, sum, ...more }, i) => h("span", { class: "bars-day", role: "img", "aria-label": name + " \u00b7 " + says, "data-tooltip": name + " \u00b7 " + says,
     tabindex: i === last ? "0" : "-1", ...more }, sum ? amounts.map((amount, k) => part(amount, i, stack ? stack[k].tone : tone)) : h("span", { class: "bars-part bars-part-none" })));
-  return frame(h("div", { class: "bars-days" }, h("div", { class: "bars-plot", onkeydown: moveDay, onfocusin: keepDay }, drawn), h("div", { class: "bars-axis" }, h("span", {}, all[0].name), h("span", {}, all[last].name)),
+  return frame(h("div", { class: "bars-days" }, h("div", { class: "bars-plot", onkeydown: moveAlong, onfocusin: keepDay }, drawn), h("div", { class: "bars-axis" }, h("span", {}, all[0].name), h("span", {}, all[last].name)),
     stack ? h("div", { class: "bars-legend" }, stack.map(({ tone, words, agent = false }) => h("span", { class: classes("bars-key", agent && "bars-key-agent", "tone-" + tone) }, words))) : null));
 }
 

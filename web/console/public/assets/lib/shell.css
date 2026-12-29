@@ -1,6 +1,6 @@
 /* What every page in the shell has around it (lib/layout.js): its room under the island and a phone's bars, which are
    ui/shell.css's, the way past them, the line that says a page is loading, App/Conversation pane, and the heading a group
-   of pages shares above its tabs. Tokens only (tokens.css). */
+   of pages shares above its Facets. Tokens only (tokens.css). */
 
 /* How wide a page is at most, its padding included, as the design draws it; and the pane's width. Neither is a token of
    the design system's, and the pane goes with the slice that moves the conversation. */
@@ -50,12 +50,13 @@ body.app-body-shell { min-height: 0; }
 .app-popover-bridge { position: fixed; z-index: var(--layer-popover); }
 
 /* The heading a group of pages shares (a repository's, Settings'): B's Page header, a Pill beside its title, and its
-   tabs under it, with a preview's notice between them (lib/preview.js). */
+   Facets under it, with a preview's notice between them (lib/preview.js). */
 .app-page-heading { display: grid; }
 /* A heading whose counts were never read yet (lib/repository.js) keeps its place hidden, so it draws once, with them. */
 .app-page-heading[aria-busy="true"] { visibility: hidden; }
 .app-page-heading > :not(:first-child) { margin-top: var(--space-24); }
-.app-page-heading > .tab-bar { margin-top: var(--space-20); }
+/* Its Facets start 20 under the header, with the 4 that they keep for a focus ring. */
+.app-page-heading > nav:last-child { margin-top: var(--space-16); }
 
 /* App/Conversation pane: who and what it is about, the conversation, and the composer. It is as high as what shows of the
    window, and on a screen the body keeps its width free while it is open beside the page. */

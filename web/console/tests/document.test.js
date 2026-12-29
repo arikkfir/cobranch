@@ -13,13 +13,14 @@ const media = (mediaText, rule) => ({ media: { mediaText }, cssRules: [rule], cs
 const keyframes = (name) => ({ name, cssRules: [{ keyText: "100%", cssText: "100% { rotate: 360deg; }" }], cssText: `@keyframes ${name} { 100% { rotate: 360deg; } }` });
 const spinning = styleRule(".icon-spin svg", "animation: none"), button = styleRule(".button .icon", "color: inherit"), card = styleRule(".card-title", "margin: 0");
 // A component's rule may list its class after another's, in :is() too; a class that only ends a selector is another component's part.
-const listed = [styleRule(".menu-item, .tab:hover", "color: inherit"), styleRule(":is(.menu-item, .tab, .checkbox > input):focus-visible", "outline: none")];
-const inside = [styleRule(".menu .tab", "margin: 0"), styleRule(".menu-item:is(.tab, .card)", "margin: 0"), styleRule(".menu-item .icon, .field .tag", "margin: 0")];
+const listed = [styleRule(".menu-item, .facet:hover", "color: inherit"), styleRule(":is(.menu-item, .facet, .checkbox > input):focus-visible", "outline: none")];
+const inside = [styleRule(".menu .facet", "margin: 0"), styleRule(".menu-item:is(.facet, .card)", "margin: 0"), styleRule(".menu-item .icon, .field .tag", "margin: 0")];
 const mentionRules = rulesOf(sourceOf("ui/conversation.css")).filter(({ selectorText }) => selectorText.startsWith(".mention"));
 const stepRules = rulesOf(sourceOf("ui/data.css")).filter(({ selectorText }) => selectorText.startsWith(".steps"));
 const lessMotion = media("(prefers-reduced-motion: reduce)", spinning);
+const ownColours = media("(forced-colors: active)", styleRule(".facet[aria-selected]", "color: HighlightText"));
 const otherRules = [button, ...inside, keyframes("terminal-cursor"), media("(prefers-reduced-motion: reduce)", button), media("(max-width: 768px)", card), { cssText: "@font-face {}" }];
-document.styleSheets.push({ cssRules: [...sheet, ...mentionRules, ...stepRules, card, ...listed, keyframes("icon-spin"), lessMotion, ...otherRules] }, { get cssRules() { throw new Error("another origin's"); } });
+document.styleSheets.push({ cssRules: [...sheet, ...mentionRules, ...stepRules, card, ...listed, keyframes("icon-spin"), lessMotion, ownColours, ...otherRules] }, { get cssRules() { throw new Error("another origin's"); } });
 globalThis.getComputedStyle = () => ({ getPropertyValue: (name) => (name === "--unset" ? "" : "the page's " + name), colorScheme: "dark" });
 const { diagram, diagramDialog, diagramError, diagramRenderer, documentFrame, documentTables, documentTitles, drawInTheme, markShrunk } = await import("../public/assets/lib/ui/document.js");
 const { h } = await import("../public/assets/lib/dom.js");
@@ -53,7 +54,7 @@ test("a document draws with the rules of the page around it, then with its own",
   assert.deepEqual(mentionRules.map(({ selectorText }) => selectorText), [".mention.mention", ".mention.mention-agent", ".mention:focus-visible"]);
   assert.ok(stepRules.length);
   const style = "h1{color:var(--ink)}", source = documentFrame("<p>Hi</p>", { style }).getAttribute("srcdoc");
-  for (const { cssText } of [...sheet, ...mentionRules, ...stepRules, card, ...listed, keyframes("icon-spin"), lessMotion]) assert.ok(source.includes(cssText), cssText);
+  for (const { cssText } of [...sheet, ...mentionRules, ...stepRules, card, ...listed, keyframes("icon-spin"), lessMotion, ownColours]) assert.ok(source.includes(cssText), cssText);
   for (const { cssText } of otherRules) assert.ok(!source.includes(cssText), cssText);
   assert.ok(source.indexOf(style) > source.indexOf(sheet.at(-1).cssText));
 });

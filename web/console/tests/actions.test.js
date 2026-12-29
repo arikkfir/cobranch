@@ -1,13 +1,13 @@
 // Tests of what a person presses (lib/ui/actions.js): the markup of a Button of each type, an Icon button, a Link, a
-// Segmented control, a Facet, a Tile and a Filter chip in each state, their names and roles, what pressing them does,
+// Segmented control, a Facet, Facets, a Tile and a Filter chip in each state, their names and roles, what pressing them does,
 // and how a button shows that it is busy. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
-import { aiButton, chooseFacet, chooseSegment, dangerButton, destructiveButton, facet, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
-  setIcon, showBusy, showReady, softButton, tile, valueButton } from "../public/assets/lib/ui/actions.js";
+import { aiButton, chooseFacet, chooseSegment, dangerButton, destructiveButton, facet, facets, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
+  setIcon, showBusy, showFacetCount, showReady, softButton, tile, valueButton } from "../public/assets/lib/ui/actions.js";
 import { rulesOf, sourceOf } from "./support/stylesheet.js";
 
 const glyph = (name) => icon(name).outerHTML;
@@ -61,6 +61,9 @@ for (const { name, drawn, markup } of [
     markup: `<button class="facet" type="button" aria-pressed="true">${glyph("check")}Ready<span class="facet-count">0</span></button>` },
   { name: "a Facet that goes to an address is a link", drawn: facet("Ready", { href: "?state=ready", count: null }), markup: `<a class="facet" href="?state=ready">Ready</a>` },
   { name: "a chosen Facet that is a link", drawn: facet("Ready", { href: "?state=ready", chosen: true }), markup: `<a class="facet" aria-current="true" href="?state=ready">Ready</a>` },
+  { name: "Facets, the section shown current", drawn: facets("Settings", [{ words: "General", href: "/settings", current: true }, { words: "Members", href: "/settings/members", count: 1200, "data-tab": "members" }]),
+    markup: `<nav class="facets" aria-label="Settings"><a class="facet" aria-current="page" data-nav="" href="/settings">General</a>` +
+      `<a class="facet" data-nav="" href="/settings/members" data-tab="members">Members<span class="facet-count">1,200</span></a></nav>` },
   { name: "a Tile", drawn: tile("Changes", "6 files", { href: "/changes" }), markup: `<a class="tile" href="/changes"><span>Changes</span><span class="tile-note">6 files</span></a>` },
   { name: "a chosen Tile", drawn: tile("Changes", "6 files", { href: "/changes", chosen: true }),
     markup: `<a class="tile" aria-current="page" href="/changes"><span>Changes</span><span class="tile-note">6 files</span></a>` },
@@ -99,6 +102,27 @@ test("chooseFacet shows one of a filter's Facets chosen", () => {
   chooseFacet(facets, facets[2]);
   assert.deepEqual(facets.map((el) => el.getAttribute("aria-pressed")), ["false", "false", "true"]);
 });
+
+test("showFacetCount shows a count after a Facet's words, in place of the one before it, and none for one not known", () => {
+  const el = facet("Branches", { href: "/web" });
+  const texts = [7, 0, null].map((count) => { showFacetCount(el, count); return el.innerHTML; });
+  assert.deepEqual(texts, [`Branches<span class="facet-count">7</span>`, `Branches<span class="facet-count">0</span>`, "Branches"]);
+});
+
+for (const { name, from, key, held = {}, want, taken = true } of [
+  { name: "ArrowRight goes to the next", from: 0, key: "ArrowRight", want: 1 }, { name: "ArrowLeft goes to the one before", from: 2, key: "ArrowLeft", want: 1 },
+  { name: "ArrowRight stays on the last", from: 2, key: "ArrowRight", want: 2 }, { name: "ArrowLeft stays on the first", from: 0, key: "ArrowLeft", want: 0 },
+  { name: "Home goes to the first", from: 2, key: "Home", want: 0 }, { name: "End goes to the last", from: 0, key: "End", want: 2 },
+  { name: "Enter is the link's", from: 1, key: "Enter", want: 1, taken: false }, { name: "Alt and an arrow are the browser's, to go back", from: 1, key: "ArrowLeft", held: { altKey: true }, want: 1, taken: false }]) {
+  test("along Facets, " + name, () => {
+    const row = facets("Settings", ["General", "Members", "Roles"].map((words) => ({ words, href: "#" + words })));
+    document.body.replaceChildren(row);
+    row.children[from].focus();
+    const event = { type: "keydown", bubbles: true, key, ...held };
+    row.children[from].dispatchEvent(event);
+    assert.deepEqual([row.children.indexOf(document.activeElement), Boolean(event.defaultPrevented)], [want, taken]);
+  });
+}
 
 test("setIcon gives an Icon button another icon, name and tooltip", () => {
   const button = iconButton("chevron-down", "Collapse a.go", { title: "Collapse" });

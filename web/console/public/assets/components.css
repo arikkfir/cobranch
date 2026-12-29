@@ -33,10 +33,6 @@
 @keyframes icon-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .icon-spin svg { animation: none; } }
 
-/* Disabled controls fade to 40% and take no clicks; keyboard focus shows Focus/Ring. */
-.tab:is(:disabled, [aria-disabled="true"]) { opacity: 0.4; cursor: default; pointer-events: none; }
-.tab:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
-
 /* Inline code: text in backticks within written text (a chat message, a comment, a review), in Code/Regular on bg/sunken,
    space/4 either side, radius/md; never in a file's code view, where every line is code. A message's has it from
    ui/conversation.css. */
@@ -72,22 +68,6 @@
    and a span lies on bg/sunken. */
 .diff-thread-writing > .code-marks-box { background: none; }
 .diff-thread-writing .code-marks > .code-marks-span { background: var(--color-bg-sunken); }
-
-/* Tab: one view of an object, in a .tab-bar over a bottom border; the selected tab is ink with a 2px underline, and a
-   count says how many wait behind it. The bar scrolls sideways when its tabs don't fit, and never up or down: the
-   underline reaches a pixel below it, which would let the bar take the wheel from the page under the pointer. */
-.tab-bar { display: flex; gap: var(--space-20); border-bottom: 1px solid var(--color-border-default); overflow-x: auto; overflow-y: hidden; }
-/* A bar whose counts were never read yet (lib/tabs.js) keeps its place hidden, so it draws once, with them. */
-.tab-bar[aria-busy="true"] { visibility: hidden; }
-.tab {
-  display: inline-flex; align-items: center; gap: var(--space-6); flex: none;
-  height: var(--size-control-lg); padding: 0 var(--space-4); margin-bottom: -1px;
-  border: 0; border-bottom: 2px solid transparent; background: none;
-  color: var(--color-fg-muted); font: var(--text-small-medium); white-space: nowrap; text-decoration: none; cursor: pointer;
-}
-.tab:hover { color: var(--color-fg-default); }
-.tab:is([aria-selected="true"], [aria-current="page"]) { border-bottom-color: var(--color-fg-default); color: var(--color-fg-default); }
-.tab-count { padding: 0 var(--space-6); border-radius: var(--radius-full); background: var(--color-bg-sunken); color: var(--color-fg-muted); font: var(--text-caption-medium); }
 
 /* An issue's links and marks, in a Table cell Kind=Issue (ui/data.css), at the head of its card and beside its title. An
    epic's icon (.epic-icon), before its key wherever it is listed, is muted as the key is. */

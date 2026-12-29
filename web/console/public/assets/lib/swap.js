@@ -1,6 +1,6 @@
 // How the shell swaps one page for the next (lib/layout.js frame): the page shown stays until the next one has drawn,
 // then the next one shows at once, so moving between pages, or between a page's tabs, never shows the content blank, or
-// a part the two pages share (a tab bar, a header) gone and back.
+// a part the two pages share (its Facets, a header) gone and back.
 //
 // It imports only lib/progress.js and lib/scroll.js, which import nothing, so its tests run in Node
 // (web/console/tests/swap.test.js).
