@@ -5,7 +5,7 @@
 
 import { api } from "./api.js";
 import { ask, openDialog } from "./dialog.js";
-import { h } from "./dom.js";
+import { h, putChildren } from "./dom.js";
 import { optionsOf } from "./issuegroups.js";
 import { holdsIssues, issuePath } from "./issues.js";
 import { listSentence, narrowedFilter, offeredChoices, quickChoices, standingGroups, standingOf } from "./sentences/issues.js";
@@ -28,11 +28,11 @@ import { menuButton, menuDivider, menuGroup, menuItem } from "./ui/overlay.js";
 // agent stands.
 const burstTimeout = 200, countInterval = 60000;
 
-// titleOf is the title of v, which opens its views, with actions at the end of its line: L in the page's own heading, on an
-// organization's Issues, and M in one of its parts'.
-function titleOf(v, words, actions) {
+// titleOf is the line of the title of v, which opens its views: L in the page's own heading, on an organization's Issues,
+// and M in one of its parts'.
+function titleOf(v, words) {
   const [tag, size] = v.epic ? ["h3", "m"] : v.repository ? ["h2", "m"] : ["h1", "l"];
-  return h("div", { class: "view-head-line" }, h(tag, { class: "view-head-title" }, menuButton(titleMenu(words, { size }), () => viewItems(v), { name: "Views" })), actions);
+  return h("div", { class: "view-head-line" }, h(tag, { class: "view-head-title" }, menuButton(titleMenu(words, { size }), () => viewItems(v), { name: "Views" })));
 }
 
 // viewHead is the head of v: el; refresh(), which draws it again as v shows its issues now; read(), which counts them, says
@@ -40,12 +40,16 @@ function titleOf(v, words, actions) {
 // moment later, once a burst of changes is over; and focusChoice(id), which gives a phone's quick choice the focus.
 export function viewHead(v) {
   const sentence = leadSentence(""), choices = h("div", { class: "view-choices", role: "group", "aria-label": "Show", onkeydown: moveAlong });
-  const parts = [titleOf(v, v.view.name, newIssueButton(v, v.repository ? "m" : "l")), sentence, choices];
+  const line = titleOf(v, v.view.name), [title] = line.children, parts = [line, sentence, choices];
   const el = h("div", { class: "view-head" + (v.repository || v.epic ? " view-head-part" : "") }, parts);
-  let readCount = 0, burst = 0, answers = new Map();
+  let readCount = 0, burst = 0, answers = new Map(), kind = null;
 
   const refresh = () => {
-    if (isEmpty(v) && !v.repository && !v.epic && listedKind(v.shown.filter) === "issue") return el.replaceChildren(firstIssue(v));
+    if (kind !== listedKind(v.shown.filter)) {
+      kind = listedKind(v.shown.filter);
+      putChildren(line, [title, ...newIssueButton(v, v.repository ? "m" : "l") ?? []]);
+    }
+    if (isEmpty(v) && !v.repository && !v.epic && kind === "issue") return el.replaceChildren(firstIssue(v));
     if (!el.contains(sentence)) el.replaceChildren(...parts);
     const said = saidOf(v);
     sentence.hidden = !said;

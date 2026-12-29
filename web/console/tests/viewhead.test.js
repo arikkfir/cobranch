@@ -107,6 +107,15 @@ test("a view that is gone says so, and its title still opens the others", async 
   assert.deepEqual(body.querySelector(".menu").querySelectorAll(".menu-item").map((el) => el.textContent), ["All issues", "Bugs", "Agent work"]);
 });
 
+test("New issue is New epic while the list holds epics alone", async () => {
+  const made = () => shownOf(".view-head-line a.button").map((el) => [el.textContent, el.getAttribute("href")]);
+  await show({ address: "/acme/issues?filter=" + encodeURIComponent('{"match":"all","conditions":[{"property":"kind","operator":"is","values":["epic"]}]}') });
+  assert.deepEqual([conditionsShown(), made()], [["Kind is epic"], [["New epic", "/acme/issues/new?kind=epic"]]]);
+  button("Remove this filter").click();
+  await settled();
+  assert.deepEqual([conditionsShown(), made()], [[], [["New issue", "/acme/issues/new"]]]);
+});
+
 test("a part of the sentence narrows the list, and the focus goes on to its condition", async () => {
   await show();
   assert.equal(sentence(), "Four issues are open. Two are being built, ACME-3 is blocked, and one waits for a person.");

@@ -19,7 +19,7 @@ import { lineOfStops } from "./ui/data.js";
 // viewer who may write none there, and on an epic's page, which has Add issue in its place. A repository's tab makes one
 // about it.
 function newIssue(v) {
-  const kind = listedKind(v.saved.filter);
+  const kind = listedKind(v.shown.filter);
   if (v.epic || !(v.repository ? v.can("issues.write", { repository: v.repository }) : holdsIssues(v.org, "issues.write"))) return null;
   const params = new URLSearchParams({ ...(kind === "epic" ? { kind } : {}), ...(v.repository ? { repository: v.repository.id } : {}) });
   return { words: "New " + kind, link: { href: base + v.org.slug + "/issues/new" + (params.size ? "?" + params : ""), "data-nav": "" } };
@@ -31,10 +31,10 @@ export function newIssueButton(v, size) {
   return made && [primaryButton(made.words, { size, glyph: "plus", class: "view-new", ...made.link }), iconButton("plus", made.words, { type: "primary", size: 36, class: "view-new-phone", ...made.link })];
 }
 
-// keptConditions are the conditions that a list keeps whatever is cleared, since they say what it is of: a list of epics
-// stays one. isNarrowed is whether v's list has a condition besides them, or a search.
-export const keptConditions = (filter) => (listedKind(filter) === "epic" ? filter.conditions.filter(epicsAsked) : []);
-export const isNarrowed = (v) => Boolean(v.q) || unpicked(v).filter.conditions.length > keptConditions(v.shown.filter).length;
+// keptConditions are the conditions that v keeps whatever is cleared, since they say what it is of: a view of epics stays
+// one. isNarrowed is whether v's list has a condition besides them, or a search.
+export const keptConditions = (v) => (listedKind(v.saved.filter) === "epic" ? v.shown.filter.conditions.filter(epicsAsked) : []);
+export const isNarrowed = (v) => Boolean(v.q) || unpicked(v).filter.conditions.length > keptConditions(v).length;
 // isEmpty is whether v's list held no issue though nothing narrowed it, as v last counted them (lib/viewhead.js), and
 // isUnmatched whether no issue met its conditions and its search.
 export const isEmpty = ({ standing }) => standing?.issueCount === 0 && !standing.isNarrowed;
@@ -84,7 +84,7 @@ const hintConditionCount = 6;
 // mostWithout is what brings the most issues of v back when it alone is taken away, a condition or the search, with how
 // many; null where none does, and where an issue meets any condition, so that one less brings none.
 async function mostWithout(v) {
-  const { match, conditions } = v.shown.filter, kept = keptConditions(v.shown.filter);
+  const { match, conditions } = v.shown.filter, kept = keptConditions(v);
   if (match === "any" && conditions.length + (v.q ? 1 : 0) > 1) return null;
   const less = conditions.filter((c) => !kept.includes(c)).map((c) => ({ words: conditionWords(c, v.choices, me?.id).join(" "), shown: withConditions(v, conditions.filter((other) => other !== c)), q: v.q }));
   if (v.q) less.push({ words: "“" + v.q + "”", shown: v.shown, q: "" });

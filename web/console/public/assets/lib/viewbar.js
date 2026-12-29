@@ -105,7 +105,7 @@ function viewBar(v) {
   const clear = ghostButton("Clear all", { onclick: () => {
     v.q = "";
     search.clear();
-    change(v, withConditions(v, keptConditions(v.shown.filter)));
+    change(v, withConditions(v, keptConditions(v)));
     conditions.add.focus();
   } });
   const note = h("div", { class: "view-note" });
