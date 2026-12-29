@@ -61,8 +61,10 @@ export const containerSpecimens = (section) => [
       ["A commit", card({},
         listOf(listRow({ lead: personAvatar("Noa Levi", { size: 24 }), title: "Hand pushes to the push worker before returning", href: "#", meta: "Noa Levi committed 12 minutes ago" }, rowAside("9f3c2e1", { code: true }))))],
       ["Outside a card", listOf(listRow({ title: "Acme", meta: "as Member, until Jan 1" }, secondaryButton("Accept")), { flush: true })],
-      ["Events", card({ title: "Activity" }, eventsOf([eventRow(agentAvatar("Builder"), "Builder pushed 9f3c2e1 to feature/push-worker", said("2026-12-29T09:46:00Z", "14 minutes ago")),
-        eventRow(personAvatar("Noa Levi"), "Noa Levi approved the plan", said("2026-12-29T08:00:00Z", "2 hours ago")), eventRow(null, "The first push made this branch", said("2026-12-28T10:00:00Z", "yesterday"))]))])),
+      ["Events", card({ title: "Activity" }, eventsOf([
+        eventRow({ face: personAvatar("Noa Levi"), name: "Noa Levi", when: said("2026-12-29T08:00:00Z", "2 hours ago") }, " pushed 1 commit to feature/search, and asked for a review of it"),
+        eventRow({ face: agentAvatar("Reviewer"), name: "Reviewer", when: said("2026-12-29T08:00:00Z", "2 hours ago") }, " approved 9f3c2e1"),
+        eventRow({ name: "Noa Levi", when: said("2026-12-29T08:00:00Z", "2 hours ago") }, " moved it to In review")]))])),
   section("Facts", "Fact is one property of a card's thing: its name, then its value, which wraps beside it. The names share a column, as wide as the widest. A value is words, code, whoever it is, or the button that changes it, and Mixed where several things differ.",
     [["Fact", "factsOf() fact() mixedValue()"]],
     states(["Default", card({}, factsOf(fact("Reviews", "1 approval"), fact("Namespace", "storefront-main", { code: true }), fact("Assignee", principal(personAvatar("Noa Levi"), "Noa Levi", { href: "#" })),

@@ -121,8 +121,10 @@ export const rowAside = (content, { code = false, class: layoutClass, ...attrs }
 // eventsOf is what happened to something, or around it, each an Event (eventRow), in the order given.
 export const eventsOf = (rows) => h("ol", { class: "events" }, rows);
 
-// eventRow is an Event: the face of whoever did it, words for what they did, and when, { at, words, exactly }.
-export const eventRow = (face, content, when, attrs) => h("li", { class: "event", ...attrs }, face, h("span", { class: "event-words" }, content),
+// eventRow is an Event: the face and the name of whoever did it, where one is known, what they did, and when, { at, words,
+// exactly }.
+export const eventRow = ({ face, name, when, ...attrs }, ...did) => h("li", { class: "event", ...attrs }, face,
+  h("span", { class: "event-words" }, name ? h("span", { class: "event-name" }, name) : null, did),
   h("time", { class: "event-time", datetime: when.at, title: when.exactly }, when.words));
 
 // factsOf is what a card says of its thing, a property to a line, each a Fact (fact).

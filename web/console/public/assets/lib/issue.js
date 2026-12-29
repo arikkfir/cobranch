@@ -348,7 +348,7 @@ function shareDialog({ issue, choices, path, refresh }) {
 // acted as them, and when.
 export const issueActivity = (issue, events) => card({ title: "Activity" }, eventsOf([...events].reverse().map((e) => {
   const who = e.actor ? principalParts(e.actor) : { avatar: unclaimedAvatar(), name: e.kind === "issue.drive_needs_you" ? e.drive.agentName : "Someone since gone" };
-  return eventRow(who.avatar, [who.name, (e.app ? " via " + e.app.name : "") + " ", eventWords(issue, e)], { at: e.at, words: capitalized(ago(e.at)), exactly: whenExactly(e.at) });
+  return eventRow({ face: who.avatar, name: who.name, when: { at: e.at, words: capitalized(ago(e.at)), exactly: whenExactly(e.at) } }, (e.app ? " via " + e.app.name : "") + " ", eventWords(issue, e));
 })));
 
 // eventWords says what an event did to issue, a change each field it changed, joined by dots: a new subject line

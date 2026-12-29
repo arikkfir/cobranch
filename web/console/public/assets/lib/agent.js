@@ -274,7 +274,7 @@ function activityCard(a, tasks) {
   const said = (html) => new DOMParser().parseFromString(html, "text/html").body.textContent.replace(/\s+/g, " ").trim();
   const title = (e) => rendered(e) ? verbs[e.kind] + " #" + e.task.number + ": " + said(e.task.summaryHTML) : eventText(e, true);
   const event = (e) => messageBody(parts(e), { small: true, class: "agent-event", title: title(e) });
-  return card({ title: "Activity" }, latest.length ? eventsOf(latest.map((e) => eventRow(null, event(e), { at: e.at, words: ago(e.at), exactly: whenExactly(e.at) })))
+  return card({ title: "Activity" }, latest.length ? eventsOf(latest.map((e) => eventRow({ when: { at: e.at, words: ago(e.at), exactly: whenExactly(e.at) } }, event(e))))
     : emptyState("activity", "No activity yet", a.name + " has not run a task."));
 }
 

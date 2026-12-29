@@ -143,8 +143,8 @@ function agentsCard(org, agents, working, reviewers, can) {
 // which app if one acted as them, what they did and how long ago.
 const activityCard = (org, list) => card({ title: "Recent activity" }, list.length ? eventsOf(list.map((x) => {
   const who = x.actor.kind ? principalParts(x.actor) : { avatar: unclaimedAvatar(), name: "Someone since gone" };
-  return eventRow(who.avatar, h("span", { title: "In " + x.repository }, who.name, (x.app ? " via " + x.app.name : "") + " ", happened(repoLinks(org, { slug: x.repository }), x)),
-    { at: x.at, words: capitalized(ago(x.at)), exactly: whenExactly(x.at) });
+  return eventRow({ face: who.avatar, name: who.name, when: { at: x.at, words: capitalized(ago(x.at)), exactly: whenExactly(x.at) }, title: "In " + x.repository },
+    (x.app ? " via " + x.app.name : "") + " ", happened(repoLinks(org, { slug: x.repository }), x));
 })) : cardNote("Nothing has happened yet."));
 
 // refName is a ref's name as people say it: a branch's or a tag's without its prefix.

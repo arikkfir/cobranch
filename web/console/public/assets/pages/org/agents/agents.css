@@ -18,7 +18,7 @@
    Either has the ring's 4px under it only while it holds the focus: the top of the next line shows there. */
 .agent-instructions, .agent-event { display: -webkit-box; margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0; padding: var(--space-4) var(--space-4) 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 6; white-space: pre-line; }
 :is(.agent-instructions, .agent-event):has(:focus-visible) { margin-bottom: calc(-1 * var(--space-4)); padding-bottom: var(--space-4); }
-.agent-event { -webkit-line-clamp: 3; white-space: normal; }
+.agent-event { -webkit-line-clamp: 3; color: inherit; white-space: normal; }
 /* A summary's rendered Markdown runs on as one paragraph there, its pictures and diagrams left to the task's page. */
 .agent-event :is(p, ul, ol, li, blockquote, pre, table, thead, tbody, tr, th, td, h1, h2, h3, h4, h5, h6) {
   display: inline; margin: 0; padding: 0; border: 0; background: none; font: inherit;

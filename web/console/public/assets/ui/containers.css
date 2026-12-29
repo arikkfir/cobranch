@@ -133,7 +133,8 @@ a.list-row-name:hover { text-decoration: underline; }
 .events { margin: 0; padding: 0 0 var(--space-8); list-style: none; }
 .event { display: flex; align-items: flex-start; gap: var(--space-10); min-width: 0; padding: var(--space-6) var(--space-16); }
 .event-words, .event-time { align-self: baseline; }
-.event-words { flex: 1; min-width: 0; color: var(--color-fg-default); font: var(--text-small-regular); overflow-wrap: anywhere; }
+.event-words { flex: 1; min-width: 0; color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
+.event-name { color: var(--color-fg-default); font: var(--text-small-medium); }
 .event-time { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
 
 /* Fact: one property of a card's thing. The names of a card's facts share a column, 104px or as wide as the widest, and a
