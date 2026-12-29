@@ -35,6 +35,9 @@ WITH queued AS (
 SELECT ag.principal_id, ag.name, p.username, ag.provider, ag.model, coalesce(ag.cap, 0)::bigint AS cap,
     count(q.number)::bigint AS tasks,
     count(q.number) FILTER (WHERE q.cap_reached)::bigint AS failed_on_cap,
+    count(q.number) FILTER (WHERE q.state = 'succeeded')::bigint AS succeeded,
+    count(q.number) FILTER (WHERE q.state = 'failed')::bigint AS failed,
+    count(q.number) FILTER (WHERE q.state = 'cancelled')::bigint AS cancelled,
     count(q.number) FILTER (WHERE q.state IN ('queued', 'running', 'waiting'))::bigint AS active,
     coalesce(max(c.spent), 0)::bigint AS spent,
     coalesce(max(cl.number), 0)::bigint AS costliest_number, coalesce(max(cl.title), '')::text AS costliest_title,
@@ -67,6 +70,9 @@ type AgentSpendRow struct {
 	Cap             int64
 	Tasks           int64
 	FailedOnCap     int64
+	Succeeded       int64
+	Failed          int64
+	Cancelled       int64
 	Active          int64
 	Spent           int64
 	CostliestNumber int64
@@ -105,6 +111,9 @@ func (q *Queries) AgentSpend(ctx context.Context, arg AgentSpendParams) ([]Agent
 			&i.Cap,
 			&i.Tasks,
 			&i.FailedOnCap,
+			&i.Succeeded,
+			&i.Failed,
+			&i.Cancelled,
 			&i.Active,
 			&i.Spent,
 			&i.CostliestNumber,

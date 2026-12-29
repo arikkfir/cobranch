@@ -237,7 +237,8 @@ SELECT d.id, d.org_id, d.issue_id, d.agent_id, d.assigned_by, d.state, d.needs, 
     (SELECT th.thread_id FROM agent_tasks th WHERE th.drive_id = d.id AND th.thread_id IS NOT NULL ORDER BY th.number DESC LIMIT 1) AS thread_id,
     nv.number AS notes_head, coalesce(left(nv.body, $1::integer), '')::text AS notes_body,
     EXISTS (SELECT 1 FROM issue_artifacts ia WHERE ia.issue_id = d.issue_id AND ia.artifact_id = d.notes_id) AS notes_attached,
-    coalesce((SELECT max(nt.number) FROM artifact_versions w JOIN agent_tasks nt ON nt.id = w.task_id WHERE w.artifact_id = d.notes_id AND nt.drive_id = d.id), 0)::bigint AS notes_task_number
+    coalesce((SELECT max(nt.number) FROM artifact_versions w JOIN agent_tasks nt ON nt.id = w.task_id WHERE w.artifact_id = d.notes_id AND nt.drive_id = d.id), 0)::bigint AS notes_task_number,
+    (SELECT coalesce(sum(s.cost), 0) FROM agent_tasks st JOIN task_spend s ON s.task_id = st.id WHERE st.drive_id = d.id)::bigint AS spent
 FROM drives d JOIN principals ag ON ag.id = d.agent_id
 LEFT JOIN principals asg ON asg.id = d.assigned_by LEFT JOIN principals ps ON ps.id = d.paused_by
 LEFT JOIN agent_tasks t ON t.drive_id = d.id AND t.number = (SELECT max(n.number) FROM agent_tasks n WHERE n.drive_id = d.id)
@@ -263,12 +264,13 @@ type IssueDriveRow struct {
 	NotesBody        string
 	NotesAttached    bool
 	NotesTaskNumber  int64
+	Spent            int64
 }
 
 // IssueDrive finds the newest drive of an issue, an ended one too, with the names of its agent, its assigner and who
 // paused it, its newest task, null for none, the thread that the newest of its tasks that talk in one talks in, and its
 // notes as they are, null for none: the first notes_length characters of what they say, whether they are on the issue, and
-// the number of the last task that wrote them, 0 for none.
+// the number of the last task that wrote them, 0 for none; and what the calls of all of its tasks cost.
 func (q *Queries) IssueDrive(ctx context.Context, notesLength int32, issueID uuid.UUID) (IssueDriveRow, error) {
 	row := q.db.QueryRow(ctx, issueDrive, notesLength, issueID)
 	var i IssueDriveRow
@@ -303,6 +305,7 @@ func (q *Queries) IssueDrive(ctx context.Context, notesLength int32, issueID uui
 		&i.NotesBody,
 		&i.NotesAttached,
 		&i.NotesTaskNumber,
+		&i.Spent,
 	)
 	return i, err
 }

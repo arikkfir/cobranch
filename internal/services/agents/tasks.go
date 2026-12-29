@@ -61,7 +61,7 @@ func (s *Service) Tasks(ctx context.Context, v Viewer, orgID uuid.UUID, f TaskFi
 		page.Tasks = tasks[:limit]
 		page.Next = page.Tasks[limit-1].Number
 	}
-	page.Tasks = redact(page.Tasks, auth.PrivateFor(ctx, v.ID), f.RepoID != uuid.Nil || f.BranchID != uuid.Nil)
+	page.Tasks = redact(page.Tasks, auth.PrivateFor(ctx, v.ID), f.RepoID != uuid.Nil || f.BranchID != uuid.Nil || f.IssueID != uuid.Nil)
 	for i := range page.Tasks {
 		if err := s.renderSummary(ctx, &page.Tasks[i]); err != nil {
 			return TaskPage{}, recordFailure(span, "listing the tasks", err)

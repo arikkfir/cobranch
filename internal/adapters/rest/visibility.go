@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"cobranch.dev/internal/services/orgs"
 	"cobranch.dev/internal/services/repos"
@@ -23,8 +24,18 @@ func WithGitSSHURL(gitSSHURL string) Option {
 	return func(o *options) { o.gitSSHURL = gitSSHURL }
 }
 
-// GetInstallation answers what the installation allows of public access and where its Console and Git server answer,
-// or 304 while it is what If-None-Match names.
+// WithTaskLimits answers getInstallation with what ends an agent's task: turnCount turns of its model, or timeout. It
+// answers none unless both are there.
+func WithTaskLimits(turnCount int, timeout time.Duration) Option {
+	return func(o *options) {
+		if turnCount > 0 && timeout > 0 {
+			o.taskLimits = &TaskLimits{TurnCount: turnCount, TimeoutSeconds: int64(timeout / time.Second)}
+		}
+	}
+}
+
+// GetInstallation answers what the installation allows of public access, where its Console and Git server answer and
+// what ends its agents' tasks, or 304 while it is what If-None-Match names.
 func (a api) GetInstallation(ctx context.Context, req GetInstallationRequestObject) (GetInstallationResponseObject, error) {
 	if _, err := viewer(ctx); err != nil {
 		return nil, err
@@ -34,7 +45,7 @@ func (a api) GetInstallation(ctx context.Context, req GetInstallationRequestObje
 		return nil, fmt.Errorf("reading what the installation allows: %w", err)
 	}
 	out := GetInstallation200JSONResponse{Body: Installation{PublicAccess: InstallationPublicAccess(installation.PublicAccess),
-		ConsoleURL: urlText(a.consoleURL), GitURL: urlText(a.gitURL)}}
+		ConsoleURL: urlText(a.consoleURL), GitURL: urlText(a.gitURL), TaskLimits: a.taskLimits}}
 	if a.gitURL != nil && a.gitSSHURL != "" {
 		out.Body.GitSSHURL = &a.gitSSHURL
 	}

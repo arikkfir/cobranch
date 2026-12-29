@@ -1797,6 +1797,9 @@ type Drive struct {
 	// Plans Its plans, the first first. Only the newest may wait for an answer.
 	Plans []DrivePlan `json:"plans"`
 
+	// SpentUSD What the calls of all of its tasks cost so far, ended ones too and those the viewer doesn't read, in US dollars such as 3.10.
+	SpentUSD string `json:"spentUSD"`
+
 	// State Where a drive stands: planning, while its agent writes a plan and can't push; needs_you, while it waits for a person; working on what its approved plan says; asleep, with nothing left to do now; or ended.
 	State DriveState `json:"state"`
 
@@ -2526,6 +2529,9 @@ type Task struct {
 	// BranchID The branch of that repository it works on; absent for none.
 	BranchID *openapi_types.UUID `json:"branchID,omitempty"`
 
+	// BranchNumber That branch's number in the repository; absent for none.
+	BranchNumber *int32 `json:"branchNumber,omitempty"`
+
 	// CacheReadTokens Those of its input tokens its model read from its provider's cache.
 	CacheReadTokens int64 `json:"cacheReadTokens"`
 
@@ -2536,14 +2542,20 @@ type Task struct {
 	CancelledBy *Principal `json:"cancelledBy,omitempty"`
 
 	// Cap The most it may spend, its agent's cap, in US dollars; absent for none. It fails once it reaches it.
-	Cap       *string            `json:"cap,omitempty"`
-	CreatedAt time.Time          `json:"createdAt"`
-	EndedAt   *time.Time         `json:"endedAt,omitempty"`
-	Id        openapi_types.UUID `json:"id"`
+	Cap *string `json:"cap,omitempty"`
+
+	// CapReached Whether it failed on spending the most its agent let it, whatever the cap is now; absent for one that didn't.
+	CapReached *bool              `json:"capReached,omitempty"`
+	CreatedAt  time.Time          `json:"createdAt"`
+	EndedAt    *time.Time         `json:"endedAt,omitempty"`
+	Id         openapi_types.UUID `json:"id"`
 
 	// InputTokens The tokens its model read so far, those read from or written to its provider's cache included.
 	InputTokens  int64  `json:"inputTokens"`
 	Instructions string `json:"instructions"`
+
+	// Issue The issue a task is about, whether it works on it or talks in its chat; absent for none, and for an issue deleted since.
+	Issue *TaskIssue `json:"issue,omitempty"`
 
 	// Kind What it is for: assigned for a task a principal assigned, chat for one a message asked for in a branch's chat or a private conversation, issue_chat for one asked in an issue's, and job for a run of a job that names its agent.
 	Kind string `json:"kind"`
@@ -2592,6 +2604,19 @@ type Task struct {
 
 	// Version Counts its changes from 1. Its ETag is this number and a digest of how it reads, which its people's, its agent's and its repository's names shape too, in quotes; If-Match names it, or this number alone in quotes, to refuse a change made meanwhile.
 	Version int64 `json:"version"`
+}
+
+// TaskIssue The issue a task is about, whether it works on it or talks in its chat; absent for none, and for an issue deleted since.
+type TaskIssue struct {
+	// Identifier Its organization's issue key and its number, such as ACME-42.
+	Identifier string `json:"identifier"`
+	Number     int    `json:"number"`
+
+	// TaskIndex Which of the issue's tasks this one is, by number: 1 for its first.
+	TaskIndex int64 `json:"taskIndex"`
+
+	// Title Its subject line, one line of Markdown.
+	Title string `json:"title"`
 }
 
 // TaskSpend What a task spent so far, the most it may spend, and whether it has ended, as it does once it reaches that.
@@ -3143,6 +3168,9 @@ type ListTasksParams struct {
 
 	// BranchID Only the tasks that work on this branch, live or archived, by its ID: with states queued, running and waiting, those that archiving it cancels. Like repositoryID, it leaves out the private tasks of others.
 	BranchID *openapi_types.UUID `form:"branchID,omitempty" json:"branchID,omitempty"`
+
+	// IssueID Only the tasks about this issue, by its ID, whether they work on it or talk in its chat; none for an issue the viewer doesn't read.
+	IssueID *openapi_types.UUID `form:"issueID,omitempty" json:"issueID,omitempty"`
 
 	// Cursor Where the page starts, as the previous page's Link names it; the newest task when left out. Opaque.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -9270,6 +9298,18 @@ func NewListTasksRequest(server string, org Org, params *ListTasksParams) (*http
 		if params.BranchID != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "branchID", *params.BranchID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IssueID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "issueID", *params.IssueID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
