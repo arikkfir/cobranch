@@ -10,16 +10,15 @@ import { api } from "./api.js";
 import { ask, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { plural } from "./format.js";
-import { icon } from "./icons.js";
 import { issueBoard } from "./issueboard.js";
 import { issuePanel } from "./issuepanel.js";
-import { agentStateWord, holdsIssues, issueCan, issueChoices, issuePath, item, labelPill, propertyIcon } from "./issues.js";
+import { agentStateWord, holdsIssues, issueCan, issueChoices, issuePath, labelPill, propertyIcon } from "./issues.js";
 import { issueTable } from "./issuetable.js";
 import { agentStates, alikeProperties, changedParts, changesOf, conditionOf, conditionWords, editedCondition, epicName, epicsAsked, filterProperties, groupProperties, groupWords, issueEstimates,
   issueKinds, issueNumber, issuePriorities, laidOut, laneProperties, listedKind, operatorOf, operatorsOf, operatorWords, patchOf, propertyWords, savedDefinition, shownDefinition, shownProperties, sortProperties, sortWords,
   takesValues, toggledProperty, viewAddress } from "./issueviews.js";
 import { readTagged } from "./live.js";
-import { closeMenu, popover } from "./menu.js";
+import { handOver } from "./menu.js";
 import { visiting } from "./organization.js";
 import { go } from "./router.js";
 import { readSectionAgain } from "./sidebar.js";
@@ -28,6 +27,7 @@ import { issueStatuses } from "./statusicons.js";
 import { filterChip, ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
 import { emptyCard, failure } from "./ui/containers.js";
 import { checkbox, clearSearch, dateField, formField, groupField, option, searchField, select, selectBox, showChoices, switchControl, textField } from "./ui/forms.js";
+import { lockItem, menuButton, menuDivider, menuGroup, menuItem, menuNote, moreButton, openPopover, popoverButton, showChecked } from "./ui/overlay.js";
 import { agentAvatar, personAvatar } from "./ui/people.js";
 
 // viewIcons are the icons of the built-in views, in the views menu and the sidebar; a saved view shows a pin once the
@@ -128,18 +128,18 @@ const barButton = (glyph, label) => {
 // changes the view, Reset, Save as new view and, for a viewer who may change the view, Save; otherwise More.
 function viewBar(v) {
   const group = barButton("layers", "");
-  group.el.addEventListener("click", () => popover(group.el, "start", () => groupPanel(v), "menu-panel issues-group-panel"));
+  popoverButton(group.el, () => groupPanel(v), { name: "Group" });
   const sort = barButton("arrow-up-down", "");
-  sort.el.addEventListener("click", () => popover(sort.el, "start", () => sortPanel(v), "menu-panel issues-sort-panel"));
+  popoverButton(sort.el, () => sortPanel(v), { name: "Sort", class: "issues-sort-panel" });
   const properties = barButton("table", "Properties");
-  properties.el.addEventListener("click", () => popover(properties.el, "start", () => propertyItems(v), "issues-properties-menu"));
+  menuButton(properties.el, () => propertyItems(v));
   const actions = h("div", { class: "issues-view-actions" });
   const layout = h("div");
   const refresh = () => {
     layout.replaceChildren(segmentedControl("Layout", [{ value: "table", words: "Table" }, { value: "board", words: "Board" }], v.shown.layout, (picked) => change(v, laidOut(v.saved, v.shown, picked))));
     group.text.textContent = "Group: " + groupWords(v.shown.groupBy);
     sort.text.textContent = "Sort: " + sortWords(v.shown.sort, Boolean(v.epic));
-    actions.replaceChildren(...(changedParts(v.saved, v.shown).length ? editActions(v) : [moreButton(v)]));
+    actions.replaceChildren(...(changedParts(v.saved, v.shown).length ? editActions(v) : [moreButton("More", () => viewActions(v))]));
   };
   refresh();
   return { el: h("div", { class: "issues-view-bar" }, viewsButton(v), layout, h("span", { class: "issues-view-divider", "aria-hidden": "true" }), group.el, sort.el, properties.el,
@@ -147,23 +147,18 @@ function viewBar(v) {
 }
 
 // viewsButton is the button that names the view shown and opens the views menu.
-export function viewsButton(v) {
-  const button = secondaryButton("View: " + v.view.name, { menu: true });
-  button.addEventListener("click", () => popover(button, "start", () => viewItems(v), "issues-views-menu"));
-  return button;
-}
+export const viewsButton = (v) => menuButton(secondaryButton("View: " + v.view.name, { menu: true }), () => viewItems(v), { name: "Views" });
 
 // viewItems are the views menu's items, under their headings: the built-in views, those shared with the organization,
 // and the viewer's own; the one shown checked. Each opens its view, on the repository's tab when the page is one. A
 // note says what a view is. An epic's page leaves out view Epics, since an epic holds none.
 function viewItems(v) {
-  const link = (view) => h("a", { class: "menu-item", href: base + viewHref(v.org, v, view.id).slice(1), "data-nav": "", role: "menuitemradio",
-    "aria-checked": String(view.id === v.view.id), onclick: () => closeMenu() }, icon(viewIcons[view.id] || (view.pinned ? "pin" : "layers")), h("span", {}, view.name));
+  const link = (view) => menuItem(view.name, { glyph: viewIcons[view.id] || (view.pinned ? "pin" : "layers"), checked: view.id === v.view.id, href: base + viewHref(v.org, v, view.id).slice(1), "data-nav": "" });
   const views = (v.views.length ? v.views : [v.view]).filter((view) => !(v.epic && view.id === "epics"));
-  const section = (heading, list) => (list.length ? [h("div", { class: "menu-heading" }, heading), list.map(link)] : []);
+  const section = (heading, list) => (list.length ? menuGroup(heading, list.map(link)) : null);
   return [section("Built in", views.filter((view) => view.builtIn)), section("Shared with " + v.org.name, views.filter((view) => !view.builtIn && view.shared)),
     section("Yours", views.filter((view) => !view.builtIn && !view.shared)),
-    h("hr", { class: "menu-divider" }), h("p", { class: "menu-note" }, "A view sets which issues show and how they are laid out.")];
+    menuDivider(), menuNote("A view sets which issues show and how they are laid out.")];
 }
 
 // offeredProperties are those of properties that a menu offers: without those every issue of the list has alike, unless the
@@ -200,10 +195,14 @@ function groupPanel(v) {
 // issues' own order is while no sort hides it.
 function sortPanel(v) {
   const rows = h("div", { class: "issues-sort-rows" });
-  const note = h("p", { class: "menu-note" });
-  const set = (sort) => {
+  const note = h("p", { class: "caption" });
+  // The rows are drawn again, so the focus goes on from the row at n, to what control finds there, or to Add sort once
+  // no row is there: what had it is gone, and what is open closes once the focus leaves it.
+  const set = (sort, n, control) => {
     change(v, { ...v.shown, sort });
     draw();
+    const at = rows.children[Math.min(n, sort.length)];
+    (at.matches("button") ? at : at.querySelector(control)).focus();
   };
   const draw = () => {
     const sort = v.shown.sort;
@@ -214,29 +213,32 @@ function sortPanel(v) {
     rows.replaceChildren(...sort.map((key, n) => {
       const property = used[n];
       const picker = select(offered.filter((p) => p === property || !used.includes(p)).map((p) => [p, propertyWords[p]]), { "aria-label": "Sort by", value: property,
-        onchange: () => set(sort.map((k, m) => (m === n ? (k.startsWith("-") ? "-" : "") + picker.value : k))) });
+        onchange: () => set(sort.map((k, m) => (m === n ? (k.startsWith("-") ? "-" : "") + picker.value : k)), n, "select") });
       return h("div", { class: "issues-sort-row" }, selectBox(picker),
         segmentedControl("Order", [{ value: "-", words: "Descending" }, { value: "", words: "Ascending" }], key.startsWith("-") ? "-" : "",
-          (way) => set(sort.map((k, m) => (m === n ? way + property : k))), { size: "s" }),
-        iconButton("x", "Remove this sort", { onclick: () => set(sort.filter((k, m) => m !== n)) }));
-    }), ghostButton("Add sort", { size: "xs", glyph: "plus", disabled: sort.length >= 3, onclick: () => set([...sort, "-" + ["priority", "updated", "created", "status", "estimate"].concat(offered).find((p) => !used.includes(p))]) }));
+          (way) => set(sort.map((k, m) => (m === n ? way + property : k)), n, '[aria-pressed="true"]'), { size: "s" }),
+        iconButton("x", "Remove this sort", { onclick: () => set(sort.filter((k, m) => m !== n), n, ".icon-button") }));
+    }), ghostButton("Add sort", { size: "xs", glyph: "plus", disabled: sort.length >= 3, onclick: () => set([...sort, "-" + ["priority", "updated", "created", "status", "estimate"].concat(offered).find((p) => !used.includes(p))], sort.length, "select") }));
   };
   draw();
   return [rows, note];
 }
 
 // propertyItems are Properties' items: what the table or a card shows of each issue, each checked while it shows, but not what
-// every issue has alike. The last one checked stays, since a view that names none shows the default ones.
+// every issue has alike. The last one checked is locked, since a view that names none shows the default ones.
 function propertyItems(v) {
-  return [offeredProperties(v, shownProperties).map((p) => {
-    const b = h("button", { class: "menu-item", type: "button", role: "menuitemcheckbox", "aria-checked": String(v.shown.properties.includes(p)),
-      onclick: () => {
-        if (v.shown.properties.length === 1 && v.shown.properties[0] === p) return;
-        change(v, { ...v.shown, properties: toggledProperty(v.shown.properties, p) });
-        b.setAttribute("aria-checked", String(v.shown.properties.includes(p)));
-      } }, h("span", {}, propertyWords[p]));
-    return b;
-  }), v.shown.layout === "board" ? null : [h("hr", { class: "menu-divider" }), h("p", { class: "menu-note" }, "Drag a column's header to move it, and its edge to resize it.")]];
+  const offered = offeredProperties(v, shownProperties);
+  const rows = offered.map((p) => menuItem(propertyWords[p], { checked: false, several: true, onclick: () => {
+    change(v, { ...v.shown, properties: toggledProperty(v.shown.properties, p) });
+    mark();
+  } }));
+  const mark = () => rows.forEach((row, i) => {
+    const isShown = v.shown.properties.includes(offered[i]);
+    showChecked(row, isShown);
+    lockItem(row, isShown && v.shown.properties.length === 1 ? "A view shows at least one" : null);
+  });
+  mark();
+  return [rows, v.shown.layout === "board" ? null : [menuDivider(), menuNote("Drag a column's header to move it, and its edge to resize it.")]];
 }
 
 // editActions are the view bar's buttons while the address changes the view: Reset, which shows it as saved, Save as
@@ -272,23 +274,14 @@ function saveDialog(v) {
       const view = await api("POST", "/orgs/" + v.org.slug + "/issue-views", { name: name.value.trim(), shared: sharing && shared.checked, definition: v.shown });
       go(viewHref(v.org, v, view.id));
     } });
-  name.focus();
 }
 
-// moreButton is More, the view's actions: rename, pin or unpin, share or make personal, copy its link, and delete, each
+// viewActions are the items of More, the view's actions: rename, pin or unpin, share or make personal, copy its link, and delete, each
 // as the viewer may; a built-in view's link alone.
-function moreButton(v) {
-  const button = iconButton("ellipsis", "More", { "aria-haspopup": "menu" });
-  button.addEventListener("click", () => popover(button, "end", (close) => viewActions(v, close), "issues-view-actions-menu"));
-  return button;
-}
-
-// viewActions are More's items for v's view.
-function viewActions(v, close) {
+function viewActions(v) {
   const { view } = v;
   const path = "/orgs/" + v.org.slug + "/issue-views/" + encodeURIComponent(view.id);
   const run = (act) => async () => {
-    close();
     try {
       await act();
     } catch (err) {
@@ -297,8 +290,7 @@ function viewActions(v, close) {
   };
   const again = () => go(location.pathname.slice(base.length - 1) + location.search, true);
   const patch = (body) => api("PATCH", path, body, { "Content-Type": "application/merge-patch+json", "If-Match": v.viewTag });
-  const act = (glyph, word, fn, danger = false) => h("button", { class: "menu-item" + (danger ? " menu-item-danger" : ""), type: "button", role: "menuitem", onclick: run(fn) },
-    icon(glyph), h("span", {}, word));
+  const act = (glyph, word, fn, danger = false) => menuItem(word, { glyph, danger, onclick: run(fn) });
   const edits = editsView(v);
   const owner = !!me && view.owner?.id === me.id;
   return [
@@ -308,7 +300,7 @@ function viewActions(v, close) {
     edits && view.shared && view.owner ? act("lock", "Make personal", () => patch({ shared: false }).then(again)) : null,
     owner && !view.shared && holdsIssues(v.org, "issues.write") ? act("users", "Share with " + v.org.name, () => patch({ shared: true }).then(again)) : null,
     act("link", "Copy link", () => navigator.clipboard.writeText(location.href)),
-    edits ? [h("hr", { class: "menu-divider" }), act("trash-2", "Delete view", () => ask("Delete " + view.name, "Everyone who pinned it loses it from their sidebar.",
+    edits ? [menuDivider(), act("trash-2", "Delete view", () => ask("Delete " + view.name, "Everyone who pinned it loses it from their sidebar.",
       "Delete view", () => api("DELETE", path, undefined, { "If-Match": v.viewTag }).then(() => { readSectionAgain(v.org, "issues"); go(viewHref(v.org, v, "all")); })), true)] : null,
   ];
 }
@@ -334,10 +326,8 @@ function filterRow(v) {
     }, 250);
   }, { maxlength: maxSearch, value: v.q, class: "issues-search" });
   const chips = h("div", { class: "issues-conditions" });
-  const add = ghostButton("Filter", { size: "xs", glyph: "list-filter", "aria-haspopup": "menu" });
-  add.addEventListener("click", () => popover(add, "start", (close) => offeredProperties(v, filterProperties).map((p) =>
-    h("button", { class: "menu-item", type: "button", role: "menuitem", onclick: () => { close(); conditionPanel(v, add, -1, p); } }, h("span", {}, propertyWords[p]))),
-  "issues-add-filter-menu"));
+  const add = ghostButton("Filter", { size: "xs", glyph: "list-filter" });
+  menuButton(add, () => offeredProperties(v, filterProperties).map((p) => menuItem(propertyWords[p], { onclick: () => conditionPanel(v, add, -1, p) })));
   const match = h("div");
   const refresh = () => {
     const { conditions } = v.shown.filter;
@@ -346,8 +336,10 @@ function filterRow(v) {
       (m) => change(v, { ...v.shown, filter: { ...v.shown.filter, match: m } })) : "");
   };
   refresh();
+  // openerOf is the button that opens the editor of the condition at n: its chip's, or Filter without one.
+  const openerOf = (n) => chips.children[n]?.querySelector("[aria-haspopup]") ?? add;
   return { el: h("div", { class: "issues-filters" }, search, chips, add, h("span", { class: "issues-spacer" }), match),
-    refresh, clear: () => clearSearch(search) };
+    refresh, openerOf, clear: () => clearSearch(search) };
 }
 
 // withConditions is the definition shown with the filter's conditions in place of its own.
@@ -360,8 +352,8 @@ const chip = (v, c, n) => filterChip(conditionWords(c, v.choices, me?.id), { ton
 
 // conditionPanel is a condition's editor under anchor, for the condition at n of the filter, or a new one on property
 // (n -1): its property and operator, then its values, each change shown at once. A condition whose operator takes
-// values counts once it has one, and keeps its place among the others while it has none. The chips show the
-// conditions anew once it closes.
+// values counts once it has one, and keeps its place among the others while it has none. A change draws the chips anew,
+// so a chip's editor goes on from the one in its chip's place, or from Filter while there is none.
 function conditionPanel(v, anchor, n, property) {
   const old = v.shown.filter.conditions[n];
   const state = { n: old ? n : v.shown.filter.conditions.length, placed: Boolean(old), property, operator: old ? operatorOf(old) : operatorsOf(property)[0],
@@ -373,10 +365,16 @@ function conditionPanel(v, anchor, n, property) {
     conditions.splice(state.n, state.placed ? 1 : 0, ...(c ? [c] : []));
     state.placed = Boolean(c);
     change(v, withConditions(v, conditions));
+    handOver(old ? v.filters.openerOf(state.placed ? state.n : -1) : anchor);
   };
-  const draw = () => body.replaceChildren(conditionHead(v, state, apply, draw), ...conditionValues(v, state, apply, draw));
+  // Drawn again, the editor gives the focus to the select that changed it, named: the one that had it is gone, and
+  // what is open closes once the focus leaves it.
+  const draw = (changed) => {
+    body.replaceChildren(conditionHead(v, state, apply, draw), ...conditionValues(v, state, apply));
+    if (changed) body.querySelector(`select[aria-label="${changed}"]`).focus();
+  };
   draw();
-  popover(anchor, "start", () => [body], "menu-panel issues-condition-panel", () => v.filters.refresh());
+  openPopover(anchor, "Filter", body);
 }
 
 // conditionHead is a condition editor's property and operator.
@@ -386,7 +384,7 @@ function conditionHead(v, state, apply, draw) {
   property.addEventListener("change", () => {
     Object.assign(state, { property: property.value, operator: operatorsOf(property.value)[0], values: [] });
     apply();
-    draw();
+    draw("Property");
   });
   // A day stays a day, and a value of the property stays one, from one operator to another.
   const kind = (o) => (!takesValues(o) ? "none" : ["before", "after"].includes(o) ? "day" : "values");
@@ -394,7 +392,7 @@ function conditionHead(v, state, apply, draw) {
     if (kind(operator.value) !== kind(state.operator)) state.values = [];
     state.operator = operator.value;
     apply();
-    draw();
+    draw("Operator");
   });
   return h("div", { class: "issues-condition-head" }, selectBox(property), selectBox(operator));
 }
@@ -421,7 +419,7 @@ export function valueChoices(v, property) {
 
 // conditionValues are a condition editor's values: a check for each value it offers, the identifiers it names, or a
 // day; none for an operator that takes none.
-function conditionValues(v, state, apply, draw) {
+function conditionValues(v, state, apply) {
   if (!takesValues(state.operator)) return [];
   if (state.property === "identifier") {
     const keys = textField({ value: state.values.join(", "), placeholder: "ACME-12, ACME-14", "aria-label": "Identifiers", autocomplete: "off" });
@@ -434,11 +432,14 @@ function conditionValues(v, state, apply, draw) {
     return [day];
   }
   const choices = valueChoices(v, state.property) || [];
-  return [h("div", { class: "issues-condition-values" }, choices.map((c) => item(c.word, state.values.includes(c.value), () => {
-    state.values = state.values.includes(c.value) ? state.values.filter((x) => x !== c.value) : [...state.values, c.value];
-    apply();
-    draw();
-  }, c.lead || null, "menuitemcheckbox")))];
+  return [h("div", { class: "issues-condition-values", role: "group", "aria-label": "Values" }, choices.map((c) => {
+    const row = menuItem(c.word, { lead: c.lead, role: "checkbox", checked: state.values.includes(c.value), onclick: () => {
+      state.values = state.values.includes(c.value) ? state.values.filter((x) => x !== c.value) : [...state.values, c.value];
+      showChecked(row, state.values.includes(c.value));
+      apply();
+    } });
+    return row;
+  }))];
 }
 
 // localDay is a time's day in the viewer's time zone, as a date field shows it.

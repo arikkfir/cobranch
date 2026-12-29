@@ -4,7 +4,6 @@ import { h } from "./dom.js";
 import { plural } from "./format.js";
 import { icon } from "./icons.js";
 import { agentStateOf, agentStates, issueKinds, issueNumber, issuePriorities } from "./issueviews.js";
-import { closeMenu } from "./menu.js";
 import { visiting } from "./organization.js";
 import { base } from "./state.js";
 import { issueIcon, issueStatuses } from "./statusicons.js";
@@ -13,6 +12,7 @@ import { link } from "./ui/actions.js";
 import { notice } from "./ui/containers.js";
 import { shareMeter } from "./ui/data.js";
 import { formField, textField } from "./ui/forms.js";
+import { menuItem } from "./ui/overlay.js";
 import { pill, statusIcon, statusWord } from "./ui/status.js";
 
 // issueStatuses are the issue statuses, as lib/statusicons.js draws them.
@@ -184,16 +184,12 @@ export const mayMove = (can, issue, repository) => [issue.repository, repository
 export const labelTones = { gray: "neutral", blue: "info", green: "success", yellow: "warning", red: "danger" };
 // labelPill is a label as a Pill in its colour's tone.
 export const labelPill = (l) => pill(l.name, { tone: labelTones[l.color], title: l.description || l.name });
-// item is a Menu item that checks one choice of several (radio) or toggles one (checkbox), and runs pick; its word
-// may be a node, such as a label's Pill.
-export const item = (word, checked, pick, lead, role = "menuitemradio") => h("button", { class: "menu-item", type: "button", role, "aria-checked": String(checked), onclick: pick },
-  lead || null, h("span", {}, word));
 // epicItems are the items of a menu that puts an issue in one of epics, those still open and the one of epicNumber, or in
 // none, the one at epicNumber checked: null for none, undefined for none of them.
 export const epicItems = (epics, epicNumber, choose) => [
-  item("No epic", epicNumber === null, () => choose([propertyIcon("epic"), "No epic"], { epicNumber: null }), propertyIcon("epic")),
-  epics.filter((e) => e.open || e.number === epicNumber).map((e) => item([e.identifier, " ", subjectLine(e.title)], e.number === epicNumber,
-    () => choose([propertyIcon("epic"), subjectLine(e.title)], { epicNumber: e.number }), propertyIcon("epic")))];
+  menuItem("No epic", { lead: propertyIcon("epic"), checked: epicNumber === null, onclick: () => choose([propertyIcon("epic"), "No epic"], { epicNumber: null }) }),
+  epics.filter((e) => e.open || e.number === epicNumber).map((e) => menuItem([e.identifier, " ", subjectLine(e.title)], { lead: propertyIcon("epic"), checked: e.number === epicNumber,
+    onclick: () => choose([propertyIcon("epic"), subjectLine(e.title)], { epicNumber: e.number }) }))];
 // otherNumber is the number of the issue that value names by its key and number, such as ACME-12, or by its number
 // alone; it refuses anything else, giving example.
 export function otherNumber(value, example) {
@@ -212,7 +208,6 @@ export function duplicateDialog({ issue, path, refresh }) {
   openDialog({ title: "Mark " + issue.identifier + " a duplicate", action: "Mark duplicate",
     body: [formField("Duplicate of", other, issue.identifier + " closes as Duplicate. Removing the relation later moves it to Backlog.")],
     submit: () => api("PUT", path + "/relations/duplicates/" + otherNumber(other.value, exampleOf(issue))).then(() => refresh()) });
-  other.focus();
 }
 
 // moveDialog asks before the issue moves to repository, which move then does: it says who reads the issue from then on,
@@ -240,5 +235,5 @@ export function moveDialog({ org, issue, repository, move }) {
 // choose(value, patch) saves the one picked, shown as value, but Duplicate opens duplicateDialog, since an issue is a Duplicate only of
 // another.
 export const statusItems = (page, choose) => Object.entries(issueStatuses).map(([s, st]) =>
-  item(st.word, s === page.issue.status, s !== "duplicate" ? () => choose([propertyIcon("status", s, 14), st.word], { status: s })
-    : () => { closeMenu(); if (page.issue.status !== "duplicate") duplicateDialog(page); }, propertyIcon("status", s)));
+  menuItem(st.word, { lead: propertyIcon("status", s), checked: s === page.issue.status, onclick: s !== "duplicate" ? () => choose([propertyIcon("status", s, 14), st.word], { status: s })
+    : () => { if (page.issue.status !== "duplicate") duplicateDialog(page); } }));

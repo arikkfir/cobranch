@@ -20,7 +20,6 @@ import { changeIssue, clickedIssue, createGroups, issueAPIPath, issueOf, keyedIs
   shownNumbers, stopGroups } from "./issuegroups.js";
 import { agentStateWord, blockedByMark, branchHref, epicIcon, epicItems, issueKeyLink, issuePath, labelPill, needsYouMark, progressMeter, propertyIcon, statusItems } from "./issues.js";
 import { agentStateOf, alikeProperties, columnsOf, columnWidths, groupWord, issueEstimates, issuePriorities, movedProperty, movedSelection, propertyWords, shownGroups } from "./issueviews.js";
-import { checkMenu, popover, saving, showSaving } from "./menu.js";
 import { principal, principalAvatar } from "./principal.js";
 import { go } from "./router.js";
 import { base, me } from "./state.js";
@@ -28,6 +27,7 @@ import { branchIcon, issueStatuses, issueStatusIcon } from "./statusicons.js";
 import { subjectLine } from "./subjectline.js";
 import { valueButton } from "./ui/actions.js";
 import { cell, cellBranch, cellIssue, cellNothing, cellTags, codeCell, draggedRowClass, groupHead, groupRow, menuCell, mutedCell, selectedRowClass, table, tableBody, tableRow } from "./ui/data.js";
+import { choicesButton, menuButton, showSaving } from "./ui/overlay.js";
 import { unclaimedAvatar } from "./ui/people.js";
 
 // issueTable is a view's table for org's issues, those about repository on its tab, or those of epic on its page, with choices (issueChoices) for
@@ -256,12 +256,7 @@ export function cellOf(t, i, p) {
 function propertyCell(t, i, label, value, build) {
   const write = t.can("issues.write", i);
   const button = valueButton(value, { size: "xs", "aria-haspopup": "menu", "aria-label": label + " of " + i.identifier + ": change it", disabled: !write });
-  if (write) {
-    button.addEventListener("click", () => saving(button) || popover(button, "start", (close) => build((word, patch) => {
-      close();
-      showSaving(button, word, save(t, i, patch));
-    }), "issues-cell-menu"));
-  }
+  if (write) menuButton(button, () => build((word, patch) => showSaving(button, word, save(t, i, patch))), { name: label });
   return menuCell(button);
 }
 
@@ -269,7 +264,7 @@ function propertyCell(t, i, label, value, build) {
 // agents.assign, beside the one it is assigned to now.
 const agentsFor = (t, i) => t.choices.agents.filter((a) => (t.can("agents.assign") && worksIn(a, i.repository?.id)) || a.id === i.assignee?.id);
 
-// labelsCell is an issue's labels as a Table cell Kind=Tags, which a viewer with issues.write changes from a check
+// labelsCell is an issue's labels as a Table cell Kind=Tags, which a viewer with issues.write changes from a
 // menu of the organization's labels; it saves them all once the menu closes.
 function labelsCell(t, i) {
   const pills = (labels) => (labels.length ? cellTags(labels.map(labelPill)) : cellNothing());
@@ -277,10 +272,9 @@ function labelsCell(t, i) {
   const button = valueButton(pills(i.labels), { size: "xs", "aria-haspopup": "menu", "aria-label": "Labels of " + i.identifier + ": change them", disabled: !write });
   if (write) {
     const labelIDs = i.labels.map((l) => l.id);
-    button.addEventListener("click", () => saving(button) || checkMenu(button, "start",
-      labelChoices(t.choices.labels, (l) => ({ checked: labelIDs.includes(l.id) })),
+    choicesButton(button, labelChoices(t.choices.labels, (l) => ({ checked: labelIDs.includes(l.id) })),
       (added, removed, picked) => showSaving(button, pills(picked.map((c) => t.choices.labels.find((l) => l.id === c.id))),
-        save(t, i, { labelIDs: picked.map((c) => c.id) }))));
+        save(t, i, { labelIDs: picked.map((c) => c.id) })), { name: "Labels" });
   }
   return menuCell(button);
 }

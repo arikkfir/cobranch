@@ -1,7 +1,7 @@
 import { api } from "./api.js";
 import { repoPages } from "./assets.js";
 import { privateSubject } from "./chat.js";
-import { cloneMenu } from "./code.js";
+import { cloneWays } from "./code.js";
 import { h } from "./dom.js";
 import { plural } from "./format.js";
 import { frame, pageHeading } from "./layout.js";
@@ -14,6 +14,7 @@ import { branchIcon } from "./statusicons.js";
 import { countTabs } from "./tabs.js";
 import { secondaryButton } from "./ui/actions.js";
 import { failure } from "./ui/containers.js";
+import { popoverButton } from "./ui/overlay.js";
 import { pill } from "./ui/status.js";
 
 // repoSubject is a repository's conversation, which every page of the repository that names no other has: each
@@ -67,7 +68,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
   // A tab's count draws at once as it was read last, none for 0, and a count that fails to arrive leaves it so; a page
   // without the heading reads none.
   const counted = countTabs(tabLinks.filter(([, m]) => m.count).map(([a, m]) => [a, () => Promise.resolve(m.count(ctx)).then((n) => n || null)]));
-  const clone = secondaryButton("Clone", { size: "m", menu: true, "aria-haspopup": "dialog", onclick: () => cloneMenu(clone, org, repo, can("repo.push")) });
+  const clone = popoverButton(secondaryButton("Clone", { size: "m", menu: true }), () => cloneWays(org, repo, can("repo.push")), { name: "Clone " + repo.slug, class: "clone-ways", align: "end" });
   // The heading says how many mirrors the repository has, once it has any, and links to them: at once as it counted
   // them last (mirrorCounts), then as each draw counts them again, following their list with the page's. The list
   // changes at each check of a mirror, every few minutes, so a change of it changes the count in place and draws nothing

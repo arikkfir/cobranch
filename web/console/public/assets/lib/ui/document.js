@@ -3,6 +3,7 @@
 // diagrams; nothing here does more than its markup.
 
 import { h } from "../dom.js";
+import { fullSizeDialog } from "./overlay.js";
 
 // A document draws with the rules that name a class of its own, and with those of the Console's components that one may
 // hold, where the component's class starts the selector or one of the selectors it lists, in :is() too: a mention, a link
@@ -136,8 +137,7 @@ export const diagramRenderer = (html) => h("iframe", { class: "diagram-renderer"
 // it opens, since the page hears no key that is pressed in a frame, and the frame hands on Escape once a click moved the
 // focus there.
 export function diagramDialog(frame, width, onclose) {
-  const el = h("dialog", { class: "dialog diagram-dialog", "aria-label": frame.getAttribute("title"), onclose,
-    onclick: (e) => { if (e.target === el) el.close(); } }, h("div", { class: "diagram-dialog-body", tabindex: "-1", autofocus: "" }, frame));
+  const el = fullSizeDialog(frame.getAttribute("title"), frame, { onclose });
   frame.style.setProperty("--document-width", width + "px");
   frame.addEventListener("load", () => frame.contentDocument.addEventListener("keydown", (e) => { if (e.key === "Escape") el.close(); }));
   return el;

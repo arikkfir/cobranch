@@ -1,5 +1,4 @@
 /* Account and Preferences (pages/settings.js): their frames laid out as the Figma file's Account and Preferences
    screens lay them out. Layout only; every component on them is drawn by components.css or ui/. */
-.dialog .picks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* A token's notice gives half of its line to the token, for the whole of it to show. */
 .account-token { flex: 1; }

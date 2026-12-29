@@ -134,6 +134,7 @@
 .editable-word[aria-busy="true"], .editable-word[aria-busy="true"] > .icon { color: var(--color-fg-subtle); cursor: default; }
 .editable-word[aria-busy="true"] > span:first-child { text-decoration: none; }
 
-/* Word panel: what an Editable word opens under it when its value is typed: a Form field over Cancel and Save. */
-.word-panel { display: grid; gap: var(--space-16); width: min(320px, calc(100vw - var(--space-32))); padding: var(--space-16); border-radius: var(--radius-3xl); background: var(--color-bg-surface); box-shadow: var(--shadow-floating); }
+/* Word panel: what an Editable word holds in the Popover it opens when its value is typed: a Form field over Cancel and
+   Save. */
+.word-panel { display: grid; gap: var(--space-16); }
 .word-panel-actions { display: flex; justify-content: flex-end; gap: var(--space-8); }

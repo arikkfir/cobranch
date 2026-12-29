@@ -277,5 +277,4 @@ function labelDialog(path, l, refresh) {
       formField("Description", description, "Optional; shown on the Labels page and as the tag's tooltip.")],
     submit: () => (l ? api("PATCH", path + "/" + l.id, body(), { "Content-Type": "application/merge-patch+json", "If-Match": '"' + l.version + '"' })
       : api("POST", path, body())).then(refresh) });
-  name.focus();
 }

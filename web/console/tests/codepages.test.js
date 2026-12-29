@@ -1,5 +1,5 @@
-// Tests of what the Console's pages give the builders of the family Code (lib/ui/code.js): a file's page its blame and
-// the lines its reader picks (lib/code.js), a change its comment buttons (lib/diff.js), a run its log's times
+// Tests of what the Console's pages give the builders of the family Code (lib/ui/code.js): a file's page its blame, the
+// lines its reader picks and the files that Go to file finds (lib/code.js), a change its comment buttons (lib/diff.js), a run its log's times
 // (lib/run.js), a task its tools' calls (lib/task.js), and a message the ground of its diagrams (lib/chat.js). Run with
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
@@ -12,12 +12,12 @@ document.createTextNode = (text) => text;
 globalThis.window = globalThis;
 globalThis.location = { href: "https://console.test/acme/web/blob/main/a.go", pathname: "/acme/web/blob/main/a.go", origin: "https://console.test", search: "", hash: "" };
 let anchor = ""; // what the page's address was last given
-globalThis.history = { replaceState: (state, title, url) => { anchor = url; } };
+globalThis.history = { replaceState: (state, title, url) => { anchor = url; }, pushState: (state, title, url) => { anchor = url; } };
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { getItem: (key) => (key === "cobranch.diff.layout" ? layout : null), setItem() {} };
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => "", colorScheme: "light" });
 globalThis.ResizeObserver = class { observe() {} };
-globalThis.addEventListener = () => {};
+globalThis.addEventListener = globalThis.removeEventListener = () => {};
 globalThis.requestAnimationFrame = () => 0;
 globalThis.HTMLTextAreaElement = class { get value() { return ""; } set value(text) {} };
 // lib/router.js reports page views every 30 seconds. This test shows no pages, and the timer would keep it running.
@@ -49,7 +49,7 @@ async function filePage() {
       ranges: [{ sha: "c1", start: 1, lines: 3 }, { sha: "c2", start: 4, lines: 1 }, { sha: "c3f00d5c3f00d5", start: 5, lines: 1 }] } });
   const parts = await repositoryFiles("acme", { slug: "web", name: "Web" }, "/orgs/acme/repos/web", at, true, ["c0", "a.go"], () => false, () => {}, false);
   const card = parts.find((part) => part.className === "file-card");
-  return { card, rows: card.querySelectorAll(".code-line"), blame: card.querySelectorAll("button").find((button) => button.textContent.startsWith("Blame")) };
+  return { toolbar: parts[0], card, rows: card.querySelectorAll(".code-line"), blame: card.querySelectorAll("button").find((button) => button.textContent.startsWith("Blame")) };
 }
 
 test("a file's blame", async () => {
@@ -85,6 +85,58 @@ test("picking lines of a file", async (t) => {
       for (const [n, shiftKey] of c.pressed) rows[0].parentElement.dispatchEvent({ type: "click", target: rows[n - 1].firstChild, shiftKey });
       assert.deepEqual(rows.flatMap((row, i) => (row.className.includes("code-line-picked") ? [i + 1] : [])), c.picked);
       assert.equal(anchor, c.address);
+    });
+  }
+});
+
+test("Go to file", async (t) => {
+  answers["/paths"] = { paths: ["docs/a.md", "docs/branch.md", "web/tokens.css"], truncated: false };
+  // typing is the box with words typed in it, and list what it lists under it, if anything.
+  const list = () => document.body.querySelector(".menu-files");
+  async function typing(words) {
+    const box = (await filePage()).toolbar.querySelector(".goto input");
+    document.body.replaceChildren(box.parentElement);
+    Object.assign(box.parentElement, { left: 900, top: 100, offsetWidth: 240, offsetHeight: 32 });
+    box.value = words;
+    box.dispatchEvent({ type: "input" });
+    await settled();
+    return box;
+  }
+  const rows = () => list().querySelectorAll(".menu-item");
+  const typedOf = (row) => row.querySelectorAll(".menu-item-typed").map((part) => part.textContent);
+
+  await t.test("lists the files that hold the letters typed, the best first, and marks the letters", async () => {
+    await typing("ocs");
+    assert.deepEqual(rows().map((row) => [row.querySelector(".menu-item-path").textContent, typedOf(row), row.getAttribute("href"), row.getAttribute("aria-selected")]), [
+      ["docs/a.md", ["ocs"], "/acme/web/blob/c0/docs/a.md", "true"],
+      ["docs/branch.md", ["ocs"], "/acme/web/blob/c0/docs/branch.md", "false"],
+      ["web/tokens.css", ["o", "cs"], "/acme/web/blob/c0/web/tokens.css", "false"],
+    ]);
+  });
+  await t.test("lists them under its box, their ends in line", async () => {
+    Object.assign(document.documentElement, { clientWidth: 1440 });
+    globalThis.innerHeight = 900;
+    const box = await typing("md");
+    list().offsetWidth = 480;
+    box.dispatchEvent({ type: "input" });
+    await settled();
+    assert.deepEqual([list().style.left, list().style.top], ["660px", "136px"]);
+  });
+  const press = (box, key) => box.dispatchEvent({ type: "keydown", key, preventDefault() {} });
+  const ways = [
+    { name: "Enter goes to the file that the arrows reached", act: (box) => { press(box, "ArrowDown"); press(box, "Enter"); }, address: "/acme/web/blob/c0/docs/branch.md" },
+    { name: "a press on a file goes to it", act: () => rows()[1].click(), address: "/acme/web/blob/c0/docs/branch.md" },
+    { name: "Escape leaves the page", act: (box) => press(box, "Escape"), address: "" },
+    { name: "a press elsewhere does too", act: () => document.body.dispatchEvent({ type: "pointerdown", bubbles: true }), address: "" },
+    { name: "and so does an empty box", act: (box) => { box.value = " "; box.dispatchEvent({ type: "input" }); }, address: "" },
+  ];
+  for (const { name, act, address } of ways) {
+    await t.test(name + ", and closes the list", async () => {
+      const box = await typing("md");
+      anchor = "";
+      assert.deepEqual([rows().length, box.getAttribute("aria-expanded")], [2, "true"]);
+      act(box);
+      assert.deepEqual([list(), box.getAttribute("aria-expanded"), anchor], [null, "false", address]);
     });
   }
 });

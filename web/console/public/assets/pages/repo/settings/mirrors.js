@@ -149,7 +149,6 @@ async function addMirror(org, repo, path, publish) {
       return api("POST", path + "/mirrors", { url: url.value, username: username.value || undefined, secretID: secret.value,
         sshHostKey: overSSH() ? hostKey.value.trim() : undefined, onDrift: onDrift.value, visibility: visible }).then(render);
     } });
-  url.focus();
 }
 
 // githubChoice asks how the repository at path would mirror to the remote url holds, a moment after it changes, and

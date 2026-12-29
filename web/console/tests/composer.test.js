@@ -9,11 +9,9 @@ import "./support/dom.js";
 const { body } = document, Element = body.constructor;
 Object.assign(globalThis, { window: globalThis, innerHeight: 900, location: { href: "http://console.test/", pathname: "/", search: "", hash: "" }, addEventListener() {}, removeEventListener() {},
   matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { getItem: () => null, setItem() {} }, sessionStorage: { getItem: () => null, setItem() {} }, setInterval: () => 0,
-  requestAnimationFrame: () => 0, HTMLTextAreaElement: class { get value() { return this.text || ""; } set value(text) { this.text = text; } setRangeText() {} } });
-let pageListeners = []; // what listens to the whole page, as an open menu does for its keys
-Object.assign(document, { hidden: false, createTextNode: (text) => text, addEventListener: (type, listener) => pageListeners.push([type, listener]),
-  removeEventListener: (type, listener) => { pageListeners = pageListeners.filter((other) => other[1] !== listener); } });
-Object.assign(Element.prototype, { getBoundingClientRect: () => ({ top: 800, bottom: 848, left: 0, right: 300, width: 300 }), contains: () => false, closest: () => null, setSelectionRange(selectionStart, selectionEnd) { Object.assign(this, { selectionStart, selectionEnd }); },
+  requestAnimationFrame: () => 0, getComputedStyle: () => ({}), HTMLTextAreaElement: class { get value() { return this.text || ""; } set value(text) { this.text = text; } setRangeText() {} } });
+Object.assign(document, { hidden: false, createTextNode: (text) => text });
+Object.assign(Element.prototype, { setSelectionRange(selectionStart, selectionEnd) { Object.assign(this, { selectionStart, selectionEnd }); },
   requestSubmit() { this.dispatchEvent({ type: "submit", preventDefault() {} }); } });
 
 Object.defineProperty(Element.prototype, "placeholder", { get() { return this.getAttribute("placeholder"); }, set(words) { this.setAttribute("placeholder", words); } });
@@ -43,7 +41,9 @@ const subject = { key: "issue:acme/3", chat: "/orgs/acme/issues/3/chat", post: t
 async function writing(s = subject) {
   posted = [];
   refusal = null;
-  const el = await conversation(s, new AbortController().signal), text = el.querySelector(".composer-text");
+  const el = await conversation(s, new AbortController().signal);
+  body.replaceChildren(el);
+  const text = el.querySelector(".composer-text");
   return { el, text, form: el.querySelector("form"), ask: el.querySelector(".button-ai"), send: el.querySelector(".composer-send") };
 }
 // agentsAsked opens Ask's menu and answers its rows, each an agent.
@@ -73,13 +73,13 @@ test("the agent a message asks", async () => {
 });
 
 test("Ask says whether its menu, over the composer and as wide, is open, and Escape gives it the focus back", async () => {
-  const { form, ask } = await writing(), key = (name) => pageListeners.filter(([type]) => type === "keydown").forEach(([, listener]) => listener({ key: name }));
+  const { form, ask } = await writing();
   form.offsetWidth = 296;
   await agentsAsked(ask);
   const menu = body.querySelector(".ask-menu");
   assert.deepEqual([menu.style.width, ask.getAttribute("aria-expanded"), form.getAttribute("aria-expanded")], ["296px", "true", null]);
   menu.querySelector(".ask-menu-row").focus();
-  key("Escape");
+  document.activeElement.dispatchEvent({ type: "keydown", key: "Escape", bubbles: true });
   assert.deepEqual([body.querySelector(".ask-menu"), ask.getAttribute("aria-expanded"), document.activeElement === ask], [null, "false", true]);
 });
 
@@ -103,6 +103,19 @@ test("an agent picked in the @ menu is asked, and a person isn't", async (t) => 
       assert.deepEqual({ words: text.value, asked: askedNow(composer).asked }, c.want);
     });
   }
+});
+
+test("the @ menu stands over the composer, and is as wide", async () => {
+  setAgents({ slug: "acme" }, [builder], true);
+  document.documentElement.clientWidth = 1440;
+  const { form, text } = await writing();
+  Object.assign(form, { left: 1100, top: 700, offsetWidth: 296, offsetHeight: 120 });
+  Object.assign(text, { value: "@bu", selectionStart: 3, selectionEnd: 3 });
+  text.focus();
+  text.dispatchEvent(new Event("input"));
+  await settled();
+  const { left, top, bottom, width } = body.querySelector(".ask-menu").style;
+  assert.deepEqual({ left, top, bottom, width }, { left: "1100px", top: "auto", bottom: "204px", width: "296px" });
 });
 
 test("sending a message", async (t) => {
@@ -145,13 +158,16 @@ test("who may write, and ask", async (t) => {
 });
 
 test("a page starts a message in the pane, for its viewer to finish", async () => {
+  body.replaceChildren(paneElement());
   converse(subject);
   await settled();
   compose("Write a report about ", true);
   await settled();
   const text = paneElement().querySelector(".composer-text");
   assert.equal(text.value, "Write a report about ");
-  assert.equal(document.activeElement, text);
   assert.deepEqual([text.selectionStart, text.selectionEnd], [21, 21], "the caret after the words");
-  assert.deepEqual(body.querySelectorAll(".ask-menu-row").map((row) => row.textContent), ["BuilderWrites changes"], "the agents to ask open");
+  const rows = body.querySelectorAll(".ask-menu-row");
+  assert.deepEqual([rows.map((row) => row.textContent), document.activeElement === rows[0]], [["BuilderWrites changes"], true], "the agents to ask open, with the focus");
+  rows[0].click();
+  assert.equal(document.activeElement === text, true, "the words have it once an agent is picked");
 });

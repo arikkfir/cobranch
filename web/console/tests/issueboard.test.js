@@ -3,70 +3,21 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isDeepStrictEqual } from "node:util";
+import "./support/dom.js";
 
-// Element is as much of a DOM element as the board uses. Its selectors are a class, a tag and the number of a card's
-// issue.
-class Element {
-  constructor(tag) {
-    Object.assign(this, { tag, attributes: {}, dataset: {}, childNodes: [], parentElement: null, hidden: false, listeners: {}, style: { setProperty() {} } });
-    const classes = () => (this.className || "").split(" ").filter(Boolean);
-    const toggle = (c, on = !classes().includes(c)) => { this.className = [...classes().filter((k) => k !== c), ...(on ? [c] : [])].join(" "); };
-    this.classList = { add: (c) => toggle(c, true), remove: (c) => toggle(c, false), toggle, contains: (c) => classes().includes(c) };
-  }
-  get children() { return this.childNodes.filter((c) => c instanceof Element); }
-  get firstChild() { return this.childNodes[0] || null; }
-  get lastElementChild() { return this.children.at(-1) || null; }
-  get nextSibling() { return this.parentElement?.childNodes[this.parentElement.childNodes.indexOf(this) + 1] || null; }
-  get isConnected() { return true; }
-  get draggable() { return this.attributes.draggable === "true"; }
-  // Every element is 10px high, under the one before it.
-  getBoundingClientRect() {
-    const top = 10 * (this.parentElement?.children.indexOf(this) ?? 0);
-    return { top, bottom: top + 10 };
-  }
-  get textContent() { return this.childNodes.map((c) => c.textContent ?? c).join(""); }
-  setAttribute(name, value) {
-    this.attributes[name] = value;
-    if (name === "data-number") this.dataset.number = value;
-  }
-  addEventListener(name, listener) { this.listeners[name] = listener; }
-  insertBefore(node, at) {
-    node.remove?.();
-    this.childNodes.splice(at ? this.childNodes.indexOf(at) : this.childNodes.length, 0, node);
-    if (node instanceof Element) node.parentElement = this;
-  }
-  append(...nodes) { nodes.forEach((node) => this.insertBefore(node, null)); }
-  prepend(node) { this.insertBefore(node, this.firstChild); }
-  replaceChildren(...nodes) {
-    this.children.forEach((c) => c.remove());
-    this.append(...nodes);
-  }
-  replaceWith(node) {
-    this.parentElement.insertBefore(node, this);
-    this.remove();
-  }
-  remove() {
-    this.parentElement?.childNodes.splice(this.parentElement.childNodes.indexOf(this), 1);
-    this.parentElement = null;
-  }
-  showModal() {}
-  close() { this.remove(); }
-  contains(el) { return el === this || this.children.some((c) => c.contains(el)); }
-  matches(selector) {
-    if (selector.startsWith("[data-number]")) return "number" in this.dataset && !(selector.endsWith(":not([hidden])") && this.hidden);
-    return selector.startsWith(".") ? this.classList.contains(selector.slice(1)) : this.tag === selector;
-  }
-  closest(selector) { return this.matches(selector) ? this : this.parentElement?.closest(selector) || null; }
-  querySelectorAll(selector) { return this.children.flatMap((c) => [...(c.matches(selector) ? [c] : []), ...c.querySelectorAll(selector)]); }
-}
-
-globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag), createElementNS: (_, tag) => new Element(tag), addEventListener() {},
-  querySelector: () => null, body: new Element("body"), hidden: false, activeElement: null };
+const { body } = document, Element = body.constructor;
+// Every element is 10px high, under the one before it.
+Element.prototype.getBoundingClientRect = function () {
+  const top = 10 * (this.parentElement?.children.indexOf(this) ?? 0);
+  return { top, bottom: top + 10 };
+};
+Object.defineProperty(Element.prototype, "draggable", { get() { return this.getAttribute("draggable") === "true"; }, set(isDraggable) { this.setAttribute("draggable", isDraggable); } });
+Object.assign(document, { hidden: false });
 globalThis.window = globalThis;
 globalThis.location = new URL("https://cobranch.test/acme/issues");
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { getItem: () => null, setItem() {} };
-globalThis.addEventListener = () => {};
+globalThis.addEventListener = globalThis.removeEventListener = () => {};
 // lib/router.js reports page views every 30 seconds. This test shows no pages, and the timer would keep it running.
 globalThis.setInterval = () => 0;
 globalThis.ResizeObserver = class { observe() {} };
@@ -134,7 +85,7 @@ function serveIssues(issues, groupBy) {
 // cardsOf are the numbers of the cards in each cell of a board that holds some, by the cell's name, one being saved with
 // an ellipsis after it.
 const cardsOf = (board) => Object.fromEntries(board.querySelectorAll(".board-cell").filter((box) => box.children.length)
-  .map((box) => [box.attributes["aria-label"], box.children.map((el) => el.dataset.number + (el.attributes["aria-busy"] ? "…" : "")).join(" ")]));
+  .map((box) => [box.getAttribute("aria-label"), box.children.map((el) => el.dataset.number + (el.getAttribute("aria-busy") ? "…" : "")).join(" ")]));
 // countsShown are the counts in the headers of a board's groups that hold cards, by the group's name.
 const countsShown = (board) => Object.fromEntries(board.querySelectorAll(".table-group-header")
   .map((el) => [el.querySelectorAll(".table-group-label")[0].textContent, el.querySelectorAll(".table-group-count")[0].textContent]).filter(([, count]) => count !== "0"));
@@ -156,16 +107,15 @@ test("a dropped card moves at once, and goes back when the API refuses the chang
         const answerChange = serveIssues(c.issues, c.groupBy);
         const failures = [];
         const board = issueBoard({ org: { slug: "acme" }, choices: { members: [], agents: [], labels: [], repositories: [] }, can: () => true, onCount() {},
-          empty: () => new Element("p"), fail: (err) => failures.push(err) });
+          empty: () => document.createElement("p"), fail: (err) => failures.push(err) });
         await board.show({ filter: { match: "all", conditions: [] }, groupBy: c.groupBy, sort: [], properties: [] }, "");
-        const box = (name) => board.el.querySelectorAll(".board-cell").find((b) => b.attributes["aria-label"] === name);
+        const box = (name) => board.el.querySelectorAll(".board-cell").find((b) => b.getAttribute("aria-label") === name);
         await until(() => box(c.from)?.children.length && box(c.to)?.children.length, "the cards show");
         const before = { cards: cardsOf(board.el), counts: countsShown(board.el) };
 
-        const { listeners } = board.el;
-        const event = (target) => ({ target, preventDefault() {}, dataTransfer: { setData() {} } });
-        listeners.dragstart(event(box(c.from).children[0]));
-        listeners.drop(event(box(c.to)));
+        const event = (type, target) => ({ type, target, preventDefault() {}, dataTransfer: { setData() {} } });
+        board.el.dispatchEvent(event("dragstart", box(c.from).children[0]));
+        board.el.dispatchEvent(event("drop", box(c.to)));
         assert.deepEqual({ cards: cardsOf(board.el), counts: countsShown(board.el) }, c.wantMoved);
 
         answerChange(status);
@@ -225,25 +175,25 @@ test("an issue dropped beside another of its epic takes its place there", async 
         const failures = [];
         const view = { table: issueTable, board: issueBoard }[layout]({ org: { id: "o1", slug: "acme" }, viewID: "all", epic: c.epic === undefined ? { number: 70 } : c.epic,
           choices: { members: [], agents: [], labels: [], epics: [], repositories: [] }, can: (p, i) => p === "issues.write" && (c.writable || [70, 1, 2, 3, 8, 9]).includes(i?.number), onCount() {},
-          empty: () => new Element("p"), fail: (err) => failures.push(err) });
+          empty: () => document.createElement("p"), fail: (err) => failures.push(err) });
         await view.show({ filter: { match: "all", conditions: [] }, groupBy: ["status"], groupLayout: "grids", sort: [], properties: [], ...c.shown }, "");
         // The groups' boxes by the names that assistive technology hears, and the issues in each.
-        const boxes = () => Object.fromEntries((layout === "board" ? view.el.querySelectorAll(".board-cell").map((el) => [el.attributes["aria-label"], el])
-          : view.el.querySelectorAll("table").map((el) => [el.attributes["aria-label"].replace("Issues, ", ""), el.querySelectorAll("tbody")[0]]))
+        const boxes = () => Object.fromEntries((layout === "board" ? view.el.querySelectorAll(".board-cell").map((el) => [el.getAttribute("aria-label"), el])
+          : view.el.querySelectorAll("table").map((el) => [el.getAttribute("aria-label").replace("Issues, ", ""), el.querySelectorAll("tbody")[0]]))
           .filter(([, el]) => el.children.length));
         const shownIssues = () => Object.fromEntries(Object.entries(boxes()).map(([name, el]) => [name, el.children.map((x) => x.dataset.number).join(" ")]));
         await until(() => Object.keys(shownIssues()).length === 2, "the issues show");
         const before = shownIssues();
 
-        const event = (target) => ({ target, clientY: c.y, preventDefault() {}, dataTransfer: { setData() {} } });
+        const event = (type, target) => ({ type, target, clientY: c.y, preventDefault() {}, dataTransfer: { setData() {} } });
         const dragged = view.el.querySelectorAll("[data-number]").find((el) => el.dataset.number === String(c.drag));
         const lines = () => ["drop-line-before", "drop-line-after"].flatMap((name) => view.el.querySelectorAll("." + name).map((el) => [name, Number(el.dataset.number)]));
-        view.el.listeners.dragstart(event(dragged));
-        view.el.listeners.dragover(event(boxes()[c.to]));
+        view.el.dispatchEvent(event("dragstart", dragged));
+        view.el.dispatchEvent(event("dragover", boxes()[c.to]));
         const { beforeNumber, afterNumber } = c.writes.at(-1)?.[2] || {};
         assert.deepEqual(lines(), beforeNumber ? [["drop-line-before", beforeNumber]] : afterNumber ? [["drop-line-after", afterNumber]] : [], "the line shows the place");
-        view.el.listeners.drop(event(boxes()[c.to]));
-        view.el.listeners.dragend(event(dragged));
+        view.el.dispatchEvent(event("drop", boxes()[c.to]));
+        view.el.dispatchEvent(event("dragend", dragged));
         assert.deepEqual(lines(), [], "the line goes");
         await until(() => writes.length === c.writes.length && failures.length === (c.failureCount || 0), "the drop is saved");
         assert.deepEqual(writes, c.writes);
@@ -261,18 +211,18 @@ test("a card dropped on another repository moves once the viewer agrees, and onl
     await t.test(c.to, async () => {
       const answerChange = serveIssues([issue(1, { repository: web }), issue(2, { repository: shared }), issue(3, { repository: docs })], ["repository"]);
       const board = issueBoard({ org: { slug: "acme" }, choices: { members: [], agents: [], labels: [], repositories }, can: issueCan(() => false, repositories), onCount() {},
-        empty: () => new Element("p"), fail: (err) => assert.fail(err) });
+        empty: () => document.createElement("p"), fail: (err) => assert.fail(err) });
       await board.show({ filter: { match: "all", conditions: [] }, groupBy: ["repository"], sort: [], properties: [] }, "");
-      const box = (name) => board.el.querySelectorAll(".board-cell").find((b) => b.attributes["aria-label"] === name);
+      const box = (name) => board.el.querySelectorAll(".board-cell").find((b) => b.getAttribute("aria-label") === name);
       await until(() => ["web", "api", "docs"].every((name) => box(name)?.children.length), "the cards show");
-      const event = (target) => ({ target, preventDefault() {}, dataTransfer: { setData() {} } });
-      const dialogs = () => document.body.children.filter((el) => el.tag === "dialog");
-      board.el.listeners.dragstart(event(box("web").children[0]));
-      board.el.listeners.drop(event(box(c.to)));
+      const event = (type, target) => ({ type, target, preventDefault() {}, dataTransfer: { setData() {} } });
+      const dialogs = () => body.querySelectorAll("dialog");
+      board.el.dispatchEvent(event("dragstart", box("web").children[0]));
+      board.el.dispatchEvent(event("drop", box(c.to)));
       assert.deepEqual(cardsOf(board.el), { web: "1", api: "2", docs: "3" });
       assert.equal(dialogs().length, c.asks ? 1 : 0);
       if (!c.asks) return board.stop();
-      await dialogs()[0].querySelectorAll("form")[0].listeners.submit({ preventDefault() {} });
+      dialogs()[0].querySelector("form").dispatchEvent({ type: "submit" });
       assert.deepEqual(cardsOf(board.el), { api: "1… 2", docs: "3" });
       answerChange(200);
       await until(() => cardsOf(board.el).api === "1 2", "the change is answered");

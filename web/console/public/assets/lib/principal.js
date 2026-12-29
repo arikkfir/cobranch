@@ -123,7 +123,7 @@ function carded(el, s, frame = null) {
 
 // cardOf is the Principal card of shown principal s.
 const cardOf = (s) => ui.principalCard(face(s, { size: 40 }), s.shown.name,
-  { username: s.shown.username, isAgent: s.shown.kind === "agent", words: cardWords(s.shown, s.orgName), class: "app-popover", id: "principal-popover" });
+  { username: s.shown.username, isAgent: s.shown.kind === "agent", words: cardWords(s.shown, s.orgName), id: "principal-popover" });
 
 // showCard opens the card of s under anchor, closing any other, unless the page has drawn anchor away meanwhile; an
 // anchor in a frame is where the frame shows it.

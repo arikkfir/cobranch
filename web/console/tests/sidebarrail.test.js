@@ -1,7 +1,7 @@
 // Tests of the sidebar's rail (lib/sidebar.js): Collapse sidebar and Expand sidebar set whether the sidebar shows as its
-// rail and keep the choice in this browser, a section's Nav item carries a hidden Working dot in its nav's tone, and
-// the dot shows while any of the section's items is working. Run
-// with `node --test web/console/tests/`.
+// rail and keep the choice in this browser, a section's Nav item carries a hidden Working dot in its nav's tone, the
+// dot shows while any of the section's items is working, and a row's tooltip says its label only while it doesn't show
+// whole. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -22,6 +22,8 @@ class Element {
   }
   setAttribute(k, v) { this.attributes.set(k, String(v)); }
   getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; }
+  removeAttribute(k) { this.attributes.delete(k); }
+  get textContent() { return this.children.map((child) => (child instanceof Element ? child.textContent : String(child))).join(""); }
   addEventListener(type, fn) { this.listeners.set(type, fn); }
   append(...children) { this.children.push(...children); }
   replaceChildren(...children) { this.children = children; }
@@ -38,7 +40,7 @@ globalThis.localStorage = { getItem: (k) => (stored.has(k) ? stored.get(k) : nul
 globalThis.addEventListener = () => {};
 // lib/router.js reports page views every 30 seconds. This test shows no pages, and the timer would keep it running.
 globalThis.setInterval = () => 0;
-const { logoRow, navItem, railed, working } = await import("../public/assets/lib/sidebar.js");
+const { logoRow, navItem, railed, subItem, working } = await import("../public/assets/lib/sidebar.js");
 
 // button finds the logo row's button with the label.
 const button = (row, label) => row.children.find((e) => e.getAttribute && e.getAttribute("aria-label") === label);
@@ -87,8 +89,31 @@ test("navItem", async (t) => {
     await t.test(c.name, () => {
       const item = navItem(org, "x", { nav: c.nav }, false);
       const dot = item.children.find((e) => e && String(e.className).startsWith("nav-item-dot"));
-      assert.deepEqual({ title: item.getAttribute("title"), dot: dot ? dot.className : null, hidden: dot ? dot.hidden : null },
-        { title: c.nav.label, dot: c.dot, hidden: c.dot ? true : null });
+      assert.deepEqual({ dot: dot ? dot.className : null, hidden: dot ? dot.hidden : null }, { dot: c.dot, hidden: c.dot ? true : null });
+    });
+  }
+});
+
+test("a row's tooltip says its label while it doesn't show whole", async (t) => {
+  // On the rail a label takes no room, and a section's heads the rows that open beside it.
+  const place = (items) => navItem({ slug: "acme" }, "x", { nav: { label: "Overview", icon: "home", items } }, false);
+  const item = (title) => subItem({ key: "k", label: "Overview", href: "/acme/x", title });
+  const cases = [
+    { name: "a place", draw: () => place(), cut: false, title: null },
+    { name: "a place on the rail", draw: () => place(), cut: true, title: "Overview" },
+    { name: "a section on the rail", draw: () => place(() => []), cut: true, title: null },
+    { name: "an item", draw: () => item(), cut: false, title: null },
+    { name: "an item that is cut", draw: () => item(), cut: true, title: "Overview" },
+    { name: "an item whose title says more", draw: () => item("Overview, now"), cut: false, title: "Overview, now" },
+  ];
+  for (const { name, draw, cut, title } of cases) {
+    await t.test(name, () => {
+      for (const reach of ["pointerenter", "focus"]) {
+        const row = draw();
+        Object.assign(row.children[1], { scrollWidth: 80, clientWidth: cut ? 1 : 80 });
+        row.listeners.get(reach)?.({ currentTarget: row });
+        assert.equal(row.getAttribute("title"), title, reach);
+      }
     });
   }
 });

@@ -2,17 +2,16 @@ import { api } from "../../../lib/api.js";
 import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
 import { ago, when } from "../../../lib/format.js";
-import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
-import { popover } from "../../../lib/menu.js";
 import { changeRoles, roleSelect, rolesMenu } from "../../../lib/organization.js";
 import { principalParts } from "../../../lib/principal.js";
 import { rowSearch } from "../../../lib/rowsearch.js";
 import { base, me, roles } from "../../../lib/state.js";
 import { recount } from "../../../lib/tabs.js";
-import { iconButton, primaryButton, secondaryButton } from "../../../lib/ui/actions.js";
+import { primaryButton, secondaryButton } from "../../../lib/ui/actions.js";
 import { card, failure, listOf, listRow, noticeWith, rowAside } from "../../../lib/ui/containers.js";
 import { formField, textField } from "../../../lib/ui/forms.js";
+import { menuItem, moreButton } from "../../../lib/ui/overlay.js";
 import { personAvatar } from "../../../lib/ui/people.js";
 
 export const tab = { label: "Members", order: 10 };
@@ -57,27 +56,19 @@ async function showMembers(org, main, can, actions, failureMessage = null) {
     return rolesMenu(m.roles, "The roles " + m.displayName + " holds", (grantedRoles, revokedRoles) =>
       act(changeRoles(grantedRoles, revokedRoles, (r) => api("POST", path, { roleID: r.id }), (r) => api("DELETE", path + "/" + r.id))));
   };
-  // more is a row's menu of what else the viewer may do with it, or nothing when there is none.
-  const more = (label, items) => {
-    if (!items.length) return null;
-    const button = iconButton("ellipsis", label, { "aria-haspopup": "menu" });
-    button.addEventListener("click", () => popover(button, "end", (close) => items.map(([word, glyph, run, danger]) =>
-      h("button", { class: "menu-item" + (danger ? " menu-item-danger" : ""), type: "button", role: "menuitem", onclick: (e) => { close(); run(e); } }, icon(glyph), h("span", {}, word)))));
-    return button;
-  };
   const memberRow = (m) => {
     const who = principalParts(m, { size: 32 }), meta = [m.email, m.userID === me.id ? "You" : null].filter(Boolean).join(" · ");
     return listRow({ lead: who.avatar, title: who.name, meta, wrapped: true, "data-filter": (m.displayName + " " + (m.email || "")).toLowerCase() }, rowAside(joinedLabel(m.joinedAt)), rolesButton(m),
-      more("More for " + m.displayName, m.userID === me.id
-        ? [["Leave " + org.name, "log-out", () => leave(org), true]]
-        : manage ? [["Remove from " + org.name, "trash-2", () => remove(org, m, refresh), true]] : []));
+      m.userID === me.id || manage ? moreButton("More for " + m.displayName, () => [m.userID === me.id
+        ? menuItem("Leave " + org.name, { glyph: "log-out", danger: true, onclick: () => leave(org) })
+        : menuItem("Remove from " + org.name, { glyph: "trash-2", danger: true, onclick: () => remove(org, m, refresh) })]) : null);
   };
   const inviteLink = (inv) => location.origin + base + "invitations#" + inv.id;
   const invitationRow = (inv) => listRow({ lead: personAvatar(inv.email, { size: 32 }), title: inv.email, meta: "Invited " + ago(inv.createdAt) + " · until " + when(inv.expiresAt), wrapped: true,
     "data-filter": inv.email.toLowerCase() }, rowAside("Invited · pending"), rowAside(inv.roleName || "A role since gone"),
-    more("More for the invitation of " + inv.email, [
-      ["Copy the invitation's link", "link", () => navigator.clipboard.writeText(inviteLink(inv)).catch(error.fail)],
-      ["Cancel the invitation", "x", () => act(api("DELETE", "/orgs/" + org.slug + "/invitations/" + inv.id)), true]]));
+    moreButton("More for the invitation of " + inv.email, () => [
+      menuItem("Copy the invitation's link", { glyph: "link", onclick: () => navigator.clipboard.writeText(inviteLink(inv)).catch(error.fail) }),
+      menuItem("Cancel the invitation", { glyph: "x", danger: true, onclick: () => act(api("DELETE", "/orgs/" + org.slug + "/invitations/" + inv.id)) })]));
   const requestNotice = (r) => noticeWith({ tone: "info", lead: personAvatar(r.userName, { size: 32 }), title: r.userName + " asked to join " + org.name,
     text: [r.note, ago(r.createdAt), "until " + when(r.expiresAt)].filter(Boolean).join(" · ") },
     secondaryButton("Decline", { onclick: () => act(api("POST", "/orgs/" + org.slug + "/join-requests/" + r.id + "/decline")) }),
@@ -102,7 +93,6 @@ function invite(org, refresh) {
   openDialog({ title: "Invite people", action: "Invite",
     body: [formField("Email", email, "They accept on their welcome page once they sign in with it, or through the invitation's link."), formField("Role", role)],
     submit: () => api("POST", "/orgs/" + org.slug + "/invitations", { email: email.value, roleID: role.value }).then(refresh) });
-  email.focus();
 }
 
 // remove asks before it removes a member, and what they held here, from the organization.

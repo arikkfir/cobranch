@@ -16,10 +16,8 @@
 .merge-status-candidate { padding-left: calc(var(--space-8) + var(--space-16) + var(--space-12)); }
 /* A queued branch's place in the merge queue, which leads its row. */
 .queue-place { flex: none; width: var(--space-32); color: var(--color-fg-muted); font: var(--text-small-regular); text-align: center; }
-.branch-menu { width: 240px; }
 /* Branch · Link to an issue: the issues the branch works on, a row each, then, under a line, the fields that link
    another issue, its Issue beside its Verb. */
-.link-dialog { --dialog-width: 640px; }
 /* The dialog's body is a grid, whose items grow to their content: a long subject line shrinks to its ellipsis instead. */
 .linked-issues, .link-another { min-width: 0; }
 .linked-issues { padding: var(--space-4) 0 var(--space-16); border-bottom: 1px solid var(--color-border-default); }

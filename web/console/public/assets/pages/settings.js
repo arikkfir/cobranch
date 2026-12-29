@@ -1,6 +1,6 @@
 import { api } from "../lib/api.js";
 import { accessWords, appFrom, appReach } from "../lib/apps.js";
-import { ask, dialog, openDialog } from "../lib/dialog.js";
+import { ask, openDialog } from "../lib/dialog.js";
 import { h } from "../lib/dom.js";
 import { icon } from "../lib/icons.js";
 import { signOut, themeSwitch } from "../lib/layout.js";
@@ -177,14 +177,14 @@ async function shareArtifacts(refresh, fail) {
   }))).catch(fail);
   const principalSelect = select([...people].sort((x, y) => x[1].localeCompare(y[1])));
   const role = select(Object.entries(accessRoles).map(([r, words]) => [r, words.replace("your", "all your")]));
-  dialog("Share your artifacts", [
-    h("p", {}, "They reach every artifact you own in each organization you share with them, those agents write for you later included."),
-    formField("With", principalSelect),
-    formField("Access", role, "Listing shows their titles; reading opens them."),
-  ], "Share", () => {
-    if (!principalSelect.value) throw new Error("Pick a member or an agent to share with.");
-    return api("POST", "/me/artifact-access", { principalID: principalSelect.value, role: role.value }).then(() => refresh());
-  });
+  openDialog({ title: "Share your artifacts", action: "Share",
+    body: [h("p", {}, "They reach every artifact you own in each organization you share with them, those agents write for you later included."),
+      formField("With", principalSelect), formField("Access", role, "Listing shows their titles; reading opens them.")],
+    submit: async () => {
+      if (!principalSelect.value) throw new Error("Pick a member or an agent to share with.");
+      await api("POST", "/me/artifact-access", { principalID: principalSelect.value, role: role.value });
+      await refresh();
+    } });
 }
 
 // permissionPicks are the checkboxes that choose what a token may do, those in checked ticked: the catalog's
@@ -203,11 +203,12 @@ function permissionPicks(catalog, checked) {
 // editToken opens the form that changes what personal token t may do.
 export function editToken(t, refresh) {
   const picks = permissionPicks(permissions, t.permissions);
-  dialog("Edit permissions", [
-    h("p", {}, "What " + t.name + " may do, as far as your roles give it too. Its secret and its expiry stay the same, and its next request follows the change."),
-    picks.el,
-  ], "Save", () => api("PATCH", "/me/tokens/" + t.id, { permissions: picks.chosen() },
-    { "Content-Type": "application/merge-patch+json", "If-Match": `"${t.version}"` }).then(() => refresh()));
+  openDialog({ title: "Edit permissions", action: "Save",
+    body: [h("p", {}, "What " + t.name + " may do, as far as your roles give it too. Its secret and its expiry stay the same, and its next request follows the change."), picks.el],
+    submit: async () => {
+      await api("PATCH", "/me/tokens/" + t.id, { permissions: picks.chosen() }, { "Content-Type": "application/merge-patch+json", "If-Match": `"${t.version}"` });
+      await refresh();
+    } });
 }
 
 // newToken opens the form that makes a personal token: its name, its permissions, and when it ends, and shows the
@@ -216,30 +217,28 @@ function newToken(refresh) {
   const name = textField({ maxlength: 100, placeholder: "Laptop's Git" });
   const picks = permissionPicks(permissions, ["repo.read", "repo.push"]);
   const lifetime = tokenLifetime();
-  dialog("New personal token", [
-    h("p", {}, "A token acts as you, with only what both its permissions and your roles give. Every token ends within a year."),
-    formField("Name", name, "What it's for, so you know which to revoke."),
-    optionsField("Permissions", picks.el, "Reading and pushing to repositories is what Git needs."),
-    lifetime.el,
-  ], "Make the token", () => {
-    if (!name.value.trim()) throw new Error("Name the token, so you know which to revoke.");
-    return api("POST", "/me/tokens", { name: name.value.trim(), permissions: picks.chosen(), ...lifetime.value() }).then(refresh);
-  });
-  name.focus();
+  openDialog({ title: "New personal token", action: "Make the token",
+    body: [h("p", {}, "A token acts as you, with only what both its permissions and your roles give. Every token ends within a year."),
+      formField("Name", name, "What it's for, so you know which to revoke."),
+      optionsField("Permissions", picks.el, "Reading and pushing to repositories is what Git needs."), lifetime.el],
+    submit: async () => {
+      if (!name.value.trim()) throw new Error("Name the token, so you know which to revoke.");
+      await refresh(await api("POST", "/me/tokens", { name: name.value.trim(), permissions: picks.chosen(), ...lifetime.value() }));
+    } });
 }
 
 // addKey opens the form that adds an SSH key: its public key and its name.
 function addKey(refresh) {
   const publicKey = textArea({ code: true, rows: 3, placeholder: "ssh-ed25519 AAAA… you@laptop" });
   const name = textField({ maxlength: 100, placeholder: "Laptop" });
-  dialog("Add an SSH key", [
-    formField("Public key", publicKey, "The line of your .pub file: Ed25519, ECDSA, or RSA of 2048 bits or more."),
-    formField("Name", name, "What it's for; the key's comment when empty."),
-  ], "Add the key", () => {
-    if (!publicKey.value.trim()) throw new Error("Paste the public key: the line of your .pub file.");
-    return api("POST", "/me/ssh-keys", { name: name.value.trim(), publicKey: publicKey.value.trim() }).then(() => refresh());
-  });
-  publicKey.focus();
+  openDialog({ title: "Add an SSH key", action: "Add the key",
+    body: [formField("Public key", publicKey, "The line of your .pub file: Ed25519, ECDSA, or RSA of 2048 bits or more."),
+      formField("Name", name, "What it's for; the key's comment when empty.")],
+    submit: async () => {
+      if (!publicKey.value.trim()) throw new Error("Paste the public key: the line of your .pub file.");
+      await api("POST", "/me/ssh-keys", { name: name.value.trim(), publicKey: publicKey.value.trim() });
+      await refresh();
+    } });
 }
 
 // revealToken shows a personal token just made, which the API never shows again.

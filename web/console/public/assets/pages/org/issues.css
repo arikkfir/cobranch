@@ -1,4 +1,4 @@
-/* The issues pages' layout: the list's filters, its menus and its empty card, New issue's card, the labels' table,
+/* The issues pages' layout: the list's filters, its popovers and its empty card, New issue's card, the labels' table,
    and an issue's page, its main column and its description beside its properties; the components draw everything
    else. */
 .new-issue { max-width: calc(3 * var(--sidebar-width)); }
@@ -30,7 +30,7 @@
   display: grid; grid-template-columns: repeat(var(--issues-board-columns), 264px); grid-auto-rows: auto; grid-template-rows: auto minmax(0, 1fr);
   column-gap: var(--space-12); width: max-content; min-height: 100%;
 }
-.issues-board-grid > .issues-board-head { position: sticky; top: 0; z-index: 1; box-sizing: content-box; padding-bottom: var(--space-8); background: var(--color-bg-canvas); }
+.issues-board-grid > .issues-board-head { position: sticky; top: 0; z-index: var(--layer-part); box-sizing: content-box; padding-bottom: var(--space-8); background: var(--color-bg-canvas); }
 .issues-board-lanes { grid-template-rows: none; align-content: start; }
 .issues-board-lane { grid-column: 1 / -1; padding-block: var(--space-12) var(--space-4); }
 .issues-board-head + .issues-board-lane { padding-top: var(--space-4); }
@@ -43,31 +43,23 @@
   max-height: calc(100vh - var(--inset-top) - var(--inset-bottom) - 2 * var(--space-24)); overflow-y: auto; }
 .issues-body:has(.issues-board) > .issue-panel { align-self: flex-start; max-height: 100%; }
 .issue-panel > * { flex: none; }
-.issue-panel-header { position: sticky; z-index: 1; top: 0; padding-right: var(--space-12); background: var(--color-bg-surface); }
+.issue-panel-header { position: sticky; z-index: var(--layer-part); top: 0; padding-right: var(--space-12); background: var(--color-bg-surface); }
 .issue-panel-subject { margin: 0; padding: var(--space-16) var(--space-16) var(--space-4); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); overflow-wrap: anywhere; }
 .issue-panel-note { padding: var(--space-16) var(--space-16) 0; }
 .issue-panel-note:last-child { padding-bottom: var(--space-16); }
 .issue-panel-note:has(> [hidden]) { display: none; }
 .issue-panel-failure { display: block; }
 .issue-panel-description, .issue-panel-agent { padding: var(--space-16); border-top: 1px solid var(--color-border-default); }
-/* The view bar's menus and panels, and a cell's. */
-.issues-views-menu { width: 260px; }
-.issues-view-actions-menu { width: 240px; }
-.issues-group-panel { width: 280px; }
-.issues-sort-panel { width: 420px; }
+/* The view bar's popovers. */
+.issues-sort-panel { --popover-width: 420px; }
 .issues-sort-rows { display: flex; flex-direction: column; gap: var(--space-8); align-items: flex-start; }
 .issues-sort-row { display: flex; align-items: center; gap: var(--space-8); align-self: stretch; }
 .issues-sort-row > :first-child { flex: 1; min-width: 0; }
-.issues-properties-menu { width: 240px; }
-.issues-add-filter-menu { width: 220px; }
-.issues-condition-panel { width: 300px; }
 .issues-condition { display: flex; flex-direction: column; gap: var(--space-12); }
 .issues-condition-head { display: flex; gap: var(--space-8); }
 .issues-condition-head > * { flex: 1; min-width: 0; }
-.issues-condition-values { display: flex; flex-direction: column; gap: var(--space-2); max-height: 320px; margin: 0 calc(-1 * var(--space-8)); overflow-y: auto; }
-.issues-cell-menu { width: 220px; }
-.issues-cell-menu:has(.subject-line) { width: auto; min-width: 220px; }
-.issue-more-menu, .epic-add-menu { width: 220px; }
+/* As high as the statuses, the longest list that is always the same, with room for a row's focus ring around them. */
+.issues-condition-values { display: flex; flex-direction: column; gap: var(--space-2); max-height: calc(9 * var(--size-control-md) + 8 * var(--space-2) + 2 * var(--space-4)); margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-12)); padding: var(--space-4); overflow-y: auto; scroll-padding-block: var(--space-4); }
 .labels-table th:nth-child(1) { width: 220px; }
 .labels-table th:nth-child(3) { width: 120px; }
 .labels-table th:nth-child(4) { width: 180px; }
@@ -77,7 +69,7 @@
 /* An editor's Description: its label, then Write and Preview, a segmented control, at the end of its line. */
 .issue-description-editor { display: grid; }
 .issue-description-editor > * { grid-area: 1 / 1; min-width: 0; }
-.issue-description-views { z-index: 1; justify-self: end; align-self: start; }
+.issue-description-views { z-index: var(--layer-part); justify-self: end; align-self: start; }
 .issue-description-field { grid-template-rows: var(--size-control-xs); align-items: center; }
 .issue-header { display: flex; flex-direction: column; gap: var(--space-8); }
 .issue-key { display: flex; align-items: center; gap: var(--space-8); }
@@ -93,7 +85,7 @@
 @media (max-width: 1100px) {
   .issue-columns { flex-direction: column; align-items: stretch; }
   .issue-side { width: auto; }
-  .issue-panel { position: fixed; z-index: 9; top: var(--inset-top); right: 0; bottom: var(--inset-bottom); width: min(400px, 100%); max-height: none; border-width: 0 0 0 1px; border-radius: 0;
+  .issue-panel { position: fixed; z-index: var(--layer-panel); top: var(--inset-top); right: 0; bottom: var(--inset-bottom); width: min(400px, 100%); max-height: none; border-width: 0 0 0 1px; border-radius: 0;
     box-shadow: var(--shadow-floating); }
 }
 @media (max-width: 768px) {
