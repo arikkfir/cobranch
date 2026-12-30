@@ -9,8 +9,7 @@ import { andList, cantStart, capitalized, spelledUnits, startProblemText } from 
 import { changesSentence, releaseNoteText, releaseStatus } from "../releases.js";
 import { duration } from "../runs.js";
 import { rootWaits } from "./delivery.js";
-import { readyWords } from "./environmentpage.js";
-import { countOf, inWords, sentence, sentences } from "./words.js";
+import { countOf, inWords, readyWords, sentence, sentences } from "./words.js";
 
 // shortDigest is a digest as a row says it: its algorithm and its first twelve digits.
 export const shortDigest = (digest) => digest.replace(/^(sha256:[0-9a-f]{12}).*$/, "$1");
@@ -108,7 +107,7 @@ export function terraformReport(d, r, roots, terraform) {
   if (!terraform) return began(d, r, roots, "Terraform") || unreported;
   const { state } = terraform, resources = terraform.resources || [], done = ["applied", "destroyed"].includes(state), counted = resources.some((o) => o.result);
   const rowOf = (o) => {
-    const action = o.actions.includes("delete") && o.actions.includes("create") ? "replace" : o.actions[0] || "update";
+    const actions = o.actions || [], action = actions.includes("delete") && actions.includes("create") ? "replace" : actions[0] || "update";
     const [look, todo, after] = resourceRows[action] || ["left", action, capitalized(action)];
     const detail = o.attributes?.length ? o.attributes.join(", ") : null;
     if (o.result === "failed") return row("failed", o.address, "Failed", { detail, error: o.error ? plainText(o.error) : null });

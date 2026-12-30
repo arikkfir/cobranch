@@ -115,12 +115,13 @@ test("the Targets card says what each target delivers", async (t) => {
     { name: "branches", target: { ...target, branches: ["feature/**", "fix/**"] }, want: "feature/**, fix/**" },
     { name: "tags", target: { ...target, tags: ["v*.*.*", "!v*-*"] }, want: "tags v*.*.*, !v*-*" },
     { name: "tags of commits a branch reaches", target: { ...target, tags: ["v*"], reachableFrom: "main" }, want: "tags v* on main" },
+    { name: "images or files alone, in no namespace", target: { ...target, branches: ["main"], namespace: "" }, want: "main", namespace: "\u2013" },
   ];
   for (const c of cases) {
     await t.test(c.name, () => {
       const els = all(targetsCard(at, [c.target], true));
       assert.deepEqual(els.filter((el) => el.tagName === "TH").map(textOf), ["Target", "Delivers", "Namespace", "Address"]);
-      assert.equal(textOf(els.filter((el) => el.tagName === "TD")[1]), c.want);
+      assert.deepEqual(els.filter((el) => el.tagName === "TD").slice(1, 3).map(textOf), [c.want, c.namespace || "shop"]);
     });
   }
 });
