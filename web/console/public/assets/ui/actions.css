@@ -101,12 +101,13 @@ a.segment > .segment-count { overflow: hidden; max-width: 160px; text-overflow: 
 .facet { --action-icon: var(--space-14); gap: var(--space-6); height: var(--size-control-sm); padding: 0 var(--space-14); border-radius: var(--radius-full); font: var(--text-small-medium); }
 .facet-count { color: var(--color-fg-subtle); font: var(--text-small-regular); }
 .tile { flex-direction: column; align-items: flex-start; height: 60px; padding: 0 var(--space-16); border-radius: var(--radius-2xl); font: var(--text-body-semibold); }
-.tile-note { color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.tile-note { overflow: hidden; max-width: 100%; color: var(--color-fg-subtle); font: var(--text-caption-regular); text-overflow: ellipsis; }
+.tile-count { display: none; color: var(--color-fg-subtle); font: var(--text-small-regular); }
 .facet, .tile { --action-ground-hovered: var(--fill-bg, var(--color-bg-sunken)); }
 :is(.facet, .tile):is([aria-pressed="true"], [aria-selected="true"], [aria-current]) {
   --action-ground: var(--color-bg-inverse); --action-ground-hovered: var(--color-bg-inverse); --action-veil: var(--color-bg-veil-inverse); color: var(--color-fg-inverse);
 }
-:is(.facet, .tile):is([aria-pressed="true"], [aria-selected="true"], [aria-current]) > :is(.facet-count, .tile-note) { color: inherit; opacity: 0.72; }
+:is(.facet, .tile):is([aria-pressed="true"], [aria-selected="true"], [aria-current]) > :is(.facet-count, .tile-note, .tile-count) { color: inherit; opacity: 0.72; }
 /* The ink isn't there for whoever set colours of their own, so the chosen one takes theirs for what is selected. */
 @media (forced-colors: active) {
   :is(.facet, .tile):is([aria-pressed="true"], [aria-selected="true"], [aria-current]) { --action-ground: Highlight; --action-ground-hovered: Highlight; forced-color-adjust: none; color: HighlightText; }
@@ -123,13 +124,20 @@ a.segment > .segment-count { overflow: hidden; max-width: 160px; text-overflow: 
 }
 
 /* Tiles: the parts of one thing, such as a file's lines, its blame and its commits, on one surface, each as wide as the
-   others. On a phone they are a row of Facets, on the page's own ground. */
-.tiles { display: flex; flex-wrap: wrap; gap: var(--space-4); padding: var(--space-6); border-radius: var(--radius-4xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
-.tiles > .tile { flex: 1 1 150px; min-width: 0; }
+   others. On a phone they are a row of Facets, on the page's own ground, with a count where a note stood. Until the notes
+   of a repository's were read once (lib/tabs.js), they keep their place hidden. */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-4); padding: var(--space-6); border-radius: var(--radius-4xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.tiles[aria-busy="true"] { visibility: hidden; }
+.tiles > .tile { min-width: 0; }
+@media screen and (max-width: 1239px) {
+  .tiles:has(> :nth-child(5)) { grid-template-columns: repeat(4, minmax(0, 1fr)); } /* two even rows, where many don't fit in one */
+}
 @media screen and (max-width: 767px) {
-  .tiles { flex-wrap: nowrap; margin: calc(-1 * var(--space-4)); padding: var(--space-4); overflow-x: auto; overflow-y: hidden; border-radius: 0; background: none; box-shadow: none; }
-  .tiles > .tile { flex: none; height: var(--size-control-sm); padding: 0 var(--space-14); border-radius: var(--radius-full); font: var(--text-small-medium); }
+  .tiles { display: flex; margin: calc(-1 * var(--space-4)); padding: var(--space-4); overflow-x: auto; overflow-y: hidden; scroll-padding-inline: var(--space-4); border-radius: 0; background: none; box-shadow: none; }
+  .tiles > [aria-current] { scroll-initial-target: nearest; }
+  .tiles > .tile { flex: none; flex-direction: row; align-items: center; gap: var(--space-6); height: var(--size-control-sm); padding: 0 var(--space-14); border-radius: var(--radius-full); font: var(--text-small-medium); }
   .tiles .tile-note { display: none; }
+  .tiles .tile-count { display: inline; }
 }
 
 /* Filter chip: a condition of a filter. Its words, which open it, fill it up to its x, so the whole chip shows their

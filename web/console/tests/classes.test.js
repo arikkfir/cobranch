@@ -7,9 +7,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import "./support/dom.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
-import { appAndPerson, arrival, card, cardBody, cardFootnote, cardNote, cardSection, coverCard, coverCards, emptyState, eventRow, eventsOf, fact, factsHeader, factsOf, failure, hero, invitation, invitations, leadSentence,
-  listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection, panelViewer, rowAside, sectionHeader, settingsCard,
-  sideLine, sideLines, sideSection, statusSentence, wayIn, waysForward, waysIn, well } from "../public/assets/lib/ui/containers.js";
+import { appAndPerson, arrival, card, cardBody, cardFootnote, cardNote, cardSection, coverCard, coverCards, emptyState, eventRow, eventsOf, fact, factsHeader, factsOf, failure, hero, invitation, invitations,
+  leadSentence, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection, panelViewer, rowAside, sectionHeader, settingsCard,
+  sideLine, sideLines, sideSection, standing, standings, statusSentence, wayIn, waysForward, waysIn, well } from "../public/assets/lib/ui/containers.js";
 import { askBar, askBarNotice, askBarSearch, askButton } from "../public/assets/lib/ui/askbar.js";
 import * as conversation from "../public/assets/lib/ui/conversation.js";
 import * as data from "../public/assets/lib/ui/data.js";
@@ -157,7 +157,7 @@ function drawnActions() {
     ...[false, true].map((inSentence) => link("See all", "/", { inSentence })),
     ...["m", "s"].map((size) => segmentedControl("State", [{ value: "active", words: "Active", count: 1 }], "active", () => {}, { size })),
     segmentedLinks("Whose conversation", [{ words: "Agent", note: "Builder", glyph: "bot", href: "/a" }]),
-    facet("Ready", { count: 1 }), facets("Settings", [{ words: "General", href: "/" }]), tile("Changes", "6 files"), tiles("The file", [{ words: "Blame", note: "Who last changed each line" }]),
+    facet("Ready", { count: 1 }), facets("Settings", [{ words: "General", href: "/" }]), tile("Changes", "6 files", { count: 6 }), tiles("The file", [{ words: "Blame", note: "Who last changed each line" }]),
     ...["neutral", "warning"].map((tone) => filterChip(["Status", "is", "Todo"], { tone, open() {}, remove() {} }))];
 }
 function drawnForms() {
@@ -180,8 +180,8 @@ function drawnContainers() {
   const { table, tableBody } = data;
   return [...["neutral", "info", "success", "warning", "danger", "ai"].flatMap((tone) => [notice(tone, "Not saved", "Try again."), card({}, statusSentence(tone, "check", "Ready.", "Every check passed."))]), failure().el,
     noticeWith({ tone: "ai", title: "It waits", beneath: well("a: b", { code: true }) }), hero("Two branches wait.", "The rest waits too.", { over: "Today", waits: true, actions: "Review" }), hero("rotate.go changed today.", null, { size: "m" }), leadSentence("Two are open.", [{ words: "One waits", href: "/", waits: true, code: true }]), pageHero("Nothing is here.", "It was moved.", "Back", "Next try"),
-    pageHeader({ lead: personAvatar("Noa Levi", { size: 40 }), title: "feature/push-worker", code: true, number: 7, description: "4 commits", cut: true, actions: "Merge" }), factsHeader({ title: "Load test", marks: ["Report"], facts: ["By the hour"], actions: ["Share"] }), hero("Two artifacts.", "Both are new.", { end: "Add" }),
-    sideSection("It belongs with", "Change", sideLines(sideLine("git-branch", "main", { byAgent: true }))), sectionHeader("Webhooks", "Who hears.", "Add"), panel({ title: "Sign in", centred: true }, panelForm({}, panelSection("Ask to join", { meta: "1 of 3" }, panelButtons("Ask"))), panelOr(),
+    pageHeader({ lead: personAvatar("Noa Levi", { size: 40 }), title: "feature/push-worker", code: true, number: 7, description: "4 commits", cut: true, actions: "Merge" }), pageHeader({ title: "website", large: true, standing: "main is live." }), factsHeader({ title: "Load test", marks: ["Report"], facts: ["By the hour"], actions: ["Share"] }), hero("Two artifacts.", "Both are new.", { end: "Add" }),
+    sideSection("Now", "Change", standings(standing("rocket", "main is live", "Since 14:20", { tone: "success", href: "/" })), sideLines([sideLine("git-branch", "main", { byAgent: true, end: "Copy" })])), sectionHeader("Webhooks", "Who hears.", "Add"), panel({ title: "Sign in", centred: true }, panelForm({}, panelSection("Ask to join", { meta: "1 of 3" }, panelButtons("Ask"))), panelOr(),
       panelNote("You asked.", { waits: true, centred: true }), panelViewer(null, "Noa Levi")), waysIn([wayIn({ lead: "Google", name: "Continue with Google" })]), appAndPerson(null), invitations("Acme invited you", [invitation("Acme", "As Developer")]),
     arrival({ lead: "Every change,", rest: "to live." }, "Sign in", ["Cobranch"]),
     settingsCard({ title: "General", about: "What it is called.", actions: "Check", foot: "It asks first.", footAction: "Delete" }),
@@ -210,12 +210,12 @@ function drawnConversation() {
     conversationHeading("", ""), row, threadItem(), columns];
 }
 function drawnData() {
-  const { actionsCell, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellTags, codeCell, draggedRowClass, dropLineClasses, figure, groupHead, groupRow, lineOfStops, menuCell, meter, mutedCell, numberCell, numberedSteps, rail, shareMeter, table,
+  const { actionsCell, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellTags, codeCell, draggedRowClass, dropLineClasses, figure, groupHead, groupRow, lineOfStops, lowBars, menuCell, meter, mutedCell, numberCell, numberedSteps, rail, shareMeter, statistic, statistics, table,
     tableBody, tableRow } = data;
   const states = ["done", "live", "now", "agent", "needs-you", "failed", "next"].map((state) => ({ state, word: "Stop", note: "Now" }));
   return [...["large", "medium", "numbered", "vertical", "small", "mini"].map((size) => lineOfStops("Steps", states, { size })),
     rail("Branches", [{ name: "Checks", branches: [{ name: "#1", reason: "Ready", state: "ready", agent: true }] }], { state: "live", words: "Live" }), numberedSteps(["Push"]),
-    meter("Storage", "43", " of 50 GiB", 0.86), shareMeter("Storage", 0.86, "86%", { fill: true }), figure("Open issues", "9", "2 blocked"),
+    meter("Storage", "43", " of 50 GiB", 0.86), shareMeter("Storage", 0.86, "86%", { fill: true }), figure("Open issues", "9", "2 blocked"), statistics(statistic("31", "branches merged")), lowBars("Commits", "3 commits", [{ name: "Today", amount: 3, says: "3 commits" }]),
     ...[[1, 0, 2], [0, 0, 3]].map((amounts) => bars("Tasks", "3", "in 3 days", amounts.map((amount) => ({ name: "Today", amount, says: amount + " tasks" })))),
     bars("Commits", "3", "in 2 days", [[1, 0], [1, 1]].map((amounts) => ({ name: "Today", amounts, says: "Some" })), { stack: [{ tone: "inverse", words: "2 by people" }, { tone: "ai", words: "1 by agents", agent: true }] }),
     table("Runs", [{ name: "Spend", sorted: "descending", sort() {}, resize() {} }], tableBody([tableRow([], { selected: true }), tableRow([], { muted: true }), ...[draggedRowClass, ...Object.values(dropLineClasses)].map((state) => tableRow([], { class: state }))]), { fixed: true, cut: true }),
@@ -252,7 +252,7 @@ function drawnPalette() {
 // is drawn here. A component may hold one of another family, such as a Search field's Icon button, whose sheet others
 // names, and a rule may leave one out, by :not(), as a table's cells do the Links and the Buttons in them.
 for (const [path, drawn, others] of [["ui/actions.css", drawnActions, []], ["ui/forms.css", drawnForms, ["ui/actions.css", "ui/status-and-people.css"]], ["ui/status-and-people.css", drawnStatusAndPeople, []],
-  ["ui/containers.css", drawnContainers, ["ui/actions.css", "ui/data.css", "ui/status-and-people.css"]], ["ui/conversation.css", drawnConversation, ["components.css", "ui/actions.css", "ui/status-and-people.css"]], ["ui/data.css", drawnData, ["components.css", "ui/actions.css"]],
+  ["ui/containers.css", drawnContainers, ["components.css", "ui/actions.css", "ui/data.css", "ui/status-and-people.css"]], ["ui/conversation.css", drawnConversation, ["components.css", "ui/actions.css", "ui/status-and-people.css"]], ["ui/data.css", drawnData, ["components.css", "ui/actions.css"]],
   ["ui/overlay.css", drawnOverlays, ["ui/actions.css", "ui/containers.css", "ui/status-and-people.css"]], ["ui/shell.css", drawnShell, ["components.css", "ui/actions.css", "ui/overlay.css", "ui/status-and-people.css"]],
   ["ui/askbar.css", drawnAskBar, ["ui/actions.css", "ui/containers.css", "ui/conversation.css", "ui/status-and-people.css"]], ["ui/palette.css", drawnPalette, ["ui/actions.css", "ui/overlay.css", "ui/status-and-people.css"]]]) {
   test(path + " rules each class its builders write, at rest too, and no other", () => {

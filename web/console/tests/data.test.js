@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
-import { actionsCell, actionsColumn, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellTags, codeCell, figure, groupHead, groupRow, limitTone, lineOfStops, menuCell, meter, mutedCell, numberCell, numberedSteps, rail, shareMeter, table, tableBody,
+import { actionsCell, actionsColumn, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellTags, codeCell, figure, groupHead, groupRow, limitTone, lineOfStops, lowBars, menuCell, meter, mutedCell, numberCell, numberedSteps, rail, shareMeter, statistic, statistics, table, tableBody,
   tableRow } from "../public/assets/lib/ui/data.js";
 
 const glyph = (name, label) => icon(name, label).outerHTML.replace(/ style="[^"]*"/, "");
@@ -66,6 +66,9 @@ for (const { name, drawn, markup } of [
   { name: "a Figure", drawn: figure("Open issues", "9"), markup: figureMarkup("Open issues", "9", "") },
   { name: "a Figure whose note says what is wrong", drawn: figure("Branches ready", "3", "2 blocked", { tone: "warning" }), markup: figureMarkup("Branches ready", "3", ` <span class="figure-note tone-warning">2 blocked</span>`) },
   { name: "a Figure whose label titles a part of its page", drawn: figure("Open issues", "9", null, { headingLevel: 2 }), markup: figureMarkup("Open issues", "9", "", "h2") },
+  { name: "Statistics", drawn: statistics(statistic("31", "branches merged"), null), markup: `<div class="statistics"><div class="statistic"><span class="statistic-value">31</span> <span class="statistic-words">branches merged</span></div></div>` },
+  { name: "low Bars, whose total is in words", drawn: lowBars("Commits per day", "2 commits", threeDays(0, 2, 0), { class: "column" }),
+    markup: `<div class="bars bars-low column" role="group" aria-label="Commits per day"><div class="bars-total">2 commits</div><div class="bars-lone"><span class="bars-lone-value">2 tasks</span> <span>2 Dec</span></div></div>` },
   { name: "Bars of a single series, one of whose days has none", drawn: bars("Tasks per day", "6", "in 3 days", threeDays(4, 0, 2), { tone: "ai" }),
     markup: barsMarkup("Tasks per day", "6", `<div class="bars-days"><div class="bars-plot">${dayMarkup("1 Dec · 4 tasks", -1, `<span class="bars-part bars-part-past tone-ai" style="height: 100.0%"></span>`)}` +
       `${dayMarkup("2 Dec · 0 tasks", -1, `<span class="bars-part bars-part-none"></span>`)}${dayMarkup("Today · 2 tasks", 0, `<span class="bars-part tone-ai" style="height: 50.0%"></span>`)}</div>` +

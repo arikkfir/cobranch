@@ -168,7 +168,9 @@ function choices() {
   const chips = [chip(["Status", "is", "Todo"], "neutral"), chip(["Agent", "is", "Needs you"], "warning")];
   const fileTiles = () => tiles("What to read of a file", [["File", "102 lines of Go"], ["Blame", "Who last changed each line"], ["Commits", "Each one that changed it"]]
     .map(([words, note], i) => ({ words, note, chosen: i === 0, onclick: (e) => chooseTile(e.currentTarget) })));
-  return section("Choices", "What a person picks from. A Segmented control holds two to five exclusive choices, one of them chosen, with a count after each where they count what they show. A Facet filters a line or a list, and Facets lead to the sections of a page, each at its address, by the arrow keys too. A Tile is a facet that also says how its part stands: the chosen one is inked. Tiles are the parts of one thing, on one surface. A Filter chip is a condition of a filter: its words open it and its x, or Delete, takes it away; Warning is a condition on what waits for a person.",
+  const repositoryTiles = () => tiles("The parts of a repository", [["Overview", "How it stands"], ["Branches", "7 moving · 5 quiet", 7], ["Code", "main at 8d10c4e"], ["Jobs", "2 running now", 2], ["Delivery", "Production is live"], ["Issues", "6 open", 6], ["Agents", "3 agents"], ["Artifacts", "4 artifacts"]]
+    .map(([words, note, count], i) => ({ words, note, count, chosen: i === 0, href: "#" })));
+  return section("Choices", "What a person picks from. A Segmented control holds two to five exclusive choices, one of them chosen, with a count after each where they count what they show. A Facet filters a line or a list, and Facets lead to the sections of a page, each at its address, by the arrow keys too. A Tile is a facet that also says how its part stands: the chosen one is inked. Tiles are the parts of one thing, on one surface; on a phone they are as small as Facets, with a count in the place of a note. A Filter chip is a condition of a filter: its words open it and its x, or Delete, takes it away; Warning is a condition on what waits for a person.",
     [["Segmented control", "segmentedControl() chooseSegment()"], ["Facet", "facet()"], ["Facets", "facets()"], ["Tile", "tile()"], ["Tiles", "tiles() chooseTile()"], ["Filter chip", "filterChip()"]],
     () => [grid(["Segmented control", ""], [...["m", "s"].flatMap((size) => [[size.toUpperCase(), segmentedControl("States at " + size.toUpperCase(), segments, "On", () => {}, { size })],
       [size.toUpperCase() + ", on", segmentedControl("On at " + size.toUpperCase(), segmentsOn, null, () => {}, { size })]]),
@@ -178,7 +180,7 @@ function choices() {
       return [name + (chosen ? ", on" : ""), own({}), ...heldStates(own)];
     }))),
     grid(["Facets"], [[facets("A repository's sections", [{ words: "Branches", count: 7, current: true }, { words: "Files" }, { words: "Jobs", count: 2 }, { words: "Delivery" }].map((section) => ({ ...section, href: "#", "data-nav": null })))]]),
-    grid(["Tiles"], [[fileTiles()]]),
+    grid(["Tiles", ""], [["Of a file", fileTiles()], ["Of a repository", repositoryTiles()]]),
     grid(["Filter chip", "Neutral", "Warning"], ["Default", "Hover", "Pressed", "Focus"].map((state) => [state, ...chips.map((build) => build(state))]))]);
 }
 

@@ -94,16 +94,29 @@ function keepDay(e) {
   for (const day of e.currentTarget.children) day.setAttribute("tabindex", day === e.target ? "0" : "-1");
 }
 
+// statistic is a Statistic: value, one number, over words, which say what it counts. A few of them stand in a grid
+// (statistics) beside a page's main column, where a Figure's label would title each of them.
+export const statistic = (value, words) => h("div", { class: "statistic" }, h("span", { class: "statistic-value" }, value), " ", h("span", { class: "statistic-words" }, words));
+export const statistics = (...parts) => h("div", { class: "statistics" }, parts);
+
 // bars is Bars: a value by day, under the Figure of label, its total and its note. Each of days, one at least, has its
 // name, its amount, and says, the amount in words, which a tooltip shows with the name while the day is pointed at or
 // focused. The bars are in tone: ai for agents' work and money, inverse for machines'. While at most one day has an
 // amount, one bar would say nothing that a number doesn't, so that day's words stand in the bars' place.
 // Stacked, a day has amounts, one for each of stack: a tone, and words with its total, which the legend shows after a
 // person's round mark or an agent's square one. headingLevel is the figure's.
-export function bars(label, total, note, days, { tone = "inverse", stack = null, headingLevel, class: layoutClass, ...attrs } = {}) {
+export const bars = (label, total, note, days, { headingLevel, ...options } = {}) => barsUnder(figure(label, total, note, { headingLevel }), label, days, options);
+
+// lowBars are Bars, Size=S, for the narrow column beside a page's main one: their total in words, such as "181 commits",
+// over lower bars, which label names to assistive technology.
+export const lowBars = (label, total, days, { class: layoutClass, ...options } = {}) =>
+  barsUnder(h("div", { class: "bars-total" }, total), label, days, { class: classes("bars-low", layoutClass), ...options });
+
+// barsUnder draws the bars of days under head, their total.
+function barsUnder(head, label, days, { tone = "inverse", stack = null, class: layoutClass, ...attrs }) {
   const all = days.map(({ amount, amounts = [amount], ...day }) => ({ ...day, amounts, sum: amounts.reduce((sum, n) => sum + n, 0) }));
   const valued = all.filter(({ sum }) => sum), most = Math.max(...all.map(({ sum }) => sum)), last = all.length - 1;
-  const frame = (...parts) => h("div", { class: classes("bars", layoutClass), role: "group", "aria-label": label, ...attrs }, figure(label, total, note, { headingLevel }), parts);
+  const frame = (...parts) => h("div", { class: classes("bars", layoutClass), role: "group", "aria-label": label, ...attrs }, head, parts);
   if (valued.length < 2) {
     const [{ says, name }] = valued.length ? valued : all;
     return frame(h("div", { class: "bars-lone" }, h("span", { class: "bars-lone-value" }, says), " ", h("span", {}, valued.length || !last ? name : name + " \u2013 " + all[last].name)));
