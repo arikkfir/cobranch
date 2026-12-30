@@ -1,5 +1,5 @@
-// What reads answered, by key, for the parts of a page the Console draws again on every page, such as the sidebar's
-// sections (lib/sidebar.js) and a tab bar's counts (lib/tabs.js): a part draws at once what its read last answered,
+// What reads answered, by key, for the parts the Console draws again and again, such as the menus of the island's places
+// (lib/sections.js) and the notes of a page's Tiles (lib/tabs.js): a part draws at once what its read last answered,
 // and, until a read of its own first settles, nothing, so it draws once, as it is, never one thing and then another.
 //
 // It imports nothing of the browser's, so its tests run in Node (web/console/tests/reads.test.js).
@@ -29,7 +29,7 @@ export function readStore(freshMillis, now = Date.now) {
       entries.set(key, { ...entry, at: now(), reading });
       return reading;
     },
-    // keep sets key's value as a part learnt it without a read, as a tab does once it changes what it counts.
+    // keep sets key's value as a part learnt it without a read, as a page does that was told what a Tile of its says.
     keep(key, value) {
       entries.set(key, { ...entries.get(key), value, settled: true, failed: false, at: now() });
     },

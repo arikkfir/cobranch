@@ -106,7 +106,27 @@ agents:
 - **Its secrets work as a job's**: an environment variable from a secret's ID, received only once someone with `org.grants.manage` grants the agent Secret reader on the repository or on that secret.
 - **Who starts its tasks:** a member with `agents.assign`, in its repository alone (its issues and branch chats), and runs of the repository's jobs. Each task does no more than both the agent and whoever started it may, as today.
 - **Retired, not deleted.** An agent main's file no longer declares takes no new task, holds nothing on its repository, runs on no model (so a sync may drop that model from the catalog), and its running tasks are cancelled; its principal keeps its tasks, commits and audit trail. Declared again under the same name, it comes back, with its username unless another took it meanwhile, which refuses the push. The API changes no repository agent: its file does.
-- **The Console lists them** on the repository's Agents page and in Settings › Agents under their repository, read-only, each with a link to its lines of main's file.
+- **The Console lists them** on [the repository's Agents tab](#the-agents-tab) and in Settings › Agents on a card of their own, read-only, each with a link to its lines of main's file. The organization's Agents page has them under its own agents, and the retired ones apart.
+
+### The Agents tab
+
+[![A repository's Agents tab: how many it has and how they stand, a card for each with what its file gives it, and one that is retired](./design-system/repository-agents.png)](./design-system/repository-agents.png)
+
+The tab (`pages/repo/agents.js`, its words in `lib/sentences/agents.js`) opens with how many agents main's file declares, how many work now, and, for whoever directs agents, what waits for them. A card for each follows, in the file's order. It is the card that the organization's own agents have on its Agents page ([an agent](./agents.mdx#agents)), and it says:
+
+| Fact                 | What it says                                                                                |
+| -------------------- | ------------------------------------------------------------------------------------------- |
+| What it is on        | Its task and for how long, or that it does nothing right now, and what it did last          |
+| This month, Runs on  | What it spent and over how many tasks; its model, in amber where it has none                |
+| Image, Receives, May | What the file gives it: its image, the names of its secrets' variables, and its permissions |
+| Declared at          | Its line of main's `/cobranch.yaml`, as a link to it                                        |
+
+- **Nothing on the tab changes an agent:** a push to main does, which the opening sentence says, beside Open /cobranch.yaml. Whoever may give agents work gives one some from its card.
+- **What an agent waits for follows the viewer's role on the repository.** Who reads its issues sees which one an agent stands still on. The opening sentence counts what waits, and the card leads there, for who also writes on them (`issues.write`) and gives agents work (`agents.assign`).
+- **The retired stand under the others,** a line each with when that was, since only their history is left.
+- **A repository without an agent of its own** says how to declare one, whether it never had any or its last one is retired.
+- **It keeps up with its own agents:** the tab draws again when one is declared, changed or retired, and when a task of one is given, starts or ends. A task of another agent of the organization changes nothing on it.
+- **A job's task is titled by its run,** such as "Run 31 of ai/site at 4be1c2a", so the line under it names neither the job nor the repository, and says only for how long it works.
 
 ## Jobs that name an agent
 

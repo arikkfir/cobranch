@@ -1,4 +1,4 @@
-// Tests of a branch's threads on the lines of its diff (lib/diffthreads.js, lib/diff.js threadsBadge, lib/chat.js
+// Tests of a branch's threads on the lines of its diff (lib/diffthreads.js, lib/diff.js countOf, lib/chat.js
 // threadBoard): each file that holds threads counts them open / resolved on its Files row and on its card's header;
 // a thread shows under the line its position names, where its lines are now, folded once resolved, or folded at the
 // top of its file when the diff shows its line nowhere, as outdated once it has no position; and what the chat's updates bring shows without a reload.
@@ -6,6 +6,7 @@
 // with the review (lib/reviews.js). Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { ScrolledPage } from "./support/scrolledpage.js";
 
 // Element is as much of a DOM element as lib/diff.js, lib/chat.js and the helpers they call use to draw a diff's threads.
 class Element {
@@ -26,7 +27,12 @@ class Element {
     this.listeners = [];
   }
   setAttribute(k, v) { this.attributes.set(k, String(v)); }
+  hasAttribute(k) { return this.attributes.has(k); }
   getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; }
+  // Its value lives where HTMLTextAreaElement below keeps it, which lib/codemarks.js reads a textarea's value through.
+  get value() { return this.text || ""; }
+  set value(v) { this.text = v; }
+  set defaultValue(v) { this.text = v; }
   removeAttribute(k) { this.attributes.delete(k); }
   addEventListener(type, fn) { this.listeners.push([type, fn]); }
   // dispatch runs what the element does on an event of type, as its viewer's click.
@@ -54,7 +60,7 @@ class Element {
     this.remove();
   }
   get nextElementSibling() { return this.parent ? this.parent.children[this.parent.children.indexOf(this) + 1] || null : null; }
-  querySelector(tag) { return find(this, (el) => el !== this && el.tagName === tag); }
+  querySelector(tags) { return find(this, (el) => el !== this && tags.split(", ").includes(el.tagName)); }
   focus() {}
   getBoundingClientRect() { return { top: 0 }; }
   requestSubmit() { this.dispatch("submit"); }
@@ -70,12 +76,13 @@ function all(el, match, out = []) {
 }
 const find = (el, match) => all(el, match)[0] || null;
 const hasClass = (name) => (el) => typeof el.className === "string" && el.className.split(" ").includes(name);
-const isBadge = hasClass("badge-threads");
+const isCount = (el) => el.tagName === "span" && / threads?$/.test(el.getAttribute("aria-label"));
+const labelled = (name) => (el) => el.getAttribute("aria-label") === name;
 // textOf is the text el and what it holds show, hidden parts left out.
 const textOf = (el) => typeof el !== "object" || !el ? String(el ?? "") : el.hidden ? "" : [el.children].flat(Infinity).map(textOf).join("") + (el.children.length ? "" : el.textContent);
 const button = (el, label) => find(el, (b) => b.tagName === "button" && textOf(b) === label);
-// shown is what a badge shows: its count, its tone, or "none" while it is hidden.
-const shown = (badge) => badge.hidden ? "none" : badge.children[1].children[0] + " " + badge.className.split(" ")[1];
+// shown is what a count of threads shows: how many are open, or, once none is, how many are resolved, or "none" while it is hidden.
+const shown = (count) => count.hidden ? "none" : textOf(count) + (hasClass("thread-count-open")(count) ? " open" : " resolved");
 
 globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag), createTextNode: (text) => text, addEventListener() {}, documentElement: {} };
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => "", colorScheme: "light", display: "block" });
@@ -145,23 +152,19 @@ globalThis.fetch = (url, options = {}) => {
   if (path.endsWith("/diff")) return answer({ base: "b0", head: "h1", additions: 3, deletions: 3, filesLeftOut: 0, files: shownFiles });
   return new Promise(() => {});
 };
-const { diffView } = await import("../public/assets/lib/diff.js");
+const { diffCards } = await import("./support/diffcards.js");
 const { lineThreads } = await import("../public/assets/lib/diffthreads.js");
 const { draftedNote, draftsOf } = await import("../public/assets/lib/drafts.js");
 const { commitReviews } = await import("../public/assets/lib/reviews.js");
+new ScrolledPage();
 
 const branch = "/orgs/acme/repos/web/branches/x";
 const at = { blob: (sha, path) => "/acme/web/blob/" + sha + "/" + path };
-// drawn is the branch's diff with its threads: its Files rows, its files' cards, the switcher of the files shown, and the
-// note that says why none shows.
-async function drawn() {
-  const [parts] = await diffView(branch + "/diff", at, null, { chat: branch + "/chat", post: true, moderate: true }, null, null, null);
-  const [list, , cards] = parts.children.find((el) => el.className === "diff-body").children;
-  return { rows: list.children[1].children, cards: cards.children, list, body: cards, switcher: find(parts, hasClass("diff-shown")), layout: find(parts, hasClass("diff-layout")), note: find(parts, hasClass("diff-left-out")) };
-}
+// drawn is the cards of the branch's diff, with its threads.
+const drawn = async () => ({ cards: (await diffCards(branch + "/diff", at, { chat: { chat: branch + "/chat", post: true, moderate: true } })).cards.children });
 // placed is where a card shows its threads: those at its top and those under its lines, each folded or open.
 const placed = (card) => {
-  const state = (el) => el.getAttribute("data-thread") + (find(el, hasClass("app-thread-messages")).hidden ? " folded" : " open");
+  const state = (el) => el.getAttribute("data-thread") + (find(el, hasClass("thread-messages")).hidden ? " folded" : " open");
   const top = find(card, hasClass("diff-threads"));
   return { top: all(top, hasClass("diff-thread")).map(state), lines: all(card, hasClass("diff-thread")).filter((el) => el.parent !== top).map(state) };
 };
@@ -169,72 +172,26 @@ const placed = (card) => {
 test("counting a file's threads", async (t) => {
   const cases = [
     { name: "no threads show no count", threads: [], want: ["none", "none", "none", "none"] },
-    { name: "an open thread counts amber", threads: [thread("t1", "h1", "a.go")], want: ["1 / 0 tone-warning", "none", "none", "none"] },
-    { name: "resolved threads alone count grey", threads: [thread("t1", "h1", "b.go", resolved), thread("t2", "old", "b.go", { ...resolved, outdated: true })],
-      want: ["none", "0 / 2 tone-neutral", "none", "none"] },
-    { name: "open and resolved count together, amber", threads: [thread("t1", "h1", "a.go"), thread("t2", "h1", "a.go", resolved)],
-      want: ["1 / 1 tone-warning", "none", "none", "none"] },
+    { name: "an open thread counts", threads: [thread("t1", "h1", "a.go")], want: ["1 open", "none", "none", "none"] },
+    { name: "resolved threads alone count as resolved", threads: [thread("t1", "h1", "b.go", resolved), thread("t2", "old", "b.go", { ...resolved, outdated: true })],
+      want: ["none", "2 resolved", "none", "none"] },
+    { name: "beside an open thread, those resolved don't count", threads: [thread("t1", "h1", "a.go"), thread("t2", "h1", "a.go", resolved)],
+      want: ["1 open", "none", "none", "none"] },
     { name: "a renamed file counts threads on its old path", threads: [thread("t1", "b0", "old/c.go"), thread("t2", "h1", "c.go")],
-      want: ["none", "none", "2 / 0 tone-warning", "none"] },
+      want: ["none", "none", "2 open", "none"] },
     { name: "an open thread on a commit the branch moved on from counts too", threads: [thread("t1", "old", "d.go", { outdated: true })],
-      want: ["none", "none", "none", "1 / 0 tone-warning"] },
+      want: ["none", "none", "none", "1 open"] },
     { name: "a thread whose lines moved to a renamed file counts there", threads: [thread("t1", "old", "gone/c.go", movedTo("c.go"))],
-      want: ["none", "none", "1 / 0 tone-warning", "none"] },
+      want: ["none", "none", "1 open", "none"] },
     { name: "a thread on no line counts nowhere", threads: [{ id: "t1", version: 1, messages: [] }], want: ["none", "none", "none", "none"] },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
       threads = c.threads;
-      const { rows, cards } = await drawn();
-      assert.deepEqual(rows.map((row) => shown(find(row, isBadge))), c.want, "Files rows");
-      assert.deepEqual(cards.map((card) => shown(find(card.children[0], isBadge))), c.want, "file headers");
+      const { cards } = await drawn();
+      assert.deepEqual(cards.map((card) => shown(find(card.children[0], isCount))), c.want);
     });
   }
-});
-
-test("With comments", async (t) => {
-  // withComments is a diff that shows only files with unresolved comments, and what a test reads of it: the files whose
-  // cards and rows show, as the stylesheet has it, and the note while none does.
-  const withComments = async () => {
-    const page = await drawn();
-    page.switcher.children.find((b) => b.children[0] === "With comments").dispatch("click");
-    return { page, shows: () => {
-      assert.ok(hasClass("diff-only-commented")(page.body) && hasClass("diff-only-commented")(page.list));
-      const paths = files.filter((f, i) => hasClass("diff-card-commented")(page.cards[i])).map((f) => f.path);
-      assert.deepEqual(files.filter((f, i) => hasClass("diff-files-row-commented")(page.rows[i])).map((f) => f.path), paths, "Files rows");
-      assert.equal(page.list.hidden, !paths.length);
-      return paths.length ? paths : textOf(page.note);
-    } };
-  };
-  const none = "No file has unresolved comments. Choose All to see every file.";
-  const cases = [
-    { name: "a file with an unresolved comment shows", threads: [thread("t1", "h1", "a.go")], want: ["a.go"] },
-    { name: "a file whose comments are all resolved doesn't", threads: [thread("t1", "h1", "a.go", resolved), thread("t2", "h1", "b.go")], want: ["b.go"] },
-    { name: "one unresolved among resolved is enough", threads: [thread("t1", "h1", "a.go", resolved), thread("t2", "h1", "a.go")], want: ["a.go"] },
-    { name: "a renamed file shows for a comment on its old path", threads: [thread("t1", "b0", "old/c.go")], want: ["c.go"] },
-    { name: "an outdated comment that is unresolved counts", threads: [thread("t1", "old", "d.go", { outdated: true })], want: ["d.go"] },
-    { name: "without unresolved comments, a note says why no file shows", threads: [thread("t1", "h1", "a.go", resolved)], want: none },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, async () => {
-      threads = c.threads;
-      assert.deepEqual((await withComments()).shows(), c.want);
-    });
-  }
-  await t.test("a file leaves as its last comment is resolved", async () => {
-    threads = [thread("t1", "h1", "a.go"), thread("t2", "h1", "b.go")];
-    const { page, shows } = await withComments();
-    assert.deepEqual(shows(), ["a.go", "b.go"]);
-    button(page.cards[0], "Resolve").dispatch("click");
-    await tick();
-    assert.deepEqual(shows(), ["b.go"]);
-  });
-  await t.test("the choice stays as the layout changes", async () => {
-    threads = [thread("t1", "h1", "b.go")];
-    const { page, shows } = await withComments();
-    page.layout.children[1].dispatch("click");
-    assert.deepEqual(shows(), ["b.go"]);
-  });
 });
 
 test("placing a file's threads", async (t) => {
@@ -286,7 +243,7 @@ test("a thread away from its lines says where they are", async (t) => {
       threads = [c.thread];
       const { cards } = await drawn();
       assert.deepEqual(placed(cards[0]), { top: ["t1 folded"], lines: [] });
-      assert.match(textOf(find(cards[0], hasClass("app-thread-folded"))), c.want);
+      assert.match(textOf(find(cards[0], hasClass("thread-fold"))), c.want);
     });
   }
 });
@@ -296,17 +253,17 @@ test("a thread under the lines that took its own's place says where it was writt
     position: { side: "head", sha: "h1", path: "a.go", startLine: 1, endLine: 1, changed: true } })];
   const { cards } = await drawn();
   assert.deepEqual(placed(cards[0]), { top: [], lines: ["t1 folded"] });
-  assert.match(textOf(find(cards[0], hasClass("app-thread-folded"))), /^Outdated · written on lines 170–172 at 0123456 · 1 message · /);
+  assert.match(textOf(find(cards[0], hasClass("thread-fold"))), /^Outdated · written on lines 170–172 at 0123456 · 1 message · /);
 });
 
 test("a folded thread says how it starts, and opens", async () => {
   threads = [thread("t1", "h1", "a.go", { ...resolved, messages: [message("m1", "Why not a map?\nIt reads better."), message("m2", "Done.")] })];
   const { cards } = await drawn();
-  const row = find(cards[0], hasClass("app-thread-resolved"));
+  const row = find(cards[0], hasClass("thread-fold-resolved"));
   assert.match(textOf(row), /^Resolved · .* · 2 messages · Ada: Why not a map\?Show$/);
   button(row, "Show").dispatch("click");
   assert.deepEqual(placed(cards[0]), { top: [], lines: ["t1 open"] });
-  assert.equal(all(cards[0], hasClass("chat-message")).length, 2);
+  assert.equal(all(cards[0], hasClass("message")).length, 2);
 });
 
 test("following the chat's updates", async (t) => {
@@ -335,8 +292,8 @@ test("following the chat's updates", async (t) => {
       update(c.update);
       await tick();
       assert.deepEqual(placed(cards[0]), c.want);
-      assert.deepEqual(all(cards[0], hasClass("chat-message")).map((m) => textOf(find(m, (el) => el.tagName === "p")).replace(/^Deleted, .*/, "Deleted, ")), c.messages);
-      assert.equal(shown(find(cards[0].children[0], isBadge)), c.tally.open + " / " + c.tally.resolved + (c.tally.open ? " tone-warning" : " tone-neutral"));
+      assert.deepEqual(all(cards[0], hasClass("message")).map((m) => textOf(find(m, (el) => el.tagName === "p")).replace(/^Deleted, .*/, "Deleted, ")), c.messages);
+      assert.equal(shown(find(cards[0].children[0], isCount)), c.tally.open ? c.tally.open + " open" : c.tally.resolved + " resolved");
     });
   }
 });
@@ -364,11 +321,11 @@ test("replying and resolving under the line", async () => {
   form.dispatch("submit");
   await tick();
   assert.deepEqual(posted, ["/v1" + branch + "/chat/threads/t1/messages"]);
-  assert.equal(all(view, hasClass("chat-message")).length, 2);
+  assert.equal(all(view, hasClass("message")).length, 2);
   button(view, "Resolve").dispatch("click");
   await tick();
   assert.deepEqual(tallied.tally(["a.go"]), { open: 0, resolved: 1 });
-  assert.ok(find(view, hasClass("app-thread-messages")).hidden);
+  assert.ok(find(view, hasClass("thread-messages")).hidden);
   assert.equal(calls, 2); // the thread read again after the reply, then resolved
 });
 
@@ -378,7 +335,7 @@ const drafting = () => draftsOf("/orgs/acme/repos/web", "x", "h" + ++heads);
 // drafts is what a thread view shows of the replies drafted to its thread, each a draft's text, or "editing".
 const drafts = (view) => {
   const held = find(view, hasClass("diff-thread-drafts"));
-  return !held || held.hidden ? [] : held.children.map((card) => find(card, hasClass("draft-comment-text")) ? textOf(find(card, hasClass("draft-comment-text"))) : "editing");
+  return !held || held.hidden ? [] : held.children.map((card) => find(card, hasClass("diff-thread-draft-text")) ? textOf(find(card, hasClass("diff-thread-draft-text"))) : "editing");
 };
 
 test("drafting a reply to a thread, for the review", async () => {
@@ -394,14 +351,14 @@ test("drafting a reply to a thread, for the review", async () => {
   assert.equal(find(view, (el) => el.tagName === "form"), null, "the reply box closes");
   assert.deepEqual(d.replies, [{ threadID: "t1", body: "Fixed in h1." }]);
   assert.deepEqual(drafts(view), ["Fixed in h1."]);
-  assert.equal(tallied.draftsAt("h1", "a.go"), 1);
+  assert.deepEqual([tallied.draftsAt("h1", "a.go"), tallied.draftCount(["a.go"]), tallied.draftCount(["b.go"])], [1, 1, 0]);
   assert.equal(draftedNote(d), "With 1 reply on the changes.");
-  assert.deepEqual(JSON.parse(stored.get("cobranch.review-drafts\n/orgs/acme/repos/web\nx\nh" + heads)), { comments: [], replies: d.replies });
+  assert.deepEqual(JSON.parse(stored.get("cobranch.review-drafts\n/orgs/acme/repos/web\nx\nh" + heads)), { comments: [], replies: d.replies, body: "" });
 
   // It stays in sight as its thread folds.
   button(view, "Resolve").dispatch("click");
   await tick();
-  assert.ok(find(view, hasClass("app-thread-messages")).hidden);
+  assert.ok(find(view, hasClass("thread-messages")).hidden);
   assert.deepEqual(drafts(view), ["Fixed in h1."]);
 });
 
@@ -460,9 +417,9 @@ test("submitting a review sends its drafted replies with its comments", async ()
   const comment = { anchor: { sha: "h1", path: "a.go", startLine: 1, endLine: 1 }, body: "Rename" };
   d.comments.push(comment);
   d.replies.push({ threadID: "t1", body: "Fixed." }, { threadID: "t2", body: "Agreed." });
-  const card = commitReviews("/orgs/acme/repos/web", { sha: "h1", reviews: [] }, () => true, () => {}, d);
+  const card = commitReviews("/orgs/acme/repos/web", { sha: "h1", reviews: [] }, () => true, () => {}, { drafting: d });
   const form = find(card, hasClass("review-form"));
-  assert.equal(textOf(find(form, hasClass("field-help"))), "With 1 comment and 2 replies on the changes.");
+  assert.equal(textOf(find(form, hasClass("caption"))), "With 1 comment and 2 replies on the changes.");
   globalThis.FormData = class { get() { return "approved"; } };
   submitted.length = 0;
   form.dispatch("submit");

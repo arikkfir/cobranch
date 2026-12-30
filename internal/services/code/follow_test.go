@@ -286,6 +286,30 @@ func followDeliveries(ctx context.Context, t *testing.T, f *attentionFixture, v 
 	}, nil
 }
 
+// archivedFix is website's archived branch fix, which it records the first time.
+func (f *attentionFixture) archivedFix() code.ArchivedBranch {
+	if len(f.store.Archived[f.website]) == 0 {
+		f.store.Archived[f.website] = []code.ArchivedBranch{{ID: uuid.New(), Name: "fix", CreatedAt: now.Add(-time.Hour), ArchivedAt: now}}
+	}
+	return f.store.Archived[f.website][0]
+}
+
+// followArchivedDeliveries follows the deliveries of website's archived branch fix as v, and answers a function that
+// tells the states of the first page it sends next.
+func followArchivedDeliveries(ctx context.Context, t *testing.T, f *attentionFixture, v code.Viewer) (func() string, error) {
+	ch, err := f.service.FollowArchivedBranchDeliveries(ctx, v, f.website, f.archivedFix().ID, nil, 0, 0)
+	if err != nil {
+		return nil, fmt.Errorf("following the archived branch's deliveries: %w", err)
+	}
+	return func() string {
+		out := []string{}
+		for _, d := range sentNext(t, ch).Deliveries {
+			out = append(out, string(d.Kind)+" "+string(d.State))
+		}
+		return fmt.Sprint(out)
+	}, nil
+}
+
 // followTargets follows the targets main declares as v, and answers a function that tells the names of those it sends
 // next.
 func followTargets(ctx context.Context, t *testing.T, f *attentionFixture, v code.Viewer) (func() string, error) {
@@ -300,6 +324,22 @@ func followTargets(ctx context.Context, t *testing.T, f *attentionFixture, v cod
 		}
 		return fmt.Sprint(out)
 	}, nil
+}
+
+// setOverview says what is known of website's overview: that it has main, and look of the last look; nil before one.
+func (f *attentionFixture) setOverview(look *code.OverviewLook) {
+	f.store.Overviews.Facts = map[uuid.UUID]code.OverviewFacts{f.website: {OrgID: f.org, HasMain: true, WritesOverviews: true, HasModel: true, Look: look}}
+}
+
+// followOverview follows website's written overview as v, from before the first look at it, and answers a function that
+// tells the state it sends next.
+func followOverview(ctx context.Context, t *testing.T, f *attentionFixture, v code.Viewer) (func() string, error) {
+	f.setOverview(nil)
+	ch, err := f.service.FollowWrittenOverview(ctx, v, f.org, f.website)
+	if err != nil {
+		return nil, fmt.Errorf("following the written overview: %w", err)
+	}
+	return func() string { return string(sentNext(t, ch).State) }, nil
 }
 
 // repositoryFollow is what a follower of website sends before and after a change elsewhere.
@@ -346,9 +386,15 @@ func repositoryFollows() []repositoryFollow {
 		{name: "a delivery queued", follow: followDeliveries, change: func(f *attentionFixture) {
 			f.store.AddDelivery(f.website, code.Delivery{EnvironmentID: f.production().ID, Kind: code.DeliverCommit, State: code.DeliveryQueued})
 		}, before: "[]", after: "[queued]"},
+		{name: "an archived branch's teardown queued", follow: followArchivedDeliveries, change: func(f *attentionFixture) {
+			f.store.AddDelivery(f.website, code.Delivery{Branch: f.archivedFix().Name, Kind: code.Teardown, State: code.DeliveryQueued, QueuedAt: now})
+		}, before: "[]", after: "[teardown queued]"},
 		{name: "a target declared on main", follow: followTargets, change: func(f *attentionFixture) {
 			f.store.Targets[f.website] = []code.Target{{Name: "production", Branches: []string{"main"}, Namespace: "website"}}
 		}, before: "[]", after: "[production]"},
+		{name: "an overview written", follow: followOverview, change: func(f *attentionFixture) {
+			f.setOverview(&code.OverviewLook{Needed: true, Text: &code.OverviewText{Markdown: "It launches rockets.", Commit: f.head("main"), WrittenAt: now}})
+		}, before: "writing", after: "written"},
 	}
 }
 

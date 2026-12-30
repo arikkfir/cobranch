@@ -49,6 +49,22 @@ func (r *branchResolver) Description(ctx context.Context, obj *Branch) (*BranchD
 	return branchDescription(d), nil
 }
 
+// Issues is the resolver for the issues field.
+func (r *commitBranchResolver) Issues(ctx context.Context, obj *CommitBranch) ([]*RelatedIssue, error) {
+	if obj.readIssues == nil {
+		return nil, nil
+	}
+	branchID, err := parseID(ctx, obj.ID, "branch")
+	if err != nil {
+		return nil, err
+	}
+	linked, err := obj.readIssues()
+	if err != nil {
+		return nil, issueFail(ctx, err, "reading the issues of the commits' branches")
+	}
+	return mapAll(linked[branchID], relatedIssue), nil
+}
+
 // SetAnnotation is the resolver for the setAnnotation field.
 func (r *mutationResolver) SetAnnotation(ctx context.Context, repositoryID string, sha string, name string, input AnnotationInput, expectedVersion *int) (*Annotation, error) {
 	v, repoID, err := codeRepo(ctx, repositoryID)
@@ -450,7 +466,11 @@ func (r *repositoryResolver) History(ctx context.Context, obj *Repository, branc
 	case err != nil:
 		return nil, codeFail(ctx, err, "listing the history")
 	}
-	out := &CommitPage{Commits: mapAll(page.Commits, commit), Total: page.Total}
+	commits, err := r.commitsWithIssues(ctx, v, obj, page.Commits)
+	if err != nil {
+		return nil, err
+	}
+	out := &CommitPage{Commits: commits, Total: page.Total}
 	if page.Next != "" {
 		out.NextCursor = &page.Next
 	}
@@ -470,7 +490,11 @@ func (r *repositoryResolver) Commit(ctx context.Context, obj *Repository, sha st
 	case err != nil:
 		return nil, fail(ctx, err, "commit", "reading the commit")
 	}
-	out := commit(c)
+	commits, err := r.commitsWithIssues(ctx, v, obj, []code.Commit{c})
+	if err != nil {
+		return nil, err
+	}
+	out := commits[0]
 	out.Push = &Push{ID: p.ID.String(), Pusher: commitPrincipal(p.Pusher), Transport: string(p.Transport), At: p.At.UTC(), Branches: nonNil(p.Branches)}
 	return out, nil
 }
@@ -519,6 +543,15 @@ func (r *repositoryResolver) Tree(ctx context.Context, obj *Repository, ref stri
 		out.Readme = file(*t.README)
 	}
 	return out, nil
+}
+
+// WrittenOverview is the resolver for the writtenOverview field.
+func (r *repositoryResolver) WrittenOverview(ctx context.Context, obj *Repository) (*WrittenOverview, error) {
+	o, err := resolveRepo(ctx, obj, r.Code.WrittenOverview, "reading the written overview")
+	if err != nil {
+		return nil, err
+	}
+	return writtenOverview(o), nil
 }
 
 // TreeCommits is the resolver for the treeCommits field.
@@ -570,7 +603,11 @@ func (r *repositoryResolver) Blame(ctx context.Context, obj *Repository, ref str
 	if err != nil {
 		return nil, codeFail(ctx, err, "reading the file's blame")
 	}
-	return blameOf(blame), nil
+	commits, err := r.commitsWithIssues(ctx, v, obj, blame.Commits)
+	if err != nil {
+		return nil, err
+	}
+	return blameOf(blame, commits), nil
 }
 
 // MarkdownDiff is the resolver for the markdownDiff field.
@@ -705,7 +742,11 @@ func (r *Resolver) ArchivedBranch() ArchivedBranchResolver { return &archivedBra
 // Branch returns BranchResolver implementation.
 func (r *Resolver) Branch() BranchResolver { return &branchResolver{r} }
 
+// CommitBranch returns CommitBranchResolver implementation.
+func (r *Resolver) CommitBranch() CommitBranchResolver { return &commitBranchResolver{r} }
+
 type (
 	archivedBranchResolver struct{ *Resolver }
 	branchResolver         struct{ *Resolver }
+	commitBranchResolver   struct{ *Resolver }
 )

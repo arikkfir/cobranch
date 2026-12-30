@@ -36,6 +36,8 @@ func TestRun(t *testing.T) {
 			wantCode:   1,
 			wantStderr: "cobranch migrate: connecting to the database: parsing the database's connection settings: they are not a valid URL or keyword list\n",
 		},
+		{name: "seed on an installation that seeds nothing", args: []string{"seed"}, env: variables{"COBRANCH_SEED": "false"}, wantCode: 1,
+			wantStderr: "cobranch seed: configuring: COBRANCH_SEED isn't true: the demo data is for a demo installation alone\n"},
 		{name: "Git server stopping in no time", args: []string{"git-server"}, env: variables{"COBRANCH_SHUTDOWN_TIMEOUT": "soon"}, wantCode: 1,
 			wantStderr: "cobranch git-server: configuring: reading git-server's configuration from the COBRANCH_ variables: envconfig.Process: assigning COBRANCH_SHUTDOWN_TIMEOUT to ShutdownTimeout: converting 'soon' to type time.Duration. details: time: invalid duration \"soon\"\n"},
 		{name: "agent without its task", args: []string{"agent"}, env: variables{"COBRANCH_MODEL": "test-model"}, wantCode: 1,

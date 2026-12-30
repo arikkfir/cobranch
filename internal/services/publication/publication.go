@@ -1,5 +1,5 @@
 // Package publication checks what something private would publish before anyone publishes it: the publication check
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/publication-check.mdx). A check scans what
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/publication-check.mdx). A check scans what
 // would become public for what looks like a secret, known credential patterns and the exact values of the
 // organization's stored secrets, and records where it found each, never the value; a person fixes or dismisses every
 // finding, and only a clean check lets the publication go ahead. A mirror on a public remote waits for one, and making
@@ -29,7 +29,7 @@ const (
 	// SourceGit is a repository's whole Git history: every file, commit message and annotated tag its refs reach.
 	SourceGit Source = "git"
 	// SourceRepository is what the repository says of itself: its name, slug and description, and its archived
-	// branches' names, which a visitor reads as a live branch's, in its ref.
+	// branches' names, which a visitor reads as a live branch's, in its ref; and the overview that Cobranch wrote of it.
 	SourceRepository Source = "repository"
 	// SourceAnnotations is the annotations on its commits: their names, summaries and links.
 	SourceAnnotations Source = "annotations"
@@ -72,7 +72,7 @@ func SourcesOf(repoID uuid.UUID) []Source {
 // its sources as it is started, and a worker from before a change, which a rolling upgrade keeps running beside the
 // servers that start checks, reads less of them than they name: such a check records the older version, and reads only
 // part of what would be published. Bump it with every such change.
-const ReaderVersion = 4
+const ReaderVersion = 5
 
 // State is where a check stands.
 type State string
@@ -197,7 +197,7 @@ const (
 
 // The rows of a repository's other content a finding is in, each by the field of it that holds the finding.
 const (
-	// ObjectRepository is the repository itself: its name, slug or description.
+	// ObjectRepository is the repository itself: its name, slug, description or written overview.
 	ObjectRepository ObjectKind = "repository"
 	// ObjectBranch is a branch: an archived one's name, which no ref names any more, or a branch's description, a live
 	// one's by its name (Path).

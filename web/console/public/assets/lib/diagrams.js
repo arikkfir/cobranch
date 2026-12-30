@@ -5,6 +5,8 @@
 // source and the theme's colours, takes back an SVG or an error, cleans the SVG and places it in the document's frame,
 // which still runs no script.
 
+import { diagram, diagramError, diagramRenderer, markShrunk, marksOf } from "./ui/document.js";
+
 // assets is where the Console's files came from, under their release, which the renderer frame loads Mermaid, its
 // script and the typefaces from.
 const assets = new URL("../", import.meta.url);
@@ -74,13 +76,8 @@ export function drawer(start, { drawTimeoutMs = 10000, loadTimeoutMs = 30000, ti
 // Mermaid with it, only once a diagram asks.
 function startFrame(receive) {
   const policy = `default-src 'none'; script-src ${assets.href}; style-src 'unsafe-inline' ${assets.href}; font-src ${assets.href}`;
-  const frame = document.createElement("iframe");
-  frame.className = "diagram-renderer";
-  frame.setAttribute("sandbox", "allow-scripts");
-  frame.setAttribute("aria-hidden", "true");
-  frame.tabIndex = -1;
-  frame.srcdoc = '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + policy + '">' +
-    '<link rel="stylesheet" href="' + new URL("fonts.css", assets).href + '"><body><script type="module" src="' + new URL("frames/diagram.js", assets).href + '"></script>';
+  const frame = diagramRenderer('<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + policy + '">' +
+    '<link rel="stylesheet" href="' + new URL("fonts.css", assets).href + '"><body><script type="module" src="' + new URL("frames/diagram.js", assets).href + '"></script>');
   const listen = (e) => { if (e.source === frame.contentWindow && e.data && typeof e.data === "object") receive(e.data); };
   addEventListener("message", listen);
   document.body.append(frame);
@@ -92,25 +89,50 @@ function startFrame(receive) {
 
 const draw = drawer(startFrame);
 
+// series is count of Mermaid's numbered variables, name with each number from first on, which take colours in turn.
+const series = (name, count, first, colours) =>
+  Object.fromEntries(Array.from({ length: count }, (_, i) => [name + (first + i), colours[i % colours.length]]));
+
 // look is how diagrams draw now: Mermaid's base theme with the design system's colours and typeface, as the page has
-// them, flat and with hairline strokes as the Console's cards.
+// them, flat and with hairline strokes as the Console's cards. What Mermaid would derive from another colour is named
+// here too wherever its result can't be read in one of the themes. Violet is left out: it means an agent.
 export function look(token, dark) {
   const surface = token("--color-bg-surface"), text = token("--color-fg-default"), line = token("--color-fg-muted");
-  const fill = token("--color-bg-sunken"), stroke = token("--color-border-strong");
+  const fill = token("--color-bg-sunken"), stroke = token("--color-border-strong"), divider = token("--color-border-default");
+  const info = { tint: token("--color-status-info-bg"), solid: token("--color-status-info-solid") };
+  const success = { tint: token("--color-status-success-bg"), solid: token("--color-status-success-solid") };
+  const warning = { tint: token("--color-status-warning-bg"), solid: token("--color-status-warning-solid") };
+  const danger = { tint: token("--color-status-danger-bg"), solid: token("--color-status-danger-solid") };
+  const tints = [fill, info.tint, success.tint, warning.tint, danger.tint];
+  // A branch's name stands on its line's colour, so no line is amber, which takes no text.
+  const lines = [token("--color-bg-inverse"), info.solid, success.solid, danger.solid];
+  const lineTexts = [token("--color-fg-inverse"), ...Array(3).fill(token("--color-fg-on-solid"))];
+  const axisColours = ["Title", "Label", "Tick", "Line"].flatMap((part) => ["x", "y"].map((axis) => [axis + "Axis" + part + "Color", text]));
   return {
     dark,
     fontFamily: token("--font-sans"),
     variables: {
+      useGradient: false, fontSize: "14px",
       background: surface, primaryColor: fill, primaryTextColor: text, primaryBorderColor: stroke, lineColor: line,
-      secondaryColor: token("--color-status-info-bg"), tertiaryColor: surface, fontSize: "14px", edgeLabelBackground: surface,
-      clusterBkg: surface, clusterBorder: token("--color-border-default"), titleColor: text,
-      noteBkgColor: token("--color-status-warning-bg"), noteTextColor: text, noteBorderColor: token("--color-status-warning-border"),
+      secondaryColor: info.tint, secondaryTextColor: text, tertiaryColor: surface, tertiaryTextColor: text, edgeLabelBackground: surface,
+      clusterBkg: surface, clusterBorder: divider, titleColor: text,
+      noteBkgColor: warning.tint, noteTextColor: text, noteBorderColor: warning.solid,
       actorBkg: fill, actorBorder: stroke, actorTextColor: text, signalColor: line, signalTextColor: text,
       labelBoxBkgColor: fill, labelBoxBorderColor: stroke, labelTextColor: text, loopTextColor: text,
-      activationBkgColor: token("--color-bg-hover"), activationBorderColor: stroke,
+      activationBkgColor: fill, activationBorderColor: stroke,
+      rowOdd: surface, rowEven: fill, archGroupBorderColor: stroke,
+      gridColor: divider, sectionBkgColor2: surface, altSectionBkgColor: fill, excludeBkgColor: fill, todayLineColor: text, vertLineColor: line,
+      doneTaskBkgColor: success.tint, doneTaskBorderColor: success.solid, activeTaskBkgColor: info.tint, activeTaskBorderColor: info.solid,
+      critBkgColor: danger.tint, critBorderColor: danger.solid,
+      pieOpacity: "1", pieStrokeColor: stroke, pieOuterStrokeColor: stroke, ...series("pie", 12, 1, tints),
+      ...series("cScale", 12, 0, tints), ...series("cScaleLabel", 12, 0, [text]), ...series("cScaleInv", 12, 0, [stroke]),
+      ...series("git", 8, 0, lines), ...series("gitBranchLabel", 8, 0, lineTexts), ...series("gitInv", 8, 0, [text]),
+      xyChart: { backgroundColor: surface, titleColor: text, dataLabelColor: text, legendTextColor: text, ...Object.fromEntries(axisColours),
+        plotColorPalette: [info.solid, text, success.solid, danger.solid].join() },
     },
-    css: `*{filter:none!important}.edgeLabel rect,.labelBkg{fill:${surface}!important;opacity:1!important}` +
-      ".node rect,.node polygon,.node path,.node circle,.actor{stroke-width:1px!important}",
+    // What hides a line behind words is the ground the drawing lies on, which its document names (.diagram).
+    css: "*{filter:none!important}.edgeLabel rect,.labelBkg,.shape-ground{fill:var(--diagram-ground)!important;opacity:1!important}.shape-ground{stroke:none!important}" +
+      `.node rect.basic{rx:${token("--radius-xs")}}.grid .tick line{stroke:${divider}}` + ".node rect,.node polygon,.node path,.node circle,.actor{stroke-width:1px!important}",
   };
 }
 
@@ -142,13 +164,27 @@ export function clean(svg) {
   return svg;
 }
 
+// overLines are a drawing's shapes that lie over lines: a sequence's note, a chart's bar and a timeline's box.
+const overLines = "rect.note, rect.task, .timeline-node .node-bkg";
+
+// ground puts the page's ground under each shape that lies over lines, which would cross its words through its tint.
+export function ground(svg) {
+  for (const shape of svg.querySelectorAll(overLines)) {
+    const under = shape.cloneNode();
+    under.removeAttribute("id");
+    under.setAttribute("class", "shape-ground");
+    shape.before(under);
+  }
+  return svg;
+}
+
 // parse reads the SVG text the renderer answered into doc's own element, cleaned, or null when it isn't an SVG. It
 // reads it as HTML, which takes what Mermaid writes and XML refuses, such as a link whose namespace it never declared;
 // a parsed document runs nothing.
 function parse(text, doc) {
   const svg = new DOMParser().parseFromString(text, "text/html").body.firstElementChild;
   if (!svg || svg.localName !== "svg") return null;
-  return doc.importNode(clean(svg), true);
+  return doc.importNode(ground(clean(svg)), true);
 }
 
 // diagramSource is the source of the Mermaid diagram a block of a message's HTML holds, or null for any other
@@ -165,27 +201,14 @@ export function drawingWidth(viewBox) {
   return parts.length === 4 && parts.every(Number.isFinite) && parts[2] > 0 ? parts[2] : 0;
 }
 
-// markShrunk marks a diagram's figure as shrunk (class diagram-shrunk) while its document shows the drawing narrower
-// than its full size, and then lets a click or Enter open it at full size: it is a button to assistive technology
-// and takes the keyboard's focus. A drawing that fits is only a drawing.
-export function markShrunk(figure) {
-  const svg = figure.querySelector("svg");
-  const shrunk = Boolean(svg) && drawingWidth(svg.getAttribute("viewBox")) > figure.clientWidth + 1;
-  figure.classList.toggle("diagram-shrunk", shrunk);
-  if (shrunk) {
-    figure.tabIndex = 0;
-    figure.setAttribute("role", "button");
-    figure.setAttribute("aria-label", "Diagram. Open it at full size");
-  } else {
-    for (const name of ["tabindex", "role", "aria-label"]) figure.removeAttribute(name);
-  }
-}
+// markIfShrunk marks a diagram's figure as shrunk or not, by how wide its drawing is at full size.
+const markIfShrunk = (figure) => markShrunk(figure, drawingWidth(figure.querySelector("svg")?.getAttribute("viewBox")));
 
 // markShrunkDiagrams marks each diagram of a rendered document's frame as shrunk or not, as the frame's width now
 // makes it.
 export function markShrunkDiagrams(frame) {
   const doc = frame.contentDocument;
-  if (doc) doc.querySelectorAll("figure.diagram").forEach(markShrunk);
+  if (doc) doc.querySelectorAll("figure.diagram").forEach(markIfShrunk);
 }
 
 // shrunkDiagram is the shrunk diagram a click or a key press in a rendered document asks to open at full size, or
@@ -208,27 +231,24 @@ export async function drawDiagrams(frame, fit) {
   if (!doc) return;
   const style = getComputedStyle(document.documentElement);
   const drawn = look((name) => style.getPropertyValue(name).trim(), style.colorScheme === "dark");
+  const { paddingLeft, paddingRight } = getComputedStyle(doc.body);
   const blocks = [...doc.querySelectorAll("pre > code.language-mermaid")].map((code) => code.parentElement).filter((pre) => !pre.dataset.diagram);
   for (const block of [...[...doc.querySelectorAll("figure.diagram")].filter((figure) => sources.has(figure)), ...blocks]) {
     if (!frame.isConnected || frame.contentDocument !== doc) return;
     const source = sources.get(block) ?? block.textContent;
     const answer = source.length > maxSourceLength ? { error: "its source is over 50,000 characters" }
-      : await draw({ source, look: drawn, width: doc.body.clientWidth });
+      : await draw({ source, look: drawn, width: doc.body.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) });
     const svg = answer.svg ? parse(answer.svg, doc) : null;
     if (!block.isConnected) continue;
     if (svg) {
-      const figure = block.localName === "figure" ? block : doc.createElement("figure");
-      figure.className = ["diagram", ...[...block.classList].filter((c) => c.startsWith("md-"))].join(" ");
-      figure.replaceChildren(svg);
+      const figure = block.localName === "figure" ? block : diagram(svg, marksOf(block));
+      if (figure === block) figure.replaceChildren(svg);
+      else block.replaceWith(figure);
       sources.set(figure, source);
-      if (figure !== block) block.replaceWith(figure);
-      markShrunk(figure);
+      markIfShrunk(figure);
     } else if (block.localName === "pre") {
-      const note = doc.createElement("p");
-      note.className = "diagram-error";
-      note.textContent = "This diagram can't be drawn: " + reason(answer.error || "Mermaid gave no drawing") + ".";
       block.dataset.diagram = "failed";
-      block.before(note);
+      block.before(diagramError(reason(answer.error || "Mermaid gave no drawing")));
     }
     fit();
   }

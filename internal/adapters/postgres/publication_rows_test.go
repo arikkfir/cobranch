@@ -13,7 +13,8 @@ import (
 	"cobranch.dev/internal/services/publication"
 )
 
-// seedPublished gives f's website, beside the runs, deliveries and environments of its pushes, a description, a run's
+// seedPublished gives f's website, beside the runs, deliveries and environments of its pushes, a description, an
+// overview that Cobranch wrote, a run's
 // step that ended with a reason, an environment's object, a deleted environment, a review, an issue with a label and an
 // old title, its chat with a deleted message, a thread of a branch's chat, a branch's description, an archived branch
 // with one, an artifact marked public with two versions, one nobody marked public, and one open and one closed on the
@@ -28,6 +29,7 @@ func seedPublished(t *testing.T, f *jobsFixture) {
 	if _, err := f.c.SubmitReview(ctx, f.max, repo, shaB, code.ReviewInput{State: code.ReviewApproved, Body: "Ship it with review-secret"}); err != nil {
 		t.Fatal(err)
 	}
+	exec(ctx, t, f.pool, "INSERT INTO written_overviews (repo_id, org_id, body, written_at) VALUES ($1, $2, 'overview-secret', now())", repo, f.acme.ID)
 	issue, label, issueThread, branchThread := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	exec(ctx, t, f.pool, "UPDATE repositories SET description = 'The website' WHERE id = $1", repo)
 	exec(ctx, t, f.pool, "INSERT INTO job_run_steps (run_id, position, name, state, reason) SELECT id, 0, 'build', 'failed', 'step-secret' FROM job_runs WHERE repo_id = $1", repo)
@@ -77,6 +79,7 @@ func seedPublished(t *testing.T, f *jobsFixture) {
 // name, and what it holds.
 var publishedFields = []struct{ at, holds string }{
 	{"repository #0  description", "The website"},
+	{"repository #0  overview", "overview-secret"},
 	{"annotation #0 delivery/production summary", "Queued"},
 	{"run #1  steps", "build: step-secret"},
 	{"run #1  definition", "make"},
@@ -141,7 +144,7 @@ func TestPublicationStoreWalk(t *testing.T) {
 		}
 	}
 	if counts[publication.ObjectComment] != 2 || counts[publication.ObjectIssue] != 1 || counts[publication.ObjectLabel] != 1 ||
-		counts[publication.ObjectEnvironment] != 2 || counts[publication.ObjectRepository] != 1 || counts[publication.ObjectReview] != 1 ||
+		counts[publication.ObjectEnvironment] != 2 || counts[publication.ObjectRepository] != 2 || counts[publication.ObjectReview] != 1 ||
 		counts[publication.ObjectArtifact] != 5 || counts[publication.ObjectBranch] != 3 {
 		t.Errorf("rows by kind = %v, want two comments, one issue, label and review, two environments, an archived branch and two "+
 			"branches' descriptions, an artifact and its two versions, and one open on the issue and its version", counts)

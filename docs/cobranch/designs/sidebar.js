@@ -81,7 +81,11 @@ export default [
   ] },
   { label: 'Console and operations', designs: [
     ['Console', 'console'],
+    ['Flow', 'flow'],
     ['Homepage', 'homepage'],
+    ["A repository's home", 'repository-home'],
+    ['Written overviews', 'written-overviews'],
+    ['What moves and what waits', 'today'],
     ['Back-office', 'back-office'],
     ['Monitoring', 'monitoring'],
     ['Backups', 'backups'],

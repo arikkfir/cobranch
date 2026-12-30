@@ -83,7 +83,7 @@ func purgeRepositories(ctx context.Context, pool *pgxpool.Pool) error {
 }
 
 // archiveBranches archives the branches the repositories' policies name, a few of each repository a run
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/branch-archiving.mdx, "The policy").
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/branch-archiving.mdx, "The policy").
 func archiveBranches(ctx context.Context, pool *pgxpool.Pool) error {
 	store := postgres.NewGitStore(pool)
 	archiveResult, err := git.NewService(store).WithArchiving(store).Archive(ctx)
@@ -97,7 +97,7 @@ func archiveBranches(ctx context.Context, pool *pgxpool.Pool) error {
 
 // deliverMerges records the merges that every environment of main holds, where no delivery recorded them, and moves
 // their issues. A delivery's transaction can fail after the delivery itself succeeded, and this step sets that right
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issue-management.mdx, "Security and failure
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issue-management.mdx, "Security and failure
 // modes").
 func deliverMerges(ctx context.Context, pool *pgxpool.Pool) error {
 	store := postgres.NewIssueStore(pool)

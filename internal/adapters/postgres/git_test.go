@@ -386,7 +386,7 @@ func TestGitStoreProcessRetries(t *testing.T) {
 	f := newGitFixture(t)
 	ctx := context.Background()
 	if _, err := f.pool.Exec(ctx, "CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'the disk is full'; END $$; "+
-		"CREATE TRIGGER refuse BEFORE UPDATE ON commits FOR EACH ROW EXECUTE FUNCTION refuse()"); err != nil {
+		"CREATE TRIGGER refuse BEFORE UPDATE OF author_id ON commits FOR EACH ROW EXECUTE FUNCTION refuse()"); err != nil {
 		t.Fatal(err)
 	}
 	first, _ := f.recordTwo(t)
@@ -434,7 +434,7 @@ func TestGitStoreProcessLosesARace(t *testing.T) {
 	f := newGitFixture(t)
 	ctx := context.Background()
 	if _, err := f.pool.Exec(ctx, "CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'the disk is full'; END $$; "+
-		"CREATE TRIGGER refuse BEFORE UPDATE ON commits FOR EACH ROW EXECUTE FUNCTION refuse()"); err != nil {
+		"CREATE TRIGGER refuse BEFORE UPDATE OF author_id ON commits FOR EACH ROW EXECUTE FUNCTION refuse()"); err != nil {
 		t.Fatal(err)
 	}
 	first, _ := f.recordTwo(t)

@@ -1,6 +1,6 @@
 // Package secrets keeps the outside credentials an organization's settings hold for its repositories, and a
 // repository's for its own, and hands their values to the job runs and agent tasks whose grants allow
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/jobs.mdx, "Secrets"). Each value is sealed
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/jobs.mdx, "Secrets"). Each value is sealed
 // with the installation's secrets key for its own row, and nothing reads one back but Receive, and Values for the
 // publication check, which searches for them.
 package secrets
@@ -34,6 +34,8 @@ type Secret struct {
 	CreatedAt time.Time
 	UpdatedBy uuid.UUID
 	UpdatedAt time.Time
+	// Access is who holds a grant on the secret itself, by display name, in a list of secrets; nil for one read alone.
+	Access []Principal
 }
 
 // Principal is one of the organization's principals that may receive a secret: a member, an API key, a job or an
@@ -44,6 +46,10 @@ type Principal struct {
 	DisplayName string
 	// Username is its username; empty for a principal that holds none, such as an API key or a job.
 	Username string
+	// RepoID is the repository that a job, a delivery target, a mirror or an agent belongs to, and Repo its slug;
+	// uuid.Nil and empty for a principal of none, and for one of a repository that the viewer doesn't read.
+	RepoID uuid.UUID
+	Repo   string
 }
 
 // Input is what a manager writes: a name, unique where the secret lives, and its value.
@@ -120,7 +126,7 @@ var labelled = regexp.MustCompile(`([Tt]he organization's|[Rr]epository [a-z0-9]
 // Unnamed is text without the secrets a Label names in it: each label reads "one of the organization's secrets" or
 // "one of a repository's secrets", and the repository a grant may be made on "its repository". A visitor reads the
 // failures Cobranch writes so, since secrets, even their names, and private repositories stay closed to visitors
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/public-access.mdx); a secret named by its
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/public-access.mdx); a secret named by its
 // ID alone, as /cobranch.yaml names it, stays as it is.
 func Unnamed(text string) string {
 	return labelled.ReplaceAllStringFunc(text, func(label string) string {
@@ -213,8 +219,8 @@ type Store interface {
 	// ID, unless they are more than maxCount or their sealed values hold more than maxSize bytes together: then it
 	// reads none of their values and answers a *TooManyError.
 	SealedIn(ctx context.Context, orgID uuid.UUID, maxCount int, maxSize int64) ([]Received, error)
-	// Access lists the principals holding a grant on the secret, by display name.
-	Access(ctx context.Context, id uuid.UUID) ([]Principal, error)
+	// Access lists the principals holding a grant on each of the organization's secrets that ids names, by display name.
+	Access(ctx context.Context, orgID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID][]Principal, error)
 	// Jobs lists the jobs of the organization's repository, by name.
 	Jobs(ctx context.Context, orgID, repoID uuid.UUID) ([]Principal, error)
 	// Principal finds one of the organization's members, API keys, jobs or agents, or ErrNotFound.

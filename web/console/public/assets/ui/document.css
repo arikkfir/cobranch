@@ -1,0 +1,187 @@
+/* Document: a written document, a README, a page, an artifact, a description or a drawing of any of them, one class for
+   each component of the section Code on the Components page of the design's Figma file that shows one. A document draws in
+   a frame of its own, which runs nothing (lib/markdown.js), and the frame takes these rules from the page
+   (lib/ui/document.js documentRules). Only a rule that stands by itself can be taken, so none here is inside another, a
+   layer or a media query; and a browser gives a rule back without a shorthand's var() when the rule sets a part of the
+   shorthand again, so such a part has a rule of its own (tests/document.test.js). :where() leaves an element of a
+   document with its tag's own weight, so that the class of a component inside one, and a page's own stylesheet, win over
+   it. */
+
+/* The frame, as tall as its document. It stands 4px out on each side, and its document as far in (.document), so that
+   the ring of a focused link at the document's edge isn't cut. The marks of a change reach its frame's edges, which stay
+   where they are, and the document leaves the room itself. */
+.document-frame { display: block; width: calc(var(--document-width, 100%) + 2 * var(--space-4)); height: 0; margin: calc(-1 * var(--space-4)); border: 0; background: transparent; }
+.document-frame-change { width: 100%; margin: 0; }
+
+/* Document: blocks 14px apart, a heading 16px further from what it follows. */
+:where(.document) { margin: 0; padding: var(--space-4); background: transparent; color: var(--color-fg-default); font: var(--text-reading-regular); letter-spacing: var(--text-reading-regular-tracking); overflow-wrap: break-word; }
+:where(.document) :is(p, ul, ol, dl, pre, blockquote, details, figure, hr) { margin: 0 0 var(--space-14); }
+:where(.document) :is(h1, h2, h3, h4, h5, h6) { margin: calc(var(--space-14) + var(--space-16)) 0 var(--space-14); }
+:where(.document) h1 { font: var(--text-title-large-semibold); letter-spacing: var(--text-title-large-semibold-tracking); }
+:where(.document) h2 { font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); }
+:where(.document) h3 { font: var(--text-reading-semibold); letter-spacing: var(--text-reading-semibold-tracking); }
+:where(.document) :is(h4, h5, h6) { font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
+:where(.document) :is(b, strong) { font-weight: 600; }
+:where(.document) a { color: var(--color-fg-link); }
+:where(.document) img { max-width: 100%; }
+/* An anchor brought into view shows 16px under the top of what scrolls. */
+:where(.document) [id] { scroll-margin-top: var(--space-16); }
+:where(.document) :focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+
+/* Block=Words: code and keys inside a line. Code in a heading is as large as the heading. */
+:where(.document) code {
+  padding: 0 var(--space-4); border-radius: var(--radius-md); background: var(--fill-bg, var(--color-bg-sunken)); color: inherit;
+  font: var(--text-code-large-regular);
+}
+:where(.document) h1 code { font: var(--text-code-title-medium); letter-spacing: var(--text-code-title-medium-tracking); }
+:where(.document) h2 code { font: var(--text-code-heading-medium); letter-spacing: var(--text-code-heading-medium-tracking); }
+:where(.document) :is(h3, h4, h5, h6) code { font: var(--text-code-large-medium); letter-spacing: var(--text-code-large-medium-tracking); }
+:where(.document-compact) { font: var(--text-body-regular); letter-spacing: var(--text-body-regular-tracking); }
+:where(.document-compact) :is(h1, h2) { font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
+:where(.document-compact) :is(h3, h4, h5, h6) { font: var(--text-body-semibold); letter-spacing: var(--text-body-semibold-tracking); }
+:where(.document-compact) :is(h1, h2) code { font: var(--text-code-large-medium); letter-spacing: var(--text-code-large-medium-tracking); }
+:where(.document-compact) :is(h3, h4, h5, h6) code { font: var(--text-code-medium); letter-spacing: var(--text-code-medium-tracking); }
+:where(.document-compact) :not(h1, h2, h3, h4, h5, h6) > code { font: var(--text-code-regular); letter-spacing: var(--text-code-regular-tracking); }
+:where(.document) kbd {
+  display: inline-block; padding: 0 var(--space-6); border-radius: var(--radius-sm); background: var(--fill-bg, var(--color-bg-sunken)); color: var(--color-fg-muted);
+  font: var(--text-caption-regular);
+}
+.document kbd { line-height: var(--space-20); }
+/* Code shows each character as it is written, never two as one sign, as a Code line does. */
+.document code { font-variant-ligatures: none; }
+
+/* Block=List, Numbers and Tasks: the marks stand in a column of their own, which is wider once a number has two digits,
+   and a task's box in the place of its mark, in a message (ui/conversation.css) as well. The box is a Checkbox
+   (ui/forms.css), in full colour though disabled. */
+:where(.document) ul { padding-left: var(--space-20); }
+:where(.document) ol { padding-left: var(--space-24); }
+:where(.document) ol:where(:has(> li:nth-child(10))) { padding-left: var(--space-32); }
+:where(.document) ol > li { padding-left: var(--space-4); }
+:where(.document) li + li { margin-top: var(--space-8); }
+:where(.document) li > :is(ul, ol) { margin-top: var(--space-8); }
+:where(.document, .message-body) li:has(> input[type="checkbox"], > p > input[type="checkbox"]) {
+  --task-box-size: calc(var(--space-16) + var(--space-2));
+  margin-left: calc(-1 * var(--space-20)); padding-left: calc(var(--task-box-size) + var(--space-8)); list-style: none;
+}
+:where(.document, .message-body) li input[type="checkbox"] {
+  appearance: none; display: inline-grid; place-content: center; box-sizing: border-box; width: var(--task-box-size); height: var(--task-box-size);
+  margin: 0 var(--space-4) 0 calc(-1 * (var(--task-box-size) + var(--space-8))); border: 1px solid var(--color-border-control); border-radius: var(--radius-sm);
+  background: transparent; vertical-align: text-bottom;
+}
+:where(.document, .message-body) li input[type="checkbox"]:checked { border-color: transparent; background: var(--color-action-primary-bg); }
+:where(.document, .message-body) li input[type="checkbox"]:checked::before {
+  content: ""; width: var(--space-12); height: var(--space-12); background: var(--color-action-primary-fg);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Block=Code, Code on the canvas, Table, Quote and Rule. A long line of code scrolls in its place, and so does a wide
+   table, in a box of its own (lib/ui/document.js documentTables), so that it stays a table to assistive technology. */
+:where(.document) pre { padding: var(--space-16) var(--space-20); overflow: auto; border-radius: var(--radius-xl); background: var(--color-bg-canvas); font: var(--text-code-regular); }
+:where(.document) pre code { display: block; width: max-content; min-width: 100%; padding: 0; border-radius: 0; background: none; font: var(--text-code-regular); }
+.document-on-canvas pre, .document .card pre { background: var(--color-bg-surface); }
+.document-on-canvas .card pre { background: var(--color-bg-canvas); }
+.document-table { margin: 0 calc(-1 * var(--space-4)) var(--space-14); padding: 0 var(--space-4); overflow: auto; }
+.document-change .document-table { margin-inline: 0; padding-inline: 0; }
+@media print {
+  :where(.document) pre { overflow: visible; white-space: pre-wrap; overflow-wrap: anywhere; }
+  :where(.document) pre code { width: auto; }
+  .document-table { overflow: visible; }
+  .document-table-wide :is(th, td) { padding-right: var(--space-8); overflow-wrap: anywhere; }
+}
+:where(.document) table { width: 100%; border-collapse: collapse; font: var(--text-body-large-regular); }
+:where(.document) :is(th, td) { padding: var(--space-10) var(--space-20) var(--space-10) 0; vertical-align: baseline; }
+:where(.document) th { color: var(--color-fg-subtle); font: var(--text-small-semibold); }
+:where(.document) th:not([align]) { text-align: start; }
+:where(.document) :is(tr + tr, thead + tbody > tr) > * { border-top: 1px solid var(--color-border-default); }
+:where(.document) :is(th, td) code { padding: 0; background: none; color: var(--color-fg-muted); font: var(--text-code-regular); }
+:where(.document) a code { color: inherit; }
+:where(.document) blockquote { padding: 0 var(--space-16); border-left: 3px solid var(--color-border-strong); color: var(--color-fg-muted); }
+:where(.document) hr { height: 0; overflow: visible; border: 0; border-top: 1px solid var(--color-border-default); }
+
+/* Diagram: a mermaid block as its drawing (lib/diagrams.js). State=Shrunk is one its document shows narrower than its full
+   size, which opens at that size in a Dialog, and one that can't be drawn says why over its source. Its ground is
+   the page's, which hides a line where words lie over it. */
+.diagram { --diagram-ground: var(--color-bg-surface); overflow: auto; text-align: center; }
+.document-on-canvas .diagram { --diagram-ground: var(--color-bg-canvas); }
+.diagram svg { max-width: 100%; height: auto; vertical-align: top; }
+.diagram-shrunk { border-radius: var(--radius-md); cursor: zoom-in; }
+.document .diagram-error { margin-bottom: var(--space-8); color: var(--color-status-danger-fg); font: var(--text-small-medium); }
+
+/* The components an MDX page draws in place of Starlight's (frames/starlight.js), spaced as the document's own blocks: a
+   box, which is an aside or a card, a grid of cards, steps and tabs. Their look is their own families', but for a card
+   where the document stands in a card itself: a shadow alone would hardly set it off there, so it is sunken. */
+.document :is(.document-box, .document-cards, .document-steps, .document-tabs) { margin: 0 0 var(--space-14); }
+.document .document-cards > .document-box { margin: 0; }
+.document:not(.document-on-canvas) .card { background: var(--color-bg-canvas); --fill-bg: var(--color-bg-surface); box-shadow: none; }
+.document-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-16); }
+.document-tab-panel { padding-top: var(--space-14); }
+
+/* What holds blocks of its own adds nothing around them. */
+.document > :first-child, .document :is(li, blockquote, td, .document-box-content, .document-tab-panel) > :first-child:not(ul, ol) { margin-top: 0; }
+.document > :last-child, .document :is(li, blockquote, td, .document-box-content, .document-tab-panel, .md-fold) > :last-child { margin-bottom: 0; }
+
+/* Document mark: what a change did to a document, on the document itself, which stays laid out as it is. The API marks
+   the elements (internal/adapters/markdown/diff.go): a block on its tint across the frame, with a bar at the frame's
+   edge, or the bar alone when the change is inside it; the words of an ins, a del or a link on their tint. */
+.document-change { padding: var(--space-12) var(--space-24); overflow-x: clip; }
+.md-added { --mark-fg: var(--color-status-success-fg); --mark-bg: var(--color-status-success-bg); }
+.md-removed { --mark-fg: var(--color-status-danger-fg); --mark-bg: var(--color-status-danger-bg); color: var(--color-fg-muted); text-decoration: line-through; }
+.md-changed { --mark-fg: var(--color-status-info-fg); --mark-bg: transparent; }
+:is(.md-added, .md-removed) { --fill-bg: var(--color-bg-surface); }
+a.md-changed { --mark-bg: var(--color-status-info-bg); }
+.md-removed img { opacity: .5; }
+/* The tint reaches 4px over and under the block, and its gradient is fixed to the frame, so that the bar stands at the
+   frame's edge however deep the block is. */
+:is(.md-added, .md-removed, .md-changed):not(ins, del, a, tr, td, th, thead, tbody, tfoot, pre, .document-table, .diagram, .document-box, :is(.document-box, .document-steps) *) { position: relative; }
+:is(.md-added, .md-removed, .md-changed):not(ins, del, a, tr, td, th, thead, tbody, tfoot, pre, .document-table, .diagram, .document-box, :is(.document-box, .document-steps) *)::before {
+  content: ""; position: absolute; z-index: -1; inset: calc(-1 * var(--space-4)) -100vw;
+  background: linear-gradient(to right, var(--mark-fg) 0 3px, var(--mark-bg) 3px) fixed;
+}
+/* What scrolls would take that for something to scroll to, and a component's own ground would hide it, so the tint there
+   is the image of the block's border: out to the frame's edges, or just past the block inside a component. */
+:is(pre, .document-table, .diagram, :is(.document-box, .document-steps) :not(ins, del, a, tr, td, th, thead, tbody, tfoot, .document-box)):is(.md-added, .md-removed, .md-changed) {
+  border-image: linear-gradient(to right, var(--mark-fg) 3px, var(--mark-bg) 3px) fill 0 / 0 / var(--mark-reach);
+}
+pre:is(.md-added, .md-removed) { background: none; }
+.document-change { --mark-reach: 0 var(--space-24); }
+.document-change :is(.document-box, .document-steps) { --mark-reach: var(--space-4) var(--space-12); }
+.document-box:is(.md-added, .md-removed, .md-changed) { background-image: linear-gradient(var(--mark-bg), var(--mark-bg)); box-shadow: inset 3px 0 0 var(--mark-fg); }
+:is(tr, td, th):is(.md-added, .md-removed) { background: var(--mark-bg); }
+:is(td.md-changed, th.md-changed, tr.md-added > :first-child, tr.md-removed > :first-child) { box-shadow: inset 3px 0 0 var(--mark-fg); }
+.document-change :is(td, th) { padding-left: var(--space-12); }
+:is(ins, del, a):is(.md-added, .md-removed, .md-changed) { padding: 0 var(--space-2); border-radius: var(--radius-2xs); background: var(--mark-bg); }
+ins.md-added { text-decoration: none; }
+pre :is(ins, del):is(.md-added, .md-removed) { display: block; padding: 0; border-radius: 0; }
+/* A tab's panel shows when it changed, though its tab isn't the selected one. */
+:where(.document-tab-panel[hidden]):is(.md-added, .md-removed, .md-changed, :has(.md-added, .md-removed, .md-changed)) { display: block; }
+/* One side of a change laid out Split: the document before it, without what it added, or after it, without what it removed. */
+.document-old .md-added, .document-new .md-removed { display: none; }
+/* There a changed block is blue on both sides, as a line that was replaced is (ui/code.css), and its changed words, a
+   link whose address changed among them, are marked as that line's are. A marked link has the words' own colour, since
+   a link's doesn't pass AA on every mark. */
+:is(.document-old, .document-new) .md-changed { --mark-bg: var(--color-status-info-bg); --fill-bg: var(--color-bg-surface); }
+.document-old .md-changed :is(.md-removed, .md-changed) { --mark-bg: var(--color-status-danger-mark); }
+.document-new .md-changed :is(.md-added, .md-changed) { --mark-bg: var(--color-status-success-mark); }
+:is(.document-old, .document-new) .md-changed :is(a.md-changed, :is(.md-added, .md-removed) a) { color: inherit; }
+:is(.document-old, .document-new) :is(td, th).md-changed { background: var(--mark-bg); }
+:is(.document-old, .document-new) pre.md-changed { background: none; }
+
+/* State=Fold: the blocks between two changes that didn't change, as a row across the frame that says how many. */
+.md-fold > summary {
+  display: flex; align-items: center; gap: var(--space-8); margin: 0 calc(-1 * var(--space-24)); padding: var(--space-6) var(--space-24);
+  background: var(--color-bg-canvas); color: var(--color-fg-muted); font: var(--text-small-regular); list-style: none; cursor: pointer;
+}
+.md-fold > summary::-webkit-details-marker { display: none; }
+.md-fold > summary::before {
+  content: ""; flex: none; width: var(--size-icon-sm); height: var(--size-icon-sm); background: var(--color-fg-subtle);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 12H8M12 16v6M12 2v6M16 12h-2M22 12h-2M4 12H2m7 7 3 3 3-3M9 5l3-3 3 3'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.md-fold[open] > summary { margin-bottom: var(--space-14); }
+.md-fold[open] > summary::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 12H8M12 22v-6M12 8V2m3 17-3-3-3 3M15 5l-3 3-3-3M16 12h-2M22 12h-2M4 12H2'/%3E%3C/svg%3E");
+}
+.md-fold > summary:focus-visible { outline-offset: -2px; }
+
+/* The frame Mermaid draws diagrams in (lib/diagrams.js): off screen but laid out, since Mermaid measures the text it
+   draws. */
+.diagram-renderer { position: fixed; left: -10000px; top: 0; width: 1200px; height: 800px; border: 0; visibility: hidden; }

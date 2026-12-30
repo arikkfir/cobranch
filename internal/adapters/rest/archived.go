@@ -170,6 +170,7 @@ func archivedBranch(b code.ArchivedBranch) ArchivedBranch {
 		ended := autoMergeEnded(*b.AutoMergeEnded)
 		out.AutoMergeEnded = &ended
 	}
+	out.Stops = branchStops(b.Stops)
 	return out
 }
 

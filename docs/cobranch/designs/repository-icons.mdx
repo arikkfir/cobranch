@@ -7,7 +7,7 @@ import { Badge } from '@astrojs/starlight/components';
 
 <Badge text="Asked by the owner 2026-12-18" variant="note" /> · [ENG-471](https://linear.app/arikkfir/issue/ENG-471), reworked by [ENG-473](https://linear.app/arikkfir/issue/ENG-473) · Worked out by the Git servers; no new workload
 
-A repository's icon says what the repository is. The organization's default model reads the README's text and picks one icon from a fixed set of the Console's icons. The Console shows that icon in place of the folder glyph in the sidebar. A repository keeps the folder glyph when it has no README, when its organization has no default model, or when the model's answer names no icon of the set.
+A repository's icon says what the repository is. The organization's default model reads the README's text and picks one icon from a fixed set of the Console's icons. The Console shows that icon in place of the folder glyph in the island's menu of repositories. A repository keeps the folder glyph when it has no README, when its organization has no default model, or when the model's answer names no icon of the set.
 
 ## What the model reads and answers
 
@@ -57,31 +57,31 @@ sequenceDiagram
     Git->>DB: the default model, its provider's key secret and its prices
     Git->>Model: system message, icon names and README text
     Model-->>Git: one icon name
-    Git->>DB: icon_spend row, then the icon
+    Git->>DB: repository_spend row, then the icon
     DB-->>Console: the row's change notifies the repository's followers
 ```
 
 - Every Git server replica runs a loop. It works out the due icons at once when it starts, again on each push's notification, and every 5 minutes. Two replicas may pick the same icon at once. Both record an answer, so that is harmless, but both calls are paid.
 - The Git server reads the README from a snapshot of the repository in its own process. It acts for nobody, so it needs no viewer's token. It opens the provider's key with the secrets key, as the publication guard opens secrets.
-- The call goes straight to the provider through the model adapter that agents' calls use.
-- A change of the icon notifies the repository's followers, so the sidebar draws the new icon without a reload.
+- The call goes straight to the provider, or to the gateway that `agents.providerURLs` names for it, through the model adapter that agents' calls use.
+- A change of the icon notifies the repository's followers, so an open menu draws the new icon without a reload.
 
 ## What it costs
 
-Each call's tokens and cost go to table `icon_spend`. The cost comes from the model catalog's prices, and is zero when the catalog has no prices for the model. The organization's spend counts these calls under their model, with no task, beside its agents' calls. The overview counts them on their day and against their repository. The Quotas page's "Spent this month" counts them too. A README is sent only when it changes or the default model changes, so each README costs one short call.
+Each call's tokens and cost go to table `repository_spend`, whose `purpose` tells them from those of [written overviews](./written-overviews.mdx). The cost comes from the model catalog's prices, and is zero when the catalog has no prices for the model. The organization's spend counts these calls under their model, with no task, beside its agents' calls. The overview counts them on their day and against their repository. The Quotas page's "Spent this month" counts them too. A README is sent only when it changes or the default model changes, so each README costs one short call.
 
 ## The API and the Console
 
-`RepositorySummary.icon` (REST and GraphQL) is the icon's name. It is absent for the folder glyph. Visitors read the table as they read the repository: only a public repository's row. `icon_spend` is closed to visitors, like all spend.
+`RepositorySummary.icon` (REST and GraphQL) is the icon's name. It is absent for the folder glyph. Visitors read the table as they read the repository: only a public repository's row. `repository_spend` is closed to visitors, like all spend.
 
-The sidebar's repository item draws the named icon at the glyph's size, 16 px, in the glyph's colour. The visibility icon sits after the status dot, as on every repository's row. Figma: [Nav/Sub item with picked icons](https://www.figma.com/design/ZJVoycorwQStSjh89hnSrK/Cobranch?node-id=612-159424), [Dark](https://www.figma.com/design/ZJVoycorwQStSjh89hnSrK/Cobranch?node-id=613-161159).
+A repository's row in the island's menu draws the named icon at the glyph's size, 16 px, in the glyph's colour, and the visibility icon after the name. Figma: [Nav/Sub item with picked icons](https://www.figma.com/design/ZJVoycorwQStSjh89hnSrK/Cobranch?node-id=612-159424), [Dark](https://www.figma.com/design/ZJVoycorwQStSjh89hnSrK/Cobranch?node-id=613-161159).
 
 ## Rejected options
 
 - **The first image the README shows** (the first version, ENG-471). An image is what the author placed, not what the README says. The owner wants the icon to come from the text.
 - **Match the README's words to icon names.** This needs no model and costs nothing. But a README rarely uses the icon's word, and a word out of context picks the wrong icon.
 - **Let the model draw an icon.** A model's free-form SVG is hard to keep safe and to match the Console's icons.
-- **Work it out when the API lists repositories.** That asks the model on every sidebar load. A stored answer costs one join.
+- **Work it out when the API lists repositories.** That asks the model each time the menu opens. A stored answer costs one join.
 - **Work it out in the push worker.** It has no access to repositories' objects. The Git servers keep them.
 
 ## Failure modes

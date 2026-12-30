@@ -23,6 +23,9 @@ func environment(e code.Environment) Environment {
 		}
 		out.Renders = append(out.Renders, render)
 	}
+	if e.BranchNumber != 0 {
+		out.BranchNumber = new(int32(e.BranchNumber))
+	}
 	out.State, out.FailureReason = EnvironmentState(e.State), optional(e.FailureReason)
 	out.RetryAt, out.ObservedAt = utc(e.RetryAt), utc(e.ObservedAt)
 	if e.Revision != "" {

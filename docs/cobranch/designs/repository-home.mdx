@@ -1,0 +1,197 @@
+---
+title: A repository's home
+description: How a repository stands now, what it did lately, and what its code says of itself, as its home says beside the README.
+---
+
+import { Badge } from '@astrojs/starlight/components';
+import { Flow } from './components/index.js';
+
+<Badge text="Proposed 2026-12-30" variant="caution" /> · Part of [Flow](./flow.mdx#the-repositorys-home) · Reads what [deliveries](./delivery.mdx), [performance](./performance.mdx) and [the merge queue](./merge-queue.mdx) keep · `KFIRS-952`, `KFIRS-953`, `KFIRS-954`
+
+A repository opens on its README. Beside it, the home says what the README can't: how the repository stands now, what it did in the last 30 days, and what its code says of itself. This page says what each of them counts, why it counts it so, and how the home shows it.
+
+[Written overviews](./written-overviews.mdx) says how Cobranch writes the overview of a repository without a README.
+
+## Two reads
+
+<Flow
+  id="fig-reads"
+  title="One read is followed, the other is read as the page opens"
+  label="A repository's home makes two reads. The standing says where main runs, and counts open branches, running runs and open issues. Changes to branches, runs, environments, deliveries, issues and tasks wake it, so the page follows it. The statistics sum up 30 days of pushes, commits, merges, runs and deliveries. They bring the code's facts too, which the Git servers work out after each push. The page reads them as it opens, and doesn't follow them."
+  width={924}
+  nodes={[
+      { id: 'live', kind: 'store', x: 24, y: 24, w: 230, h: 84, title: 'What is there now', lines: ['branches, runs, environments,', 'the merge queue, issues'] },
+      { id: 'past', kind: 'store', x: 24, y: 164, w: 230, h: 84, title: 'What happened', lines: ['pushes, commits, merges,', '`performance_days`'] },
+      { id: 'facts', kind: 'store', x: 24, y: 304, w: 230, h: 84, title: 'What the code says', lines: ['`repository_facts`, which the', 'Git servers work out'] },
+      { id: 'standing', x: 360, y: 24, w: 220, h: 84, title: 'The standing', lines: ['`getRepositoryStanding`'], tone: 'accent' },
+      { id: 'statistics', x: 360, y: 164, w: 220, h: 84, title: 'The statistics', lines: ['`getRepositoryStatistics`'], tone: 'accent' },
+      { id: 'home', x: 714, y: 94, w: 186, h: 84, title: 'The home', lines: ['beside the README'], tone: 'success' },
+    ]}
+  edges={[
+      { from: 'live', to: 'standing', label: 'wakes it' },
+      { from: 'past', to: 'statistics', label: 'summed' },
+      { points: [[254, 346], [470, 346], [470, 248]], label: 'as they are' },
+      { points: [[580, 66], [635, 66], [635, 122], [714, 122]], label: 'followed' },
+      { points: [[580, 206], [635, 206], [635, 150], [714, 150]], label: 'once' },
+    ]}
+/>
+
+They are two because they differ in four ways:
+
+|             | The standing                              | The statistics                                                                     |
+| ----------- | ----------------------------------------- | ---------------------------------------------------------------------------------- |
+| Changes     | With every push, run, delivery and issue  | Slowly: one more commit hardly moves 30 days                                       |
+| Costs       | About 30 ms for a busy repository         | About 100 ms for the same one                                                      |
+| Is followed | Yes: it takes `waitSeconds`               | No. A followed read is computed before it waits, so each open page would repeat it |
+| Differs by  | Who asks: what needs them, and its issues | The time zone, whose days it counts                                                |
+
+## The page
+
+<Flow
+  id="fig-page"
+  title="What each read fills"
+  label="The home of a repository, on a wide window. At the top is the large heading: name, who reads it, Clone and Settings. Under it are eight big tabs, each with a caption. Under them the README, or the overview that Cobranch wrote, takes most of the width, and a column of 296 pixels stands beside it. The standing fills the captions of the tabs and the column's first part, Now. The statistics fill the rest of the column: the last 30 days, who works on it, what it is written in, and About."
+  width={924}
+  groups={[{ x: 8, y: 8, w: 620, h: 404, label: 'The home, at 1440' }]}
+  nodes={[
+      { id: 'head', x: 24, y: 40, w: 588, h: 44, title: 'The heading', lines: ['name, who reads it, mirrors, Clone, Settings'] },
+      { id: 'tabs', x: 24, y: 96, w: 588, h: 44, title: 'Eight big tabs', lines: ['Overview, Branches, Files, Jobs, Delivery, …'], tone: 'accent' },
+      { id: 'readme', x: 24, y: 152, w: 380, h: 244, title: 'The README', lines: ['or the overview that', 'Cobranch wrote'] },
+      { id: 'now', x: 416, y: 152, w: 196, h: 68, title: 'Now', lines: ['main, branches, issues'], tone: 'accent' },
+      { id: 'days', x: 416, y: 232, w: 196, h: 164, title: 'The last 30 days', lines: ['four numbers, commits a day,', 'who works on it, what it', 'is written in, its license'], tone: 'success' },
+      { id: 'standing', x: 724, y: 128, w: 184, h: 68, title: 'The standing', lines: ['followed'], tone: 'accent' },
+      { id: 'statistics', x: 724, y: 280, w: 184, h: 68, title: 'The statistics', lines: ['read as it opens'], tone: 'success' },
+    ]}
+  edges={[
+      { points: [[724, 146], [668, 146], [668, 118], [612, 118]] },
+      { points: [[724, 178], [668, 178], [668, 186], [612, 186]] },
+      { from: 'statistics', to: 'days' },
+    ]}
+/>
+
+- **Each tab says how its part stands:** "7 moving · 5 quiet", "2 running now", "Production is live". Agents and Artifacts read their own lists for their count. The other captions come from the one standing, which the heading and the page share. Settings is a gear beside Clone, since it has nothing to say.
+- **A row of Now leads to what it is about.** Where `main` runs opens the environment, and a delivery that failed opens that delivery. What needs the viewer is in the colour of a warning.
+- **What isn't known isn't there.** A number that can't be counted is left out, never shown as zero, and a part with nothing in it is left out whole. When nothing happened in 30 days, one line says so.
+- **What the code says leads to where it says so:** the latest tag to its files, the count of commits to the history, and a license to its file. A repository without a license file says so.
+- **The README never waits for the figures.** The statistics come in after it, at once where the viewer saw them in the last minute. If they can't be read, a line says so in their place, with Try again.
+- **Nothing moves under the reader.** A new standing changes the captions and Now in place. Only a push to `main` draws the page again, since the README may have changed.
+- **Under 1024 the column goes under the README,** with Now on the left and the other parts on the right, and on a phone one under another. A phone keeps every figure. There the tabs are small, with a count where one is worth it, and the heading says how `main` stands in place of the description.
+- **Without a README,** the home opens on [the written overview](./written-overviews.mdx#on-the-page), or, where Cobranch wrote none, on `main`'s files, each under a notice that says so. Only then does it read the overview, and it follows it beside the standing.
+- **Clone opens a panel with one command to copy,** over HTTPS or SSH where the installation serves both, and the browser remembers which. Over HTTPS the panel makes the password that Git asks for: [a Git credential](./principals-and-permissions.mdx#git-credentials) for this repository alone, for an hour at most, that pushes only if whoever may push asks for that. The panel shows it once and keeps it nowhere. Over SSH, someone without a key is led to add one. A visitor reads the command alone. Figma draws [the panel](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=62-4997) and [its other states](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=587-59).
+- **Without a first commit** it says how to push one, or leads to the branches when an import left some.
+
+Figma draws [the page](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=62-4649), [the column's states](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=369-30857) and [the phone](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=342-8808).
+
+## How it stands
+
+| It says                                    | Counted from                                                                                                                                                                                                      |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main`: its commit, and how far that got   | The environments that follow `main`. One in dry mode delivers nothing, so it is left out                                                                                                                          |
+| Since when an environment holds its commit | The first delivery that brought the commit there after the last one that brought another. A resync brings nothing, so it moves no time                                                                            |
+| Open branches, Blocked ones, moving ones   | Live branches but `main` that aren't merged. One moves for 7 days after its last push, and is quiet after                                                                                                         |
+| Branches that need the viewer              | Those that are the viewer's to fix, to review or to merge, as the organization's page lists them, of every open branch. One whose jobs still run isn't counted, and neither is one that the queue holds           |
+| Branches in the queue                      | [The merge queue](./merge-queue.mdx)                                                                                                                                                                              |
+| The branches that move, and their authors  | [What a standing says to a list](./today.mdx#what-a-standing-says-to-a-list)                                                                                                                                      |
+| Running runs                               | Runs that run now. Those that wait or are queued aren't counted                                                                                                                                                   |
+| Open issues, and those Blocked             | The repository's issues, without its epics                                                                                                                                                                        |
+
+**`main` stands as the worst of its environments.** From the worst:
+
+| State         | An environment                                                   | The page may say                   |
+| ------------- | ---------------------------------------------------------------- | ---------------------------------- |
+| `failed`      | Its newest delivery failed, dry ones left out                    | "The delivery of 8d10c4e failed"   |
+| `unhealthy`   | It holds the commit, but its objects aren't all well             | "main is unhealthy in production"  |
+| `delivering`  | A delivery, or the rollout after it, is on its way               | "main is on its way to production" |
+| `undelivered` | It got no commit yet. `main` says so too when nothing follows it | "Nothing is delivered yet"         |
+| `live`        | It runs its commit well                                          | "main is live, since 14:20"        |
+
+## What it did
+
+The period is 30 days, or any span up to 92 days, in the viewer's time zone.
+
+| It says                                      | Counted from                                                                                                                              |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Branches merged                              | What pushes to `main` merged                                                                                                              |
+| Push to live, the median                     | From the push of the merged head until every environment that follows `main` held the merge, over the merges that went live in the period |
+| Runs and deliveries that succeeded or failed | [`performance_days`](./performance.mdx#what-is-counted), whose days are UTC days. A cancelled one counts as neither                       |
+| Commits a day                                | The commits first pushed in the period that a live branch or tag holds, each on the day it was made                                       |
+| Who wrote them                               | The author of each commit, as Cobranch matched them to an account                                                                         |
+| The size of its Git data                     | The packs it holds now                                                                                                                    |
+
+- **Push to live is absent when it can't be known:** when nothing follows `main`, when no merge went live in the period, and for merges from before Cobranch kept the time (migration `00165`) or from while nothing followed `main`, [a few older ones apart](#rollout).
+- **Commits fall into three groups:** people, agents, and automation, which is every other account, such as a job. An author Cobranch doesn't know counts as a person.
+- **What no live branch or tag holds isn't counted:** what a rewrite left behind, and work whose branch went without a merge. Everyone sees the same numbers, and a visitor learns nothing of [commits closed to them](./public-access.mdx).
+- **A commit counts once.** A rebase or a cherry-pick leaves copies with the same author, time and message, and they count as one. A merge commit isn't counted.
+- **An imported history stays in its past.** A commit is of the day it was made, not of the day an import pushed it. When its own clock says a day after its push, the push's day counts.
+- **At most 10 people and 10 agents are named,** those who wrote last. The counts cover all.
+
+## What the code says of itself
+
+| It says                            | Worked out from                                                                                                                                                                                                                                  |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The languages, each with its share | The bytes of `main`'s files, by their extensions. [Generated and vendored files](./reviews.mdx#generated-files) aren't counted, and neither are prose, data such as JSON and YAML, and files over 1 MiB, unless `.gitattributes` says that they aren't generated                                          |
+| The licenses                       | The text of up to 5 files at the root that are named like `LICENSE` or `COPYING`. A license is named by its SPDX identifier when known licenses cover 75% of the file. Otherwise it is "not recognized", which isn't the same as no license file |
+| How many commits, and since when   | `main`'s whole history, and the earliest of the commits it started from                                                                                                                                                                          |
+| The latest tag                     | The newest tag, by an annotated tag's own date, otherwise by its commit's                                                                                                                                                                        |
+
+```mermaid
+flowchart LR
+  P["A push, a merge,<br/>or every 5 minutes"] --> C["A Git server claims the<br/>repository pushed to last<br/>whose facts are due"]
+  C --> H{"Did main<br/>move?"}
+  H -->|yes| R["Read the files,<br/>the licenses and<br/>the history"]
+  H -->|no| T["Read the<br/>latest tag"]
+  R --> T
+  T --> S["Record the facts, the push<br/>and the version"]
+  R -.->|it failed| W["Leave it for an hour,<br/>and keep the last facts"]
+```
+
+- **They are due by state, not by event.** A repository is due when its newest push isn't the one that its facts take in. So a new repository, a push, a merge, a tag and a repository from before this change are all the same case.
+- **They have a version.** When Cobranch learns to count another language, its version goes up, and every repository is due again.
+- **No push waits for them.** Every Git server runs a loop beside the one that picks [icons](./repository-icons.mdx). It reads a snapshot, in its own process, and acts for nobody.
+- **One Git server at a time.** A claim holds a repository for 10 minutes, and working out its facts takes 5 at most. A server that stops leaves it to the others once the claim ends.
+- **Measured** on Cobranch's own repository, with 2,700 files, 3,500 commits and 100 MB of Git data: 0.4 seconds from the push's notification to the facts, in a Git server that held 190 MiB in all.
+
+## What wakes the standing
+
+Every change to a followed table already names its organization and, for most, its repository on channel `cobranch_changes`. An issue and an agent's task named their organization alone, so a page that follows one repository slept through them. Now they name both.
+
+## Decisions
+
+| #   | Decision                                                                                         | Status            | Rejected                                                                                                                                   |
+| --- | ------------------------------------------------------------------------------------------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| R1  | Two reads, one followed                                                                          | Proposed          | One read: every push would sum 30 days again, for every open page                                                                          |
+| R2  | `main` stands as the worst of its environments                                                   | Proposed          | The best, or the one named production: a failed delivery would hide, and Cobranch doesn't know which target is production                  |
+| R3  | Push to live starts at the push of the merged head                                               | Agreed 2026-12-29 | From the merge: it leaves out the review and the queue, which are most of the wait                                                         |
+| R4  | Three groups of authors, by the account behind a commit                                          | Agreed 2026-12-29 | Reading a commit's trailers: anyone may write anything there                                                                               |
+| R5  | Only a commit's author counts                                                                    | Proposed          | Its committer too: a rebase or a merge by the queue would add people who wrote nothing                                                     |
+| R6  | Runs and deliveries count by UTC day, commits by the viewer's day                                | Proposed          | Counting runs again by the viewer's day: `performance_days` answers 30 days in 5 ms, and a day more or less at one end doesn't move a rate |
+| R7  | The statistics count among [a visitor's costly reads](./public-access.mdx)                       | Proposed          | Counting them as any read: a visitor who asks for 92 days in a loop would keep the database busy                                           |
+| R8  | Commits count while a live branch or tag holds them                                              | Proposed          | Every commit ever pushed: a branch pushed again in a new shape would count twice, and a visitor would learn of commits closed to them      |
+| R9  | The tabs' captions and Now come from one read                                                    | Proposed          | A read for each tab: eight requests for a line of words                                                                                    |
+| R10 | A phone keeps every figure, under the README                                                     | Proposed          | Fewer on a phone, as Figma first drew it: they are as true there, and cost nothing more                                                    |
+| R11 | "Files", not "Code"                                                                              | Proposed          | Figma's "Code": every page, address and guide says files                                                                                   |
+| R12 | The code's facts come with the statistics                                                        | Proposed          | A read of their own: one more request for a few lines that the page shows at the same moment                                               |
+| R13 | A language is known by its files' extensions, in a list of Cobranch's own                        | Proposed          | go-enry, which knows every language that GitHub does and reads a file whose extension is ambiguous: far more data, for a few files         |
+| R14 | A license is recognized by its text, with Google's licensecheck, from 75% on, as pkg.go.dev does | Proposed          | Its file's name or its first line: a text with other terms in it would pass for the license                                                |
+| R15 | "The latest tag", by its date                                                                    | Agreed 2026-12-29 | "The latest release", since Cobranch has tags and no releases; and the highest version, since not every tag names one                      |
+
+## Security and failure modes
+
+| What could go wrong                                       | What holds it                                                                                                                                                                                                                                                                   |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Someone reads the figures of a repository they can't read | Both reads take `repo.read` and answer that the repository isn't there without it. Every table is behind [tenant isolation](./tenant-isolation.mdx) too                                                                                                                         |
+| A visitor learns what is closed to them                   | The queue and what needs the viewer are absent for them, never zero. The issues are absent for anyone who doesn't read them                                                                                                                                                     |
+| A visitor learns who works in a private organization      | They see the names that the repository's commits already show them. The counts say how many there are, without naming the rest                                                                                                                                                  |
+| A large repository makes the home slow                    | Measured on a repository of 60,000 commits, 120,000 runs and 20,000 pushes in a year, beside nine smaller ones. The standing takes 30 ms with 150 branches open and 40 with 3,000. The statistics take 170 ms for 30 days and 350 ms for 92, and no more as the years add up    |
+| The Git server is down                                    | Neither read asks it: everything is in the database. The code's facts stay those of its last push that a Git server saw                                                                                                                                                         |
+| A huge or hostile repository keeps a Git server busy      | It has 5 minutes, and waits an hour once it fails. At most 100,000 files count, none over 1 MiB is read, and 128 KiB of each license file is. The repository pushed to last goes first, so it holds up no other push                                                            |
+| The home shows facts of the code as it was                | For the seconds until a Git server took the push in. Until the first time, the parts that say them are left out                                                                                                                                                                 |
+
+## Rollout
+
+- **The two reads:** one migration replaces the triggers that notify of a change to `issues` and to `agent_tasks`. It adds no table and changes no row. Replacing a trigger waits for the transactions that write to its table, so the migration gives up after 10 seconds and the migrate Job tries again. To roll back, revert the change: its down migration puts the old triggers back, and the pages follow as before. Merges that were recorded while nothing followed `main`, between migration `00165` and this change, keep the time at which their push was processed. In a repository whose first environment of `main` came since, they count in push to live until their period is over.
+- **The code's facts:** one migration adds table `repository_facts`. Every repository is due at once on the first day, and each Git server works them out one after another, those pushed to last first. To roll back, revert the change: its down migration drops the table, which holds nothing that can't be worked out again.
+
+## Open questions
+
+None.

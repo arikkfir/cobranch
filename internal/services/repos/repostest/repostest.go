@@ -217,7 +217,11 @@ func (s *Store) Access(_ context.Context, repoID uuid.UUID) ([]repos.Access, err
 			role, _ := s.role(g.Role)
 			i := slices.IndexFunc(out, func(a repos.Access) bool { return a.Principal.ID == g.Principal })
 			if i < 0 {
-				out = append(out, repos.Access{Principal: repos.Principal{ID: g.Principal, Kind: auth.KindUser, DisplayName: s.Orgs.Names[g.Principal]}})
+				kind := auth.KindUser
+				if _, ok := s.Orgs.AgentOrgs[g.Principal]; ok {
+					kind = auth.KindAgent
+				}
+				out = append(out, repos.Access{Principal: repos.Principal{ID: g.Principal, Kind: kind, DisplayName: s.Orgs.Names[g.Principal]}})
 				i = len(out) - 1
 			}
 			out[i].Grants = append(out[i].Grants, repos.Grant{Role: role, Through: through})
@@ -336,7 +340,7 @@ func (s *Store) PublicEntries(ctx context.Context, withoutIDs []uuid.UUID, after
 			continue
 		}
 		org := s.Orgs.Orgs[r.OrgID]
-		e := repos.HomeEntry{RepoID: id, OrganizationSlug: org.Slug, OrganizationName: org.Name, Slug: r.Slug, Name: r.Name,
+		e := repos.HomeEntry{RepoID: id, OrgID: org.ID, OrganizationSlug: org.Slug, OrganizationName: org.Name, Slug: r.Slug, Name: r.Name,
 			Description: r.Description, Visibility: repos.VisibilityPublic, PushedAt: s.RepoSummaries[id].LastPushAt}
 		if after == nil || repos.CompareHome(e.Cursor(), *after) > 0 {
 			out = append(out, e)

@@ -1,4 +1,4 @@
-// livelog.js keeps count of a log that a stream fills (lib/run.js, lib/delivery.js): which lines of a batch the log
+// livelog.js keeps count of a log that a stream fills (lib/logview.js): which lines of a batch the log
 // lacks. It also picks which of a delivery root's logs the delivery's page shows.
 
 // setupContainers are the containers every delivery root's pod runs before its own. The page shows their logs only

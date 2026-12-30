@@ -14,7 +14,7 @@ const FileUploadLifetime = time.Hour
 
 // FileUpload is what an upload password lets its holder do, once: add the file FileName to issue IssueNumber of an
 // organization, open to the issue's readers or not, as RequestedBy, through the credential they asked with
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issue-files.mdx, "Agents and scripts").
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issue-files.mdx, "Agents and scripts").
 type FileUpload struct {
 	ID, OrgID     uuid.UUID
 	OrgSlug       string

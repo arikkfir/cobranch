@@ -1,10 +1,10 @@
 // Package chats holds the chats on branches and issues: every branch carries a chat of threads of Markdown messages, a
 // thread perhaps anchored to lines of a file at a commit, which its viewers follow live
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "Branch chats"), and an
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "Branch chats"), and an
 // issue's comments are a chat of its own, whose threads point at no file
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issues.mdx, "Comments"). Beside them, each
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issues.mdx, "Comments"). Beside them, each
 // person has a private conversation, a chat only they read, about their organization, each of its repositories and
-// each of its agents (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/conversations.mdx).
+// each of its agents (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/conversations.mdx).
 package chats
 
 import (
@@ -143,7 +143,8 @@ func (s Subject) Private() bool {
 // root: the branch's page, on Files changed for a thread on lines, which the diff shows beside them; the archived
 // branch's, by its ID, since its name is free for another; the issue's; the organization's or the repository's page
 // for a conversation about it, the agent's for one with it. The fragment #message- and m's ID ends it, which that page
-// opens: the conversation pane opens at m, and a diff that shows m's thread opens it there too.
+// opens, or the Conversation page it leads to: the conversation opens at m, and a diff that shows m's thread opens it
+// there too.
 func (s Subject) MessagePath(m Message) string {
 	org := url.PathEscape(s.OrgSlug)
 	var page string

@@ -18,7 +18,7 @@ func (s *Service) WithNotifier(n live.Notifier) *Service {
 
 // FollowOrganization sends the organization's artifacts that ListOrganization lists for v and f at once, then again
 // each time they change (one made, revised, shared or deleted), until ctx ends or a read fails, and then closes the
-// channel. The Artifacts page and the sidebar follow them.
+// channel. The Artifacts page and the Artifacts menu follow them.
 func (s *Service) FollowOrganization(ctx context.Context, v Viewer, orgID uuid.UUID, f Filter) (_ <-chan []Artifact, err error) {
 	ctx, span := tracer.Start(ctx, "artifacts.Service.FollowOrganization", trace.WithAttributes(orgAttr(orgID)))
 	defer span.End()

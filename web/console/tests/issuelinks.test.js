@@ -1,5 +1,5 @@
-// Tests of the words for a branch's links to issues (lib/issues.js): the branch page's meta line, what made each link
-// in its link dialog, and the issue's activity. Run with `node --test web/console/tests/`.
+// Tests of the words for a branch's links to issues (lib/issues.js): the branch page's meta line, and what made each link
+// in its link dialog. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -25,12 +25,12 @@ globalThis.addEventListener = () => {};
 globalThis.setInterval = () => 0;
 // The status icons read the statuses of the issues they show (lib/statusicons.js). Those reads aren't found here.
 globalThis.fetch = async () => ({ ok: false, status: 404, headers: { get: () => null }, json: async () => ({}) });
-const { branchIssueLinks, causeWords, linkEventWords, linkHow } = await import("../public/assets/lib/issues.js");
+const { branchIssueLinks, linkHow } = await import("../public/assets/lib/issues.js");
 
 // shown is what parts read as text: each status icon as its word in brackets, each link as its text, then where it
 // leads.
 const shown = (parts) => [parts].flat(Infinity).filter((p) => p != null).map((p) => (typeof p === "string" ? p
-  : p.className.includes("status-icon") ? "[" + p.attributes.get("aria-label") + "]" : p.children.join("") + " <" + p.attributes.get("href") + ">")).join("");
+  : p.className.includes("status-icon") ? "[" + p.children.map((c) => c.attributes.get("aria-label") ?? c.children.join("")).join("") + "]" : p.children.join("") + " <" + p.attributes.get("href") + ">")).join("");
 
 test("branchIssueLinks", () => {
   const org = { slug: "acme" };
@@ -59,43 +59,4 @@ test("linkHow", () => {
       want: "Linked by hand, and its description says part of" },
   ];
   for (const { name, link, want } of tt) assert.equal(linkHow(link), want, name);
-});
-
-test("linkEventWords", () => {
-  const branch = (fields) => ({ repository: "website", name: "feature", ...fields });
-  const tt = [
-    { name: "linked by its name", e: { kind: "issue.branch_linked", branch: branch({ origin: "name", verb: "fixes" }) },
-      want: "linked website/feature, which fixes it, by its name" },
-    { name: "linked by its description as part of it", e: { kind: "issue.branch_linked", branch: branch({ origin: "description", verb: "part-of" }) },
-      want: "linked website/feature, which is part of it, by its description" },
-    { name: "linked by hand", e: { kind: "issue.branch_linked", branch: branch({ origin: "hand", verb: "fixes" }) }, want: "linked website/feature, which fixes it, by hand" },
-    { name: "its verb changed by hand", e: { kind: "issue.branch_linked", branch: branch({ origin: "hand", verb: "fixes", previousVerb: "part-of" }) },
-      want: "changed website/feature from part of to fixes, by hand" },
-    { name: "its verb changed by its description", e: { kind: "issue.branch_linked", branch: branch({ origin: "description", verb: "part-of", previousVerb: "fixes" }) },
-      want: "changed website/feature from fixes to part of, by its description" },
-    { name: "linked by its name before verbs", e: { kind: "issue.branch_linked", branch: branch({ origin: "name" }) }, want: "linked website/feature by its name" },
-    { name: "linked by hand before verbs", e: { kind: "issue.branch_linked", branch: branch({ origin: "hand" }) }, want: "linked website/feature" },
-    { name: "unlinked by hand", e: { kind: "issue.branch_unlinked", branch: branch({ origin: "hand" }) }, want: "unlinked website/feature" },
-    { name: "unlinked by its description", e: { kind: "issue.branch_unlinked", branch: branch({ origin: "description" }) },
-      want: "unlinked website/feature, whose description no longer names it" },
-    { name: "a branch the viewer can't read", e: { kind: "issue.branch_linked", branch: { origin: "name", verb: "fixes" } },
-      want: "linked a branch of a repository you don't read, which fixes it, by its name" },
-  ];
-  for (const { name, e, want } of tt) assert.equal(linkEventWords(e), want, name);
-});
-
-test("causeWords", () => {
-  const tt = [
-    { name: "a review", cause: { repository: "website", branch: "feature", event: "reviewed" }, want: "website/feature got a review" },
-    { name: "a merge", cause: { repository: "website", branch: "feature", event: "merged" }, want: "website/feature was merged" },
-    { name: "a delivery", cause: { repository: "website", branch: "feature", event: "delivered" }, want: "website/feature was delivered" },
-    { name: "new commits after a merge", cause: { repository: "website", branch: "feature", event: "pushed" }, want: "website/feature got new commits" },
-    { name: "a change of the verb", cause: { repository: "website", branch: "feature", event: "verb_changed" }, want: "website/feature changed its verb" },
-    { name: "a branch the viewer can't read", cause: { event: "archived" }, want: "a branch of a repository you don't read was archived" },
-    { name: "an issue that joined an epic", cause: { issue: "ACME-5", event: "joined" }, want: "ACME-5 joined it" },
-    { name: "an issue that left an epic", cause: { issue: "ACME-5", event: "left" }, want: "ACME-5 left it" },
-    { name: "an epic's issue, deleted", cause: { event: "deleted" }, want: "an issue you don't read was deleted" },
-    { name: "an epic's issue of another status", cause: { issue: "ACME-5", event: "status_changed" }, want: "ACME-5 changed status" },
-  ];
-  for (const { name, cause, want } of tt) assert.equal(causeWords(cause), want, name);
 });

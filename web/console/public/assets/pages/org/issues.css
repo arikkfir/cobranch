@@ -1,113 +1,77 @@
-/* The issues pages' layout: the list's filters, its menus and its empty card, New issue's card, the labels' table,
-   and an issue's page, its main column and its description beside its properties; the components draw everything
-   else. */
-.new-issue { max-width: calc(3 * var(--size-sidebar)); }
-.new-issue > .card-body { gap: var(--space-16); }
-.issue-columns { display: flex; align-items: flex-start; gap: var(--space-24); }
-.issue-main { display: flex; flex-direction: column; gap: var(--space-24); flex: 1; min-width: 0; }
-.issue-side { display: flex; flex-direction: column; gap: var(--space-24); flex: none; width: var(--size-pane); }
-.issue-side > .btn { width: 100%; }
-/* A view of the issues: the view bar, 8px between its controls and a 1x20 divider after the views menu; the filters, 12px
-   apart, the search 320px wide; then the groups, 24px apart, each a Table/Group header 8px over its grid. */
-.issues-view-bar, .issues-filters, .issues-view-actions, .issues-conditions { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
-.issues-filters { gap: var(--space-12); }
-.issues-filters > .input { flex: 0 1 320px; }
-.issues-conditions { flex-wrap: wrap; }
-.issues-conditions:empty { display: none; }
-.issues-spacer { flex: 1; }
-.issues-view-divider { flex: none; width: 1px; height: 20px; background: var(--color-border-default); }
-.issues-count { color: var(--color-fg-muted); font: var(--text-body-small); white-space: nowrap; }
-.issues-match > .segmented { width: 160px; }
-.issues-layout > .segmented { width: 140px; }
-/* The groups scroll sideways together once their columns are wider than the page, the Issue column 240px at least. */
-.issues-groups { display: flex; flex-direction: column; gap: var(--space-24); min-width: 0; overflow-x: auto; }
-.issues-group { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
-.issues-table { table-layout: fixed; }
+/* The issues pages' layout: a view's table and board, over which lib/viewbar.css lays the view's head and bar, and the side
+   panel; an issue's page is in issue.css, and the components draw everything else. */
 /* The board reaches the page's bottom, and is 480px high at least, past which the page scrolls: it scrolls both ways
-   itself, with its columns' names held at its top and its lanes' at its left. Its columns are 264px wide, 12px apart. */
+   itself, with its columns' names held at its top and its lanes' at its left. Its edges are past the page's own by the
+   room that its cards' shadows and outlines take. Its columns share its width, from 200px, the 12px between them with it. */
 .app-content:has(.issues-board) { display: flex; flex-direction: column; }
 .app-content > main.page:has(.issues-board) { display: flex; flex-direction: column; flex: 1 0 auto; }
 .issues-body:has(.issues-board) { flex: 1 0 480px; align-items: stretch; height: 0; }
 .issues-view-content:has(> .issues-board) { display: flex; }
-.issues-board { flex: 1; min-width: 0; overflow: auto; }
-.issues-board-grid {
-  display: grid; grid-template-columns: repeat(var(--issues-board-columns), 264px); grid-auto-rows: auto; grid-template-rows: auto minmax(0, 1fr);
-  column-gap: var(--space-12); width: max-content; min-height: 100%;
-}
-.issues-board-grid > .table-group-header { position: sticky; top: 0; z-index: 1; box-sizing: content-box; padding-bottom: var(--space-8); background: var(--color-bg-canvas); }
-.issues-board-lanes { grid-template-rows: none; align-content: start; }
-.issues-board-lane { grid-column: 1 / -1; padding-block: var(--space-12) var(--space-4); }
-.table-group-header + .issues-board-lane { padding-top: var(--space-4); }
-.issues-board-lane > .table-group-header { position: sticky; left: 0; width: max-content; }
-/* The side panel, 400px, beside the groups and level with their top: it stays in sight, with a scroll of its own, while
-   the page scrolls. Its sections lie flush in it, a line between them. */
-.issues-body { display: flex; align-items: flex-start; gap: var(--space-24); min-width: 0; }
+.issues-board { --issues-board-room: var(--space-20); --issues-column-width: 200px; container-type: inline-size; flex: 1; min-width: 0; margin-inline: calc(-1 * var(--issues-board-room)); overflow: auto; }
+.issues-board-canvas { display: flex; flex-direction: column; min-width: calc(var(--issues-board-columns) * var(--issues-column-width) + 2 * var(--issues-board-room)); min-height: 100%; padding: 0 var(--issues-board-room); overflow: clip; }
+.issues-board-grid { --board-lane-left: var(--issues-board-room); display: grid; grid-template-columns: repeat(var(--issues-board-columns), minmax(var(--issues-column-width), 264px)); flex: none; }
+/* A card that scrolls under a column's name goes out of sight there, and the ground of a cell that takes a card shows. */
+.issues-board-head { position: sticky; top: 0; z-index: var(--layer-part); background: linear-gradient(var(--color-bg-canvas) 0 0) no-repeat 0 0 / 100% calc(100% - var(--space-6)); }
+/* A column is as high as its cards, and takes one anywhere under its name, as far as the board goes. */
+.issues-board-grid:not(.issues-board-lanes) > .issues-board-cell { align-self: start; min-height: 120px; }
+.issues-board-grid:not(.issues-board-lanes) > .issues-board-cell::after { content: ""; position: absolute; inset: 100% 0 auto; height: 100dvh; }
+.issues-board-lane { grid-column: 1 / -1; }
+.issues-board-lanes > .issues-board-cell { margin-bottom: var(--space-14); }
+.issues-board-hint { position: sticky; left: var(--issues-board-room); box-sizing: border-box; width: calc(100cqi - 2 * var(--issues-board-room)); margin: 0; padding-block: var(--space-24); color: var(--color-fg-subtle); font: var(--text-small-regular); }
+.issues-body { display: flex; align-items: flex-start; min-width: 0; }
 .issues-view-content { flex: 1; min-width: 0; }
-.issue-panel { position: sticky; top: var(--space-24); flex: none; width: 400px; max-height: calc(100vh - var(--size-topbar) - 2 * var(--space-24)); overflow-y: auto; }
-.issues-body:has(.issues-board) > .issue-panel { align-self: flex-start; max-height: 100%; }
-.issue-panel > * { flex: none; }
-.issue-panel > .card { border: 0; border-top: 1px solid var(--color-border-subtle); border-radius: 0; }
-.issue-panel-header { position: sticky; z-index: 1; top: 0; padding-right: var(--space-12); background: var(--color-bg-surface); }
-.issue-panel-subject { margin: 0; padding: var(--space-16) var(--space-16) var(--space-4); font: var(--text-heading-small); letter-spacing: var(--text-heading-small-tracking); overflow-wrap: anywhere; }
-.issue-panel-note { padding: var(--space-16) var(--space-16) 0; }
-.issue-panel-note:last-child { padding-bottom: var(--space-16); }
-.issue-panel-note:has(> [hidden]) { display: none; }
+/* The side panel floats at the window's edge, over the ground, with a scroll of its own while the page scrolls, and the
+   page keeps clear of it: 24px at least, and up to 104 once the page's own margins leave the room. In a window of 1100 or
+   less it lies over the page, which keeps its width. Its head stays at its top. */
+.issue-panel { position: fixed; z-index: var(--layer-panel); top: calc(var(--inset-top) + var(--space-20) + var(--space-2)); right: var(--space-24); bottom: calc(var(--inset-bottom) + var(--space-10)); display: flex; flex-direction: column; gap: var(--space-16);
+  box-sizing: border-box; width: var(--issue-panel-width); padding: 0 var(--space-20) var(--space-20); overflow-y: auto; overscroll-behavior: contain; border-radius: var(--radius-4xl); background: var(--color-bg-surface); box-shadow: var(--shadow-floating); }
+.app-content:has(.issue-panel) { --issue-panel-width: 408px; }
+@media screen and (min-width: 1101px) {
+  .app-content:has(.issue-panel:not([hidden])) { --issue-panel-room: calc(var(--issue-panel-width) + var(--space-16));
+    padding-right: calc(var(--app-content-padding) + clamp(0px, var(--issue-panel-room) + 2 * var(--space-40) - (100% - var(--page-width)) / 2, var(--issue-panel-room))); }
+}
+.issue-panel[hidden] { display: none; }
+.issue-panel > *, .issue-panel > .issue-marks { flex: none; }
+.issue-panel-head { position: sticky; z-index: var(--layer-part); top: 0; display: flex; align-items: center; gap: var(--space-2); margin-inline: calc(-1 * var(--space-20)); padding: var(--space-16) var(--space-16) var(--space-2) var(--space-20); background: var(--color-bg-surface); }
+.issue-panel-key { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
+.issue-panel-key > .icon { margin-right: var(--space-6); }
+.issue-panel-link { color: inherit; text-decoration: none; }
+.issue-panel-link:hover { text-decoration: underline; }
+.issue-panel-title { margin: calc(-1 * var(--space-6)) 0 0; color: var(--color-fg-default); font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); overflow-wrap: anywhere; }
+.issue-panel-text { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
 .issue-panel-failure { display: block; }
-.issue-panel-description, .issue-panel-agent { padding: var(--space-16); border-top: 1px solid var(--color-border-subtle); }
-.issue-panel-agent > .btn { width: 100%; }
-.issue-panel > .issue-activity { gap: var(--space-8); padding-bottom: var(--space-16); border-top: 1px solid var(--color-border-subtle); }
-.issue-panel > .issue-activity > .section-header { padding: var(--space-12) var(--space-16) 0; }
-/* The view bar's menus and panels, and a cell's. */
-.issues-views-menu { width: 260px; }
-.issues-view-actions-menu { width: 240px; }
-.issues-group-panel { width: 280px; }
-.issues-sort-panel { width: 420px; }
-.issues-sort-rows { display: flex; flex-direction: column; gap: var(--space-8); align-items: flex-start; }
-.issues-sort-row { display: flex; align-items: center; gap: var(--space-8); align-self: stretch; }
-.issues-sort-row > .select { flex: 1; min-width: 0; }
-.issues-sort-row > .segmented { flex: none; width: 190px; }
-.issues-properties-menu { width: 240px; }
-.issues-add-filter-menu { width: 220px; }
-.issues-condition-panel { width: 300px; }
-.issues-condition { display: flex; flex-direction: column; gap: var(--space-12); }
-.issues-condition-head { display: flex; gap: var(--space-8); }
-.issues-condition-head > * { flex: 1; min-width: 0; }
-.issues-condition-values { display: flex; flex-direction: column; gap: var(--space-2); max-height: 320px; margin: 0 calc(-1 * var(--space-8)); overflow-y: auto; }
-.issues-cell-menu { width: 220px; }
-.issues-cell-menu:has(.subject-line) { width: auto; min-width: 220px; }
-.issue-more-menu, .epic-add-menu { width: 220px; }
-.labels-table { table-layout: fixed; }
-.labels-table th:nth-child(1) { width: 220px; }
-.labels-table th:nth-child(3) { width: 120px; }
-.labels-table th:nth-child(4) { width: 180px; }
+.issue-panel > .issue-assign { width: 100%; }
 .issue-task { flex: 1; }
 .issue-description { display: flex; flex-direction: column; gap: var(--space-12); }
-/* An editor's Description: its label, then Write and Preview, a 160px segmented control, at the end of its line. */
-.issue-description-label { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
-.issue-description-views { flex: none; width: 160px; }
-.issue-header { display: flex; flex-direction: column; gap: var(--space-8); }
-.issue-key { display: flex; align-items: center; gap: var(--space-8); }
+.issue-artifact-offers { display: grid; gap: var(--space-10); }
 .issue-marks { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); min-width: 0; }
-/* An epic's issues on its page: their heading, how many are delivered and Add issue, over the Meter, then the view of them.
-   Its board is as high as the window leaves under them, and 480px at least. */
+/* An epic's issues on its page, a view of them. Its board is as high as the window leaves under them, and 480px at least. */
 .epic-section { display: flex; flex-direction: column; gap: var(--space-16); min-width: 0; }
-.epic-section-head { display: flex; flex-direction: column; gap: var(--space-12); }
-.epic-section-head > .section-header { align-items: center; gap: var(--space-12); }
-.epic-section-head > .section-header > .btn { margin-left: auto; }
-.epic-section-head > .epic-meter { padding: 0; }
-.epic-section > .issues-body:has(.issues-board) { flex: none; height: max(480px, calc(100vh - 304px)); }
-/* An epic's Issues card in the side panel: its Meter under the header, then its issues, flush in the card. */
-.epic-meter { display: grid; padding: var(--space-12) var(--space-16) var(--space-16); }
-.issue-activity { display: flex; flex-direction: column; gap: var(--space-24); }
-.issue-events { display: flex; flex-direction: column; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
-@media (max-width: 1100px) {
-  .issue-columns { flex-direction: column; align-items: stretch; }
-  .issue-side { width: auto; }
-  .issue-panel { position: fixed; z-index: 9; top: var(--size-topbar); right: 0; bottom: 0; width: min(400px, 100%); max-height: none; border-width: 0 0 0 1px; border-radius: 0;
-    box-shadow: var(--shadow-elevation-3); }
+.epic-section > .issues-body:has(.issues-board) { flex: none; height: max(480px, calc(100dvh - var(--inset-top) - var(--inset-bottom) - 256px)); }
+/* A plan that waits, under its issue's row, across the columns from the issue's own on: a line, or the plan once it is open. */
+.epic-plan-row > td.epic-plan-cell { height: auto; padding: 0 var(--space-16) var(--space-10) calc(var(--space-16) + var(--space-28)); }
+tbody > .epic-plan-row:hover > td.epic-plan-cell { background: none; }
+.epic-plan-line { display: flex; align-items: center; gap: var(--space-10); min-height: var(--space-48); box-sizing: border-box; padding: var(--space-8) 0; color: var(--color-fg-muted); }
+.epic-plan-line.tone-warning { padding: var(--space-8) var(--space-8) var(--space-8) var(--space-14); border-radius: var(--radius-xl); background: var(--color-status-warning-bg); color: var(--color-status-warning-fg); }
+.epic-plan-words { flex: 1; min-width: 0; margin: 0; font: var(--text-small-medium); overflow-wrap: anywhere; }
+/* In the side panel the Meter lies between the section's header and its issues. */
+.issue-panel .epic-meter { padding: var(--space-4) 0 var(--space-8); }
+@media screen and (max-width: 767px) {
+  .issues-body { margin-top: calc(var(--space-20) - var(--space-24)); }
+  .issues-board { --issues-board-room: var(--space-16); }
+  .epic-section > .issues-body { margin-top: 0; }
+  .epic-plan-row > td.epic-plan-cell { padding: 0 0 var(--space-8); }
+  /* On a phone it covers the page between the header and the bar, and its ground goes on behind both. */
+  .issue-panel { inset: var(--inset-top) 0 var(--inset-bottom); width: auto; border-radius: 0; box-shadow: 0 0 0 var(--inset-bottom) var(--color-bg-surface); }
 }
-@media (max-width: 768px) {
-  .issues-view-bar, .issues-filters { flex-wrap: wrap; }
-  .issues-filters > .input { flex-basis: 100%; }
-  .labels-table :is(th, td):nth-child(2) { display: none; }
+/* On paper, which scrolls nowhere, the board shows as far as it goes and as high as its cards, and what follows it on the
+   page comes after, the side panel too. */
+@media print {
+  .issues-board { overflow: visible; }
+  .issues-board-canvas { min-width: 0; min-height: 0; overflow: visible; }
+  .issues-body { flex-direction: column; align-items: stretch; }
+  .issues-view-content:has(> .issues-board) { display: block; flex: none; } /* in a row, a card that goes to the next sheet lies over what follows */
+  .issues-body:has(.issues-board) { height: auto; }
+  .epic-section > .issues-body:has(.issues-board) { height: auto; }
+  .issue-panel { position: static; width: auto; margin-top: var(--space-24); box-shadow: none; }
 }

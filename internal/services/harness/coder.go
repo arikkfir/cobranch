@@ -16,7 +16,7 @@ import (
 // Coder is a coding agent's program, such as OpenCode, that takes a task's turns. It asks the model, shortens a long
 // conversation and runs its own file, search and shell tools, while the harness stays in charge: it serves the task's
 // tools, records what the program does, counts its turns and stops it at the task's limits
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "OpenCode").
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "OpenCode").
 type Coder interface {
 	// Start starts the program on the session and answers its work, which the caller closes; an *UnfitError when the
 	// workspace can't run the program at all.

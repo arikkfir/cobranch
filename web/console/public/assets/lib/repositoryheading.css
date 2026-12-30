@@ -1,0 +1,8 @@
+/* A repository's heading (lib/repositoryheading.js), as the section A repository of Figma's Repositories page draws it:
+   its Tiles stand further from the name than Facets do, and what the page shows as far from them. */
+.repository-heading { margin-bottom: var(--space-8); }
+.app-page-heading.repository-heading > nav:last-child { margin-top: var(--space-32); }
+@media screen and (max-width: 767px) {
+  .repository-heading { margin-bottom: 0; }
+  .app-page-heading.repository-heading > nav:last-child { margin-top: var(--space-16); }
+}

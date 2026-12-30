@@ -39,10 +39,10 @@ var outsidersReach = []string{"requestToJoin"}
 
 // costlyReads are the operations visitors reach that take the most of a server and of what it calls, which draw on
 // their address's costly reads besides its requests (server.CostlyReads): diffs, a rendered page's change,
-// blame, a tree's last commits and runs' and deliveries' logs.
+// blame, a tree's last commits, a repository's statistics and runs' and deliveries' logs.
 var costlyReads = []string{"getBranchDiff", "getBranchDiffCounts", "getArchivedBranchDiff", "getArchivedBranchDiffCounts", "getCommitDiff",
 	"getMarkdownDiff", "diffHTML", "getBlame", "getTreeCommits", "getRunLogs", "getRunLog", "getRunLogStream", "getDeliveryLogs", "getDeliveryLog",
-	"getDeliveryLogStream"}
+	"getDeliveryLogStream", "getRepositoryStatistics"}
 
 // maxVisitorBody is the most a visitor's request may send: two HTML documents of 1 MiB (diffHTML), as JSON writes them.
 const maxVisitorBody = 5 << 20

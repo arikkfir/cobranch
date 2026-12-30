@@ -1,0 +1,202 @@
+Subject: Start the storefront
+
+One page, a basket that adds up, and the manifests production runs.
+
+diff --git a/README.md b/README.md
+new file mode 100644
+index 0000000..86daeee
+--- /dev/null
++++ b/README.md
+@@ -0,0 +1,19 @@
++# Storefront
++
++The shop where people order Orchard's fruit boxes: one page, no framework, and a small basket that adds up what is in it.
++
++| Path             | What it holds                                                   |
++| ---------------- | --------------------------------------------------------------- |
++| `index.html`     | The page, with the boxes on offer                               |
++| `src/basket.js`  | What is in the basket, and what it costs                        |
++| `deploy/`        | The manifests every push to `main` delivers to production       |
++| `cobranch.yaml`  | The jobs each push runs, what a merge needs, and where it goes  |
++
++## Work on it
++
++```sh
++npm test       # Node's own test runner, nothing to install
++npm run build  # writes dist/
++```
++
++Prices are in cents. A basket never holds a fraction of a box.
+diff --git a/cobranch.yaml b/cobranch.yaml
+new file mode 100644
+index 0000000..cf0fe6c
+--- /dev/null
++++ b/cobranch.yaml
+@@ -0,0 +1,32 @@
++branches:
++  main:
++    requires:
++      annotations: [test, build]
++      reviews:
++        approvals: 1
++
++jobs:
++  test:
++    on: {push: }
++    script: npm test
++  build:
++    on: {push: }
++    script: npm run build
++
++delivery:
++  environments:
++    production:
++      branches: [main]
++      kubernetes:
++        namespace: storefront
++        url: https://storefront.example.com
++  roots:
++    manifests:
++      web: {path: deploy}
++
++agents:
++  # No two agents of the installation share a name, so this one starts with the organization's.
++  orchard-link-checker:
++    description: Finds the links that lead nowhere
++    instructions: |
++      Follow every link of index.html and README.md, and list those that lead nowhere.
+diff --git a/deploy/deployment.yaml b/deploy/deployment.yaml
+new file mode 100644
+index 0000000..ccb9c9f
+--- /dev/null
++++ b/deploy/deployment.yaml
+@@ -0,0 +1,20 @@
++apiVersion: apps/v1
++kind: Deployment
++metadata:
++  name: storefront
++spec:
++  replicas: 1
++  selector:
++    matchLabels: {app: storefront}
++  template:
++    metadata:
++      labels: {app: storefront}
++    spec:
++      containers:
++        - name: web
++          image: registry.example.com/orchard/storefront:1.0
++          ports:
++            - containerPort: 8080
++          resources:
++            requests: {cpu: 10m, memory: 32Mi}
++            limits: {memory: 64Mi}
+diff --git a/deploy/service.yaml b/deploy/service.yaml
+new file mode 100644
+index 0000000..6350ab9
+--- /dev/null
++++ b/deploy/service.yaml
+@@ -0,0 +1,9 @@
++apiVersion: v1
++kind: Service
++metadata:
++  name: storefront
++spec:
++  selector: {app: storefront}
++  ports:
++    - port: 80
++      targetPort: 8080
+diff --git a/index.html b/index.html
+new file mode 100644
+index 0000000..765e5ac
+--- /dev/null
++++ b/index.html
+@@ -0,0 +1,17 @@
++<!doctype html>
++<html lang="en">
++  <head>
++    <meta charset="utf-8">
++    <title>Orchard: fruit boxes</title>
++    <link rel="stylesheet" href="styles.css">
++    <script type="module" src="src/basket.js"></script>
++  </head>
++  <body>
++    <h1>Fruit boxes, picked this morning</h1>
++    <ul class="boxes">
++      <li data-price="1895">Apples and pears</li>
++      <li data-price="2450">Stone fruit</li>
++      <li data-price="3200">The whole orchard</li>
++    </ul>
++  </body>
++</html>
+diff --git a/package.json b/package.json
+new file mode 100644
+index 0000000..349d4f1
+--- /dev/null
++++ b/package.json
+@@ -0,0 +1,9 @@
++{
++  "name": "storefront",
++  "private": true,
++  "type": "module",
++  "scripts": {
++    "build": "mkdir -p dist && cp -r index.html styles.css src dist/",
++    "test": "node --test"
++  }
++}
+diff --git a/src/basket.js b/src/basket.js
+new file mode 100644
+index 0000000..fe5c528
+--- /dev/null
++++ b/src/basket.js
+@@ -0,0 +1,13 @@
++// The basket: lines of a box's price in cents and how many of it.
++
++/** subtotal is what the lines cost, in cents, before any discount. */
++export function subtotal(lines) {
++  return lines.reduce((sum, line) => sum + line.price * line.count, 0);
++}
++
++/** total is what the lines cost, in cents, with a tenth off from five boxes. */
++export function total(lines) {
++  const boxes = lines.reduce((count, line) => count + line.count, 0);
++  const discount = boxes >= 5 ? 0.1 : 0;
++  return subtotal(lines) * (1 - discount);
++}
+diff --git a/src/basket.test.js b/src/basket.test.js
+new file mode 100644
+index 0000000..0ab46f5
+--- /dev/null
++++ b/src/basket.test.js
+@@ -0,0 +1,16 @@
++import assert from 'node:assert/strict';
++import test from 'node:test';
++
++import { subtotal, total } from './basket.js';
++
++test('an empty basket costs nothing', () => {
++  assert.equal(total([]), 0);
++});
++
++test('a line costs its price times its count', () => {
++  assert.equal(subtotal([{ price: 1895, count: 2 }]), 3790);
++});
++
++test('five boxes take a tenth off', () => {
++  assert.equal(total([{ price: 2450, count: 5 }]), 11025);
++});
+diff --git a/styles.css b/styles.css
+new file mode 100644
+index 0000000..409cb4d
+--- /dev/null
++++ b/styles.css
+@@ -0,0 +1,9 @@
++body {
++  font-family: system-ui, sans-serif;
++  margin: 2rem auto;
++  max-width: 60ch;
++}
++
++.boxes li {
++  padding: 0.5rem 0;
++}

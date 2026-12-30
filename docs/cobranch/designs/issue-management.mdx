@@ -84,7 +84,7 @@ flowchart LR
 
 - **The subject line links nowhere.** A link in it renders as its text. The line is already part of a link, or of a row or card that a click [selects](#table).
 - **The API calls the field `status`.** It was `state` before slice 1, which renamed it in one step, with no period where both worked.
-- **The estimate is a size, not a number.** Sorting orders it XS to XL. Nothing sums it.
+- **The estimate is a size, not a number.** Sorting orders it XS to XL. Nothing sums it. The Console calls it Size, and the APIs keep the name `estimate`.
 
 ### The description
 
@@ -92,7 +92,7 @@ A description is Markdown. It becomes MDX when it uses one of Cobranch's compone
 
 **An MDX description: an Aside, Steps and Tabs**
 
-[![An issue whose description shows a caution Banner, three numbered steps and two tabs](./issue-management/mdx-description.webp)](./issue-management/mdx-description.webp)
+[![An issue whose description shows a caution Notice, three numbered steps and two tabs](./issue-management/mdx-description.webp)](./issue-management/mdx-description.webp)
 
 ```mermaid
 flowchart LR
@@ -109,11 +109,11 @@ flowchart LR
 
 | A description's                                                                   | Shows as                                                  |
 | --------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `Aside`                                                                           | A Banner in its tone: note, tip, caution or danger        |
-| `Badge`                                                                           | A Tag                                                     |
+| `Aside`                                                                           | A Notice in its tone: note, tip, caution or danger        |
+| `Badge`                                                                           | A Pill                                                    |
 | `Card` and `CardGrid`                                                             | Cards, in a grid                                          |
 | `Steps`                                                                           | Steps: numbered circles joined by a line                  |
-| `Tabs` and `TabItem`                                                              | A Tab bar over the panels. A click or a key switches them |
+| `Tabs` and `TabItem`                                                              | Facets over the panels. A click or a key switches them    |
 | `Flow` and `Sequence`                                                             | The diagram, as a design page draws it                    |
 | Any other tag, an expression in braces, an `export`, an `import` of anything else | Its text                                                  |
 | An `import` of the components                                                     | Nothing                                                   |
@@ -137,17 +137,17 @@ flowchart LR
 
 **A description with a mistake says where it failed, over its source**
 
-[![A danger Banner that names line 3, over the description's source](./issue-management/mdx-error.webp)](./issue-management/mdx-error.webp)
+[![A danger Notice that names line 3, over the description's source](./issue-management/mdx-error.webp)](./issue-management/mdx-error.webp)
 
-A description that fails to parse, or whose component gets a property that isn't data, shows a danger Banner: "This description can't be shown", with the line and the reason. Its source shows under it, as a code block. The same Banner shows when the renderer says nothing for 20 seconds, or when the HTML would be more than 5 MiB.
+A description that fails to parse, or whose component gets a property that isn't data, shows a danger Notice: "This description can't be shown", with the line and the reason. Its source shows under it, as a code block. The same Notice shows when the renderer says nothing for 20 seconds, or when the HTML would be more than 5 MiB.
 
 #### Previewing a draft
 
-**The Edit dialog under Preview: the draft as the issue's page will show it once saved**
+**Edit under Write, under Preview, and once someone else changed the issue meanwhile**
 
-[![The Edit dialog over an issue, its description under Preview, drawn as the issue's page draws it](./issue-management/edit-preview.webp)](./issue-management/edit-preview.webp)
+[![The Edit dialog of an issue under Write, under Preview, and saying that someone changed the issue meanwhile: the Console beside the Figma screens, light and dark](./issue-management/issue-edit.webp)](./issue-management/issue-edit.webp)
 
-The Edit dialog and New issue have Write and Preview beside the Description label. Preview draws the draft the way the page draws a saved description. Nothing is saved until Save.
+The Edit dialog and [New issue](#a-new-issue) have Write and Preview at their head. Preview shows the subject line too. Preview draws the draft the way the page draws a saved description. Nothing is saved until Save, or Create issue.
 
 ```mermaid
 sequenceDiagram
@@ -170,29 +170,84 @@ sequenceDiagram
 - **The server renders a Markdown draft.** It renders it as it renders a saved description, so links and mentions come out the same. A Markdown renderer in the browser would differ in small ways, and the preview would then show something the page doesn't.
 - **The server says whether a draft is MDX.** It tells the two apart as it does for a saved description. The browser renders an MDX draft, as it renders a saved one.
 - **A preview saves nothing.** `POST /issues/preview` takes the draft in its body and answers 200. A draft can be 65,536 characters. An address that long breaks proxies, and would land in logs and traces.
-- **Each Preview asks again.** The Console shows only the answer to the latest ask. An empty draft shows "Nothing to preview yet.", and an MDX draft with a mistake shows the same danger Banner as a saved one.
+- **Each Preview asks again.** The Console shows only the answer to the latest ask. An empty draft shows "Nothing to preview yet.", and an MDX draft with a mistake shows the same danger Notice as a saved one.
 - **It takes `issues.write`,** as saving a description does. The MCP tool `preview_issue_description` does the same for an agent.
-- **In Figma:** Issue · Edit description and Issue · Edit description · Preview, each with its Dark, and New issue · Preview, in the [design system](./design-system.mdx). New issue's Description has Write and Preview too.
+- **What was typed is kept** when someone else changed the issue meanwhile. The dialog says so, and Save mine puts the words in place of theirs. Closing the dialog with changes in it asks first.
+- **In Figma:** [Editing](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=484-19171), [Preview](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=484-19212), [a draft that can't be previewed](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=484-19256) and [one that someone changed meanwhile](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=484-19316).
 
-#### The Console beside Figma
+## An issue's page
 
-**Light: Figma on the left, the Console on the right. The MDX description above the one that can't be shown**
+**An issue in review: the Console beside the Figma screen, light and dark**
 
-[![The Figma screens beside the Console, light](./issue-management/beside-figma.webp)](./issue-management/beside-figma.webp)
+[![An issue's page: its subject line over its properties, the card that says where it is with its stops and its branches, its description, its relations, its files and what happened to it, beside its comments: the Console beside the Figma screen, light and dark](./issue-management/issue-page.webp)](./issue-management/issue-page.webp)
 
-**Dark**
+- **It says where the issue is before anything else** ([KFIRS-936](https://cobranch.app/kfirs/issues/KFIRS-936)). Under the subject line and the properties, a card says how the issue stands and why, in a sentence: "In review. The review of its one branch asks for changes." The sentence names what holds the issue back, such as the issue that blocks it or the branch that is behind the others, and leads there.
+- **Six stops run from Backlog to Delivered.** A stop that the issue passed says when it was there. The one it stands at says since when, and each one ahead what takes it there. Blocked stands where In progress does. A canceled issue and a duplicate keep the stops they reached, and never reach the rest.
+- **An issue that went back says what moved it.** Its branch got new commits after its merge, say. The stops ahead that it was at before say so too.
+- **A status that a person gave says who gave it,** while the branches would give another, and that they take the issue on with their next step ([a person and the branches](#a-person-and-the-branches)).
+- **Its branches stand under the stops,** each with its name and number, what it does for the issue, its repository, its own [six stops](./branch-status.mdx#the-six-stops) and how far it got, in words. What it does for the issue says how the branch was linked, under the pointer. One archived without a merge says so alone.
+- **Whoever holds `issues.write` links a branch there,** by its name or its number, in any repository they read, and takes one off.
+- **The properties stand in a row under the subject line,** and each opens its menu. The epic's menu also opens the epic. A reader sees those that are set, and the epic is a link to it. The row ends with whom the issue is shared with, and when and by whom it was opened.
+- **What is done with the issue as a whole is at the end of the breadcrumbs:** a name for its branch to copy, Edit, More and Give it to an agent. More copies the key, the branch's name and the link, and deletes the issue for `issues.manage`.
+- **The rest follows down the page:** the description, the relations, the files, and what happened, newest first. A relation, a file and a branch each show what takes them off once they are pointed at, or always to a finger. A reader sees no section that has nothing in it.
+- **What happened is told in sentences,** and starts with what moved the issue: "website/orch-4-status merged, so the issue moved to Merged." A dot for each has the colour of the status it led to.
+- **On a phone** the header has More, and Give it to an agent and Edit stand at the foot, in the place of the bar of places, or Approve and Ask for changes while [an agent's plan](./issues.mdx#an-agents-work-on-an-issues-page) waits.
+- **A visitor finds the issue under its repository,** without anything to change.
+- **An issue that isn't there says so,** and that it may be one the viewer can't see.
+- **An epic's page has its issues** in the card's place ([epics](./epics.mdx#an-epics-page-works-as-issues-does)).
+- **Each subject has one module,** with a form for the page and one for the [side panel](#side-panel): `lib/issuefacts.js`, `issuebranches.js`, `issuerelations.js`, `issuefiles.js` and `issueevents.js`. `lib/issuepage.js` puts them together, and `lib/sentences/issue.js` and `issueevents.js` hold the words.
 
-[![The Figma screens beside the Console, dark](./issue-management/beside-figma-dark.webp)](./issue-management/beside-figma-dark.webp)
+**Several branches, back in progress after its merge, blocked by hand, delivered and a duplicate**
 
-**The editor, light: the Edit dialog under Write, then under Preview, then New issue under Preview**
+[![The card that says where an issue is, for one with several branches, one that went back, one blocked by hand, one delivered and a duplicate: the Console beside the Figma screens, light and dark](./issue-management/issue-standing.webp)](./issue-management/issue-standing.webp)
 
-[![The Edit dialog under Write and under Preview, and New issue under Preview: the Figma screens beside the Console, light](./issue-management/editor.webp)](./issue-management/editor.webp)
+**Linking a branch, More, and whom it is shared with**
 
-**The editor, dark**
+[![The dialog that links a branch, found by its name, the menu More, and the dialog that says whom an issue is shared with: the Console beside the Figma screens, light and dark](./issue-management/issue-dialogs.webp)](./issue-management/issue-dialogs.webp)
 
-[![The Edit dialog under Write and under Preview: the Figma screens beside the Console, dark](./issue-management/editor-dark.webp)](./issue-management/editor-dark.webp)
+**On a phone**
 
-The sidebars and the facts differ because the local installation has other data.
+[![An issue's page on a phone, with Give it to an agent and Edit at its foot: the Console beside the Figma screen, light and dark](./issue-management/issue-phone.webp)](./issue-management/issue-phone.webp)
+
+## A new issue
+
+**New issue as it opens, then written**
+
+[![New issue in its dialog over the list, as it opens and with its words and properties set: the Console beside the Figma screens, light and dark](./issue-management/new-issue.webp)](./issue-management/new-issue.webp)
+
+- **New issue is a dialog over the page it was asked from** ([KFIRS-934](https://cobranch.app/kfirs/issues/KFIRS-934)): a list, a board, an epic or a repository's Issues tab. The page keeps its address. New issue's own, `/<org>/issues/new`, opens it over All issues, and New epic, `?kind=epic`, over Epics. `epic=<number>` and `repository=<id>` there fill those in.
+- **It needs a subject line and a repository,** one where its writer holds `issues.write`. The repository is filled in on a repository's tab, and for whoever writes issues in one repository alone. Its menu says who will read the issue.
+- **The rest can be set before the issue exists:** status, any but Duplicate, priority, size, assignee, labels and epic, each by a button that says its value. One without a value reads as less. An epic is in no epic.
+- **Create and give to an agent** creates the issue with the agent picked as its assignee, so the agent starts at once. It offers the agents that work in the issue's repository. It isn't there for an epic, for whoever may not assign agents, or once an agent is the assignee, since Create issue then does the same. An agent that doesn't work in a repository picked later no longer has the issue.
+- **A label is found by its name.** Whoever holds `issues.manage` is offered one of the name typed that no label has. It is made as the issue is created, in lower case and in gray. Anyone else reads who makes new ones.
+- **What is missing is said over the words,** one thing at a time, with the focus on it. A failure is said there too, and everything written stays.
+- **Closing it asks once something is written:** "Discard this issue?". The x, Escape and a press beside it ask. An empty one just closes. Back goes to the page before without asking, as it does from any page. While the issue is being created nothing closes it.
+- **The new issue's page shows once it is created,** and Back leads to the page it was asked from.
+
+**What its buttons open: the repository, the epic, the labels and the agents**
+
+[![New issue with the menu of its repository, of its epic, of its labels by name, and of the agents to give it to: the Console beside the Figma screens, light and dark](./issue-management/new-issue-menus.webp)](./issue-management/new-issue-menus.webp)
+
+**Preview, what is missing, the question before it is discarded, and on a phone**
+
+[![New issue under Preview, without a repository, asking before it is discarded, and on a phone: the Console beside the Figma screens, light and dark](./issue-management/new-issue-states.webp)](./issue-management/new-issue-states.webp)
+
+## Labels
+
+**The organization's labels, what a label's More opens, and the dialog that changes one**
+
+[![The labels in their dialog with the menu of one open, and the dialog that edits it: the Console beside the Figma screens, light and dark](./issue-management/labels.webp)](./issue-management/labels.webp)
+
+- **Labels is a dialog over the page it was asked from** ([KFIRS-935](https://cobranch.app/kfirs/issues/KFIRS-935)): the Labels button of a list, a board, an epic or a repository's Issues tab, or an issue's Labels while there is none. The page keeps its address. The dialog's own, `/<org>/issues/labels`, opens it over All issues.
+- **A press on a label opens its issues,** in the list filtered by it, and closes the dialog. The row says how many carry it.
+- **Whoever holds `issues.manage` changes them there.** The row at the foot makes a label: its name, held in lower case as it is typed, and its colour, blue until another is picked. It stays for the next one. A label's More edits its name, its colour and its description, or deletes it, after a question that says how many issues it comes off.
+- **Anyone else who reads the issues sees the same list,** without the More buttons and the row at the foot.
+- **A refusal is said over the rows,** such as "There is a label of that name already.", and what was typed stays.
+- **The page under it follows.** Its menus offer the labels as they now are, and once the dialog closes, its issues show a label's new name and colour, or lose the label.
+
+**Deleting one, a name already taken, for who may not change them, none yet, more than fit, and on a phone**
+
+[![Deleting a label, a name that is taken, the labels without what changes them, none yet, more than fit, and on a phone: the Console beside the Figma screens, light and dark](./issue-management/labels-states.webp)](./issue-management/labels-states.webp)
 
 ## Statuses
 
@@ -228,7 +283,7 @@ The three statuses with a thick border close an issue. Solid arrows are the usua
 
 - **A person may set any status at any time.** An issue with no branch, such as a task done by hand, is closed by setting Delivered.
 - **Blocked says that the work waits** ([ENG-695](https://linear.app/arikkfir/issue/ENG-695)): for an answer, for access, for another issue. A person or an agent sets it, and says in a comment what it waits for. No branch sets it. A linked branch that changes stage moves the issue on, as after any status set by hand. A new `blocks` relation leaves the status alone ([Relations](#relations)).
-- **Merged is still open.** The work has not reached anyone yet, and its delivery can fail. Lists of open issues show it. Only the sidebar lists it with the closed issues ([In the sidebar](#in-the-sidebar)).
+- **Merged is still open.** The work has not reached anyone yet, and its delivery can fail. Lists of open issues show it. Only the island's menu lists it with the closed issues ([In the island's menu](#in-the-islands-menu)).
 - **Every Done issue became Delivered** when slice 1 shipped. Done meant finished, and Delivered is the finished status.
 - **The branches set Merged and Delivered** since slice 4 ([ENG-655](https://linear.app/arikkfir/issue/ENG-655)). Before it, a person set Merged, and a linked branch's merge moved its issue straight to Delivered.
 
@@ -256,8 +311,8 @@ flowchart LR
 - **Inside one organization.** Both issues belong to it. An issue never relates to itself.
 - **Duplicate and its relation go together.** Marking an issue a duplicate asks which issue it duplicates. Every place that sets a status asks the same way: the issue's page, a table cell, and a card dropped on a board's Duplicate column. Closing the question without an answer leaves the status as it was. In the API, adding the `duplicates` relation is what sets Duplicate. A `PATCH` that sends status `duplicate` is refused, and the refusal names the relation route. A bulk change doesn't offer Duplicate. Removing the relation moves the issue to Backlog. Moving the issue out of Duplicate by hand removes the relation.
 - **A duplicate points at the original.** An issue duplicates one issue. Pointing at an issue that is itself a duplicate is refused, and the refusal names the original. An issue that others duplicate can't become a duplicate itself. That refusal names the issues that duplicate it.
-- **"Blocked by ACME-42" is a mark, not a status.** It names the open issue that blocks this one, and how many others do: "Blocked by ACME-42 +1". It shows in warning, with an arrow. A narrow column or card cuts its words, never the identifier. The status Blocked shows in danger, with an octagon. An issue can have either without the other. A view picks whether its rows and cards show the mark. The APIs answer the open blockers' identifiers as `blockedBy`.
-- **"Fixed by" lists every branch,** whether the branch says `fixes` or `part-of`. Each row shows the branch's verb, its repository and how far it got.
+- **"Blocked by ACME-42" is a mark, not a status.** It names the open issue that blocks this one, and how many others do: "Blocked by ACME-42 +1". A table's row has room for "Blocked" alone, whose title names them. The mark is a pill in danger with an octagon, as Figma draws it: either way of being blocked holds the work, so both look alike. The status Blocked shows where every status does: in the Status column, or as the first icon of a row or a card without one. An issue can have either without the other. A view picks whether its rows and cards show the mark. The APIs answer the open blockers' identifiers as `blockedBy`.
+- **"Fixed by" lists every branch,** whether the branch says `fixes` or `part-of`, and reads "Worked on by" while none fixes the issue. On the [issue's page](#an-issues-page) each row shows the branch's verb, its repository and how far it got.
 - **Sub-issues are not part of this design.** [Epics](./epics.mdx) group issues, one level deep.
 
 ## Branches link to issues
@@ -427,7 +482,7 @@ flowchart LR
     v4["Sort: up to three levels"]
     v5["Properties shown"]
   end
-  view --> table["Table<br/>groups as separate grids,<br/>or as one tree"]
+  view --> table["Table<br/>groups as sections,<br/>or as one tree"]
   view --> board["Board<br/>columns by one property,<br/>swim-lanes by another"]
   table --> panel["Side panel:<br/>the selected issue or issues"]
   board --> panel
@@ -445,27 +500,33 @@ flowchart LR
       grid["The table or the board.<br/>Rows and cards can be selected"] ~~~ side["Side panel:<br/>one issue in full,<br/>or the fields several share"]
     end
   end
-  page ~~~ pane["Conversation pane:<br/>the selected issue's comments"]
+  page ~~~ pane["Conversation:<br/>the selected issue's comments"]
 ```
 
 ### Table
 
-- **A grid.** Columns are properties. People show, hide, reorder and resize them. The identifier and the subject line stay first.
+- **One table, on the page itself.** It has no ground of its own and no lines between its rows, and names its columns once, over every group ([KFIRS-931](https://cobranch.app/kfirs/issues/KFIRS-931)). Columns are properties. People show, hide, reorder and resize them. The identifier and the subject line stay first.
 - **Cells edit in place.** A click on status, priority, assignee, estimate or labels opens its menu. The change saves at once.
-- **Groups, drawn two ways.** As separate grids, each group has its own header and its own grid. As a tree, one grid holds every group as a row that opens and closes, with the second grouping nested under the first.
-- **Group headers count their issues.** Empty groups can be shown or hidden.
-- **Long lists load as they scroll.**
-- **Rows are selected** by a click anywhere but on a link or a cell's menu, with Shift for a range and ⌘ or Ctrl for one more. The arrow keys move.
+- **Groups, drawn two ways.** As sections, the groups follow each other with room between them, each under its name. As a tree, they stand closer, each under an arrow, with the second grouping nested under the first. A group's name opens and closes it. Those of Delivered, Canceled and Duplicate start closed while another group holds issues.
+- **A group's name counts its issues.** Empty groups can be shown or hidden.
+- **Long lists load as they scroll.** In the place of a group's issues, a line says that they load, or why they didn't, with Try again.
+- **An issue's marks follow its subject line:** the epic it is in, that an open issue blocks it, and where its agent stands, such as Needs you or Asleep. A mark that a column shows already is left out.
+- **Rows are selected** by a click anywhere but on a link or a cell's menu, with Shift for a range and ⌘ or Ctrl for one more. A box at the start of the row, which shows once the row is pointed at, picks one more without a key. The arrow keys move.
 - **The identifier opens the issue's page,** and so does Enter. A view that hides the identifier opens it from the side panel or with Enter.
 - **Built in slice 7** ([ENG-656](https://linear.app/arikkfir/issue/ENG-656)). The view bar, the filter row and the table replace the Issues list and its Open, Closed and All tabs.
 - **Every property is a column but two.** The identifier and the "Blocked by" mark show in the Issue column. The status icon leads the Issue column only while the Status column is hidden.
+- **The built-in tables say how far the work is.** All issues and My issues show the branch, beside the status, and no longer the repository, which Properties brings back. An issue with several shows the one linked last, a live one before any that left. A view saved before keeps its own columns.
+- **A branch in a row is its number and its six stops** ([KFIRS-1001](https://cobranch.app/kfirs/issues/KFIRS-1001)): Push, Checks, Preview, Review, Queue and Live, as dots whose colour says how each stands ([the six stops](./branch-status.mdx#the-six-stops)). The number opens the branch, an archived one too. Pointing at it says the branch's name, and its repository where that isn't the issue's, since each repository counts its own. The side panel spells such a number out, as `infra#12`.
 - **A column moves when its header is dragged,** and the order is part of the view. A column's width is not: each browser keeps the widths it set for a view.
-- **How the groups are drawn is part of the view.** Slice 7 added two fields to a view's definition in the API: `groupLayout`, which is `grids` or `tree`, and `emptyGroupsShown`. A view saved before reads as grids, without its empty groups.
+- **How the groups are drawn is part of the view.** Slice 7 added two fields to a view's definition in the API: `groupLayout`, which is `grids`, for sections, or `tree`, and `emptyGroupsShown`. A view saved before reads as `grids`, without its empty groups.
 - **Empty groups show at the first level only.** A group within a group shows once it has an issue.
 - **A viewer who may not change issues** sees every cell as plain text.
 - **A selection opens the [side panel](#side-panel),** beside the table or the board.
+- **On a phone the table is a list.** An issue is two lines: its subject line, then its identifier and what it waits for, such as who plans or what blocks it, or when it last changed. Its status leads them, and its assignee ends them.
 
-[![The Issues page as a view, its groups as separate grids: the Console beside the Figma screen, light and dark](./issue-management/table.webp)](./issue-management/table.webp)
+[![The Issues page as a view, its groups as sections: the Console beside the Figma screen, light and dark](./issue-management/table.webp)](./issue-management/table.webp)
+
+[![A branch's number and its six stops in a row of the table, and its number in the side panel: the Console beside the Figma screen, light and dark](./issue-management/branch-stops.webp)](./issue-management/branch-stops.webp)
 
 [![The view grouped by status and assignee as one tree: the Console beside the Figma screen, light and dark](./issue-management/table-tree.webp)](./issue-management/table-tree.webp)
 
@@ -473,26 +534,27 @@ The Console is on the left and Figma on the right, light above dark. The issues 
 
 ### Board
 
-- **Columns come from one property:** status by default, or priority, assignee, estimate, label or repository.
+- **Columns come from one property:** status by default, or priority, assignee, size, label or repository.
+- **The statuses are the way an issue takes** ([KFIRS-932](https://cobranch.app/kfirs/issues/KFIRS-932)). A line joins the columns from Backlog to Delivered, which an issue goes through by itself as its branches move. Blocked, Canceled and Duplicate come after the end of the line, since a person puts an issue there. The columns of another property have no line.
 - **Swim-lanes come from another.** A lane is a row across every column.
-- **Dragging a card changes the property.** A card moved to another column takes that column's value. A card dropped on Duplicate asks which issue it duplicates. Moved to another lane, it takes the lane's value too. A move between status columns is a person setting the status.
-- **Cards show the subject line and the properties the view picks:** identifier, priority, assignee, estimate, labels, repository, branches with how far each got, the "Blocked by" mark, last change.
+- **Dragging a card changes the property.** A card moved to another column takes that column's value. A card dropped on Duplicate asks which issue it duplicates. Moved to another lane, it takes the lane's value too. A move between status columns is a person setting the status. A line under the board says what a drag does there.
+- **Cards show the subject line and the properties the view picks:** identifier, priority, assignee, size, labels, repository, branches, each by its number after its icon, the "Blocked by" mark, last change. The built-in Board shows the identifier, the priority, the assignee, the branches and the mark. Its cards say where an issue stands, and Properties adds the size and the labels.
+- **A card says where the issue's agent stands,** such as Needs you or Asleep, whatever the view picks.
 - **Cards follow the view's sort.** Nobody orders them by hand, but [on an epic's page](./epics.mdx#an-epics-page-works-as-issues-does), where a view without a sort shows the epic's own order.
 - **Built in slice 8** ([ENG-657](https://linear.app/arikkfir/issue/ENG-657)). Table and Board in the view bar switch any view between the two. The filter, the sort and the properties stay as they were.
 - **Group names a board's columns and its swim-lanes.** They are the view's first and second grouping, so a view keeps them when it becomes a table.
 - **Every column shows,** an empty one too, so a card can be dropped there. A column goes only when the view's filter rules its value out. A lane shows once it has an issue.
 - **A label column replaces a label.** A card dropped on another label's column loses the label it came from and keeps its others. A card dropped on No label loses them all.
 - **A lane by creator or by agent can't be changed.** Nobody changes who created an issue, and only the agent's work changes where it stands, so a card moves along such a lane and not out of it.
-- **A dropped card moves at once.** If the save is refused, the card goes back, shows the newer values and says why.
+- **A dropped card moves at once,** and shows a spinner until the move is saved. If the save is refused, the card goes back, shows the newer values, and a notice over the board says which issue didn't move and why.
+- **The cell under a dragged card takes a ground,** as far as its cards reach. In an epic's own order, a line says between which cards it lands.
 - **A card can show rarer properties too:** its status, its creator, and when it was created or closed. It names three branches at most, then how many more there are.
 - **Cards are selected as the table's rows are,** and a card's identifier opens its issue. The arrow keys move between cards and columns, and Escape clears the selection.
-- **The API names every branch of an issue** in `branches`, each with how far it got. A branch in a repository the viewer can't read is left out.
+- **The API names every branch of an issue** in `branches`, each with its number, its status and [the stops it reached](./branch-status.mdx#the-six-stops). A branch in a repository the viewer can't read is left out.
 
 [![The board, a column for each status: the Console beside the Figma screen, light and dark](./issue-management/board.webp)](./issue-management/board.webp)
 
-[![The board with a swim-lane for each repository, while a card is dragged to another column: the Console beside the Figma screen, light and dark](./issue-management/board-lanes.webp)](./issue-management/board-lanes.webp)
-
-[![The board's Group menu, which picks its columns and its swim-lanes: the Console beside the Figma screen, light and dark](./issue-management/board-group.webp)](./issue-management/board-group.webp)
+[![The board with a swim-lane for each state of an issue's agent: the Console beside the Figma screen, light and dark](./issue-management/board-lanes.webp)](./issue-management/board-lanes.webp)
 
 The Console is on the left and Figma on the right, light above dark. The issues differ because the local installation has other data.
 
@@ -511,15 +573,16 @@ An issue with several labels shows in each of its label groups.
 
 - **Slice 6 built all of this in the API.** A condition on relations names the other issues, whichever way each relation points.
 - **Property `agent` says where an issue's agent stands:** `planning`, `needs_you`, `working`, `asleep`, or `paused` whatever it was doing. An issue no agent works on has none. So "Agent is Needs you" lists what waits for a person.
-- **A condition on identifiers names issues.** It takes an identifier such as `ACME-42`, whatever its key, or the number alone. So a page reads every issue it links to in one list, and follows that list. The sidebar reads the issues a viewer opened this way ([ENG-671](https://linear.app/arikkfir/issue/ENG-671)).
+- **A condition on identifiers names issues.** It takes an identifier such as `ACME-42`, whatever its key, or the number alone. So a page reads every issue it links to in one list, and follows that list. The island's menu reads the issues a viewer opened this way ([ENG-671](https://linear.app/arikkfir/issue/ENG-671)).
 - **A filter has limits.** It holds at most 20 conditions and 100 values in all. A grouping has two levels at most, and a sort three keys.
 - **Priority runs from Low to Urgent.** A descending sort lists the urgent issues first. Priority groups always start at Urgent.
 - **Newest first breaks every tie.** Issues without the sorted property come last, from either end.
 - **A board's columns don't come from the creator, nor from where the agent stands.** A board without a grouping takes its columns from the status.
-- **The Console's filter row** came in slice 7 ([ENG-656](https://linear.app/arikkfir/issue/ENG-656)). It holds a search box, a chip for each condition, and Filter, which adds a condition. A chip opens its condition: the property, the operator and the values. With two conditions or more, the row offers All of and Any of.
+- **The Console's filter** came in slice 7 ([ENG-656](https://linear.app/arikkfir/issue/ENG-656)). A chip shows each condition, and Filter adds one. A chip opens its condition: the property, the operator and the values. With two conditions or more, Match says All or Any, and changes it. The search opens its field in the place of its icon.
+- **What the bar opens shows its effect at once,** behind the open panel. While nothing matches, the page says which condition to take away, and how many issues match without it.
 - **The search is a condition too:** text in the subject or description contains what was typed. Under Any of it counts as one of the conditions.
 
-[![A filter condition open under its chip: the Console beside the Figma screen, light and dark](./issue-management/table-filter.webp)](./issue-management/table-filter.webp)
+[![What the bar over a view opens, each on its own: Filter, a condition by its values, a day, identifiers or none, Match, Group and Lanes, Sort and Properties: the Console beside the Figma screen, light and dark](./issue-management/table-filter.webp)](./issue-management/table-filter.webp)
 
 ### Saved views
 
@@ -534,22 +597,24 @@ flowchart LR
   save -- "Reset" --> back["Back to the view as saved"]
 ```
 
-- **A view sets which issues show and how they are laid out.** Its filter picks the issues. Its layout is a table or a board, with its grouping, sort and properties. The page says so: the button that picks a view reads "View: Epics", and a note at the end of its menu says what a view is ([ENG-698](https://linear.app/arikkfir/issue/ENG-698)). The pictures of the table, the board and the side panel are older, and show the button with the name alone.
+- **A view sets which issues show and how they are laid out.** Its filter picks the issues. Its layout is a table or a board, with its grouping, sort and properties. The page's title is the view's name, and opens the others and what can be done with this one ([KFIRS-930](https://cobranch.app/kfirs/issues/KFIRS-930)).
+- **A sentence under the title says how the view's issues stand:** how many are open, being built, in review and blocked, and how many wait for a person. A part of it that stands for some issues narrows the list to them, as a condition of its own. The sentence counts what the view lists, conditions and search included. It counts again a moment after a change that the list shows, and each minute for the rest.
+- **On a phone, quick choices do the narrowing:** Needs you, Mine, Working and All, each with its count, under a shorter sentence. A choice asks beside what the view asks, so it never shows an issue that the view leaves out, and a view whose issues meet any of its conditions, which one more would only widen, has none. The address names the choice beside what the viewer changed, and it is no part of the view, so nothing offers to save it. The same condition added with Filter, or by a link from a wide window, whose address names no choice, is a change as any other.
 - **A view is personal or shared.** A personal view is its owner's alone. A shared view is the organization's.
 - **Each view has an address,** `/<org>/issues/views/<view>`. The selected issue is part of the address, so a link opens with the side panel showing it.
-- **People pin views.** Pinned views show under Issues in the sidebar. A person pins any saved view they read, personal or shared. The built-in views always show there, so they have no pin.
+- **People pin views.** Pinned views show in the island's menu of Issues. A person pins any saved view they read, personal or shared. The built-in views always show there, so they have no pin.
 - **The built-in views can't change.** Nobody saves over them or deletes them. The API names them `all`, `board`, `mine` and `epics`, and a saved view by its ID.
 - **A person saves at most 100 views in an organization.** A name has at most 100 characters.
 - **A personal view goes with its owner.** When the owner's account is deleted, their personal views go. Their shared views stay, with no owner, and nobody can make them personal.
 - **A repository's Issues tab shows the same views,** with the repository fixed in the filter.
 - **Built in slice 7** ([ENG-656](https://linear.app/arikkfir/issue/ENG-656)). All issues is at `/<org>/issues`, and any other view at `/<org>/issues/views/<view>`. A repository's tab has the same two under `/<org>/<repo>/issues`. It shows no Repository column.
 - **An unsaved change is the address's query:** `filter`, `groupBy`, `sort`, `properties`, `groupLayout` and `emptyGroups`, and `q` for the search. Reset drops them.
-- **Save shows to whoever may change the view:** the owner of a personal view, and for a shared one its owner with `issues.write` on any repository, or anyone with `issues.manage` at the organization. Save as new view asks for a name, and whether the view is personal or shared.
-- **A saved view's menu** renames it, pins it, makes it personal or shares it, copies its link and deletes it.
+- **Save shows to whoever may change the view:** the owner of a personal view, and for a shared one its owner with `issues.write` on any repository, or anyone with `issues.manage` at the organization. Save as new view says what the view will list, and asks for its name and whether it is personal or shared.
+- **The end of the views menu** acts on the view shown. For a saved view, it renames it, pins it, makes it personal or shares it, copies its link and deletes it.
 
-[![The views menu open under "View: All issues", with the note that says what a view is: the Console beside the Figma screen, light and dark](./issue-management/views-menu.webp)](./issue-management/views-menu.webp)
+[![The views menu open under the page's title, the view's name: the Console beside the Figma screen, light and dark](./issue-management/views-menu.webp)](./issue-management/views-menu.webp)
 
-### In the sidebar
+### In the island's menu
 
 ```mermaid
 flowchart LR
@@ -557,35 +622,44 @@ flowchart LR
   newest["The newest five open issues"] --> pool
   pool --> groups["Open first, then closed.<br/>Merged counts as closed here"]
   groups --> order["In each group, the last changed first.<br/>A tie goes to the one opened last"]
-  order --> five["The sidebar shows the first five"]
+  order --> five["The menu shows the first five"]
 ```
 
-- **The sidebar shows five issues at most** under Issues. It picks them from the issues the viewer opened last in this browser and the newest open issues.
+- **The menu of Issues shows five at most,** under Lately. It picks them from the issues the viewer opened last in this browser and the newest open issues.
 - **Open issues come first.** Merged, Delivered, Canceled and Duplicate count as closed here. A merged issue needs nothing more from the people who work on it, so it makes room for work still to do. The lists still show Merged as open.
 - **The issue that changed last comes first** in each group. An issue changes when a person or its branches change its status or another of its fields, as its `updatedAt` says. A comment doesn't change it. When two changed at the same time, the one the viewer opened last comes first.
-- **The rows stay current.** The sidebar reads the issues the viewer opened by their identifiers, in one list, and follows it with the newest open issues. A row moves once its issue changes, without a reload. An issue that is gone, or that the viewer can no longer read, leaves the sidebar.
+- **The rows stay current while the menu is open.** It reads the issues the viewer opened by their identifiers, in one list, and follows the newest open issues. Once those change it reads both again, so a row moves without a reload. An issue that is gone, or that the viewer can no longer read, leaves the menu.
 - **Built in [ENG-671](https://linear.app/arikkfir/issue/ENG-671).**
 - **The views come before the issues** since slice 7 ([ENG-656](https://linear.app/arikkfir/issue/ENG-656)): All issues, Board, My issues, [Epics](./epics.mdx#in-the-console), then the views the viewer pinned, by name. A view is highlighted only on its own address.
 
 ### Side panel
 
-- **One issue selected: the issue in full.** Subject line, description, every field, its files, relations, its branches and its activity. Everything edits as on the issue's page. The conversation pane shows its comments.
-- **Several selected: what they share.** The panel shows status, priority, assignee, estimate and labels. A field whose values differ says Mixed. Status offers every value but Duplicate. A change goes to every selected issue.
+- **One issue selected: the issue in full.** Subject line, every field, description, its branches, its relations, its files and what happened to it. Everything edits as on the issue's page.
+- **Its head leads on.** The issue's key opens its page. Comments opens the page's conversation over the panel, which shows the issue's comments. Edit, More and Close come after.
+- **One notice says where its agent stands:** what the agent does or waits for, a button that leads there, and Pause or Resume. An issue without an agent has Give it to an agent in its place.
+- **Several selected: what they share.** The panel names them, and shows status, priority, size, assignee, labels and epic, then the issues, each by its status, its key and where its agent stands. A field whose values differ says Mixed. Status offers every value but Duplicate. A change goes to every selected issue.
+- **It asks before an agent starts on several issues** ([KFIRS-933](https://cobranch.app/kfirs/issues/KFIRS-933)), since each start is work that costs. The question says how many start, and which agent stops on which of them. An epic and a closed issue start none, and nor does one that the agent works on already. One that is the agent's while it does nothing about it, such as an issue opened again, does start. Where none would start, it asks nothing.
 - **A bulk change is one change per issue.** Each is saved with the version it was read at. The panel says which ones failed and why.
 - **The issue's own page stays,** at `/<org>/issues/ACME-42`.
+- **The panel floats at the window's edge** ([KFIRS-933](https://cobranch.app/kfirs/issues/KFIRS-933)), 408 wide, and scrolls by itself as the list scrolls beside it. The list keeps what is left of the window. The table leaves out its last columns, those it has no room for, until the panel closes.
+- **It lies over the list in a window up to 1100 wide,** which keeps its own width, and covers the page on a phone.
 - **Built in slice 9** ([ENG-658](https://linear.app/arikkfir/issue/ENG-658)). The table and the board show the same panel. The board scrolls beside it, and keeps the picked card in sight.
-- **The panel and the page share their parts,** in `lib/issue.js`, so the two always show and edit an issue the same way. The panel's identifier links to the page.
+- **The panel and the page share their fields, their menus and their dialogs,** in [a module for each subject](#an-issues-page), so the two always edit an issue the same way. The panel draws its branches, its relations and its files as small sections, a line each, where the page has a row with more in it.
 - **The address names the one issue selected,** as `?issue=ACME-42`. A link with it opens the panel, even for an issue that the view's filter hides. Reset and Save keep it. A selection of several isn't in the address.
 - **Holding an arrow key reads only the issue it stops at.** The panel waits a fifth of a second before it reads the next selection.
-- **The panel is live.** It follows the issues it shows and draws again only the parts that changed. It waits while a menu or a dialog is open. An issue that leaves the view stays in the panel until the selection changes.
+- **The panel is live.** It follows the issues it shows and draws again only the parts that changed. It waits while any dialog, or a menu of the page, is open. An issue that leaves the view stays in the panel until the selection changes.
+- **An issue that is gone says so,** and one that can't be read says why. The panel asks again by itself, unless the viewer may not read it.
 - **Mixed isn't a value.** Picking one in its menu sets it on every issue. An issue that has it already isn't changed.
 - **Labels add up.** A label that only some of the issues carry shows a dash. Left alone, each issue keeps what it has. Checked, every issue gets it. Unchecked after that, none has it.
 - **An agent is offered** only when it works in the repository of every issue selected.
-- **Below 1100 wide** the panel lies over the table or the board, at the right edge.
 
 **One issue selected**
 
 [![The side panel with one issue in full, beside the table: the Console beside the Figma screen, light and dark](./issue-management/side-panel.webp)](./issue-management/side-panel.webp)
+
+**In a narrow window and on a phone**
+
+[![The side panel over the table in a window 1000 wide, and over the page on a phone: the Console beside the Figma screens](./issue-management/side-panel-narrow.webp)](./issue-management/side-panel-narrow.webp)
 
 **Beside the board**
 
@@ -595,15 +669,19 @@ flowchart LR
 
 [![The side panel with several issues, Mixed where they differ: the Console beside the Figma screen, light and dark](./issue-management/side-panel-several.webp)](./issue-management/side-panel-several.webp)
 
-**A change that failed for one of them**
+**Giving several to an agent**
 
-[![The side panel saying which issue wasn't changed and why: the Console beside the Figma screen, light and dark](./issue-management/side-panel-failed.webp)](./issue-management/side-panel-failed.webp)
+[![The question before an agent starts on several issues, which says how many and which agent stops: the Console beside the Figma screen, light and dark](./issue-management/side-panel-give.webp)](./issue-management/side-panel-give.webp)
+
+**A change that failed for one of them, an issue that is gone, and one that can't be read**
+
+[![The side panel saying which issue wasn't changed and why, that an issue isn't there, and that one can't be shown now: the Console above the Figma component, light and dark](./issue-management/side-panel-failed.webp)](./issue-management/side-panel-failed.webp)
 
 **The labels of several**
 
-[![The Labels menu of several issues, a dash beside each label that only some carry: the Console beside the Figma screen, light and dark](./issue-management/side-panel-labels.webp)](./issue-management/side-panel-labels.webp)
+[![The Labels menu of several issues, a dash beside each label that only some carry: the Console, light and dark](./issue-management/side-panel-labels.webp)](./issue-management/side-panel-labels.webp)
 
-The issues differ because the local installation has other data. Figma's screens already show the board's switch and its row in the sidebar.
+The issues differ because the local installation has other data.
 
 ### Live updates
 
@@ -626,8 +704,8 @@ sequenceDiagram
 - **Only what changed is redrawn.** Other pages draw themselves again whole. A table or a board keeps its rows and cards, and changes the ones whose issue changed. The selection, the scroll, an open menu and a drag in progress survive.
 - **A row that leaves the filter goes. A card that changes status moves** to its new column.
 - **The viewer's own change shows at once.** If the save is refused because someone changed the issue first, the row goes back and shows the newer values.
-- **The table is live since slice 7** ([ENG-656](https://linear.app/arikkfir/issue/ENG-656)). It follows the view's groups, and the pages of the groups in sight. A group that is closed or scrolled out of sight is no longer followed, and is read again when it comes back. So a view with many groups holds few reads open.
-- **The board is live since slice 8** ([ENG-657](https://linear.app/arikkfir/issue/ENG-657)). It follows each column's cards as the table follows its groups. A change that arrives during a drag, or while a menu is open, shows once it ends.
+- **The table is live since slice 7** ([ENG-656](https://linear.app/arikkfir/issue/ENG-656)). It follows the view's groups, and the pages of the groups in sight. A group that is closed or scrolled out of sight is no longer followed, and is read again when it comes back. So a view with many groups holds few reads open. By Back, the table shows once it has read as much of each group as before, so the viewer is where they left it.
+- **The board is live since slice 8** ([ENG-657](https://linear.app/arikkfir/issue/ENG-657)). It follows each column's cards as the table follows its groups. A change that arrives during a drag, or while a menu of the page is open, shows once it ends.
 - **A cell shows its new value at once,** with a spinner until the save ends. The row moves to its new group once the change saved.
 - **The server answers a view.** It filters, groups and sorts. The Console holds only what it shows, so a view of ten thousand issues opens as fast as one of ten.
 
@@ -643,15 +721,16 @@ flowchart LR
   lists -->|"a status changes"| redraw["That icon draws again<br/>in place, without a reload"]
 ```
 
-- **Every link to an issue or a branch starts with its status icon.** The icon shows the status as it is now. Its word shows on hover. Built in [ENG-672](https://linear.app/arikkfir/issue/ENG-672).
+- **Every link to an issue or a branch starts with its status icon.** The icon shows the status as it is now. Its word shows on hover, or beside the icon in amber, which is too faint to stand alone: an issue's In review. Built in [ENG-672](https://linear.app/arikkfir/issue/ENG-672).
 - **An issue's icon is the icon of its status,** in the solid colour of the status's tone. Each of the nine statuses has its own icon ([Statuses](#statuses)).
-- **A branch's icon is its branch icon in the colour of its status.** A branch cited in a text shows the same icon ([branch numbers](./branch-numbers.mdx#the-status-of-a-cited-branch)). Merged and archived are violet. Ready is green, Blocked is red, and Processing and In queue are blue. An empty branch and `main` are grey.
-- **The icons show in every place that links an issue or a branch.** These are the sidebar's issue rows and the Issues table. They are an issue's page header, where the status Tag leads with the icon, and its Relations card. They are a branch's meta line, the issues it fixes or is part of. And they are the branch of a commit, a run, a delivery, an environment, a task and a publication finding.
-- **A row that already shows the status in words keeps the plain branch icon.** These are the branch rows of a repository's overview and of Needs your attention, and an issue's Fixed by card. Their Branch status badge says the status. The merge queue's rows, buttons, tabs and the Link to an issue dialog keep it too.
+- **A branch's icon is its branch icon in the colour of its status.** A branch cited in a text shows the same icon ([branch numbers](./branch-numbers.mdx#the-status-of-a-cited-branch)). Merged and archived are ink, since nobody has to act on them. Ready is green, Blocked is red, and Processing and In queue are blue. An empty branch and `main` are grey.
+- **In a view of issues, a branch's icon has the same colours.** The list of issues answers each branch's status itself, so a view follows no list of branches for each repository its issues are about. A branch that left says how far it got: Merged and Delivered are ink, and Abandoned is grey. So does one whose last push isn't worked out yet: In progress is blue, and Reviewed is green.
+- **The icons show in every place that links an issue or a branch.** These are the issues of the island's menu and the Issues table. They are the relations of an issue. They are a branch's meta line, the issues it fixes or is part of. And they are the branch of a commit, a run, a delivery, an environment, a task and a publication finding.
+- **A row that already shows the status in words keeps the plain branch icon.** These are the branch rows of a repository's overview and of Needs your attention. Their status pill says the status. A branch on an issue's page has its icon in the colour of the words that say how far it got. The merge queue's rows, buttons, tabs and the Link to an issue dialog keep it too.
 - **Written text shows the status of the branches and the issues it cites,** such as `#412` and `ACME-42` ([below](#a-key-in-a-text)).
 - **The icons stay current.** A page follows one list for each organization whose issues it links. It reads them by their numbers, a hundred to a list, with a condition on identifiers ([Filters](#filters-grouping-and-sorting)). It follows one list of live branches for each repository whose branches it links. A change draws again only the icons whose status changed.
 - **Before the first read,** an issue's icon keeps its room blank, so the link doesn't move. A branch's icon is grey. A page that read the status already, such as the Issues table, draws it at once.
-- **A branch that leaves its repository's list was archived,** so its icon turns violet and its word says Archived. A branch the list didn't hold at its last read, such as one pushed since, makes the page read the list again at once. An issue that is gone, or that the viewer can no longer read, loses its icon.
+- **A branch that leaves its repository's list was archived,** so its icon turns to ink and its word says Archived. A branch the list didn't hold at its last read, such as one pushed since, makes the page read the list again at once. An issue that is gone, or that the viewer can no longer read, loses its icon.
 - **A list the viewer may not read is not asked for again,** and its icons stay as they are. A list that answers without an ETag is read once, since a read can't wait for it to change. An icon drawn later reads it again.
 - **An icon changes in place.** A page may draw an icon, then put it on the page once its other reads are done. The icon is the same element all along, so it shows the latest status when it lands. An icon that leaves the page, or doesn't land within a minute, is no longer followed.
 - **In Figma:** the [Status icon](https://www.figma.com/design/ZJVoycorwQStSjh89hnSrK/Cobranch?node-id=763-2505) component, Kind=Issue and Kind=Branch, and the screens Issues · Status icons, Issue · Status icons and Branch · Status icons, each with its Dark, in the [design system](./design-system.mdx#screens).
@@ -684,10 +763,6 @@ flowchart LR
 
 [![The Issues list, each issue and each branch led by its status icon: the Console beside the Figma screen, light and dark](./issue-management/status-icons-issues.webp)](./issue-management/status-icons-issues.webp)
 
-**An issue's page**
-
-[![An issue's page, its status Tag led by its icon, and the sidebar's issues each led by theirs: the Console beside the Figma screen, light and dark](./issue-management/status-icons-issue.webp)](./issue-management/status-icons-issue.webp)
-
 **A branch's page**
 
 [![A branch's page, whose meta line leads the issue it fixes with its status icon: the Console beside the Figma screen, light and dark](./issue-management/status-icons-branch.webp)](./issue-management/status-icons-branch.webp)
@@ -696,21 +771,19 @@ The sidebars, the issues and the branches differ because the local installation 
 
 ### Icons beside an issue's values
 
-An issue's properties each show their value after its icon, so a glance down the side column reads them without the words:
+An issue's properties each show their value after its icon, but for its size, so a glance over them reads them without the words:
 
 | Property   | Its icon                                                        | Empty                                        |
 | ---------- | --------------------------------------------------------------- | -------------------------------------------- |
 | Status     | The status's icon, in its tone's colour                         | Never empty                                  |
 | Priority   | The priority's own icon                                         | No priority: `minus`                         |
-| Estimate   | `ruler`, for every size                                         | No estimate: `ruler`                         |
+| Size       | None: its letter stands alone. `ruler` leads each in the menu   | No size, without an icon                     |
 | Assignee   | The person's or the agent's avatar, 16px                        | Nobody yet: a dashed avatar                  |
-| Repository | Its [own icon](./repository-icons.mdx), as the sidebar shows it | Hidden from the viewer: `folder-git-2`       |
+| Repository | Its [own icon](./repository-icons.mdx), as the island shows it  | Hidden from the viewer: `folder-git-2`       |
 
-- **An empty value has an icon too,** so the values stay in line.
+- **An empty value has an icon too,** but for a size, so the values stay in line.
 - **The menus that pick these values show the same icons,** on the issue's page, in the table's cells and in a filter's values.
-- **One function draws the properties,** `issueFacts` in `lib/issue.js`, for whatever shows an issue in full: its page and the [side panel](#side-panel). Built in [ENG-658](https://linear.app/arikkfir/issue/ENG-658).
-
-[![An issue's page, its status, priority, estimate, assignee and repository each led by its icon: the Console beside the Figma screen, light and dark](./issue-management/property-icons.webp)](./issue-management/property-icons.webp)
+- **One function builds the properties,** `issueProperties` in `lib/issuefacts.js`, for whatever shows an issue in full: a row of them on its [page](#an-issues-page), and Facts in the [side panel](#side-panel).
 
 ## Who may do what
 
@@ -730,22 +803,22 @@ The three permissions stay. They cover the new parts. Each is held at the organi
 
 REST under `/v1/orgs/{org}`, with GraphQL and the MCP server's tools beside it, as for every part of Cobranch.
 
-| Operation                                         | REST                                                                              | MCP tool                                                                                            |
-| ------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Read and change an issue                          | `GET`, `PATCH /issues/{number}`: `status`, `estimate`                             | `get_issue`, `update_issue`                                                                         |
-| Preview a draft of a description                  | `POST /issues/preview`: `description`. Saves nothing                              | `preview_issue_description`                                                                         |
-| An issue's relations                              | `GET /issues/{number}/relations`                                                  | `list_issue_relations`                                                                              |
-| Add or remove a relation                          | `PUT`, `DELETE /issues/{number}/relations/{kind}/{other}`                         | `add_issue_relation`, `remove_issue_relation`                                                       |
-| An issue's artifacts                              | `GET /issues/{number}/artifacts`                                                  | `list_issue_artifacts`                                                                              |
-| Attach an artifact, open or close it, take it off | `POST /issues/{number}/artifacts`, `PATCH`, `DELETE …/{artifactID}`               | `attach_issue_artifact`, `update_issue_artifact`, `detach_issue_artifact`                           |
-| Add a file                                        | `POST /issues/{number}/files`, or `…/file-uploads` for a password to send it with | `create_issue_file_upload`                                                                          |
-| A branch's issues                                 | `GET /repos/{repo}/branches/{branch}/issues`                                      | `list_branch_issues`                                                                                |
-| Link, set the verb, unlink                        | `PUT`, `DELETE /repos/{repo}/branches/{branch}/issues/{number}`                   | `link_branch_issue`, `unlink_branch_issue`                                                          |
-| An issue's branches, each with its verb and stage | `GET /issues/{number}/branches`                                                   | `list_issue_branches`                                                                               |
-| The issues a view or a filter matches             | `GET /issues?view=` or `?filter=&sort=&groupBy=`, and `&group=` for one group     | `list_issues`                                                                                       |
-| A view's groups and their counts                  | `GET /issues/groups?view=` or `?filter=&groupBy=`                                 | `list_issue_groups`                                                                                 |
-| Views                                             | `GET`, `POST /issue-views`, `GET`, `PATCH`, `DELETE /issue-views/{view}`          | `list_issue_views`, `get_issue_view`, `create_issue_view`, `update_issue_view`, `delete_issue_view` |
-| Pin a view                                        | `PUT`, `DELETE /issue-views/{view}/pin`                                           | `pin_issue_view`, `unpin_issue_view`                                                                |
+| Operation                                                | REST                                                                              | MCP tool                                                                                            |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Read and change an issue                                 | `GET`, `PATCH /issues/{number}`: `status`, `estimate`                             | `get_issue`, `update_issue`                                                                         |
+| Preview a draft of a description                         | `POST /issues/preview`: `description`. Saves nothing                              | `preview_issue_description`                                                                         |
+| An issue's relations                                     | `GET /issues/{number}/relations`                                                  | `list_issue_relations`                                                                              |
+| Add or remove a relation                                 | `PUT`, `DELETE /issues/{number}/relations/{kind}/{other}`                         | `add_issue_relation`, `remove_issue_relation`                                                       |
+| An issue's artifacts                                     | `GET /issues/{number}/artifacts`                                                  | `list_issue_artifacts`                                                                              |
+| Attach an artifact, open or close it, take it off        | `POST /issues/{number}/artifacts`, `PATCH`, `DELETE …/{artifactID}`               | `attach_issue_artifact`, `update_issue_artifact`, `detach_issue_artifact`                           |
+| Add a file                                               | `POST /issues/{number}/files`, or `…/file-uploads` for a password to send it with | `create_issue_file_upload`                                                                          |
+| A branch's issues                                        | `GET /repos/{repo}/branches/{branch}/issues`                                      | `list_branch_issues`                                                                                |
+| Link, set the verb, unlink                               | `PUT`, `DELETE /repos/{repo}/branches/{branch}/issues/{number}`                   | `link_branch_issue`, `unlink_branch_issue`                                                          |
+| An issue's branches, each with its verb, stage and stops | `GET /issues/{number}/branches`                                                   | `list_issue_branches`                                                                               |
+| The issues a view or a filter matches                    | `GET /issues?view=` or `?filter=&sort=&groupBy=`, and `&group=` for one group     | `list_issues`                                                                                       |
+| A view's groups and their counts                         | `GET /issues/groups?view=` or `?filter=&groupBy=`                                 | `list_issue_groups`                                                                                 |
+| Views                                                    | `GET`, `POST /issue-views`, `GET`, `PATCH`, `DELETE /issue-views/{view}`          | `list_issue_views`, `get_issue_view`, `create_issue_view`, `update_issue_view`, `delete_issue_view` |
+| Pin a view                                               | `PUT`, `DELETE /issue-views/{view}/pin`                                           | `pin_issue_view`, `unpin_issue_view`                                                                |
 
 - **Two grouping levels are two values.** `groupBy=status,assignee` groups by status, and by assignee within it. `list_issues` and `list_issue_groups` take the same list.
 - **A filter is data:** a JSON object of conditions. The Console, an agent and a script write the same filter. For example, `{"match":"all","conditions":[{"property":"assignee","operator":"is","values":["me"]}]}` shows the viewer's own issues.
@@ -826,7 +899,7 @@ erDiagram
 | A hand-set status holds until the branches have news                     | A person can correct the status, and the automation keeps working after                                         | Locking the status after a hand move. The issue would then go stale                          |
 | Canceled and Duplicate by hand are final                                 | They are decisions. A stray push must not undo one                                                              |                                                                                              |
 | Merged is open, Delivered is closed                                      | Merged work can still fail to deliver                                                                           | Closing at merge. A failed delivery would hide in the closed list                            |
-| The sidebar lists Merged after the open issues                           | The sidebar holds the work in hand. A merged issue needs nothing more from the people who work on it            | Following the lists. Merged issues would push out work still to do                           |
+| The menu lists Merged after the open issues                              | The menu holds the work in hand. A merged issue needs nothing more from the people who work on it               | Following the lists. Merged issues would push out work still to do                           |
 | The description is MDX only through a fixed set of components            | Real MDX runs code. A description is written by anyone who can write issues                                     | Running MDX as written                                                                       |
 | The server decides whether a description is MDX, and the API says so     | Every client, the Console, an agent or a script, reads the description the same way                             | Each client guessing from the text                                                           |
 | A draft's preview is a `POST` that saves nothing                         | A draft can be 65,536 characters, too long for an address. An address lands in logs and traces too              | A `GET` with the draft in its address. A Markdown renderer in the browser                    |

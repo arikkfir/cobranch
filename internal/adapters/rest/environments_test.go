@@ -29,7 +29,7 @@ func withEnvironments(viewer func(*orgFixture) *auth.Authentication) func(*orgFi
 		f.codeStore.AddEnvironment(f.website.ID, code.Environment{ID: productionID, Target: code.Principal{ID: uuid.New(), DisplayName: "production"},
 			Branch: "main", Namespace: "shop", Revision: shaOf("b"), SyncedAt: &at, Sync: code.OutOfSync, State: code.Drift, Health: code.Healthy, CreatedAt: at})
 		f.codeStore.AddEnvironment(f.website.ID, code.Environment{ID: previewID, Target: code.Principal{ID: uuid.New(), DisplayName: "previews"},
-			Branch: "feature/login", Namespace: "shop-feature-login", Sync: code.OutOfSync, State: code.Drift, Health: code.Unknown, CreatedAt: at})
+			Branch: "feature/login", BranchNumber: 6, Namespace: "shop-feature-login", Sync: code.OutOfSync, State: code.Drift, Health: code.Unknown, CreatedAt: at})
 		for _, d := range []code.Delivery{
 			{EnvironmentID: productionID, SHA: shaOf("b"), State: code.DeliverySucceeded, EndedAt: &at},
 			{EnvironmentID: productionID, SHA: shaOf("c"), State: code.DeliveryQueued, Reason: jobs.CouldNotPrepareNamespace,
@@ -66,10 +66,11 @@ func TestListEnvironmentsAPI(t *testing.T) {
 				if e.Target.DisplayName != "production" || orEmpty(e.Branch) != "main" || e.Namespace != "shop" || e.ClusterSecretID != nil ||
 					e.Revision == nil || *e.Revision != shaOf("b") || e.Sync != "out_of_sync" || e.Health != "healthy" ||
 					e.SyncedAt == nil || e.SyncedAt.Location() != time.UTC || e.LatestDelivery == nil || e.LatestDelivery.Number != 2 ||
-					e.LatestDelivery.State != "queued" || e.Version != 1 {
+					e.LatestDelivery.State != "queued" || e.Version != 1 || e.BranchNumber != nil {
 					t.Errorf("production = %+v", e)
 				}
-				if p := got.Environments[0]; p.Revision != nil || p.SyncedAt != nil || p.LatestDelivery == nil || p.LatestDelivery.Reason != "waits for a member to start it" {
+				if p := got.Environments[0]; p.Revision != nil || p.SyncedAt != nil || p.LatestDelivery == nil || p.LatestDelivery.Reason != "waits for a member to start it" ||
+					p.BranchNumber == nil || *p.BranchNumber != 6 {
 					t.Errorf("preview = %+v", p)
 				}
 			}},

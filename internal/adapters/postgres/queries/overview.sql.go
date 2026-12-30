@@ -13,6 +13,70 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const overviewAgents = `-- name: OverviewAgents :many
+WITH queued AS (
+    SELECT t.agent_id, count(*) AS tasks FROM agent_tasks t
+    WHERE t.org_id = $1 AND t.created_at >= $3 AND t.created_at < $4 GROUP BY t.agent_id
+), calls AS (
+    SELECT s.agent_id, sum(s.cost) AS spent FROM task_spend s
+    WHERE s.org_id = $1 AND s.created_at >= $3 AND s.created_at < $4 GROUP BY s.agent_id
+)
+SELECT ag.principal_id, ag.name, p.username, coalesce(q.tasks, 0)::bigint AS tasks, coalesce(c.spent, 0)::bigint AS spent
+FROM agents ag JOIN principals p ON p.id = ag.principal_id
+    LEFT JOIN queued q ON q.agent_id = ag.principal_id LEFT JOIN calls c ON c.agent_id = ag.principal_id
+WHERE ag.org_id = $1 AND (ag.repo_id IS NULL OR ag.repo_id = ANY ($2::uuid[])) AND (q.tasks > 0 OR c.spent > 0)
+ORDER BY tasks DESC, spent DESC, lower(ag.name), ag.principal_id
+`
+
+type OverviewAgentsParams struct {
+	OrgID   uuid.UUID
+	RepoIDs []uuid.UUID
+	Since   time.Time
+	Until   time.Time
+}
+
+type OverviewAgentsRow struct {
+	PrincipalID uuid.UUID
+	Name        string
+	Username    *string
+	Tasks       int64
+	Spent       int64
+}
+
+// OverviewAgents sums up what each of the organization's agents did from since until until, the busiest first: its tasks
+// queued, and what its tasks' calls cost. It leaves out agents that did nothing then, and those that a repository out of
+// repo_ids declares.
+func (q *Queries) OverviewAgents(ctx context.Context, arg OverviewAgentsParams) ([]OverviewAgentsRow, error) {
+	rows, err := q.db.Query(ctx, overviewAgents,
+		arg.OrgID,
+		arg.RepoIDs,
+		arg.Since,
+		arg.Until,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OverviewAgentsRow
+	for rows.Next() {
+		var i OverviewAgentsRow
+		if err := rows.Scan(
+			&i.PrincipalID,
+			&i.Name,
+			&i.Username,
+			&i.Tasks,
+			&i.Spent,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const overviewCounts = `-- name: OverviewCounts :one
 SELECT
     (SELECT count(*) FROM memberships m WHERE m.org_id = $1)::bigint AS member_count,
@@ -25,6 +89,9 @@ SELECT
      WHERE b.repo_id = ANY ($5::uuid[]) AND b.archived_at IS NULL AND b.name <> 'main' AND NOT starts_with(b.name, 'cobranch/') AND b.status = 'ready')::bigint AS ready_branch_count,
     (SELECT count(*) FROM branches b
      WHERE b.repo_id = ANY ($5::uuid[]) AND b.archived_at IS NULL AND b.name <> 'main' AND NOT starts_with(b.name, 'cobranch/') AND b.status = 'blocked')::bigint AS blocked_branch_count,
+    (SELECT count(*) FROM branches b
+     WHERE b.repo_id = ANY ($5::uuid[]) AND b.archived_at IS NULL AND b.name <> 'main' AND NOT starts_with(b.name, 'cobranch/')
+       AND b.status IS DISTINCT FROM 'merged' AND b.updated_at >= $6)::bigint AS moving_branch_count,
     (SELECT count(DISTINCT t.agent_id) FROM agent_tasks t WHERE t.org_id = $1 AND t.state = 'running')::bigint AS working_agent_count,
     (SELECT count(*) FROM agent_tasks t WHERE t.org_id = $1 AND t.state = 'queued')::bigint AS queued_task_count
 `
@@ -35,6 +102,7 @@ type OverviewCountsParams struct {
 	Since         time.Time
 	Until         time.Time
 	RepoIDs       []uuid.UUID
+	MovedSince    time.Time
 }
 
 type OverviewCountsRow struct {
@@ -44,14 +112,15 @@ type OverviewCountsRow struct {
 	OpenedIssueCount   int64
 	ReadyBranchCount   int64
 	BlockedBranchCount int64
+	MovingBranchCount  int64
 	WorkingAgentCount  int64
 	QueuedTaskCount    int64
 }
 
 // OverviewCounts counts, as they stand, the organization's members and agents, its open issues and those opened from
 // since until until, among those of the scopes of issue_scope_ids, repositories and single issues, or among all of them
-// without it, the live branches but main of the repositories of repo_ids that are Ready and Blocked, the agents with a task running, and
-// the tasks queued.
+// without it, the live branches but main of the repositories of repo_ids that are Ready and Blocked, and those that
+// aren't merged whose head moved from moved_since on, the agents with a task running, and the tasks queued.
 func (q *Queries) OverviewCounts(ctx context.Context, arg OverviewCountsParams) (OverviewCountsRow, error) {
 	row := q.db.QueryRow(ctx, overviewCounts,
 		arg.OrgID,
@@ -59,6 +128,7 @@ func (q *Queries) OverviewCounts(ctx context.Context, arg OverviewCountsParams) 
 		arg.Since,
 		arg.Until,
 		arg.RepoIDs,
+		arg.MovedSince,
 	)
 	var i OverviewCountsRow
 	err := row.Scan(
@@ -68,6 +138,7 @@ func (q *Queries) OverviewCounts(ctx context.Context, arg OverviewCountsParams) 
 		&i.OpenedIssueCount,
 		&i.ReadyBranchCount,
 		&i.BlockedBranchCount,
+		&i.MovingBranchCount,
 		&i.WorkingAgentCount,
 		&i.QueuedTaskCount,
 	)
@@ -87,7 +158,7 @@ FROM (
     WHERE s.org_id = $2 AND s.created_at >= $3 AND s.created_at < $4
     UNION ALL
     SELECT (i.created_at AT TIME ZONE $1::text)::date, 0, i.cost, 0, 0
-    FROM icon_spend i
+    FROM repository_spend i
     WHERE i.org_id = $2 AND i.created_at >= $3 AND i.created_at < $4
     UNION ALL
     SELECT (r.ended_at AT TIME ZONE $1::text)::date, 0, 0, ceil(extract(epoch FROM r.ended_at - coalesce(r.started_at, r.ended_at)) / 60), 1
@@ -114,7 +185,7 @@ type OverviewDaysRow struct {
 }
 
 // OverviewDays sums up, by day in the IANA time zone zone, what the organization did from since until until: the tasks
-// queued, what its tasks' calls and the picks of its repositories' icons cost, and its job runs that ended, with the minutes each ran, rounded up. Days without
+// queued, what its tasks' calls and Cobranch's own about its repositories cost, and its job runs that ended, with the minutes each ran, rounded up. Days without
 // any are left out.
 func (q *Queries) OverviewDays(ctx context.Context, arg OverviewDaysParams) ([]OverviewDaysRow, error) {
 	rows, err := q.db.Query(ctx, overviewDays,
@@ -147,6 +218,95 @@ func (q *Queries) OverviewDays(ctx context.Context, arg OverviewDaysParams) ([]O
 	return items, nil
 }
 
+const overviewJobs = `-- name: OverviewJobs :many
+SELECT r.slug AS repo_slug, j.name, sum(ceil(extract(epoch FROM n.ended_at - coalesce(n.started_at, n.ended_at)) / 60))::bigint AS job_minutes,
+    count(*)::bigint AS jobs
+FROM job_runs n JOIN jobs j ON j.principal_id = n.job_id JOIN repositories r ON r.id = n.repo_id
+WHERE n.org_id = $1 AND n.repo_id = ANY ($2::uuid[]) AND n.ended_at >= $3::timestamptz AND n.ended_at < $4::timestamptz
+GROUP BY j.principal_id, r.slug
+ORDER BY job_minutes DESC, jobs DESC, r.slug, j.name
+LIMIT $5
+`
+
+type OverviewJobsParams struct {
+	OrgID   uuid.UUID
+	RepoIDs []uuid.UUID
+	Since   time.Time
+	Until   time.Time
+	Lim     int32
+}
+
+type OverviewJobsRow struct {
+	RepoSlug   string
+	Name       string
+	JobMinutes int64
+	Jobs       int64
+}
+
+// OverviewJobs sums up the lim jobs of the repositories of repo_ids whose runs that ended from since until until ran
+// longest, the longest first: the minutes each run took, rounded up, and the runs.
+func (q *Queries) OverviewJobs(ctx context.Context, arg OverviewJobsParams) ([]OverviewJobsRow, error) {
+	rows, err := q.db.Query(ctx, overviewJobs,
+		arg.OrgID,
+		arg.RepoIDs,
+		arg.Since,
+		arg.Until,
+		arg.Lim,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OverviewJobsRow
+	for rows.Next() {
+		var i OverviewJobsRow
+		if err := rows.Scan(
+			&i.RepoSlug,
+			&i.Name,
+			&i.JobMinutes,
+			&i.Jobs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const overviewOutcomes = `-- name: OverviewOutcomes :one
+SELECT count(*) FILTER (WHERE t.state = 'succeeded')::bigint AS succeeded, count(*) FILTER (WHERE t.state = 'failed')::bigint AS failed,
+    count(*) FILTER (WHERE t.cap_reached)::bigint AS capped, count(*) FILTER (WHERE t.state = 'cancelled')::bigint AS cancelled,
+    count(*) FILTER (WHERE t.state IN ('queued', 'running', 'waiting'))::bigint AS active
+FROM agent_tasks t
+WHERE t.org_id = $1 AND t.created_at >= $2 AND t.created_at < $3
+`
+
+type OverviewOutcomesRow struct {
+	Succeeded int64
+	Failed    int64
+	Capped    int64
+	Cancelled int64
+	Active    int64
+}
+
+// OverviewOutcomes counts how the organization's tasks queued from since until until stand now: those that succeeded,
+// failed, of them those that reached their agent's cap, were cancelled, and have yet to end.
+func (q *Queries) OverviewOutcomes(ctx context.Context, orgID uuid.UUID, since time.Time, until time.Time) (OverviewOutcomesRow, error) {
+	row := q.db.QueryRow(ctx, overviewOutcomes, orgID, since, until)
+	var i OverviewOutcomesRow
+	err := row.Scan(
+		&i.Succeeded,
+		&i.Failed,
+		&i.Capped,
+		&i.Cancelled,
+		&i.Active,
+	)
+	return i, err
+}
+
 const overviewRepositories = `-- name: OverviewRepositories :many
 SELECT r.id, r.slug, x.commits, x.merged, x.tasks, x.spent, x.job_minutes, x.jobs
 FROM repositories r
@@ -160,7 +320,7 @@ CROSS JOIN LATERAL (
          WHERE t.org_id = $3 AND t.repo_id = r.id AND t.created_at >= $1 AND t.created_at < $2)::bigint AS tasks,
         ((SELECT coalesce(sum(s.cost), 0) FROM task_spend s JOIN agent_tasks t ON t.id = s.task_id
          WHERE s.org_id = $3 AND t.repo_id = r.id AND s.created_at >= $1 AND s.created_at < $2)
-        + (SELECT coalesce(sum(i.cost), 0) FROM icon_spend i
+        + (SELECT coalesce(sum(i.cost), 0) FROM repository_spend i
          WHERE i.org_id = $3 AND i.repo_id = r.id AND i.created_at >= $1 AND i.created_at < $2))::bigint AS spent,
         (SELECT coalesce(sum(ceil(extract(epoch FROM j.ended_at - coalesce(j.started_at, j.ended_at)) / 60)), 0) FROM job_runs j
          WHERE j.org_id = $3 AND j.repo_id = r.id AND j.ended_at >= $1 AND j.ended_at < $2)::bigint AS job_minutes,
@@ -192,7 +352,7 @@ type OverviewRepositoriesRow struct {
 
 // OverviewRepositories sums up what happened from since until until in each of the repositories of repo_ids that saw
 // anything then: the commits first pushed to it, the branches merged into its main, the tasks queued in it, what its
-// tasks' calls and the picks of its icon cost, and its job runs that ended, with the minutes each ran, rounded up.
+// tasks' calls and Cobranch's own about it cost, and its job runs that ended, with the minutes each ran, rounded up.
 func (q *Queries) OverviewRepositories(ctx context.Context, arg OverviewRepositoriesParams) ([]OverviewRepositoriesRow, error) {
 	rows, err := q.db.Query(ctx, overviewRepositories,
 		arg.Since,
@@ -225,4 +385,131 @@ func (q *Queries) OverviewRepositories(ctx context.Context, arg OverviewReposito
 		return nil, err
 	}
 	return items, nil
+}
+
+const repositorySettingsCounts = `-- name: RepositorySettingsCounts :one
+SELECT
+    (SELECT count(*) FROM secrets s WHERE s.repo_id = $1::uuid)::bigint AS secret_count,
+    (SELECT count(*) FROM mirrors m WHERE m.repo_id = $1::uuid AND m.state <> 'deleting')::bigint AS mirror_count,
+    (SELECT count(*) FROM mirrors m WHERE m.repo_id = $1::uuid AND m.state = 'waiting')::bigint AS waiting_mirror_count,
+    (SELECT count(*) FROM mirrors m
+     WHERE m.repo_id = $1::uuid AND m.state = 'active' AND (m.sync = 'failed' OR m.protection = 'broken'))::bigint AS failing_mirror_count,
+    (SELECT count(*) FROM webhooks w WHERE w.repo_id = $1::uuid)::bigint AS webhook_count,
+    (SELECT count(*) FROM webhooks w
+     CROSS JOIN LATERAL (
+         SELECT d.state FROM webhook_deliveries d
+         WHERE d.webhook_id = w.id AND (d.state <> 'pending' OR d.attempt_count > 0)
+         ORDER BY d.queued_at DESC, d.id DESC LIMIT 1
+     ) newest
+     WHERE w.repo_id = $1::uuid AND newest.state <> 'delivered')::bigint AS failing_webhook_count
+`
+
+type RepositorySettingsCountsRow struct {
+	SecretCount         int64
+	MirrorCount         int64
+	WaitingMirrorCount  int64
+	FailingMirrorCount  int64
+	WebhookCount        int64
+	FailingWebhookCount int64
+}
+
+// RepositorySettingsCounts counts what the parts of the repository's settings hold of its own: its secrets, its mirrors but
+// those being deleted, those waiting for someone to confirm their first sync and the active ones that failed or whose
+// remote takes others' writes among them, and its webhooks, those whose newest event that was tried wasn't delivered
+// among them.
+func (q *Queries) RepositorySettingsCounts(ctx context.Context, repoID uuid.UUID) (RepositorySettingsCountsRow, error) {
+	row := q.db.QueryRow(ctx, repositorySettingsCounts, repoID)
+	var i RepositorySettingsCountsRow
+	err := row.Scan(
+		&i.SecretCount,
+		&i.MirrorCount,
+		&i.WaitingMirrorCount,
+		&i.FailingMirrorCount,
+		&i.WebhookCount,
+		&i.FailingWebhookCount,
+	)
+	return i, err
+}
+
+const settingsCounts = `-- name: SettingsCounts :one
+SELECT
+    (SELECT count(*) FROM memberships m WHERE m.org_id = $1)::bigint AS member_count,
+    (SELECT count(*) FROM invitations i WHERE i.org_id = $1 AND i.state = 'pending' AND i.expires_at > $2::timestamptz)::bigint AS invitation_count,
+    (SELECT count(*) FROM join_requests j WHERE j.org_id = $1 AND j.state = 'pending' AND j.expires_at > $2::timestamptz)::bigint AS join_request_count,
+    (SELECT count(*) FROM roles r
+     WHERE r.scope = 'organization' AND (r.org_id IS NULL OR r.org_id = $1) AND NOT r.id = ANY ($3::uuid[]))::bigint AS role_count,
+    (SELECT count(*) FROM roles r WHERE r.scope = 'organization' AND r.org_id = $1)::bigint AS own_role_count,
+    (SELECT count(*) FROM principals p WHERE p.kind = 'api_key' AND p.org_id = $1)::bigint AS api_key_count,
+    (SELECT count(*) FROM principals p
+     WHERE p.kind = 'api_key' AND p.org_id = $1
+       AND EXISTS (SELECT FROM credentials c WHERE c.principal_id = p.id AND c.revoked_at IS NULL AND (c.expires_at IS NULL OR c.expires_at > $2::timestamptz))
+       AND NOT EXISTS (SELECT FROM credentials c WHERE c.principal_id = p.id AND c.last_used_at IS NOT NULL))::bigint AS unused_api_key_count,
+    (SELECT count(DISTINCT g.client_id) FROM oauth_grants g JOIN memberships m ON m.user_id = g.principal_id AND m.org_id = $1
+     WHERE g.org_ids IS NULL OR $1 = ANY (g.org_ids))::bigint AS connected_app_count,
+    (SELECT count(*) FROM secrets s WHERE s.org_id = $1 AND s.repo_id IS NULL)::bigint AS secret_count,
+    (SELECT count(*) FROM webhooks w WHERE w.org_id = $1 AND w.repo_id IS NULL)::bigint AS webhook_count,
+    (SELECT count(*) FROM webhooks w
+     CROSS JOIN LATERAL (
+         SELECT d.state FROM webhook_deliveries d
+         WHERE d.webhook_id = w.id AND (d.state <> 'pending' OR d.attempt_count > 0)
+         ORDER BY d.queued_at DESC, d.id DESC LIMIT 1
+     ) newest
+     WHERE w.org_id = $1 AND w.repo_id IS NULL AND newest.state <> 'delivered')::bigint AS failing_webhook_count,
+    (SELECT count(*) FROM agents a WHERE a.org_id = $1 AND a.retired_at IS NULL)::bigint AS agent_count,
+    (SELECT count(*) FROM org_reviewers r WHERE r.org_id = $1)::bigint AS reviewer_count,
+    (SELECT count(*) FROM org_reviewers r WHERE r.org_id = $1 AND r.required)::bigint AS required_reviewer_count,
+    (SELECT count(*) FROM model_providers p WHERE p.org_id = $1)::bigint AS model_provider_count,
+    (SELECT count(*) FROM model_providers p WHERE p.org_id = $1 AND p.secret_id IS NULL)::bigint AS broken_model_provider_count,
+    (SELECT count(DISTINCT (a.provider, a.model)) FROM agents a WHERE a.org_id = $1 AND a.retired_at IS NULL AND a.model IS NOT NULL)::bigint AS used_model_count
+`
+
+type SettingsCountsRow struct {
+	MemberCount              int64
+	InvitationCount          int64
+	JoinRequestCount         int64
+	RoleCount                int64
+	OwnRoleCount             int64
+	ApiKeyCount              int64
+	UnusedApiKeyCount        int64
+	ConnectedAppCount        int64
+	SecretCount              int64
+	WebhookCount             int64
+	FailingWebhookCount      int64
+	AgentCount               int64
+	ReviewerCount            int64
+	RequiredReviewerCount    int64
+	ModelProviderCount       int64
+	BrokenModelProviderCount int64
+	UsedModelCount           int64
+}
+
+// SettingsCounts counts what each part of the organization's settings holds as it stands at now: its members, its
+// invitations and requests to join that wait, the roles it grants but those Anonymous alone holds, its own among them,
+// its API keys, those with a secret that works and none that was used among them, the apps its members let act in it,
+// its own secrets and webhooks, the webhooks whose newest event that was tried wasn't delivered among them, its agents
+// but the retired, its reviewers, the required among them, its model providers, those without a secret among them, and
+// the models its agents run on.
+func (q *Queries) SettingsCounts(ctx context.Context, orgID uuid.UUID, now time.Time, anonymousRoleIds []uuid.UUID) (SettingsCountsRow, error) {
+	row := q.db.QueryRow(ctx, settingsCounts, orgID, now, anonymousRoleIds)
+	var i SettingsCountsRow
+	err := row.Scan(
+		&i.MemberCount,
+		&i.InvitationCount,
+		&i.JoinRequestCount,
+		&i.RoleCount,
+		&i.OwnRoleCount,
+		&i.ApiKeyCount,
+		&i.UnusedApiKeyCount,
+		&i.ConnectedAppCount,
+		&i.SecretCount,
+		&i.WebhookCount,
+		&i.FailingWebhookCount,
+		&i.AgentCount,
+		&i.ReviewerCount,
+		&i.RequiredReviewerCount,
+		&i.ModelProviderCount,
+		&i.BrokenModelProviderCount,
+		&i.UsedModelCount,
+	)
+	return i, err
 }

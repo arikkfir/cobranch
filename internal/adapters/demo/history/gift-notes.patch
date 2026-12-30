@@ -1,0 +1,57 @@
+Subject: Let a box carry a gift note
+
+The packers print it on a card of four lines, so longer notes are cut.
+
+diff --git a/index.html b/index.html
+index 765e5ac..48cd962 100644
+--- a/index.html
++++ b/index.html
+@@ -13,5 +13,9 @@
+       <li data-price="2450">Stone fruit</li>
+       <li data-price="3200">The whole orchard</li>
+     </ul>
++    <label>
++      A note for whoever opens the box
++      <textarea name="note" maxlength="280"></textarea>
++    </label>
+   </body>
+ </html>
+diff --git a/src/note.js b/src/note.js
+new file mode 100644
+index 0000000..6feaa1b
+--- /dev/null
++++ b/src/note.js
+@@ -0,0 +1,15 @@
++// The note a box carries, printed on a card of four lines.
++
++/** card is the note's lines, wrapped at 28 characters, four at most. */
++export function card(note) {
++  const lines = [];
++  for (const word of note.trim().split(/\s+/)) {
++    const last = lines.at(-1);
++    if (last !== undefined && last.length + word.length < 28) {
++      lines[lines.length - 1] = `${last} ${word}`;
++    } else {
++      lines.push(word);
++    }
++  }
++  return lines.slice(0, 4);
++}
+diff --git a/src/note.test.js b/src/note.test.js
+new file mode 100644
+index 0000000..73fb75f
+--- /dev/null
++++ b/src/note.test.js
+@@ -0,0 +1,12 @@
++import assert from 'node:assert/strict';
++import test from 'node:test';
++
++import { card } from './note.js';
++
++test('a short note takes one line', () => {
++  assert.deepEqual(card('Happy birthday'), ['Happy birthday']);
++});
++
++test('no note prints no card', () => {
++  assert.deepEqual(card('  '), []);
++});

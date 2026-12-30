@@ -96,6 +96,16 @@ func Stale(want, got int64) bool {
 // MaxAnnotationSummary is the longest summary an annotation takes, in characters.
 const MaxAnnotationSummary = 500
 
+// AnnotationSummary is text as an annotation's summary holds it: whole, or cut to MaxAnnotationSummary characters, of
+// which the last is an ellipsis. It is for what Cobranch says itself, which may hold a cluster's message of any length;
+// a longer summary from anyone else is refused (ValidateAnnotation).
+func AnnotationSummary(text string) string {
+	if utf8.RuneCountInString(text) <= MaxAnnotationSummary {
+		return text
+	}
+	return string([]rune(text)[:MaxAnnotationSummary-1]) + "…"
+}
+
 // maxAnnotationLink is the longest link an annotation takes, in bytes.
 const maxAnnotationLink = 2048
 

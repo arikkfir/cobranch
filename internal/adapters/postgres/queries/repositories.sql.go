@@ -85,7 +85,7 @@ func (q *Queries) Grantee(ctx context.Context, principalID uuid.UUID, orgID uuid
 }
 
 const homePublicRepositories = `-- name: HomePublicRepositories :many
-SELECT r.id, o.slug AS org_slug, o.name AS org_name, r.slug, r.name, r.description, lp.committed_at AS pushed_at
+SELECT r.id, r.org_id, o.slug AS org_slug, o.name AS org_name, r.slug, r.name, r.description, lp.committed_at AS pushed_at
 FROM repositories r
 JOIN organizations o ON o.id = r.org_id
 JOIN pushes lp ON lp.id = (SELECT p.id FROM pushes p WHERE p.repo_id = r.id ORDER BY p.committed_at DESC, p.id DESC LIMIT 1)
@@ -108,6 +108,7 @@ type HomePublicRepositoriesParams struct {
 
 type HomePublicRepositoriesRow struct {
 	ID          uuid.UUID
+	OrgID       uuid.UUID
 	OrgSlug     string
 	OrgName     string
 	Slug        string
@@ -139,6 +140,7 @@ func (q *Queries) HomePublicRepositories(ctx context.Context, arg HomePublicRepo
 		var i HomePublicRepositoriesRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.OrgID,
 			&i.OrgSlug,
 			&i.OrgName,
 			&i.Slug,

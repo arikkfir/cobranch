@@ -56,7 +56,7 @@ func issueDrive(d *issues.DriveSummary) *IssueDrive {
 func driveOf(d issues.Drive) *Drive {
 	out := &Drive{ID: d.ID.String(), Agent: issuePrincipal(&d.Agent), AssignedBy: issuePrincipal(d.AssignedBy), State: driveState(d.State), Needs: driveNeed(d.Needs),
 		PausedAt: utc(d.PausedAt), PausedBy: issuePrincipal(d.PausedBy), EndedAt: utc(d.EndedAt), EndReason: unlessZero(DriveEndReason(strings.ToUpper(string(d.EndReason)))),
-		ThreadID: unlessNil(d.ThreadID), Plans: mapAll(d.Plans, drivePlan), CreatedAt: d.CreatedAt.UTC(), UpdatedAt: d.UpdatedAt.UTC(), Version: int(d.Version)}
+		ThreadID: unlessNil(d.ThreadID), Plans: mapAll(d.Plans, drivePlan), SpentUsd: d.Spent.String(), CreatedAt: d.CreatedAt.UTC(), UpdatedAt: d.UpdatedAt.UTC(), Version: int(d.Version)}
 	if t := d.Task; t != nil {
 		out.Task = &IssueTask{Number: int(t.Number), State: TaskState(strings.ToUpper(string(t.State)))}
 	}

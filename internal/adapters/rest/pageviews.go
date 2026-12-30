@@ -44,6 +44,8 @@ type options struct {
 	// getInstallation names; nil and empty name none.
 	consoleURL *url.URL
 	gitSSHURL  string
+	// taskLimits are what ends the installation's agents' tasks, which getInstallation names; nil names none.
+	taskLimits *TaskLimits
 	// restURL is the REST API's public URL, which upload passwords' addresses start with.
 	restURL *url.URL
 }
@@ -55,7 +57,7 @@ func WithMeterProvider(mp metric.MeterProvider) Option {
 
 // pageMetrics are the instruments of the Console's page views, which the Console reports to the REST API since only
 // the browser knows when a page has shown
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/monitoring.mdx, "A page view").
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/monitoring.mdx, "A page view").
 type pageMetrics struct {
 	duration metric.Float64Histogram
 	reads    metric.Int64Histogram

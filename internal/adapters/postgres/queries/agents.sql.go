@@ -624,8 +624,9 @@ func (q *Queries) RetireRepositoryAgents(ctx context.Context, repoID *uuid.UUID,
 const task = `-- name: Task :one
 SELECT t.id, t.org_id, t.number, t.agent_id, t.kind, t.assigned_by, t.title, t.instructions, t.repo_id, t.branch_id, t.thread_id, t.state, t.reason, t.summary, t.cancelled_by, t.created_at, t.started_at, t.ended_at, t.version, t.issue_id, t.sha, t.private, t.cap_reached, t.run_id, t.drive_id, ag.name AS agent_name, agp.username AS agent_username, asg.display_name AS assigner_name, asg.username AS assigner_username,
     cn.display_name AS canceller_name, cn.username AS canceller_username,
-    rp.slug AS repo_slug, b.name AS branch_name, sp.spent, sp.input_tokens, sp.output_tokens, sp.cache_read_tokens, sp.cache_write_tokens,
+    rp.slug AS repo_slug, b.name AS branch_name, coalesce(b.number, 0)::integer AS branch_number, sp.spent, sp.input_tokens, sp.output_tokens, sp.cache_read_tokens, sp.cache_write_tokens,
     coalesce(ag.cap, 0)::bigint AS cap, jr.number AS run_number, o.slug AS org_slug, i.repo_id AS issue_repo_id, i.id AS subject_issue_id,
+    i.number AS issue_number, i.title AS issue_title, o.issue_key, it.task_index,
     tp.wait_since, tp.wait_reason, tp.wait_fails_at, tp.wait_stalled_at
 FROM agent_tasks t JOIN agents ag ON ag.principal_id = t.agent_id JOIN principals agp ON agp.id = t.agent_id
     JOIN organizations o ON o.id = t.org_id
@@ -640,6 +641,11 @@ FROM agent_tasks t JOIN agents ag ON ag.principal_id = t.agent_id JOIN principal
             coalesce(sum(s.cache_write_tokens), 0)::bigint AS cache_write_tokens
         FROM task_spend s WHERE s.task_id = t.id
     ) sp
+    CROSS JOIN LATERAL (
+        SELECT ((SELECT count(*) FROM agent_tasks n WHERE n.issue_id = i.id AND n.number <= t.number)
+            + (SELECT count(*) FROM chat_threads nt JOIN agent_tasks n ON n.thread_id = nt.id
+                WHERE nt.issue_id = i.id AND n.issue_id IS NULL AND n.number <= t.number))::bigint AS task_index
+    ) it
 WHERE t.org_id = $1 AND t.number = $2
 `
 
@@ -653,6 +659,7 @@ type TaskRow struct {
 	CancellerUsername *string
 	RepoSlug          *string
 	BranchName        *string
+	BranchNumber      int32
 	Spent             int64
 	InputTokens       int64
 	OutputTokens      int64
@@ -663,6 +670,10 @@ type TaskRow struct {
 	OrgSlug           string
 	IssueRepoID       *uuid.UUID
 	SubjectIssueID    *uuid.UUID
+	IssueNumber       *int32
+	IssueTitle        *string
+	IssueKey          string
+	TaskIndex         int64
 	WaitSince         *time.Time
 	WaitReason        *string
 	WaitFailsAt       *time.Time
@@ -670,8 +681,8 @@ type TaskRow struct {
 }
 
 // Task finds one of an organization's tasks by its number, with the names of its agent, assigner, canceller,
-// repository and branch, its run's number, what it spent and the most it may spend: its agent's cap, or 0 for none;
-// what its pod waits for; and its organization's slug.
+// repository and branch, its run's number, what it spent and the most it may spend: its agent's cap, or 0 for none; the
+// issue it is about, null for none, and which of its tasks it is; what its pod waits for; and its organization's slug.
 func (q *Queries) Task(ctx context.Context, orgID uuid.UUID, number int64) (TaskRow, error) {
 	row := q.db.QueryRow(ctx, task, orgID, number)
 	var i TaskRow
@@ -709,6 +720,7 @@ func (q *Queries) Task(ctx context.Context, orgID uuid.UUID, number int64) (Task
 		&i.CancellerUsername,
 		&i.RepoSlug,
 		&i.BranchName,
+		&i.BranchNumber,
 		&i.Spent,
 		&i.InputTokens,
 		&i.OutputTokens,
@@ -719,6 +731,10 @@ func (q *Queries) Task(ctx context.Context, orgID uuid.UUID, number int64) (Task
 		&i.OrgSlug,
 		&i.IssueRepoID,
 		&i.SubjectIssueID,
+		&i.IssueNumber,
+		&i.IssueTitle,
+		&i.IssueKey,
+		&i.TaskIndex,
 		&i.WaitSince,
 		&i.WaitReason,
 		&i.WaitFailsAt,
@@ -748,8 +764,9 @@ func (q *Queries) TaskBranch(ctx context.Context, repoID uuid.UUID, iD *uuid.UUI
 const tasks = `-- name: Tasks :many
 SELECT t.id, t.org_id, t.number, t.agent_id, t.kind, t.assigned_by, t.title, t.instructions, t.repo_id, t.branch_id, t.thread_id, t.state, t.reason, t.summary, t.cancelled_by, t.created_at, t.started_at, t.ended_at, t.version, t.issue_id, t.sha, t.private, t.cap_reached, t.run_id, t.drive_id, ag.name AS agent_name, agp.username AS agent_username, asg.display_name AS assigner_name, asg.username AS assigner_username,
     cn.display_name AS canceller_name, cn.username AS canceller_username,
-    rp.slug AS repo_slug, b.name AS branch_name, sp.spent, sp.input_tokens, sp.output_tokens, sp.cache_read_tokens, sp.cache_write_tokens,
+    rp.slug AS repo_slug, b.name AS branch_name, coalesce(b.number, 0)::integer AS branch_number, sp.spent, sp.input_tokens, sp.output_tokens, sp.cache_read_tokens, sp.cache_write_tokens,
     coalesce(ag.cap, 0)::bigint AS cap, jr.number AS run_number, o.slug AS org_slug, i.repo_id AS issue_repo_id, i.id AS subject_issue_id,
+    i.number AS issue_number, i.title AS issue_title, o.issue_key, it.task_index,
     tp.wait_since, tp.wait_reason, tp.wait_fails_at, tp.wait_stalled_at
 FROM agent_tasks t JOIN agents ag ON ag.principal_id = t.agent_id JOIN principals agp ON agp.id = t.agent_id
     JOIN organizations o ON o.id = t.org_id
@@ -764,15 +781,21 @@ FROM agent_tasks t JOIN agents ag ON ag.principal_id = t.agent_id JOIN principal
             coalesce(sum(s.cache_write_tokens), 0)::bigint AS cache_write_tokens
         FROM task_spend s WHERE s.task_id = t.id
     ) sp
+    CROSS JOIN LATERAL (
+        SELECT ((SELECT count(*) FROM agent_tasks n WHERE n.issue_id = i.id AND n.number <= t.number)
+            + (SELECT count(*) FROM chat_threads nt JOIN agent_tasks n ON n.thread_id = nt.id
+                WHERE nt.issue_id = i.id AND n.issue_id IS NULL AND n.number <= t.number))::bigint AS task_index
+    ) it
 WHERE t.org_id = $1
     AND ($2::uuid IS NULL OR t.agent_id = $2::uuid)
     AND (cardinality($3::text[]) = 0 OR t.state = ANY ($3::text[]))
     AND ($4::uuid IS NULL OR t.repo_id = $4::uuid)
     AND ($5::uuid IS NULL OR t.branch_id = $5::uuid)
-    AND (t.repo_id IS NULL OR t.repo_id = ANY ($6::uuid[]))
-    AND (NOT (t.kind = ANY ($7::text[])) OR coalesce(i.repo_id = ANY ($8::uuid[]) OR i.id = ANY ($8::uuid[]), false))
-    AND ($9::bigint IS NULL OR t.number < $9::bigint)
-ORDER BY t.number DESC LIMIT $10
+    AND ($6::uuid IS NULL OR i.id = $6::uuid)
+    AND (t.repo_id IS NULL OR t.repo_id = ANY ($7::uuid[]))
+    AND (NOT (t.kind = ANY ($8::text[])) OR coalesce(i.repo_id = ANY ($9::uuid[]) OR i.id = ANY ($9::uuid[]), false))
+    AND ($10::bigint IS NULL OR t.number < $10::bigint)
+ORDER BY t.number DESC LIMIT $11
 `
 
 type TasksParams struct {
@@ -781,6 +804,7 @@ type TasksParams struct {
 	States          []string
 	RepoID          *uuid.UUID
 	BranchID        *uuid.UUID
+	IssueID         *uuid.UUID
 	ReadableRepoIDs []uuid.UUID
 	IssueKinds      []string
 	IssueScopeIDs   []uuid.UUID
@@ -798,6 +822,7 @@ type TasksRow struct {
 	CancellerUsername *string
 	RepoSlug          *string
 	BranchName        *string
+	BranchNumber      int32
 	Spent             int64
 	InputTokens       int64
 	OutputTokens      int64
@@ -808,6 +833,10 @@ type TasksRow struct {
 	OrgSlug           string
 	IssueRepoID       *uuid.UUID
 	SubjectIssueID    *uuid.UUID
+	IssueNumber       *int32
+	IssueTitle        *string
+	IssueKey          string
+	TaskIndex         int64
 	WaitSince         *time.Time
 	WaitReason        *string
 	WaitFailsAt       *time.Time
@@ -815,10 +844,11 @@ type TasksRow struct {
 }
 
 // Tasks lists at most lim of an organization's tasks, newest first, numbered below before when it isn't null, of the
-// agent, the states and the repository when they're given, naming no repository or one of readable_repo_ids, and, of
-// the kinds in issue_kinds, only those about an issue of one of issue_scope_ids, with the names of their agents,
+// agent, the states, the repository and the issue when they're given, naming no repository or one of readable_repo_ids,
+// and, of the kinds in issue_kinds, only those about an issue of one of issue_scope_ids, with the names of their agents,
 // assigners, cancellers, repositories and branches, their runs' numbers, what each spent and the most it may spend: its
-// agent's cap, or 0 for none; what its pod waits for; and the organization's slug.
+// agent's cap, or 0 for none; the issue each is about, null for none, and which of its tasks it is; what its pod waits
+// for; and the organization's slug.
 func (q *Queries) Tasks(ctx context.Context, arg TasksParams) ([]TasksRow, error) {
 	rows, err := q.db.Query(ctx, tasks,
 		arg.OrgID,
@@ -826,6 +856,7 @@ func (q *Queries) Tasks(ctx context.Context, arg TasksParams) ([]TasksRow, error
 		arg.States,
 		arg.RepoID,
 		arg.BranchID,
+		arg.IssueID,
 		arg.ReadableRepoIDs,
 		arg.IssueKinds,
 		arg.IssueScopeIDs,
@@ -873,6 +904,7 @@ func (q *Queries) Tasks(ctx context.Context, arg TasksParams) ([]TasksRow, error
 			&i.CancellerUsername,
 			&i.RepoSlug,
 			&i.BranchName,
+			&i.BranchNumber,
 			&i.Spent,
 			&i.InputTokens,
 			&i.OutputTokens,
@@ -883,6 +915,10 @@ func (q *Queries) Tasks(ctx context.Context, arg TasksParams) ([]TasksRow, error
 			&i.OrgSlug,
 			&i.IssueRepoID,
 			&i.SubjectIssueID,
+			&i.IssueNumber,
+			&i.IssueTitle,
+			&i.IssueKey,
+			&i.TaskIndex,
 			&i.WaitSince,
 			&i.WaitReason,
 			&i.WaitFailsAt,

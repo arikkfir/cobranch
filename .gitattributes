@@ -1,0 +1,2 @@
+# JSON has no comment that could say a file is generated, as reviews look for in its first lines.
+web/console/tools/tokens.json linguist-generated

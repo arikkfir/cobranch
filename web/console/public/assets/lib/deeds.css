@@ -1,0 +1,8 @@
+/* What an agent does in a task, step by step (lib/deeds.js): its name, with a word on it, and what leads to all of it, over the
+   card that holds its steps. */
+.agent-deeds { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); }
+.agent-deeds > header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-4) var(--space-12); padding: 0 var(--space-4); }
+.agent-deeds > header > h2 { margin: 0; font: var(--text-lead-semibold); }
+.agent-deeds > header > a { font: var(--text-small-medium); }
+.agent-deeds-left { margin: 0; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.agent-deeds-note { flex: 1; color: var(--color-fg-subtle); font: var(--text-small-regular); }

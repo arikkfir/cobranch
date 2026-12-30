@@ -1,0 +1,93 @@
+# The local stack (dev/stack.sh): PostgreSQL, Cobranch's servers on the demo data, and the Console, at
+# https://localhost:$STACK_PORT, each server under a path of its own. The controller, the mirror worker, the MCP and the
+# Admin servers and the Back-office aren't in it, so nothing here runs jobs, delivers or works agents' tasks.
+x-server: &server
+  # The binary dev/stack.sh builds, in the image CI builds it in, which also holds the git and curl the servers and
+  # their health checks run.
+  image: docker.io/library/golang:1.27.1
+  volumes:
+    - ../bin/stack/cobranch:/usr/local/bin/cobranch:ro
+  env_file: stack.env
+  depends_on:
+    migrate: {condition: service_completed_successfully}
+  healthcheck: &readiness
+    test: [CMD, curl, -fsS, "http://localhost:8080/readyz"]
+    start_period: 60s
+    start_interval: 500ms
+
+services:
+  postgres:
+    image: docker.io/library/postgres:18.6-alpine
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      <<: *readiness
+      # Over TCP: while the image initialises the database, its server listens only on its socket.
+      test: [CMD, pg_isready, --host=127.0.0.1, --username=postgres]
+  migrate:
+    <<: *server
+    command: [cobranch, migrate]
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck: {disable: true}
+  rest-server:
+    <<: *server
+    command: [cobranch, rest-server]
+  graphql-server:
+    <<: *server
+    command: [cobranch, graphql-server]
+  auth-server:
+    <<: *server
+    command: [cobranch, auth-server]
+  git-server:
+    <<: *server
+    command: [cobranch, git-server]
+  push-worker:
+    <<: *server
+    command: [cobranch, push-worker]
+  # Adds organization Orchard, then pushes the demo repository's history, which the seeds can't hold.
+  seed:
+    <<: *server
+    command: [bash, /cobranch/dev/seed.sh]
+    volumes:
+      - ../bin/stack/cobranch:/usr/local/bin/cobranch:ro
+      - ./seed.sh:/cobranch/dev/seed.sh:ro
+      - ../chart/cobranch/files/push-website.sh:/cobranch/chart/cobranch/files/push-website.sh:ro
+    depends_on:
+      rest-server: {condition: service_healthy}
+      auth-server: {condition: service_healthy}
+      git-server: {condition: service_healthy}
+      push-worker: {condition: service_healthy}
+    healthcheck: {disable: true}
+  # The Console as its image serves it, with its files straight from the checkout: a browser that loads a page again
+  # shows an edit.
+  console:
+    image: &caddy docker.io/library/caddy:2.11.7-alpine@sha256:eb4d35b7452d1ab6171fbdbe8d9275b2301dad6dad92115d91e19fb9b24d510f
+    env_file: stack.env
+    volumes:
+      - ../web/console/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../web/console/public:/srv:ro
+      - ../bin/stack/vendor:/srv/assets/vendor:ro
+    healthcheck:
+      <<: *readiness
+      test: [CMD, wget, -qO, /dev/null, "http://localhost:8080/healthz"]
+  front:
+    image: *caddy
+    environment:
+      STACK_PORT:
+    ports:
+      - 127.0.0.1:${STACK_PORT}:${STACK_PORT}
+    volumes:
+      - ./front.Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      console: {condition: service_healthy}
+      graphql-server: {condition: service_healthy}
+      seed: {condition: service_completed_successfully}
+    healthcheck:
+      <<: *readiness
+      test: [CMD, wget, --no-check-certificate, -qO, /dev/null, "https://localhost:${STACK_PORT}/healthz"]
+
+volumes:
+  postgres:

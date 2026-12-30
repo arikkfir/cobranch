@@ -19,7 +19,7 @@ Our designs lead with Mermaid diagrams, and the Console shows each one as a bloc
 The Figma screen. The diagram is the one that shows as code in `kfirs/infra` today. Click it to read it at full size.
 
 - **A fenced `mermaid` block draws as its diagram**, where the block was. Today it shows as code.
-- **In the document's own look**: the design system's colours and typeface, light and dark. It redraws when the theme changes.
+- **In the document's own look**: the design system's colours and typeface, light and dark. It redraws when the theme changes. Its tints keep their transparency, with the page's own ground under a shape that lies over lines, and a node is as wide as its label ([Diagram](./design-system.mdx#components)).
 - **No controls on it.** It sits in the text like an image.
 - **Every diagram type Mermaid has**: flowcharts, sequence, state, class and entity diagrams, Gantt charts and the rest.
 - **In Figma:** File · Markdown · Diagram, its Dark, Diagram can't be drawn, Diagram at full size, and Branch · Chat · Diagram with its Dark, on the [design system](./design-system.mdx)'s Screens page.
@@ -63,7 +63,7 @@ The block stays as its source, with one line above it that says why. The rest of
 
 [![A click opens a shrunk diagram at full size](./mermaid-diagrams/full.png)](./mermaid-diagrams/full.png)
 
-A diagram wider than the text column is shrunk to fit. A click opens it at full size over the page; Esc or a click outside closes it. A diagram that already fits does nothing on click. Enter or Space on a focused diagram opens it too. The panel holds the drawing in a frame that runs no script, as its document's does, and scrolls when the drawing is larger than the window.
+A diagram wider than the text column is shrunk to fit. A click opens it at full size over the page; Esc or a click outside closes it, and the focus goes back to the diagram. A diagram that already fits does nothing on click. Enter or Space on a focused diagram opens it too. The panel holds the drawing in a frame that runs no script, as its document's does, and scrolls when the drawing is larger than the window.
 
 ## How it is made
 

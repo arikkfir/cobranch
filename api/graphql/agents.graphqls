@@ -1,14 +1,14 @@
 # An organization's agents, principals it owns that its members create and assign tasks to, and their tasks, each of
 # which does no more than both its agent and its assigner may
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "Agents" and "Tasks").
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "Agents" and "Tasks").
 
 extend type Organization {
   "The organization's agents by name, each with its grants; takes org.read."
   agents: [Agent!]!
   "One of the organization's agents by ID: null unless it is there; takes org.read."
   agent(id: ID!): Agent
-  "A page of the organization's tasks, newest first, leaving out those on repositories the viewer doesn't read, and those of issues the viewer doesn't read: only agent's, those in states, those in repositoryID and those on branchID, live or archived, when they are given (repositoryID and branchID leave out the private tasks of others), from the newest or from after, where the previous page's nextCursor says the next one starts; takes org.read. first is 1 to 100."
-  tasks(agent: ID, states: [TaskState!], repositoryID: ID, branchID: ID, first: Int! = 30, after: String): TaskPage!
+  "A page of the organization's tasks, newest first, leaving out those on repositories the viewer doesn't read, and those of issues the viewer doesn't read: only agent's, those in states, those in repositoryID, those on branchID, live or archived, and those about issueID, when they are given (repositoryID, branchID and issueID leave out the private tasks of others), from the newest or from after, where the previous page's nextCursor says the next one starts; takes org.read. first is 1 to 100."
+  tasks(agent: ID, states: [TaskState!], repositoryID: ID, branchID: ID, issueID: ID, first: Int! = 30, after: String): TaskPage!
   "One of the organization's tasks by number: null unless it is there, the viewer reads the repository it names, and, for an issue's task, holds issues.read on the issue, its repository or the organization; takes org.read."
   task(number: Int!): Task
   "The model providers the organization added, by name; takes org.read. The names of their secrets show to a viewer holding secrets.manage at the organization."
@@ -46,14 +46,28 @@ type AgentSpend {
   cap: String
   "Its tasks queued in the month."
   tasks: Int!
-  "Those of them that failed having spent its cap."
+  "How those tasks stand now."
+  outcomes: TaskOutcomes!
+  "Those of them that failed having spent its cap, as outcomes says too."
   failedOnCap: Int!
-  "Those of them still queued, running or waiting."
+  "Those of them still queued, running or waiting, as outcomes says too."
   active: Int!
   "What its calls in the month cost."
   spentUSD: String!
   "The task of its queued in the month that spent most in all, of those the viewer sees; null for none."
   costliestTask: TaskCost
+}
+
+"How a span's tasks stand now: each succeeded, failed, was cancelled or has yet to end."
+type TaskOutcomes {
+  succeededCount: Int64!
+  "Those that failed, cappedCount's among them."
+  failedCount: Int64!
+  "Those that failed on spending the most their agent let them."
+  cappedCount: Int64!
+  cancelledCount: Int64!
+  "Those still queued, running or waiting."
+  activeCount: Int64!
 }
 
 "A task and what it spent in all."
@@ -196,6 +210,17 @@ enum TaskState {
   CANCELLED
 }
 
+"The issue a task is about, and which of the issue's tasks it is."
+type TaskIssue {
+  number: Int!
+  "Its organization's issue key and its number, such as ACME-42."
+  identifier: String!
+  "Its subject line, one line of Markdown."
+  title: String!
+  "Which of the issue's tasks this one is, by number: 1 for its first."
+  taskIndex: Int!
+}
+
 "A page of an organization's tasks, newest first."
 type TaskPage {
   tasks: [Task!]!
@@ -226,6 +251,10 @@ type Task {
   "The branch of that repository it works on; null for none."
   branchID: ID
   branch: String
+  "That branch's number in the repository; null for none."
+  branchNumber: Int
+  "The issue it is about, whether it works on it or talks in its chat; null for none, and for an issue deleted since."
+  issue: TaskIssue
   "The thread of the chat it talks in, its branch's, its issue's or a private conversation; null for none."
   threadID: ID
   "The commit it works at, such as the head a review task reviews; null for none."
@@ -261,6 +290,8 @@ type Task {
   outputTokens: Int64!
   "The most it may spend, its agent's cap, in US dollars; null for none. It fails once it reaches it."
   cap: String
+  "Whether it failed on spending the most its agent let it, whatever the cap is now; false too for another's private task."
+  capReached: Boolean!
   "Its transcript's entries numbered above after, in order: at most first of them, 1 to 500, 100 unless given. The task's own token reads them, and so do its assigner, a principal holding org.principals.manage, and whoever reads the repository it names; others are refused (FORBIDDEN)."
   transcript(after: Int, first: Int): [TranscriptEntry!]!
 }

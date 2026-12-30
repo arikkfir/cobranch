@@ -27,7 +27,7 @@ func withEnvironments(next func(*orgFixture) *auth.Authentication) func(*orgFixt
 		f.codeStore.AddEnvironment(f.website.ID, code.Environment{ID: productionID, Target: code.Principal{ID: uuid.New(), DisplayName: "production"},
 			Branch: "main", Namespace: "shop", Revision: shaOf("b"), SyncedAt: &at, Sync: code.OutOfSync, Health: code.Healthy, CreatedAt: at})
 		f.codeStore.AddEnvironment(f.website.ID, code.Environment{ID: previewID, Target: code.Principal{ID: uuid.New(), DisplayName: "previews"},
-			Branch: "feature/login", ClusterSecretID: &cluster, Namespace: "shop-feature-login", Sync: code.OutOfSync, Health: code.Unknown, CreatedAt: at})
+			Branch: "feature/login", BranchNumber: 6, ClusterSecretID: &cluster, Namespace: "shop-feature-login", Sync: code.OutOfSync, Health: code.Unknown, CreatedAt: at})
 		for _, d := range []code.Delivery{
 			{EnvironmentID: productionID, SHA: shaOf("b"), State: code.DeliverySucceeded, EndedAt: &at},
 			{EnvironmentID: productionID, SHA: shaOf("c"), State: code.DeliveryQueued, Reason: jobs.CouldNotPrepareNamespace,
@@ -48,10 +48,10 @@ func TestEnvironmentQueries(t *testing.T) {
 	reader := withEnvironments(maxHolding(auth.RoleReader))
 	runOrgCases(t, []orgCase{
 		{name: "a Reader lists them, by target", viewer: reader,
-			document: repo(`environments { target { displayName } branch namespace clusterSecretID revision syncedAt sync health paused latestDelivery { number state } version }`),
-			want: []string{`"environments":[{"target":{"displayName":"previews"},"branch":"feature/login","namespace":"shop-feature-login",` +
+			document: repo(`environments { target { displayName } branch branchNumber namespace clusterSecretID revision syncedAt sync health paused latestDelivery { number state } version }`),
+			want: []string{`"environments":[{"target":{"displayName":"previews"},"branch":"feature/login","branchNumber":6,"namespace":"shop-feature-login",` +
 				`"clusterSecretID":"6f1c2b8e-3d4a-4e5f-9a1b-2c3d4e5f6a7b","revision":null,"syncedAt":null,"sync":"OUT_OF_SYNC","health":"UNKNOWN","paused":false,` +
-				`"latestDelivery":{"number":3,"state":"WAITING"},"version":1},{"target":{"displayName":"production"},"branch":"main","namespace":"shop","clusterSecretID":null,` +
+				`"latestDelivery":{"number":3,"state":"WAITING"},"version":1},{"target":{"displayName":"production"},"branch":"main","branchNumber":null,"namespace":"shop","clusterSecretID":null,` +
 				`"revision":"` + shaOf("b") + `","syncedAt":"2026-11-02T07:00:00Z","sync":"OUT_OF_SYNC","health":"HEALTHY","paused":false,` +
 				`"latestDelivery":{"number":2,"state":"QUEUED"},"version":1}]`}},
 		{name: "a branch's", viewer: reader, document: repo(`branch(name: "feature/login") { environments { id } }`),

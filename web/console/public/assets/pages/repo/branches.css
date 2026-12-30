@@ -1,86 +1,28 @@
-/* The repository's branches (index.js) and a branch's page (branches.js), as the Repository and Branch screens draw
-   them. Their fact, check and environment rows are the screens' own until the Patterns page draws them as components
-   (Pattern/Fact row, Pattern/Check row, Pattern/Environment row), whose classes they already take. */
-.branches-page { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-24); align-items: start; }
-.branches-main, .branches-side { display: grid; gap: var(--space-24); min-width: 0; }
-@media (max-width: 1100px) { .branches-page { grid-template-columns: minmax(0, 1fr); } }
-.branch-filters { display: flex; align-items: center; gap: var(--space-12); flex-wrap: wrap; }
-.branch-filter { width: 240px; max-width: 100%; }
-.branch-groups { display: flex; gap: var(--space-4); margin-left: auto; }
-:is(.branch-row, .archived-branch-row, .commit-row) a.row-title, .commit-row a.row-mono { text-decoration: none; }
-:is(.branch-row, .archived-branch-row, .commit-row) a.row-title:hover { text-decoration: underline; }
-/* The archived branches (lib/archived.js), as Repository · Branches · Archived draws them: the switch leads the
-   filters, a second row narrows by person, issue and days, and Older branches ends the card. */
-.branch-states { flex: none; width: 240px; }
-.branch-filter-issue, .branch-filter-date { width: 140px; }
-.branch-older { display: flex; justify-content: center; padding: var(--space-12); border-top: 1px solid var(--color-border-subtle); }
-.branch-older:has(> [hidden]) { display: none; }
-/* The merge dialog's methods, as Branch · Merge draws them: each method in Body/Medium, its help after it in Caption. */
-.merge-methods .radio > span { color: var(--color-fg-default); font: var(--text-body-medium); }
-/* The agent tasks at work on a branch, in its archive dialog (lib/branches.js), as Branch · Archive · Tasks at work draws
-   them: each task's link, its agent and its state, a row each. */
-.branch-tasks { display: grid; gap: var(--space-12); margin: 0; padding: 0; list-style: none; }
-.branch-task { display: flex; align-items: center; gap: var(--space-12); }
-.branch-task-title { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-link); text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
-a.branch-task-title:hover { text-decoration: underline; }
-.card-header a.card-meta { color: var(--color-fg-link); font: var(--text-body-small); text-decoration: none; }
+/* The repository's branches (lib/branchlist.js), and its archived ones (lib/archived.js): how main stands, over which branches are
+   listed, the list, and what a merge into main needs. */
+.branches-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-20); }
+.branches-filters { gap: var(--space-8); }
+.branches-filters > .filters-search { max-width: 220px; margin-right: 0; margin-left: auto; }
+.branches-filters > :last-child:nth-child(2) { margin-left: auto; }
+.branches-list { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--space-4); }
+.branches-list > :not(button) { justify-self: stretch; }
+.branches-archive-filters { gap: var(--space-8); }
+.branches-archive-filters > .filters-search { max-width: 240px; margin-right: 0; }
+.branches-archive-about { margin: 0; padding: 0 var(--space-16); color: var(--color-fg-muted); font: var(--text-small-regular); }
+.branches-archive-days { display: grid; gap: var(--space-12); }
+@media screen and (max-width: 767px) {
+  .branches-now { display: none; }
+  .branches-filters > :first-child { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .branches-filters > :last-child:nth-child(2) { margin-left: 0; }
+  .branches-filters > :not(:first-child, :last-child) { order: 1; }
+  .branches-filters > .filters-search { max-width: none; }
+  .branches-archive-filters > .filters-search { max-width: none; }
+  .branches-archive-about { padding: 0; }
+}
 
-.fact-rows { margin: 0; padding: var(--space-4) 0; }
-.fact-rows .fact-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: var(--space-12); padding: var(--space-8) var(--space-16); }
-.fact-rows .fact-row dt { color: var(--color-fg-muted); font: var(--text-body-small); }
-.fact-rows .fact-row dd { min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-body-small); }
-.fact-row-tags { display: flex; flex-wrap: wrap; gap: var(--space-4); }
-.fact-row-mono { display: block; overflow: hidden; color: var(--color-fg-muted); font: var(--text-code-small); text-overflow: ellipsis; white-space: nowrap; }
-
-.environment-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); padding: var(--space-12) var(--space-16); border-bottom: 1px solid var(--color-border-subtle); }
-.environment-row:last-child { border-bottom: 0; }
-.environment-row .row-name { font: var(--text-code-small); }
-.environment-row .row-mono { min-width: 0; overflow: hidden; color: var(--color-fg-default); text-decoration: none; text-overflow: ellipsis; }
-
-.branch-title { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
-.branch-title > .icon { color: var(--color-fg-muted); }
-.branch-title h1 { min-width: 0; margin: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-large); text-overflow: ellipsis; white-space: nowrap; }
-.branch-meta { color: var(--color-fg-muted); font: var(--text-body-small); }
-.branch-meta strong { color: var(--color-fg-default); font: var(--text-body-small-strong); }
-.branch-header .page-header-text { gap: var(--space-8); }
-.branch-meta code { color: var(--color-fg-default); font: var(--text-code-small); }
-.branch-meta a { text-decoration: none; }
-.branch-meta .status-icon svg { width: var(--space-12); height: var(--space-12); }
-.settings-error { margin: var(--space-4) 0 0; white-space: pre-wrap; font: var(--text-code-small); }
-
-.merge-status { border-color: var(--tone-border); }
-.merge-status-reason { display: flex; align-items: flex-start; gap: var(--space-8); padding: var(--space-12) var(--space-16); background: var(--tone-bg); }
-.merge-status-reason:not(:last-child) { border-bottom: 1px solid var(--tone-border); }
-.merge-status-reason > .icon { margin-top: var(--space-2); color: var(--tone-fg); }
-.merge-status .banner-title { color: var(--tone-fg); }
-.merge-status .banner-text p { color: var(--color-fg-default); font: var(--text-body-small); }
-.check-row { display: flex; align-items: center; gap: var(--space-12); padding: var(--space-8) var(--space-16); border-bottom: 1px solid var(--color-border-subtle); }
-.check-row:last-child { border-bottom: 0; }
-.check-row-label { flex: 1; min-width: 0; color: var(--color-fg-default); font: var(--text-body-small); }
-.check-row-detail { color: var(--color-fg-muted); font: var(--text-body-small); text-align: right; }
-/* A merge queue candidate's annotations, a row each under the row that names the candidate, as Branch · Merge queue ·
-   Tested draws them: indented to the text of the row above, each name a link to its run. */
-.check-row-candidate { padding-left: calc(2 * var(--space-16) + var(--space-12)); }
-.check-row-candidate .check-row-label a { text-decoration: none; }
-.check-row-candidate .check-row-label a:hover { text-decoration: underline; }
-/* The merge queue's card on the Branches tab, as Repository · Merge queue draws it: a Branch row for each branch in the
-   queue, its place in front in place of the branch icon. */
-.queue-place { flex: none; width: var(--space-16); color: var(--color-fg-muted); font: var(--text-body-small); text-align: center; }
-/* The people and agents reviewing a branch's head, its Reviewers card (Pattern/Reviewer row): the state icon in its
-   tone, the name, Required, how their review stands, muted, with the link to an agent's task, and an agent's button; a
-   row without a button stands as tall as one with it. */
-.reviewer-row { display: flex; align-items: center; gap: var(--space-12); min-height: calc(var(--size-control-sm) + 2 * var(--space-8)); padding: var(--space-8) var(--space-16); border-bottom: 1px solid var(--color-border-subtle); }
-.reviewer-row:last-child { border-bottom: 0; }
-.reviewer-row-detail { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-muted); font: var(--text-body-small); text-overflow: ellipsis; white-space: nowrap; }
-.branch-menu { width: 240px; }
-/* Branch · Link to an issue: the issues the branch works on, each a line of its key, subject line, status, verb and
-   Unlink over what made the link, under a divider the fields that link another issue, its Issue beside its Verb. */
-.link-dialog { --dialog-width: 640px; }
+/* Branch · Link to an issue: the issues the branch works on, a row each, then, under a line, the fields that link
+   another issue, its Issue beside its Verb. */
 /* The dialog's body is a grid, whose items grow to their content: a long subject line shrinks to its ellipsis instead. */
-.linked-issues, .linked-issues > ul, .linked-issue, .linked-issue-line, .link-another { min-width: 0; }
-.linked-issues { display: grid; gap: var(--space-12); padding: var(--space-4) 0 var(--space-16); border-bottom: 1px solid var(--color-border-subtle); }
-.linked-issues > ul { display: grid; gap: var(--space-12); margin: 0; padding: 0; list-style: none; }
-.linked-issue { display: grid; gap: var(--space-4); }
-.linked-issue-line { display: flex; align-items: center; gap: var(--space-8); color: var(--color-fg-default); font: var(--text-body-small); }
-.linked-issue-line > :nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linked-issues, .link-another { min-width: 0; }
+.linked-issues { padding: var(--space-4) 0 var(--space-16); border-bottom: 1px solid var(--color-border-default); }
 .link-another { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--space-12); padding-top: var(--space-4); }

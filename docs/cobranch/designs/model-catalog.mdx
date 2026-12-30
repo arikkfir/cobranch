@@ -157,7 +157,7 @@ A provider's answer says how many tokens of each kind the call used, never what 
 
 ## What organizations get
 
-- **Connecting a provider is the whole setup.** Its models appear at once, with their prices. Settings · Models lists them, read-only, with the unlisted and soon-retired ones marked; Add model, a model's prices and Remove are gone.
+- **Connecting a provider is the whole setup.** Its models appear at once, with their prices. Settings · Models lists them after their providers, with who thinks with each and its prices, and marks the unlisted and soon-retired ones; Add model, a model's prices and Remove are gone.
 - **The default model stays** the organization's choice: one of its connected providers' listed models, which new agents start on. A sync that drops or unlists it leaves the organization with no default until an admin picks one, even once the catalog lists it again.
 - **An agent runs only on a catalog model** of a provider its organization connected. The APIs refuse any other, 400 `agent.model_unknown`, and so does an [agent a repository declares](./repo-agents.mdx#scope) on one. An agent already on a model the catalog no longer lists may stay on it.
 - **A call is priced at the catalog's prices when it is made,** each kind of token at its own ([pricing a call](#pricing-a-call)). A price LiteLLM changes applies to the next call; what a task already spent stays as recorded.
@@ -169,7 +169,7 @@ A provider's answer says how many tokens of each kind the call used, never what 
 | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A model the catalog holds, whatever its price  | The catalog's model, at the catalog's price                                                                                                                             |
 | A model the catalog lacks, with no agent on it | Gone                                                                                                                                                                    |
-| A model the catalog lacks, with agents on it   | Gone. Those agents keep naming it, marked in Settings · Agents, and their tasks fail with "its model isn't in this installation's catalog" until an admin picks another |
+| A model the catalog lacks, with agents on it   | Gone. Those agents keep naming it, marked "Its model is gone" in Settings · Agents, and their tasks fail with "its model isn't in this installation's catalog" until an admin picks another |
 | A default model the catalog lacks              | No default until an admin picks one                                                                                                                                     |
 
 ## APIs

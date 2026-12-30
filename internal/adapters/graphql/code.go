@@ -19,6 +19,7 @@ import (
 // Code is what the API needs of the code's service.
 type Code interface {
 	Branches(ctx context.Context, v code.Viewer, repoID uuid.UUID) ([]code.Branch, error)
+	WrittenOverview(ctx context.Context, v code.Viewer, repoID uuid.UUID) (code.WrittenOverview, error)
 	MergeQueue(ctx context.Context, v code.Viewer, repoID uuid.UUID) (code.MergeQueue, error)
 	Branch(ctx context.Context, v code.Viewer, repoID uuid.UUID, name string) (code.Branch, error)
 	History(ctx context.Context, v code.Viewer, repoID uuid.UUID, q code.HistoryQuery) (code.Page, error)
@@ -132,11 +133,11 @@ func treeCommits(last code.TreeCommits) *TreeCommits {
 	return out
 }
 
-// blameOf is a file's blame as the schema shows it: each run with its commit, when a push recorded it.
-func blameOf(blame code.FileBlame) *Blame {
-	commits := make(map[string]*Commit, len(blame.Commits))
-	for _, c := range blame.Commits {
-		commits[c.SHA] = commit(c)
+// blameOf is a file's blame as the schema shows it: each run with its commit of list, when a push recorded it.
+func blameOf(blame code.FileBlame, list []*Commit) *Blame {
+	commits := make(map[string]*Commit, len(list))
+	for _, c := range list {
+		commits[c.Sha] = c
 	}
 	out := &Blame{CommitSha: blame.Commit, Path: blame.Path, Ranges: make([]*BlameRange, 0, len(blame.Ranges))}
 	for _, r := range blame.Ranges {
@@ -182,6 +183,18 @@ var (
 	}
 	lineKinds = map[code.LineKind]LineKind{code.LineContext: LineKindContext, code.LineAdded: LineKindAdded, code.LineRemoved: LineKindRemoved}
 )
+
+// writtenOverview is o as the API shows it.
+func writtenOverview(o code.WrittenOverview) *WrittenOverview {
+	out := &WrittenOverview{State: WrittenOverviewState(strings.ToUpper(string(o.State)))}
+	if o.Text != "" {
+		out.Text, out.HTML, out.Commit, out.WrittenAt = &o.Text, &o.HTML, &o.Commit, utc(&o.WrittenAt)
+	}
+	if f := o.Failure; f != nil {
+		out.Failure = &WrittenOverviewFailure{FailedAt: f.FailedAt.UTC(), Reason: WrittenOverviewFailureReason(strings.ToUpper(string(f.Reason))), Provider: f.Provider}
+	}
+	return out
+}
 
 // diff is d as the API shows it.
 func diff(d code.Diff) *Diff {
@@ -246,9 +259,7 @@ func commit(c code.Commit) *Commit {
 	}
 	out := &Commit{Sha: c.SHA, Tree: c.Tree, Parents: parents, Message: c.Message, Author: person(c.Author), Committer: person(c.Committer),
 		Signature: c.Signature, Annotations: mapAll(c.Annotations, annotation), Reviews: mapAll(c.Reviews, review)}
-	if c.Branch != nil {
-		out.Branch = &CommitBranch{ID: c.Branch.ID.String(), Name: c.Branch.Name, Archived: c.Branch.Archived}
-	}
+	out.Branch, out.Landing = commitBranch(c.Branch), commitLanding(c.Landing)
 	return out
 }
 
@@ -369,6 +380,7 @@ type Branch struct {
 	ArchivePolicy  *ArchivePolicy     `json:"archivePolicy,omitempty"`
 	AutoMerge      *AutoMerge         `json:"autoMerge,omitempty"`
 	AutoMergeEnded *AutoMergeEnded    `json:"autoMergeEnded,omitempty"`
+	Stops          *BranchStops       `json:"stops,omitempty"`
 
 	orgID, repoID uuid.UUID
 }
@@ -402,6 +414,7 @@ type ArchivedBranch struct {
 	Merge      *BranchMerge  `json:"merge,omitempty"`
 	// AutoMergeEnded is why its auto-merge last went off, as it stood when it was archived.
 	AutoMergeEnded *AutoMergeEnded `json:"autoMergeEnded,omitempty"`
+	Stops          *BranchStops    `json:"stops,omitempty"`
 
 	orgID, repoID uuid.UUID
 }
@@ -454,6 +467,7 @@ func branch(b code.Branch) *Branch {
 	if b.AutoMergeEnded != nil {
 		out.AutoMergeEnded = autoMergeEnded(*b.AutoMergeEnded)
 	}
+	out.Stops = branchStops(b.Stops)
 	return out
 }
 
@@ -590,6 +604,7 @@ func archivedBranch(b code.ArchivedBranch) *ArchivedBranch {
 	if b.AutoMergeEnded != nil {
 		out.AutoMergeEnded = autoMergeEnded(*b.AutoMergeEnded)
 	}
+	out.Stops = branchStops(b.Stops)
 	return out
 }
 

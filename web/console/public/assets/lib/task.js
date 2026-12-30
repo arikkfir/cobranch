@@ -1,83 +1,81 @@
 // A task's own page (Agent · Task), at its agent's /<organization>/agents/<agent ID>/tasks/<number>
-// (pages/org/agents.js): what it was asked and where it stands, what its agent did step by step, its facts, and what it
-// spent against its agent's cap. While the task hasn't ended the page follows it through its transcript's stream, and
-// Cancel task stops it for its assigner and for a viewer holding org.principals.manage.
+// (pages/org/agents.js): what it was asked and how it stands, where it came from, what it waits for or how it ended, what
+// its agent did step by step (lib/transcript.js), its facts, and what it spent against its agent's cap. While the task
+// hasn't ended the page follows it through its transcript's stream, and End this task stops it for its assigner and for a
+// viewer holding org.principals.manage. Its words are lib/sentences/task.js's.
 
+import { activeTask, agentCrumbs, dollars, mayCancel, micros } from "./agent.js";
+import { endTask } from "./agentdialogs.js";
+import { issueHref } from "./agentfeed.js";
 import { api } from "./api.js";
-import { ansiLines } from "./ansi.js";
-import { activeTask, agentPage, card, dollars, emptyState, fact, micros, quiet, stateBadge } from "./agent.js";
-import { messageBody } from "./chat.js";
+import { messageNodes } from "./chat.js";
 import { copyBranchName } from "./code.js";
-import { ask } from "./dialog.js";
 import { h } from "./dom.js";
-import { ago, cantStart, cantStartText, capitalized, commitLink, plural, separated, shownTask, whenExactly } from "./format.js";
-import { banner } from "./forms.js";
-import { icon } from "./icons.js";
-import { drawInPlace, newEntries } from "./livetranscript.js";
-import { logText } from "./logtext.js";
-import { principal } from "./principal.js";
+import { ago, shortSHA, shownTask, whenExactly } from "./format.js";
+import { recrumb } from "./layout.js";
+import { principal, principalParts } from "./principal.js";
 import { repoLinks } from "./repository.js";
-import { go } from "./router.js";
-import { base, follows, me } from "./state.js";
-import { followStream } from "./stream.js";
-import { callLine, callText, commandOutput, earlierCount, followsEnd, shell, thoughtsLead } from "./terminal.js";
+import { redirect, unlessLeft } from "./router.js";
+import { workTitle } from "./sentences/agents.js";
+import { startsItself, taskNotice, taskOrigin, taskStands, taskTime } from "./sentences/task.js";
+import { base, follows } from "./state.js";
+import { subjectLine } from "./subjectline.js";
+import { transcriptCard } from "./transcript.js";
+import { dangerButton, link, secondaryButton } from "./ui/actions.js";
+import { emptyCard, fact, factsOf, figuresOf, notice, pageHeader, sideCard } from "./ui/containers.js";
+import { messageBody } from "./ui/conversation.js";
+import { limitTone, shareMeter } from "./ui/data.js";
+import { pill } from "./ui/status.js";
 
-// mayCancel is whether the viewer may cancel t: its assigner may, and so may whoever manages the organization's
-// principals, while it hasn't ended.
-const mayCancel = (t, can) => activeTask(t) && ((t.assignedBy && t.assignedBy.id === me.id) || can("org.principals.manage"));
-// kindOf is what t is for, as its facts name it.
-const kindOf = (t) => t.private ? "Private conversation" : { assigned: "Assigned", chat: "Chat", issue_chat: "Issue chat", job: "Job run" }[t.kind] || capitalized(t.kind);
-// origins are where a task the agent was asked for in a conversation came from, as the page's header says it.
-const origins = { chat: "from a chat", issue_chat: "from an issue's chat" };
-// originOf is where t came from, as the page's header says it: a conversation, or the run of a job, which assigned it.
-const originOf = (t) => t.private ? "from a private conversation"
-  : t.kind === "job" && t.run ? ["for run #" + t.run, t.assignedBy ? [" of ", assigner(t)] : null] : origins[t.kind];
-// assigner is who assigned t (Principal): a person, an agent, or for a job's run its job.
-const assigner = (t) => principal(t.assignedBy, { machine: t.kind === "job" });
-// runOf is the address of the run whose task t is, or nothing for a task no run started.
-const runOf = (org, t) => t.kind === "job" && t.run && t.repositorySlug ? repoLinks(org, { slug: t.repositorySlug }).run(t.run) : null;
-// ends are what the header says a task that ended did.
-const ends = { succeeded: "finished", failed: "failed", cancelled: "cancelled" };
-// whenOf is when t started, or was queued, and by whom, then when it ended.
-const whenOf = (t) => [[t.startedAt ? "started " + ago(t.startedAt) : "queued " + ago(t.createdAt), t.assignedBy ? [" by ", assigner(t)] : null],
-  t.endedAt ? (ends[t.state] || "ended") + " " + ago(t.endedAt) : ""];
-// waitsOf is what t's pod waits for, said in its header beside when it started or was queued, until it is
-// stalled, which its banner says.
-const waitsOf = (t) => t.startProblem && !cantStart(t) ? t.startProblem.reason : "";
-// badge is t's state (Badge/Quiet); a task's page says a task that succeeded finished.
-const badge = (t) => t.state === "succeeded" ? quiet("Finished", "success") : stateBadge(t.state);
-// turnsOf is how many turns t's model took, as the page says it: the turn it is on while t runs, how many once it ended.
-const turnsOf = (t, turns) => turns === null ? "" : activeTask(t) ? "turn " + turns : plural(turns, "turn");
+// placeOf are the links of the repository that t works in, or nothing for a task that works in none.
+const placeOf = (org, t) => (t.repositorySlug ? repoLinks(org, { slug: t.repositorySlug }) : null);
+const named = (words, href, attrs) => link(h("code", {}, words), href, { "data-nav": "", ...attrs });
+// branchLink names the branch that t works on by its number, or by its name once it has none, as one that is archived.
+const branchLink = (org, t, attrs) => named(t.branchNumber ? "#" + t.branchNumber : t.branch, placeOf(org, t).branchPage(t.branch), { title: t.repositorySlug + " " + t.branch, ...attrs });
 
-// showTask draws task number of the agent whose ID is agentID: its header, an outcome once it ended, its transcript,
-// its facts and its spend. It follows the task until it ends or the viewer leaves the page: the page draws again each
+// inSentence draw whom and what a sentence of the page names.
+const inSentence = (org) => ({
+  who: (person) => principalParts(person).name, key: (issue) => named(issue.identifier, issueHref(org, issue), { inSentence: true }), branch: (t) => branchLink(org, t, { inSentence: true }),
+  run: (t) => named("#" + t.run, placeOf(org, t).run(t.run), { inSentence: true }), job: (job) => h("code", {}, job.displayName), commit: (t) => named(shortSHA(t.sha), placeOf(org, t).commit(t.sha), { inSentence: true, title: t.sha }),
+});
+
+// mayAnswer is whether the viewer, who may do what can answers at the organization, may answer what t asks before it ends: they
+// give agents work, and write where t talks, in its issue's chat or its branch's, which a role on the repository alone may let
+// them do. What t asks in private is theirs to answer, since nobody else reads it.
+async function mayAnswer(org, t, can) {
+  if (!activeTask(t) || !can("agents.assign")) return false;
+  const permission = t.issue ? "issues.write" : "messages.post", path = t.issue ? "/issues/" + t.issue.number : t.repositorySlug ? "/repos/" + t.repositorySlug : null;
+  if (t.private || can(permission)) return true;
+  // An issue or a repository that the viewer doesn't read is none.
+  return Boolean(path) && api("GET", "/orgs/" + org.slug + path).then(({ viewerPermissions }) => viewerPermissions.includes(permission), () => false);
+}
+
+// showTask draws task number of the agent whose ID is agentID: its header, what it waits for or how it ended, its
+// transcript, its facts and its spend. It follows the task until it ends or the viewer leaves the page: the page draws again each
 // time the task changes, and the transcript adds each new step in place. Another agent's task number sends the viewer
 // to that agent's page of it; a task the viewer may not see, another's private one among them, is none.
 export async function showTask(org, main, can, agentID, number) {
   const path = "/orgs/" + org.slug + "/tasks/" + encodeURIComponent(number);
   let t;
   try {
-    t = await api("GET", path);
+    t = await unlessLeft(api("GET", path));
   } catch (err) {
     if (err.status !== 404 && err.status !== 400) throw err;
-    api("GET", "/orgs/" + org.slug + "/agents/" + encodeURIComponent(agentID)).then((a) => named(org, a.id, a.name), () => {});
-    return main.replaceChildren(emptyState("sparkles", "No such task", "There is no task #" + number + " in " + org.name + ", or you may not see it."));
+    return main.replaceChildren(emptyCard("sparkles", "No such task", "There is no task #" + number + " in " + org.name + ", or you may not see it."));
   }
-  if (t.agent.id !== agentID) return go("/" + org.slug + "/agents/" + t.agent.id + "/tasks/" + t.number, true);
-  named(org, t.agent.id, t.agent.displayName, "#" + t.number + " " + t.title);
-  const transcript = transcriptCard(t, org);
+  if (t.agent.id !== agentID) return redirect("/" + org.slug + "/agents/" + t.agent.id + "/tasks/" + t.number);
+  // The agent may be one that the organization's agents, as this viewer reads them, don't name.
+  recrumb(main, [{ label: org.name, href: base + org.slug }, ...agentCrumbs(org, t.agent.id, t.agent.displayName), { label: "Task #" + t.number, windowTitle: "#" + t.number + " " + t.title }]);
+  const transcript = transcriptCard(t, org), directs = await mayAnswer(org, t, can);
   const head = h("div", { class: "task-head" });
-  const side = h("div", { class: "agent-column" });
+  const side = h("div", { class: "agent-column task-side" });
   const draw = () => {
     const shown = shownTask(t, transcript.stepCount());
-    head.replaceChildren(taskHeader(org, shown, can, transcript.turns(), cancel), outcome(shown));
+    head.replaceChildren(...[taskHeader(org, shown, { can, directs }, end), taskSays(org, shown, directs)].filter(Boolean));
     side.replaceChildren(factsCard(org, shown), spendCard(t, transcript.turns(), transcript.calls()));
     transcript.redraw(t);
   };
-  const cancel = () => ask("Cancel #" + t.number + "?", t.agent.displayName + " stops where it is. What it pushed stays on its branch.", "Cancel task", async () => {
-    t = await api("POST", path + "/cancel", undefined, { "If-Match": `"${t.version}"` });
-    draw();
-  });
+  const end = () => endTask(org, t, (ended) => { t = ended; draw(); });
   main.replaceChildren(head, h("div", { class: "agent-columns" }, h("div", { class: "agent-column" }, transcript.el), side));
   draw();
   await transcript.read(path);
@@ -90,384 +88,58 @@ export async function showTask(org, main, can, agentID, number) {
     .catch(() => {}); // the API refused the stream for good, as for a task the viewer may no longer see: the page stays as it was
 }
 
-// named shows the agent in the breadcrumbs by its name, linked to its page, and, once the task is read, its number and
-// title in the window's title.
-function named(org, id, name, title) {
-  const crumb = document.querySelector(".app-crumbs li:nth-last-child(2) a");
-  if (crumb) { crumb.textContent = name; crumb.href = agentPage(org, id); }
-  if (title) document.title = title + " · Cobranch";
+// taskHeader is the top of t's page: what it was asked, how it stands, and where it came from and how long it worked, with
+// Open run for a job's run, or Open branch, and, for a viewer who may, End this task.
+function taskHeader(org, t, { can, directs }, end) {
+  const draw = inSentence(org), { word, tone } = taskStands(t, directs), at = placeOf(org, t);
+  const opens = t.kind === "job" && t.run ? secondaryButton("Open run", { size: "l", glyph: "play", href: at.run(t.run), "data-nav": "" })
+    : t.branch ? secondaryButton("Open branch", { size: "l", glyph: "git-branch", href: at.branchPage(t.branch), "data-nav": "" }) : null;
+  return pageHeader({ title: subjectLine(workTitle(t)), mark: pill(word, { tone }), story: [...taskOrigin(t, draw), " ", ...taskTime(t, draw)],
+    actions: [opens, mayCancel(t, can) ? dangerButton("End this task", { size: "l", onclick: end }) : null].filter(Boolean) });
 }
 
-// taskHeader is the top of t's page: its number, title and state, whose it is, where it came from, where it works,
-// when and by whom, what its pod waits for, and, once it started, how many turns its model took; then Open run for a job's run, or Open branch,
-// and, for a viewer who may, Cancel task. A job's run works at its commit, which the header names and links.
-function taskHeader(org, t, can, turns, cancel) {
-  const where = t.repositorySlug && ["on ", placeParts(repoLinks(org, { slug: t.repositorySlug }), t, " ")];
-  const facts = separated([principal(t.agent, { agent: true, org }), originOf(t), where, ...whenOf(t), waitsOf(t), t.startedAt ? turnsOf(t, turns) : ""]);
-  const run = runOf(org, t);
-  const branch = run ? h("a", { class: "btn", href: run, "data-nav": "" }, icon("bot"), "Open run")
-    : t.repositorySlug && t.branch
-      ? h("a", { class: "btn", href: repoLinks(org, { slug: t.repositorySlug }).branchPage(t.branch), "data-nav": "" }, icon("git-branch"), "Open branch") : "";
-  return h("header", { class: "page-header agent-header" },
-    h("div", { class: "page-header-text" },
-      h("div", { class: "app-page-heading-title" }, h("span", { class: "task-number" }, "#" + t.number),
-        h("h1", { class: "page-header-title" }, t.title), badge(t)),
-      h("p", { class: "page-header-description task-meta" }, facts)),
-    h("div", { class: "page-header-actions" }, branch,
-      mayCancel(t, can) ? h("button", { class: "btn btn-danger", type: "button", onclick: cancel }, icon("x"), "Cancel task") : ""));
+// taskSays is the Notice of what t waits for, or of how it ended (sentences/task.js taskNotice), if there is anything to
+// say. A question leads a viewer who may answer to the thread that t asked it in, but for their private conversation, which t
+// doesn't name.
+function taskSays(org, t, directs) {
+  const says = taskNotice(t, inSentence(org));
+  if (!says) return null;
+  const chat = t.private ? null : t.issue ? issueHref(org, t.issue) : t.branch ? placeOf(org, t).branchPage(t.branch) : null;
+  return notice(says.tone, says.title, t.state === "succeeded" && t.summaryHTML ? messageBody(messageNodes(t.summaryHTML)) : says.text,
+    says.asked && chat && directs ? secondaryButton("Answer it", { size: "s", href: chat + (t.threadID ? "#thread-" + t.threadID : ""), "data-nav": "" }) : null);
 }
 
-// outcome is how t ended, that its pod can't start, or that it waits for an answer, as a Banner in its tone; nothing
-// while it is queued or runs.
-function outcome(t) {
-  if (cantStart(t)) return banner("warning", null, cantStartText(t.startProblem));
-  if (t.state === "succeeded") return banner("success", "Finished", t.summaryHTML ? rendered(t.summaryHTML) : t.summary);
-  if (t.state === "failed") return banner("danger", "Failed", t.reason && capitalized(t.reason));
-  // The Console's Cancel task gives no reason of its own, which the API records as "Cancelled".
-  const why = t.reason && t.reason.toLowerCase() !== "cancelled" ? capitalized(t.reason) : "";
-  if (t.state === "cancelled") return banner("info", ["Cancelled", t.cancelledBy ? [" by ", principal(t.cancelledBy)] : null], why);
-  if (t.state === "waiting") return banner("warning", "Waiting for an answer", "It asked in its thread and carries on once someone answers.");
-  return "";
+// kindOf is what t is for, as its facts name it: the issue that it works on or answers about, or what started it.
+function kindOf(org, t) {
+  const issue = t.issue && named(t.issue.identifier, issueHref(org, t.issue), { title: t.issue.title });
+  if (t.private) return "Private conversation";
+  if (t.kind === "issue_chat") return issue ? ["Chat of ", issue] : "Chat of an issue";
+  return { chat: "Chat", job: "Job run", review: "Review" }[t.kind] ?? (issue ? ["Issue ", issue] : "Assigned");
 }
 
-// factsCard is what t is (Task): its agent and kind, the run whose task it is, the branch it works on, or its
-// repository when it works on neither, who assigned it, and when it started, or was queued.
-// Copy branch name follows the branch.
+// factsCard is what t is (Task #231, which a phone, without the crumbs, says here alone): its agent and its kind, the run
+// whose task it is and its commit, the repository and the branch it works on, who gave it, and when it started, or was
+// queued, and ended. Copy branch name follows the branch.
 function factsCard(org, t) {
-  const moment = (at) => h("span", { title: whenExactly(at) }, ago(at));
-  const links = t.repositorySlug ? repoLinks(org, { slug: t.repositorySlug }) : null;
-  const rows = [fact("Agent", principal(t.agent, { agent: true, org })), fact("Kind", kindOf(t))];
-  const run = runOf(org, t);
-  if (run) rows.push(fact("Run", h("a", { href: run, "data-nav": "" }, (t.assignedBy ? t.assignedBy.displayName + " " : "") + "#" + t.run), true));
-  else if (links && t.branch) rows.push(fact("Branch", [links.branchIcon({ name: t.branch }), h("a", { href: links.branchPage(t.branch), "data-nav": "", title: t.repositorySlug + " " + t.branch }, t.branch),
-    copyBranchName(t.branch)], true));
-  else if (links) rows.push(fact("Repository", h("a", { href: base + org.slug + "/" + t.repositorySlug, "data-nav": "" }, t.repositorySlug), true));
-  rows.push(fact("Assigned by", t.assignedBy ? assigner(t) : "Someone since gone"));
-  rows.push(t.startedAt ? fact("Started", moment(t.startedAt)) : fact("Queued", moment(t.createdAt)));
-  return card("Task", "", h("div", { class: "agent-facts" }, rows));
+  const moment = (at) => h("span", { title: whenExactly(at) }, ago(at)), at = placeOf(org, t), isJob = t.kind === "job";
+  const giver = startsItself(t) ? "Cobranch" : t.assignedBy ? principal(t.assignedBy) : "Someone since gone";
+  return sideCard("Task #" + t.number, null, factsOf(...[
+    fact("Agent", principal(t.agent, { agent: true, org })), fact("Kind", kindOf(org, t)),
+    isJob && t.run && at ? fact("Run", named((t.assignedBy ? t.assignedBy.displayName + " " : "") + "#" + t.run, at.run(t.run))) : null,
+    at ? fact("Repository", named(t.repositorySlug, base + org.slug + "/" + t.repositorySlug)) : null,
+    !isJob && at && t.branch ? fact("Branch", [at.branchIcon({ name: t.branch }), branchLink(org, t), copyBranchName(t.branch)]) : null,
+    at && t.sha ? fact("Commit", named(shortSHA(t.sha), at.commit(t.sha), { title: t.sha })) : null,
+    fact(isJob || startsItself(t) ? "Started by" : /chat$/.test(t.kind) ? "Asked by" : "Assigned by", giver),
+    t.startedAt ? fact("Started", moment(t.startedAt)) : fact("Queued", moment(t.createdAt)), t.endedAt ? fact("Ended", moment(t.endedAt)) : null].filter(Boolean)));
 }
 
 // spendCard is what t spent (Spend): against its agent's cap on a Meter, warning from 80% of it and danger once
 // reached, which fails the task; then the tokens its model read, those of them it read from and wrote to its provider's
 // cache, and those it wrote, and the tools it called and the turns it took, which only its transcript's readers know.
-function spendCard(t, turns, calls) {
-  const spentMicros = micros(t.spentUSD);
-  const cap = t.cap ? micros(t.cap) : 0;
-  const share = cap ? spentMicros / cap : 0;
-  const tone = !cap ? "" : share >= 1 ? " meter-danger" : share >= 0.8 ? " meter-warning" : "";
-  const row = (key, value) => h("div", { class: "task-spend-row" }, h("dt", {}, key), h("dd", {}, value));
-  const count = (n) => n === null ? "–" : n.toLocaleString("en-US");
-  return card("Spend", "",
-    h("div", { class: "task-spend meter" + tone }, h("div", { class: "meter-head" }, h("span", { class: "meter-label" }, "Spend"),
-      h("span", { class: "meter-value" }, cap ? dollars(t.spentUSD) + " of " + dollars(t.cap) : dollars(t.spentUSD) + " · no cap")),
-    cap ? h("span", { class: "meter-track", title: Math.round(share * 100) + "% of its cap" }, h("span", { class: "meter-bar", style: "width: " + Math.min(100, share * 100).toFixed(1) + "%" })) : ""),
-    h("dl", { class: "task-spend-facts" }, row("Input tokens", count(t.inputTokens)), row("Read from the cache", count(t.cacheReadTokens)),
-      row("Written to the cache", count(t.cacheWriteTokens)), row("Output tokens", count(t.outputTokens)),
-      row("Tool calls", count(calls)), row("Turns", count(turns))));
-}
-
-// transcriptCard is t's transcript (Transcript), which reads as a terminal: what the model thought, the commands its
-// agent ran and what they printed, and every other step as a card between them. Its steps are read a page at a time from the API and then from
-// its stream while t works. Its header stays in view, with how many turns t took and what it spent, and Follow while t
-// hasn't ended. A task that works opens at its newest step and keeps it in view (Following) until the viewer scrolls
-// up or opens a step. Scrolling back to the end, or Follow, takes them there again. Its assigner, org.principals.manage
-// and its repository's readers read it; anyone else sees a note that says so. A step that names the commit t works at
-// links its page in t's repository of org.
-export function transcriptCard(t, org) {
-  const at = org && t.repositorySlug ? repoLinks(org, { slug: t.repositorySlug }) : null;
-  const entries = [];
-  const opened = new Set();
-  const drawn = new Map();
-  let task = t;
-  let readable = null;
-  let following = activeTask(t);
-  let scroller = null;
-  const list = h("ol", { class: "task-steps" });
-  const meta = h("span", { class: "card-meta" });
-  const toggle = h("button", { class: "btn btn-sm", type: "button", onclick: () => {
-    setFollowing(!following);
-    if (following) newest();
-  } });
-  const setFollowing = (on) => {
-    following = on;
-    toggle.setAttribute("aria-pressed", String(on));
-    toggle.className = "btn btn-sm" + (on ? "" : " btn-ghost");
-    toggle.replaceChildren(...(on ? [icon("check"), "Following"] : ["Follow"]));
-  };
-  setFollowing(following);
-  // Whoever opens a step reads it, so the page stays there as more come.
-  const body = h("div", { class: "task-transcript", onclick: (e) => {
-    if (e.target.closest("summary, .log-more")) setFollowing(false);
-  } }, list);
-  const el = h("section", { class: "card task-terminal" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Transcript"), meta, toggle), body);
-  // newest scrolls down to the card's end. It never scrolls up, so whoever reads what is under the card stays there.
-  const newest = () => {
-    if (scroller && el.getBoundingClientRect().bottom > scroller.getBoundingClientRect().bottom) el.scrollIntoView({ block: "end" });
-  };
-  // watchScroll follows the end, or stops, as the viewer scrolls the page, from the first draw that finds the card on
-  // it. The page's scroller outlives the card, so it lets go of a card that left the page.
-  const watchScroll = () => {
-    if (scroller || !el.isConnected) return;
-    scroller = el.closest(".app-content");
-    if (!scroller) return;
-    let lastTop = scroller.scrollTop;
-    const scrolled = () => {
-      if (!el.isConnected) {
-        scroller.removeEventListener("scroll", scrolled);
-        scroller = null;
-        return;
-      }
-      const end = el.getBoundingClientRect().bottom, shown = scroller.getBoundingClientRect(), top = scroller.scrollTop;
-      const now = followsEnd(following, { endInView: end > shown.top && end - shown.bottom < 24, atPageEnd: scroller.scrollHeight - scroller.clientHeight - top < 1, top, lastTop });
-      lastTop = top;
-      if (now !== following) setFollowing(now);
-    };
-    scroller.addEventListener("scroll", scrolled, { passive: true });
-  };
-  const turns = () => readable ? entries.filter((e) => e.kind === "turn").length : null;
-  const calls = () => readable ? entries.reduce((n, e) => n + (e.kind === "turn" && Array.isArray(e.body.calls) ? e.body.calls.length : 0), 0) : null;
-  // redraw draws the card again for task now. Its steps keep their items, and only those new or changed draw.
-  const redraw = (now) => {
-    task = now;
-    const spend = task.cap ? dollars(task.spentUSD) + " of " + dollars(task.cap) : dollars(task.spentUSD);
-    meta.textContent = readable ? [turnsOf(task, turns()), spend].join(" · ") : "";
-    toggle.hidden = !activeTask(task) || !readable;
-    if (readable === false) return body.replaceChildren(emptyState("eye", "Not yours to read", "Its assigner, the organization's admins and whoever reads its repository read its transcript."));
-    if (readable && !entries.length) {
-      return body.replaceChildren(activeTask(task) ? emptyState("clock", "Nothing yet", "The agent records each step here as it works.")
-        : emptyState("clock", "Nothing recorded", "It ended before " + task.agent.displayName + " recorded a step."));
-    }
-    drawInPlace(list, drawn, steps(entries, task).map((s) => ({ ...s, look: stepLook(s, task) })), (s) => stepItem(s, task, opened, at));
-    if (body.firstChild !== list) body.replaceChildren(list);
-    watchScroll();
-    if (following) newest();
-  };
-  // readEntries appends the entries after the last one read, a page at a time, and answers whether there were any; once the
-  // API refuses the viewer them, it reads no more.
-  const readEntries = async (path) => {
-    if (readable === false) return false;
-    let more = false;
-    for (;;) {
-      let page;
-      try {
-        page = await api("GET", path + "/transcript?" + new URLSearchParams({ after: entries.length ? entries[entries.length - 1].seq : 0, limit: 500 }));
-      } catch (err) {
-        if (err.status !== 403) throw err;
-        readable = false;
-        return false;
-      }
-      readable = true;
-      entries.push(...page.entries);
-      more = more || page.entries.length > 0;
-      if (page.entries.length < 500) return more;
-    }
-  };
-  // follow follows the task through its transcript's stream (lib/stream.js) until the task ends. The stream starts
-  // after the last entry read, and each time it opens again, after the last entry it sent. follow keeps each entries
-  // event's new entries. It calls onChange with the task each time the task or its transcript changes: the page then
-  // draws again, and the card with it, which adds the new steps in place. It answers once the task ended or signal
-  // aborts, and rejects when the API refuses the stream for good.
-  const follow = (path, onChange, signal) => followStream(path + "/transcript-stream", (kind, data) => {
-    if (kind !== "entries") {
-      onChange(data);
-      return kind === "end";
-    }
-    // Only a viewer who reads the transcript gets its entries.
-    readable = true;
-    const added = newEntries(entries, data.entries);
-    entries.push(...added);
-    if (added.length) onChange(task);
-    return false;
-  }, signal, entries.length ? String(entries[entries.length - 1].seq) : null);
-  const stepCount = () => entries.length;
-  return { el, read: readEntries, redraw, follow, stepCount, turns, calls };
-}
-
-// steps are a transcript's entries as its page shows them: what the task was given, each move of its state, what the
-// model thought and said, and each tool it called, with what the call answered once it did. Each step's key names it
-// among them by its entry's number: a turn's thoughts, its text, and each of its calls by its place in the turn. The
-// steps of a subagent come under one that names it.
-function steps(entries, t) {
-  const out = [];
-  const calls = new Map();
-  let inputs = 0;
-  for (const e of entries) {
-    const b = e.body || {};
-    if (e.kind === "result" && calls.has(b.callId)) {
-      calls.get(b.callId).result = b;
-    } else if (e.kind === "turn") {
-      const { subagent } = b;
-      if (typeof b.thoughts === "string" && b.thoughts) out.push({ key: e.seq + " think", at: e.createdAt, kind: "think", text: b.thoughts, size: b.thoughtsSize, subagent });
-      if (typeof b.text === "string" && b.text.trim()) out.push({ key: e.seq + " say", at: e.createdAt, kind: "say", text: b.text, html: e.html, subagent });
-      (Array.isArray(b.calls) ? b.calls : []).forEach((c, place) => {
-        const s = { key: e.seq + " call " + place, at: e.createdAt, kind: "call", call: c, seq: e.seq, subagent };
-        calls.set(c.id, s);
-        out.push(s);
-      });
-    } else {
-      out.push({ key: String(e.seq), at: e.createdAt, kind: e.kind, body: b, html: e.html, first: e.kind === "input" && b.by !== "harness" && inputs++ === 0, seq: e.seq });
-    }
-  }
-  return out.flatMap((s, i) => s.subagent && s.subagent !== out[i - 1]?.subagent ? [{ key: s.key + " subagent", at: s.at, kind: "subagent", name: s.subagent }, s] : [s])
-    .map((s) => ({ ...s, offset: offset(s.at, t.startedAt || t.createdAt) }));
-}
-
-// offset is how long after its task started a step came, in minutes and seconds: 0:02, 12:40, 75:10.
-function offset(at, from) {
-  const s = Math.max(0, Math.floor((new Date(at) - new Date(from)) / 1000));
-  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-}
-
-// rendered is Markdown's rendered HTML as the page's elements, drawn as a chat message's body is.
-const rendered = (html) => h("div", { class: "chat-message-body" }, messageBody(html));
-
-// timeOf is when step s came, as its line or its card starts.
-const timeOf = (s) => h("span", { class: "log-time", title: whenExactly(s.at) }, s.offset);
-
-// stepItem draws a step of the transcript: a command, what the model thought and a subagent's name as a terminal's
-// lines, and anything else as a card. A subagent's steps stand further in than the agent's own. opened holds the IDs of
-// the calls the viewer opened, and the keys of the thoughts, which stay open while the page draws again.
-function stepItem(s, t, opened, at) {
-  const item = s.kind === "subagent" ? subagentItem(s) : s.kind === "think" ? thoughtItem(s, opened)
-    : s.kind === "call" && s.call.name === shell ? commandItem(s, t, opened) : cardItem(s, t, opened, at);
-  if (s.subagent) item.classList.add("task-inner");
-  return item;
-}
-
-// aiIcon is icon glyph in the colour of an agent's work, named label for assistive technology.
-const aiIcon = (glyph, label) => {
-  const el = icon(glyph, label);
-  el.classList.add("tone-ai");
-  return el;
-};
-
-// subagentItem names the subagent whose steps follow (Log/Subagent).
-const subagentItem = (s) => h("li", { class: "log-subagent" }, timeOf(s), aiIcon("bot"), h("span", { class: "log-subagent-name" }, s.name), h("span", { class: "log-subagent-note" }, "subagent"));
-
-// thoughtItem draws what the model thought before what it said and called in a turn (Log/Thought), as it was written.
-// Long thoughts show their first part, over a button that shows them all.
-function thoughtItem(s, opened) {
-  const text = h("div", { class: "log-thought-text" });
-  const draw = () => {
-    const { lead, hiddenWordCount } = opened.has(s.key) ? { lead: s.text, hiddenWordCount: 0 } : thoughtsLead(s.text);
-    text.replaceChildren(h("div", { class: "log-thoughts" }, lead), hiddenWordCount
-      ? h("button", { class: "log-more", type: "button", onclick: () => { opened.add(s.key); draw(); } }, "Show " + plural(hiddenWordCount, "more word"))
-      : s.size ? h("span", { class: "log-cut" }, cutNote(s, grouped(new TextEncoder().encode(s.text).length) + " bytes")) : "");
-  };
-  draw();
-  return h("li", { class: "log-thought" }, timeOf(s), aiIcon("brain", "Thought"), text);
-}
-
-// terminalLine is a line of the terminal (Log/Line, without the space between lines): its time, if it says, and its text.
-const terminalLine = (time, text) => h("div", { class: "task-line" }, time || h("span", { class: "log-time" }), text);
-
-// commandItem draws a command its agent ran: the prompt with the command, a cursor while it runs, then what it
-// printed, as its ANSI codes style it, and why it failed. A long output shows its last lines, under a button that shows
-// those before them.
-function commandItem(s, t, opened) {
-  const running = !s.result && activeTask(t);
-  const command = s.call.arguments && typeof s.call.arguments.command === "string" ? s.call.arguments.command : callLine(s.call.arguments).line;
-  const item = h("li", { class: "task-command" }, terminalLine(timeOf(s), h("span", { class: "log-text task-prompt" }, h("span", { class: "task-prompt-sign" }, "$ "), command,
-    running ? h("span", { class: "task-cursor", role: "img", "aria-label": "Running" }) : "")));
-  if (!s.result) {
-    if (!running) item.append(terminalLine(null, h("span", { class: "log-text log-muted" }, "No answer")));
-    return item;
-  }
-  const { text, failure } = commandOutput(s.result);
-  // A line draws only once it shows, since an output may hold thousands.
-  const lines = text ? ansiLines(text) : [];
-  const drawLines = (some) => some.map((runs) => terminalLine(null, logText(runs)));
-  const id = s.call.id || String(s.seq);
-  const hiddenCount = opened.has(id) ? 0 : earlierCount(lines.length);
-  if (hiddenCount) {
-    const more = terminalLine(null, h("button", { class: "log-more", type: "button", onclick: () => {
-      opened.add(id);
-      more.replaceWith(...drawLines(lines.slice(0, hiddenCount)));
-    } }, "Show " + plural(hiddenCount, "earlier line")));
-    item.append(more);
-  }
-  item.append(...drawLines(lines.slice(hiddenCount)));
-  if (s.result.cut) item.append(terminalLine(null, h("span", { class: "log-text log-muted" }, cutNote(s.result))));
-  if (failure) item.append(terminalLine(null, h("span", { class: "log-text" }, h("span", { class: "tone-danger" }, capitalized(failure)))));
-  return item;
-}
-
-// cutNote says how much of a result, or of what the model thought, its transcript keeps: 64 KiB of a result, and of
-// thoughts what the rest of their turn left room for.
-const cutNote = (r, keptSize = "64 KiB") => "Cut to its first " + keptSize + ", of " + grouped(r.size) + " bytes.";
-
-// grouped is number n as the page writes it, its thousands apart.
-const grouped = (n) => Number(n).toLocaleString("en-US");
-
-// cardItem draws a step that isn't a command (Turn) as a card between the terminal's lines: when it came, its icon,
-// and what it says, with who said it when that isn't the task's agent, its Markdown rendered. Another tool's call takes
-// one line: its name, what it asked and how it went. It opens to all it asked, when the line leaves some out, and what
-// it answered.
-function cardItem(s, t, opened, at) {
-  const [glyph, tone, name, note, text] = stepParts(s, t, at);
-  const lead = [timeOf(s), h("span", { class: "task-step-icon tone-" + tone }, icon(glyph, s.kind === "say" ? s.subagent || t.agent.displayName : null))];
-  if (s.kind !== "call") {
-    const said = s.html ? h("div", { class: "task-step-body task-step-markdown chat-message-body" }, messageBody(s.html)) : "";
-    return h("li", { class: "task-card" }, h("div", { class: "task-step" }, lead, h("div", { class: "task-step-text" },
-      name ? h("span", { class: "task-step-head" }, h("span", { class: "task-step-name" }, name), note ? h("span", { class: "task-step-note" }, note) : "") : "",
-      text ? h("span", { class: "task-step-body" }, text) : "", said)));
-  }
-  const { line, cut } = callLine(s.call.arguments);
-  const row = (tag) => h(tag, { class: "task-step task-call" }, lead, h("span", { class: "task-call-name" }, name), h("span", { class: "task-call-line" }, line),
-    h("span", { class: "task-step-note" + (s.result && s.result.error ? " tone-danger" : "") }, note));
-  if (!s.result && !cut) return h("li", { class: "task-card" }, row("div"));
-  const id = s.call.id || String(s.seq);
-  return h("li", { class: "task-card" }, h("details", { open: opened.has(id) || null, ontoggle: (e) => { if (e.currentTarget.open) opened.add(id); else opened.delete(id); } },
-    row("summary"), h("div", { class: "task-step-more" },
-      cut ? h("pre", { class: "task-step-output" }, callText(s.call.arguments)) : "",
-      s.result ? h("pre", { class: "task-step-output" }, s.result.text || "No output.") : "",
-      s.result && s.result.cut ? h("span", { class: "task-step-cut" }, cutNote(s.result)) : "")));
-}
-
-// stateWords are what a state entry says its task did: started, or went on after an answer, waited, finished or failed.
-const stateWords = { running: ["clock", "neutral", "Started"], waiting: ["circle-pause", "warning", "Waiting for an answer"],
-  succeeded: ["circle-check", "success", "Finished"], failed: ["circle-x", "danger", "Failed"] };
-
-// stepParts are what the card of step s shows: its icon and the icon's tone, its name and note, and its text. What the
-// agent said and a move of its task have no name, since the page is the task's. There is no text where the step's
-// rendered Markdown says it all, and only the move of a state entry whose summary it renders.
-// A state entry's commit links its page through at.
-function stepParts(s, t, at) {
-  const b = s.body;
-  const plain = (text) => s.html ? "" : text;
-  if (s.kind === "say") return ["sparkles", "ai", "", "", plain(s.text)];
-  if (s.kind === "call") return ["command", "neutral", String(s.call.name || "?"), callNote(s, t)];
-  if (s.kind === "input" && b.by === "harness") return ["info", "neutral", "Cobranch", "told it", plain(b.text)];
-  if (s.kind === "input") return s.first ? ["user", "neutral", t.assignedBy ? assigner(t) : "Its assigner", "assigned", plain(b.text)]
-    : ["message-square", "neutral", "Its thread", "answered", plain(b.text)];
-  if (s.kind === "state") {
-    const [glyph, tone, word] = stateWords[b.state] || ["info", "neutral", capitalized(String(b.state))];
-    const where = b.state === "running" && t.repositorySlug ? [" on ", placeParts(at, t, " · ")] : "";
-    const summary = s.html ? "" : b.summary || (b.reason && capitalized(b.reason));
-    return [glyph, tone, "", "", [word, where, s.html ? ":" : summary ? ": " + summary : ""]];
-  }
-  return ["info", "neutral", capitalized(s.kind), "", typeof b.text === "string" ? b.text : JSON.stringify(b)];
-}
-
-// placeOf is where t works, as a step that says it started names it: its repository at its commit for a job's run,
-// else its repository and branch.
-const placeOf = (t) => [placeParts(null, t, " · ")].flat().join("");
-// placeParts is where t works, in parts: the commit links its page through at. between joins the repository and the
-// branch. placeOf is its text, so the two can't drift apart.
-const placeParts = (at, t, between) => t.kind === "job" && t.sha ? [t.repositorySlug + " at ", commitLink(at, t.sha)]
-  : [t.repositorySlug, t.branch].filter(Boolean).join(between);
-
-// stepLook is what step s's item shows that can change once it is drawn, as text: when it came, which moves once its
-// task starts; how a tool's call went, which changes once it answers or its task ends; and where its task works, which
-// a step that says it started names.
-const stepLook = (s, t) => [s.offset, s.kind === "call" ? callNote(s, t) : "", s.kind === "state" ? placeOf(t) : ""].join("\n");
-
-// callNote says how a tool's call went: running while its task waits on it, failed, how many lines it answered, or
-// that its output was cut.
-function callNote(s, t) {
-  const r = s.result;
-  if (!r) return activeTask(t) ? "running" : "no answer";
-  if (r.error) return "failed";
-  const lines = r.text ? r.text.split("\n").length : 0;
-  return (lines ? plural(lines, "line") : "no output") + (r.cut ? " · cut" : "");
+export function spendCard(t, turns, calls) {
+  const share = t.cap ? micros(t.spentUSD) / micros(t.cap) : null, count = (n) => (n === null ? "\u2013" : n.toLocaleString("en-US"));
+  return sideCard("Spend", [h("strong", {}, dollars(t.spentUSD)), t.cap ? " of " + dollars(t.cap) : ", without a cap"],
+    share === null ? null : shareMeter("Spent of its cap", share, null, { tone: limitTone(share, "ai"), fill: true }),
+    figuresOf(fact("Input tokens", count(t.inputTokens)), fact("Read from the cache", count(t.cacheReadTokens)), fact("Written to the cache", count(t.cacheWriteTokens)),
+      fact("Output tokens", count(t.outputTokens)), fact("Tool calls", count(calls)), fact("Turns", count(turns))));
 }

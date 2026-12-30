@@ -1,102 +1,103 @@
 import { h } from "./dom.js";
-import { authorAvatar, avatar, icon, machineAvatar } from "./icons.js";
-import { cardPlace, mentioned, principalKind, principalPath, shownPrincipal } from "./principaldata.js";
+import { showPopover } from "./popovers.js";
+import { cardPlace, cardWords, mentioned, principalPath, shownPrincipal } from "./principaldata.js";
 import { agents, agentsOrg, base } from "./state.js";
+import { asMention } from "./ui/conversation.js";
+import * as ui from "./ui/people.js";
 
-// A person or an agent wherever the Console names one (Figma's Principal): its avatar (a person's or a bot's glyph
-// until people have pictures and agents images) and its name, the whole a link to its page, and the Principal card
-// that hovering or focusing it opens (docs/cobranch/designs/usernames.mdx). An agent is told apart and described by the
-// agents of the organization shown, which load before its page draws, or by the record and org the caller names; its
-// page is in that organization. A person's page is the address of their username, /@username, as is an agent's whose
-// organization the Console doesn't know, which leads to it (docs/cobranch/designs/mentions.mdx). A machine (an API key,
-// a job) shows its avatar and name alone.
+// A person or an agent wherever the Console names one (lib/ui/people.js principal): its avatar and its name, the whole a
+// link to its page, and the Principal card that hovering or focusing it opens (docs/cobranch/designs/usernames.mdx). An
+// agent is told apart and described by the agents of the organization shown, which load before its page draws, or by
+// the record and org the caller names; its page is in that organization. A person's page is the address of their
+// username, /@username, as is an agent's whose organization the Console doesn't know, which leads to it
+// (docs/cobranch/designs/mentions.mdx). A machine (an API key, a job) shows its avatar and name alone.
 
 // hoverDelay and leaveDelay are how long, in milliseconds, the pointer rests on a principal before its card opens, and
 // how long the card waits after the pointer leaves both before it closes: long enough to cross the gap between them.
 const hoverDelay = 300, leaveDelay = 150;
 
-// machineGlyphs are the glyphs of a machine's avatar, by its kind: a job's cog, an API key's key.
-const machineGlyphs = { job: "cog", api_key: "key-round" };
-
 // shownOf is p as principal and principalParts show it, with the organization whose agent it is, and its page
 // (principalPath), unless p is nested in a link to something else (a row that opens a version), which a link can't
-// hold. agent marks p as an agent where the organization's agents don't list it; record is its
-// agent's record where they can't (an agent of another organization, org); machine marks p as a machine, unless it is
-// an agent.
-function shownOf(p, { agent = false, machine = false, org = null, record = null, nested = false } = {}) {
+// hold. agent marks p as an agent where the organization's agents don't list it; record is its agent's record where
+// they can't (an agent of another organization, org).
+function shownOf(p, { agent = false, org = null, record = null, nested = false } = {}) {
   const listed = record || agents.get(p.id || p.principalID);
   const shown = shownPrincipal(p, listed || (agent ? p : null));
-  if (machine && shown.kind === "person") shown.kind = "machine";
   const orgOf = shown.kind === "agent" ? org || (listed ? agentsOrg : null) : null;
   const path = nested ? null : principalPath(shown, orgOf);
-  return { shown, orgName: orgOf ? orgOf.name : null, href: path ? base + path : null, nested,
-    glyph: machineGlyphs[p.kind] || (p.kind ? "server" : "cog") };
+  // A machine without a kind of its own is a job, such as the CI system an annotation came from.
+  return { shown, orgName: orgOf ? orgOf.name : null, href: path ? base + path : null, nested, machineKind: p.kind || "job" };
 }
 
-// face is a shown principal's avatar at size, without the name it would show on hover: its card does that.
-function face({ shown, glyph }, size) {
-  const el = shown.kind === "machine" ? machineAvatar(shown.name, size, glyph) : avatar(shown.name, shown.kind === "agent", size);
-  el.removeAttribute("title");
-  return el;
-}
+// face is a shown principal's avatar; opts are its builder's (lib/ui/people.js), such as size and alone.
+const face = ({ shown, machineKind }, opts) => shown.kind === "machine" ? ui.machineAvatar(shown.name, { kind: machineKind, ...opts })
+  : shown.kind === "agent" ? ui.agentAvatar(shown.name, opts) : ui.personAvatar(shown.name, opts);
 
-// principal is p as the Console names a person or an agent: its avatar at size and its name, a link to its page with
-// its card on hover or focus. opts: size (20, 24, 32 or 40), agent, record, machine and nested as shownOf takes them,
-// and org, the organization whose agent p is. Nested in another link, it opens its card on hover alone.
+// reachOf are the attributes by which a shown principal is reached: its page's address, or, for one without a page, a
+// place in the tab order, unless a link to something else holds it.
+const reachOf = (s) => s.href ? { href: s.href, "data-nav": "" } : { tabindex: s.nested ? null : "0" };
+
+// principalAvatar is p's avatar where a layout names p itself and opens no card, such as a menu's choice: an agent's
+// when the organization's agents list it, and a person's or a machine's otherwise.
+export const principalAvatar = (p, opts) => face(shownOf(p), opts);
+
+// principal is p as the Console names a person or an agent: its avatar and its name, a link to its page with its card on
+// hover or focus. opts: agent, record and nested as shownOf takes them, and org, the organization whose agent p is.
+// Nested in another link, it opens its card on hover alone.
 export function principal(p, opts = {}) {
-  const s = shownOf(p, opts);
-  const name = h("span", { class: "principal-name" }, s.shown.name);
-  if (s.shown.kind === "machine") return h("span", { class: "principal principal-plain", title: s.shown.name }, face(s, opts.size), name);
-  return carded(s.href ? h("a", { class: "principal", href: s.href, "data-nav": "" }, face(s, opts.size), name)
-    : h("span", { class: "principal", tabindex: s.nested ? null : "0" }, face(s, opts.size), name), s);
+  const s = shownOf(p, opts), avatar = face(s);
+  if (s.shown.kind === "machine") return ui.principal(avatar, s.shown.name, { title: s.shown.name });
+  return carded(ui.principal(avatar, s.shown.name, reachOf(s)), s);
 }
 
 // principalParts are p's avatar and name apart, for a layout that sets them apart (a message's author, a member's
 // row): each opens its card, the name links to its page, and the avatar too, out of the tab order. nameClass is the
-// name's own class in that layout.
+// name's own class in that layout. opts are principal's, the avatar's size (20, 24, 28, 32, 36 or 40) and an agent's
+// state (lib/ui/people.js agentAvatar).
 export function principalParts(p, opts = {}, nameClass = "") {
-  const s = shownOf(p, opts), cls = "principal" + (nameClass ? " " + nameClass : "");
-  if (s.shown.kind === "machine") return { avatar: face(s, opts.size), name: h("span", { class: nameClass || null }, s.shown.name) };
-  const lead = s.href ? h("a", { class: "principal-avatar", href: s.href, "data-nav": "", tabindex: "-1", "aria-hidden": "true" }, face(s, opts.size)) : face(s, opts.size);
-  const name = s.href ? h("a", { class: cls, href: s.href, "data-nav": "" }, h("span", { class: "principal-name" }, s.shown.name))
-    : h("span", { class: cls, tabindex: s.nested ? null : "0" }, h("span", { class: "principal-name" }, s.shown.name));
-  return { avatar: carded(lead, s), name: carded(name, s) };
+  const s = shownOf(p, opts), avatar = face(s, { size: opts.size, state: opts.state });
+  if (s.shown.kind === "machine") return { avatar, name: h("span", { class: nameClass || null }, s.shown.name) };
+  const lead = s.href ? ui.principalFace(avatar, { ...reachOf(s), tabindex: "-1", "aria-hidden": "true" }) : avatar;
+  return { avatar: carded(lead, s), name: carded(ui.principal(null, s.shown.name, { class: nameClass, ...reachOf(s) }), s) };
 }
 
-// principalFace is p's avatar alone, where a layout has no room for its name (a line of blame): a link to its page, or
-// a span to focus, named for it, that opens its card.
+// principalFace is p's avatar alone, of opts' size, where a layout has no room for its name (a line of blame): a link to
+// its page, or a span to focus, named for it, that opens its card.
 export function principalFace(p, opts = {}) {
   const s = shownOf(p, opts);
-  if (s.shown.kind === "machine") return h("span", { class: "principal-avatar", title: s.shown.name }, face(s, opts.size));
-  return carded(s.href ? h("a", { class: "principal-avatar", href: s.href, "data-nav": "", "aria-label": s.shown.name }, face(s, opts.size))
-    : h("span", { class: "principal-avatar", tabindex: s.nested ? null : "0", role: "img", "aria-label": s.shown.name }, face(s, opts.size)), s);
+  if (s.shown.kind === "machine") return face(s, { size: opts.size, alone: true });
+  return carded(ui.principalFace(face(s, { size: opts.size }), { ...reachOf(s), role: s.href ? null : "img", "aria-label": s.shown.name }), s);
 }
+
+// isClaimed says whether a commit's author or committer is someone the Console can name: an author no account holds is
+// behind no principal, or behind a login-less user, who has no username until somebody signs in with their email
+// (docs/cobranch/designs/principals-and-permissions.mdx).
+const isClaimed = ({ principal: p }) => !!p && (!!p.username || agents.has(p.id));
 
 // author is a commit's author or committer as principal names one: the user behind them, or, for an author no account
 // holds, the dashed avatar and the name the commit gives, which open no card. authorParts and authorFace are the same
 // as principalParts and principalFace.
-export const author = (person, opts = {}) => person.principal ? principal(person.principal, opts)
-  : h("span", { class: "principal principal-plain", title: person.email || null }, authorAvatar(person, opts.size), h("span", { class: "principal-name" }, person.name));
-export const authorParts = (person, opts = {}, nameClass = "") => person.principal ? principalParts(person.principal, opts, nameClass)
-  : { avatar: authorAvatar(person, opts.size), name: h("span", { class: nameClass || null }, person.name) };
-export const authorFace = (person, opts = {}) => person.principal ? principalFace(person.principal, opts) : authorAvatar(person, opts.size);
+export const author = (person, opts = {}) => isClaimed(person) ? principal(person.principal, opts)
+  : ui.principal(ui.unclaimedAvatar(person.name), person.name, { title: person.email || null });
+export const authorParts = (person, opts = {}, nameClass = "") => isClaimed(person) ? principalParts(person.principal, opts, nameClass)
+  : { avatar: ui.unclaimedAvatar(person.name, { size: opts.size }), name: h("span", { class: nameClass || null }, person.name) };
+export const authorFace = (person, opts = {}) => isClaimed(person) ? principalFace(person.principal, opts) : ui.unclaimedAvatar(person.name, { size: opts.size, alone: true });
 
-// mention is a mention in a message's rendered HTML (lib/chat.js messageBody) as the page names a principal: the link
+// mention is a mention in a message's rendered HTML (lib/chat.js messageNodes) as the page names a principal: the link
 // the API wrote for it (a, of class mention) as principal draws who it names.
-export const mention = (a) => principal(mentioned(a.dataset, a.textContent));
+export function mention(a) {
+  const p = mentioned(a.dataset, a.textContent);
+  return asMention(principal(p), shownOf(p).shown.kind === "agent");
+}
 
 // mentionsIn draws the mentions in a rendered document's frame (lib/markdown.js) as principal draws one: each link the
-// API wrote for one gets the avatar before its name and Principal's classes, whose rules the frame takes from the page,
+// API wrote for one gets the avatar before its name and Principal's class, whose rules the frame takes from the page,
 // leads to its page, and opens its card where the frame shows it.
 export function mentionsIn(frame) {
-  const doc = frame.contentDocument;
-  doc.querySelectorAll("a.mention").forEach((a) => {
+  frame.contentDocument.querySelectorAll("a.mention").forEach((a) => {
     const s = shownOf(mentioned(a.dataset, a.textContent));
-    const name = doc.createElement("span");
-    name.className = "principal-name";
-    name.textContent = s.shown.name;
-    a.className = "mention principal";
-    a.replaceChildren(doc.importNode(face(s), true), name);
+    ui.asPrincipal(a, face(s), s.shown.name);
+    asMention(a, s.shown.kind === "agent");
     if (s.href) a.setAttribute("href", s.href);
     carded(a, s, frame);
   });
@@ -120,14 +121,9 @@ function carded(el, s, frame = null) {
   return el;
 }
 
-// cardOf is the Principal card of shown principal s: its avatar at 40, its name over its @username, what it is, and an
-// agent's description.
-const cardOf = ({ shown, orgName }) => h("div", { class: "app-popover principal-card", id: "principal-card", role: "tooltip" },
-  h("div", { class: "principal-card-head" }, face({ shown }, 40),
-    h("div", { class: "principal-card-names" }, h("span", { class: "principal-card-name" }, shown.name),
-      shown.username ? h("span", { class: "principal-card-username" }, "@" + shown.username) : null)),
-  h("div", { class: "principal-card-kind" }, icon(shown.kind === "agent" ? "bot" : "user"), principalKind(shown, orgName)),
-  shown.description ? h("p", { class: "principal-card-description" }, shown.description) : null);
+// cardOf is the Principal card of shown principal s.
+const cardOf = (s) => ui.principalCard(face(s, { size: 40 }), s.shown.name,
+  { username: s.shown.username, isAgent: s.shown.kind === "agent", words: cardWords(s.shown, s.orgName), id: "principal-popover" });
 
 // showCard opens the card of s under anchor, closing any other, unless the page has drawn anchor away meanwhile; an
 // anchor in a frame is where the frame shows it.
@@ -138,7 +134,7 @@ function showCard(anchor, s, frame) {
   card = cardOf(s);
   card.addEventListener("mouseenter", () => clearTimeout(closing));
   card.addEventListener("mouseleave", closeSoon);
-  document.body.append(card);
+  showPopover(card, frame || anchor);
   const at = anchor.getBoundingClientRect(), offset = frame ? frame.getBoundingClientRect() : { top: 0, left: 0 };
   const rect = { top: at.top + offset.top, bottom: at.bottom + offset.top, left: at.left + offset.left };
   const place = cardPlace(rect, card.getBoundingClientRect(), { width: document.documentElement.clientWidth, height: window.innerHeight });

@@ -1,4 +1,4 @@
-// Tests of lib/reads.js, which keeps what the sidebar's sections and a tab bar's counts read, and hides a part of the
+// Tests of lib/reads.js, which keeps what the menus of the island and a tab bar's counts read, and hides a part of the
 // page until its first reads settle. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";

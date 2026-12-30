@@ -3,6 +3,9 @@
 // the wordmark beside it; and the small mark, the branch graph, for 16px and as the favicon (favicon.svg, favicon.ico).
 // A change to a mark starts in Figma and is exported here.
 
+// credit is who made Cobranch, which the shell says to everyone, and the consent page.
+export const credit = "Cobranch is a Kfirs project";
+
 const ns = "http://www.w3.org/2000/svg";
 const ground = "fill:var(--color-bg-inverse)";
 const glyph = "var(--color-fg-inverse)";

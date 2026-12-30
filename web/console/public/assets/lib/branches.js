@@ -1,29 +1,29 @@
-import { stateBadge, taskLink, taskTitle } from "./agent.js";
+import { hiddenTask, taskPage, taskTitle, taskWord } from "./agent.js";
 import { annotationStatuses } from "./annotations.js";
 import { api } from "./api.js";
 import { branchStatuses } from "./branchdata.js";
 import { markCode } from "./codemarks.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { field, textarea } from "./forms.js";
 import { plural, shownTask } from "./format.js";
-import { icon } from "./icons.js";
-import { writtenFrame } from "./markdown.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { principal } from "./principal.js";
 import { reviewerState, reviewerStates, reviewingShort } from "./reviewerdata.js";
+import { listOf, listRow } from "./ui/containers.js";
+import { formField, textArea } from "./ui/forms.js";
+import { pill } from "./ui/status.js";
 
 // branchNumber starts the line under a branch's name with its running number in the repository, live or archived; empty
 // from an API that numbers none yet.
 export const branchNumber = (b) => b.number ? "#" + b.number + " · " : "";
 
-// branchBadge is a branch's status as a badge, as annotationBadge draws an annotation's.
-export function branchBadge(status) {
+// branchPill is a branch's status as a pill.
+export function branchPill(status) {
   const s = branchStatuses[status];
-  return h("span", { class: "badge tone-" + s.tone }, icon(s.icon), s.word);
+  return pill(s.word, { tone: s.tone, glyph: s.icon });
 }
 
-// checkShort names an unmet check in a few words, as a merge card's title and a branch row say it.
+// checkShort names an unmet check in a few words, as a branch row says it.
 export function checkShort(c) {
   if (c.kind === "annotation") return c.name + (c.status ? " " + annotationStatuses[c.status].word.toLowerCase() : " missing");
   if (c.kind === "approvals") return c.count + " of " + plural(c.required, "approval");
@@ -52,6 +52,10 @@ export function processingWhat(b) {
 // /cobranch.yaml names. main is never archived.
 export const mayArchive = (b, can) => b.name !== "main" && can("repo.push") && (!b.requirements || can("repo.bypass"));
 
+// previewCount is how many environments b has of its own, and previewEnds what archiving it does to them.
+export const previewCount = (b) => b.stops?.preview.environments?.length ?? 0;
+export const previewEnds = (b) => (previewCount(b) === 1 ? "Its preview is torn down" : "Its previews are torn down");
+
 // archiveDialog asks before it archives b of the repository at path, at the head the page shows: plainly for a Merged
 // or Empty branch, and naming the commits main lacks for any other. It lists the agent tasks of org it finds at work on
 // b, which archiving cancels, as Branch · Archive · Tasks at work draws them. A task it can't list, private to another
@@ -60,23 +64,22 @@ export const mayArchive = (b, can) => b.name !== "main" && can("repo.push") && (
 // repository's branches draw themselves without it.
 export async function archiveDialog({ org, path }, b, onArchived) {
   const done = b.status === "merged" || b.status === "empty";
-  const lacks = b.ahead ? plural(b.ahead, "commit") + " main lacks" : "commits main may lack";
+  const lacks = b.ahead ? plural(b.ahead, "commit") + " main lacks" : "commits main may lack", called = b.number ? "#" + b.number : b.name;
   const tasks = await tasksAtWork(org, b);
   let cancelTasks = tasks.length > 0;
-  const them = tasks.length === 1 ? "it" : "them";
-  const el = openDialog({ title: "Archive " + b.name + "?", action: cancelTasks ? "Archive and cancel " + plural(tasks.length, "task") : "Archive branch", danger: true,
-    body: [h("p", {}, (done ? "Its commits stay in main's history." : "It has " + lacks + ", which no live branch will hold any more.") +
-      " Its environments are torn down, and it moves to the archived branches with its conversation, changes, jobs and deliveries."),
-    cancelTasks ? h("p", {}, (tasks.length === 1 ? "An agent task is" : plural(tasks.length, "agent task") + " are") + " at work on it. Archiving it cancels " + them + ":") : null,
-    cancelTasks ? h("ul", { class: "branch-tasks" }, tasks.map((t) => h("li", { class: "branch-task" },
-      taskLink(org, t, "branch-task-title", "#" + t.number + " " + taskTitle(t)), principal(t.agent, { agent: true, org }), stateBadge(t.state)))) : null],
+  const row = (t) => listRow({ title: taskTitle(t), number: "#" + t.number, href: hiddenTask(t) ? null : taskPage(org, t), meta: principal(t.agent, { agent: true, org }) }, taskWord(t.state));
+  const el = openDialog({ title: "Archive " + called + "?", action: cancelTasks ? "Archive and cancel " + plural(tasks.length, "task") : "Archive it", danger: true,
+    body: [h("p", {}, (done ? "Its commits stay in main’s history." : "It has " + lacks + ", which no live branch will hold any more.") +
+      (previewCount(b) ? " " + previewEnds(b) + ", and it" : " It") + " keeps its conversation, changes, runs and deliveries."),
+    cancelTasks ? h("p", {}, tasks.length === 1 ? "An agent is at work on it. Archiving it cancels the task:" : "Agents are at work on it. Archiving it cancels their tasks:") : null,
+    cancelTasks ? listOf(tasks.map(row), { flush: true }) : null],
     submit: async () => {
       try {
         await archiveBranch(path, b, cancelTasks);
       } catch (err) {
         if (err.code === "branch.tasks_at_work" && !cancelTasks) {
           cancelTasks = true;
-          el.querySelector(".dialog-footer .btn-danger").textContent = "Confirm and archive";
+          el.querySelector('[type="submit"]').textContent = "Confirm and archive";
           err.tone = "warning";
         }
         throw err;
@@ -100,12 +103,12 @@ export const archiveBranch = (path, b, cancelTasks) => api("DELETE", path + "/br
 // Otherwise; to one who may not, it says what happens once merged.
 export function archivePolicyHelp(b, offered = true) {
   const after = b.archivePolicy && b.archivePolicy.mergedAfterSeconds;
-  if (after) return offered ? "Otherwise the repository's policy archives it " + archiveWait(after) + " after it merges."
-    : "Once merged, the repository's policy archives it " + archiveWait(after) + " later, and tears down its environments then.";
+  if (after) return offered ? "Otherwise the repository’s policy archives it " + archiveWait(after) + " after it merges."
+    : "Once merged, the repository’s policy archives it " + archiveWait(after) + " later, and tears down its environments then.";
   const lead = offered ? "Otherwise" : "Once merged,";
-  if (b.archivePolicy) return lead + " it stays: the repository's policy keeps merged branches.";
-  return lead + (b.requirements ? " it stays: main's /cobranch.yaml names it under branches, which its policy never archives."
-    : " it stays: main's /cobranch.yaml doesn't parse, so no policy archives it.");
+  if (b.archivePolicy) return lead + " it stays: the repository’s policy keeps merged branches.";
+  return lead + (b.requirements ? " it stays: main’s /cobranch.yaml names it under branches, which its policy never archives."
+    : " it stays: main’s /cobranch.yaml doesn’t parse, so no policy archives it.");
 }
 
 // archiveWait is a policy's wait of seconds as /cobranch.yaml writes it, in days, or in hours when it isn't whole days.
@@ -113,37 +116,27 @@ const archiveWait = (seconds) => seconds % 86400 ? plural(seconds / 3600, "hour"
 
 // broughtByLink links b, the branch that brought a commit, as the Commit row and File · Blame draw it: its branch icon
 // in the colour of its status (lib/statusicons.js), which links its page, or its archived page for an archived
-// branch, then its name, unless named is false, where a blamed run of one line has room for the icon alone, which then
+// branch, then its name, or words in its stead: none where a blamed run of one line has room for the icon alone, which then
 // names it to assistive technology. It traces a line of code to the conversation and the reviews behind it.
-export function broughtByLink(at, b, named = true) {
+export function broughtByLink(at, b, words = b.name) {
   const said = "Came in with " + b.name + (b.archived ? ", since archived" : "");
-  return h("a", { class: "row-branch", href: b.archived ? at.archived(b.id) : at.branchPage(b.name), "data-nav": "", title: said, "aria-label": named ? null : said },
-    at.branchIcon(b), named ? b.name : null);
-}
-
-// descriptionCard is the Description card of a branch's overview: what b says of itself, as a pull request's
-// description does, rendered, with Edit for a viewer who may push to the repository while b is live, which opens Edit
-// description and, once saved, onSaved. For that viewer a branch without one says what Edit adds; for any other it has
-// no card. Main merges into nothing and has none.
-export function descriptionCard(path, b, can, live, onSaved) {
-  const d = b.description;
-  const editable = live && can("repo.push");
-  if (!d || (!d.description && !editable)) return null;
-  const edit = editable ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => editDescription(path, b, onSaved) }, icon("pencil"), "Edit") : null;
-  return h("section", { class: "card" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Description"), edit),
-    h("div", { class: "card-body" }, d.description ? writtenFrame(d.descriptionHTML) : h("p", {}, "No description yet. Edit adds one: what this branch changes and why.")));
+  return h("a", { class: "row-branch", href: b.archived ? at.archived(b.id) : at.branchPage(b.name), "data-nav": "", title: said, "aria-label": words ? null : said },
+    at.branchIcon(b), words);
 }
 
 // editDescription opens Edit description, which replaces b's description with the one it holds, from the version
-// the page shows: a change someone made meanwhile refuses it, with the reason.
-function editDescription(path, b, onSaved) {
-  const description = textarea({ name: "description", rows: 10, maxlength: 65536 });
-  description.value = b.description.description;
+// the page shows: a change someone made meanwhile refuses it, and stays theirs until its writer has seen it.
+export function editDescription({ org, path }, b, onSaved) {
+  const description = textArea({ name: "description", value: b.description.description, rows: 10, maxlength: 65536 });
   openDialog({ title: "Edit description", action: "Save",
-    body: [field("Description", markCode(mentionMenu(description)), "Markdown. What this branch changes and why, for whoever reviews it.")],
+    body: [formField("Description", markCode(mentionMenu(description)), "Markdown. A line that says Fixes " + (org.issueKey ? org.issueKey + "-42" : "#42") + " links the branch to the issue and closes it when the branch lands.")],
     submit: async () => {
-      await api("PUT", path + "/branches/" + encodeURIComponent(b.name) + "/description", { description: description.value },
-        { "If-Match": '"' + b.description.version + '"' });
+      try {
+        await api("PUT", path + "/branches/" + encodeURIComponent(b.name) + "/description", { description: description.value }, { "If-Match": '"' + b.description.version + '"' });
+      } catch (err) {
+        if (err.status === 412) Object.assign(err, { title: "It changed while you wrote", message: "Someone saved another description since you opened this one. Copy yours, close this, and edit theirs." });
+        throw err;
+      }
       onSaved();
     } });
 }

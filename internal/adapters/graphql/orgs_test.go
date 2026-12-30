@@ -109,12 +109,12 @@ func newOrgFixture() *orgFixture {
 	}
 	store.Grant(f.nia.User.ID, auth.RoleInstallationUser, auth.ScopeInstallation, uuid.Nil)
 	f.acme = orgs.Organization{ID: uuid.New(), Slug: "acme", Name: "Acme", MembershipRoleID: auth.RoleMember, AcceptsJoinRequests: true, IssueKey: "ACME",
-		CreatedAt: now, Version: 1}
+		WritesOverviews: true, CreatedAt: now, Version: 1}
 	store.Orgs[f.acme.ID], store.Slugs["acme"], store.Slugs["acme-corp"] = f.acme, f.acme.ID, f.acme.ID
 	store.AddMember(f.acme.ID, f.olivia.User.ID, auth.RoleOwner)
 	store.AddMember(f.acme.ID, f.max.User.ID, auth.RoleMember)
 	f.invitation = orgs.Invitation{ID: uuid.New(), OrgID: f.acme.ID, OrgSlug: "acme", OrgName: "Acme", Email: "nia@example.com", RoleID: auth.RoleMember,
-		InvitedBy: f.olivia.User.ID, State: orgs.StatePending, CreatedAt: now, ExpiresAt: now.Add(time.Hour)}
+		InvitedBy: f.olivia.User.ID, InviterName: "Olivia", InviterUsername: "olivia", State: orgs.StatePending, CreatedAt: now, ExpiresAt: now.Add(time.Hour)}
 	store.Invites[f.invitation.ID] = f.invitation
 	f.repoStore = repostest.NewStore(store)
 	f.repos = repos.NewService(f.repoStore, auth.NewAuthorizer(store))
@@ -131,7 +131,6 @@ func newOrgFixture() *orgFixture {
 	f.artifactStore.Now, f.artifactStore.RepoSlugs[f.website.ID] = now, "website"
 	f.artifacts = artifacts.NewService(f.artifactStore, auth.NewAuthorizer(store), markdown.New(nil, nil))
 	f.overviewStore = overviewtest.NewStore()
-	f.overview = overview.NewService(f.overviewStore, auth.NewAuthorizer(store))
 	f.push = code.Push{ID: uuid.New(), Pusher: &code.Principal{ID: f.olivia.User.ID, DisplayName: "Olivia"}, Transport: git.TransportHTTPS, At: now,
 		Branches: []string{"main"}}
 	f.codeStore.Line(f.website.ID, f.push, shaOf("a"), shaOf("b"), shaOf("c"))
@@ -150,6 +149,7 @@ func newOrgFixture() *orgFixture {
 	store.AddUser(f.scout.ID, f.scout.Name)
 	f.issues = issues.NewService(f.issueStore, markdown.New(nil, nil), auth.NewAuthorizer(store)).WithAgents(f.agents, f.agentStore, issuestest.Comments{Store: f.chatStore, Issues: f.issueStore}).WithFiles(f.artifacts)
 	f.issues.SetClock(func() time.Time { return now })
+	f.overview = overview.NewService(f.overviewStore, auth.NewAuthorizer(store), f.repos, f.publication, f.reviewers, f.code, f.issues)
 	return f
 }
 
@@ -315,8 +315,8 @@ func TestOrganizationQueries(t *testing.T) {
 		{name: "the viewer's organizations and permissions", viewer: olivia,
 			document: fixed(`{ viewer { permissions organizations { slug name viewerPermissions acceptsJoinRequests } } }`),
 			want:     []string{`"permissions":[]`, `"slug":"acme"`, `"org.manage"`, `"acceptsJoinRequests":true`}},
-		{name: "Nia may create organizations", viewer: nia, document: fixed(`{ viewer { permissions organizations { slug } invitations { organizationSlug email } } }`),
-			want: []string{`"permissions":["orgs.create"]`, `"organizations":[]`, `"organizationSlug":"acme","email":"nia@example.com"`}},
+		{name: "Nia may create organizations", viewer: nia, document: fixed(`{ viewer { permissions organizations { slug } invitations { organizationSlug email invitedBy { displayName username } } } }`),
+			want: []string{`"permissions":["orgs.create"]`, `"organizations":[]`, `"organizationSlug":"acme","email":"nia@example.com","invitedBy":{"displayName":"Olivia","username":"olivia"}`}},
 		{name: "an organization by a former slug", viewer: maxim, document: fixed(`{ organization(slug: "acme-corp") { slug members { displayName roles { name } } } }`),
 			want: []string{`"slug":"acme"`, `"displayName":"Max","roles":[{"name":"Member"}]`, `"displayName":"Olivia","roles":[{"name":"Owner"}]`}},
 		{name: "an organization the viewer isn't in", viewer: nia, document: fixed(`{ organization(slug: "acme") { slug } }`), want: []string{`{"data":{"organization":null}}`}},
@@ -325,10 +325,10 @@ func TestOrganizationQueries(t *testing.T) {
 				f.store.AllowPublicAccess(true)
 				f.store.Grant(auth.AnonymousID, auth.RoleVisitor, auth.ScopeOrganization, f.acme.ID)
 			},
-			document: fixed(`{ organization(slug: "acme") { slug issueKey viewerPermissions membershipRoleID acceptsJoinRequests providers } }`),
-			want:     []string{`{"slug":"acme","issueKey":null,"viewerPermissions":["org.view"],"membershipRoleID":null,"acceptsJoinRequests":null,"providers":null}`}},
-		{name: "a member reads its settings", viewer: maxim, document: fixed(`{ organization(slug: "acme") { membershipRoleID acceptsJoinRequests } }`),
-			want: []string{`"acceptsJoinRequests":true`, `"membershipRoleID":"` + auth.RoleMember.String() + `"`}},
+			document: fixed(`{ organization(slug: "acme") { slug issueKey viewerPermissions membershipRoleID acceptsJoinRequests providers writesOverviews } }`),
+			want:     []string{`{"slug":"acme","issueKey":null,"viewerPermissions":["org.view"],"membershipRoleID":null,"acceptsJoinRequests":null,"providers":null,"writesOverviews":null}`}},
+		{name: "a member reads its settings", viewer: maxim, document: fixed(`{ organization(slug: "acme") { membershipRoleID acceptsJoinRequests writesOverviews } }`),
+			want: []string{`"acceptsJoinRequests":true,"writesOverviews":true`, `"membershipRoleID":"` + auth.RoleMember.String() + `"`}},
 		{name: "a member may not list invitations", viewer: maxim, document: fixed(`{ organization(slug: "acme") { invitations { email } } }`), wantCode: forbidden},
 		{name: "an Owner lists invitations", viewer: olivia, document: fixed(`{ organization(slug: "acme") { invitations { email roleID } joinRequests { id } } }`),
 			want: []string{`"email":"nia@example.com"`, `"joinRequests":[]`}},
@@ -350,6 +350,12 @@ func TestOrganizationMutations(t *testing.T) {
 		{name: "update", viewer: olivia, document: func(f *orgFixture) string {
 			return `mutation { updateOrganization(id: "` + f.acme.ID.String() + `", input: {slug: "acme-inc", name: "Acme Inc", membershipRoleID: "` + auth.RoleGuest.String() + `", acceptsJoinRequests: false, providers: ["google"]}) { slug name providers acceptsJoinRequests } }`
 		}, want: []string{`"slug":"acme-inc","name":"Acme Inc","providers":["google"],"acceptsJoinRequests":false`}},
+		{name: "update to no overviews", viewer: olivia, document: func(f *orgFixture) string {
+			return `mutation { updateOrganization(id: "` + f.acme.ID.String() + `", input: {slug: "acme", name: "Acme", membershipRoleID: "` + auth.RoleMember.String() + `", acceptsJoinRequests: true, writesOverviews: false}) { acceptsJoinRequests writesOverviews } }`
+		}, want: []string{`"acceptsJoinRequests":true,"writesOverviews":false`}},
+		{name: "update of another setting keeps the overviews", viewer: olivia, document: func(f *orgFixture) string {
+			return `mutation { updateOrganization(id: "` + f.acme.ID.String() + `", input: {slug: "acme", name: "Acme Inc", membershipRoleID: "` + auth.RoleMember.String() + `", acceptsJoinRequests: true}) { name writesOverviews } }`
+		}, want: []string{`"name":"Acme Inc","writesOverviews":true`}},
 		{name: "update at its version", viewer: olivia, document: func(f *orgFixture) string {
 			return `mutation { updateOrganization(id: "` + f.acme.ID.String() + `", input: {slug: "acme", name: "Acme Inc", membershipRoleID: "` + auth.RoleMember.String() + `", acceptsJoinRequests: true}, expectedVersion: 1) { name version } }`
 		}, want: []string{`"name":"Acme Inc","version":2`}},

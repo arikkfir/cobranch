@@ -1,6 +1,6 @@
 -- Upload passwords: one adds one file to one issue, as whoever asked for it and through the credential they asked with,
 -- so that an agent whose tools carry only text sends the file itself
--- (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issue-files.mdx, "Agents and scripts").
+-- (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issue-files.mdx, "Agents and scripts").
 
 -- +goose Up
 

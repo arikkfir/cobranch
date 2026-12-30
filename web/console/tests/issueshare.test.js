@@ -1,53 +1,19 @@
-// Tests of sharing one issue in the Console: the Shared with card and its Share dialog (lib/issue.js), what the viewer
-// may do with an issue they hold a role on alone (lib/issues.js issueCan and mayMove), and the repository it doesn't
-// name to them. Run with `node --test web/console/tests/`.
+// Tests of sharing one issue in the Console: the dialog that shares it (lib/issueshare.js) and what opens it on the issue's page,
+// what the viewer may do with an issue they hold a role on alone (lib/issues.js issueCan and mayMove), and the repository it
+// doesn't name to them. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { answers, sent, settled, statuses } from "./support/shell.js";
 
-// Element is as much of a DOM element as the page and its dialog (lib/dialog.js) use.
-class Element {
-  constructor(tagName) {
-    Object.assign(this, { tagName: tagName.toUpperCase(), className: "", innerHTML: "", textContent: "", value: "", children: [], attributes: new Map(), listeners: {},
-      dataset: {}, style: { setProperty() {}, removeProperty() {} } });
-    this.classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
-  }
-  setAttribute(k, v) { this.attributes.set(k, String(v)); }
-  getAttribute(k) { return this.attributes.get(k) ?? null; }
-  removeAttribute(k) { this.attributes.delete(k); }
-  addEventListener(type, fn) { this.listeners[type] = fn; }
-  append(...children) { for (const c of children) { if (c instanceof Element) c.parent = this; this.children.push(c); } }
-  replaceChildren(...children) { this.children = []; this.append(...children); }
-  remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); }
-  showModal() { this.open = true; }
-  close() { this.open = false; this.listeners.close?.(); }
-  focus() {}
-}
-// all are an element and every element under it.
-const all = (el) => (el instanceof Element ? [el, ...el.children.flatMap(all)] : []);
-// textOf is what an element says: its text and its children's, in order.
-const textOf = (el) => (el instanceof Element ? el.textContent + el.children.map(textOf).join("") : String(el));
-const byClass = (el, name) => all(el).filter((x) => x.className.split(" ").includes(name));
-const buttonNamed = (el, word) => all(el).find((x) => x.tagName === "BUTTON" && textOf(x).trim() === word);
-
-let calls = []; // the REST API's calls: their methods, paths and bodies
-let answer = null; // what it answers with; null for no body
-globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag), createElementNS: (_, tag) => new Element(tag),
-  addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], documentElement: new Element("html"), body: new Element("body") };
-globalThis.window = globalThis;
-globalThis.location = { href: "http://console.test/acme/issues/ACME-2", origin: "http://console.test", pathname: "/acme/issues/ACME-2", search: "", hash: "" };
-globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
-globalThis.localStorage = { getItem: () => null, setItem() {} };
-globalThis.addEventListener = () => {};
-// lib/router.js reports page views every 30 seconds, and the timer would keep this test running.
-globalThis.setInterval = () => 0;
-globalThis.fetch = (url, { method = "GET", body } = {}) => {
-  calls.push([method, new URL(url, "http://console.test").pathname, ...(body ? [JSON.parse(body)] : [])]);
-  return Promise.resolve({ status: answer ? 200 : 204, ok: true, headers: { get: () => null }, json: async () => answer });
-};
-const { issueFacts, sharedCard } = await import("../public/assets/lib/issue.js");
+globalThis.IntersectionObserver = class { observe() {} disconnect() {} };
+const { factsRow, issueFacts } = await import("../public/assets/lib/issuefacts.js");
+const { shareDialog } = await import("../public/assets/lib/issueshare.js");
 const { issueCan, mayMove } = await import("../public/assets/lib/issues.js");
 const { subject } = await import("../public/assets/pages/org/issues.js");
+const { setMe } = await import("../public/assets/lib/state.js");
+setMe({ id: "u9" });
 
+const { body } = document;
 const web = { id: "r1", slug: "web", viewerPermissions: ["issues.read", "issues.write", "issues.manage"], summary: {} };
 const api = { id: "r2", slug: "api", viewerPermissions: ["issues.read", "issues.write"], summary: {} };
 const docs = { id: "r3", slug: "docs", viewerPermissions: ["issues.read"], summary: {} };
@@ -61,53 +27,72 @@ const page = (permissions, changes = {}, repositories = choices.repositories) =>
   const shown = { ...issue, viewerPermissions: permissions, ...changes };
   const can = issueCan(() => false, repositories);
   return { org: { id: "o1", slug: "acme", name: "Acme" }, issue: shown, can: (p, other = shown) => can(p, other), choices: { ...choices, repositories }, path: "/orgs/acme/issues/2",
-    fail: (err) => { throw err; }, refreshed, refresh: () => refreshed.push(true), save() {} };
+    fail: (err) => assert.fail(err), refreshed, refresh: () => refreshed.push(true), save() {} };
 };
-// settled waits for the promises the clicks started.
-const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 const grants = [{ principalID: "a1", kind: "agent", displayName: "Builder", role: "editor" }, { principalID: "u2", kind: "user", displayName: "Sam Lee", role: "reader" }];
 const manage = ["issues.read", "issues.write", "issues.manage"];
 
-test("the Shared with card shows who holds the issue alone, and only who manages it shares it", async (t) => {
+const buttonNamed = (el, name) => el.querySelectorAll("button").find((x) => (x.getAttribute("aria-label") || x.textContent) === name);
+// opened is the dialog that the issue's Shared with opens, for a viewer who holds permissions.
+const opened = (p, held) => {
+  body.querySelectorAll("dialog").forEach((el) => el.close());
+  shareDialog(p, held);
+  return body.querySelector("dialog");
+};
+const rowsOf = (el) => el.querySelectorAll(".list-row").map((row) => row.querySelector(".list-row-name").textContent + ": " + row.querySelector(".list-row-aside").textContent);
+
+test("the dialog shows who holds the issue alone, and who reads it by their role, and only who manages it changes that", async (t) => {
+  const byRole = "Whoever reads web’s issues: By role";
   const cases = [
-    { name: "a manager", permissions: manage, grants, rows: ["BuilderEditor", "Sam LeeReader"], share: true, stops: ["Stop sharing with Builder", "Stop sharing with Sam Lee"] },
-    { name: "a manager, shared with nobody", permissions: manage, grants: [], rows: [], share: true, stops: [], note: "Nobody by name. Whoever may read the issues of web reads it." },
-    { name: "an editor", permissions: ["issues.read", "issues.write"], grants, rows: ["BuilderEditor", "Sam LeeReader"], share: false, stops: [] },
+    { name: "a manager", permissions: manage, grants, title: "Share ACME-2", rows: ["Builder: Editor", "Sam Lee: Reader", byRole], stops: ["Stop sharing with Builder", "Stop sharing with Sam Lee"] },
+    { name: "a manager, shared with nobody", permissions: manage, grants: [], title: "Share ACME-2", rows: [byRole], stops: [], says: "Nobody else, by name" },
+    { name: "an editor", permissions: ["issues.read", "issues.write"], grants, title: "Who reads ACME-2", rows: ["Builder: Editor", "Sam Lee: Reader", byRole], stops: [] },
   ];
   for (const c of cases) {
     await t.test(c.name, () => {
-      const card = sharedCard(page(c.permissions, {}, []), c.grants);
-      assert.deepEqual(byClass(card, "card-row").map(textOf), c.rows);
-      assert.equal(!!buttonNamed(card, "Share"), c.share);
-      assert.deepEqual(all(card).map((x) => x.getAttribute("aria-label")).filter((l) => l?.startsWith("Stop")), c.stops);
-      assert.equal(byClass(card, "card-note").map(textOf).join(""), c.note || "");
+      const el = opened(page(c.permissions, {}, []), c.grants);
+      assert.equal(el.querySelector(".dialog-title").textContent, c.title);
+      assert.deepEqual(rowsOf(el), c.rows);
+      assert.deepEqual(el.querySelectorAll("button").map((x) => x.getAttribute("aria-label")).filter((name) => name?.startsWith("Stop")), c.stops);
+      assert.equal(el.querySelectorAll("select").length, c.title.startsWith("Share") ? 2 : 0);
+      assert.equal(el.textContent.includes("Nobody else, by name"), Boolean(c.says));
     });
   }
-  await t.test("a reader sees no card while it is shared with nobody", () => assert.equal(sharedCard(page(["issues.read"], {}, []), []), null));
 });
 
-test("Stop sharing takes the role back", async () => {
-  calls = [];
-  const p = page(manage);
-  all(sharedCard(p, grants)).find((x) => x.getAttribute("aria-label") === "Stop sharing with Sam Lee").listeners.click();
+test("the issue's page opens it for a manager, and for anyone it is shared before", () => {
+  const cases = [
+    { permissions: manage, held: [], says: "Share" }, { permissions: manage, held: grants, says: "Shared with 2" },
+    { permissions: ["issues.read"], held: grants, says: "Shared with 2" }, { permissions: ["issues.read", "issues.write"], held: [], says: undefined },
+  ];
+  for (const { permissions, held, says } of cases) assert.equal(factsRow(page(permissions, {}, []), held).querySelectorAll("button").find((x) => x.textContent.startsWith("Share"))?.textContent, says);
+});
+
+test("Stop sharing takes the role back at once, and says why it couldn't", async () => {
+  sent.length = 0;
+  const p = page(manage, {}, []), el = opened(p, grants), access = "/orgs/acme/issues/2/access/";
+  answers[access + "u2"] = {};
+  statuses[access + "a1"] = 403;
+  buttonNamed(el, "Stop sharing with Sam Lee").click();
   await settled();
-  assert.deepEqual(calls, [["DELETE", "/v1/orgs/acme/issues/2/access/u2"]]);
-  assert.equal(p.refreshed.length, 1);
+  assert.deepEqual([rowsOf(el), p.refreshed.length], [["Builder: Editor", "Whoever reads web’s issues: By role"], 1]);
+  buttonNamed(el, "Stop sharing with Builder").click();
+  await settled();
+  assert.deepEqual(rowsOf(el), ["Builder: Editor", "Whoever reads web’s issues: By role"]);
+  assert.ok(el.querySelectorAll("[role=alert]").some((x) => !x.hidden && x.textContent));
+  assert.deepEqual(sent, [["DELETE", access + "u2", undefined], ["DELETE", access + "a1", undefined]]);
 });
 
 test("Share gives a member or an agent a role on the issue", async () => {
-  calls = [];
-  const p = page(manage);
-  buttonNamed(sharedCard(p, []), "Share").listeners.click();
-  const dialog = document.body.children.at(-1);
-  assert.equal(textOf(byClass(dialog, "dialog-title")[0]), "Share ACME-2");
-  const [who, role] = all(dialog).filter((x) => x.tagName === "SELECT");
-  assert.deepEqual(who.children.map(textOf), ["Choose someone", "Alice", "Builder (agent)", "Sam Lee"]);
-  assert.deepEqual(role.children.map(textOf), ["Reader", "Editor"]);
+  sent.length = 0;
+  answers["/orgs/acme/issues/2/access"] = {};
+  const p = page(manage, {}, []), el = opened(p, []), [who, role] = el.querySelectorAll("select");
+  assert.deepEqual(who.children.map((x) => x.textContent), ["Choose someone", "Alice", "Builder (agent)", "Sam Lee"]);
+  assert.deepEqual(role.children.map((x) => x.textContent), ["Reader", "Editor"]);
   [who.value, role.value] = ["u2", "editor"];
-  await all(dialog).find((x) => x.tagName === "FORM").listeners.submit({ preventDefault() {} });
-  assert.deepEqual(calls, [["POST", "/v1/orgs/acme/issues/2/access", { principalID: "u2", role: "editor" }]]);
-  assert.equal(p.refreshed.length, 1);
+  el.querySelector("form").requestSubmit();
+  await settled();
+  assert.deepEqual([sent, p.refreshed.length], [[["POST", "/orgs/acme/issues/2/access", { principalID: "u2", role: "editor" }]], 1]);
 });
 
 test("a role on the issue alone changes it, and moves it nowhere", async (t) => {
@@ -129,16 +114,15 @@ test("a role on the issue alone changes it, and moves it nowhere", async (t) => 
 
 test("an issue whose repository the viewer can't read says so", () => {
   const facts = issueFacts(page(["issues.read"], { repository: null }));
-  assert.ok(facts.some((f) => f && textOf(f) === "RepositoryOne you can’t read"), facts.map(textOf).join(" | "));
+  assert.ok(facts.some((f) => f && f.textContent === "RepositoryOne you can’t read"), facts.map((f) => f?.textContent).join(" | "));
 });
 
 test("whoever writes the issue comments on it, with a role on it alone too", async (t) => {
   const org = { slug: "acme", viewerPermissions: ["org.view", "org.read"], viewerIssuePermissions: ["issues.read"] };
   for (const [name, permissions, post] of [["an editor", ["issues.read", "issues.write"], true], ["a reader", ["issues.read"], false]]) {
     await t.test(name, async () => {
-      answer = { ...issue, viewerPermissions: permissions };
+      answers["/orgs/acme/issues/2"] = { ...issue, viewerPermissions: permissions };
       const conversation = await subject({ org, can: () => false, sub: "ACME-2" });
-      answer = null;
       assert.deepEqual([conversation.post, conversation.moderate], [post, false]);
     });
   }

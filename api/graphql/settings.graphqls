@@ -1,0 +1,118 @@
+# The settings' summary: how each part of an organization's settings stands
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/quotas.mdx, "How the settings stand").
+
+"How each part of an organization's settings stands, in a few counts each."
+type OrganizationSettingsSummary {
+  members: MembersSummary!
+  roles: RolesSummary!
+  "Null without org.principals.manage."
+  apiKeys: APIKeysSummary
+  "Null without org.principals.manage."
+  connectedApps: ConnectedAppsSummary
+  "Null without secrets.manage."
+  secrets: SecretsSummary
+  "Null without webhooks.manage."
+  webhooks: WebhooksSummary
+  usage: UsageSummary!
+  agents: AgentsSummary!
+  reviewers: ReviewersSummary!
+  "Null without org.manage."
+  publication: PublicationSummary
+  models: ModelsSummary!
+}
+
+"An organization's people, and those who wait to join."
+type MembersSummary {
+  memberCount: Int64!
+  "The invitations nobody accepted yet; null without org.members.manage."
+  invitationCount: Int64
+  "The requests to join that wait for an answer; null without org.members.manage."
+  joinRequestCount: Int64
+}
+
+"The roles an organization grants."
+type RolesSummary {
+  "The built-in ones and its own."
+  roleCount: Int64!
+  "Those of its own."
+  ownRoleCount: Int64!
+}
+
+"An organization's API keys."
+type APIKeysSummary {
+  apiKeyCount: Int64!
+  "Those with a secret that still works, though none of theirs was ever used."
+  unusedAPIKeyCount: Int64!
+}
+
+"The apps an organization's members let act as them in it."
+type ConnectedAppsSummary {
+  "Each app once, however many members connected it."
+  appCount: Int64!
+}
+
+"An organization's own secrets, its repositories' left out."
+type SecretsSummary {
+  secretCount: Int64!
+}
+
+"An organization's own webhooks, its repositories' left out."
+type WebhooksSummary {
+  webhookCount: Int64!
+  "Those whose newest event that was tried has not been delivered: given up on, or still being tried again."
+  failingWebhookCount: Int64!
+}
+
+"What an organization takes of what its limits cap, as the limit it is nearest to."
+type UsageSummary {
+  "Null where no limit applies."
+  nearestLimit: NearestLimit
+}
+
+"The limit an organization has used the largest share of, and what it takes of it."
+type NearestLimit {
+  resource: LimitedResource!
+  "How many it holds, or the bytes it stores."
+  amount: Int64!
+  "The most it may hold or store."
+  limit: Int64!
+}
+
+"What a limit caps, as OrganizationUsage names it."
+enum LimitedResource {
+  REPOSITORIES
+  GIT_DATA
+  ARTIFACTS
+  RUN_ARTIFACTS
+}
+
+"An organization's agents, its repositories' included and those no longer declared left out."
+type AgentsSummary {
+  agentCount: Int64!
+}
+
+"An organization's own reviewers, those its repositories declare left out."
+type ReviewersSummary {
+  reviewerCount: Int64!
+  "Those whose agent's approval is required wherever they review."
+  requiredReviewerCount: Int64!
+}
+
+"What stands between an organization and being public."
+type PublicationSummary {
+  "The newest check of what publishing the organization would make public of its own; null before the first."
+  newestCheck: PublicationCheck
+}
+
+"An organization's model providers, and the models its agents run on."
+type ModelsSummary {
+  providerCount: Int64!
+  "Those that lost the secret with their API key, so that agents on their models cannot run."
+  brokenProviderCount: Int64!
+  usedModelCount: Int64!
+}
+
+extend type Organization {
+  "How each part of the organization's settings stands, in a few counts each; takes org.read. A part that takes a permission of its own is null for a viewer without it."
+  settingsSummary: OrganizationSettingsSummary!
+}

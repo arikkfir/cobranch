@@ -10,7 +10,7 @@ import (
 )
 
 // BranchStatus is where a branch stands as a request to merge into its base
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/branch-status.mdx, "Branch status").
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/branch-status.mdx, "Branch status").
 type BranchStatus string
 
 // The five statuses of a branch, in the order Evaluate tries them.
@@ -113,6 +113,12 @@ type Check struct {
 	Met          bool
 }
 
+// pending reports whether c waits for something that runs or is about to: its annotation, or a review task.
+func (c Check) pending() bool {
+	return (c.Kind == CheckAnnotation && (c.Status == AnnotationPending || c.Status == AnnotationInProgress)) ||
+		((c.Kind == CheckReviewer || c.Kind == CheckApprovals) && c.Reviewer.pending())
+}
+
 // RequiredReviewer is a person or an agent whose own approval of a branch's head is required, and what its check
 // follows from: the username as required; the principal who holds it (uuid.Nil when nobody does, or when an agent of
 // another organization does, which only Barred tells apart) and their kind; why they can't approve in the repository
@@ -154,10 +160,7 @@ type Standing struct {
 // Processing.
 func Evaluate(s Standing) (BranchStatus, []Check) {
 	checks := Checks(s)
-	running := slices.ContainsFunc(checks, func(c Check) bool {
-		return (c.Kind == CheckAnnotation && (c.Status == AnnotationPending || c.Status == AnnotationInProgress)) ||
-			((c.Kind == CheckReviewer || c.Kind == CheckApprovals) && c.Reviewer.pending())
-	})
+	running := slices.ContainsFunc(checks, Check.pending)
 	blocked := slices.ContainsFunc(checks, func(c Check) bool { return !c.Met })
 	switch {
 	case s.Waiting || running:

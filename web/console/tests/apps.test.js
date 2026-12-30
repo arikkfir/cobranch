@@ -2,7 +2,7 @@
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accessWords, appFrom, appReach, appsCount } from "../public/assets/lib/apps.js";
+import { accessWords, appFrom, appReach } from "../public/assets/lib/apps.js";
 
 const claude = { app: { id: "https://claude.ai/oauth/mcp-oauth-client-metadata", name: "Claude" }, redirectURI: "https://claude.ai/api/mcp/auth_callback" };
 
@@ -30,14 +30,4 @@ test("accessWords", () => {
   assert.equal(accessWords.read, "Read only");
   assert.equal(accessWords.write, "Read and write");
   assert.equal(accessWords.administer, "Read, write and run the installation");
-});
-
-test("appsCount", async (t) => {
-  const by = (id) => ({ ...claude, person: { id } });
-  const cases = [
-    { name: "one app", apps: [by("p")], want: "1 app · 1 person" },
-    { name: "apps of one person", apps: [by("p"), by("p")], want: "2 apps · 1 person" },
-    { name: "apps of two people", apps: [by("p"), by("q"), by("p")], want: "3 apps · 2 people" },
-  ];
-  for (const c of cases) await t.test(c.name, () => assert.equal(appsCount(c.apps), c.want));
 });

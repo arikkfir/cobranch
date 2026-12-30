@@ -24,10 +24,10 @@ test("usernameShape says what is wrong with a name before anyone is asked", () =
     { name: "capitals compare in lower case", typed: "Arik", want: "" },
     { name: "spaces around", typed: "  arik ", want: "" },
     { name: "empty", typed: "  ", want: "Pick a username." },
-    { name: "a double hyphen", typed: "arik--k", want: "Letters, digits and single dashes, up to 39, starting and ending with a letter or digit." },
-    { name: "a leading hyphen", typed: "-arik", want: "Letters, digits and single dashes, up to 39, starting and ending with a letter or digit." },
-    { name: "an underscore", typed: "arik_k", want: "Letters, digits and single dashes, up to 39, starting and ending with a letter or digit." },
-    { name: "too long", typed: "a".repeat(40), want: "Letters, digits and single dashes, up to 39, starting and ending with a letter or digit." },
+    { name: "a double hyphen", typed: "arik--k", want: "Lower case letters and digits, joined by single hyphens, 39 at most." },
+    { name: "a leading hyphen", typed: "-arik", want: "Lower case letters and digits, joined by single hyphens, 39 at most." },
+    { name: "an underscore", typed: "arik_k", want: "Lower case letters and digits, joined by single hyphens, 39 at most." },
+    { name: "too long", typed: "a".repeat(40), want: "Lower case letters and digits, joined by single hyphens, 39 at most." },
     { name: "the longest", typed: "a".repeat(39), want: "" },
     { name: "reserved", typed: "Admin", want: "admin is reserved. Pick another." },
   ];
@@ -36,11 +36,11 @@ test("usernameShape says what is wrong with a name before anyone is asked", () =
 
 test("usernameVerdict says whether a name may be taken once the REST API answered", () => {
   const cases = [
-    { name: "free", check: { username: "arik-k", taken: false }, own: "arik", want: { ok: true, help: "arik-k is free. Lowercase letters, digits and dashes." } },
-    { name: "taken", check: { username: "dana", taken: true }, own: "arik", want: { ok: false, help: "dana is taken. Pick another." } },
+    { name: "free", check: { username: "arik-k", taken: false }, own: "arik", want: { ok: true, help: "arik-k is free." } },
+    { name: "taken", check: { username: "dana", taken: true }, own: "arik", want: { ok: false, help: "Someone has it." } },
     { name: "the principal's own", check: { username: "arik", taken: true }, own: "arik", ownHelp: "arik is yours.", want: { ok: true, help: "arik is yours." } },
     { name: "its own, said plainly", check: { username: "arik", taken: true }, own: "arik", want: { ok: true, help: "arik is the current username." } },
-    { name: "a new agent's, which has none", check: { username: "builder", taken: true }, own: null, want: { ok: false, help: "builder is taken. Pick another." } },
+    { name: "a new agent's, which has none", check: { username: "builder", taken: true }, own: null, want: { ok: false, help: "Someone has it." } },
   ];
   for (const c of cases) assert.deepEqual(usernameVerdict(c.check, c.own, c.ownHelp), c.want, c.name);
 });

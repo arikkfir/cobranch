@@ -25,12 +25,12 @@ export async function continueOnGitHub(repository, mirror) {
   const state = crypto.randomUUID();
   const connection = await mirrorConnection(repositoryPath(repository), mirror.url, state);
   if (connection.host !== "github" || !connection.connectURL) {
-    throw new Error("This installation doesn't mirror " + mirror.url + " through GitHub's App: add it as any Git host's.");
+    throw new Error("This installation doesn’t mirror " + mirror.url + " through GitHub’s App: add it as any Git host’s.");
   }
   try {
     sessionStorage.setItem(stateKey(state), JSON.stringify({ repository, github: connection.repository, mirror }));
   } catch {
-    throw new Error("This browser keeps nothing for the page while you are on GitHub, which adding a mirror there needs: allow this site's storage, or add it as any Git host's.");
+    throw new Error("This browser keeps nothing for the page while you are on GitHub, which adding a mirror there needs: allow this site’s storage, or add it as any Git host’s.");
   }
   location.assign(connection.connectURL);
 }

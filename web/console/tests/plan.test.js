@@ -17,8 +17,10 @@ class Element {
   removeAttribute(k) { this.attributes.delete(k); }
   addEventListener(type, fn) { this.listeners[type] = fn; }
   append(...children) { for (const c of children) { if (c instanceof Element) c.parent = this; this.children.push(c); } }
+  prepend(...children) { this.replaceChildren(...children, ...this.children); }
   replaceChildren(...children) { this.children = []; this.append(...children); }
   replaceWith(el) { this.parent.children.splice(this.parent.children.indexOf(this), 1, el); el.parent = this.parent; }
+  remove() { this.parent.children.splice(this.parent.children.indexOf(this), 1); }
   querySelector(tag) { return this.querySelectorAll(tag)[0] || null; }
   querySelectorAll(tag) { return all(this).filter((el) => el !== this && el.tagName === tag); }
   focus() { focused = this; }
@@ -43,7 +45,7 @@ globalThis.requestAnimationFrame = () => 0;
 globalThis.HTMLTextAreaElement = class { get value() { return this.written ?? ""; } set value(v) { this.written = v; } };
 // lib/router.js reports page views every 30 seconds, and the timer would keep this test running.
 globalThis.setInterval = () => 0;
-const { answerLine, planAnswers } = await import("../public/assets/lib/plan.js");
+const { planAnswers, planNotice } = await import("../public/assets/lib/plan.js");
 
 const dana = { id: "u1", displayName: "Dana" };
 const answered = { answeredBy: dana, answeredAt: "2026-12-27T10:00:00Z" };
@@ -76,28 +78,30 @@ function serve(drive, answer = () => ({ status: 200, body: drive })) {
 async function shown(t, drive, { answers = true, message = { id: "m1", taskNumber: 4 }, answer, scroll = { down: false, kept: [] } } = {}) {
   const stop = new AbortController();
   t.after(() => stop.abort());
-  const api = serve(drive, answer), failures = [];
+  const api = serve(drive, answer), failures = [], kept = [];
   const of = planAnswers("/orgs/acme/issues/2/drive", { answers, signal: stop.signal, fail: (err, thread) => failures.push([err.message, thread.id]),
-    atBottom: () => scroll.down, keepDown: (was) => { if (was) scroll.kept.push(textOf(el)); } });
+    keepWords: (words, thread) => kept.push([words, thread.id]), atBottom: () => scroll.down, keepDown: (was) => { if (was) scroll.kept.push(textOf(el)); } });
   const el = of(message, { id: "t1" });
   await settled();
-  return { api, el, of, failures };
+  return { api, el, of, failures, kept };
 }
 
-test("a plan's line says what became of it", async (t) => {
+test("a plan's notice says what became of it", async (t) => {
   const cases = [
-    { name: "it waits", plan: plan("waiting"), want: "Plan 1 waits for a yes", tone: "tone-warning" },
-    { name: "approved", plan: plan("approved", answered), want: /^Dana approved it /, tone: "tone-success" },
-    { name: "changes asked", plan: plan("changes_asked", answered), want: /^Dana asked for changes /, tone: "tone-warning" },
-    { name: "approved by someone who left since", plan: plan("approved", { ...answered, answeredBy: undefined }), want: /^Someone since gone approved it /, tone: "tone-success" },
-    { name: "replaced", plan: plan("replaced"), want: "A newer plan took its place", tone: "tone-neutral" },
-    { name: "closed", plan: plan("closed"), want: "The agent’s work ended before anyone answered it", tone: "tone-neutral" },
+    { name: "it waits", plan: plan("waiting"), want: "Plan 1 waits for a yes", tone: "warning" },
+    { name: "approved", plan: plan("approved", answered), want: /^Dana approved it /, tone: "success" },
+    { name: "changes asked", plan: plan("changes_asked", answered), want: /^Dana asked for changes /, tone: "neutral" },
+    { name: "approved by someone who left since", plan: plan("approved", { ...answered, answeredBy: undefined }), want: /^Someone since gone approved it /, tone: "success" },
+    { name: "approved, of an agent that someone paused", plan: plan("approved", answered), more: { agent: { displayName: "Builder" }, isHeld: true }, want: /^Dana approved it .*Its work starts once someone resumes Builder\.$/, tone: "success" },
+    { name: "it waits, and its message is gone", plan: plan("waiting"), more: { isDeleted: true }, want: "Plan 1 waits, and nobody can read it", tone: "warning" },
+    { name: "replaced", plan: plan("replaced"), want: "A newer plan took its place", tone: "neutral" },
+    { name: "closed", plan: plan("closed"), want: "The agent’s work ended before anyone answered it", tone: "neutral" },
   ];
   for (const c of cases) {
     await t.test(c.name, () => {
-      const line = answerLine(c.plan);
-      assert[c.want instanceof RegExp ? "match" : "equal"](textOf(line), c.want);
-      assert.ok(line.className.includes(c.tone), line.className);
+      const notice = planNotice(c.plan, c.more);
+      assert[c.want instanceof RegExp ? "match" : "equal"](textOf(notice), c.want);
+      assert.equal(notice.className, "notice notice-" + c.tone);
     });
   }
 });
@@ -107,7 +111,7 @@ test("under an agent's message, a plan shows what the viewer may do with it", as
     { name: "a plan that waits, for whoever may answer it", drive: driveOf(1, plan("waiting")), want: ["Approve", "Ask for changes"] },
     { name: "for whoever may not", drive: driveOf(1, plan("waiting")), answers: false, want: [] },
     { name: "whose message was deleted: nobody can read what they would approve", drive: driveOf(1, plan("waiting")),
-      message: { id: "m1", taskNumber: 4, deletedAt: "2026-12-27T10:00:00Z" }, want: ["Ask for changes"] },
+      message: { id: "m1", taskNumber: 4, deletedAt: "2026-12-27T10:00:00Z" }, want: ["Ask for another plan"] },
     { name: "answered already", drive: driveOf(1, plan("approved", answered)), want: [] },
     { name: "a message that holds no plan", drive: driveOf(1, plan("waiting", { messageID: "m9" })), hidden: true, want: [] },
     { name: "an issue on which no agent works", drive: null, hidden: true, want: [] },
@@ -160,8 +164,20 @@ test("an answer the API refuses says why, and may be given again", async (t) => 
   assert.ok(el.querySelectorAll("button").every((b) => !b.disabled));
 });
 
+test("a plan that somebody else answered first shows their answer, and one that only the agent's work changed under is sent again", async (t) => {
+  for (const [code, reply, posts] of [["plan.answered", { status: 409, body: { code: "plan.answered" } }, 1], ["drive.changed", { status: 200, body: driveOf(3, plan("approved", answered)) }, 2]]) {
+    let calls = 0;
+    const { api, el, failures } = await shown(t, driveOf(1, plan("waiting")), { answer: () => (calls++ ? reply : { status: 409, body: { code } }) });
+    if (code === "plan.answered") globalThis.fetch = ((inner) => (url, o = {}) => (o.method === "POST" ? inner(url, o) : Promise.resolve({ status: 200, ok: true, headers: { get: () => '"2"' }, json: async () => driveOf(2, plan("approved", answered)) })))(globalThis.fetch);
+    press(el, "Approve");
+    await settled();
+    assert.match(textOf(el), /^Dana approved it /);
+    assert.deepEqual([api.posts.length, failures], [posts, []]);
+  }
+});
+
 test("a plan follows the agent's work, and keeps what the viewer writes meanwhile", async (t) => {
-  const { api, el, of } = await shown(t, driveOf(1, plan("waiting")));
+  const { api, el, of, kept } = await shown(t, driveOf(1, plan("waiting")));
   press(el, "Ask for changes");
   el.querySelector("textarea").value = "Half a thought";
   api.waiting.at(-1)(driveOf(2, plan("waiting"))); // someone paused the agent
@@ -170,7 +186,8 @@ test("a plan follows the agent's work, and keeps what the viewer writes meanwhil
   assert.equal(of({ id: "m1", taskNumber: 4 }, { id: "t1" }), el, "the thread drawn again shows the same element");
   api.waiting.at(-1)(driveOf(3, plan("replaced"), plan("waiting", { number: 2, messageID: "m2" })));
   await settled();
-  assert.equal(textOf(el), "A newer plan took its place");
+  assert.equal(textOf(el), "A newer plan took its placeWhat you wrote waits in your reply");
+  assert.deepEqual(kept, [["Half a thought", "t1"]]);
   assert.deepEqual(buttons(of({ id: "m2", taskNumber: 5 }, { id: "t1" })), ["Approve", "Ask for changes"]);
 });
 

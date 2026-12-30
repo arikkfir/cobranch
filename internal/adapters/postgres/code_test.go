@@ -3,12 +3,15 @@ package postgres
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/git"
 	"cobranch.dev/internal/services/repos"
@@ -110,32 +113,106 @@ func TestCodeStoreMergedBranch(t *testing.T) {
 	}
 }
 
-// TestCodeStoreOpenBranches checks that the branches that may need someone are those that stand Blocked, Ready or
-// Processing, never main, with their repository and head commit.
+// TestCodeStoreOpenBranches checks that every open branch is weighed, never main nor a merge queue's candidate, with
+// what tells whom it needs, and that those picked are read with their repository, their head commit and its author.
 func TestCodeStoreOpenBranches(t *testing.T) {
 	t.Parallel()
 	f := newCodeFixture(t)
 	ctx := context.Background()
-	got, err := f.c.OpenBranches(ctx, []uuid.UUID{f.website.ID, f.secret.ID}, 10)
+	repoIDs := []uuid.UUID{f.website.ID, f.secret.ID}
+	exec(ctx, t, f.pool, `INSERT INTO branches (id, org_id, repo_id, name, head, status, created_at, updated_at)
+		VALUES ($1, $2, $3, 'cobranch/queue', $4, 'processing', now(), now())`, uuid.New(), f.acme.ID, f.website.ID, shaC)
+	exec(ctx, t, f.pool, "UPDATE branches SET updated_at = now() - interval '1 hour' WHERE repo_id = $1 AND name = 'stray'", f.website.ID)
+	exec(ctx, t, f.pool, "UPDATE commits SET author_id = $2 WHERE repo_id = $1 AND sha = $3", f.website.ID, f.max, shaC)
+	exec(ctx, t, f.pool, `INSERT INTO auto_merges (branch_id, org_id, repo_id, principal_id, queued_head)
+		SELECT id, org_id, repo_id, $2, CASE WHEN name = 'feature' THEN head END FROM branches WHERE repo_id = $1 AND name IN ('feature', 'stray')`, f.website.ID, f.olivia)
+	if _, err := f.c.SubmitReview(ctx, f.olivia, f.website.ID, shaC, code.ReviewInput{State: code.ReviewApproved}); err != nil {
+		t.Fatal(err)
+	}
+	states, err := f.c.OpenBranchStates(ctx, f.olivia, repoIDs)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var open []string
-	for _, b := range got {
-		open = append(open, b.Repo+" "+b.Name+" "+string(b.Status))
-		if b.RepoID != f.website.ID || (b.Name == "feature" && (b.Commit == nil || b.Commit.SHA != shaC)) {
-			t.Errorf("OpenBranches() %s = %+v, want website's, at its head commit", b.Name, b)
+	ids, got := []uuid.UUID{}, []code.BranchState{}
+	for _, b := range states {
+		ids = append(ids, b.ID)
+		b.ID, b.UpdatedAt = uuid.Nil, time.Time{}
+		got = append(got, b)
+	}
+	want := []code.BranchState{{RepoID: f.website.ID, Status: code.StatusProcessing, AuthorID: f.max, Reviewed: true, Queued: true}, {RepoID: f.website.ID, Status: code.StatusProcessing}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("OpenBranchStates() = %+v, want feature's then stray's, %+v", got, want)
+	}
+	if states, err := f.c.OpenBranchStates(ctx, f.max, repoIDs); err != nil || len(states) != 2 || states[0].Reviewed {
+		t.Errorf("Max's OpenBranchStates() = %+v, %v; want none that they reviewed", states, err)
+	}
+	if none, err := f.c.OpenBranchStates(ctx, f.olivia, []uuid.UUID{f.secret.ID}); err != nil || len(none) != 0 {
+		t.Errorf("another repository's OpenBranchStates() = %v, %v", none, err)
+	}
+
+	branches, err := f.c.BranchesAmong(ctx, repoIDs, ids)
+	if err != nil || len(branches) != 2 {
+		t.Fatalf("BranchesAmong() = %+v, %v; want both", branches, err)
+	}
+	for _, b := range branches {
+		if b.RepoID != f.website.ID || b.Repo != "website" || (b.Name == "feature" && (b.Commit == nil || b.Commit.SHA != shaC || b.AutoMerge == nil || b.Stops == nil)) {
+			t.Errorf("BranchesAmong() %s = %+v, want website's, at its head commit with its auto-merge and stops", b.Name, b)
 		}
 	}
-	slices.Sort(open) // one push moved both
-	if want := []string{"website feature processing", "website stray processing"}; !slices.Equal(open, want) {
-		t.Errorf("OpenBranches() = %q, want %q", open, want)
+	slices.Reverse(ids)
+	summaries, err := f.c.BranchSummaries(ctx, repoIDs, ids)
+	if err != nil || len(summaries) != 2 || summaries[0].Name != "stray" || summaries[0].Author != nil || summaries[1].Name != "feature" || summaries[1].Repo != "website" ||
+		summaries[1].Number == 0 || summaries[1].Author == nil || summaries[1].Author.ID != f.max || summaries[1].Author.Kind != string(auth.KindUser) {
+		t.Errorf("BranchSummaries() = %+v, %v; want stray, then feature of Max's", summaries, err)
 	}
-	if none, err := f.c.OpenBranches(ctx, []uuid.UUID{f.secret.ID}, 10); err != nil || len(none) != 0 {
-		t.Errorf("another repository's OpenBranches() = %v, %v", none, err)
+	if none, err := f.c.BranchSummaries(ctx, []uuid.UUID{f.secret.ID}, ids); err != nil || len(none) != 0 {
+		t.Errorf("another repository's BranchSummaries() = %v, %v", none, err)
 	}
-	if capped, err := f.c.OpenBranches(ctx, []uuid.UUID{f.website.ID}, 0); err != nil || len(capped) != 0 {
-		t.Errorf("OpenBranches(limit 0) = %v, %v", capped, err)
+}
+
+// TestLandedBranches checks which branches landed since a moment, by who wrote what landed, and that one that moved on
+// after its merge isn't one of them, nor one that Cobranch keeps for itself.
+func TestLandedBranches(t *testing.T) {
+	t.Parallel()
+	f := newCodeFixture(t)
+	ctx := context.Background()
+	repoIDs := []uuid.UUID{f.website.ID, f.secret.ID}
+	exec(ctx, t, f.pool, "UPDATE commits SET author_id = $2 WHERE repo_id = $1 AND sha = $3", f.website.ID, f.max, shaC)
+	exec(ctx, t, f.pool, "UPDATE branches SET status = 'merged', merged_head = head, merged_base = $2, merged_at = $3 WHERE repo_id = $1 AND name = 'feature'", f.website.ID, shaA, now)
+	exec(ctx, t, f.pool, "UPDATE branches SET status = 'merged', merged_head = head, merged_base = $2, merged_at = $3 WHERE repo_id = $1 AND name = 'stray'", f.website.ID, shaA, now.Add(time.Hour))
+	for _, tt := range []struct {
+		name     string
+		repoIDs  []uuid.UUID
+		authorID uuid.UUID
+		since    time.Time
+		limit    int
+		want     []string
+		count    int64
+	}{
+		{name: "the latest first", repoIDs: repoIDs, since: now, limit: 10, want: []string{"stray", "feature"}, count: 2},
+		{name: "a page of them", repoIDs: repoIDs, since: now, limit: 1, want: []string{"stray"}, count: 2},
+		{name: "one principal's", repoIDs: repoIDs, authorID: f.max, since: now, limit: 10, want: []string{"feature"}, count: 1},
+		{name: "since later", repoIDs: repoIDs, since: now.Add(time.Minute), limit: 10, want: []string{"stray"}, count: 1},
+		{name: "of another repository", repoIDs: []uuid.UUID{f.secret.ID}, since: now, limit: 10},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := f.c.LandedBranches(ctx, tt.repoIDs, tt.authorID, tt.since, tt.limit)
+			var names []string
+			for _, b := range got.Branches {
+				names = append(names, b.Name)
+			}
+			if err != nil || got.Count != tt.count || !slices.Equal(names, tt.want) {
+				t.Errorf("LandedBranches() = %d, %q, %v; want %d, %q", got.Count, names, err, tt.count, tt.want)
+			}
+		})
+	}
+	exec(ctx, t, f.pool, "UPDATE branches SET head = $2 WHERE repo_id = $1 AND name = 'stray'", f.website.ID, shaB)
+	if got, err := f.c.LandedBranches(ctx, repoIDs, uuid.Nil, now, 10); err != nil || got.Count != 1 || got.Branches[0].Name != "feature" {
+		t.Errorf("LandedBranches() once stray moved on = %+v, %v; want feature alone", got, err)
+	}
+	exec(ctx, t, f.pool, "UPDATE branches SET merged_head = head, name = 'cobranch/queue/1' WHERE repo_id = $1 AND name = 'stray'", f.website.ID)
+	if got, err := f.c.LandedBranches(ctx, repoIDs, uuid.Nil, now, 10); err != nil || got.Count != 1 || got.Branches[0].Name != "feature" {
+		t.Errorf("LandedBranches() beside a merge queue's candidate = %+v, %v; want feature alone", got, err)
 	}
 }
 

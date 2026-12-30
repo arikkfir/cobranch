@@ -232,7 +232,7 @@ func insertAgent(ctx context.Context, q *queries.Queries, actor uuid.UUID, a age
 
 // agentUsername is the username the new agent a takes: the one it names, or else its name shaped to fit, or that
 // name after its organization's slug when taken, numbered when that is taken too
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/usernames.mdx, "A username").
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/usernames.mdx, "A username").
 func agentUsername(ctx context.Context, q *queries.Queries, a agents.Agent) (string, error) {
 	if a.Username != "" {
 		return a.Username, nil
@@ -468,7 +468,13 @@ type taskRow struct {
 	agentUsername, assignerUsername, cancellerUsername *string
 	spent, input, output, cacheRead, cacheWrite, cap   int64
 	run                                                *int64
+	branchNumber                                       int32
 	subjectIssueID, issueRepoID                        *uuid.UUID
+	// issueKey, issueNumber, issueTitle and taskIndex name the issue it is about, and which of its tasks it is.
+	issueKey    string
+	issueNumber *int32
+	issueTitle  *string
+	taskIndex   int64
 	// wait is what its pod's row keeps of the pod waiting for the cluster; empty for a task without a pod.
 	wait taskPodWait
 }
@@ -492,7 +498,7 @@ func task(r taskRow) agents.Task {
 		out.RepoID, out.RepoSlug = *t.RepoID, *r.repo
 	}
 	if t.BranchID != nil && r.branchOf != nil {
-		out.BranchID, out.Branch = *t.BranchID, *r.branchOf
+		out.BranchID, out.Branch, out.BranchNumber = *t.BranchID, *r.branchOf, r.branchNumber
 	}
 	if t.ThreadID != nil {
 		out.ThreadID = *t.ThreadID
@@ -501,11 +507,15 @@ func task(r taskRow) agents.Task {
 		out.IssueID = *t.IssueID
 	}
 	out.SubjectIssueID, out.IssueRepoID, out.DriveID = orNil(r.subjectIssueID), orNil(r.issueRepoID), orNil(t.DriveID)
+	if r.issueNumber != nil {
+		out.Issue = &agents.TaskIssue{Number: int(*r.issueNumber), Identifier: fmt.Sprintf("%s-%d", r.issueKey, *r.issueNumber), Title: orEmpty(r.issueTitle), TaskIndex: r.taskIndex}
+	}
 	out.SHA = orEmpty(t.Sha)
 	if t.RunID != nil && r.run != nil {
 		out.RunID, out.RunNumber = *t.RunID, *r.run
 	}
 	out.Spent, out.InputTokens, out.OutputTokens, out.Cap = agents.USD(r.spent), r.input, r.output, agents.USD(r.cap)
+	out.CapReached = t.CapReached
 	out.CacheReadTokens, out.CacheWriteTokens = r.cacheRead, r.cacheWrite
 	if out.State.Active() {
 		out.StartProblem = startProblem(orEmpty(r.wait.reason), r.wait.since, 0, r.wait.failsAt, r.wait.stalledAt)
@@ -546,6 +556,9 @@ func (s *AgentStore) Tasks(ctx context.Context, orgID uuid.UUID, f agents.TaskFi
 	for _, state := range f.States {
 		p.States = append(p.States, string(state))
 	}
+	if f.IssueID != uuid.Nil {
+		p.IssueID = &f.IssueID
+	}
 	if f.Before > 0 {
 		p.Before = &f.Before
 	}
@@ -558,7 +571,8 @@ func (s *AgentStore) Tasks(ctx context.Context, orgID uuid.UUID, f agents.TaskFi
 		out = append(out, task(taskRow{t: r.AgentTask, org: r.OrgSlug, agent: r.AgentName, assigner: r.AssignerName, canceller: r.CancellerName, repo: r.RepoSlug,
 			branchOf: r.BranchName, agentUsername: r.AgentUsername, assignerUsername: r.AssignerUsername, cancellerUsername: r.CancellerUsername,
 			spent: r.Spent, input: r.InputTokens, output: r.OutputTokens, cacheRead: r.CacheReadTokens, cacheWrite: r.CacheWriteTokens,
-			cap: r.Cap, run: r.RunNumber, subjectIssueID: r.SubjectIssueID, issueRepoID: r.IssueRepoID, wait: taskPodWait{since: r.WaitSince, failsAt: r.WaitFailsAt, stalledAt: r.WaitStalledAt, reason: r.WaitReason}}))
+			cap: r.Cap, run: r.RunNumber, branchNumber: r.BranchNumber, subjectIssueID: r.SubjectIssueID, issueRepoID: r.IssueRepoID,
+			issueKey: r.IssueKey, issueNumber: r.IssueNumber, issueTitle: r.IssueTitle, taskIndex: r.TaskIndex, wait: taskPodWait{since: r.WaitSince, failsAt: r.WaitFailsAt, stalledAt: r.WaitStalledAt, reason: r.WaitReason}}))
 	}
 	return out, nil
 }
@@ -577,7 +591,8 @@ func findTask(ctx context.Context, q *queries.Queries, orgID uuid.UUID, number i
 	return task(taskRow{t: r.AgentTask, org: r.OrgSlug, agent: r.AgentName, assigner: r.AssignerName, canceller: r.CancellerName, repo: r.RepoSlug,
 		branchOf: r.BranchName, agentUsername: r.AgentUsername, assignerUsername: r.AssignerUsername, cancellerUsername: r.CancellerUsername,
 		spent: r.Spent, input: r.InputTokens, output: r.OutputTokens, cacheRead: r.CacheReadTokens, cacheWrite: r.CacheWriteTokens,
-		cap: r.Cap, run: r.RunNumber, subjectIssueID: r.SubjectIssueID, issueRepoID: r.IssueRepoID, wait: taskPodWait{since: r.WaitSince, failsAt: r.WaitFailsAt, stalledAt: r.WaitStalledAt, reason: r.WaitReason}}), nil
+		cap: r.Cap, run: r.RunNumber, branchNumber: r.BranchNumber, subjectIssueID: r.SubjectIssueID, issueRepoID: r.IssueRepoID,
+		issueKey: r.IssueKey, issueNumber: r.IssueNumber, issueTitle: r.IssueTitle, taskIndex: r.TaskIndex, wait: taskPodWait{since: r.WaitSince, failsAt: r.WaitFailsAt, stalledAt: r.WaitStalledAt, reason: r.WaitReason}}), nil
 }
 
 // Assign numbers the task in its organization and records it for actor, Queued, and answers it; orgs.ErrNotFound

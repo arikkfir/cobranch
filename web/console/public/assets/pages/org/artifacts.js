@@ -1,95 +1,69 @@
-import { artifactSubject, knowTitle, showArtifact, titleOf } from "../../lib/artifact.js";
-import { accessCell, artifactHref, emptyCard, filterMenu, formats, kindOptions, kinds, listedOnly, nameCell, producer, search, updatedLabel } from "../../lib/artifacts.js";
+import { artifactItem, artifactSubject, showArtifact } from "../../lib/artifact.js";
+import { addArtifact } from "../../lib/artifactdialogs.js";
+import { audienceOf, audienceWord, changedAt, filteredArtifacts, formatOf, taskOf, waysToArtifacts, writerOf } from "../../lib/artifactlist.js";
+import { artifactHref, kinds, listedOnly, readArtifacts, titleOf, updatedLabel } from "../../lib/artifacts.js";
 import { h } from "../../lib/dom.js";
-import { icon } from "../../lib/icons.js";
-import { pageHeader } from "../../lib/layout.js";
+import { ago } from "../../lib/format.js";
+import { leadsTo } from "../../lib/island.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
-import { go } from "../../lib/router.js";
+import { organizationArtifacts } from "../../lib/sentences/artifacts.js";
 import { base } from "../../lib/state.js";
+import { primaryButton } from "../../lib/ui/actions.js";
+import { coverCard, coverCards, hero } from "../../lib/ui/containers.js";
+import { menuItem } from "../../lib/ui/overlay.js";
+import { pill } from "../../lib/ui/status.js";
 
-// nav puts Artifacts in the sidebar after Agents, with the artifacts the viewer may open under it.
-export const nav = { label: "Artifacts", order: 60, icon: "file", items: artifactItems };
+// nav is the island's Artifacts, whose menu holds the latest. A phone's bar has no room for it.
+export const nav = { label: "Artifacts", order: 60, icon: "file", inMenu: "phone", items: readLatest, rows: artifactRows };
 // allowed opens the list to members and an artifact's page to anyone: a visitor reads one its public repository
 // shows, and the API answers no other.
 export const allowed = (can, sub) => can("org.read") || !!sub;
 export const crumbs = ({ root, sub }) => sub ? [{ label: "Artifacts", href: root + "/artifacts" }, { label: titleOf(sub) }] : [{ label: "Artifacts" }];
 // subject is, on an artifact's page, the viewer's conversation about its repository, where they ask an agent to revise it.
 export const subject = ({ org, can, sub }) => (sub ? artifactSubject(org, can, sub) : null);
+export const hint = ({ sub }) => (sub ? null : "Find an artifact, or have an agent write one");
 
 // The organization's artifacts the viewer may list or read, or, under /artifacts/<id>, one of them.
-export default ({ org, main, can, sub }) => (sub ? showArtifact(org, main, can, sub) : showArtifacts(org, main));
+export default ({ org, main, can, sub }) => (sub ? showArtifact(org, main, can, sub) : showArtifacts(org, main, can));
 
-// artifactItems are the organization's artifacts the viewer may open, newest change first, as the sidebar lists them,
-// and the list they came from, which the sidebar follows.
-async function artifactItems({ org }) {
+// readLatest reads the organization's artifacts that the viewer may open, the one that changed last first, and follows them.
+async function readLatest({ org }) {
   const path = "/orgs/" + org.slug + "/artifacts";
-  const { data, tag } = await readTagged(path);
-  const list = data.artifacts;
-  list.forEach(knowTitle);
-  return { whole: true, count: list.length, items: list.filter((a) => !listedOnly(a)).map((a) => ({ key: a.id, label: a.title, href: artifactHref(org, a), code: true, icon: "file" })),
-    follow: [[path, tag]] };
+  const { data: { artifacts }, tag } = await readArtifacts(path);
+  return { whole: true, items: artifacts.filter((a) => !listedOnly(a)).map((a) => artifactItem(org, a)), follow: [path, tag] };
+}
+// artifactRows are the rows of the island's Artifacts: every artifact's page, then the latest.
+function artifactRows({ href, read, latest }) {
+  return [
+    menuItem("All artifacts", { glyph: "file", tail: read?.items.length || null, ...leadsTo(href, { exact: true }) }),
+    latest((a) => menuItem(a.title, { glyph: "file", tail: updatedLabel(a.updatedAt), ...leadsTo(a.href) }), { heading: "Lately", nothing: "No artifact yet. Agents make them as they work." })];
 }
 
-// listPath is the page's path with the filters query names.
-const listPath = (org, query) => "/" + org.slug + "/artifacts" + (query.size ? "?" + query : "");
+// showArtifacts draws the organization's artifacts (Figma "The artifacts"): those the viewer may list or read, a card
+// each, the one that changed last first, under their filters, and follows them and the repositories they belong to while
+// it shows. With none it says how to get one, to a viewer who may ask an agent.
+async function showArtifacts(org, main, can) {
+  const artifactsPath = "/orgs/" + org.slug + "/artifacts", reposPath = "/orgs/" + org.slug + "/repos";
+  const [{ data: { artifacts }, tag }, { data: { repositories }, tag: reposTag }] = await Promise.all([readArtifacts(artifactsPath), readTagged(reposPath)]);
+  const repositoriesByID = new Map(repositories.map((r) => [r.id, r]));
+  const audience = (a) => audienceOf(a, repositoriesByID.get(a.repository?.id));
+  const add = primaryButton("Add an artifact", { size: "m", glyph: "plus", onclick: () => addArtifact(org, repositories.filter((r) => r.viewerPermissions.includes("artifacts.create"))) });
+  const opening = hero(...organizationArtifacts(artifacts), { end: add });
+  main.replaceChildren(opening, ...(artifacts.length ? filteredArtifacts(artifacts, { audience, menus: menusOf(repositories), draw: (shown) => coverCards(shown.map((a) => artifactCard(org, a, audience(a)))) })
+    : can("agents.assign") ? [waysToArtifacts()] : []));
+  const still = () => opening.isConnected;
+  followLists([[artifactsPath, tag], [reposPath, reposTag]], still, () => drawAgain(() => showArtifacts(org, main, can), still));
+}
 
-// showArtifacts draws the organization's artifacts (Figma "Artifacts"): those the viewer may list or read, newest
-// change first, filtered by the page's query (repository, kind, mine) through the API and by title as typed, and
-// follows them and the repositories it filters by while it shows.
-async function showArtifacts(org, main) {
-  const query = new URLSearchParams(location.search);
-  const params = new URLSearchParams();
-  if (query.get("repository")) params.set("repositoryID", query.get("repository"));
-  if (query.get("kind")) params.set("kind", query.get("kind"));
-  if (query.get("mine")) params.set("mine", "true");
-  const paths = ["/orgs/" + org.slug + "/artifacts" + (params.size ? "?" + params : ""), "/orgs/" + org.slug + "/repos"];
-  const answers = await Promise.all(paths.map((path) => readTagged(path)));
-  const [list, repos] = [answers[0].data.artifacts, answers[1].data.repositories];
-  list.forEach(knowTitle);
-  const reposByID = new Map(repos.map((r) => [r.id, r]));
-  const repoCount = new Set(list.filter((a) => a.repository).map((a) => a.repository.id)).size;
-  const description = list.length + (list.length === 1 ? " artifact" : " artifacts") + " across " + repoCount + (repoCount === 1 ? " repository" : " repositories") + " · what agents produced for you and your organization";
-  const header = pageHeader({ title: "Artifacts", description });
-  const follow = () => {
-    const drawn = main.firstElementChild;
-    const still = () => drawn.isConnected;
-    followLists(paths.map((path, i) => [path, answers[i].tag]), still, () => drawAgain(() => showArtifacts(org, main), still));
-  };
-  if (!list.length && !query.size) {
-    main.replaceChildren(header, emptyCard("No artifacts yet", "Ask an agent in a conversation for a document, a diagram, a report or a page, and it shows here."));
-    return follow();
-  }
-  const refilter = (q) => go(listPath(org, q), true);
-  const tbody = h("tbody", {});
-  const none = h("p", { class: "cell-muted", hidden: true }, "No artifact matches.");
-  const filter = search("Filter artifacts", () => draw());
-  const table = h("table", { class: "table" }, h("thead", {}, h("tr", {}, ["Name", "Repository", "Produced by", "Access", "Updated"].map((t) => h("th", {}, t)))), tbody);
-  const row = (a) => h("tr", {}, nameCell(org, a, "file", [formats[a.mediaType], kinds[a.kind].word].filter(Boolean).join(" · ")),
-    h("td", {}, a.repository ? h("a", { href: base + org.slug + "/" + a.repository.slug, "data-nav": "" }, h("code", { class: "cell-mono" }, a.repository.slug))
-      : h("span", { class: "cell-muted" }, listedOnly(a) ? "" : "None")),
-    h("td", {}, producer(org, a)), accessCell(a, a.repository && reposByID.get(a.repository.id), false), h("td", { class: "cell-muted" }, a.updatedAt ? updatedLabel(a.updatedAt) : ""));
-  const rows = new Map(list.map((a) => [a, row(a)]));
-  const count = h("span", { class: "filters-count" });
-  const draw = () => {
-    const shownArtifacts = list.filter(filter.matches);
-    tbody.replaceChildren(...shownArtifacts.map((a) => rows.get(a)));
-    table.hidden = !shownArtifacts.length;
-    none.hidden = !!shownArtifacts.length;
-    count.textContent = shownArtifacts.length === 1 ? "1 artifact" : shownArtifacts.length + " artifacts";
-  };
-  const showMine = (on) => {
-    const q = new URLSearchParams(location.search);
-    if (on) q.set("mine", "1");
-    else q.delete("mine");
-    refilter(q);
-  };
-  const scope = h("div", { class: "segmented artifact-scope", role: "group", "aria-label": "Whose" },
-    h("button", { type: "button", "aria-pressed": String(!query.get("mine")), onclick: () => showMine(false) }, "All"),
-    h("button", { type: "button", "aria-pressed": String(!!query.get("mine")), onclick: () => showMine(true) }, "Mine"));
-  const repoOptions = [{ value: "", word: "Any repository" }, ...repos.map((r) => ({ value: r.id, word: r.slug, lead: icon("folder-git-2") }))];
-  draw();
-  main.replaceChildren(header, h("div", { class: "filters" }, filter.el, h("span", { class: "artifact-spacer" }),
-    filterMenu("repository", "folder-git-2", "Any repository", repoOptions, refilter), scope,
-    filterMenu("kind", "file", "Any kind", kindOptions("Any kind"), refilter), count), table, none);
-  follow();
+// menusOf are the menus that narrow the organization's artifacts: to one of its repositories, and to the viewer's own.
+const menusOf = (repositories) => [{ name: "repository", label: "Repository", any: "Any repository", choices: repositories.map((r) => ({ value: r.id, words: r.slug, glyph: "folder-git-2" })) },
+  { name: "mine", label: "Whose", any: "Anyone\u2019s", choices: [{ value: "1", words: "Mine" }] }];
+
+// artifactCard is one of the organization's artifacts, which audience reads. One that the viewer may only list opens
+// nothing, and says so.
+function artifactCard(org, a, audience) {
+  const isListed = audience === "listed", kind = kinds[a.kind], writer = writerOf(org, a, { size: 20 });
+  return coverCard({ kind: isListed ? "listed" : a.kind, title: a.title, href: isListed ? null : artifactHref(org, a), text: isListed ? "You may see that it exists, not open it." : a.summary,
+    marks: [pill(kind.word, { tone: kind.tone, title: formatOf(a) }), a.repository ? h("code", {}, h("a", { href: base + org.slug + "/" + a.repository.slug, "data-nav": "" }, a.repository.slug)) : null],
+    end: audienceWord(a, audience), foot: [writer ? [writer.avatar, writer.name] : "Someone since gone", taskOf(org, a)], when: changedAt(a, (at) => "v" + a.head + " \u00b7 " + ago(at)) });
 }

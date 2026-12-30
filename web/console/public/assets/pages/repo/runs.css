@@ -1,58 +1,32 @@
-/* A run's page (Repository · Jobs · Run): its header, a title line in Heading/Medium over a line of what it ran and why
-   in Body/Small that wraps, and its banner; then its 300px Steps card, over its Artifacts card, beside the selected step's log, or under it beside
-   the conversation pane. The components draw everything else. */
+/* A run's page, and a delivery's: its sentence, across from what can be done about it, over its steps, or its roots, and under
+   them what its log says, beside what ran, which goes under it where both have no room. */
 .run-page { display: flex; flex-direction: column; gap: var(--space-24); container-type: inline-size; }
-.run-header { display: grid; gap: var(--space-6); min-width: 0; }
-.run-meta-slot { display: contents; }
-.run-title-line { display: flex; align-items: center; gap: var(--space-12); min-width: 0; }
-.run-title-line > .icon { color: var(--color-fg-muted); }
-.run-title { display: flex; gap: var(--space-12); min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-heading-medium); letter-spacing: var(--text-heading-medium-tracking); overflow-wrap: anywhere; }
-.run-number { color: var(--color-fg-muted); white-space: nowrap; }
-.run-actions { display: flex; align-items: center; gap: var(--space-12); flex: none; margin-left: auto; }
-.run-meta { display: flex; align-items: flex-start; gap: var(--space-8); min-width: 0; margin: 0; color: var(--color-fg-muted); font: var(--text-body-small); }
-.run-meta > .icon { color: var(--color-fg-muted); }
-/* Copy branch name is taller than the meta line. It overflows the line evenly, so the line stays as tall as its text. */
-.run-meta > .icon-btn { font: inherit; margin-block: calc((1lh - var(--size-control-sm)) / 2); }
-.run-meta > a { padding-top: 1px; color: var(--color-fg-link); font: var(--text-code-small); white-space: nowrap; text-decoration: none; }
-.run-meta a:hover { text-decoration: underline; }
-.run-meta-sha { padding-top: 1px; font: var(--text-code-small); white-space: nowrap; }
-.run-meta-text { flex: 1; min-width: 0; }
-.run-meta-text a { color: var(--color-fg-link); text-decoration: none; }
-.run-columns { display: grid; grid-template-columns: 300px minmax(0, 1fr); align-items: start; gap: var(--space-24); }
-.run-side { display: grid; gap: var(--space-16); min-width: 0; }
-@container (max-width: 760px) {
-  .run-columns { grid-template-columns: minmax(0, 1fr); }
+.run-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+.run-steps { padding: var(--space-20) var(--space-24) var(--space-16); }
+.run-columns { padding-inline: var(--space-16); }
+.run-parts { display: grid; grid-template-columns: minmax(0, 1fr) 280px; align-items: start; gap: var(--space-24) var(--space-28); }
+.run-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); }
+.run-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-20); }
+.run-asks { display: grid; gap: var(--space-8); padding-top: var(--space-4); }
+.root-more { display: flex; flex-wrap: wrap; gap: var(--space-8); margin: calc(-1 * var(--space-8)) 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-10)); }
+.root-more[hidden] { display: none; }
+.run-side-words { margin: var(--space-6) 0 0; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+@container (max-width: 900px) {
+  .run-parts { grid-template-columns: minmax(0, 1fr); }
+  .run-side { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: var(--space-20) var(--space-28); }
+}
+@media screen and (max-width: 767px) {
+  .run-steps { padding: var(--space-8); }
 }
 
-/* The Jobs screen: its filters over its table, and the table's columns at the widths the screen draws them; the
-   components draw everything else. */
-.runs-page { display: flex; flex-direction: column; gap: var(--space-24); container-type: inline-size; }
-.runs-table { table-layout: fixed; }
-.runs-table th:nth-child(2) { width: 240px; }
-.runs-table th:nth-child(3) { width: 90px; }
-.runs-table th:nth-child(4) { width: 120px; }
-.runs-table th:nth-child(5) { width: 110px; }
-.runs-table th:nth-child(6) { width: 90px; }
-.runs-table th:nth-child(7) { width: 190px; }
-.runs-table th:nth-child(8) { width: 56px; }
-.runs-table td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.runs-menu { width: 260px; max-height: 360px; overflow-y: auto; }
-/* Narrower, as beside the conversation pane, the table drops its Commit column and narrows Branch, then drops Branch
-   and Started and narrows Duration, which cuts how long a run has left, so a run's job keeps its room. */
-@container (max-width: 1000px) {
-  .runs-table :is(th, td):nth-child(3) { display: none; }
-  .runs-table th:nth-child(2) { width: 180px; }
+/* The Jobs of a repository: how its runs stand, over their filters, with their count across from them, and the runs. */
+.runs-page { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-20); }
+.runs-page > :not(button) { align-self: stretch; }
+.runs-filters { gap: var(--space-8); }
+.runs-filters > .filters-search { max-width: 240px; margin-right: 0; }
+.runs-filters > .filters-count { margin-left: auto; }
+/* What a repository that ran nothing shows: a first cobranch.yaml, beside an agent to ask for one. */
+.runs-first { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: var(--space-16); }
+@media screen and (max-width: 767px) {
+  .runs-filters > .filters-search { max-width: none; }
 }
-@container (max-width: 720px) {
-  .runs-table :is(th, td):is(:nth-child(2), :nth-child(5)) { display: none; }
-  .runs-table th:nth-child(7) { width: 90px; }
-  .runs-filters > .filters-count { flex-basis: 100%; }
-}
-
-/* A branch's Jobs tab: a card per push, a job its head starts by hand in a row of the Annotation row's box around a
-   Small button, a head nothing ran on in a line, and the link that opens the earlier pushes. */
-.push-card .manual-job { padding-block: var(--space-8); }
-.manual-job-icon { color: var(--color-fg-muted); }
-.push-card > .card-note { padding-block: var(--space-12); }
-.earlier-pushes { font: var(--text-body-small); text-decoration: none; }
-.earlier-pushes:hover { text-decoration: underline; }

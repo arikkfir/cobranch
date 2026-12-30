@@ -36,6 +36,8 @@ BEGIN
     VALUES (repo, sha, org, sha, '{}', 'First', 'Ada', 'ada@example.com', now(), '+0000', 'Ada', 'ada@example.com', now(), '+0000', push);
     INSERT INTO refs (repo_id, name, org_id, sha) VALUES (repo, 'refs/heads/main', org, sha);
     INSERT INTO repository_icons (repo_id, org_id, sha, readme, icon, picked_by) VALUES (repo, org, sha, sha, 'rocket', 'deepseek/flash');
+    INSERT INTO repository_facts (repo_id, org_id, push_id, version, sha) VALUES (repo, org, push, 1, sha);
+    INSERT INTO written_overviews (repo_id, org_id, body, written_at, searched_written_at) VALUES (repo, org, 'It keeps books.', now(), now());
     INSERT INTO packs (repo_id, name, org_id, upload_id, size, object_count) VALUES (repo, 'pack-' || n, org, gen_random_uuid(), 1, 1);
     INSERT INTO settings_files (repo_id, blob, org_id, settings, error) VALUES (repo, sha, org, '{}', '');
     INSERT INTO branches (id, org_id, repo_id, name, head, created_at, updated_at) VALUES

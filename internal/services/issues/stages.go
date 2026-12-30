@@ -9,7 +9,7 @@ import (
 )
 
 // Stage is how far a branch linked to an issue got. The issue is as far as its least advanced branch
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issue-management.mdx, "Branches drive the
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issue-management.mdx, "Branches drive the
 // status").
 type Stage string
 

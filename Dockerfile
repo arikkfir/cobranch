@@ -20,6 +20,9 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
       -o /out/cobranch ./cmd/cobranch
 
 FROM docker.io/library/alpine:3.24.3@sha256:be2656061b536c1883c4034790e21d0a09c5aaaf51968b89368a3c0371ea2c9a
+LABEL org.opencontainers.image.source="https://github.com/arikkfir/cobranch" \
+      org.opencontainers.image.licenses="AGPL-3.0-only"
+COPY LICENSE NOTICE /usr/share/doc/cobranch/
 RUN apk add --no-cache bash ca-certificates git libgcc libstdc++ openssh-client postgresql18-client
 COPY --from=build /out/cobranch /usr/local/bin/cobranch
 # Not root: the chart's pods run as this user and refuse root.

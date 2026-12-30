@@ -61,6 +61,9 @@ WITH queued AS (
 SELECT ag.principal_id, ag.name, p.username, ag.provider, ag.model, coalesce(ag.cap, 0)::bigint AS cap,
     count(q.number)::bigint AS tasks,
     count(q.number) FILTER (WHERE q.cap_reached)::bigint AS failed_on_cap,
+    count(q.number) FILTER (WHERE q.state = 'succeeded')::bigint AS succeeded,
+    count(q.number) FILTER (WHERE q.state = 'failed')::bigint AS failed,
+    count(q.number) FILTER (WHERE q.state = 'cancelled')::bigint AS cancelled,
     count(q.number) FILTER (WHERE q.state IN ('queued', 'running', 'waiting'))::bigint AS active,
     coalesce(max(c.spent), 0)::bigint AS spent,
     coalesce(max(cl.number), 0)::bigint AS costliest_number, coalesce(max(cl.title), '')::text AS costliest_title,
@@ -73,8 +76,8 @@ WHERE ag.org_id = @org_id
 GROUP BY ag.principal_id, p.username
 ORDER BY lower(ag.name), ag.principal_id;
 
--- ModelSpend answers each model an organization's agents run on, and each other model its tasks' calls or the picks of
--- its repositories' icons asked in [since, until), by provider and name, with what those calls read, of it from the
+-- ModelSpend answers each model an organization's agents run on, and each other model its tasks' calls or Cobranch's own
+-- about its repositories asked in [since, until), by provider and name, with what those calls read, of it from the
 -- provider's cache and to it, wrote and cost and how many tasks made them.
 -- name: ModelSpend :many
 SELECT coalesce(m.provider, c.provider)::text AS provider, coalesce(m.model, c.model)::text AS model,
@@ -96,7 +99,7 @@ FROM (SELECT DISTINCT ag.provider::text AS provider, ag.model::text AS model FRO
             UNION ALL
             SELECT NULL, i.provider, i.model, i.input_tokens, i.output_tokens, i.cache_read_tokens, i.cache_write_tokens,
                 i.cost
-            FROM icon_spend i
+            FROM repository_spend i
             WHERE i.org_id = @org_id AND i.created_at >= @since AND i.created_at < @until
         ) s
         GROUP BY s.provider, s.model

@@ -1,117 +1,103 @@
-import { logo } from "../lib/brand.js";
+import { showArrival, startStep } from "../lib/arrival.js";
 import { answerOf, appHost, cantAsk, managesInstallation, onThisComputer, sendsTo } from "../lib/consent.js";
-import { app, h } from "../lib/dom.js";
-import { radioOption } from "../lib/forms.js";
-import { avatar, icon } from "../lib/icons.js";
-import { leave } from "../lib/pane.js";
+import { h } from "../lib/dom.js";
+import { replaceKeeping } from "../lib/keepstate.js";
+import { unlessLeft } from "../lib/router.js";
 import { base, config, me, orgs } from "../lib/state.js";
+import { inverseButton, primaryButton, secondaryButton, showBusy, showReady } from "../lib/ui/actions.js";
+import { appAndPerson, fact, factsOf, failure, notice, panelButtons, panelForm, panelNote, well } from "../lib/ui/containers.js";
+import { option, optionsField, radio } from "../lib/ui/forms.js";
+import { personAvatar } from "../lib/ui/people.js";
 import { showSignIn } from "./sign-in.js";
 
-// The consent page (Authorize): where the Auth server sends a person whom an app, such as Claude, asks to act as,
-// with the request's token, /authorize/<token>. It names the app, where it is from and where it sends them back to,
-// and asks what it may do, read only or read and write, or, to an administrator (Authorize · Administrator), run the
-// installation too, and where, in all their organizations or only those they pick, which an app that runs the
-// installation never is; their answer goes to the Auth server, which sends them back to the app. A request the Auth
-// server couldn't put to them comes as /authorize?error=<code>&client=<its client ID>, and the page says why
-// (Authorize · Can't ask). A signed-out viewer signs in first, and comes back here.
-
-// path is the page's own path for a request, which a sign-in returns to.
-const path = (token) => "/authorize/" + encodeURIComponent(token);
+// The consent page (Figma "Letting an app in"): where the Auth server sends a person whom an app, such as Claude, asks to
+// act as, with the request's token, /authorize/<token>. It names the app, where it is from and where it sends them back
+// to, and asks what it may do, read only or read and write, or, to an administrator, run the installation too, and where,
+// in all their organizations or only those they pick, which an app that runs the installation never is; their answer goes
+// to the Auth server, which sends them back to the app. A request the Auth server couldn't put to them comes as
+// /authorize?error=<code>&client=<its client ID>, and the page says why ("Cobranch can't ask"). A signed-out viewer signs
+// in first, and comes back here.
 
 // showAuthorize draws the consent page for the route's parts after /authorize.
 export async function showAuthorize(rest) {
   const params = new URLSearchParams(location.search);
   const token = rest[0];
   if (params.get("error") || !token) return showCantAsk(params.get("error") || "expired", params.get("client"));
-  if (!me) return showSignIn(path(token));
+  if (!me) return showSignIn();
   let read;
   try {
-    read = await fetch(config.authURL + "/authorizations/" + encodeURIComponent(token), { credentials: "include", headers: { Accept: "application/json" } });
+    read = await unlessLeft(fetch(config.authURL + "/authorizations/" + encodeURIComponent(token), { credentials: "include", headers: { Accept: "application/json" } }));
   } catch {
     return showCantAsk("internal");
   }
-  if (read.status === 401) return showSignIn(path(token));
+  if (read.status === 401) return showSignIn();
   if (read.status === 404) return showCantAsk("expired");
   if (!read.ok) return showCantAsk("internal");
-  showConsent(token, await read.json());
+  showConsent(token, await unlessLeft(read.json()));
 }
-
-// showScreen draws a screen of the page: the logo above a column of children, centred, and the credit below.
-function showScreen(...children) {
-  leave();
-  document.body.className = "consent";
-  app.replaceChildren(h("header", { class: "consent-header" }, logo()),
-    h("main", { class: "consent-body" }, h("div", { class: "consent-column" }, ...children)),
-    h("footer", { class: "consent-footer" }, h("span", {}, "Cobranch is a Kfirs project"), h("span", { "aria-hidden": "true" }, "·"), h("span", {}, "© 2026 Arik Kfir")));
-}
-
-// title is a screen's title over a line on it.
-const title = (text, line) => h("div", { class: "consent-title" }, h("h1", { class: "page-header-title" }, text), h("p", { class: "page-header-description" }, line));
 
 // showCantAsk says why Cobranch can't ask the viewer about an app, by the Auth server's code.
 function showCantAsk(code, clientID) {
-  showScreen(title("Cobranch can't ask you about this app", cantAsk(code, clientID)),
-    h("div", { class: "consent-actions" }, h("a", { class: "btn", href: base, "data-nav": "" }, "Go to Cobranch")));
+  showArrival("app", { title: "Cobranch can't ask you about this app", text: cantAsk(code, clientID) }, panelButtons(secondaryButton("Go to Cobranch", { size: "l", href: base, "data-nav": "" })));
 }
-
-// fact is a Fact row of the app's card: a label and its value.
-const fact = (label, value) => h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, label), h("span", { class: "fact-value" }, value));
-
-// whoFact is the Fact row of the viewer the app would act as: their avatar, name and email.
-const whoFact = () => h("div", { class: "fact-row fact-row-person" }, h("span", { class: "fact-label" }, "As"),
-  h("div", { class: "fact-value" }, avatar(me.displayName, false, 32), h("div", { class: "fact-person" },
-    h("span", { class: "fact-person-name" }, me.displayName), me.emails && me.emails.length ? h("span", { class: "fact-person-email" }, me.emails[0].email) : null)));
 
 // showConsent asks the viewer about the request the token names: the app, and what it may do where.
 function showConsent(token, request) {
   const name = request.client.name;
-  const error = h("div", { class: "banner banner-danger", role: "alert", hidden: true }, icon("circle-x"), h("div", { class: "banner-text" }, h("p", {})));
-  const picks = orgs.map((o) => h("label", { class: "checkbox" }, h("input", { type: "checkbox", value: o.id }), o.name));
-  const picked = h("div", { class: "consent-picked", hidden: true }, picks);
-  const deny = h("button", { class: "btn", type: "button" }, "Deny");
-  const allow = h("button", { class: "btn btn-primary", type: "button" }, "Allow");
-  const form = h("form", { class: "consent-form", onsubmit: (e) => e.preventDefault() },
-    h("div", { class: "consent-group", role: "radiogroup", "aria-labelledby": "consent-access" }, h("h2", { id: "consent-access" }, "What it may do"),
-      radioOption("access", "read", "Read only", true, "Reads what you may read: code, branches, issues, conversation and runs."),
-      radioOption("access", "write", "Read and write", false, "Does what you may do, in the organizations below. Never manages your tokens, keys or apps."),
-      managesInstallation(me) ? radioOption("access", "administer", "Read, write and run the installation", false,
-        "Also runs the installation through the Back-office's tools, as you may: its organizations, users, settings and sign-in. Always in all your organizations.") : null),
-    h("div", { class: "consent-group", role: "radiogroup", "aria-labelledby": "consent-where" }, h("h2", { id: "consent-where" }, "Where"),
-      radioOption("where", "all", "All your organizations", true, "Including those you join later."),
-      radioOption("where", "picked", "Only the ones I pick", false, null, picked)));
+  const error = failure();
+  const picked = new Set();
+  const picks = h("div", { class: "consent-picks", role: "group", "aria-label": "Organizations it may act in" });
+  const deny = secondaryButton("Not now", { size: "l" });
+  const allow = primaryButton("Allow", { size: "l" });
+  const form = panelForm({ onsubmit: (e) => e.preventDefault() },
+    optionsField("What it may do", [option(radio({ name: "access", value: "read", checked: true }), "Read only", "Reads what you may read: code, branches, issues, conversation and runs."),
+      option(radio({ name: "access", value: "write" }), "Read and write", "Does what you may do, in the organizations below. Never manages your tokens, keys or apps."),
+      managesInstallation(me) ? option(radio({ name: "access", value: "administer" }), "Read, write and run the installation",
+        "Also runs the installation through the Back-office's tools, as you may: its organizations, users, settings and sign-in. Always in all your organizations.") : null], null, { role: "radiogroup" }),
+    optionsField("Where", [option(radio({ name: "where", value: "all", checked: true }), "All your organizations", "Including those you join later."),
+      option(radio({ name: "where", value: "picked" }), "Only the ones I pick"), picks], null, { role: "radiogroup" }));
   const value = (field) => form.querySelector("input[name=" + field + "]:checked").value;
-  const chosen = () => picks.map((p) => p.firstChild).filter((input) => input.checked).map((input) => input.value);
   // An app that may act only in organizations the viewer picks waits for one; an app that runs the installation acts in
   // all of them.
   const pickOnly = form.querySelector("input[value=picked]");
   const update = () => {
     pickOnly.disabled = orgs.length === 0 || value("access") === "administer";
     if (pickOnly.disabled && pickOnly.checked) form.querySelector("input[value=all]").checked = true;
-    picked.hidden = value("where") !== "picked";
-    allow.disabled = !picked.hidden && chosen().length === 0;
+    picks.hidden = value("where") !== "picked";
+    allow.disabled = !picks.hidden && picked.size === 0;
+  };
+  // Each organization is a button that stays on, inked, once it is picked.
+  const showPicks = () => {
+    replaceKeeping(picks, orgs.map((o) => (picked.has(o.id) ? inverseButton : secondaryButton)(o.name, { glyph: picked.has(o.id) ? "check" : null, "aria-pressed": String(picked.has(o.id)), "data-key": o.id, onclick: () => {
+      if (!picked.delete(o.id)) picked.add(o.id);
+      showPicks();
+    } })));
+    update();
   };
   form.addEventListener("change", update);
-  update();
+  showPicks();
   const send = async (allowed) => {
-    deny.disabled = allow.disabled = true;
-    error.hidden = true;
-    const next = await answer(token, answerOf(allowed, value("access"), value("where") === "picked" ? chosen() : null));
+    showBusy(allowed ? allow : deny);
+    (allowed ? deny : allow).disabled = true;
+    error.el.hidden = true;
+    const next = await answer(token, answerOf(allowed, value("access"), value("where") === "picked" ? picked : null));
     if (next.redirectURL) return location.assign(next.redirectURL);
-    if (next.status === 401) return showSignIn(path(token));
-    if (next.status === 404) return showCantAsk("expired");
-    error.querySelector("p").textContent = next.message;
-    error.hidden = false;
+    if (next.status === 401 || next.status === 404) {
+      await (next.status === 401 ? showSignIn() : showCantAsk("expired"));
+      return startStep();
+    }
+    error.fail(next);
+    showReady(allowed ? allow : deny);
     deny.disabled = false;
     update();
   };
   deny.addEventListener("click", () => send(false));
   allow.addEventListener("click", () => send(true));
-  showScreen(title(name + " wants to act as you", "If you allow it, " + name + " uses Cobranch as you, within what you choose below."),
-    h("div", { class: "card" }, fact("App", name), fact("From", appHost(request.client.id)), fact("Sends you to", sendsTo(request.redirectURI)), whoFact()),
-    onThisComputer(request.redirectURI) ? h("div", { class: "banner banner-warning", role: "note" }, icon("triangle-alert"),
-      h("div", { class: "banner-text" }, h("p", {}, name + " gets your approval on this computer. Allow it only if you started it here just now."))) : null,
-    error, form, h("div", { class: "consent-actions consent-answer" }, deny, allow),
-    h("p", { class: "consent-note" }, "You can end its access at any time in your account, under Connected apps."));
+  showArrival("app", { lead: appAndPerson(personAvatar(me.displayName, { size: 40 })), centred: true, title: name + " wants to act as you", text: "If you allow it, " + name + " uses Cobranch as you, within what you choose below." },
+    well(factsOf(fact("App", name), fact("From", appHost(request.client.id)), fact("Sends you to", sendsTo(request.redirectURI)), fact("As", [personAvatar(me.displayName), me.displayName]),
+      me.emails && me.emails.length ? fact("Email", me.emails[0].email) : null)),
+    onThisComputer(request.redirectURI) ? notice("warning", null, name + " gets your approval on this computer. Allow it only if you started it here just now.") : null,
+    form, error.el, panelButtons(allow, deny), panelNote("You can end its access at any time in your account, under Connected apps.", { centred: true }));
 }
 
 // answer posts the viewer's answer to the Auth server, and answers where their browser goes next, or why it didn't

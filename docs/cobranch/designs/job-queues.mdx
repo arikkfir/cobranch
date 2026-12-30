@@ -174,11 +174,11 @@ jobs:
 <Flow
   id="fig-shown"
   title="A run that waits its turn says for which run, wherever its reason shows"
-  label="A run’s reason is read with the run: for a run of a queue that waits behind another, it names the run right ahead of it and the queue. The Jobs tab’s tooltip, the run page’s line and Empty state, and the REST and GraphQL run all show that reason. The job’s annotation, set as the run is queued, says only that it waits its turn in the queue, which stays true until the run starts."
+  label="A run’s reason is read with the run: for a run of a queue that waits behind another, it names the run right ahead of it and the queue. The run’s row on the Jobs tab, the run page’s line and Empty state, and the REST and GraphQL run all show that reason. The job’s annotation, set as the run is queued, says only that it waits its turn in the queue, which stays true until the run starts."
   nodes={[
       { id: 'db', kind: 'store', x: 16, y: 58, w: 170, h: 76, title: '`job_runs`', lines: ['queue, queued_at, state'] },
       { id: 'r', x: 236, y: 64, w: 230, h: 66, title: 'The run, as read', lines: ['reason: waits for #42', 'in queue terraform'], tone: 'accent' },
-      { id: 't', x: 520, y: 16, w: 224, h: 48, title: 'Jobs tab', lines: ['Pending, its reason on hover'] },
+      { id: 't', x: 520, y: 16, w: 224, h: 48, title: 'Jobs tab', lines: ['Queued, its reason in its row'] },
       { id: 'p', x: 520, y: 74, w: 224, h: 48, title: 'Run page', lines: ['queued 3 min ago; waits for #42…'] },
       { id: 'a', x: 520, y: 132, w: 224, h: 48, title: 'REST and GraphQL', lines: ['the run’s `reason`'] },
       { id: 'n', x: 236, y: 200, w: 508, h: 48, title: 'Its job’s annotation, set as it is queued', lines: ['Pending · Waits its turn in queue terraform'], tone: 'muted' },
@@ -195,7 +195,7 @@ jobs:
 </Flow>
 
 - **The run's reason names the run ahead,** worked out as the run is read: `waits for #42 in queue terraform`. The run ahead is the queued run that joined just before it, or else the one running. A run with nothing ahead keeps its own reason, such as waiting for room in the quota.
-- **Nothing new to draw.** The Jobs tab, the branch's Jobs tab, the run's page and the APIs already show a queued run's reason. The run's Definition card shows its `queue`.
+- **Nothing new to draw.** The Jobs tab, a branch's stop Checks, the run's page and the APIs already show a queued run's reason. The job's definition, on the run's page, shows its `queue`.
 - **The job's annotation says it waits its turn,** `Waits its turn in queue terraform`, when a run is ahead as it is queued, and `Queued` otherwise. It names no run, so it stays true until the run starts, with no annotation written as the queue moves.
 
 ## Data and APIs
@@ -243,7 +243,7 @@ One migration adds the column and its index; runs queued before it are in no que
 
 | Slice          | What it delivers                                                                                                                                                                                                                                                                                                                                             |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1 · Job queues | `queue` in `/cobranch.yaml`, the column, the claim's condition, supersession left to runs in no queue, the reason that names the run ahead, the annotation, `queue` in the APIs' `Job` and the Definition card; tests on PostgreSQL of order, of jobs sharing a queue, of two claims at once and of supersession; the jobs design corrected                  |
+| 1 · Job queues | `queue` in `/cobranch.yaml`, the column, the claim's condition, supersession left to runs in no queue, the reason that names the run ahead, the annotation, `queue` in the APIs' `Job` and the job's definition; tests on PostgreSQL of order, of jobs sharing a queue, of two claims at once and of supersession; the jobs design corrected                 |
 
 ## Open questions
 

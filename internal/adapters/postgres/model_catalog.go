@@ -3,10 +3,12 @@ package postgres
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"cobranch.dev/internal/adapters/postgres/queries"
@@ -53,6 +55,15 @@ func (s *ModelCatalogStore) State(ctx context.Context) (modelcatalog.State, erro
 		return modelcatalog.State{}, err
 	}
 	return state, nil
+}
+
+// Lists reports whether the catalog lists a provider's model.
+func (s *ModelCatalogStore) Lists(ctx context.Context, provider, model string) (bool, error) {
+	listed, err := s.db.Everywhere(modelCatalog).CatalogModel(ctx, provider, model)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return false, fmt.Errorf("finding model %s of %s in the catalog: %w", model, provider, err)
+	}
+	return listed, nil
 }
 
 // catalogRow is a model as the replacing queries read it, from a JSON array.

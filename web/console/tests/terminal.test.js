@@ -3,7 +3,8 @@
 // web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { callLine, callText, commandOutput, earlierCount, followsEnd, thoughtsLead } from "../public/assets/lib/terminal.js";
+import { calledTool, callLine, callText, commandOutput, earlierCount, followsEnd, thoughtsLead } from "../public/assets/lib/terminal.js";
+import { ScrolledPage } from "./support/scrolledpage.js";
 
 test("commandOutput", async (t) => {
   const cases = [
@@ -59,6 +60,20 @@ test("callLine and callText", async (t) => {
   }
 });
 
+test("calledTool", async (t) => {
+  const cases = [
+    { name: "a tool of the agent's own", call: { name: "read", arguments: { path: "a.go" } }, want: { name: "read", args: { path: "a.go" } } },
+    { name: "Cobranch's, through the one that calls them", call: { name: "cobranch", arguments: { tool: "get_run", input: `{"repo":"web","number":7}` } }, want: { name: "get_run", args: { repo: "web", number: 7 } } },
+    { name: "one whose input is an object already", call: { name: "cobranch", arguments: { tool: "get_run", input: { number: 7 } } }, want: { name: "get_run", args: { number: 7 } } },
+    { name: "one that asks nothing", call: { name: "cobranch", arguments: { tool: "whoami", input: "" } }, want: { name: "whoami", args: {} } },
+    { name: "one whose input is no JSON", call: { name: "cobranch", arguments: { tool: "get_run", input: `{"number":7` } }, want: { name: "get_run", args: { input: `{"number":7` } } },
+    { name: "one whose input is no object", call: { name: "cobranch", arguments: { tool: "get_run", input: "[7]" } }, want: { name: "get_run", args: { input: "[7]" } } },
+    { name: "that one, which names no tool", call: { name: "cobranch", arguments: { input: {} } }, want: { name: "cobranch", args: { input: {} } } },
+    { name: "a call without a name", call: {}, want: { name: "", args: undefined } },
+  ];
+  for (const c of cases) await t.test(c.name, () => assert.deepEqual(calledTool(c.call), c.want));
+});
+
 test("followsEnd", async (t) => {
   const cases = [
     { name: "scrolling down to the end follows it", following: false, move: { endInView: true, top: 300, lastTop: 200 }, want: true },
@@ -81,11 +96,10 @@ class Element {
   setAttribute(k, v) { this.attributes.set(k, String(v)); }
   getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; }
   addEventListener(name, fn) { this.listeners[name] = fn; }
-  closest() { return page; }
   getBoundingClientRect() { return { top: -page.scrollTop, bottom: page.cardHeight - page.scrollTop }; }
   scrollIntoView() {
     this.scrollCount++;
-    page.scrollTo(page.cardHeight - page.clientHeight);
+    page.scrollTo({ top: page.cardHeight - window.innerHeight });
   }
   append(...children) {
     for (const c of children) if (typeof c !== "string") c.parent = this;
@@ -102,32 +116,41 @@ class Element {
   get firstChild() { return this.children[0] || null; }
 }
 
-// page is the part of the Console's page that scrolls, 600 px tall, with a transcript cardHeight tall at its top and 300
-// px of other cards under it, as on a narrow window.
-const page = {
-  clientHeight: 600, cardHeight: 0, scrollTop: 0, listeners: new Set(),
-  get scrollHeight() { return this.cardHeight + 300; },
-  getBoundingClientRect: () => ({ top: 0, bottom: 600 }),
-  addEventListener(_, fn) { this.listeners.add(fn); },
-  removeEventListener(_, fn) { this.listeners.delete(fn); },
-  scrollTo(top) {
-    this.scrollTop = top;
-    for (const fn of [...this.listeners]) fn();
-  },
-  open(cardHeight) { Object.assign(this, { cardHeight, scrollTop: 0, listeners: new Set() }); },
+// page is the page shown, which shows 600 px of itself: a transcript cardHeight tall at its top and 300 px of other cards
+// under it, as on a narrow window. grow makes the transcript taller, and open shows a page anew, which nothing follows
+// yet: one that its reader comes back to, when place says where they left it.
+let page;
+const scrollListeners = new Set(); // what the document tells that the page scrolled
+const grow = (height) => {
+  page.cardHeight += height;
+  page.scrollHeight += height;
+};
+const open = (cardHeight, place = null) => {
+  scrollListeners.clear();
+  history.state = place && { place };
+  arrive();
+  page = Object.assign(new ScrolledPage({ height: 300 }), { cardHeight: 0 });
+  grow(cardHeight);
 };
 
-globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag), addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] };
+globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag), querySelector: () => null, querySelectorAll: () => [],
+  addEventListener: (type, listener) => { if (type === "scroll") scrollListeners.add(listener); },
+  removeEventListener: (type, listener) => { if (type === "scroll") scrollListeners.delete(listener); },
+  dispatchEvent: () => [...scrollListeners].forEach((listener) => listener()) };
 globalThis.window = globalThis;
+globalThis.getComputedStyle = () => ({ getPropertyValue: () => "", colorScheme: "light" });
 globalThis.location = { href: "https://console.test/", pathname: "/", search: "", hash: "" };
+globalThis.history = { state: null };
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.addEventListener = () => {};
 // lib/router.js reports page views every 30 seconds. This test shows no pages, and the timer would keep it running.
 globalThis.setInterval = () => 0;
-const { transcriptCard } = await import("../public/assets/lib/task.js");
+const { arrive } = await import("../public/assets/lib/place.js");
+const { transcriptCard } = await import("../public/assets/lib/transcript.js");
 const { setConfig } = await import("../public/assets/lib/state.js");
 setConfig({ restURL: "https://api.test" });
+open(0);
 
 // textOf is what an element says: its text and its children's, in order.
 const textOf = (el) => (typeof el === "string" ? el : el.children.map(textOf).join(""));
@@ -166,67 +189,90 @@ test("a transcript draws commands as a terminal and other steps as cards", async
   for (const c of cases) {
     await t.test(c.name, async () => {
       const el = await drawn("succeeded", c.entries);
-      const lines = named(el, "task-command").map((x) => named(x, "task-line").map((line) => textOf(line.children[1])));
+      const lines = named(el, "terminal-command").map((x) => named(x, "terminal-row").map((line) => textOf(line.children[1])));
       assert.deepEqual(lines, c.commands);
-      assert.equal(named(el, "task-card").length, c.cards);
+      assert.equal([...named(el, "terminal-said"), ...named(el, "terminal-call")].length, c.cards);
     });
   }
   await t.test("a long output shows its last lines, and the others when asked", async () => {
     const el = await drawn("succeeded", [call("a", "shell", { command: "make" }), result("a", numbered(20))]);
-    const [button] = named(el, "log-more");
+    const [button] = named(el, "terminal-more");
     assert.equal(textOf(button), "Show 8 earlier lines");
-    assert.equal(textOf(named(el, "task-line")[2].children[1]), "line 9");
+    assert.equal(textOf(named(el, "terminal-row")[2].children[1]), "line 9");
     button.listeners.click();
-    assert.equal(named(el, "log-more").length, 0);
-    assert.deepEqual(named(el, "task-line").slice(1).map((line) => textOf(line.children[1])).join("\n"), numbered(20));
+    assert.equal(named(el, "terminal-more").length, 0);
+    assert.deepEqual(named(el, "terminal-row").slice(1).map((line) => textOf(line.children[1])).join("\n"), numbered(20));
   });
+});
+
+test("another tool's call says what it asked and how it went, and opens to the rest", async (t) => {
+  // parts are what a call's line says, after its time, and what each part that it opens to says.
+  const parts = ([el]) => [...["name", "asked", "went"].map((part) => textOf(named(el, "terminal-call-" + part)[0])), ...named(el, "terminal-answer").map(textOf)];
+  // Cobranch's tools take what they are asked as the text of a JSON object.
+  const cobranch = (tool, input) => call("a", "cobranch", { tool, input: JSON.stringify(input) }), edit = call("a", "edit", { path: "a.go", oldString: "a\nb", newString: "a\nc\nd" });
+  const cases = [
+    { name: "a file it read", entries: [call("a", "read", { path: "a.go" }), result("a", "one\ntwo")], want: ["read", "a.go", "2 lines", "one\ntwo"] },
+    { name: "one that isn't back", entries: [call("a", "read", { path: "a.go" })], want: ["read", "a.go", "no answer"] },
+    { name: "a call that failed", entries: [call("a", "read", { path: "a.go" }), result("a", "None", { error: true })], want: ["read", "a.go", "failed", "None"] },
+    { name: "one without a name", entries: [call("a", undefined, {}), result("a", "")], want: ["?", "", "no output", "No output."] },
+    { name: "Cobranch's tool, by its own name", entries: [cobranch("get_run", { repo: "web", number: 7 }), result("a", "{}")], want: ["get_run", "web \u00b7 number: 7", "1 line", "{}"] },
+    { name: "Cobranch's tool, whose input was cut", entries: [call("a", "cobranch", { tool: "get_run", input: "{\"number\":7" }), result("a", "None", { error: true })], want: ["get_run", "{\"number\":7", "failed", "None"] },
+    { name: "an edit, as the lines it changes", entries: [edit, result("a", "Edited")], want: ["edit", "a.go", "+2 \u22121", "  a\u2212 b+ c\n+ d", "Edited"] },
+    { name: "an edit that only takes lines away", entries: [call("a", "edit", { path: "a.go", oldString: "a\nb\nc", newString: "b" }), result("a", "Edited")], want: ["edit", "a.go", "\u22122", "\u2212 a  b\u2212 c", "Edited"] },
+    { name: "a file it writes", entries: [call("a", "write", { path: "a.go", content: "a\n" }), result("a", "Wrote")], want: ["write", "a.go", "+1", "+ a", "Wrote"] },
+    { name: "an edit that failed", entries: [edit, result("a", "Not found", { error: true })], want: ["edit", "a.go", "failed", "  a\u2212 b+ c\n+ d", "Not found"] },
+    { name: "an agent's notes, as words", entries: [cobranch("write_issue_notes", { number: 65, body: "## Did\n\n**All** of `it`.\n" }), result("a", "{}")], want: ["write_issue_notes", "number: 65", "2 lines", "DidAll of it.", "{}"] },
+  ];
+  for (const c of cases) await t.test(c.name, async () => assert.deepEqual(parts(named(await drawn("succeeded", c.entries), "terminal-call")), c.want));
 });
 
 test("a transcript draws what the model thought before what it did", async (t) => {
   const long = Array.from({ length: 100 }, () => "word").join(" ");
   const thinking = (thoughts, more = {}) => ({ kind: "turn", body: { thoughts, text: "Reading it.", calls: [{ id: "a", name: "shell", arguments: { command: "ls" } }], ...more } });
   // stepsOf are a card's steps in order, each by what it is, how far in it stands and what it says after its time.
-  const stepsOf = (el) => named(el, "task-steps")[0].children.map((x) => x.className + ": " + textOf(x).replace(/^\d+:\d\d/, ""));
+  const stepsOf = (el) => named(el, "terminal")[0].children.map((x) => x.className.replace("terminal-step terminal-", "") + ": " + textOf(x).replace(/^\d+:\d\d/, ""));
   await t.test("its thoughts, its text and its calls, in order", async () => {
     assert.deepEqual(stepsOf(await drawn("succeeded", [thinking("It is **small**.\n\nRead it."), result("a", "x")])),
-      ["log-thought: It is **small**.\n\nRead it.", "task-card: Reading it.", "task-command: $ lsx"]);
+      ["thought: It is **small**.\n\nRead it.", "said: Reading it.", "command: $ lsx"]);
   });
   await t.test("no thoughts, no line", async () => {
     for (const thoughts of ["", undefined, { text: "Read it." }]) {
-      assert.equal(named(await drawn("succeeded", [thinking(thoughts)]), "log-thought").length, 0);
+      assert.equal(named(await drawn("succeeded", [thinking(thoughts)]), "terminal-thought").length, 0);
     }
   });
   await t.test("long thoughts show their first part, and the rest when asked", async () => {
     const { card, task } = await drawnCard("running", [thinking(long)]);
-    assert.match(textOf(named(card.el, "log-thought")[0]), /word …Show 36 more words$/);
-    named(card.el, "log-more")[0].listeners.click();
-    assert.equal(textOf(named(card.el, "log-thoughts")[0]), long);
-    assert.equal(named(card.el, "log-more").length, 0);
+    assert.match(textOf(named(card.el, "terminal-thought")[0]), /word …Show 36 more words$/);
+    named(card.el, "terminal-more")[0].listeners.click();
+    assert.equal(textOf(named(card.el, "terminal-thoughts-text")[0]), long);
+    assert.equal(named(card.el, "terminal-more").length, 0);
     // The task starts again later, so every step draws again.
     card.redraw({ ...task, startedAt: "2026-12-25T09:59:00Z" });
-    assert.equal(textOf(named(card.el, "log-thoughts")[0]), long);
+    assert.equal(textOf(named(card.el, "terminal-thoughts-text")[0]), long);
   });
   await t.test("thoughts longer than the transcript keeps say so once they all show", async () => {
-    assert.match(textOf(named(await drawn("succeeded", [thinking("Say hello.", { thoughtsSize: 91204 })]), "log-thought")[0]), /Say hello\.Cut to its first 10 bytes, of 91,204 bytes\.$/);
+    assert.match(textOf(named(await drawn("succeeded", [thinking("Say hello.", { thoughtsSize: 91204 })]), "terminal-thought")[0]), /Say hello\.Cut to its first 10 bytes, of 91,204 bytes\.$/);
   });
   await t.test("a subagent's steps stand under its name", async () => {
     const el = await drawn("succeeded", [thinking("Mine."), result("a", "x"), thinking("Its own.", { subagent: "Look around" }), result("a", "y", { subagent: "Look around" }), { kind: "turn", body: { thoughts: "Mine again." } }]);
-    assert.deepEqual(stepsOf(el), ["log-thought: Mine.", "task-card: Reading it.", "task-command: $ lsx", "log-subagent: Look aroundsubagent",
-      "log-thought task-inner: Its own.", "task-card task-inner: Reading it.", "task-command task-inner: $ lsy", "log-thought: Mine again."]);
+    assert.deepEqual(stepsOf(el), ["thought: Mine.", "said: Reading it.", "command: $ lsx", "subagent: Look aroundsubagent",
+      "thought terminal-inner: Its own.", "said terminal-inner: Reading it.", "command terminal-inner: $ lsy", "thought: Mine again."]);
   });
 });
 
 test("a task that works opens at its newest step, and one that ended at its top", async (t) => {
   const cases = [
     { name: "running", state: "running", scrollCount: 1, cursorCount: 1 },
+    { name: "running, where its reader left it at its end", state: "running", place: { scrollTop: 700, atEnd: true }, scrollCount: 1, cursorCount: 1 },
+    { name: "running, but back where its reader left it above its end", state: "running", place: { scrollTop: 700, atEnd: false }, scrollCount: 0, cursorCount: 1 },
     { name: "succeeded", state: "succeeded", scrollCount: 0, cursorCount: 0 },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
-      page.open(1000);
+      open(1000, c.place);
       const el = await drawn(c.state, [call("a", "shell", { command: "make" })]);
       assert.equal(el.scrollCount, c.scrollCount);
-      assert.equal(named(el, "task-cursor").length, c.cursorCount);
+      assert.equal(named(el, "terminal-cursor").length, c.cursorCount);
     });
   }
 });
@@ -238,28 +284,29 @@ test("a working task's page follows its newest step until the viewer scrolls up"
     { name: "scrolled up and back to the end", cardHeight: 1000, scroll: [200, 400], want: 500 },
     { name: "scrolled up with the end still in view", cardHeight: 590, scroll: [100, 50], want: 50 },
     { name: "scrolled down to what is under the transcript", cardHeight: 1000, scroll: [650], want: 650 },
+    { name: "going back to a place it is still too short for", cardHeight: 1000, place: { scrollTop: 900, atEnd: false }, scroll: [400], want: 400 },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
-      page.open(c.cardHeight);
+      open(c.cardHeight, c.place);
       const { card, task } = await drawnCard("running", [call("a", "shell", { command: "make" })]);
-      for (const top of c.scroll) page.scrollTo(top);
+      for (const top of c.scroll) page.scrollTo({ top });
       // A step comes, 100 px tall.
-      page.cardHeight += 100;
+      grow(100);
       card.redraw(task);
       assert.equal(page.scrollTop, c.want);
     });
   }
   await t.test("a card that left the page lets go of it", async () => {
-    page.open(1000);
+    open(1000);
     const { card, task } = await drawnCard("running", [call("a", "shell", { command: "make" })]);
-    assert.equal(page.listeners.size, 1);
+    assert.equal(scrollListeners.size, 1);
     card.el.isConnected = false;
-    page.scrollTo(0);
-    assert.equal(page.listeners.size, 0);
+    page.scrollTo({ top: 0 });
+    assert.equal(scrollListeners.size, 0);
     // A run's page puts its card back after it showed the run's definition.
     card.el.isConnected = true;
     card.redraw(task);
-    assert.equal(page.listeners.size, 1);
+    assert.equal(scrollListeners.size, 1);
   });
 });

@@ -1,3 +1,6 @@
-/* New repository: its form as a card three sidebars wide, as the New repository screen lays it out. Layout only; the
-   card and its fields are components.css's. */
-.new-repository { max-width: calc(3 * var(--size-sidebar)); }
+/* New repository (new.js): its name beside a wider line on what it is, then who sees it, and what makes it over what comes next. Layout
+   only; the components draw everything else. */
+.new-repository { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-20); }
+.new-repository .new-repository-line { flex-grow: 1.5; }
+.new-repository-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); }
+.new-repository-end > p { flex: 1 1 240px; margin: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); }

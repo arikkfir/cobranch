@@ -143,10 +143,13 @@ func task(t agents.Task) *Task {
 		Branch: text(t.Branch), ThreadID: idOf(t.ThreadID), Sha: text(t.SHA), State: TaskState(strings.ToUpper(string(t.State))), Reason: t.Reason, Summary: t.Summary, SummaryHTML: text(t.SummaryHTML),
 		CancelledBy: agentPrincipal(t.CancelledBy), CreatedAt: t.CreatedAt.UTC(), Version: int(t.Version), SpentUsd: t.Spent.String(),
 		InputTokens: t.InputTokens, CacheReadTokens: t.CacheReadTokens, CacheWriteTokens: t.CacheWriteTokens, OutputTokens: t.OutputTokens,
-		Cap: optionalUSD(t.Cap), Private: t.Private, StartProblem: startProblem(t.StartProblem)}
+		Cap: optionalUSD(t.Cap), Private: t.Private, BranchNumber: unlessZero(int(t.BranchNumber)), CapReached: t.CapReached, StartProblem: startProblem(t.StartProblem)}
 	if t.RunNumber != 0 {
 		run := int(t.RunNumber)
 		out.Run = &run
+	}
+	if i := t.Issue; i != nil {
+		out.Issue = &TaskIssue{Number: i.Number, Identifier: i.Identifier, Title: i.Title, TaskIndex: int(i.TaskIndex)}
 	}
 	if !t.StartedAt.IsZero() {
 		at := t.StartedAt.UTC()
@@ -220,7 +223,7 @@ func taskInput(ctx context.Context, in TaskInput) (uuid.UUID, agents.TaskInput, 
 }
 
 // taskFilter is the filter of a list of tasks.
-func taskFilter(ctx context.Context, agent *string, states []TaskState, repositoryID, branchID *string, after *string) (agents.TaskFilter, error) {
+func taskFilter(ctx context.Context, agent *string, states []TaskState, repositoryID, branchID, issueID, after *string) (agents.TaskFilter, error) {
 	var f agents.TaskFilter
 	var err error
 	if f.AgentID, err = inputID(ctx, agent, "agent.invalid"); err != nil {
@@ -230,6 +233,9 @@ func taskFilter(ctx context.Context, agent *string, states []TaskState, reposito
 		return f, err
 	}
 	if f.BranchID, err = inputID(ctx, branchID, "branch.invalid"); err != nil {
+		return f, err
+	}
+	if f.IssueID, err = inputID(ctx, issueID, "issue.invalid"); err != nil {
 		return f, err
 	}
 	for _, s := range states {

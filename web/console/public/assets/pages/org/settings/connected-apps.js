@@ -1,47 +1,55 @@
-import { accessWords, appFrom, appReach, appsCount } from "../../../lib/apps.js";
-import { h } from "../../../lib/dom.js";
-import { failure } from "../../../lib/forms.js";
-import { fromNow, when } from "../../../lib/format.js";
-import { avatar, icon } from "../../../lib/icons.js";
-import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
+// Settings · Connected apps of an organization (Figma "Settings", Connected apps): each app that its members let act for them
+// here, with what it does and how many let it, and in its menu who they are. It is read by whoever manages keys, and changes
+// nothing: only the member who let an app act ends that, from their account.
 
-export const tab = { label: "Connected apps", order: 35 };
+import { accessWords, appReach } from "../../../lib/apps.js";
+import { appHost, onThisComputer } from "../../../lib/consent.js";
+import { openDialog } from "../../../lib/dialog.js";
+import { h } from "../../../lib/dom.js";
+import { fromNow, plural, when } from "../../../lib/format.js";
+import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
+import { filteredList } from "../../../lib/rowsearch.js";
+import { appDeeds, peopleOf } from "../../../lib/sentences/apps.js";
+import { failure, listOf, listRow, rowAside, settingsCard, statusSentence } from "../../../lib/ui/containers.js";
+import { menuItem, moreButton } from "../../../lib/ui/overlay.js";
+import { personAvatar } from "../../../lib/ui/people.js";
+
+export const tab = { label: "Connected apps", order: 35, glyph: "plug" };
 export const allowed = (can) => can("org.principals.manage");
 export const view = "organization.connected-apps";
 export default ({ org, main }) => showConnectedApps(org, main);
 
-// showConnectedApps lists, for a viewer with org.principals.manage, the apps the organization's members let act as
-// them here: each app, where it is from, whose it is, what it may do, when it was allowed and when it last acted. It
-// only reads: a member ends an app's access from their own account. It follows the apps while it shows, and draws
-// itself again once they change, keeping the filter.
+const personName = (connection) => connection.person?.displayName ?? "Someone since gone";
+const actedWords = (at) => (at ? "last acted " + fromNow(at) : "never acted");
+
+// showConnectedApps draws the page from the connections, each a person's to an app, which it follows while it shows, and
+// again once they change. An app is told by the address of its own document, since any app may take any name.
 async function showConnectedApps(org, main) {
-  const error = failure();
-  const path = "/orgs/" + org.slug + "/connected-apps";
+  const error = failure(), path = "/orgs/" + org.slug + "/connected-apps";
   const list = await readTagged(path);
-  const apps = list.data.connectedApps;
-  const orgNames = new Map([[org.id, org.name]]);
-  const twoLines = (first, second) => h("td", { class: "cell-two-lines" }, h("span", {}, first), h("span", {}, second));
-  const row = (a) => h("tr", { "data-filter": (a.app.name + " " + appFrom(a) + " " + (a.person ? a.person.displayName : "")).toLowerCase() },
-    twoLines(a.app.name, appFrom(a)),
-    h("td", {}, a.person ? h("div", { class: "cell-person" }, avatar(a.person.displayName), h("span", {}, a.person.displayName)) : h("span", { class: "cell-muted" }, "Someone since gone")),
-    twoLines(accessWords[a.access] || a.access, appReach(a, orgNames)),
-    h("td", { class: "cell-muted" }, when(a.createdAt)),
-    h("td", { class: "cell-muted" }, a.lastUsedAt ? fromNow(a.lastUsedAt) : "never"));
-  const rows = apps.map(row);
-  const none = h("p", { class: "cell-muted", hidden: true }, "No app matches.");
-  const table = h("table", { class: "table" }, h("thead", {}, h("tr", {}, ["App", "Person", "Access", "Approved", "Last acted"].map((t) => h("th", {}, t)))), h("tbody", {}, rows));
-  const filter = h("input", { type: "search", placeholder: "Filter apps", "aria-label": "Filter apps", oninput: () => {
-    const q = filter.value.trim().toLowerCase();
-    const visibleCount = rows.filter((r) => { r.hidden = !!q && !r.dataset.filter.includes(q); return !r.hidden; }).length;
-    table.hidden = !visibleCount;
-    none.hidden = !!visibleCount;
-  } });
-  main.replaceChildren(error.el,
-    h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Connected apps"),
-      h("p", { class: "section-header-description" }, "Apps that members let act as them. An app acts as its person, within what they allowed, in the organizations they chose. A member ends an app's access from their account."))),
-    ...(apps.length ? [h("div", { class: "filters" }, h("div", { class: "input" }, icon("search"), filter), h("span", { class: "filters-count" }, appsCount(apps))), table, none]
-      : [h("div", { class: "card empty-centred" }, h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon("link")), h("h2", { class: "empty-title" }, "No connected apps"),
-        h("p", { class: "empty-description" }, "Apps that members let act as them show here, with who let them and what they may do.")))]));
+  const rows = [...Map.groupBy(list.data.connectedApps, (c) => c.app.id).values()].map((connections) => appRow(org, connections));
+  const { listing, search } = filteredList(rows, "Filter apps", "No app matches.", "Look for another app, address or person.");
+  main.replaceChildren(error.el, settingsCard({ title: "Connected apps", about: "Apps that members let act for them, such as Claude Code.",
+    actions: search,
+    foot: rows.length ? "An app does what its person may do here, and no more than they allowed it. They end its access from their own account." : null },
+  ...(rows.length ? listing : [statusSentence("neutral", "plug", "No app is connected.", "Those that members let act for them show here, with who let them and what they may do.")])));
   const still = () => error.el.isConnected;
   followLists([[path, list.tag]], still, () => drawAgain(() => showConnectedApps(org, main), still));
+}
+
+// appRow is an app: where it is from, what it does as those who let it, when it last did, and how many they are.
+function appRow(org, connections) {
+  const { app } = connections[0], host = appHost(app.id), people = peopleOf(connections), lastUsedAt = connections.map((c) => c.lastUsedAt).filter(Boolean).sort().at(-1);
+  return listRow({ glyph: "plug", title: app.name, meta: [host, appDeeds(people), actedWords(lastUsedAt)].join(" · "), wrapped: true,
+    "data-filter": [app.name, host, ...connections.map(personName)].join(" ").toLowerCase() },
+  rowAside(plural(people.length, "member")), moreButton("More for " + app.name, () => [menuItem("See who let it", { glyph: "eye", onclick: () => showPeople(org, connections) })]));
+}
+
+// showPeople says who let an app act, and for each time they did what it may do and where, since when, and when it last did.
+function showPeople(org, connections) {
+  const { app } = connections[0], orgNames = new Map([[org.id, org.name]]);
+  const several = connections.length > peopleOf(connections).length ? " Whoever allowed it more than once has a row for each time." : "";
+  openDialog({ title: app.name, wide: true, body: [h("p", {}, "From " + appHost(app.id) + ". It acts as each of them, within what they allowed it." + several),
+    listOf(connections.map((c) => listRow({ lead: personAvatar(personName(c), { size: 32 }), title: personName(c), wrapped: true,
+      meta: [accessWords[c.access], appReach(c, orgNames), onThisComputer(c.redirectURI) ? "on their computer" : null, "since " + when(c.createdAt), actedWords(c.lastUsedAt)].filter(Boolean).join(" · ") })), { flush: true })] });
 }

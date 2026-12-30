@@ -310,7 +310,9 @@ function seq(spec) {
       x0 = Math.max(margin, Math.min(width - margin - w, x0));
       const lines = s.note.split('\n').flatMap(l => wrap(l, w - 32, 11.5));
       const h = 12 + lines.length * 15;
-      body += `<rect x="${r(x0)}" y="${r(y - 12)}" width="${r(w)}" height="${r(h)}" rx="6" class="note${toneOf(s.tone) && ' tone-' + s.tone}"/>` +
+      // A tone's fill is translucent in dark, so the ground under it keeps the lifelines from crossing the words.
+      const box = `<rect x="${r(x0)}" y="${r(y - 12)}" width="${r(w)}" height="${r(h)}" rx="6" class=`;
+      body += `${box}"ground"/>${box}"note${toneOf(s.tone) && ' tone-' + s.tone}"/>` +
         lines.map((l, i) => text(x0 + 12, y + 5 + i * 15, l, 't-body', 'start')).join('');
       y += h + 16;
       continue;
