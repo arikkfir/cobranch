@@ -3,6 +3,7 @@
 // (lib/conversationhost.js), whose other places are in conversationhost.test.js. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
+import { ScrolledPage } from "./support/scrolledpage.js";
 import { app, answers, asked, hold, resizeWindow, settled, tellWindow } from "./support/shell.js";
 
 const { artifactSubject } = await import("../public/assets/lib/artifact.js");
@@ -42,6 +43,7 @@ const threadOf = (id, messages, extra = {}) => ({ id, version: 1, createdAt: "20
 const secrets = threadOf("t2", [said("m3", "@builder Two secrets share a limit.", { askedAgent: builder }), said("m4", "They do.", { author: builder })]);
 const mirror = threadOf("t1", [said("m1", "# The mirror\n\nIt fell behind."), said("m2", "Fixed.", { author: omer })], { resolvedAt: "2026-12-18T10:00:00Z", resolvedBy: noa });
 
+const scrolledPage = new ScrolledPage();
 const page = () => conversationElement();
 const rows = () => page().querySelectorAll(".thread-row");
 const rowNamed = (title) => rows().find((row) => row.querySelector(".thread-row-title").textContent === title);
@@ -95,6 +97,7 @@ test("threadWords", () => {
     { name: "a deleted message is passed over", bodies: [null, "What is left."], want: { title: "What is left.", words: "" } },
     { name: "a thread of deleted messages", bodies: [null, null], want: { title: "Deleted messages", words: "" } },
     { name: "a message of a rule alone", bodies: ["---"], want: { title: "No words", words: "" } },
+    { name: "a thread whose messages haven't come yet", bodies: [], want: { title: "No words", words: "" } },
   ];
   for (const { name, bodies, want } of cases) assert.deepEqual(threadWords(bodies.map((body, i) => said("m" + i, body ?? "", body === null ? { deletedAt: "2026-12-18T10:00:00Z" } : {}))), want, name);
 });
@@ -251,9 +254,10 @@ test("a phone shows the list, or the thread that the address names, whose way ba
   press(rowNamed("The mirror"));
   await settled();
   assert.deepEqual([showsThread(), shownRow()], [true, ["The mirror"]]);
+  scrolledPage.scrollTo({ top: 900 });
   press(button("Threads"));
   await settled();
-  assert.deepEqual([showsThread(), location.hash], [false, ""]);
+  assert.deepEqual([showsThread(), location.hash, scrolledPage.scrollTop], [false, "", 0], "from its top");
   document.body.focus();
   press(button("New thread"));
   await settled();
@@ -321,6 +325,22 @@ test("a composer has the height of its words as its thread shows, since one that
   await settled();
   assert.deepEqual([composerText().value.length, composerText().style.height], [35, "76px"]);
   composerText().value = "";
+});
+
+test("an agent's page has its heading, over the threads of the viewer's conversation with it", async () => {
+  const id = "01a2c449-0000-7000-8000-000000000001", { default: showAgents, placement, subject } = orgPages.get("agents");
+  const critic = { id, name: "Critic", username: "critic" }, conversationPath = "/orgs/acme/agents/" + id + "/conversation";
+  Object.assign(answers, { ["/orgs/acme/agents/" + id]: critic, [conversationPath]: { threads: [secrets] } });
+  state.setAgents(org, [critic], true);
+  await showOther();
+  location.href = "https://cobranch.test/acme/agents/" + id + "/conversation";
+  const route = { org, can: () => true, sub: id, rest: ["conversation"] };
+  const main = frame({ ...route, crumbs: [{ label: "Conversation" }], subject: { ...await subject(route), placement: placement(route) } });
+  await showAgents({ ...route, main });
+  await settled();
+  await settled();
+  assert.deepEqual([main.querySelector("h1").textContent.startsWith("Your conversation with Critic."), main.querySelectorAll(".segment").find((el) => el.getAttribute("aria-current"))?.textContent], [true, "AgentCritic"]);
+  assert.deepEqual([asked.includes(conversationPath), page().hidden, shownRow()], [true, false, ["Two secrets share a limit."]]);
 });
 
 test("the switch between conversations", async (t) => {
