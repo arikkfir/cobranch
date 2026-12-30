@@ -9,7 +9,7 @@ import { h } from "./dom.js";
 import { act, rendered, startDelivery } from "./environment.js";
 import { environmentParts } from "./environmentparts.js";
 import { addressLink, clusterName } from "./environments.js";
-import { cantStart, capitalized, doingOrState, shortSHA, whenExactly } from "./format.js";
+import { cantStart, doingOrState, shortSHA, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
 import { readTagged } from "./live.js";
 import { candidateFor } from "./mergequeue.js";

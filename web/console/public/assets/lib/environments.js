@@ -1,9 +1,7 @@
-import { copyBranchName } from "./code.js";
-import { dryRunWord, isTornDown, tagLink } from "./deliveries.js";
+import { dryRunWord, isTornDown } from "./deliveries.js";
 import { h } from "./dom.js";
 import { cantStart } from "./format.js";
 import { icon } from "./icons.js";
-import { candidateFor, candidateWords } from "./mergequeue.js";
 import { targetDelivers } from "./sentences/environments.js";
 import { link } from "./ui/actions.js";
 import { card, cardFootnote } from "./ui/containers.js";
