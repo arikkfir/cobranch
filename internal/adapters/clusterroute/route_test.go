@@ -102,12 +102,13 @@ type target struct {
 
 func (t target) API() (*url.URL, http.RoundTripper) { return t.api, credentials{} }
 
-// routes is the Routes of one Helm root, whose pod holds token, until deadline; open says whether it still runs, and
-// why why its environment's cluster can't be reached. Each look fails with lookErr, or, when looks hang, once its
-// context ends.
+// routes is the Routes of one Helm root, whose pod holds token, which expires ttl after each request finds its route;
+// open says whether it still runs, and why why its environment's cluster can't be reached. Each look fails with lookErr,
+// or, when looks hang, once its context ends.
 type routes struct {
 	token   string
 	route   deliverer.Route
+	ttl     time.Duration
 	why     string
 	mu      sync.Mutex
 	open    bool
@@ -125,7 +126,9 @@ func (r *routes) Route(ctx context.Context, tokenHash []byte) (deliverer.Route, 
 	case r.why != "":
 		return deliverer.Route{}, r.why, nil
 	}
-	return r.route, "", nil
+	route := r.route
+	route.Deadline = time.Now().Add(r.ttl)
+	return route, "", nil
 }
 
 func (r *routes) RouteOpen(ctx context.Context, _ deliverer.Route) (bool, error) {
@@ -189,8 +192,8 @@ func newFixture(t *testing.T, limits clusterroute.Limits, change func(*routes)) 
 		t.Fatal(err)
 	}
 	token := auth.NewSecret(auth.PrefixDeliveryToken)
-	rs := &routes{token: token, open: true, route: deliverer.Route{RootID: uuid.New(), DeliveryID: uuid.New(), Root: "shop",
-		Environment: deliverer.Environment{Namespace: "shop"}, Deadline: time.Now().Add(time.Hour), Target: target{api: api}}}
+	rs := &routes{token: token, open: true, ttl: time.Hour, route: deliverer.Route{RootID: uuid.New(), DeliveryID: uuid.New(), Root: "shop",
+		Environment: deliverer.Environment{Namespace: "shop"}, Target: target{api: api}}}
 	if change != nil {
 		change(rs)
 	}
@@ -375,7 +378,7 @@ func TestRouteCutsWatches(t *testing.T) {
 		end    func(*routes)
 	}{
 		{name: "its root ends", end: (*routes).end},
-		{name: "its token expires", change: func(r *routes) { r.route.Deadline = time.Now().Add(100 * time.Millisecond) }},
+		{name: "its token expires", change: func(r *routes) { r.ttl = time.Second }}, // long enough for the first event
 		{name: "a look at its root fails", end: (*routes).failLooks},
 		{name: "a look at its root takes too long", end: (*routes).hang},
 	}
