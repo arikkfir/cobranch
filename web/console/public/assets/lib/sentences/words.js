@@ -1,6 +1,18 @@
-// The words that every page's sentences share: how a sentence says a count.
+// The words that every page's sentences share: how a sentence says a count, and what the server says.
 
+import { plainText } from "../ansi.js";
 import { capitalized } from "../format.js";
+
+// unstopped is a sentence without its stop, for one that another follows or that stands alone.
+export const unstopped = (text) => text.replace(/[.\s]+$/, "");
+
+// sentence is what the server, or an estimate, says of something as a sentence of its own, and none for nothing. One that
+// starts with the name of a file keeps it as it is. sentences are those of parts that say something, one after another.
+export function sentence(text) {
+  const words = unstopped(plainText(text || ""));
+  return words && (words.startsWith("cobranch.yaml") ? words : capitalized(words)) + ".";
+}
+export const sentences = (...parts) => parts.filter(Boolean).join(" ");
 
 const words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 

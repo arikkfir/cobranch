@@ -7,7 +7,8 @@ import { waitReason } from "../deliverywaits.js";
 import { age, cantStart, capitalized, doingOrState, fromNow, plural, shortSHA, sinceWhen } from "../format.js";
 import { candidateFor, candidateWords } from "../mergequeue.js";
 import { chartOf } from "../releases.js";
-import { environmentName, environmentStanding, liveSince, standingName, unstopped } from "./environments.js";
+import { environmentName, environmentStanding, liveSince, standingName } from "./environments.js";
+import { sentence, sentences, unstopped } from "./words.js";
 
 // standingWords is how e stands, as its row ends: what its delivery does while one runs, since when it is live, for one of
 // main or of tags, or that it published its tag, when it holds nothing whose health is known, else its standing.
@@ -19,10 +20,6 @@ export function standingWords(e) {
   if ((e.branch === "main" || e.tag) && liveSince(e)) return "Live" + liveSince(e);
   return e.health === "healthy" ? "Healthy" : environmentStanding(e).word;
 }
-
-// sentence is what the server says of something, as a sentence of its own; empty for nothing.
-const sentence = (text) => (text ? capitalized(unstopped(plainText(text))) + "." : "");
-const sentences = (...parts) => parts.filter(Boolean).join(" ");
 
 // why is why e is torn down: its branch is gone, or, while live says that the branch is not, main's targets no longer give it
 // one. An environment of tags is torn down when main drops it or its tags.
@@ -88,12 +85,16 @@ export const replaces = (d) => ended(d) && d.state === "succeeded" && !d.dryRun;
 export const firstWords = (e) => (candidateFor(e.candidate, e.branch) ? "No deliveries yet. The merge queue delivers the candidate's commit here."
   : "No deliveries yet. " + (e.branch ? "A push to " + e.branch : "A tag that its target matches") + " delivers it.");
 
-// objectAmount is how much of object o is there, for a kind that counts, "3 of 3 ready", or "1 of 1 done" for one that ends,
-// and how old it is.
-export function objectAmount(o) {
+// readyWords says how much of object o is there, for a kind that counts: "3 of 3 ready", or "1 of 1 done" for one that ends.
+export function readyWords(o) {
   const [count, of] = (o.readiness || "").split("/");
+  return of ? count + " of " + of + (["Job", "CronJob"].includes(o.kind) ? " done" : " ready") : o.readiness || "";
+}
+
+// objectAmount is readyWords, and how old o is.
+export function objectAmount(o) {
   const days = o.createdAt ? Math.floor((Date.now() - new Date(o.createdAt)) / 86400000) : 0;
-  return [of ? count + " of " + of + (["Job", "CronJob"].includes(o.kind) ? " done" : " ready") : o.readiness, o.createdAt ? (days ? days + " d" : age(o.createdAt)) : null].filter(Boolean).join(" \u00b7 ") || null;
+  return [readyWords(o), o.createdAt ? (days ? days + " d" : age(o.createdAt)) : null].filter(Boolean).join(" \u00b7 ") || null;
 }
 
 // releaseAmount is the chart that Helm release r was made from, and which revision of it runs.

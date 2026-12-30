@@ -9,9 +9,9 @@ import { section, states } from "./specimens.js";
 import { aiButton, dangerButton, destructiveButton, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, softButton, valueButton } from "./ui/actions.js";
 import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardPart, cardSection, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, eventSubject, fact, factsAcross, factsHeader,
   factsOf, figuresOf, hero, hint, inkTile, invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, noValue, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection,
-  panelViewer, rowAside, sectionHeader, settingsCard, sideAside, sideCard, sideFacts, sideLine, sideLines, sideNote, sideSection, standing, standings, statusSentence, wayIn, waysForward, waysIn, well } from "./ui/containers.js";
+  panelViewer, reportCard, rowAside, sectionHeader, settingsCard, sideAside, sideCard, sideFacts, sideLine, sideLines, sideNote, sideSection, standing, standings, statusSentence, wayIn, waysForward, waysIn, well } from "./ui/containers.js";
 import { fileDocument } from "./ui/code.js";
-import { cell, historyOf, historyStep, lineOfStops, numberCell, shareMeter, table, tableBody, tableRow } from "./ui/data.js";
+import { cell, historyOf, historyStep, lineOfStops, numberCell, objectChange, objectChanges, shareMeter, table, tableBody, tableRow } from "./ui/data.js";
 import { editableWord, formField, searchField, sentence, sentences, textField } from "./ui/forms.js";
 import { agentAvatar, personAvatar, principal, principalFace } from "./ui/people.js";
 import { codeChip, pill, statusDisc, statusIcon, statusWord } from "./ui/status.js";
@@ -106,6 +106,12 @@ export const containerSpecimens = () => [
         cardPart("What it ran before", historyOf("Deliveries", [historyStep({ state: "holds", title: "Show pushes as they land", href: "#", code: h("code", {}, "8d10c4e"), words: "14 minutes ago · #215 · push", took: "22 s" })]), ghostButton("Older deliveries")),
         cardPart("What waits", cardNote("Nothing.")),
         cardPart("Where it runs", factsAcross(fact("Namespace", "storefront-production", { code: true }), fact("Address", h("a", { href: "#" }, "storefront.example.com"), { code: true }), fact("Branch", "main", { code: true }))))])),
+  section("Report cards", "How one part of a thing went, such as a root of a delivery: what became of it, in a sentence that its name opens, over a line about it, with its state across from them. Under that are the facts of its kind in a strip, and what it changed.",
+    [["Report card", "reportCard()"]],
+    () => states(["Changes", reportCard({ glyph: "layers", name: "infra", says: "changed two resources and added one.", about: "The plan’s values are never shown.", mark: pill("Applied", { tone: "success" }), facts: [fact("Depends on", "network", { code: true })] },
+      objectChanges("What infra holds", [objectChange({ tone: "success", glyph: "plus", name: "google_storage_bucket.docs", word: "Added" }), objectChange({ tone: "warning", glyph: "pencil", name: "google_cloud_run_service.api", detail: "template", word: "Changed" })]), ghostButton("Show 12 without a change", { size: "s" }))],
+    ["Facts alone", reportCard({ glyph: "box", name: "storefront", says: "is at revision 12, deployed.", mark: pill("Deployed", { tone: "success" }), facts: [fact("Release", "storefront", { code: true }), fact("Chart", "storefront 1.4.0", { code: true })] })],
+    ["Not started", reportCard({ glyph: "boxes", name: "storefront", says: "waits for infra.", mark: pill("Waiting", { tone: "neutral" }) })])),
   section("Lists", "List holds rows, each one thing: its title over what more there is to say, and at its end how it stands and what can be done. Pointing at a row tints it, and the one that a pane or a form shows is picked; no line divides them. A row about a thing leads with its icon in a square, or with a picture of the file. A row of one line says the rest beside its title. What is longer than its line is cut, and shows whole under the pointer; a setting's words, and those a page says nowhere else, wrap. An Event is what someone did, and when. On a line, a day of what agents did runs from face to face: each names what it was about, says more under it where there is more to say, and ends with what it needs and what it cost.",
     [["List row", "listOf() listRow() rowAside()"], ["Event", "eventsOf() eventRow() eventSubject()"]],
     () => states(["Default", card({}, listOf(noa()))], ["Hover", card({}, listOf(noa({ "data-held": "hover" })))], ["Selected", card({}, listOf(noa({ selected: true })))], ["Focus", card({}, listOf(noa({ href: "#", whole: true, "data-held": "focus" })))],

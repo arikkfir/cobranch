@@ -15,7 +15,7 @@ import { icon } from "./icons.js";
 import { handOrdered, placeIn, placeItem, savePlace, takeDrags } from "./issuedrag.js";
 import { changeIssue, clickedIssue, createGroups, issueAPIPath, issueOf, keyedIssue, leafOf, loadAgain, markSelection, moveItem, noteWords, placeLeaves, selectIssue, selectNone,
   showGroups, stopGroups } from "./issuegroups.js";
-import { agentMark, blockedByMark, branchHref, duplicateDialog, epicIcon, holdsIssues, issueKeyLink, issuePath, labelPill, mayMove, moveDialog, progressMeter, propertyIcon } from "./issues.js";
+import { agentMark, blockedByMark, duplicateDialog, epicIcon, holdsIssues, issueBranchLink, issueKeyLink, issuePath, labelPill, mayMove, moveDialog, progressMeter, propertyIcon } from "./issues.js";
 import { groupLeading } from "./issuetable.js";
 import { alikeProperties, boardOf, groupWord, isOnward, issueEstimates, issuePriorities, movedCounts, movedIssue, movedPlace, propertyWords } from "./issueviews.js";
 import { principalAvatar } from "./principal.js";
@@ -23,7 +23,7 @@ import { go } from "./router.js";
 import { reveal } from "./scroll.js";
 import { dragSentence } from "./sentences/issues.js";
 import { me } from "./state.js";
-import { branchStageIcon, issueStatuses, issueStatusIcon } from "./statusicons.js";
+import { issueBranchIcon, issueStatuses, issueStatusIcon } from "./statusicons.js";
 import { subjectLine } from "./subjectline.js";
 import { secondaryButton } from "./ui/actions.js";
 import { boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, draggedCardClass, issueCard, pickedCardClass, takingCellClass } from "./ui/data.js";
@@ -118,7 +118,7 @@ export function cardOf(t, i, saving = false) {
     marks: [shows("blocked_by") ? blockedByMark(i) : null, agentMark(i)].filter(Boolean),
     labels: shows("labels") ? i.labels.map(labelPill) : [],
     facts: t.shown.properties.filter(shows).map((p) => factOf(t, i, p)).filter(Boolean),
-    branches: [...branches.slice(0, shownBranchCount).map((b) => branchOf(t, b)), moreCount > 0 ? cardMore("+" + moreCount + " more branch" + (moreCount === 1 ? "" : "es")) : null].filter(Boolean),
+    branches: [...branches.slice(0, shownBranchCount).map((b) => cardBranch(issueBranchIcon(b), issueBranchLink(t.org, i, b))), moreCount > 0 ? cardMore("+" + moreCount + " more branch" + (moreCount === 1 ? "" : "es")) : null].filter(Boolean),
     person: !shows("assignee") ? null : i.assignee ? principalAvatar(i.assignee, { alone: true }) : unclaimedAvatar(null, { alone: true }),
   }, { saving, "data-number": String(i.number), tabindex: "-1", draggable: (t.can("issues.write", i) || handOrdered(t)) && !saving ? "true" : null });
 }
@@ -143,10 +143,6 @@ function factOf(t, i, p) {
   }
   return null;
 }
-
-// branchOf is a branch of an issue on its card: how far it got, as its icon, and its name, which opens it while it is live.
-const branchOf = (t, b) => cardBranch(branchStageIcon(b), b.deleted ? h("span", { title: b.name }, b.name)
-  : h("a", { href: branchHref(t.org, b.repository.slug, b.name), "data-nav": "", draggable: "false", title: b.name }, b.name));
 
 // droppedIn is what dropping the card on the cell leaf changes: the issue (movedIssue), its place in the epic (placeIn), or
 // both, or null when the drop would change nothing, or an issue that the viewer doesn't hold issues.write on, or

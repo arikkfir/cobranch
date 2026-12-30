@@ -57,7 +57,7 @@ globalThis.fetch = async (url, { headers }) => {
 };
 const { setConfig } = await import("../public/assets/lib/state.js");
 setConfig({ restURL: "https://api.test" });
-const { archivedBranch, branchIcon, branchStageIcon, issueIcon, issueStatuses, listsOf, statusesOf } = await import("../public/assets/lib/statusicons.js");
+const { archivedBranch, branchIcon, issueBranchIcon, issueIcon, issueStatuses, listsOf, statusesOf } = await import("../public/assets/lib/statusicons.js");
 
 test("listsOf reads an organization's issues by their numbers and a repository's branches whole", () => {
   const filterOf = (path) => {
@@ -113,7 +113,9 @@ test("an icon says its status, and names what the page follows it by", () => {
       data: { ...branch("done"), statusShown: "Merged merged" } },
     { name: "an archived branch, which stays as it is", el: branchIcon("acme", "website", { name: "old", archived: true }), label: "Archived",
       tone: "merged", data: {} },
-    { name: "a branch that a list of issues says, which follows nothing", el: branchStageIcon({ name: "fix", stage: "reviewed" }), label: "Reviewed", tone: "success", data: {} },
+    { name: "an issue's branch, which follows nothing", el: issueBranchIcon({ name: "fix", status: "blocked", stage: "reviewed" }), label: "Blocked", tone: "danger", data: {} },
+    { name: "an issue's branch whose push isn't worked out", el: issueBranchIcon({ name: "fix", stage: "reviewed" }), label: "Reviewed", tone: "success", data: {} },
+    { name: "an issue's branch that was archived", el: issueBranchIcon({ name: "fix", status: "ready", stage: "abandoned", deleted: true }), label: "Abandoned", tone: "neutral", data: {} },
     { name: "an issue number past what an issue has", el: issueIcon("acme", { number: 2 ** 31 }), label: null, tone: "neutral", data: {} },
   ];
   for (const c of cases) {

@@ -3,7 +3,6 @@
 // it waited, ran and has left.
 
 import { plainText } from "./ansi.js";
-import { copyTagName } from "./code.js";
 import { queuedNote } from "./deliverywaits.js";
 import { h } from "./dom.js";
 import { cantStart, commitLink, doingOrState, fromNow, shortSHA, spelledUnits, timeLeft } from "./format.js";
@@ -73,6 +72,3 @@ export function standing(at, d) {
 
 // andLeft is deliveryLeft after a dot, where a line says it after other words; nothing when deliveryLeft is null.
 export const andLeft = (d) => (deliveryLeft(d) ? " · " + deliveryLeft(d) : "");
-
-// tagLink is the tag an environment or a delivery runs, linking to its history, then Copy tag name.
-export const tagLink = (at, tag) => [link(tag, at.history(tag), { class: "environment-branch", "data-nav": "", title: "Tag " + tag }), copyTagName(tag)];

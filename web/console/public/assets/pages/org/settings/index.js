@@ -7,6 +7,7 @@ import { confirmByName } from "../../../lib/danger.js";
 import { andList } from "../../../lib/format.js";
 import { drawAgain } from "../../../lib/live.js";
 import { readOrganizations } from "../../../lib/orgs.js";
+import { arrival } from "../../../lib/place.js";
 import { publicAccessAllowed } from "../../../lib/publication.js";
 import { render } from "../../../lib/router.js";
 import { saverOf } from "../../../lib/settingvalues.js";
@@ -30,13 +31,22 @@ const installationProviders = () => config.authURL
 // can't be read: then the sentence and the dialog name its public repositories without counting them, never as none.
 const publicRepositoryCount = (org) => api("GET", "/orgs/" + org.slug + "/repos").then((d) => d.repositories.filter((r) => r.visibility === "public").length, () => null);
 
-async function showGeneral(org, main, can) {
+// showGeneral draws org's General into main, the page its viewer came to by the arrival here (lib/place.js).
+async function showGeneral(org, main, can, here = arrival) {
   const [providers, allowed, publicCount] = await Promise.all([installationProviders(), publicAccessAllowed(), org.visibility === "public" ? publicRepositoryCount(org) : 0]);
   const { name, slug } = org;
   // The island, the breadcrumbs and the heading say the organization's name, and the address its slug, so a change of
   // either draws the whole page; one of anything else draws the card, which leaves the page where it is.
   const isRenamed = () => org.name !== name || org.slug !== slug;
-  const changed = () => drawAgain(() => isRenamed() ? readOrganizations().then(render) : showGeneral(org, main, can), () => card.isConnected);
+  // The page takes its new address by itself: the old one leads here too, but by a move, which puts the focus on the heading.
+  // A viewer who moved on meanwhile stays where they went, whose page reads the new name itself.
+  const drawRenamed = () => {
+    if (arrival !== here) return null;
+    const under = location.pathname.slice(base.length).replace(/^[^/]*/, "") + location.search + location.hash;
+    history.replaceState(history.state, "", base + org.slug + under);
+    return render();
+  };
+  const changed = () => drawAgain(() => isRenamed() ? readOrganizations().then(drawRenamed) : showGeneral(org, main, can, here), () => card.isConnected);
   const save = can("org.manage") ? saverOf(org, "/orgs/" + slug, { changed }) : null;
   const card = settingsCard({ title: "General", about: "What the organization is called, and who finds it.",
     ...(save ? { foot: "Deleting the organization removes its repositories, issues and artifacts for good. It asks for its name first.", footAction: destructiveButton("Delete organization", { onclick: () => askToDelete(org) }) } : {}) },
