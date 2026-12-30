@@ -11,7 +11,7 @@ import { closeMenu } from "../public/assets/lib/menu.js";
 import { ghostButton, secondaryButton } from "../public/assets/lib/ui/actions.js";
 import { failure } from "../public/assets/lib/ui/containers.js";
 import { choicesButton, choicesValue, dialog, dialogAdd, dialogAddName, dialogNote, dialogRow, dialogRows, draftAgentButton, draftFact, draftFacts, draftSubject, draftSubjectShown, draftText, draftWords, fullSizeDialog, lockItem, menu, menuButton, menuDivider, menuGroup, menuHeading, menuItem, menuNote, moreButton, popover, popoverButton, showDraftFact, showChecked, showSaving,
-  tooltip } from "../public/assets/lib/ui/overlay.js";
+  searchMenu, tooltip } from "../public/assets/lib/ui/overlay.js";
 
 const { body } = document;
 const glyph = (name) => icon(name).outerHTML;
@@ -146,6 +146,20 @@ const rows = () => body.querySelectorAll("[role=menuitemcheckbox]");
 const press = (id) => rows().find((row) => row.querySelector(".menu-item-words").textContent === id).click();
 const pressOutside = () => body.dispatchEvent({ type: "pointerdown" });
 const pressEscape = () => document.activeElement.dispatchEvent({ type: "keydown", key: "Escape", bubbles: true });
+
+test("a menu found by name goes from its field to the first row found: Enter takes it, and the down arrow leads there", () => {
+  const taken = [], rows = ["Bug", "Docs", "Gifts"].map((name) => menuItem(name, { onclick: () => taken.push(name) })), field = h("input", { type: "search" });
+  const el = searchMenu("Labels", field, rows), press = (key) => field.dispatchEvent({ type: "keydown", key, bubbles: true, preventDefault() {} });
+  document.body.append(el);
+  rows[0].hidden = true;
+  press("Enter");
+  press("ArrowDown");
+  assert.deepEqual([taken, document.activeElement === rows[1]], [["Docs"], true]);
+  rows.forEach((row) => { row.hidden = true; });
+  press("Enter");
+  assert.deepEqual(taken, ["Docs"], "nothing found, nothing taken");
+  el.remove();
+});
 
 test("a menu of several choices saves those whose check changed, as it closes", async (t) => {
   const cases = [

@@ -374,6 +374,17 @@ test("a Field for several choices says those picked, and opens them", () => {
   assert.deepEqual([textContent, dataset.empty], ["Job build of website", "false"]);
 });
 
+test("a Field whose choices are searched opens the search over the rows it finds", () => {
+  const field = pickField(() => [searchField("Find a repository", () => {}), [h("button", { class: "menu-item" }, "web")]], { name: "Repository", searched: true });
+  document.body.replaceChildren(field);
+  const button = field.querySelector("button");
+  assert.equal(button.getAttribute("aria-haspopup"), "dialog");
+  button.click();
+  const opened = document.querySelector(".menu");
+  assert.deepEqual([opened.getAttribute("aria-label"), opened.classList.contains("menu-of-field"), !!opened.querySelector("input"), opened.querySelector(".menu-item").textContent], ["Repository", true, true, "web"]);
+  closeMenu();
+});
+
 test("a Search field searches for its words, trimmed, each time they change, and for nothing once it is cleared", () => {
   const searched = [];
   const el = searchField("Find a repository", (words) => searched.push(words));

@@ -1,7 +1,7 @@
 // A branch's six stops, from its push to where its merge runs, as a Line of stops: BranchStops, which a branch carries
 // wherever the API answers it (docs/cobranch/designs/branch-status.mdx, "The six stops").
 
-import { stopNotes } from "./sentences/stops.js";
+import { stopNotes, stopsLine } from "./sentences/stops.js";
 import { lineOfStops } from "./ui/data.js";
 
 const stopWords = { push: "Push", checks: "Checks", preview: "Preview", review: "Review", queue: "Queue", live: "Live" };
@@ -19,4 +19,15 @@ export function branchStops(label, stops, { size = "mini", linkOf = () => ({}), 
   if (!stops) return null;
   const notes = stopNotes(stops, now);
   return lineOfStops(label, Object.entries(stopWords).map(([name, word]) => ({ word, note: notes[name], selected: name === selected, ...shownState(name, stops[name]?.state ?? "not_started"), ...linkOf(name) })), { size, class: layoutClass });
+}
+
+// standings are the tone and the icon of a branch by the state of the stop it stands at.
+const standings = { running: ["info", "loader-circle"], waiting: ["warning", "user"], failed: ["danger", "octagon-alert"], done: ["success", "circle-check"] };
+
+// branchStanding is how far a branch got, in words: its tone and its icon, those of the stop it stands at, and stopsLine. One
+// that merged where nothing follows main is as far as it goes.
+export function branchStanding(stops, now) {
+  const { at } = stops, state = stops[at]?.state;
+  const [tone, glyph] = at === "review" && state === "running" ? ["ai", "bot"] : standings[state] ?? (at === "live" ? standings.done : ["neutral", "circle"]);
+  return { tone, glyph, words: stopsLine(stops, now) };
 }

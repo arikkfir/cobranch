@@ -1,7 +1,6 @@
-// Tests of an issue's files in the Console (lib/issuefiles.js): the Files card and the side
-// panel's section, and what each viewer may do from them, the
-// question that comes with a file and what is sent once it is answered, and the files a text takes from a paste or a
-// drop. Run with `node --test web/console/tests/`.
+// Tests of an issue's files in the Console (lib/issuefiles.js): Files on its page and in the side panel, and what each
+// viewer may do from them, the question that comes with a file and what is sent once it is answered, and the files a text
+// takes from a paste or a drop. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
@@ -30,26 +29,27 @@ globalThis.fetch = async (url, { method = "GET", body: sent, headers = {} } = {}
   const status = answer?.status || (answer === undefined ? 404 : 200);
   return { status, ok: status < 400, statusText: "Not Found", headers: { get: () => null }, json: async () => answer };
 };
+const { icon } = await import("../public/assets/lib/icons.js");
 const { config } = await import("../public/assets/lib/state.js");
 config.restURL = "/api";
-const { addFiles, fileMarkdown, filesCard, filesSection, takeFiles } = await import("../public/assets/lib/issuefiles.js");
+const { addFiles, fileMarkdown, filesInPanel, filesOnPage, takeFiles } = await import("../public/assets/lib/issuefiles.js");
 
 const org = { id: "o1", slug: "acme", name: "Acme" };
 const issue = { id: "i2", identifier: "ACME-2", number: 2, repository: { id: "r1", slug: "website" } };
 const repositories = (visibility) => [{ id: "r1", slug: "website", visibility }];
 const file = (changes = {}) => ({ id: "a1", title: "crash.log", kind: "file", head: 1, mediaType: "text/plain", size: 2048, openToReaders: false, readable: true, manageable: true,
-  attachedBy: { id: "u1", displayName: "Alice" }, attachedAt: new Date().toISOString(), version: 3, ...changes });
+  attachedBy: { id: "u1", displayName: "Alice" }, attachedAt: new Date(new Date().getFullYear(), 11, 27, 12).toISOString(), version: 3, ...changes });
 const page = (permissions, visibility = "private") => {
   const refreshed = [];
   return { org, issue, choices: { repositories: repositories(visibility) }, can: (p) => permissions.includes(p), path: "/orgs/acme/issues/2", refreshed,
     refresh: (message) => refreshed.push(message || ""), fail: (err) => { throw err; } };
 };
 const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
-// drawn is the Files card of files on p, a page.
+// drawn is Files on the page p, with files.
 const drawn = (p, files) => {
-  const card = filesCard(p, files);
-  body.replaceChildren(card);
-  return card;
+  const section = filesOnPage(p, files);
+  body.replaceChildren(section);
+  return section;
 };
 const reader = ["issues.read"], writer = ["issues.read", "issues.write"];
 const api = "/api/v1/orgs/acme/issues/2";
@@ -61,32 +61,28 @@ const submit = (dialog) => {
   return settled();
 };
 
-test("the Files card shows each file, who may open it and what the viewer may do", async (t) => {
-  const closed = "Its own access", open = "Everyone who reads this issue";
+test("the page's Files show each file, who may open it and what the viewer may do", async (t) => {
+  const closed = "Closed to readers", open = "Open to everyone who reads the issue";
   const cases = [
-    { name: "a writer's own closed log", permissions: writer, file: file(), says: "Text · 2.0 KiB · Alice, just now", access: closed, opens: true, menu: ["Download", "Remove from issue"] },
-    { name: "a writer's own open picture", permissions: writer, file: file({ title: "a.png", mediaType: "image/png", openToReaders: true }), says: "Picture · 2.0 KiB · Alice, just now",
-      access: open, picture: true, menu: ["Download", "Close to readers", "Remove from issue"] },
-    { name: "someone else's closed picture, for a writer", permissions: writer, file: file({ mediaType: "image/png", readable: false, manageable: false }), says: "Picture · 2.0 KiB · Alice, just now",
-      access: closed, unlinked: true, menu: ["Remove from issue"] },
-    { name: "someone else's open file, for a reader", permissions: reader, file: file({ mediaType: "application/octet-stream", openToReaders: true, manageable: false }), says: "File · 2.0 KiB · Alice, just now",
-      access: open, menu: ["Download"] },
-    { name: "a closed file, for a reader", permissions: reader, file: file({ readable: false, manageable: false }), says: "Text · 2.0 KiB · Alice, just now", access: closed, unlinked: true, menu: null },
-    { name: "a report whose sender is gone", permissions: reader, file: file({ kind: "report", mediaType: "text/markdown", openToReaders: true, manageable: false, attachedBy: undefined }),
-      says: "Report · 2.0 KiB · added just now", access: open, menu: ["Download"] },
+    { name: "a writer's own closed log", permissions: writer, file: file(), says: "Alice, Dec 27 · 2.0 KiB", access: closed, glyph: "paperclip", menu: ["Download", "Open to readers", "Remove from the issue"] },
+    { name: "a writer's own open picture", permissions: writer, file: file({ title: "a.png", mediaType: "image/png", openToReaders: true }), says: "Alice, Dec 27 · 2.0 KiB", access: open, picture: true,
+      menu: ["Download", "Close to readers", "Remove from the issue"] },
+    { name: "someone else's closed picture, for a writer", permissions: writer, file: file({ mediaType: "image/png", readable: false, manageable: false }), says: "Alice, Dec 27 · 2.0 KiB", access: closed, glyph: "paperclip", unlinked: true,
+      menu: ["Remove from the issue"] },
+    { name: "someone else's open file, for a reader", permissions: reader, file: file({ openToReaders: true, manageable: false }), says: "Alice, Dec 27 · 2.0 KiB", access: open, glyph: "paperclip", menu: ["Download"] },
+    { name: "a closed file, for a reader", permissions: reader, file: file({ readable: false, manageable: false }), says: "Alice, Dec 27 · 2.0 KiB", access: closed, glyph: "paperclip", unlinked: true, menu: null },
+    { name: "a file whose sender is gone", permissions: reader, file: file({ openToReaders: true, manageable: false, attachedBy: undefined }), says: "Added Dec 27 · 2.0 KiB", access: open, glyph: "paperclip", menu: ["Download"] },
+    { name: "a report, which says its version", permissions: reader, file: file({ kind: "report", mediaType: "text/markdown", head: 3, openToReaders: true, manageable: false }), says: "An artifact, version 3", access: open, menu: ["Download"] },
   ];
   for (const c of cases) {
     await t.test(c.name, () => {
-      const card = drawn(page(c.permissions), [c.file]);
-      const [row] = byClass(card, "list-row");
-      const [name] = byClass(row, "list-row-name");
-      assert.equal(byClass(card, "card-meta")[0].textContent, "1 file");
-      assert.equal(name.textContent, c.file.title);
-      assert.deepEqual(all(name).map((x) => x.getAttribute("href")).filter(Boolean), c.unlinked ? [] : ["/acme/artifacts/a1"]);
-      assert.equal(byClass(row, "list-row-meta")[0].textContent, c.says);
-      assert.equal(byClass(row, "pill")[0].textContent, c.access);
+      const section = drawn(page(c.permissions), [c.file]), [row] = byClass(section, "issue-file"), [name] = byClass(row, "issue-file-name");
+      assert.equal(byClass(section, "issue-section-meta")[0].textContent, "1 file");
+      assert.deepEqual([name.textContent, name.getAttribute("href")], [c.file.title, c.unlinked ? null : "/acme/artifacts/a1"]);
+      assert.equal(name.className.includes("issue-file-code"), c.file.kind === "file", "a file's name is code, and an artifact's is words");
+      assert.deepEqual([byClass(row, "issue-file-about")[0].textContent, byClass(row, "issue-file-openers")[0].textContent], [c.says, c.access]);
       assert.equal(all(row).find((x) => x.tagName === "IMG")?.getAttribute("src"), c.picture ? "http://console.test/api/v1/orgs/acme/artifacts/a1/versions/1/raw" : undefined);
-      assert.equal(!!buttonNamed(row, "Open to readers"), !!c.opens);
+      if (c.glyph) assert.equal(row.children[0].innerHTML, icon(c.glyph).innerHTML);
       const more = buttonNamed(row, "More for " + c.file.title);
       assert.equal(!!more, !!c.menu);
       if (!more) return;
@@ -95,25 +91,39 @@ test("the Files card shows each file, who may open it and what the viewer may do
       more.click();
     });
   }
-  await t.test("with no file, a writer adds one and a reader sees no card", () => {
-    assert.equal(filesCard(page(reader), []), null);
-    const card = drawn(page(writer), []);
-    assert.ok(buttonNamed(card, "Add files"));
-    assert.equal(byClass(card, "card-note").length, 1);
+  await t.test("with no file, a writer adds one and a reader sees no section", () => {
+    assert.equal(filesOnPage(page(reader), []), null);
+    const section = drawn(page(writer), []);
+    buttonNamed(section, "Add a file").click();
+    assert.deepEqual(byClass(body.children.at(-1), "menu-item").map((x) => x.textContent), ["Upload files", "An artifact that exists"]);
+    buttonNamed(section, "Add a file").click();
+    assert.equal(byClass(section, "issue-section-note").length, 1);
+  });
+  await t.test("files held over it are said to be added, until they leave", () => {
+    const held = { types: ["Files"], files: [] }, [cover, readers] = [writer, reader].map((permissions) => byClass(drawn(page(permissions), [file()]), "issue-section-cover")[0]);
+    assert.equal(readers, undefined);
+    const section = drawn(page(writer), [file()]), [shown] = byClass(section, "issue-section-cover");
+    assert.deepEqual([cover.hidden, cover.textContent], [true, "Drop to add them to ACME-2"]);
+    section.dispatchEvent({ type: "dragenter", dataTransfer: { types: ["text/plain"], files: [] } });
+    assert.equal(shown.hidden, true, "words held over it are none of its business");
+    section.dispatchEvent({ type: "dragenter", dataTransfer: held });
+    assert.equal(shown.hidden, false);
+    shown.dispatchEvent({ type: "dragleave", dataTransfer: held });
+    assert.equal(shown.hidden, true);
   });
 });
 
 test("the side panel's section says of a file its size and who may open it", async (t) => {
   const closed = "Its owner, and those it is shared with, open it", open = "Everyone who reads this issue opens it";
   const cases = [
-    { name: "a writer's own closed log", permissions: writer, file: file(), says: "2.0 KiB", access: closed, menu: ["Download", "Open to readers", "Remove from issue"] },
-    { name: "a writer's own open file", permissions: writer, file: file({ openToReaders: true }), says: "2.0 KiB", access: open, menu: ["Download", "Close to readers", "Remove from issue"] },
+    { name: "a writer's own closed log", permissions: writer, file: file(), says: "2.0 KiB", access: closed, menu: ["Download", "Open to readers", "Remove from the issue"] },
+    { name: "a writer's own open file", permissions: writer, file: file({ openToReaders: true }), says: "2.0 KiB", access: open, menu: ["Download", "Close to readers", "Remove from the issue"] },
     { name: "a report, which has no size to say", permissions: reader, file: file({ kind: "report", openToReaders: true, manageable: false }), says: "", access: open, menu: ["Download"] },
     { name: "a closed file, for a reader", permissions: reader, file: file({ readable: false, manageable: false }), says: "2.0 KiB", access: closed, unlinked: true, menu: null },
   ];
   for (const c of cases) {
     await t.test(c.name, () => {
-      const section = filesSection(page(c.permissions), [c.file]), [line] = byClass(section, "side-line"), [name] = byClass(line, "side-line-name", "side-line-words"), [aside] = byClass(line, "side-line-aside");
+      const section = filesInPanel(page(c.permissions), [c.file]), [line] = byClass(section, "side-line"), [name] = byClass(line, "side-line-name", "side-line-words"), [aside] = byClass(line, "side-line-aside");
       body.replaceChildren(section);
       assert.equal(byClass(section, "side-section-meta")[0].textContent, "1 file");
       assert.equal(byClass(line, "side-line-words")[0].textContent, c.file.title);
@@ -128,16 +138,16 @@ test("the side panel's section says of a file its size and who may open it", asy
       more.click();
     });
   }
-  assert.equal(filesSection(page(reader), []), null, "a reader sees none while there is no file");
-  assert.ok(buttonNamed(filesSection(page(writer), []), "Add files"));
+  assert.equal(filesInPanel(page(reader), []), null, "a reader sees none while there is no file");
+  assert.ok(buttonNamed(filesInPanel(page(writer), []), "Add files"));
 });
 
 test("a file's row changes it from the version it shows", async (t) => {
   const place = api + "/artifacts/a1";
   const cases = [
     { name: "closes it", item: "Close to readers", call: ["PATCH", place, { openToReaders: false }, '"3"'] },
-    { name: "takes it off", item: "Remove from issue", call: ["DELETE", place, '"3"'] },
-    { name: "one someone changed meanwhile", item: "Remove from issue", status: 412, call: ["DELETE", place, '"3"'], notice: "Someone changed crash.log meanwhile: here it is as they left it." },
+    { name: "takes it off", item: "Remove from the issue", call: ["DELETE", place, '"3"'] },
+    { name: "one someone changed meanwhile", item: "Remove from the issue", status: 412, call: ["DELETE", place, '"3"'], notice: "Someone changed crash.log meanwhile: here it is as they left it." },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
@@ -156,7 +166,8 @@ test("a file's row changes it from the version it shows", async (t) => {
       calls = [];
       answers = { ["PATCH " + place]: {} };
       const p = page(writer, visibility);
-      buttonNamed(drawn(p, [file()]), "Open to readers").click();
+      buttonNamed(drawn(p, [file()]), "More for crash.log").click();
+      buttonNamed(body.children.at(-1), "Open to readers").click();
       const dialog = body.children.at(-1);
       assert.ok(dialog.textContent.includes(says), dialog.textContent);
       assert.deepEqual(calls, []);
@@ -174,7 +185,7 @@ test("files are added once the viewer says who may open them", async (t) => {
   const cases = [
     { name: "one, private", visibility: "private", files: [png], says: ["Add 1 file to ACME-2", "Who may open it?", "Whoever may read the issues of website. They lose it when it leaves ACME-2.",
       "Everyone else who reads ACME-2 sees its name, and can’t open it."] },
-    { name: "two, public", visibility: "public", files: [png, log], says: ["Add 2 files to ACME-2", "a.png and b.log", "Who may open them?", "website is public, so this is anyone on the internet, signed in or not.",
+    { name: "two, public", visibility: "public", files: [png, log], says: ["Add 2 files to ACME-2", "a.png3 B", "b.log3 B", "Who may open them?", "website is public, so this is anyone on the internet, signed in or not.",
       "Other members who read ACME-2 see the files’ names, and can’t open them. Visitors see nothing."] },
   ];
   for (const c of cases) {
@@ -206,7 +217,7 @@ test("files are added once the viewer says who may open them", async (t) => {
     const dialog = body.children.at(-1);
     pick(dialog, "true");
     await submit(dialog);
-    assert.ok(dialog.textContent.includes("b.log wasn’t added: it is too large"), dialog.textContent);
+    assert.ok(dialog.textContent.includes("b.log wasn’t addedIt is too large. a.png is on ACME-2."), dialog.textContent);
     assert.equal(body.children.includes(dialog), true);
     answers = { ...refused, ["POST " + api + "/files?name=b.log&openToReaders=true"]: added("b.log", "a2") };
     await submit(dialog);
@@ -233,8 +244,8 @@ test("an artifact that exists is found by a search, and only who manages it open
     calls = [];
     answers = { ...readable(visibility), "GET /api/v1/orgs/acme/artifacts": { artifacts: listed }, "GET /api/v1/orgs/acme/artifacts/a2": read, ["POST " + api + "/artifacts"]: {} };
     const p = page(writer, visibility);
-    buttonNamed(drawn(p, files), "Add files").click();
-    buttonNamed(body.children.at(-1), "Existing artifact").click();
+    buttonNamed(drawn(p, files), "Add a file").click();
+    buttonNamed(body.children.at(-1), "An artifact that exists").click();
     await settled();
     return { p, dialog: body.children.at(-1) };
   };
@@ -254,7 +265,7 @@ test("an artifact that exists is found by a search, and only who manages it open
   await t.test("the newest that match", async () => {
     const { dialog } = await start([file()]);
     assert.deepEqual(shown(dialog), ["a2", "a4", "a5", "b1", "b2"]);
-    assert.ok(dialog.textContent.includes("Noa · just now"));
+    assert.ok(dialog.textContent.includes("Noa, changed just now"));
     assert.ok(dialog.textContent.includes("5 of 7 artifacts. Type to find another."), dialog.textContent);
     for (const [text, ids, says] of [["PUSH", ["a2", "a5"], "2 of 7 artifacts"], ["report b4", ["b4"], "1 of 7 artifacts"], ["nothing", [], "No artifact matches."]]) {
       type(dialog, text);

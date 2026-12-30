@@ -1,4 +1,4 @@
-// Tests of an issue's properties as its page shows them (lib/issue.js issueFacts): each value beside its icon, for a
+// Tests of an issue's properties as its page shows them (lib/issuefacts.js): each value beside its icon, for a
 // viewer who may change it and for a reader, and the icons of its menu's choices; of moving an issue to another repository; of the same menus in the issues
 // table's cells (lib/issuetable.js cellOf); of the icons of the values a view's filter offers (lib/viewconditions.js
 // valueChoices); and of where a table's row and a board's card link to, where they say the issue's agent stands, and the branches a card names. Run with
@@ -22,7 +22,7 @@ globalThis.setInterval = () => 0;
 // The status icons of a card's branches read their statuses (lib/statusicons.js). Those reads aren't found here.
 let artifacts = null; // what the API lists of the files of an issue, null for a list it doesn't answer
 globalThis.fetch = async (url) => ({ ok: !!artifacts && String(url).endsWith("/issues/2/artifacts"), status: artifacts ? 200 : 404, headers: { get: () => null }, json: async () => ({ artifacts }) });
-const { issueFacts } = await import("../public/assets/lib/issue.js");
+const { factsRow, issueFacts } = await import("../public/assets/lib/issuefacts.js");
 const { blockedByMark, issueCan } = await import("../public/assets/lib/issues.js");
 const { cellOf, issueRow } = await import("../public/assets/lib/issuetable.js");
 const { cardOf } = await import("../public/assets/lib/issueboard.js");
@@ -38,13 +38,17 @@ const choices = { members: [{ userID: "u1", displayName: "Alice" }], agents: [],
 const org = { id: "o1", slug: "acme", name: "Acme" };
 const issue = { id: "i2", identifier: "ACME-2", number: 2, kind: "issue", title: "Fix the footer", status: "in_review", priority: "high", estimate: "m", assignee: null, branches: [],
   repository: null, labels: [], createdAt: "2026-12-01T10:00:00Z", version: 1 };
-// factsOf are the issue's Facts by their label, for a viewer who holds permissions.
-const factsOf = (permissions, changes = {}, { repositories = choices.repositories } = {}) => {
+// pageOf is the page of the issue, with changes, for a viewer who holds permissions, and what is saved there.
+const pageOf = (permissions, changes = {}, { repositories = choices.repositories } = {}) => {
   const saved = [];
   const shown = { ...issue, ...changes };
   const can = issueCan((p) => permissions.includes(p), repositories);
   const page = { org, issue: shown, can: (p, other = shown) => can(p, other), choices: { ...choices, repositories }, save: async (patch) => { saved.push(patch); }, path: "/orgs/acme/issues/2", refresh() {} };
-  const rows = issueFacts(page).filter(Boolean);
+  return { page, saved };
+};
+// factsOf are its Facts by their label.
+const factsOf = (...asked) => {
+  const { page, saved } = pageOf(...asked), rows = issueFacts(page).filter(Boolean);
   body.replaceChildren(...rows);
   return { saved, rows: new Map(rows.map((row) => [row.children[0].textContent, row.children[1]])) };
 };
@@ -92,7 +96,7 @@ test("a property's menu offers each choice with its icon, and shows the one pick
     { label: "Priority", icons: ["triangle-alert", "signal-high", "signal-medium", "signal-low", "minus"], pick: 0, patch: { priority: "urgent" } },
     { label: "Size", icons: ["ruler", "ruler", "ruler", "ruler", "ruler", "ruler"], pick: 5, patch: { estimate: "xl" }, saving: "loader-circle" },
     { label: "Assignee", icons: ["user", "A"], pick: 1, patch: { assigneeID: "u1" } },
-    { label: "Epic", icons: ["boxes", "boxes"], pick: 1, patch: { epicNumber: 7 } },
+    { label: "Epic", icons: ["minus", "boxes"], pick: 1, patch: { epicNumber: 7 } },
   ];
   for (const c of cases) {
     await t.test(c.label, () => {
@@ -104,6 +108,26 @@ test("a property's menu offers each choice with its icon, and shows the one pick
       assert.deepEqual(saved, [c.patch]);
       assert.equal(leadOf(button), drawing(c.saving ?? c.icons[c.pick]));
       assert.equal(button.getAttribute("aria-busy"), "true");
+    });
+  }
+});
+
+test("the page has the properties side by side, those set and, for a writer, those to set", async (t) => {
+  const set = { labels: [{ id: "l1", name: "bug", color: "red" }], assignee: { id: "u1", displayName: "Alice", username: "alice" }, epic: { number: 7, identifier: "ACME-7", title: "Billing" }, repository: { id: "r1", slug: "website" }, createdBy: { id: "u1", displayName: "Alice", username: "alice" } };
+  const unset = { priority: "none", estimate: "none", repository: { id: "r2", slug: "infra" } }, year = new Date().getFullYear();
+  const cases = [
+    { name: "all set, a writer", permissions: ["issues.read", "issues.write"], changes: set, says: ["In review", "High", "SizeM", "Alice", "bug", "Billing", "website", "Opened Mar 9 by Alice"] },
+    { name: "all set, a reader", permissions: ["issues.read"], changes: set, says: ["In review", "High", "SizeM", "Alice", "bug", "Billing", "website", "Opened Mar 9 by Alice"] },
+    { name: "nothing set, a writer", permissions: ["issues.read", "issues.write"], changes: unset, says: ["In review", "No priority", "No size", "Nobody yet", "No labels", "No epic", "infra", "Opened Mar 9 by someone since gone"] },
+    { name: "nothing set, a reader", permissions: ["issues.read"], changes: unset, says: ["In review", "infra", "Opened Mar 9 by someone since gone"] },
+    { name: "an epic, which is in none", permissions: ["issues.read", "issues.write"], changes: { ...unset, kind: "epic" }, says: ["In review", "No priority", "No size", "Nobody yet", "No labels", "infra", "Opened Mar 9 by someone since gone"] },
+  ];
+  t.mock.timers.enable({ apis: ["Date"], now: new Date(year, 5, 1) });
+  for (const { name, permissions, changes, says } of cases) {
+    await t.test(name, () => {
+      const row = factsRow(pageOf(permissions, { createdAt: new Date(year, 2, 9, 12).toISOString(), ...changes }).page, []);
+      assert.deepEqual(row.children.map((part) => part.textContent), says);
+      assert.equal(row.querySelectorAll("button").length > 0, permissions.includes("issues.write"));
     });
   }
 });

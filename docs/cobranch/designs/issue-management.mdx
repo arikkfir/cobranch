@@ -143,11 +143,11 @@ A description that fails to parse, or whose component gets a property that isn't
 
 #### Previewing a draft
 
-**The Edit dialog under Preview: the draft as the issue's page will show it once saved**
+**Edit under Write, under Preview, and once someone else changed the issue meanwhile**
 
-[![The Edit dialog over an issue, its description under Preview, drawn as the issue's page draws it](./issue-management/edit-preview.webp)](./issue-management/edit-preview.webp)
+[![The Edit dialog of an issue under Write, under Preview, and saying that someone changed the issue meanwhile: the Console beside the Figma screens, light and dark](./issue-management/issue-edit.webp)](./issue-management/issue-edit.webp)
 
-The Edit dialog has Write and Preview beside the Description label, and [New issue](#a-new-issue) at its head, where Preview shows the subject line too. Preview draws the draft the way the page draws a saved description. Nothing is saved until Save, or Create issue.
+The Edit dialog and [New issue](#a-new-issue) have Write and Preview at their head. Preview shows the subject line too. Preview draws the draft the way the page draws a saved description. Nothing is saved until Save, or Create issue.
 
 ```mermaid
 sequenceDiagram
@@ -172,27 +172,42 @@ sequenceDiagram
 - **A preview saves nothing.** `POST /issues/preview` takes the draft in its body and answers 200. A draft can be 65,536 characters. An address that long breaks proxies, and would land in logs and traces.
 - **Each Preview asks again.** The Console shows only the answer to the latest ask. An empty draft shows "Nothing to preview yet.", and an MDX draft with a mistake shows the same danger Notice as a saved one.
 - **It takes `issues.write`,** as saving a description does. The MCP tool `preview_issue_description` does the same for an agent.
-- **In Figma:** Issue · Edit description and Issue · Edit description · Preview, each with its Dark, in the [design system](./design-system.mdx).
+- **What was typed is kept** when someone else changed the issue meanwhile. The dialog says so, and Save mine puts the words in place of theirs. Closing the dialog with changes in it asks first.
+- **In Figma:** [Editing](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=484-19171), [Preview](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=484-19212), [a draft that can't be previewed](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=484-19256) and [one that someone changed meanwhile](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=484-19316).
 
-#### The Console beside Figma
+## An issue's page
 
-**Light: Figma on the left, the Console on the right. The MDX description above the one that can't be shown**
+**An issue in review: the Console beside the Figma screen, light and dark**
 
-[![The Figma screens beside the Console, light](./issue-management/beside-figma.webp)](./issue-management/beside-figma.webp)
+[![An issue's page: its subject line over its properties, the card that says where it is with its stops and its branches, its description, its relations, its files and what happened to it, beside its comments: the Console beside the Figma screen, light and dark](./issue-management/issue-page.webp)](./issue-management/issue-page.webp)
 
-**Dark**
+- **It says where the issue is before anything else** ([KFIRS-936](https://cobranch.app/kfirs/issues/KFIRS-936)). Under the subject line and the properties, a card says how the issue stands and why, in a sentence: "In review. The review of its one branch asks for changes." The sentence names what holds the issue back, such as the issue that blocks it or the branch that is behind the others, and leads there.
+- **Six stops run from Backlog to Delivered.** A stop that the issue passed says when it was there. The one it stands at says since when, and each one ahead what takes it there. Blocked stands where In progress does. A canceled issue and a duplicate keep the stops they reached, and never reach the rest.
+- **An issue that went back says what moved it.** Its branch got new commits after its merge, say. The stops ahead that it was at before say so too.
+- **A status that a person gave says who gave it,** while the branches would give another, and that they take the issue on with their next step ([a person and the branches](#a-person-and-the-branches)).
+- **Its branches stand under the stops,** each with its name and number, what it does for the issue, its repository, its own [six stops](./branch-status.mdx#the-six-stops) and how far it got, in words. What it does for the issue says how the branch was linked, under the pointer. One archived without a merge says so alone.
+- **Whoever holds `issues.write` links a branch there,** by its name or its number, in any repository they read, and takes one off.
+- **The properties stand in a row under the subject line,** and each opens its menu. A reader sees those that are set. The row ends with whom the issue is shared with, and when and by whom it was opened.
+- **What is done with the issue as a whole is at the end of the breadcrumbs:** a name for its branch to copy, Edit, More and Give it to an agent. More copies the key, the branch's name and the link, and deletes the issue for `issues.manage`.
+- **The rest follows down the page:** the description, the relations, the files, and what happened, newest first. A relation, a file and a branch each show what takes them off once they are pointed at, or always to a finger. A reader sees no section that has nothing in it.
+- **What happened is told in sentences,** and starts with what moved the issue: "website/orch-4-status merged, so the issue moved to Merged." A dot for each has the colour of the status it led to.
+- **On a phone** the header has More, and Give it to an agent and Edit stand at the foot, in the place of the bar of places.
+- **A visitor finds the issue under its repository,** without anything to change.
+- **An issue that isn't there says so,** and that it may be one the viewer can't see.
+- **An epic's page has its issues** in the card's place ([epics](./epics.mdx#an-epics-page-works-as-issues-does)).
+- **Each subject has one module,** with a form for the page and one for the [side panel](#side-panel): `lib/issuefacts.js`, `issuebranches.js`, `issuerelations.js`, `issuefiles.js` and `issueevents.js`. `lib/issuepage.js` puts them together, and `lib/sentences/issue.js` and `issueevents.js` hold the words.
 
-[![The Figma screens beside the Console, dark](./issue-management/beside-figma-dark.webp)](./issue-management/beside-figma-dark.webp)
+**Several branches, back in progress after its merge, blocked by hand, delivered and a duplicate**
 
-**The editor, light: the Edit dialog under Write, then under Preview**
+[![The card that says where an issue is, for one with several branches, one that went back, one blocked by hand, one delivered and a duplicate: the Console beside the Figma screens, light and dark](./issue-management/issue-standing.webp)](./issue-management/issue-standing.webp)
 
-[![The Edit dialog under Write and under Preview: the Figma screens beside the Console, light](./issue-management/editor.webp)](./issue-management/editor.webp)
+**Linking a branch, More, and whom it is shared with**
 
-**The editor, dark**
+[![The dialog that links a branch, found by its name, the menu More, and the dialog that says whom an issue is shared with: the Console beside the Figma screens, light and dark](./issue-management/issue-dialogs.webp)](./issue-management/issue-dialogs.webp)
 
-[![The Edit dialog under Write and under Preview: the Figma screens beside the Console, dark](./issue-management/editor-dark.webp)](./issue-management/editor-dark.webp)
+**On a phone**
 
-The sidebars and the facts differ because the local installation has other data.
+[![An issue's page on a phone, with Give it to an agent and Edit at its foot: the Console beside the Figma screen, light and dark](./issue-management/issue-phone.webp)](./issue-management/issue-phone.webp)
 
 ## A new issue
 
@@ -297,7 +312,7 @@ flowchart LR
 - **Duplicate and its relation go together.** Marking an issue a duplicate asks which issue it duplicates. Every place that sets a status asks the same way: the issue's page, a table cell, and a card dropped on a board's Duplicate column. Closing the question without an answer leaves the status as it was. In the API, adding the `duplicates` relation is what sets Duplicate. A `PATCH` that sends status `duplicate` is refused, and the refusal names the relation route. A bulk change doesn't offer Duplicate. Removing the relation moves the issue to Backlog. Moving the issue out of Duplicate by hand removes the relation.
 - **A duplicate points at the original.** An issue duplicates one issue. Pointing at an issue that is itself a duplicate is refused, and the refusal names the original. An issue that others duplicate can't become a duplicate itself. That refusal names the issues that duplicate it.
 - **"Blocked by ACME-42" is a mark, not a status.** It names the open issue that blocks this one, and how many others do: "Blocked by ACME-42 +1". A table's row has room for "Blocked" alone, whose title names them. The mark is a pill in danger with an octagon, as Figma draws it: either way of being blocked holds the work, so both look alike. The status Blocked shows where every status does: in the Status column, or as the first icon of a row or a card without one. An issue can have either without the other. A view picks whether its rows and cards show the mark. The APIs answer the open blockers' identifiers as `blockedBy`.
-- **"Fixed by" lists every branch,** whether the branch says `fixes` or `part-of`. Each row shows the branch's verb, its repository and how far it got.
+- **"Fixed by" lists every branch,** whether the branch says `fixes` or `part-of`, and reads "Worked on by" while none fixes the issue. On the [issue's page](#an-issues-page) each row shows the branch's verb, its repository and how far it got.
 - **Sub-issues are not part of this design.** [Epics](./epics.mdx) group issues, one level deep.
 
 ## Branches link to issues
@@ -629,7 +644,7 @@ flowchart LR
 - **The panel floats at the window's edge** ([KFIRS-933](https://cobranch.app/kfirs/issues/KFIRS-933)), 408 wide, and scrolls by itself as the list scrolls beside it. The list keeps what is left of the window. The table leaves out its last columns, those it has no room for, until the panel closes.
 - **It lies over the list in a window up to 1100 wide,** which keeps its own width, and covers the page on a phone.
 - **Built in slice 9** ([ENG-658](https://linear.app/arikkfir/issue/ENG-658)). The table and the board show the same panel. The board scrolls beside it, and keeps the picked card in sight.
-- **The panel and the page share their fields, their menus and their dialogs,** in `lib/issue.js`, so the two always edit an issue the same way. The panel draws its branches, its relations and its files as small sections on its own ground (`lib/issuesections.js`, `lib/issuefiles.js`), where the page has cards.
+- **The panel and the page share their fields, their menus and their dialogs,** in [a module for each subject](#an-issues-page), so the two always edit an issue the same way. The panel draws its branches, its relations and its files as small sections, a line each, where the page has a row with more in it.
 - **The address names the one issue selected,** as `?issue=ACME-42`. A link with it opens the panel, even for an issue that the view's filter hides. Reset and Save keep it. A selection of several isn't in the address.
 - **Holding an arrow key reads only the issue it stops at.** The panel waits a fifth of a second before it reads the next selection.
 - **The panel is live.** It follows the issues it shows and draws again only the parts that changed. It waits while any dialog, or a menu of the page, is open. An issue that leaves the view stays in the panel until the selection changes.
@@ -710,8 +725,8 @@ flowchart LR
 - **An issue's icon is the icon of its status,** in the solid colour of the status's tone. Each of the nine statuses has its own icon ([Statuses](#statuses)).
 - **A branch's icon is its branch icon in the colour of its status.** A branch cited in a text shows the same icon ([branch numbers](./branch-numbers.mdx#the-status-of-a-cited-branch)). Merged and archived are ink, since nobody has to act on them. Ready is green, Blocked is red, and Processing and In queue are blue. An empty branch and `main` are grey.
 - **In a view of issues, a branch's icon has the same colours.** The list of issues answers each branch's status itself, so a view follows no list of branches for each repository its issues are about. A branch that left says how far it got: Merged and Delivered are ink, and Abandoned is grey. So does one whose last push isn't worked out yet: In progress is blue, and Reviewed is green.
-- **The icons show in every place that links an issue or a branch.** These are the issues of the island's menu and the Issues table. They are an issue's page header, where the status Pill leads with the icon, and its Relations card. They are a branch's meta line, the issues it fixes or is part of. And they are the branch of a commit, a run, a delivery, an environment, a task and a publication finding.
-- **A row that already shows the status in words keeps the plain branch icon.** These are the branch rows of a repository's overview and of Needs your attention, and an issue's Fixed by card. Their status pill says the status. The merge queue's rows, buttons, tabs and the Link to an issue dialog keep it too.
+- **The icons show in every place that links an issue or a branch.** These are the issues of the island's menu and the Issues table. They are the relations of an issue. They are a branch's meta line, the issues it fixes or is part of. And they are the branch of a commit, a run, a delivery, an environment, a task and a publication finding.
+- **A row that already shows the status in words keeps the plain branch icon.** These are the branch rows of a repository's overview and of Needs your attention. Their status pill says the status. A branch on an issue's page has its icon in the colour of the words that say how far it got. The merge queue's rows, buttons, tabs and the Link to an issue dialog keep it too.
 - **Written text shows the status of the branches and the issues it cites,** such as `#412` and `ACME-42` ([below](#a-key-in-a-text)).
 - **The icons stay current.** A page follows one list for each organization whose issues it links. It reads them by their numbers, a hundred to a list, with a condition on identifiers ([Filters](#filters-grouping-and-sorting)). It follows one list of live branches for each repository whose branches it links. A change draws again only the icons whose status changed.
 - **Before the first read,** an issue's icon keeps its room blank, so the link doesn't move. A branch's icon is grey. A page that read the status already, such as the Issues table, draws it at once.
@@ -748,10 +763,6 @@ flowchart LR
 
 [![The Issues list, each issue and each branch led by its status icon: the Console beside the Figma screen, light and dark](./issue-management/status-icons-issues.webp)](./issue-management/status-icons-issues.webp)
 
-**An issue's page**
-
-[![An issue's page, its status Pill led by its icon, and the sidebar's issues each led by theirs: the Console beside the Figma screen, light and dark](./issue-management/status-icons-issue.webp)](./issue-management/status-icons-issue.webp)
-
 **A branch's page**
 
 [![A branch's page, whose meta line leads the issue it fixes with its status icon: the Console beside the Figma screen, light and dark](./issue-management/status-icons-branch.webp)](./issue-management/status-icons-branch.webp)
@@ -760,21 +771,19 @@ The sidebars, the issues and the branches differ because the local installation 
 
 ### Icons beside an issue's values
 
-An issue's properties each show their value after its icon, so a glance down the side column reads them without the words:
+An issue's properties each show their value after its icon, but for its size, so a glance over them reads them without the words:
 
 | Property   | Its icon                                                        | Empty                                        |
 | ---------- | --------------------------------------------------------------- | -------------------------------------------- |
 | Status     | The status's icon, in its tone's colour                         | Never empty                                  |
 | Priority   | The priority's own icon                                         | No priority: `minus`                         |
-| Size       | `ruler`, for every size                                         | No size: `ruler`                             |
+| Size       | None: its letter stands alone. `ruler` leads each in the menu   | No size, without an icon                     |
 | Assignee   | The person's or the agent's avatar, 16px                        | Nobody yet: a dashed avatar                  |
 | Repository | Its [own icon](./repository-icons.mdx), as the island shows it  | Hidden from the viewer: `folder-git-2`       |
 
-- **An empty value has an icon too,** so the values stay in line.
+- **An empty value has an icon too,** but for a size, so the values stay in line.
 - **The menus that pick these values show the same icons,** on the issue's page, in the table's cells and in a filter's values.
-- **One function draws the properties,** `issueFacts` in `lib/issue.js`, for whatever shows an issue in full: its page and the [side panel](#side-panel). Built in [ENG-658](https://linear.app/arikkfir/issue/ENG-658).
-
-[![An issue's page, its status, priority, estimate, assignee and repository each led by its icon: the Console beside the Figma screen, light and dark](./issue-management/property-icons.webp)](./issue-management/property-icons.webp)
+- **One function builds the properties,** `issueProperties` in `lib/issuefacts.js`, for whatever shows an issue in full: a row of them on its [page](#an-issues-page), and Facts in the [side panel](#side-panel).
 
 ## Who may do what
 

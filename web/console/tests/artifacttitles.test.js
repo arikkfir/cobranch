@@ -15,22 +15,22 @@ globalThis.fetch = async (url) => {
   return { status: body ? 200 : 404, ok: !!body, statusText: "", headers: { get: () => '"1"' }, json: async () => body || { title: "Not found" } };
 };
 const { readIssue } = await import("../public/assets/lib/issue.js");
-const { filesCard } = await import("../public/assets/lib/issuefiles.js");
+const { filesOnPage } = await import("../public/assets/lib/issuefiles.js");
 const organization = await import("../public/assets/pages/org/artifacts.js");
 const repository = await import("../public/assets/pages/repo/artifacts.js");
 
 const org = { slug: "acme", name: "Acme", viewerPermissions: ["org.read"] };
 const nobody = () => false;
 const crumbs = (id) => organization.crumbs({ root: "/acme", sub: id }).map((c) => c.label);
-// offered opens the artifacts that an issue without files may take, from its Files card.
+// offered opens the artifacts that an issue without files may take, from the files on its page.
 async function offered() {
   const press = (words) => document.body.querySelectorAll("button").find((button) => button.textContent === words).click();
-  const card = filesCard({ org, issue: { number: 2 }, can: () => true, fail: assert.ifError }, []);
-  document.body.append(card);
-  press("Add files");
-  press("Existing artifact");
+  const section = filesOnPage({ org, issue: { number: 2 }, can: () => true, fail: assert.ifError }, []);
+  document.body.append(section);
+  press("Add a file");
+  press("An artifact that exists");
   await settled();
-  card.remove();
+  section.remove();
 }
 
 test("an artifact's title in the breadcrumbs", async (t) => {

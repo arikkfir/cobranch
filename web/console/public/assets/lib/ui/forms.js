@@ -8,9 +8,9 @@
 import { h } from "../dom.js";
 import { capitalized } from "../format.js";
 import { icon } from "../icons.js";
-import { closeMenu } from "../menu.js";
+import { closeMenu, opens } from "../menu.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton, setIcon, showBusy, showReady } from "./actions.js";
-import { choicesButton, menuButton, menuItem, popoverButton } from "./overlay.js";
+import { choicesButton, menuButton, menuItem, popoverButton, searchMenu } from "./overlay.js";
 import { key } from "./status.js";
 
 // classes are the names that hold, those a condition leaves out aside.
@@ -76,10 +76,13 @@ export function showChoices(el, choices, value) {
 export const selectBox = (el) => h("div", { class: "field-select" }, el, icon("chevron-down"));
 
 // pickField is a Field for any of several choices: what content answers, where they are picked, opens under it as wide as it,
-// in a Popover that name names. showPicked has it say words, those picked, or, with none, empty.
-export function pickField(content, { name, size = "s", class: layoutClass, ...attrs } = {}) {
-  const el = h("button", { class: classes("field", "field-" + size, layoutClass), type: "button", ...attrs });
-  return selectBox(popoverButton(el, content, { name, box: el, maxHeight: 280 }));
+// in a Popover that name names. With searched, that is a Search field and the rows it finds, in a Menu (searchMenu).
+// showPicked has it say words, those picked, or, with none, empty.
+export function pickField(content, { name, size = "s", searched = false, class: layoutClass, ...attrs } = {}) {
+  const el = h("button", { class: classes("field", "field-" + size, layoutClass), type: "button", ...attrs }), opening = { box: el, maxHeight: 280 };
+  if (!searched) return selectBox(popoverButton(el, content, { name, ...opening }));
+  el.setAttribute("aria-haspopup", "dialog");
+  return selectBox(opens(el, () => searchMenu(name, ...content(), { isOfField: true }), opening));
 }
 export function showPicked(field, words, empty) {
   const el = field.querySelector("button");

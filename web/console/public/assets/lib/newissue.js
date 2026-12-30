@@ -5,21 +5,19 @@
 
 import { worksIn } from "./agent.js";
 import { api } from "./api.js";
-import { markCode } from "./codemarks.js";
 import { dialogLink, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { icon } from "./icons.js";
-import { assigneeItems, choiceItems, descriptionPreview, propertyChoices, writeOrPreview } from "./issue.js";
+import { draftOf, whileStill } from "./issuedraft.js";
+import { assigneeItems, choiceItems, propertyChoices } from "./issuefacts.js";
 import { epicItems, issuePath, labelPill, propertyIcon } from "./issues.js";
 import { epicName } from "./issueviews.js";
 import { handOver, opens } from "./menu.js";
-import { mentionMenu } from "./mentionmenu.js";
 import { go } from "./router.js";
 import { base } from "./state.js";
 import { subjectLine } from "./subjectline.js";
-import { noValue } from "./ui/containers.js";
 import { clearSearch, searchField } from "./ui/forms.js";
-import { draftAgentButton, draftFact, draftFacts, draftSubject, draftSubjectShown, draftText, draftWords, menuButton, menuDivider, menuItem, menuNote, searchMenu, showChecked, showDraftFact } from "./ui/overlay.js";
+import { draftAgentButton, draftFact, draftFacts, menuButton, menuDivider, menuItem, menuNote, searchMenu, showChecked, showDraftFact } from "./ui/overlay.js";
 import { agentAvatar, personAvatar } from "./ui/people.js";
 
 // newIssueLink are the attributes of a link to New issue on page, which holds org, can as issueCan answers it, and choices
@@ -35,9 +33,6 @@ function addressed({ kind, epicNumber, repositoryID }) {
   return params.size ? "?" + params : "";
 }
 
-// textHints say, in the place of a description nobody has written, what one holds.
-const textHints = { issue: "Why it matters and to whom, and what shows that it is done.", epic: "What the work is for, and when it is done. Its issues say how, one by one." };
-
 // openNewIssue opens the dialog over page (newIssueLink), with what asked says filled in. What it creates then shows on its
 // own page. Whoever may write issues in a single repository creates one there.
 export function openNewIssue(page, { kind = "issue", epicNumber = null, repositoryID = null } = {}) {
@@ -45,7 +40,7 @@ export function openNewIssue(page, { kind = "issue", epicNumber = null, reposito
   const repositories = choices.repositories.filter((r) => can("issues.write", { repository: r }));
   const draft = { page, kind, repositories, status: "backlog", priority: "none", estimate: "none", assigneeID: null, labels: [],
     epic: choices.epics.find((e) => kind === "issue" && e.number === epicNumber) ?? null, repository: repositories.length === 1 ? repositories[0] : repositories.find((r) => r.id === repositoryID) ?? null };
-  const words = draftOf(org, kind);
+  const words = draftOf(org, { kind });
   const facts = factsOf(draft, () => { giving.hidden = !mayGive(draft); });
   const giving = givingButton(draft, (agent) => {
     facts.set({ assigneeID: agent.id });
@@ -54,12 +49,12 @@ export function openNewIssue(page, { kind = "issue", epicNumber = null, reposito
   giving.hidden = !mayGive(draft);
   let made = null;
   const el = openDialog({ draft: true, title: "A new " + kind + " in " + org.name, tools: words.views, body: [words.el, facts.el], other: kind === "epic" ? null : giving, action: "Create " + kind,
-    question: () => (words.isEmpty() ? null : ["Discard this " + kind + "?", "What you wrote goes with it.", "Discard"]),
+    question: () => (!words.isWritten() ? null : ["Discard this " + kind + "?", "What you wrote goes with it.", "Discard"]),
     submit: async () => {
-      const missing = !words.subject.value.trim() ? ["Write the subject line of the " + kind + ".", words.focus] : !draft.repository ? ["Choose the repository that the " + kind + " belongs to.", facts.focusRepository] : null;
-      if (missing) {
-        missing[1]();
-        throw new Error(missing[0]);
+      words.requireSubject();
+      if (!draft.repository) {
+        facts.focusRepository();
+        throw new Error("Choose the repository that the " + kind + " belongs to.");
       }
       made = await whileStill(el, () => create(draft, words));
     } });
@@ -67,42 +62,6 @@ export function openNewIssue(page, { kind = "issue", epicNumber = null, reposito
   form().noValidate = true; // what is missing is said over the words, as a repository that no field asks for is
   el.addEventListener("close", () => { if (made) go(issuePath(org, made)); });
   return el;
-}
-
-// whileStill has nothing in el, the dialog, take a press or a key while act runs, and gives the focus back to what had it
-// if act fails.
-async function whileStill(el, act) {
-  const parts = [el.querySelector(".dialog-header"), el.querySelector("form"), el.querySelector(".draft-agent")].filter(Boolean), focused = document.activeElement;
-  parts.forEach((part) => { part.inert = true; });
-  try {
-    return await act();
-  } catch (err) {
-    parts.forEach((part) => { part.inert = false; });
-    focused.focus();
-    throw err;
-  }
-}
-
-// draftOf are the words of a new issue, or epic, of org: el, in which they are written, views, which shows them as its page
-// will, subject and text, the text boxes, whether they hold nothing (isEmpty), and focus, which shows the boxes and gives
-// the focus to the first that is empty, or to the text.
-function draftOf(org, kind) {
-  const text = draftText({ name: "description", maxlength: 65536, "aria-label": "Description", placeholder: textHints[kind] + " Markdown, or MDX when it uses Cobranch’s components." });
-  const subject = draftSubject({ name: "title", required: true, maxlength: 200, autofocus: "", "aria-label": "Subject line", placeholder: "Subject line", next: () => text.focus() });
-  const written = draftWords(subject, markCode(mentionMenu(text))), preview = descriptionPreview(org, "new"), shown = draftWords();
-  const show = (isPreview) => {
-    written.hidden = isPreview;
-    shown.hidden = !isPreview;
-    if (!isPreview) return (subject.value.trim() ? text : subject).focus();
-    shown.replaceChildren(draftSubjectShown(subject.value.trim() ? subjectLine(subject.value, "large") : noValue("No subject line yet")), preview.el);
-    preview.show(text.value);
-  };
-  const views = writeOrPreview(show);
-  shown.hidden = true;
-  return { el: h("div", {}, written, shown), views, subject, text, isEmpty: () => !subject.value.trim() && !text.value.trim(), focus: () => {
-    if (written.hidden) views.querySelector('[value="write"]').click();
-    else show(false);
-  } };
 }
 
 // create creates the issue that draft and its words describe, once it has made the labels that the organization lacks. A
@@ -200,13 +159,7 @@ function labelsFact(draft) {
       clearSearch(search);
       search.querySelector("input").focus();
     } }));
-    const search = searchField("Find a label", draw, { maxlength: 50, onkeydown: (e) => {
-      const [first] = rows.querySelectorAll(".menu-item");
-      if (!first || e.isComposing || (e.key !== "Enter" && e.key !== "ArrowDown")) return;
-      e.preventDefault();
-      if (e.key === "Enter") first.click();
-      else first.focus();
-    } });
+    const search = searchField("Find a label", draw, { maxlength: 50 });
     draw("");
     return searchMenu("Labels", search, rows);
   });
