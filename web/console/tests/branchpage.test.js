@@ -146,7 +146,13 @@ test("the parts Preview and Live", async (t) => {
     assert.deepEqual(page.page.querySelectorAll(".list-row button, .list-row a.button").map((el) => el.textContent), buttons);
   });
   await t.test("no target matches it", async () => assert.deepEqual((await branchPageOf(stoppedAt("preview"))).texts(".branch-note"), ["No target under delivery in /cobranch.yaml on main matches this branch."]));
-  await t.test("its previews were torn down", async () => assert.deepEqual((await branchPageOf(stoppedAt("preview", { stops: { preview: { tornDown: true } } }))).texts(".branch-note"), ["Its environments were torn down once it merged."]));
+  for (const [name, status, words] of [["as main gives it none any more", "blocked", "Its environments were torn down."], ["once it merged", "merged", "Its environments were torn down once it merged."]]) await t.test("its previews were torn down " + name, async () =>
+    assert.deepEqual((await branchPageOf(stoppedAt("preview", { status, stops: { preview: { tornDown: true } } }), { search: "?tab=preview" })).texts(".branch-note"), [words]));
+  await t.test("one that a teardown is deleting doesn't open", async () => {
+    const going = environmentOf("preview", { latestDelivery: { environmentID: "e-preview", number: 4, kind: "teardown", state: "deleting", sha: head, startedAt: since } });
+    const page = await branchPageOf(stoppedAt("preview"), { answers: { "/environments": { environments: [going] } } });
+    assert.match(page.rows()[0], /^Preview is being deleted.*What runs there$/);
+  });
   await t.test("nothing delivers main", async () => assert.deepEqual((await branchPageOf(stoppedAt("live"))).texts(".branch-note"), ["No target delivers main, so the merge is the end of its way."]));
 });
 

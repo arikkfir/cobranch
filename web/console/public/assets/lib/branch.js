@@ -14,6 +14,7 @@ import { branchPart, branchReads, foldedText, partNote, said, sentenceAction } f
 import { queuePart } from "./branchqueue.js";
 import { reviewPart } from "./branchreviews.js";
 import { copyBranchName } from "./code.js";
+import { isTornDown } from "./deliveries.js";
 import { h } from "./dom.js";
 import { startDelivery } from "./environment.js";
 import { commitLink, fromNow, plural, whenExactly } from "./format.js";
@@ -190,7 +191,7 @@ const moreCommits = (words, href) => h("div", {}, ghostButton([words, icon("arro
 
 // environmentsCard is a card of environments, a row each: how it stands, with its address or what it waits for, and what leads
 // further: Start, for a delivery that waits for a member who may start it, the delivery that failed, the environment's own
-// page and its address. isLive is for main's, whose rows say which commit they run.
+// page and its address, until a teardown deletes what answers there. isLive is for main's, whose rows say which commit they run.
 function environmentsCard(ctx, b, environments, { isLive = false } = {}) {
   const row = (e) => {
     const standing = environmentStanding(e), { title, note } = environmentRow(e, { isLive }), d = e.latestDelivery;
@@ -198,7 +199,7 @@ function environmentsCard(ctx, b, environments, { isLive = false } = {}) {
       d?.state === "waiting" && ctx.can("delivery.run") ? startDelivery(ctx, e, d, "Start", "s") : null,
       d?.state === "failed" ? ghostButton("See the delivery", { size: "s", href: ctx.at.delivery(d.environmentID, d.number), "data-nav": "" }) : null,
       ghostButton("What runs there", { size: "s", href: ctx.at.environment(e.id), "data-nav": "" }),
-      e.url ? secondaryButton(["Open", icon("external-link")], { size: "s", href: e.url, target: "_blank", rel: "noopener", title: "Open " + e.url }) : null);
+      e.url && !isTornDown(d) ? secondaryButton(["Open", icon("external-link")], { size: "s", href: e.url, target: "_blank", rel: "noopener", title: "Open " + e.url }) : null);
   };
   return card({}, listOf(environments.map(row)));
 }
@@ -209,7 +210,7 @@ async function previewPart(ctx, b, reads) {
   ctx.follow(path, tag);
   if (environments.length) return branchPart("Preview", { note: said(ctx, b, previewNote(environments, b.head)) }, environmentsCard(ctx, b, environments));
   const { tornDown } = b.stops.preview;
-  return branchPart("Preview", { note: tornDown ? "Torn down" : "This stop is skipped" }, partNote(tornDown ? "Its environments were torn down once it merged."
+  return branchPart("Preview", { note: tornDown ? "Torn down" : "This stop is skipped" }, partNote(tornDown ? "Its environments were torn down" + (b.status === "merged" ? " once it merged." : ".")
     : ["No target under ", h("code", {}, "delivery"), " in ", h("code", {}, "/cobranch.yaml"), " on main matches this branch."]));
 }
 
