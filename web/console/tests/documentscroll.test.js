@@ -26,7 +26,7 @@ test("the shell says once what it covers of the window, on its own pages alone",
 test("the shell says once how wide a page is, and no page goes past it", () => {
   assert.deepEqual(setters("--page-width"), [":root"]);
   const wide = rules.filter(({ declarations }) => declarations["max-width"] === "var(--page-width)").map(({ selectorText, declarations }) => [selectorText, declarations["margin-inline"]]);
-  assert.deepEqual(wide, [[".app-content", "auto"]]);
+  assert.deepEqual(wide, [[".app-content", "auto"], [".app-conversation-page", "auto"]], "a Conversation page's threads are as wide as its heading");
   assert.equal(rules.filter(({ selectorText, declarations }) => /\.app-content$/.test(selectorText) && "max-width" in declarations).length, 1);
 });
 
@@ -65,7 +65,7 @@ test("the page leaves the conversation its room beside it on a screen, and none 
 test("what is over the page isn't on its print", () => {
   const unprinted = ["ui/shell.css", "lib/shell.css"].flatMap((path) => blocksOf(sourceOf(path))).filter((block) => block.startsWith("@media print"))
     .flatMap((block) => rulesOf(block.slice(block.indexOf("{") + 1, -1))).filter(({ declarations }) => declarations.display === "none").flatMap(({ selectorText }) => selectorText.split(", "));
-  assert.deepEqual(unprinted, [".island", ".phone-header", ".phone-bar", ".app-conversation", ".app-popover"]);
+  assert.deepEqual(unprinted, [".island", ".phone-header", ".phone-bar", ".app-conversation:not(.app-conversation-page)", ".app-popover"]);
 });
 
 // printed are the rules for paper alone.

@@ -32,7 +32,7 @@ let organization = member; // the organization as its viewer reads it
 // code. A read of anything else waits for good.
 const answers = {
   "/orgs/acme": () => organization, "/orgs/former": () => organization,
-  "/orgs/acme/roles": { roles: [] }, "/orgs/acme/agents": { agents: [] },
+  "/orgs/acme/roles": { roles: [] }, "/orgs/acme/agents": { agents: [{ id: agentID, name: "Scout" }] },
   "/orgs/acme/repos/web": repo, "/orgs/acme/repos/former": repo,
   "/orgs/acme/tasks/7": { number: 7, agent: { id: agentID } },
   "/orgs/acme/repos/web/branch-numbers/4": { name: "feature/x" },
@@ -68,7 +68,7 @@ const pagesOf = async (into, directory, names) => {
   for (const name of names) into.set(name, await import(`../public/assets/pages/${directory}/${name || "index"}.js`));
 };
 await pagesOf(orgPages, "org", ["", "agents", "api-keys", "artifacts", "issues", "members", "repos", "roles", "secrets", "settings", "tasks"]);
-await pagesOf(repoPages, "repo", ["", "access", "blob", "branches", "changes", "runs", "secrets", "settings", "tree"]);
+await pagesOf(repoPages, "repo", ["", "access", "blob", "branches", "changes", "conversation", "runs", "secrets", "settings", "tree"]);
 consolePages.set("connect", await import("../public/assets/pages/connect.js"));
 tabPages.set("org/agents", new Map([["", await import("../public/assets/pages/org/agents/index.js")]]));
 tabPages.set("org/settings", new Map([["", await import("../public/assets/pages/org/settings/index.js")]]));
@@ -95,6 +95,10 @@ test("a redirect keeps the query and the fragment of the address it was given", 
     { name: "a part no repository has", at: "/acme/web/nothing?x=1#y", want: "/acme/web?x=1#y" },
     { name: "the archived branches, at the repository's own address before the branches had a page", at: "/acme/web?state=archived&q=login&merged=true#y", want: "/acme/web/branches?state=archived&q=login&merged=true#y" },
     { name: "a branch's changes, whose tab wins over the address's", at: "/acme/web/changes/feature/x?tab=jobs&w=1#file-2", want: "/acme/web/branches/feature/x?tab=changes&w=1#file-2" },
+    { name: "a message of the viewer's conversation about a repository", at: "/acme/web?x=1#message-m1", want: "/acme/web/conversation?x=1#message-m1" },
+    { name: "a thread of it", at: "/acme/web#thread-t1", want: "/acme/web/conversation#thread-t1" },
+    { name: "more than a repository's conversation has", at: "/acme/web/conversation/nothing?x=1#y", want: "/acme/web?x=1#y" },
+    { name: "a repository's conversation, for a visitor, who has none", organization: visited, at: "/acme/web/conversation?x=1#message-m1", want: "/acme/web?x=1#message-m1" },
     { name: "a repository's access", at: "/acme/web/access?q=ada#y", want: "/acme/web/settings/access?q=ada#y" },
     { name: "a repository's secrets", at: "/acme/web/secrets?q=key#y", want: "/acme/web/settings/secrets?q=key#y" },
     { name: "a tab of a repository's Settings the viewer may not open", at: "/acme/web/settings/secrets?q=key#y", want: "/acme/web/settings?q=key#y" },
@@ -108,6 +112,9 @@ test("a redirect keeps the query and the fragment of the address it was given", 
     { name: "a tab Settings doesn't have", at: "/acme/settings/nothing?x=1#y", want: "/acme/settings?x=1#y" },
     { name: "a tab Agents doesn't have", at: "/acme/agents/nothing?x=1#y", want: "/acme/agents?x=1#y" },
     { name: "a part no agent has", at: `/acme/agents/${agentID}/nothing?x=1#message-m1`, want: `/acme/agents/${agentID}?x=1#message-m1` },
+    { name: "a message of the viewer's conversation with an agent", at: `/acme/agents/${agentID}?x=1#message-m1`, want: `/acme/agents/${agentID}/conversation?x=1#message-m1` },
+    { name: "a thread of it", at: `/acme/agents/${agentID}#thread-t1`, want: `/acme/agents/${agentID}/conversation#thread-t1` },
+    { name: "more than an agent's conversation has", at: `/acme/agents/${agentID}/conversation/nothing?x=1#y`, want: `/acme/agents/${agentID}?x=1#y` },
     { name: "a task", at: "/acme/tasks/7?x=1#step-3", want: `/acme/agents/${agentID}/tasks/7?x=1#step-3` },
     { name: "a task under another agent", at: `/acme/agents/${otherAgentID}/tasks/7?x=1#step-3`, want: `/acme/agents/${agentID}/tasks/7?x=1#step-3` },
     { name: "the tasks", at: "/acme/tasks?x=1#y", want: "/acme/agents?x=1#y" },
