@@ -18,15 +18,17 @@ import { usernameField } from "./usernames.js";
 const repositoryChoices = (repos, ...first) => [...first, ...repos.map((r) => [r.id, r.name])];
 const readRepositories = (org) => api("GET", "/orgs/" + org.slug + "/repos").then((d) => d.repositories, () => []);
 
+const titleLimit = 200; // the most characters of a task's title, as the API takes it
 // assignTask asks for a task for one of list, the agents that may take one, picked when given, perhaps in a repository
 // the viewer reads, in its own for a repository's agent, and on one of its branches, and assigns it; done follows, or
-// else the agent's page opens. title and repositoryID are what the form starts with. The task does no more than both the
-// agent and the viewer may.
-export async function assignTask(org, list, picked, done, { title: titleText = "", repositoryID = "" } = {}) {
+// else the agent's page opens. The task does no more than both the agent and the viewer may. The form starts with title in it,
+// whose words are its instructions too where they are too long for one, and with the repository of repositoryID picked, where
+// the agent works there.
+export async function assignTask(org, list, picked, done, { title: words = "", repositoryID = "" } = {}) {
   const repos = await readRepositories(org);
   const agent = select(list.map((a) => [a.id, a.name]), { size: "l", required: true, value: picked?.id }), pickedAgent = () => list.find((a) => a.id === agent.value);
-  const title = textField({ size: "l", required: true, maxlength: 200, value: titleText, placeholder: "Write the release notes for 1.4" });
-  const instructions = textArea({ maxlength: 20000, rows: 5, placeholder: "What to do, in Markdown." });
+  const title = textField({ size: "l", required: true, maxlength: titleLimit, value: words.slice(0, titleLimit), placeholder: "Write the release notes for 1.4" });
+  const instructions = textArea({ maxlength: 20000, rows: 5, value: words.length > titleLimit ? words : "", placeholder: "What to do, in Markdown." });
   const repo = select([], { size: "l" }), branch = textField({ size: "l", placeholder: "A new one of its own" });
   const outlook = h("span", {}), before = noticeWith({ tone: "ai", lead: icon("wallet"), text: outlook });
   // The repositories offered are those the agent picked works in: its own alone for a repository's agent.

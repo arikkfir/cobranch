@@ -4,7 +4,8 @@
    and a menu a Menu of ui/overlay.css. */
 
 /* Where the island and the phone's bars stand, and what they cover of the window with the room of a focus ring: whatever
-   holds them sets --inset-top and --inset-bottom to theirs. The island is higher with Sign in on it. */
+   holds them sets --inset-top and --inset-bottom to theirs, and places the phone's bar. The island is higher with Sign in
+   on it. */
 :root {
   --island-offset: var(--space-16); --island-height: 50px; --island-height-with-sign-in: 54px;
   --phone-header-height: 60px;
@@ -17,11 +18,12 @@
 
 /* They lie on glass, over whatever scrolls under them: words on it are fg/default or fg/muted, which read over anything,
    and fg/subtle is for icons alone. */
-.island, .phone-header, .phone-bar { position: fixed; z-index: var(--layer-island); display: flex; align-items: center; box-sizing: border-box; background: var(--color-bg-glass); backdrop-filter: var(--blur-glass); }
+.island, .phone-header { position: fixed; z-index: var(--layer-island); }
+.island, .phone-header, .phone-bar { display: flex; align-items: center; box-sizing: border-box; background: var(--color-bg-glass); backdrop-filter: var(--blur-glass); }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) { .island, .phone-header, .phone-bar { background: var(--color-bg-surface); backdrop-filter: none; } }
-@media print { .island, .phone-header, .phone-bar { display: none; } }
+@media print { .island, .phone-header { display: none; } }
 
-/* Island: the mark and the organization's name, the places, the conversation's button, and the avatar or Sign in. As the
+/* Island: the mark and the organization's name, the places, Search, the conversation's button, and the avatar or Sign in. As the
    window narrows the name gives way, and the places never do. */
 .island {
   top: var(--island-offset); right: 0; left: 0; gap: var(--space-2); width: fit-content; max-width: calc(100% - 2 * var(--space-16)); height: var(--island-height); margin: 0 auto; padding: 0 var(--space-6);
@@ -37,10 +39,16 @@
 .island-divider { flex: none; width: 1px; height: var(--space-20); margin: 0 var(--space-8); border: 0; background: var(--color-border-default); }
 /* The conversation's button keeps its room on a page without one, so that the island is as wide on every page. */
 .island-room { flex: none; width: var(--size-control-md); height: var(--size-control-md); }
+.island-divider:has(+ .island-search[hidden]) { display: none; }
 .island-account { display: flex; flex: none; padding: 0; border: 0; border-radius: var(--radius-full); background: none; cursor: pointer; }
 
 /* Island organization: the organization's name, which opens its menu. */
 .button.island-organization { --action-icon: var(--space-14); min-width: 0; padding: 0 calc(var(--space-10) - 1px) 0 calc(var(--space-8) - 1px); font: var(--text-body-semibold); }
+
+/* Island search: what finds a thing by its name. Its words and its key give way to the icon alone in a window under 1024. */
+.button.island-search { --action-icon: 15px; flex: none; padding: 0 calc(var(--space-8) - 1px) 0 calc(var(--space-12) - 1px); font: var(--text-body-regular); }
+.island-search > .icon { color: var(--color-fg-subtle); }
+@media (max-width: 1023px) { .button.island-search { width: var(--size-control-md); height: var(--size-control-md); padding: 0; } .island-search > .island-search-words { display: none; } }
 
 /* Island menu: what a place opens, a Menu as wide in every state, so that it stays where it is as it fills. */
 .island-menu { width: 320px; }
@@ -81,7 +89,7 @@ button.crumbs-step { cursor: pointer; }
 
 /* Phone bar: the island's places over a phone's foot, an icon each, and the current one its name too. */
 .phone-bar {
-  right: 0; bottom: var(--phone-bar-offset); left: 0; gap: var(--space-2); width: fit-content; height: var(--phone-bar-height); margin: 0 auto; padding: 0 var(--space-6);
+  gap: var(--space-2); min-width: 0; height: var(--phone-bar-height); padding: 0 var(--space-6);
   border: 1px solid var(--color-border-default); border-radius: var(--radius-full); box-shadow: var(--shadow-floating);
 }
 .phone-bar-place { position: relative; }

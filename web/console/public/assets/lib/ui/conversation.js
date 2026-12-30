@@ -87,7 +87,7 @@ export const threadFold = ({ resolved, words, anchor = null, open, toggle }) => 
   h("div", { class: "thread-fold-words" }, h("span", {}, words), anchor), ghostButton(open ? "Hide" : "Show", { size: "xs", "aria-expanded": String(open), onclick: toggle }));
 
 // composerText is the text of a Composer, a box that label names and that grows with what is written, up to ten lines
-// (fitText, for text that code sets).
+// (fitText, for text that code sets). One that isn't drawn has no height: whoever shows it fits it again.
 export function composerText(label, placeholder, attrs = {}) {
   const text = h("textarea", { class: "composer-text", rows: 1, placeholder, "aria-label": label, ...attrs });
   text.addEventListener("input", () => fitText(text));
@@ -95,7 +95,7 @@ export function composerText(label, placeholder, attrs = {}) {
 }
 export function fitText(text) {
   text.style.height = "auto";
-  text.style.height = text.scrollHeight + "px";
+  if (text.scrollHeight) text.style.height = text.scrollHeight + "px";
 }
 
 // composer is a Composer, the form that writes a message: its text, a composerText, as field shows it (lib/codemarks.js),
@@ -113,19 +113,20 @@ export function composer(text, { field = text, end = [], cancel = null, ...attrs
 }
 
 // composerAsk opens the agents that a Composer's message may ask (askMenu), and composerSend sends it, for one that
-// asks nobody or somebody already: words name what it sends.
+// asks nobody or somebody already: words name what it sends, and size is its Icon button's.
 export const composerAsk = (attrs) => aiButton("Ask", { size: "m", glyph: "sparkles", "aria-haspopup": "menu", title: "Ask one of the organization's agents", ...attrs });
-export function composerSend(words) {
-  const send = iconButton("arrow-up", words, { type: "inverse", size: 32, class: "composer-send", title: words + " (Enter), in Markdown; Shift+Enter starts a new line" });
+export function composerSend(words, size = 32) {
+  const send = iconButton("arrow-up", words, { type: "inverse", size, class: "composer-send", title: words + " (Enter), in Markdown; Shift+Enter starts a new line" });
   send.setAttribute("type", "submit");
   return send;
 }
 
-// showAsked shows over form's text the agent that its message asks, by name, whose × calls clear; without a name, that it
-// asks nobody.
+// showAsked shows before form's text the agent that its message asks, by name, whose × calls clear; without a name, that
+// it asks nobody. In the Ask bar the name takes from the words' width, so they are fitted again.
 export function showAsked(form, name, clear) {
   form.querySelector(".composer-asked")?.remove();
-  if (name) form.prepend(h("div", { class: "composer-asked" }, h("span", { class: "composer-asked-agent" }, icon("sparkles"), h("span", {}, name), iconButton("x", "Ask nobody", { size: 24, onclick: clear }))));
+  if (name) form.querySelector(".composer-field").before(h("div", { class: "composer-asked" }, h("span", { class: "composer-asked-agent" }, icon("sparkles"), h("span", {}, name), iconButton("x", "Ask nobody", { size: 24, onclick: clear }))));
+  fitText(form.querySelector(".composer-text"));
 }
 
 // composerNote stands in a Composer's place for a reader who may not write, and says who may.
@@ -133,10 +134,13 @@ export const composerNote = (words) => h("p", { class: "composer-note" }, icon("
 
 // askMenu is an Ask menu, which lib/menu.js or lib/mentionmenu.js opens over its composer, as wide as it: under each Menu
 // heading (lib/ui/overlay.js) an askMenuRow for each agent or person, whose attributes say its role, an item of a menu
-// unless it is an option of a list; or an askMenuNote, where there is none.
-export const askMenu = (name, rows, { class: layoutClass, ...attrs } = {}) => h("div", { class: "ask-menu" + (layoutClass ? " " + layoutClass : ""), role: "menu", "aria-label": name, tabindex: "-1", ...attrs }, rows);
+// unless it is an option of a list; or an askMenuNote, where there is none. An askMenuNobody after them sends to no agent.
+// isWide is for one over the Ask bar (lib/ui/askbar.js), wider than a conversation is.
+export const askMenu = (name, rows, { isWide = false, class: layoutClass, ...attrs } = {}) =>
+  h("div", { class: ["ask-menu", isWide && "ask-menu-wide", layoutClass].filter(Boolean).join(" "), role: "menu", "aria-label": name, tabindex: "-1", ...attrs }, rows);
 export const askMenuRow = (face, name, note, attrs = {}) => h(attrs.role === "option" ? "div" : "button", { class: "ask-menu-row", ...(attrs.role === "option" ? {} : { type: "button", role: "menuitem" }), ...attrs },
   face, h("span", { class: "ask-menu-words" }, h("strong", {}, name), note ? h("span", {}, note) : null));
+export const askMenuNobody = (words, note, attrs) => askMenuRow(h("span", { class: "ask-menu-nobody" }, icon("message-square")), words, note, attrs);
 export const askMenuNote = (words) => h("p", { class: "ask-menu-note" }, words);
 
 // conversationFrame is a Conversation, in the room of whatever holds it: notices on how it stands, then its messages, which
@@ -155,8 +159,10 @@ export const threadRow = ({ title, words = "", isResolved = false, people, when,
 const resolvedWord = (attrs) => statusWord("success", "circle-check", "Resolved", { size: "s", ...attrs });
 
 // threadList is a Thread list, a conversation's threads beside the one that shows: how many, in words, with start, the
-// button that starts one, then rows, an item for each (threadItem), and more, the button that reads older ones.
-export const threadList = (count, start, rows, more) => h("nav", { class: "thread-list", "aria-label": "Threads" }, h("div", { class: "thread-list-head" }, count, start), rows, more);
+// button that starts one, then rows, an item for each (threadItem), more, the button that reads older ones, and note,
+// words on where else its viewer writes, if any.
+export const threadList = (count, start, rows, more, note = null) => h("nav", { class: "thread-list", "aria-label": "Threads" }, h("div", { class: "thread-list-head" }, count, start), rows, more,
+  note ? h("p", { class: "thread-list-note" }, note) : null);
 export const threadCount = () => h("p", { class: "thread-list-count" });
 export const threadRows = () => h("ul", { class: "thread-list-rows" });
 export const threadItem = () => h("li", {});

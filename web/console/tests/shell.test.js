@@ -10,12 +10,13 @@ import { icon } from "../public/assets/lib/icons.js";
 import { closeMenu } from "../public/assets/lib/menu.js";
 import { iconButton } from "../public/assets/lib/ui/actions.js";
 import { menuItem } from "../public/assets/lib/ui/overlay.js";
-import { crumbTrail, island, islandMenu, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneBar, phoneHeader } from "../public/assets/lib/ui/shell.js";
+import { crumbTrail, island, islandMenu, islandSearch, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneBar, phoneHeader } from "../public/assets/lib/ui/shell.js";
 
 const { body } = document;
 const shown = () => body.querySelector(".app-popover");
 const rowsOf = (el) => el.querySelectorAll("[role^=menuitem]").map((row) => row.textContent);
 const conversationButton = () => iconButton("message-square", "Conversation", { size: 36 });
+const phoneSearch = () => iconButton("search", "Search", { size: 36 });
 const placeOf = (el, name) => el.querySelectorAll("nav a, a.phone-bar-place").find((a) => a.textContent === name);
 
 // member is what holds for a member of an organization at Today, whose places say what each menu's rows were asked by.
@@ -55,8 +56,11 @@ test("what stands on the island and on a phone's bars, for whom", async (t) => {
     { name: "a member who may not see the agents", el: () => island(member({ places: placesOf(["Today", "Issues"]) })).el, want: [home, "Acme opens", "|", "Today to /acme/today current", "Issues to /acme/issues opens", "Conversation", "Your account, Noa Levi opens"] },
     { name: "a page with no conversation, whose button leaves its room", el: () => island(member({ conversation: hidden, places: [] })).el, want: [home, "Acme opens", "|", "(room)", "Conversation", "Your account, Noa Levi opens"] },
     { name: "a page that is none of the places", el: () => island(member({ places: placesOf(["Issues"]), currentHref: null })).el, want: [home, "Acme opens", "|", "Issues to /acme/issues opens", "Conversation", "Your account, Noa Levi opens"] },
+    { name: "Search, before the conversation's room", el: () => island(member({ search: islandSearch("⌘K"), places: placesOf(["Issues"]) })).el, want: [home, "Acme opens", "|", "Issues to /acme/issues opens", "|", "Search", "Conversation", "Your account, Noa Levi opens"] },
     { name: "a visitor's island", el: () => island(visitor()).el, want: [home, "Acme", "|", "Repositories to /acme/repositories current", "|", "Sign in to /sign-in"] },
     { name: "a phone's header at a place", el: () => phoneHeader(member()).el, want: [home, "Acme opens", "Conversation", "Your account, Noa Levi opens"] },
+    { name: "a phone's header with Search", el: () => phoneHeader(member({ search: phoneSearch() })).el, want: [home, "Acme opens", "Search", "Conversation", "Your account, Noa Levi opens"] },
+    { name: "a phone's header with Search, inside a place", el: () => phoneHeader(member({ search: phoneSearch(), parent: { name: "Issues", href: "/acme/issues" } })).el, want: ["Back to Issues to /acme/issues", "Issues", "Search", "Conversation"] },
     { name: "a phone's header inside a place", el: () => phoneHeader(member({ parent: { name: "Issues / KF-61", href: "/acme/issues" }, more: () => [] })).el, want: ["Back to Issues / KF-61 to /acme/issues", "Issues / KF-61", "Conversation", "More opens"] },
     { name: "a phone's header inside a place with nothing else to do", el: () => phoneHeader(member({ parent: { name: "Issues", href: "/acme/issues" } })).el, want: ["Back to Issues to /acme/issues", "Issues", "Conversation"] },
     { name: "a visitor's phone header", el: () => phoneHeader(visitor()).el, want: [home, "Acme", "Sign in to /sign-in"] },
@@ -138,6 +142,7 @@ test("the focus stays where it was as what holds changes", async (t) => {
     { name: "Sign in, which leads back to another page", build: phoneHeader, held: { viewer: { signInHref: "/sign-in" } }, label: "Sign in", now: { viewer: { signInHref: "/sign-in?next=/acme" } } },
     { name: "the avatar, once its viewer signed out", build: island, held: {}, label: "Your account, Noa Levi", now: { viewer: { signInHref: "/sign-in" } }, want: "Sign in" },
     { name: "a phone's conversation button, going inside a place", build: phoneHeader, held: {}, label: "Conversation", now: inside, isSame: true },
+    { name: "a phone's Search, going inside a place", build: phoneHeader, held: {}, label: "Search", now: inside, isSame: true },
     { name: "and back", build: phoneHeader, held: inside, label: "Conversation", now: {}, isSame: true },
     { name: "a phone's More, as the page's parent is renamed", build: phoneHeader, held: inside, label: "More", now: { ...inside, parent: { name: "Epics", href: "/acme/epics" } }, isSame: true },
     { name: "a phone's way back", build: phoneHeader, held: inside, label: "Back to Issues", now: { parent: { name: "Epics", href: "/acme/epics" } }, want: "Back to Epics" },
@@ -145,8 +150,8 @@ test("the focus stays where it was as what holds changes", async (t) => {
   const labelOf = (part) => part.getAttribute("aria-label") ?? part.textContent;
   for (const { name, build, held, label, now, want = label, isSame = false } of cases) {
     await t.test(name, () => {
-      const conversation = conversationButton();
-      const { el, show } = build(member({ conversation, ...held }));
+      const conversation = conversationButton(), search = phoneSearch();
+      const { el, show } = build(member({ search, conversation, ...held }));
       body.append(el);
       const had = el.querySelectorAll("a, button").find((part) => labelOf(part) === label);
       // As in a browser, one that is taken out loses the focus, wherever it is put.
@@ -154,7 +159,7 @@ test("the focus stays where it was as what holds changes", async (t) => {
       const { remove } = had;
       had.remove = () => { blurCount++; remove.call(had); };
       had.focus();
-      show(member({ conversation, ...now }));
+      show(member({ search, conversation, ...now }));
       assert.deepEqual([labelOf(document.activeElement), document.activeElement === had, blurCount], [want, isSame, isSame ? 0 : 1]);
     });
   }
