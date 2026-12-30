@@ -277,6 +277,7 @@ Held requests go to the REST API, so its address must be served over HTTP/2, and
 - Nothing is left of a page before, since each opens in a browser that has seen no other. A request that the page itself gives up, by a redirect or a draw, ends at once.
 - Nothing is still to come. A page starts to follow what it drew in the turn after it drew it.
 - Nothing is missed between two asks. A request is asked again within milliseconds of its answer, and a moment in which one started or ended isn't taken.
+- Nothing is counted twice. An issue list follows its groups in turns, two at a time, so it may have moved on to others between the two counts. A request that differs from one of the page's in its query alone is still the page's.
 
 **The shell's are those that a page which follows nothing holds.** The job opens `/help` as each viewer first, and takes what it holds there out of what every other page holds. It counts there with the menus closed, then again with each menu of the island open, and with the palette open.
 

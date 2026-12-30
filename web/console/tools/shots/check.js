@@ -70,10 +70,16 @@ const movedPaths = {
 };
 
 // pathsBesides are paths, those of the requests held open, without otherPaths: each of these once, since a page may
-// follow a list that its shell or its conversation follows too.
+// follow a list that its shell or its conversation follows too. One of otherPaths that isn't held takes out one that
+// differs in its query alone, since an issue list follows its groups in turns, and may have moved on in between.
 function pathsBesides(paths, otherPaths) {
-  const pathsLeft = [...paths];
-  for (const path of otherPaths) if (pathsLeft.includes(path)) pathsLeft.splice(pathsLeft.indexOf(path), 1);
+  const pathsLeft = [...paths], pathnameOf = (path) => path.split("?")[0];
+  const withoutOne = (isThatOne) => (path) => {
+    const n = pathsLeft.findIndex((left) => isThatOne(left, path));
+    if (n >= 0) pathsLeft.splice(n, 1);
+    return n < 0;
+  };
+  otherPaths.filter(withoutOne((left, path) => left === path)).forEach(withoutOne((left, path) => pathnameOf(left) === pathnameOf(path)));
   return pathsLeft;
 }
 
