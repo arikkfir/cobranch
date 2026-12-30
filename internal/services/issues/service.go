@@ -70,6 +70,9 @@ type Store interface {
 	// ArchivedBranch finds an archived branch of the organization's repository by its ID, with its links, or
 	// ErrBranchNotFound.
 	ArchivedBranch(ctx context.Context, orgID, repoID, branchID uuid.UUID) (Branch, error)
+	// LinkedIssues lists the issues that those of the repository's branches that branchIDs names, live or archived, work
+	// on, by branch: those a branch fixes first, then those it is part of, each by number.
+	LinkedIssues(ctx context.Context, repoID uuid.UUID, branchIDs []uuid.UUID) (map[uuid.UUID][]RelatedIssue, error)
 	// Tallies counts the issues of issueIDs that are in an epic, by the epic and then by repository, as an epic's own
 	// Tallies count every one of its issues.
 	Tallies(ctx context.Context, orgID uuid.UUID, issueIDs []uuid.UUID) (map[uuid.UUID][]Tally, error)

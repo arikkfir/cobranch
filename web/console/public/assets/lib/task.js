@@ -3,7 +3,7 @@
 // facts, and what it spent against its agent's cap. While the task hasn't ended the page follows it through its
 // transcript's stream, and Cancel task stops it for its assigner and for a viewer holding org.principals.manage.
 
-import { activeTask, agentCrumbs, dollars, micros, taskWord } from "./agent.js";
+import { activeTask, agentCrumbs, dollars, mayCancel, micros, taskWord } from "./agent.js";
 import { api } from "./api.js";
 import { messageNodes } from "./chat.js";
 import { copyBranchName } from "./code.js";
@@ -14,7 +14,7 @@ import { recrumb } from "./layout.js";
 import { principal } from "./principal.js";
 import { repoLinks } from "./repository.js";
 import { redirect } from "./router.js";
-import { base, follows, me } from "./state.js";
+import { base, follows } from "./state.js";
 import { placeParts, transcriptCard, turnsOf } from "./transcript.js";
 import { dangerButton, link, secondaryButton } from "./ui/actions.js";
 import { card, emptyCard, fact, factsOf, notice, pageHeader } from "./ui/containers.js";
@@ -22,9 +22,6 @@ import { messageBody } from "./ui/conversation.js";
 import { limitTone, meter } from "./ui/data.js";
 import { statusWord } from "./ui/status.js";
 
-// mayCancel is whether the viewer may cancel t: its assigner may, and so may whoever manages the organization's
-// principals, while it hasn't ended.
-const mayCancel = (t, can) => activeTask(t) && ((t.assignedBy && t.assignedBy.id === me.id) || can("org.principals.manage"));
 // kindOf is what t is for, as its facts name it.
 const kindOf = (t) => t.private ? "Private conversation" : { assigned: "Assigned", chat: "Chat", issue_chat: "Issue chat", job: "Job run" }[t.kind] || capitalized(t.kind);
 // origins are where a task the agent was asked for in a conversation came from, as the page's header says it.

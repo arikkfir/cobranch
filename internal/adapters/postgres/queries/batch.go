@@ -295,8 +295,9 @@ func (b *InsertSettingsFileBatchResults) Close() error {
 
 const recordMerge = `-- name: RecordMerge :batchexec
 UPDATE branches SET merged_head = $1::text, merged_base = NULLIF($2::text, ''), merged_by = $3, merged_at = $4::timestamptz,
-    reviewed_at = NULL, delivered_at = CASE WHEN merged_head = $1::text THEN delivered_at END
-WHERE repo_id = $5 AND (id = $6::uuid OR ($6::uuid IS NULL AND name = $7 AND archived_at IS NULL))
+    reviewed_at = NULL, delivered_at = CASE WHEN merged_head = $1::text THEN delivered_at END,
+    merged_commit_count = CASE WHEN merged_head = $1::text THEN merged_commit_count ELSE $5::integer END
+WHERE repo_id = $6 AND (id = $7::uuid OR ($7::uuid IS NULL AND name = $8 AND archived_at IS NULL))
 `
 
 type RecordMergeBatchResults struct {
@@ -306,20 +307,21 @@ type RecordMergeBatchResults struct {
 }
 
 type RecordMergeParams struct {
-	Head     string
-	Base     string
-	MergedBy *uuid.UUID
-	MergedAt time.Time
-	RepoID   uuid.UUID
-	ID       *uuid.UUID
-	Name     string
+	Head        string
+	Base        string
+	MergedBy    *uuid.UUID
+	MergedAt    time.Time
+	CommitCount *int32
+	RepoID      uuid.UUID
+	ID          *uuid.UUID
+	Name        string
 }
 
 // RecordMerge records a merge of a branch into its base, at the head merged, onto the base's tip before the push,
 // for the pusher, at when Cobranch recorded the push: the branch the push's transaction found by its ID, deleted since
 // or not, or, for a push recorded before pushes kept their branches' IDs, the live branch of its name. A merge that
 // created the base was made onto no tip: its base is empty, which records none. A new merge waits for a review and a
-// delivery of its own. A merge of the head merged before keeps the delivery it had.
+// delivery of its own. A merge of the head merged before keeps the delivery it had, and how many commits it brought.
 func (q *Queries) RecordMerge(ctx context.Context, arg []RecordMergeParams) *RecordMergeBatchResults {
 	batch := &pgx.Batch{}
 	for _, a := range arg {
@@ -328,6 +330,7 @@ func (q *Queries) RecordMerge(ctx context.Context, arg []RecordMergeParams) *Rec
 			a.Base,
 			a.MergedBy,
 			a.MergedAt,
+			a.CommitCount,
 			a.RepoID,
 			a.ID,
 			a.Name,

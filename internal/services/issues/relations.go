@@ -76,7 +76,8 @@ func ParseRelationKind(name string) (RelationKind, error) {
 	return k, nil
 }
 
-// RelatedIssue is the other issue of a relation.
+// RelatedIssue is an issue that something else names: the other issue of a relation, an issue's epic, or an issue that the
+// branch behind a commit worked on.
 type RelatedIssue struct {
 	ID uuid.UUID
 	// Key and Number make its identifier. Key is its organization's issue key as it is now.

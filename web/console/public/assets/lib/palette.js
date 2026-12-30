@@ -164,7 +164,7 @@ function things(listsByName) {
   const latestOf = (name, part) => (valueOf(name) ? latestItems(org, part) : []);
   return {
     all: [...branches, ...repositories, ...views, ...agents.map(agentOf), ...(valueOf("artifacts")?.items ?? []).map(artifactOf)],
-    workers: page.can("agents.assign") ? agents.filter(({ hasModel }) => hasModel).map((a) => ({ ...agentOf(a), kind: "work", isBusy: a.isBusy, repositoryID: a.repositoryID })) : [],
+    workers: page.can("agents.assign") ? agents.filter(({ hasModel }) => hasModel).map((a) => ({ ...agentOf(a), kind: "work", isBusy: a.isBusy, cap: a.cap, repositoryID: a.repositoryID })) : [],
     lately: { branches, repositories, issues: latestOf("issues", "issues").map(issueOf), agents: latestOf("agents", "agents").map(agentOf), artifacts: latestOf("artifacts", "artifacts").map(artifactOf) },
   };
 }
@@ -223,8 +223,8 @@ function drawRow(thing) {
 }
 
 // giveWork opens the dialog that gives an agent a task, that of its row, in the repository on screen, in the palette's place.
-function giveWork({ key, name, repositoryID, title }) {
-  const { org } = page, agent = { id: key, name, repositoryID }, repository = repositoryItem(lists());
+function giveWork({ key, name, cap, repositoryID, title }) {
+  const { org } = page, agent = { id: key, name, cap, repositoryID }, repository = repositoryItem(lists());
   close();
   assignTask(org, [agent], agent, undefined, { title, repositoryID: repository?.id });
 }

@@ -101,10 +101,11 @@ UPDATE branches SET status = @status::text, checks = @checks, pending_push_id = 
 -- for the pusher, at when Cobranch recorded the push: the branch the push's transaction found by its ID, deleted since
 -- or not, or, for a push recorded before pushes kept their branches' IDs, the live branch of its name. A merge that
 -- created the base was made onto no tip: its base is empty, which records none. A new merge waits for a review and a
--- delivery of its own. A merge of the head merged before keeps the delivery it had.
+-- delivery of its own. A merge of the head merged before keeps the delivery it had, and how many commits it brought.
 -- name: RecordMerge :batchexec
 UPDATE branches SET merged_head = @head::text, merged_base = NULLIF(@base::text, ''), merged_by = @merged_by, merged_at = @merged_at::timestamptz,
-    reviewed_at = NULL, delivered_at = CASE WHEN merged_head = @head::text THEN delivered_at END
+    reviewed_at = NULL, delivered_at = CASE WHEN merged_head = @head::text THEN delivered_at END,
+    merged_commit_count = CASE WHEN merged_head = @head::text THEN merged_commit_count ELSE sqlc.narg(commit_count)::integer END
 WHERE repo_id = @repo_id AND (id = sqlc.narg(id)::uuid OR (sqlc.narg(id)::uuid IS NULL AND name = @name AND archived_at IS NULL));
 
 -- LiveBranchIDs finds the IDs of those of a repository's live branches that names name.
@@ -112,6 +113,7 @@ WHERE repo_id = @repo_id AND (id = sqlc.narg(id)::uuid OR (sqlc.narg(id)::uuid I
 SELECT id, name FROM branches WHERE repo_id = @repo_id AND name = ANY (@names::text[]) AND archived_at IS NULL;
 
 -- IncomingBranches finds those of a repository's live branches that names name, as a push into a branch with merge
--- requirements finds them before it applies: their heads, bases, status and checks.
+-- requirements finds them before it applies: their IDs, heads, bases, status and checks, and how many commits their base
+-- lacks.
 -- name: IncomingBranches :many
-SELECT name, head, base, status, checks FROM branches WHERE repo_id = @repo_id AND name = ANY (@names::text[]) AND archived_at IS NULL;
+SELECT id, name, head, base, ahead, status, checks FROM branches WHERE repo_id = @repo_id AND name = ANY (@names::text[]) AND archived_at IS NULL;

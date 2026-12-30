@@ -147,6 +147,12 @@ test("it says who reads what is written, before a word and beside the words", as
   await t.test("a list's page has words of its own, and its subject's readers", async () => {
     await show(subjectOf({ hint: "Ask about these issues, or give an agent work" }, { org }, subjects.organization(everything)));
     assert.deepEqual([mark(), text().placeholder], ["Only you", "Ask about these issues, or give an agent work"]);
+    const hint = ({ sub }) => (sub === "month" ? "Ask about the month" : undefined);
+    for (const [sub, want] of [["month", "Ask about the month"], ["", "Ask, or give an agent work"]]) {
+      await show(null);
+      await show(subjectOf({ hint }, { org, sub }, subjects.organization(everything)));
+      assert.equal(text().placeholder, want, "by the part of it that shows: " + sub);
+    }
   });
 });
 

@@ -67,13 +67,17 @@ export const sectionHeader = (title, description, ...actions) => h("header", { c
   actions.some(Boolean) ? h("div", { class: "section-header-actions" }, actions) : null);
 
 // hero is a Hero, the one sentence that an area opens with, which is its page's title: what is true now, then the rest of
-// it, muted, or with waits in the warning's ink, where the rest waits for the viewer, or in tone, where it says how the
-// thing that the page is about stands. over is the line over it, when and where, under a line on what else there is, actions
-// are what can be done about it, under it, and end what makes one more of what the page lists, at its end. One with nothing
-// more to say has no rest. size is l, or m for the page of one thing among others, such as an environment or a file.
-export const hero = (now, rest, { over, under, waits = false, tone, actions, end, size = "l" } = {}) => h("header", { class: "hero" + (size === "m" ? " hero-m" : "") + (end ? " hero-ended" : "") }, over ? h("p", { class: "hero-over" }, over) : null,
-  h("h1", { class: "hero-title" }, now, rest ? [" ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") + (tone ? " hero-rest-toned tone-" + tone : "") }, rest)] : null),
-  under ? h("p", { class: "hero-under" }, under) : null, actions ? h("div", { class: "hero-actions" }, actions) : null, end);
+// it, if any, muted, or with waits in the warning's ink, where the rest waits for the viewer, or in tone, where it says how
+// the thing that the page is about stands. over is the line over it, when and where, under a line on what else there is,
+// and actions are what can be done about it, under them. end stands beside it: a control that changes what it tells of,
+// such as the period, or what makes one more of what the page lists. size is l, or m for the page of one thing among
+// others, such as an environment or a file. lead, an avatar of 64, stands before a sentence on whom the page is about.
+export const hero = (now, rest, { over, under, waits = false, tone, actions, end, size = "l", lead } = {}) => {
+  const title = h("h1", { class: "hero-title" }, now, rest ? [" ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") + (tone ? " hero-rest-toned tone-" + tone : "") }, rest)] : null);
+  const more = under ? h("p", { class: "hero-under" }, under) : null, words = lead ? h("div", { class: "hero-text" }, title, more) : title;
+  return h("header", { class: "hero" + (size === "m" ? " hero-m" : "") + (end ? " hero-ended" : "") + (lead ? " hero-led" : "") }, over ? h("p", { class: "hero-over" }, over) : null,
+    end || lead ? h("div", { class: "hero-line" }, lead, words, end) : words, lead ? null : more, actions ? h("div", { class: "hero-actions" }, actions) : null);
+};
 
 // pageHero is all that a page says when it has nothing else to show: a Hero, over what can be done about it, Buttons of
 // size l, with a note beside them.
@@ -158,9 +162,10 @@ export const arrival = ({ lead, rest, line }, panel, foot) => h("div", { class: 
   h("footer", { class: "arrival-foot" }, foot.map((part) => h("span", {}, part))));
 
 // card is a Card: a surface of its own that holds one table, one list, one form or a few words, under a header when it
-// has a title (cardHeader). One that is submitted is a form, and tag names another element than a section.
-export const card = ({ lead, title, mark, meta, actions, tag, class: layoutClass, ...attrs }, ...body) => h(tag || (attrs.onsubmit ? "form" : "section"),
-  { class: classed("card", layoutClass), ...attrs }, title ? cardHeader({ lead, title, mark, meta, actions }) : null, body);
+// has a title (cardHeader). One that is submitted is a form, and tag names another element than a section. A large one is
+// one of the few that a page of figures is made of, with a larger title and more room at its sides.
+export const card = ({ lead, title, mark, meta, actions, tag, large = false, class: layoutClass, ...attrs }, ...body) => h(tag || (attrs.onsubmit ? "form" : "section"),
+  { class: classed("card" + (large ? " card-large" : ""), layoutClass), ...attrs }, title ? cardHeader({ lead, title, mark, meta, actions }) : null, body);
 
 // cardHeader is a Card header, for a card that draws its header by itself, or again: lead, such as an avatar, then the
 // title, with mark after it, such as a Status word, meta, a count or a few words on the card, and the actions at the end.
@@ -262,14 +267,19 @@ export const standing = (glyph, title, note, { tone, noteTone, href, class: layo
   h("span", { class: "standing-text" }, h("span", { class: "standing-title" }, title), note ? [" ", h("span", { class: classed("standing-note", noteTone && "tone-" + noteTone) }, note)] : null),
   href ? icon("chevron-right") : null));
 
-// eventsOf is what happened to something, or around it, each an Event (eventRow), in the order given.
-export const eventsOf = (rows) => h("ol", { class: "events" }, rows);
+// eventsOf is what happened to something, or around it, each an Event (eventRow), in the order given. onLine sets them on a
+// line that runs from face to face, for a day of what somebody did, with more room for each.
+export const eventsOf = (rows, { onLine = false } = {}) => h("ol", { class: "events" + (onLine ? " events-on-line" : "") }, rows);
 
 // eventRow is an Event: the face and the name of whoever did it, where one is known, what they did, and when, { at, words,
-// exactly }.
-export const eventRow = ({ face, name, when, ...attrs }, ...did) => h("li", { class: "event", ...attrs }, face,
-  h("span", { class: "event-words" }, name ? h("span", { class: "event-name" }, name) : null, did),
-  h("time", { class: "event-time", datetime: when.at, title: when.exactly }, when.words));
+// exactly }, where that is known. On a line it may say more under that, and hold at its end aside, such as a Pill that says
+// what it needs, and amount, what it cost.
+export const eventRow = ({ face, name, when, more = null, aside = null, amount = null, ...attrs }, ...did) => h("li", { class: "event", ...attrs }, face,
+  h("span", { class: "event-words" }, name ? h("span", { class: "event-name" }, name) : null, did, more ? h("span", { class: "event-more" }, more) : null), aside ? h("span", { class: "event-aside" }, aside) : null,
+  amount ? h("span", { class: "event-amount" }, amount) : null, when ? h("time", { class: "event-time", datetime: when.at, title: when.exactly }, when.words) : null);
+
+// eventSubject is what an Event on a line is about, as its words name it: a link, given its href.
+export const eventSubject = (content, attrs = {}) => h(attrs.href ? "a" : "span", { class: "event-subject", ...attrs }, content);
 
 // factsOf is what a card says of its thing, a property to a line, each a Fact (fact).
 export const factsOf = (...rows) => h("dl", { class: "facts" }, rows);

@@ -329,8 +329,8 @@ gitServer:
     size: 10Gi
   # The largest pack a push may send, such as 2Gi.
   maxPushSize: 2Gi
-  # The pod's disk, an emptyDir that holds the cache and the repositories of the requests in flight: keep it above
-  # cache.size by a few maxPushSize.
+  # The pod's disk, an emptyDir that holds the cache, the repositories of the requests in flight and about 1 GiB of
+  # checkouts: keep it above cache.size by a few maxPushSize.
   storage:
     sizeLimit: 16Gi
   # SSH, with urls.gitSSH.

@@ -905,7 +905,7 @@ test("it holds no page back, and no request", async () => {
 // givers is an organization whose viewer may give work, with four agents: two busy, one of a repository's own, and two that
 // can't take a task.
 const givers = (more = {}) => {
-  const path = organization({ permissions: ["org.read", "agents.assign"], agents: [agent("a1", "Builder", { model: "opus" }), agent("a2", "Planner", { model: "opus" }), agent("a3", "Researcher", { model: "opus" }), agent("a4", "Scribe", { model: "opus", repositoryID: "r-push-relay" }), agent("a5", "Newborn"), agent("a6", "Gone", { model: "opus", retiredAt: "2026-12-01T09:00:00Z" })], ...more });
+  const path = organization({ permissions: ["org.read", "agents.assign"], agents: [agent("a1", "Builder", { model: "opus" }), agent("a2", "Planner", { model: "opus" }), agent("a3", "Researcher", { model: "opus", cap: "8.00" }), agent("a4", "Scribe", { model: "opus", repositoryID: "r-push-relay" }), agent("a5", "Newborn"), agent("a6", "Gone", { model: "opus", retiredAt: "2026-12-01T09:00:00Z" })], ...more });
   answers[path + "/tasks"] = { tasks: [{ number: 6, state: "queued", title: "Wait", agent: { id: "a1" } }, { number: 5, state: "waiting", title: "Ask", agent: { id: "a2" } }] };
   return path;
 };
@@ -988,13 +988,14 @@ test("a row that gives work opens the agent's dialog, and nothing starts before 
     assert.ok(!isOpen());
     assert.equal(document.activeElement, button, "the focus is back for the dialog to give back");
     await settled();
-    assert.deepEqual(asked, [path + "/repos"], "it reads the repositories, and sends nothing");
+    assert.deepEqual(asked, [path + "/repos", path + "/tasks"], "it reads the repositories and what waits before the task, and sends nothing");
     const dialog = document.querySelector("dialog"), [title, repository] = [dialog.querySelector("input"), dialog.querySelectorAll("select").at(-1)];
     return { dialog, title, repository, instructions: dialog.querySelector("textarea") };
   };
   await t.test("with the words as the title, in the repository on screen, by Enter", async () => {
     const { dialog, title, repository, instructions } = await opened("Compare queue times", () => press("Enter"));
     assert.match(dialog.textContent, /Give Researcher a task/);
+    assert.match(dialog.textContent, /It may spend up to \$8\.00\./);
     assert.deepEqual([title.value, instructions.defaultValue], ["Compare queue times", ""]);
     assert.equal(repository.querySelectorAll("option").find((option) => option.selected)?.value, "r-website");
   });

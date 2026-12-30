@@ -47,7 +47,7 @@ const backdatePushes = `-- name: BackdatePushes :exec
 WITH dated_pushes AS (
     UPDATE pushes SET received_at = $1 WHERE pushes.repo_id = $2 AND received_at > $1
 ), dated_branches AS (
-    UPDATE branches SET created_at = least(created_at, $1), updated_at = $1,
+    UPDATE branches SET created_at = least(created_at, $1), updated_at = $1, pushed_at = least(pushed_at, $1),
         archived_at = CASE WHEN archived_at IS NOT NULL THEN least(archived_at, $1) END
     WHERE branches.repo_id = $2 AND updated_at > $1
 )

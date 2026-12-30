@@ -5,8 +5,7 @@
 import { h } from "../dom.js";
 import { plural } from "../format.js";
 import { icon } from "../icons.js";
-import { link } from "./actions.js";
-import { pill } from "./status.js";
+import { ghostButton, link } from "./actions.js";
 
 // nameLink is a name that leads to href within the Console, in the look of its own component, or without an address the
 // same words alone.
@@ -125,41 +124,77 @@ export function treeRow(kind, { href, name, title = kind === "up" ? "Up a direct
     nameLink("tree-row-message", message?.href, message?.words, message?.words), h("span", { class: "tree-row-when", title: when?.exactly }, when?.words));
 }
 
-// diffStat is a Diff stat: how many lines a change adds and removes.
+// diffStat is a Diff stat: how many lines a change adds and removes, the side it has none of left out.
 export const diffStat = (additions, deletions) => h("span", { class: "diff-stat", role: "img", "aria-label": plural(additions, "line") + " added, " + deletions + " removed" },
-  h("span", { class: "diff-stat-added" }, "+" + additions), h("span", { class: "diff-stat-removed" }, "−" + deletions));
+  additions || !deletions ? h("span", { class: "diff-stat-added" }, "+" + additions) : null, deletions ? h("span", { class: "diff-stat-removed" }, "−" + deletions) : null);
 
-// threadCount counts a file's review threads, open and resolved: a warning's pill while any is open, and hidden while the
-// file has none. count(open, resolved) counts them again.
+// threadCount is a Thread count: how many of a file's review threads are open, or, once none is, how many its people
+// resolved. It is hidden while the file has none, and count(open, resolved) counts them again.
 export function threadCount() {
-  const el = h("span", { role: "img", hidden: true });
+  const el = h("span", { class: "thread-count", role: "img", hidden: true });
   return { el, count(open, resolved) {
     const words = plural(open, "open thread") + ", " + plural(resolved, "resolved thread");
     el.hidden = !open && !resolved;
+    el.classList.toggle("thread-count-open", open > 0);
     el.setAttribute("aria-label", words);
-    el.replaceChildren(pill(open + " / " + resolved, { tone: open ? "warning" : "neutral", glyph: "message-square", title: words }));
+    el.setAttribute("title", words);
+    el.replaceChildren(icon(open ? "message-square" : "circle-check"), String(open || resolved));
   } };
 }
 
-// changedFiles is the list of a change's files, and changedFile a Changed file: its path, a link to its change on the
-// page that open follows, with threads, a threadCount's, and how much it changes. It answers the element, and
-// view(viewed), which shows it as one its reader viewed or not.
-export const changedFiles = (rows, id) => h("ul", { class: "changed-files", id }, rows);
-export function changedFile({ href, path, open, copy, threads, binary, additions, deletions }) {
-  const check = h("span", { class: "changed-file-check", role: "img", "aria-label": "Viewed", title: "Viewed", hidden: true }, icon("check"));
-  const el = h("li", { class: "changed-file" }, icon("file-code"), h("a", { class: "changed-file-path", href, title: path, onclick: open }, h("bdi", {}, path)), copy, h("span", { class: "spacer" }),
-    threads, binary ? h("span", { class: "changed-file-binary" }, "binary") : diffStat(additions, deletions), check);
-  return { el, view(viewed) { el.classList.toggle("changed-file-viewed", viewed); check.hidden = !viewed; } };
+// changedFiles is the list of a change's files, each a changedFile, under changedFilesHeading where they stand by what
+// they share: a folder's path, or words after face, who made the commit they came with.
+export const changedFiles = (rows, attrs) => h("ul", { class: "changed-files", ...attrs }, rows);
+export const changedFilesHeading = (words, face) => h("li", { class: face ? "changed-files-heading changed-files-commit" : "changed-files-heading", title: words }, face, h("span", {}, words));
+
+// changedFile is a Changed file, the row that leads to a file's change, which open follows: its number, or a check once
+// its reader read it, name, which title says whole, over under, the folder of one that no heading says it of, threads, a
+// threadCount's, and how much it changes. It answers the element, and read(isRead), choose(isChosen) and draft(count), which
+// show it as read, as the one whose change shows, and with as many comments that wait for its reader's review.
+export function changedFile({ href, number, name, title = name, under, open, threads, binary, additions, deletions }) {
+  const mark = h("span", { class: "changed-file-mark" }, String(number)), drafts = h("span", { class: "changed-file-drafts", role: "img", hidden: true });
+  const row = h("a", { class: "changed-file", href, title, onclick: open }, mark, h("span", { class: "changed-file-words" }, h("span", { class: "changed-file-name" }, name), under ? h("span", { class: "changed-file-folder" }, under) : null),
+    drafts, threads, binary ? h("span", { class: "changed-file-binary" }, "binary") : diffStat(additions, deletions));
+  return { el: h("li", {}, row), row,
+    read(isRead) {
+      row.classList.toggle("changed-file-read", isRead);
+      mark.replaceChildren(isRead ? icon("check", "Read") : String(number));
+    },
+    choose(isChosen) { if (isChosen) row.setAttribute("aria-current", "true"); else row.removeAttribute("aria-current"); },
+    draft(count) {
+      drafts.hidden = !count;
+      drafts.setAttribute("aria-label", plural(count, "draft"));
+      drafts.replaceChildren(icon("pencil"), String(count));
+    } };
 }
 
-// diffCard is a Diff card: the change of the file at path, which its page's address names by id. name is its path, or for
-// a renamed file both of them; copy, stat and threads follow it. It answers the element and its header, whose other
-// buttons are its caller's. foldDiffCard shows a card's header alone, or all of the card again.
-export function diffCard(id, path, name, ...beside) {
-  const header = h("div", { class: "diff-card-header" }, icon("file-code"), h("span", { class: "diff-card-path", title: name }, name), beside, h("span", { class: "spacer diff-card-spacer" }));
-  return { el: h("section", { class: "diff-card", id, "aria-label": path }, header), header };
+// diffCard is a Diff card: the change of the file at path, which its page's address names by id. Its header says which file
+// it is: its icon, its path, a link to it at href where the change leaves it one, copy, which copies the path, its threads,
+// and stat, how much it changes. After that, or with inTwoLines in a line of their own, stand tools, which show more of the
+// change or lay it out another way, and actions, at the header's end. It answers the element and its header, whose first child
+// is what says which file. foldDiffCard shows a card's header alone, or all of the card again.
+export function diffCard({ id, path, glyph = "file-code", href, lead, copy, threads, stat, tools = [], actions = [], inTwoLines = false }) {
+  const folder = path.slice(0, path.lastIndexOf("/") + 1), name = [folder ? h("span", { class: "diff-card-folder" }, folder) : null, h("span", {}, path.slice(folder.length))];
+  const header = h("div", { class: "diff-card-header" }, h("div", { class: "diff-card-file" }, lead, icon(glyph), h(href ? "a" : "span", { class: "diff-card-path", title: path, href, "data-nav": href ? "" : null }, name), copy, h("span", { class: "spacer" }), threads, stat),
+    h("div", { class: "diff-card-tools" }, tools, h("div", { class: "diff-card-actions" }, actions)));
+  return { el: h("section", { class: inTwoLines ? "diff-card diff-card-tall" : "diff-card", id, "aria-label": path }, header), header };
 }
 export const foldDiffCard = (card, folded) => card.classList.toggle("diff-card-folded", folded);
+
+// wholeFileButton is the button that shows all of the file at path, or its changes alone again, as press does, for a
+// change that leaves some of it out. It answers the element, and show(isWhole), which says what a press shows next. Where
+// a card has no room for its words, its icon says it.
+export function wholeFileButton(path, press) {
+  const el = ghostButton(null, { size: "xs", class: "diff-card-whole", onclick: press });
+  const show = (isWhole) => {
+    const words = isWhole ? "Only the changes" : "Whole file";
+    el.setAttribute("aria-label", words + " of " + path);
+    el.setAttribute("title", words);
+    el.replaceChildren(icon(isWhole ? "fold-vertical" : "unfold-vertical"), h("span", {}, words));
+  };
+  show(false);
+  return { el, show };
+}
 
 // diffNote is what a Diff card says in place of its lines or above them, with an action, if any; without words it is
 // hidden, until its caller sets some.
@@ -188,8 +223,9 @@ function diffText({ text, noNewline }, changes = []) {
   return h("span", { class: "diff-text" }, parts, text.slice(at), noNewline ? h("span", { class: "diff-no-newline" }, "No newline at end of file") : null);
 }
 
-// commentButton comments on a line: comment is { label, press(row) }, which gets the row its box goes under.
-const commentButton = ({ label, press }, row) => h("button", { class: "diff-comment", type: "button", title: "Comment on this line", "aria-label": label, onclick: () => press(row) }, icon("plus"));
+// commentButton comments on a line, or on the lines around it that its reader selected, which a press leaves selected:
+// comment is { label, press(row) }, which gets the row its box goes under.
+const commentButton = ({ label, press }, row) => h("button", { class: "diff-comment", type: "button", title: "Comment on this line", "aria-label": label, onmousedown: (e) => e.preventDefault(), onclick: () => press(row) }, icon("plus"));
 
 // diffLine is a Diff line: line is { kind, text, oldLine, newLine, noNewline }, kind one of context, added and removed;
 // with comment, it takes one (commentButton).
@@ -233,12 +269,14 @@ export const diffThread = (id, thread, error) => h("div", { class: "diff-thread"
 export const diffDraft = (box) => h("div", { class: "diff-thread" }, box);
 export const threadDrafts = () => h("div", { class: "diff-thread-drafts" });
 
-// threadForm is a Diff thread that a reviewer writes: its text's field over its buttons, which submit sends.
-export const threadForm = (field, buttons, submit) => h("form", { class: "diff-thread-box diff-thread-writing", onsubmit: submit }, field, h("div", { class: "diff-thread-actions" }, buttons));
+// threadForm is a Diff thread that a reviewer writes: its text's field, after face, their avatar, over its buttons, which
+// submit sends.
+export const threadForm = (face, field, buttons, submit) => h("form", { class: "diff-thread-box diff-thread-writing", onsubmit: submit }, h("div", { class: "diff-thread-field" }, face, field),
+  h("div", { class: "diff-thread-actions" }, buttons));
 
-// threadDraft is a Diff thread that waits for its writer's review: face is their avatar.
-export const threadDraft = (face, text, buttons) => h("div", { class: "diff-thread-box diff-thread-draft" }, h("div", { class: "diff-thread-draft-message" }, face, h("div", { class: "diff-thread-draft-words" },
-  h("div", { class: "diff-thread-draft-who" }, h("strong", {}, "You"), "Sent with your review"), h("p", { class: "diff-thread-draft-text" }, text))), h("div", { class: "diff-thread-actions" }, buttons));
+// threadDraft is a Diff thread that waits for its writer's review: face is their avatar, and where says what it is on.
+export const threadDraft = (face, where, text, buttons) => h("div", { class: "diff-thread-box diff-thread-draft" }, h("div", { class: "diff-thread-draft-message" }, face, h("div", { class: "diff-thread-draft-words" },
+  h("div", { class: "diff-thread-draft-who" }, h("strong", {}, "Draft"), h("span", {}, where)), h("p", { class: "diff-thread-draft-text" }, text))), h("div", { class: "diff-thread-actions" }, buttons));
 
 // spanClass is the class of a run of text in a log's line, by its style (lib/ansi.js): its tone and how it's emphasised,
 // or none for plain text.
@@ -307,4 +345,16 @@ export function terminalCall(at, { name, asked, went, failed }, answer) {
   if (!answer) return terminalStep("call", at, h("div", { class: "terminal-box" }, h("div", { class: "terminal-call-line" }, line)));
   return terminalStep("call", at, h("details", { class: "terminal-box", open: answer.open || null, ontoggle: (e) => answer.toggle(e.currentTarget.open) },
     h("summary", { class: "terminal-call-line" }, line, icon("chevron-right")), answer.texts.map((text) => h("pre", { class: "terminal-answer" }, text)), answer.note ? terminalNote(answer.note) : null));
+}
+
+// deedsOf is a list of the latest things an agent did, each a Deed (deed), in words where the terminal has them as they were.
+export const deedsOf = (rows) => h("ol", { class: "deeds" }, rows);
+// deed is a Deed: its icon, its verb and what the agent did it to, code or words, and how it went, in the danger's ink where it
+// failed. It is filled while running. With more, { content, open, toggle }, it opens to content, and tells toggle whether it is.
+export function deed({ glyph, verb, what, isCode = false, went, failed = false, running = false, ...attrs }, more) {
+  const line = [h("span", { class: "deed-face-ai" }, icon(glyph)), h("span", { class: "deed-words", title: what || null }, h("strong", {}, verb), what ? [" ", h(isCode ? "code" : "span", {}, what)] : null),
+    went ? h("span", { class: "deed-went" + (failed ? " deed-went-failed" : "") }, went) : null];
+  const row = { class: running ? "deed-running" : null };
+  if (!more) return h("li", row, h("div", { class: "deed-line", ...attrs }, line));
+  return h("li", row, h("details", { open: more.open || null, ontoggle: (e) => more.toggle(e.currentTarget.open) }, h("summary", { class: "deed-line", ...attrs }, line, icon("chevron-right")), h("div", { class: "deed-more" }, more.content)));
 }
