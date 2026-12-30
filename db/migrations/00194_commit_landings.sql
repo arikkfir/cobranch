@@ -5,8 +5,9 @@
 
 -- +goose Up
 -- landing_push_id is that push; NULL for a commit that main doesn't hold.
+-- Its index leaves those out, or land_commits would read them all through it at every push of main.
 ALTER TABLE commits ADD COLUMN landing_push_id uuid REFERENCES pushes (id) ON DELETE SET NULL;
-CREATE INDEX commits_landing_push ON commits (landing_push_id);
+CREATE INDEX commits_landing_push ON commits (landing_push_id) WHERE landing_push_id IS NOT NULL;
 
 -- land_commits records that push moved main of repository repo from old_tip to new_tip, and so brought it each commit that
 -- new_tip reaches and main didn't hold. Where new_tip no longer reaches old_tip, main was rewritten: what it lost has
