@@ -282,7 +282,8 @@ export const showRefusal = (el, why) => el.closest(".sentence")?.querySelector("
 
 // editableWord is an Editable word: words, a value in a Sentence, which a press opens to change. name says which
 // setting it is, for assistive technology. What it opens is one of these:
-//   choices, one of a few, each its value and its words: a menu of them;
+//   choices, one of a few, each its value and its words: a menu of them. asks, given the one picked and what saves it, opens a
+//     dialog that asks first, where it answers one: the word changes only once that saves it;
 //   picks, any of a few, each its id, its name, whether it is checked and maybe its title: a menu that takes several, whose
 //     value is the IDs of those checked. With keepOne the last one stays, and why says so;
 //   field, for what is typed: a Word panel of the Form field that field builds, given the value;
@@ -292,7 +293,7 @@ export const showRefusal = (el, why) => el.closest(".sentence")?.querySelector("
 // will be meanwhile, and then a check for two seconds, or goes back to what it was, or to the value that the refusal
 // holds, which somebody else gave it meanwhile (lib/settingvalues.js). Without save or opens, for who may not change it, it
 // is plain. code sets it as code, and state, saving or saved, is what it starts in, if anything.
-export function editableWord(name, words, { choices, picks, keepOne, why, field, opens, save, code, state, class: layoutClass,
+export function editableWord(name, words, { choices, asks, picks, keepOne, why, field, opens, save, code, state, class: layoutClass,
   value = picks ? picks.filter((one) => one.checked).map((one) => one.id) : choices?.find((choice) => choice[1] === words)?.[0] ?? words, wordsOf = (one) => choices?.find((choice) => choice[0] === one)?.[1] ?? one } = {}) {
   const look = { class: classes("editable-word", code && "editable-word-code", layoutClass) };
   if (!save && !opens) return h("span", look, words);
@@ -325,7 +326,8 @@ export function editableWord(name, words, { choices, picks, keepOne, why, field,
   };
   const refuse = (err) => showRefusal(el, capitalized(err.message));
   const close = () => { closeMenu(); el.focus(); };
-  const items = () => choices.map(([one, said]) => menuItem(said, { checked: one === value, onclick: () => { if (one !== value) change(one).catch(refuse); } }));
+  const choose = (one) => { if (one !== value && !asks?.(one, () => change(one))) change(one).catch(refuse); };
+  const items = () => choices.map(([one, said]) => menuItem(said, { checked: one === value, onclick: () => choose(one) }));
   const pickSeveral = (added, removed, picked) => change(picked.map((one) => one.id), added, removed).catch(refuse);
   // A panel that was closed before its change was refused can't say why, so the Sentence does.
   const panel = () => {
