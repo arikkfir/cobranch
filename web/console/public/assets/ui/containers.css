@@ -17,7 +17,6 @@
 .page-header-title, .section-header-title { min-width: 0; margin: 0; color: var(--color-fg-default); overflow-wrap: anywhere; }
 .page-header-title { font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); }
 .page-header-code { overflow: hidden; font: var(--text-code-heading-medium); letter-spacing: var(--text-code-heading-medium-tracking); text-overflow: ellipsis; white-space: nowrap; }
-.page-header-number { flex: none; font: var(--text-code-heading-medium); letter-spacing: var(--text-code-heading-medium-tracking); }
 .section-header-title { font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); }
 .page-header-description, .section-header-description { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
 /* What cuts a line short leaves 4px around it, without moving it, so that it doesn't cut the focus ring of whom it names. */
@@ -49,6 +48,20 @@
   .page-header-large .page-header-title { font: var(--text-code-title-bold); }
   .page-header-large .page-header-description:has(+ .page-header-standing:not(:empty)) { display: none; }
   .page-header-standing:not(:empty) { display: block; }
+}
+
+/* The page of one thing that happened, such as a task: its title, over the sentence of how it came to be. */
+.page-header-told .page-header-text { gap: var(--space-6); }
+.page-header-told .page-header-line { gap: var(--space-4) var(--space-12); }
+.page-header-told .page-header-title { font: var(--text-title-large-semibold); letter-spacing: var(--text-title-large-semibold-tracking); }
+.page-header-story { max-width: 720px; margin: 0; color: var(--color-fg-muted); font: var(--text-lead-regular); overflow-wrap: anywhere; }
+.page-header-story code { font: var(--text-code-lead-regular); }
+.page-header-story .principal { font: var(--text-lead-medium); }
+@media screen and (max-width: 767px) {
+  .page-header-told .page-header-title { font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); }
+  .page-header-story { font: var(--text-body-regular); }
+  .page-header-story code { font: var(--text-code-regular); }
+  .page-header-story .principal { font: var(--text-body-medium); }
 }
 
 /* Hero: the sentence an area opens with, which is its page's title: what is true now, then the rest of it. */
@@ -465,6 +478,20 @@ a.event-subject:hover { text-decoration: underline; }
   .facts-across .icon-button { margin-block: calc(-1 * var(--space-4)); }
 }
 .fact-mixed { color: var(--color-fg-muted); }
+
+/* Side card: a few facts or figures of what the page beside it is about, with the one that matters most across from its
+   title. Its figures stand under one another at its end. */
+.side-card { gap: var(--space-10); padding: var(--space-20); }
+.side-card-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4) var(--space-10); }
+.side-card-title { margin: 0; color: var(--color-fg-default); font: var(--text-reading-semibold); letter-spacing: var(--text-reading-semibold-tracking); }
+.side-card-amount { color: var(--color-fg-subtle); font: var(--text-small-regular); font-variant-numeric: tabular-nums; }
+.side-card-amount > strong { color: var(--color-fg-default); font: var(--text-small-semibold); }
+.side-card > .facts { grid-template-columns: minmax(84px, max-content) minmax(0, 1fr); row-gap: var(--space-10); padding: 0; }
+.side-card > .facts > .fact { padding: 0; }
+.side-card .fact-label { font: var(--text-small-regular); }
+.side-card .fact-value { font: var(--text-small-medium); }
+.side-card .fact-value .icon-button { margin-block: calc(-1 * var(--space-4)); }
+.side-card > .facts-figures > .fact > .fact-value { justify-content: flex-end; font-variant-numeric: tabular-nums; }
 /* A long value, such as an epic's subject, wraps beside its icon, and its button grows with it. */
 .fact-value > button { justify-content: flex-start; height: auto; min-height: var(--size-control-xs); padding-block: var(--space-4); border-radius: var(--radius-2xl); text-align: left; white-space: normal; overflow-wrap: anywhere; }
 
@@ -481,6 +508,7 @@ a.event-subject:hover { text-decoration: underline; }
 .notice > .icon { margin-top: var(--space-2); color: var(--notice-glyph); vertical-align: 0; }
 .notice-text { display: flex; flex: 1 1 200px; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .notice-title { color: var(--notice-title, var(--notice-glyph)); font: var(--text-body-semibold); }
+.notice-title .principal { color: inherit; font: inherit; }
 /* Only its own paragraphs: an aside of an MDX document is a Notice too (frames/starlight.js), and keeps its text's margins. */
 .notice-text > p { margin: 0; }
 .notice-beneath { display: flex; flex-wrap: wrap; gap: var(--space-8); padding: var(--space-8) 0 var(--space-4); }

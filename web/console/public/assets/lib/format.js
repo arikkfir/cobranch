@@ -143,18 +143,20 @@ export const doing = (d) => (d.state === "rendering" && d.reason ? plainText(d.r
 // doingOrState is what a running delivery's rows say of it: what its roots are doing, or its state.
 export const doingOrState = (d) => doing(d) || d.state;
 
-// cantStartText is what a warning notice says of a start problem p, at now: the step that failed, in Cobranch's
-// words, how often it was tried since when, and when it is tried next; or, of a pod the cluster hasn't started, which
-// nothing tries again (no attempts), since when it waits and when it fails if it still does.
-export function cantStartText(p, now = Date.now()) {
+// cantStartText is what a warning notice says of a start problem p, at now, and startProblemText why, under words that
+// already say that it can't start: the step that failed, in Cobranch's words, how often it was tried since when, and when
+// it is tried next; or, of a pod the cluster hasn't started, which nothing tries again (no attempts), since when it waits
+// and when it fails if it still does.
+export const cantStartText = (p, now) => "Can't start yet: " + startProblemText(p, now);
+export function startProblemText(p, now = Date.now()) {
   const since = new Date(p.since);
   const sameDay = since.toDateString() === new Date(now).toDateString();
   const from = sameDay ? since.toLocaleTimeString(undefined, { timeStyle: "short" }) : whenExactly(p.since);
   const minutes = Math.ceil((new Date(p.retryAt).getTime() - now) / 60000);
   if (!p.attemptCount) {
     const end = minutes < 1 ? "now" : minutes === 1 ? "in a minute" : minutes < 120 ? "in " + minutes + " minutes" : "in " + Math.floor(minutes / 60) + " hours";
-    return "Can't start yet: " + p.reason + ". Its pod has waited since " + from + ", and it fails " + end + " if its pod still waits.";
+    return p.reason + ". Its pod has waited since " + from + ", and it fails " + end + " if its pod still waits.";
   }
   const next = minutes < 1 ? "now" : minutes === 1 ? "in a minute" : minutes < 60 ? "in " + minutes + " minutes" : "in an hour";
-  return "Can't start yet: " + p.reason + ". It was tried " + plural(p.attemptCount, "time") + " since " + from + ", and is tried again " + next + ".";
+  return p.reason + ". It was tried " + plural(p.attemptCount, "time") + " since " + from + ", and is tried again " + next + ".";
 }

@@ -97,7 +97,7 @@ test("a page names itself once it has read what it shows, unless the viewer left
     { name: "an agent's page", path: "/orgs/acme/agents/a1", draw: () => showAgent(member, page(member, agents, { label: "Agent" }), nobody, "a1", ""),
       want: { crumbs: ["Acme → /acme", "Agents → /acme/agents", "Builder"], title: "Builder · Cobranch" } },
     { name: "a task's page", path: "/orgs/acme/tasks/9", draw: () => showTask(member, page(member, agents, { label: "Agent", href: "/acme/agents/a1" }, { label: "#9" }), nobody, "a1", "9"),
-      want: { crumbs: ["Acme → /acme", "Agents → /acme/agents", "Builder → /acme/agents/a1", "#9"], title: "#9 Fix the build · Cobranch" } },
+      want: { crumbs: ["Acme → /acme", "Agents → /acme/agents", "Builder → /acme/agents/a1", "Task #9"], title: "#9 Fix the build · Cobranch" } },
     { name: "an artifact's page", path: "/orgs/acme/artifacts/f1", draw: () => showArtifact(member, page(member, { label: "Artifacts", href: "/acme/artifacts" }, { label: "Artifact" }), nobody, "f1"),
       want: { crumbs: ["Acme → /acme", "web → /acme/web", "Artifacts → /acme/web/artifacts", "The plan"], title: "The plan · Cobranch" } },
     { name: "a run's page", path: "/orgs/acme/repos/web/runs/24", draw: () => repositoryPage("runs", "24"),

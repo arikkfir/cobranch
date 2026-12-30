@@ -12,9 +12,9 @@ import { logo, mark } from "../public/assets/lib/brand.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { ghostButton } from "../public/assets/lib/ui/actions.js";
-import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, cover, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, eventSubject, fact, factsOf,
+import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, cover, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, eventSubject, fact, factsOf, figuresOf,
   failure, hero, hint, inkTile, invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageTitle, panel, panelButtons, panelForm, panelNote, panelOr,
-  panelSection, panelViewer, rowAside, sectionHeader, sectionTitle, settingsCard, showLead, sideLine, sideLines, sideSection, standing, standings, statusSentence, wayIn, waysForward, waysIn,
+  panelSection, panelViewer, rowAside, sectionHeader, sectionTitle, settingsCard, showLead, sideCard, sideLine, sideLines, sideSection, standing, standings, statusSentence, wayIn, waysForward, waysIn,
   well } from "../public/assets/lib/ui/containers.js";
 import { statusDisc } from "../public/assets/lib/ui/status.js";
 
@@ -115,8 +115,14 @@ for (const { name, drawn, markup } of [
     markup: `<header class="page-header"><div class="page-header-text"><div class="page-header-line"><h1 class="page-header-title">Agents</h1></div><p class="page-header-description">Actors like <b>people</b></p></div><div class="page-header-actions">${retry().outerHTML}</div></header>` },
   { name: "a Page header led by whom it is about, whose line is cut", drawn: pageHeader({ lead: h("i"), glyph: "eye", title: "Builder", mark: [h("s"), null], description: ["Anthropic", " · no tasks"], cut: true }),
     markup: `<header class="page-header page-header-led"><i></i><div class="page-header-text"><div class="page-header-line">${glyph("eye")}<h1 class="page-header-title">Builder</h1><s></s></div><p class="page-header-description page-header-cut">Anthropic · no tasks</p></div></header>` },
-  { name: "a Page header of a task, by its number, whose line would be cut if it had one", drawn: pageHeader({ number: 9, title: "Speed up checkout", cut: true }),
-    markup: `<header class="page-header"><div class="page-header-text"><div class="page-header-line"><span class="page-header-number">#9</span><h1 class="page-header-title">Speed up checkout</h1></div></div></header>` },
+  { name: "a Page header whose line would be cut if it had one", drawn: pageHeader({ title: "Speed up checkout", cut: true }),
+    markup: `<header class="page-header"><div class="page-header-text"><div class="page-header-line"><h1 class="page-header-title">Speed up checkout</h1></div></div></header>` },
+  { name: "a Page header that tells how its thing came to be", drawn: pageHeader({ title: "Speed up checkout", story: ["A review of ", h("a", { href: "/7" }, "#7"), "."] }),
+    markup: `<header class="page-header page-header-told"><div class="page-header-text"><div class="page-header-line"><h1 class="page-header-title">Speed up checkout</h1></div><p class="page-header-story">A review of <a href="/7">#7</a>.</p></div></header>` },
+  { name: "a Side card of facts", drawn: sideCard("The task", null, factsOf(fact("Kind", "Review"))),
+    markup: `<section class="card side-card"><header class="side-card-header"><h2 class="side-card-title">The task</h2></header><dl class="facts"><div class="fact"><dt class="fact-label">Kind</dt><dd class="fact-value">Review</dd></div></dl></section>` },
+  { name: "a Side card of figures, with an amount", drawn: sideCard("Spend", [h("strong", {}, "$1"), " of $8"], figuresOf(fact("Turns", "9"))),
+    markup: `<section class="card side-card"><header class="side-card-header"><h2 class="side-card-title">Spend</h2><span class="side-card-amount"><strong>$1</strong> of $8</span></header><dl class="facts facts-figures"><div class="fact"><dt class="fact-label">Turns</dt><dd class="fact-value">9</dd></div></dl></section>` },
   { name: "a page's title in code type", drawn: pageTitle("feature/push-worker", { code: true }), markup: `<h1 class="page-header-title page-header-code">feature/push-worker</h1>` },
   { name: "a large Page header, which says on a phone how its place stands", drawn: pageHeader({ title: "website", code: true, large: true, description: "The shop", standing: [h("b", {}, "main is live"), "."] }),
     markup: `<header class="page-header page-header-large"><div class="page-header-text"><div class="page-header-line"><h1 class="page-header-title page-header-code">website</h1></div><p class="page-header-description">The shop</p>` +

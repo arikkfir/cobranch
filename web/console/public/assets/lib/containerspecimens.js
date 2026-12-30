@@ -8,10 +8,10 @@ import { renderedFrame } from "./markdown.js";
 import { section, states } from "./specimens.js";
 import { aiButton, dangerButton, destructiveButton, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, softButton, valueButton } from "./ui/actions.js";
 import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardPart, cardSection, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, eventSubject, fact, factsAcross, factsHeader,
-  factsOf, hero, hint, inkTile, invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection, panelViewer,
-  rowAside, sectionHeader, settingsCard, sideLine, sideLines, sideSection, standing, standings, statusSentence, wayIn, waysForward, waysIn, well } from "./ui/containers.js";
+  factsOf, figuresOf, hero, hint, inkTile, invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection, panelViewer,
+  rowAside, sectionHeader, settingsCard, sideCard, sideLine, sideLines, sideSection, standing, standings, statusSentence, wayIn, waysForward, waysIn, well } from "./ui/containers.js";
 import { fileDocument } from "./ui/code.js";
-import { cell, historyOf, historyStep, lineOfStops, numberCell, table, tableBody, tableRow } from "./ui/data.js";
+import { cell, historyOf, historyStep, lineOfStops, numberCell, shareMeter, table, tableBody, tableRow } from "./ui/data.js";
 import { editableWord, formField, searchField, sentence, sentences, textField } from "./ui/forms.js";
 import { agentAvatar, personAvatar, principal, principalFace } from "./ui/people.js";
 import { codeChip, pill, statusDisc, statusIcon, statusWord } from "./ui/status.js";
@@ -140,10 +140,12 @@ export const containerSpecimens = () => [
       ["Standings, one failed", h("div", { class: "specimens-aside" }, sideSection("Now", null, standings(standing("circle-x", "main is not live", "The delivery of 8d10c4e failed 12 minutes ago", { tone: "danger", href: "#" }),
         standing("git-branch", "Only main", "No branch is open", { href: "#" }), standing("circle-dot", "No issues open", null, { href: "#" }))))],
       ["A Standing that leads nowhere", h("div", { class: "specimens-aside" }, sideSection("Now", null, standings(standing("rocket", "main is on its way", "8d10c4e goes to production", { tone: "info" }))))])),
-  section("Facts", "Fact is one property of a card's thing: its name, then its value, which wraps beside it. The names share a column, as wide as the widest. A value is words, code, whoever it is, or the button that changes it, and Mixed where several things differ.",
-    [["Fact", "factsOf() fact() mixedValue()"]],
+  section("Facts", "Fact is one property of a card's thing: its name, then its value, which wraps beside it. The names share a column, as wide as the widest. A value is words, code, whoever it is, or the button that changes it, and Mixed where several things differ. Side card holds a few of them beside what its page is about, or figures, which stand under one another at its end.",
+    [["Fact", "factsOf() fact() mixedValue()"], ["Side card", "sideCard() figuresOf()"]],
     () => states(["Default", card({}, factsOf(facts(),
-      fact("Priority", valueButton("High", { size: "xs", menu: true, "aria-label": "Priority: change it" })), fact("Status", mixedValue())))])),
+      fact("Priority", valueButton("High", { size: "xs", menu: true, "aria-label": "Priority: change it" })), fact("Status", mixedValue())))],
+      ["Side card", h("div", { class: "specimens-aside" }, sideCard("The task", null, factsOf(fact("Agent", principal(agentAvatar("Builder"), "Builder")), fact("Branch", [icon("git-branch"), link(h("code", {}, "#424"), "#"), iconButton("copy", "Copy branch name")]), fact("Started", "6 minutes ago"))))],
+      ["Side card, of figures", h("div", { class: "specimens-aside" }, sideCard("Spend", [h("strong", {}, "$0.74"), " of $8.00"], shareMeter("Spent of its cap", 0.09, null, { tone: "ai", fill: true }), figuresOf(fact("Input tokens", "412,806"), fact("Tool calls", "7"))))])),
   section("Hints", "Words on the page itself that help whoever looks for what isn’t there, such as which condition of a filter to take away. What is wrong, or waits, is a notice instead.",
     [["Hint", "hint()"]],
     () => states(["Hint", hint("lightbulb", "Without ", h("strong", {}, "Status is Blocked"), ", four issues match.")])),
@@ -199,8 +201,8 @@ export const containerSpecimens = () => [
         description: "#412 · into main · 4 commits · updated 2 minutes ago by Noa Levi", actions: [secondaryButton("Environment", { size: "m" }), primaryButton("Merge", { size: "m" })] })],
       ["Large, a repository", pageHeader({ large: true, title: "website", code: true, mark: pill("Private", { glyph: "lock" }), description: "The shop's pages, and the service that serves them.",
         standing: [h("strong", { class: "tone-success" }, "main is live"), ". 8d10c4e runs in production since 14:20."], actions: [secondaryButton("Clone", { size: "m", menu: true }), iconButton("settings", "Settings", { size: 36 })] })],
-      ["A task", pageHeader({ number: 9, title: "Speed up checkout", mark: statusWord("ai", "loader-circle", "Working"), description: "Builder · on feature/push-worker · 12 turns",
-        actions: [secondaryButton("Open branch", { size: "m", glyph: "git-branch" }), dangerButton("Cancel task", { size: "m", glyph: "x" })] })],
+      ["A task, told", pageHeader({ title: "Speed up checkout", mark: pill("Working", { tone: "ai" }), story: ["Its second task on ", link(h("code", {}, "KF-65"), "#", { inSentence: true }), ", which Noa Levi assigned. It has worked for 6 minutes."],
+        actions: [secondaryButton("Open branch", { size: "l", glyph: "git-branch" }), dangerButton("End this task", { size: "l" })] })],
       ["An artifact", factsHeader({ title: "Push worker design", marks: [pill("Document", { tone: "info" }), softButton("Version 3 of 3", { size: "xs", menu: true })], facts: [[principal(agentAvatar("Builder"), "Builder"), " wrote it on Jun 24"], "Noa Levi changed it 40 minutes ago"],
         actions: [secondaryButton("Edit", { size: "m", glyph: "pencil" }), primaryButton("Share", { size: "m", glyph: "users" })] })],
       ["Section", sectionHeader("Deleted branches")],
