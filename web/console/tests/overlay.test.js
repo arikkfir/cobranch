@@ -10,7 +10,7 @@ import { icon } from "../public/assets/lib/icons.js";
 import { closeMenu } from "../public/assets/lib/menu.js";
 import { ghostButton, secondaryButton } from "../public/assets/lib/ui/actions.js";
 import { failure } from "../public/assets/lib/ui/containers.js";
-import { choicesButton, choicesValue, dialog, dialogNote, draftAgentButton, draftFact, draftFacts, draftSubject, draftSubjectShown, draftText, draftWords, fullSizeDialog, lockItem, menu, menuButton, menuDivider, menuGroup, menuHeading, menuItem, menuNote, moreButton, popover, popoverButton, showDraftFact, showChecked, showSaving,
+import { choicesButton, choicesValue, dialog, dialogAdd, dialogAddName, dialogNote, dialogRow, dialogRows, draftAgentButton, draftFact, draftFacts, draftSubject, draftSubjectShown, draftText, draftWords, fullSizeDialog, lockItem, menu, menuButton, menuDivider, menuGroup, menuHeading, menuItem, menuNote, moreButton, popover, popoverButton, showDraftFact, showChecked, showSaving,
   tooltip } from "../public/assets/lib/ui/overlay.js";
 
 const { body } = document;
@@ -72,6 +72,12 @@ for (const { name, drawn, markup } of [
       `<textarea class="draft-subject" rows="1" name="title"></textarea><textarea class="draft-text" name="description"></textarea></div></form><footer class="dialog-actions">` +
       `<button class="button button-secondary button-l draft-agent" type="button">${glyph("sparkles")}Give it</button><button class="button button-primary button-l" type="submit" form="dialog-N-form">Create</button></footer></dialog>` },
   { name: "a draft's words as they will show", drawn: draftWords(draftSubjectShown("Links open"), "At once."), markup: `<div class="draft-words"><p class="draft-subject">Links open</p>At once.</div>` },
+  { name: "a Dialog that lists things, with what adds one in its actions' place", drawn: dialog({ title: "Labels of Acme", body: dialogRows("Labels", [dialogRow({ tag: "bug", words: "What is wrong", aside: "2 issues", more: "More", href: "/a" })]), foot: dialogAdd({ name: dialogAddName({ placeholder: "New label" }) }, "Add") }).el,
+    markup: `<dialog class="dialog dialog-listing" aria-labelledby="dialog-N-title">${header("Labels of Acme")}<form class="dialog-body" id="dialog-N-form">${refusal}<ul class="dialog-rows" aria-label="Labels"><li class="dialog-row">` +
+      `<a class="dialog-row-tag" data-nav="" href="/a">bug</a><span class="dialog-row-words">What is wrong</span><span class="dialog-row-aside">2 issues</span>More</li></ul></form>` +
+      `<form class="dialog-add"><input class="dialog-add-name" type="text" autocomplete="off" placeholder="New label"></input><div class="dialog-add-rest">Add</div></form></dialog>` },
+  { name: "a Dialog that lists things to whom may add none", drawn: dialog({ title: "Labels of Acme", body: "None.", foot: null }).el,
+    markup: `<dialog class="dialog dialog-listing" aria-labelledby="dialog-N-title">${header("Labels of Acme")}<form class="dialog-body" id="dialog-N-form">${refusal}None.</form></dialog>` },
   { name: "a Dialog of a drawing at its full size", drawn: fullSizeDialog("Diagram", h("img", { src: "/a.png" })),
     markup: `<dialog class="dialog dialog-full-size" aria-label="Diagram"><div class="dialog-drawing" tabindex="-1" autofocus=""><img src="/a.png"></img></div></dialog>` },
 ]) {

@@ -32,9 +32,12 @@ beforeEach(() => {
     [prefix + "/overview"]: { totals: { tasks: 3, spentUSD: "5.42", jobs: 0, jobMinutes: 0 }, days: [{ date: "2026-12-01", tasks: 1, spentUSD: "5" }, { date: "2026-12-02", tasks: 2, spentUSD: "0.42" }] } });
 });
 
-// drawn is the page as show draws it for a viewer who holds permissions.
-async function drawn(show, permissions = everything) {
-  const main = h("main");
+// drawn is the page as show draws it for a viewer who holds permissions at the organization, and held on the repository of its
+// issues, which say so.
+async function drawn(show, permissions = everything, held = permissions) {
+  const main = h("main"), viewerPermissions = held.filter((p) => p.startsWith("issues."));
+  org.viewerIssuePermissions = viewerPermissions;
+  answers[prefix + "/issues"] = { issues: answers[prefix + "/issues"].issues.map((of) => ({ viewerPermissions, ...of })) };
   document.body.append(main);
   await show({ org, main, can: (p) => permissions.includes(p) });
   await settled();
@@ -96,12 +99,15 @@ test("an issue that waits since a task that the page didn't read shows among wha
   assert.deepEqual([textsOf(main, ".event-words"), textsOf(main, ".event-time")], [["Builder wrote its plan for KF-61 Rotate keys"], []]);
 });
 
-for (const { name, permissions, h1, asks, picks, actions, issuesAsked } of [
+for (const { name, permissions, held: heldThere, h1, asks, picks, actions, issuesAsked } of [
   { name: "one who reads the issues, but directs no agent", permissions: ["org.read", "issues.read"], h1: "Two agents. One is working.", asks: 0, picks: ["All", "Builder", "Reader"], actions: ["Open", "Open"], issuesAsked: true },
   { name: "one who gives agents work, but reads no issue", permissions: ["org.read", "agents.assign"], h1: "Two agents. One is working.", asks: 0, picks: ["All", "Builder", "Reader"], actions: ["Give it workOpen", "Give it workOpen"], issuesAsked: false },
+  { name: "one who writes on the issues of one repository alone", permissions: ["org.read", "agents.assign"], held: ["issues.read", "issues.write"], h1: "Two agents. One is working, and one plan waits for a yes.", asks: 2, picks: ["All", "Need you", "Builder", "Reader"],
+    actions: ["Give it workOpen", "Give it workOpen"], issuesAsked: true },
+  { name: "one who reads the issues of one repository alone", permissions: ["org.read", "agents.assign"], held: ["issues.read"], h1: "Two agents. One is working.", asks: 0, picks: ["All", "Builder", "Reader"], actions: ["Give it workOpen", "Give it workOpen"], issuesAsked: true },
 ]) {
   test("the agents for " + name, async () => {
-    const main = await drawn(showAgents, permissions);
+    const main = await drawn(showAgents, permissions, heldThere);
     assert.equal(wordsOf(main.querySelector("h1")), h1);
     assert.equal(main.querySelectorAll(".agent-card-ask, .event-aside").length, asks);
     assert.deepEqual(textsOf(main.querySelector(".agents-did"), "button"), picks);
@@ -114,6 +120,19 @@ for (const { name, permissions, h1, asks, picks, actions, issuesAsked } of [
 test("an agent's state, for one who may not answer it, is that it waits", async () => {
   answers[prefix + "/tasks"] = { tasks: [] };
   assert.deepEqual(textsOf(await drawn(showAgents, ["org.read", "issues.read"]), ".agent-card-stands"), ["Waits", "Free"]);
+});
+
+test("what waits where the viewer may not write doesn't wait for them, on either page", async () => {
+  const theirs = { ...held, id: uuid(62), number: 62, identifier: "KF-62", title: "Say why", drive: { paused: false, state: "needs_you", needs: "answer" }, viewerPermissions: ["issues.read"] };
+  for (const [show, h1] of [[showAgents, "Two agents. One is working, and one plan waits for a yes."], [showLastDay, "Two tasks ended in 24 hours, for $5.42. One plan waits for a yes."]]) {
+    answers[prefix + "/issues"] = { issues: [theirs, held] };
+    const main = await drawn(show, ["org.read", "agents.assign"], ["issues.read", "issues.write"]);
+    assert.equal(wordsOf(main.querySelector("h1")), h1);
+    press(main, "Need you");
+    assert.deepEqual(shown(main, ".event").map((words) => /KF-\d+/.exec(words)[0]), ["KF-61"]);
+  }
+  answers[prefix + "/issues"] = { issues: [theirs, held] };
+  assert.deepEqual(textsOf(await drawn(showAgents), ".agent-card-ask"), ["Read its plan for KF-61"]);
 });
 
 test("nine agents and more are filtered, by what they are for and where they belong too", async () => {

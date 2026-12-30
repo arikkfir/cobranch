@@ -15,7 +15,7 @@ import { appAndPerson, arrival, card, cardBody, cardFootnote, cardNote, cardPart
 import { askBar, askBarNotice, askBarSearch, askButton } from "../public/assets/lib/ui/askbar.js";
 import * as conversation from "../public/assets/lib/ui/conversation.js";
 import * as data from "../public/assets/lib/ui/data.js";
-import { checkbox, copyField, editableWord, fieldRow, formField, option, optionsField, radio, searchField, select, selectBox, sentence, sentences, showError, switchControl, textArea, textField,
+import { checkbox, copyField, editableWord, fieldRow, formField, option, optionsField, radio, searchField, select, selectBox, sentence, sentences, showError, swatches, switchControl, textArea, textField,
   wordPanel } from "../public/assets/lib/ui/forms.js";
 import * as overlay from "../public/assets/lib/ui/overlay.js";
 import { palette, paletteBranchRow, paletteRow, paletteWorkRow } from "../public/assets/lib/ui/palette.js";
@@ -169,7 +169,8 @@ function drawnForms() {
   return [refused, fieldRow([formField("Email", textField())], "What they are for"), ...["l", "s"].flatMap((size) => [textField({ size, code: true }), textArea({ size, code: true }), selectBox(select([["a", "A"]], { size })), copyField("cbk_1", { size })]),
     sentences(sentence(editableWord("Address", "acme", { code: true })), sentence(editableWord("Name", "Acme", { opens() {} }), ".")), wordPanel(formField("Address", textField()), () => {}, () => {}),
     ...["m", "s"].map((size) => searchField("Find a repository", () => {}, { size, shortcut: "T" })),
-    optionsField("Who may read it", [option(checkbox(), "What it picks", "What it means"), option(radio(), "What it picks"), option(switchControl(), "What it picks")], "What it is for")];
+    optionsField("Who may read it", [option(checkbox(), "What it picks", "What it means"), option(radio(), "What it picks"), option(switchControl(), "What it picks")], "What it is for"),
+    swatches("color", ["neutral", "info", "success", "warning", "danger"].map((tone) => [tone, tone, tone]), "info")];
 }
 function drawnStatusAndPeople() {
   const tones = ["neutral", "info", "success", "warning", "danger", "ai"];
@@ -244,13 +245,14 @@ function drawnData() {
     table("Issues", [tickColumn, { name: "Updated", time: true, class: draggedColumnClass, draggable: "true", resize() {} }], tableBody([groupRow(null, "Noa", 1, 2, { open: false, toggle() {} }), tableRow([tickCell(checkbox({})), timeCell("Now"), menuCell(actions.valueButton("High", { size: "xs" })), cell(cellBranch("main", actions.iconButton("copy", "Copy"))), cell(cellLed(statusIcon("danger", "bot"), personAvatar("Noa Levi")))]), noteRow("bot", cellSays("danger", "Blocked"), 2, { failed: true })]), { onPage: true })];
 }
 function drawnOverlays() {
-  const { dialog, dialogNote, draftAgentButton, draftFact, draftFacts, draftSubject, draftText, draftWords, fileItem, filesMenu, fullSizeDialog, menu, menuDivider, menuGroup, menuItem, menuNote, popover, searchMenu, showDraftFact, tooltip } = overlay;
+  const { dialog, dialogAdd, dialogAddName, dialogNote, dialogRow, dialogRows, draftAgentButton, draftFact, draftFacts, draftSubject, draftText, draftWords, fileItem, filesMenu, fullSizeDialog, menu, menuDivider, menuGroup, menuItem, menuNote, popover, searchMenu, showDraftFact, tooltip } = overlay;
   const [status, labels] = [draftFact(), draftFact()];
   showDraftFact(status, "Status", { shown: "Todo" });
   showDraftFact(labels, "Labels", { shown: [] });
   return [menu("More", [menuGroup("Name", [menuItem("Rename", { glyph: "pencil", tail: "3" }), menuItem("Status", { checked: true }), menuItem("rotate.go", { code: true })]), menuDivider(), menuItem("Archive", { danger: true, why: "It is main." }), menuNote("It asks first.")]),
     filesMenu(fileItem("web/app.js", [4])), searchMenu("Labels", "", []), popover("Clone", []), tooltip("Copy"), ...[false, true].map((wide) => dialog({ title: "Invite someone", body: dialogNote("By email."), action: "Invite", lead: "Skip", wide }).el), fullSizeDialog("Diagram", ""),
-    dialog({ draft: true, title: "A new issue", body: [draftWords(draftSubject({}), draftText({})), draftFacts("Properties", [status, labels])], action: "Create", other: draftAgentButton("Give it") }).el];
+    dialog({ draft: true, title: "A new issue", body: [draftWords(draftSubject({}), draftText({})), draftFacts("Properties", [status, labels])], action: "Create", other: draftAgentButton("Give it") }).el,
+    dialog({ title: "Labels", body: dialogRows("Labels", [dialogRow({ tag: "bug", words: "What is wrong", aside: "2 issues", href: "/" })]), foot: dialogAdd({ name: dialogAddName({}) }, "Add") }).el];
 }
 function drawnShell() {
   const { crumbTrail, island, islandMenu, islandSearch, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneBar, phoneHeader } = shell;

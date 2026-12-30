@@ -1,5 +1,5 @@
-// Tests of a repository's home (pages/repo/index.js): main's README, or its files where it has none, how the repository
-// stands and what it did beside it (lib/repositoryaside.js), the first push of a repository whose main has no commits
+// Tests of a repository's home (pages/repo/index.js): main's README, or what Cobranch wrote in its place or main's files
+// where it has none (lib/writtenoverview.js), how the repository stands and what it did beside it (lib/repositoryaside.js), the first push of a repository whose main has no commits
 // (lib/clone.js), and what it follows; and of its branches at their own address (pages/repo/branches.js). Run with
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
@@ -35,7 +35,7 @@ const { setConfig } = await import("../public/assets/lib/state.js");
 const home = (await import("../public/assets/pages/repo/index.js")).default;
 const branchesPage = (await import("../public/assets/pages/repo/branches.js")).default;
 
-const org = { slug: "acme", name: "Acme" }, repo = { slug: "web", name: "Web" };
+const org = { slug: "acme", name: "Acme", viewerPermissions: ["org.read"] }, repo = { slug: "web", name: "Web" };
 const main = { name: "main", head: "c0" }, feature = { name: "feature/x", head: "c9", status: "ready" };
 const ada = { name: "Ada", at: "2026-12-20T09:00:00Z" };
 const entries = [{ kind: "blob", name: "go.mod", path: "go.mod" }, { kind: "tree", name: "web", path: "web" }, { kind: "tree", name: "Api", path: "Api" }];
@@ -52,12 +52,12 @@ const unborn = { main: { state: "undelivered", environments: [] } };
 
 // homeOf is the home of the repository whose API answers what answered says, by the end of the path: its element, and
 // what it follows, by path.
-async function homeOf(answered, { permissions = ["repo.push"], draw = home, ownPath = path + ++homeCount, ...rest } = {}) {
+async function homeOf(answered, { permissions = ["repo.push"], orgPermissions = [], draw = home, ownPath = path + ++homeCount, ...rest } = {}) {
   const follows = {};
   answers = Object.fromEntries(Object.entries({ "/standing": standingOf(), ...answered }).map(([end, answer]) => [ownPath + end, answer]));
   const follow = (followed, tag, same) => { follows[followed.slice(ownPath.length)] = { tag, same }; };
   const el = document.createElement("main");
-  el.replaceChildren(...await draw({ org, repo, root: "/acme/web", rest: [], path: ownPath, at: repoLinks(org, repo), standing: standingReader(ownPath), can: (p) => permissions.includes(p), follow, ...rest }));
+  el.replaceChildren(...await draw({ org, repo, root: "/acme/web", rest: [], path: ownPath, at: repoLinks(org, repo), standing: standingReader(ownPath), can: (p) => permissions.includes(p), orgCan: (p) => orgPermissions.includes(p), follow, ...rest }));
   await new Promise((resolve) => setTimeout(resolve)); // the figures come once the home shows
   return { el, follows };
 }
@@ -97,6 +97,53 @@ test("a repository without a README opens on main's files", async (t) => {
       assert.equal(el.querySelector(".card-note")?.textContent, c.note);
     });
   }
+});
+
+// withoutReadme is what the API answers of a repository without a README, and overviewOf what its home then opens on: the
+// title of its notice, where its button leads, and how many documents and files it shows.
+const withoutReadme = { "/tree": { commitSHA: "c0", entries }, "/tree/commits": lastChanges };
+const overviewOf = (el) => {
+  const part = el.querySelector(".repository-home-main"), notice = part.querySelector(".notice");
+  return { ai: notice.classList.contains("notice-ai"), title: notice.querySelector(".notice-title").textContent, to: notice.querySelector("a")?.getAttribute("href"),
+    documents: part.querySelectorAll(".file-card-document-leading iframe").length, files: part.querySelectorAll(".tree-row").length };
+};
+const written = { state: "written", text: "# Web", html: "<h1>Web</h1>", commit: "c0", writtenAt: new Date().toISOString() };
+
+test("a repository without a README opens on the overview that Cobranch wrote", async (t) => {
+  const failure = { failedAt: new Date().toISOString(), reason: "key_refused", provider: "anthropic" }, models = "/acme/settings/models";
+  const missing = { ai: false, title: "There is no README.md", documents: 0, files: 3 }, wrote = { ai: true, title: "Cobranch wrote this overview", documents: 1, files: 0 };
+  const cases = [
+    { name: "written", overview: written, want: { ...wrote, to: undefined } },
+    { name: "with the way to the models once a newer one failed", overview: { ...written, state: "failed", failure }, want: { ...wrote, to: models } },
+    { name: "or on the files while it is being written", overview: { state: "writing" }, want: { ai: true, title: "Cobranch is writing an overview", to: undefined, documents: 0, files: 3 } },
+    { name: "or on the files with the way to choose a model", overview: { state: "no_model" }, want: { ...missing, to: models } },
+    { name: "or on the files where it can't be read", overview: { status: 500, code: "internal" }, want: { ...missing, to: undefined } },
+  ];
+  for (const { name, overview, want } of cases) {
+    await t.test(name, async () => {
+      const { el } = await homeOf({ ...withoutReadme, "/written-overview": overview }, { orgPermissions: ["org.manage"] });
+      assert.deepEqual(overviewOf(el), want);
+    });
+  }
+  await t.test("and a visitor, who reads none, on the files", async () => {
+    const { el, follows } = await homeOf({ ...withoutReadme, "/written-overview": written }, { org: { ...org, viewerPermissions: ["org.view"] } });
+    assert.deepEqual(overviewOf(el), { ...missing, to: undefined });
+    assert.equal(follows["/written-overview"].tag, null);
+  });
+});
+
+test("the overview comes in place, and stays under a notice that changes", async () => {
+  const { el, follows } = await homeOf({ ...withoutReadme, "/written-overview": { state: "writing" } });
+  const { tag, same } = follows["/written-overview"], documentOf = () => el.querySelector(".file-card-document-leading");
+  assert.equal(tag, '"t1"');
+  assert.ok(same(written), "what the overview became doesn't draw the page again");
+  assert.deepEqual(overviewOf(el), { ai: true, title: "Cobranch wrote this overview", to: undefined, documents: 1, files: 0 });
+  const shown = documentOf();
+  assert.ok(same({ ...written, commit: "c9" }));
+  assert.match(el.querySelector(".notice").textContent, /From the code at c9/);
+  assert.equal(documentOf(), shown, "the document that is the same stays");
+  assert.ok(same({ state: "off" }));
+  assert.deepEqual(overviewOf(el), { ai: false, title: "There is no README.md", to: undefined, documents: 0, files: 3 });
 });
 
 test("a home whose files can't be read says why", async (t) => {

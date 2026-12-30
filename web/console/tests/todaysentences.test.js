@@ -41,11 +41,13 @@ each("todayNow", [
 // stopped is a branch at a stop, with what stops says of it over a branch that has gone nowhere yet, and more of its own.
 const stopped = (at, stops = {}, more = {}) => ({ checks: [], commit: { reviews: [] }, status: "blocked", ...more, stops: { at, push: { state: "done", commitCount: 2 }, checks: { state: "done", count: 3, passedCount: 3, requiredCount: 2, requiredPassedCount: 2, failedNames: [] },
   preview: { state: "skipped" }, review: { state: "done", approvalCount: 1, requiredCount: 1 }, queue: { state: "waiting" }, live: { state: "not_started", environments: [] }, ...stops } });
-const approved = (...names) => ({ commit: { reviews: [...names.map((displayName) => ({ state: "approved", reviewer: { displayName } })), { state: "commented", reviewer: { displayName: "Rosa" } }, { state: "approved" }] } });
+const reviewed = (state, displayName) => ({ state, reviewer: { id: displayName, displayName } });
+const approved = (...names) => ({ commit: { reviews: [...names.map((name) => reviewed("approved", name)), reviewed("commented", "Rosa"), { state: "approved" }] } });
 const passing = { state: "done", count: 3, passedCount: 2 }, one = { state: "done", count: 1, passedCount: 1 }, none = { state: "skipped", count: 0, passedCount: 0 };
 each("branchNeed of one to merge", [
   { name: "approved by two", b: stopped("queue", {}, approved("Reviewer", "Noa Levi", "Noa Levi")), want: "Every check passed, and Reviewer and Noa Levi approve." },
   { name: "approved by one, past a check that isn't required", b: stopped("queue", { checks: passing }, approved("Reviewer")), want: "Every required check passed, and Reviewer approves." },
+  { name: "approved by one who took it back", b: stopped("queue", {}, { commit: { reviews: [reviewed("approved", "Noa Levi"), reviewed("approved", "Reviewer"), reviewed("commented", "Noa Levi")] } }), want: "Every check passed, and Reviewer approves." },
   { name: "approved by who is gone", b: stopped("queue", { checks: one }), want: "Its check passed, and one approval is in." },
   { name: "approved twice by who is gone", b: stopped("queue", { checks: none, review: { approvalCount: 2 } }), want: "Two approvals are in." },
   { name: "with nothing to meet", b: stopped("queue", { checks: none, review: { approvalCount: 0 } }), want: "" },

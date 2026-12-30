@@ -1,8 +1,7 @@
-import { directsAgents } from "../../lib/agentatwork.js";
 import { chipsOf } from "../../lib/agentchips.js";
 import { heldIssues, recentTasks } from "../../lib/agentfeed.js";
 import { readAgents } from "../../lib/agents.js";
-import { standingOf, startOfDay } from "../../lib/agentstanding.js";
+import { directing, standingOf, startOfDay } from "../../lib/agentstanding.js";
 import { api } from "../../lib/api.js";
 import { h } from "../../lib/dom.js";
 import { ago, capitalized } from "../../lib/format.js";
@@ -42,7 +41,7 @@ export default async function show({ org, main, can }, shown = { pageCount: 1 })
   const { today, follow, standings, readsPushes } = await readToday(org, can, shown);
   const again = () => show({ org, main, can }, shown);
   const isFirstDay = !today.mains.length && !today.branches.length && !today.landed.count && !today.waiting.length;
-  const drawn = h("div", { class: "today" }, isFirstDay ? firstDay(org, can) : partsOf(org, can, today, { standings, readsPushes, shown, again }));
+  const drawn = h("div", { class: "today" }, isFirstDay ? firstDay(org, can) : partsOf(org, today, { standings, readsPushes, shown, again }));
   replaceKeeping(main, [drawn]);
   const still = () => drawn.isConnected;
   followLists(follow, still, () => drawAgain(again, still), { heldCount });
@@ -55,18 +54,18 @@ export default async function show({ org, main, can }, shown = { pageCount: 1 })
 async function readToday(org, can, shown) {
   const { pageCount } = shown, path = "/orgs/" + org.slug, zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [{ pages, hasMore, follow }, { agents, follow: agentsFollow }, recent, held, { reviewers }] = await Promise.all([readPages(path + "/today?" + new URLSearchParams({ zone }), pageCount),
-    readAgents(org, true), recentTasks(org), heldIssues(org, can), api("GET", path + "/reviewers").catch(() => ({ reviewers: [] }))]);
+    readAgents(org, true), recentTasks(org), heldIssues(org), api("GET", path + "/reviewers").catch(() => ({ reviewers: [] }))]);
   if (pageCount < shown.pageCount) return readToday(org, can, shown);
-  const dayStart = startOfDay(), [first] = pages;
+  const dayStart = startOfDay(), directs = directing(org, can), [first] = pages;
   return { today: { ...first, branches: pages.flatMap((page) => page.moving.branches), waiting: first.issues?.issues ?? [], hasMore }, follow: [...follow, agentsFollow, recent.follow],
-    standings: agents.map((agent) => standingOf(agent, { tasks: recent.tasks, issues: held }, dayStart)), readsPushes: (agentID) => Boolean(reviewsWhat(reviewers, agentID)) };
+    standings: agents.map((agent) => standingOf(agent, { tasks: recent.tasks, issues: held }, dayStart, directs)), readsPushes: (agentID) => Boolean(reviewsWhat(reviewers, agentID)) };
 }
 
 // partsOf are the parts of Today once there is anything to follow.
-function partsOf(org, can, today, { standings, readsPushes, shown, again }) {
+function partsOf(org, today, { standings, readsPushes, shown, again }) {
   const needing = today.branches.filter(({ need }) => need), moving = today.branches.filter(({ need }) => !need);
-  const { el: failed, fail } = failure(), directs = directsAgents(can);
-  const things = [...needing.map((moved) => waitingBranch(org, moved)), ...today.waiting.map((waiting) => waitingIssue(org, waiting, { directs }))];
+  const { el: failed, fail } = failure();
+  const things = [...needing.map((moved) => waitingBranch(org, moved)), ...today.waiting.map((waiting) => waitingIssue(org, waiting))];
   const needCount = today.moving.needsViewerCount + (today.issues?.count ?? 0), movingCount = today.moving.count - today.moving.needsViewerCount;
   const standing = mainStanding(today.mains), answered = needCount ? "" : answeredToday(today.answered);
   const [now, rest] = todayNow({ needCount, workingCount: standings.filter(({ state }) => state === "working").length, movingCount }, standing && mainWords(org, standing));

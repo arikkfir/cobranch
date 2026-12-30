@@ -43,9 +43,12 @@ beforeEach(() => {
     [prefix + "/model-providers"]: { modelProviders: [{ name: "anthropic", secretName: "KEY" }] }, [prefix + "/models"]: { models: [{ provider: "anthropic", name: "large" }] } });
 });
 
-// drawn is the part of the page as it draws for a viewer who holds permissions.
-async function drawn(part = "", permissions = everything) {
-  const main = h("main");
+// drawn is the part of the page as it draws for a viewer who holds permissions at the organization, and held on the repository of
+// its issues, which say so.
+async function drawn(part = "", permissions = everything, held = permissions) {
+  const main = h("main"), viewerPermissions = held.filter((p) => p.startsWith("issues."));
+  org.viewerIssuePermissions = viewerPermissions;
+  answers[prefix + "/issues"] = { issues: answers[prefix + "/issues"].issues.map((of) => ({ ...of, viewerPermissions })) };
   document.body.append(main);
   await showAgent(org, main, (p) => permissions.includes(p), "a1", part);
   for (let i = 0; i < 4; i++) await settled();
@@ -131,6 +134,19 @@ test("an agent that stands still on an issue leads to what it waits for", async 
   assert.deepEqual(main.querySelector(".agent-work-actions").children.map(wordsOf), ["Read its plan for KF-61", "Pause", "Assign to me"]);
   assert.deepEqual([main.querySelectorAll(".agent-deeds").length, asked.some((path) => path.endsWith("/transcript"))], [0, false]);
   assert.deepEqual([wordsOf(reading.querySelector(".hero-under")), reading.querySelectorAll(".agent-work-actions").length], ["Works issues. It holds one issue.", 0]);
+});
+
+test("an agent's page follows the viewer's role on its issues' repository", async (t) => {
+  const cases = [{ name: "who writes on them", held: ["issues.read", "issues.write"], tiles: ["Now", "Waits for you", "Issues"], actions: ["Read its plan for KF-61", "Pause", "Assign to me"] },
+    { name: "who only reads them", held: ["issues.read"], tiles: ["Now", "Waits for an answer", "Issues"], actions: [] }];
+  for (const { name, held, tiles, actions } of cases) {
+    await t.test(name, async () => {
+      answers[prefix + "/tasks"] = { tasks: [ended] };
+      Object.assign(answers, { [prefix + "/issues"]: { issues: [heldOf({ state: "needs_you", needs: "approval" })] }, [prefix + "/issues/61/drive"]: { ...drive, state: "needs_you", needs: "approval", plans: [{ number: 1, state: "waiting" }], notes: undefined } });
+      const main = await drawn("", ["org.read", "agents.assign"], held);
+      assert.deepEqual([tiles.every((words) => textsOf(main, ".tile").some((tile) => tile.includes(words))), main.querySelector(".agent-work-actions")?.children.map(wordsOf) ?? []], [true, actions]);
+    });
+  }
 });
 
 test("a task that somebody asked in private says no more than that, and isn't read", async () => {

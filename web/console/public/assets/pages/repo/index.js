@@ -1,21 +1,21 @@
 import { firstPush } from "../../lib/clone.js";
-import { entryRows, readDirectory, readmeCard, unreadable } from "../../lib/directory.js";
+import { readDirectory, readmeCard, unreadable } from "../../lib/directory.js";
 import { h } from "../../lib/dom.js";
-import { icon } from "../../lib/icons.js";
 import { repositoryAside } from "../../lib/repositoryaside.js";
 import { redirect } from "../../lib/router.js";
 import { secondaryButton } from "../../lib/ui/actions.js";
-import { tree } from "../../lib/ui/code.js";
-import { card, cardNote, emptyCard, noticeWith } from "../../lib/ui/containers.js";
+import { card, emptyCard } from "../../lib/ui/containers.js";
+import { writtenOverview } from "../../lib/writtenoverview.js";
 
 export const nav = { label: "Overview", order: 0 };
 export const view = "repository.home";
 export const told = ({ main }) => ({ note: main.commit ? "How it stands" : "Nothing yet" });
 
-// The repository's home, as the section A repository of Figma's Repositories page draws it: main's README, or main's
-// files when it has none, beside how the repository stands and what it did in the last 30 days; or how to make its first
-// push. It follows how the repository stands: a push to main draws it again, and anything else changes in place. An
-// import can leave branches and no main, which the first merge then starts.
+// The repository's home, as the section A repository of Figma's Repositories page draws it: main's README, or, where main
+// has none, the overview that Cobranch wrote of its code (lib/writtenoverview.js), beside how the repository stands and
+// what it did in the last 30 days; or how to make its first push. It follows how the repository stands: a push to main
+// draws it again, and anything else changes in place. An import can leave branches and no main, which the first merge
+// then starts.
 export default async (ctx) => {
   const { org, repo, root, can, follow, again, standing } = ctx;
   // The repository's branches were here before their page: an address that names the archived ones opens them there.
@@ -36,15 +36,14 @@ export default async (ctx) => {
   return [h("div", { class: "repository-home" }, h("div", { class: "repository-home-main" }, await mainFiles(ctx)), aside.el)];
 };
 
-// mainFiles is main's README, or, where it has none, its files.
-async function mainFiles({ repo, path, at }) {
+// mainFiles is main's README, or, where it has none, what Cobranch wrote of it.
+async function mainFiles(ctx) {
+  const { repo, path, at } = ctx;
   let read;
   try {
     read = await readDirectory(path, "main", "");
   } catch (err) {
     return card({}, unreadable(err, repo, at, "main", "", false));
   }
-  if (read.directory.readme) return readmeCard(at, "main", read, { leading: true });
-  return card({}, noticeWith({ tone: "neutral", lead: icon("info"), title: "There is no README.md", text: "Once main has one, the repository opens on it." }),
-    read.directory.entries.length ? tree(entryRows(at, "main", read)) : cardNote("main holds no files yet."));
+  return read.directory.readme ? readmeCard(at, "main", read, { leading: true }) : writtenOverview(ctx, read);
 }

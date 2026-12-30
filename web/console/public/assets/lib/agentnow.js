@@ -59,7 +59,7 @@ function workCard(page, issue, drive, deeds) {
   const story = task ? (hiddenTask(task) ? ["Somebody asked it in a private conversation, which nobody else reads."] : taskStory(task, issue, drive, words)) : issueStory(issue, drive, words);
   const place = task && !hiddenTask(task) ? [task.repositorySlug, task.branchNumber ? "#" + task.branchNumber : task.branch].filter(Boolean).join(" ") : "";
   const facts = spentFacts(task && !hiddenTask(task) ? task : null, drive).map(([before, amount, after]) => h("span", {}, before, h("strong", {}, amount), after));
-  const answer = !task && viewer.directs && waiting === issue ? secondaryButton(askWords(issue), { size: "m", href: issueHref(org, issue), "data-nav": "" }) : null;
+  const answer = !task && waiting === issue && viewer.directs(issue) ? secondaryButton(askWords(issue), { size: "m", href: issueHref(org, issue), "data-nav": "" }) : null;
   const actions = [answer, ...issueActions(page, issue, drive, fail), endAction(page, task)].filter(Boolean);
   return card({ large: true }, cardBody([
     h("div", { class: "agent-work-head" }, h("div", { class: "agent-work-words" }, h("h2", {}, title, place ? [" ", h("code", {}, place)] : null), story.length ? h("p", {}, story) : null), actions.length ? h("div", { class: "agent-work-actions" }, actions) : null),
@@ -67,10 +67,10 @@ function workCard(page, issue, drive, deeds) {
     h("p", { class: "agent-work-facts" }, facts, deeds?.turn, h("span", {}, "On ", h("code", {}, agent.model || "no model")))].filter(Boolean)));
 }
 
-// issueActions are what a viewer who directs agents may do about the work on an issue: pause it, or let it go on, and take
+// issueActions are what a viewer who directs the agent of an issue may do about its work: pause it, or let it go on, and take
 // the issue over.
 function issueActions({ org, agent, viewer, refresh }, issue, drive, fail) {
-  if (!drive || !viewer.directs || drive.state === "ended") return [];
+  if (!drive || !viewer.directs(issue) || drive.state === "ended") return [];
   const isHeld = agentStateOf(drive) === "paused" || drive.needs === "resume";
   const button = secondaryButton(isHeld ? "Let it go on" : "Pause", { size: "m", glyph: isHeld ? "play" : "pause", onclick: () => {
     showBusy(button);
