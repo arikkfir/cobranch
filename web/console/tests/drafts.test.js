@@ -18,6 +18,9 @@ test("what the tab kept", async (t) => {
     { name: "everything", kept: { comments: [comment("One")], replies: [reply("Two")], body: "Three" }, want: { comments: [comment("One")], replies: [reply("Two")], body: "Three" } },
     { name: "comments alone, as an older Console did", kept: [comment("One")], want: { ...none, comments: [comment("One")] } },
     { name: "nothing it can read", kept: "{", want: none },
+    { name: "nothing at all", kept: "null", want: none },
+    { name: "drafts of another shape", kept: { comments: { a: 1 }, replies: "Two", body: 3 }, want: none },
+    { name: "comments alone, whose replies it can’t read", kept: { comments: [comment("One")], replies: null }, want: { ...none, comments: [comment("One")] } },
     { name: "nothing", want: none },
   ];
   for (const [i, c] of cases.entries()) {

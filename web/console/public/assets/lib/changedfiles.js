@@ -81,7 +81,7 @@ async function commitsRead(path, b) {
 // listed, in the list's order.
 export function changedFilesList({ path, b, d, threads, marks, drafting, whitespace, hrefOf, open }) {
   const kept = keptText(shownFilesKey), folded = keptChoice(filesFoldKey, "collapsed", "expanded"), problem = failure();
-  const folders = byFolder(d.files), numbers = new Map(folders.flatMap(({ places }) => places).map((i, n) => [i, n + 1]));
+  const folders = byFolder(d.files);
   const shown = () => (kept.value() === "not-viewed" && marks) || (kept.value() === "with-comments" && threads) ? kept.value() : "all";
   const isOpen = (i) => threads.tally(pathsOf(d.files[i])).open > 0;
   const isListed = (i) => (shown() === "all" ? true : shown() === "not-viewed" ? !marks.has(d.files[i]) : isOpen(i));
@@ -89,7 +89,7 @@ export function changedFilesList({ path, b, d, threads, marks, drafting, whitesp
 
   const row = (i, under) => {
     const f = d.files[i], slash = f.path.lastIndexOf("/");
-    const drawn = changedFile({ ...f, number: numbers.get(i), href: hrefOf(i), name: f.path.slice(slash + 1), title: f.path, under: under ? f.path.slice(0, Math.max(slash, 0)) : null,
+    const drawn = changedFile({ ...f, number: i + 1, href: hrefOf(i), name: f.path.slice(slash + 1), title: f.path, under: under ? f.path.slice(0, Math.max(slash, 0)) : null,
       threads: threads ? countOf(f, threads, "files") : null, open: (e) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey) return;
         e.preventDefault();

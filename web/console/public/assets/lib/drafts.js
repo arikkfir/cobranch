@@ -29,16 +29,16 @@ const draftsKey = (path, branch, head = "") => "cobranch.review-drafts\n" + [pat
 export function draftsOf(path, branch, head) {
   const key = draftsKey(path, branch, head);
   if (!reviewDrafts.has(key)) {
-    let kept = {};
+    let kept = null;
     try {
-      kept = JSON.parse(sessionStorage.getItem(key) || "{}");
+      kept = JSON.parse(sessionStorage.getItem(key));
     } catch {
       // A tab without storage, or drafts it can't read, starts afresh.
     }
     const listeners = new Map();
     // A tab of an older Console kept the comments alone, or no words of the review.
-    const { comments = [], replies = [], body = "" } = Array.isArray(kept) ? { comments: kept } : kept;
-    reviewDrafts.set(key, { branch, head, comments, replies, body, listen: (name, fn) => listeners.set(name, fn),
+    const { comments, replies, body } = Array.isArray(kept) ? { comments: kept } : kept ?? {}, listOf = (value) => (Array.isArray(value) ? value : []);
+    reviewDrafts.set(key, { branch, head, comments: listOf(comments), replies: listOf(replies), body: typeof body === "string" ? body : "", listen: (name, fn) => listeners.set(name, fn),
       changed() {
         try {
           if (isEmpty(this)) sessionStorage.removeItem(key);

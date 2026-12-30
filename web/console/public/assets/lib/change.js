@@ -51,7 +51,7 @@ export async function changePage(ctx, b) {
   const standing = viewerStanding(b, can, pusher), d = change.err ? null : change;
   const top = [h("div", { class: "change-top" }, changeHero(b, d, standing), changeFacts(ctx, b, d, environments))];
   if (!hasChange) return [...top, nothingToReview(at, b)];
-  const review = yourReview(ctx, b, { drafting, standing, pusher });
+  const paths = new Set((d?.files ?? []).flatMap(pathsOf)), review = yourReview(ctx, b, { drafting, standing, pusher, shows: (path) => paths.has(path), threadPath: (id) => (threads?.err ? null : threads.pathOf(id)) });
   if (!d || !d.files.length) return [...top, columns(d ? noFiles(b, whitespace) : unread(change.err), review)];
   const unreadParts = [[threads, "The conversation’s comments on these lines couldn’t be read: "], [marks, "Which of the files you read couldn’t be told: "]].filter(([part]) => part?.err)
     .map(([{ err }, words]) => notice("warning", null, words + err.message));
@@ -114,13 +114,15 @@ function reviewedFiles({ path, at }, b, d, { threads, marks, drafting, whitespac
   const list = changedFilesList({ path, b, d, threads, marks, drafting, whitespace, hrefOf, open: (i) => pick(i) });
   const isRead = (i) => !!marks && marks.has(files[i]);
 
+  // inOrder are the places of all files, those that the list shows first, in its order, and then those that it leaves out.
+  const inOrder = () => [...new Set([...list.places(), ...files.keys()])];
   // nextOf is the file that its viewer goes on to from the i-th, -1 for none: the next they haven't read, in the list's order,
   // from its start again after its end, then any that the list leaves out; and with none left unread, once they read the i-th
   // too, or with no marks, the one after it.
   const nextOf = (i) => {
-    const places = list.places(), after = places.slice(places.indexOf(i) + 1);
-    const unread = marks ? [...after, ...places, ...files.keys()].find((n) => n !== i && !isRead(n)) : undefined;
-    return unread ?? (marks && !isRead(i) ? -1 : after[0] ?? -1);
+    const places = list.places(), all = inOrder();
+    const unread = marks ? [...places.slice(places.indexOf(i) + 1), ...all].find((n) => n !== i && !isRead(n)) : undefined;
+    return unread ?? (marks && !isRead(i) ? -1 : all[all.indexOf(i) + 1] ?? -1);
   };
   // mark marks the files at places as read, or as not, and answers whether the API kept it.
   const mark = async (places, on) => {
@@ -176,16 +178,16 @@ function reviewedFiles({ path, at }, b, d, { threads, marks, drafting, whitespac
     }
   };
   const everyFileRead = () => emptyCard("check", "You read every file", (files.length === 1 ? "The one there is, as it is now." : "All " + files.length + " of them, as they are now.") + " A file that changes after this shows as not read again.",
-    secondaryButton("Read them again", { onclick: async () => { if (await mark([...files.keys()], false)) pick(list.places()[0], true); } }), { tone: "success" });
+    secondaryButton("Read them again", { onclick: async () => { if (await mark([...files.keys()], false)) pick(inOrder()[0], true); } }), { tone: "success" });
 
-  // opened is the file that the page opens at: the one it showed, drawn again, or the one that its address names, or else the
-  // first that its viewer hasn't read, in the list's order.
+  // opened is the file that the page opens at: the one it showed, drawn again, or none while its viewer has still read every
+  // one; or the one that its address names, or else the first that its viewer hasn't read, in the list's order.
   const opened = () => {
-    const placeOf = (named) => (named ? files.findIndex((f) => pathsOf(f).includes(named)) : -1), places = list.places().length ? list.places() : [...files.keys()];
-    if (shownFile.arrival === arrival && (shownFile.path === null || placeOf(shownFile.path) >= 0)) return placeOf(shownFile.path);
+    const placeOf = (named) => (named ? files.findIndex((f) => pathsOf(f).includes(named)) : -1), all = inOrder(), isAllRead = all.every(isRead);
+    if (shownFile.arrival === arrival && (shownFile.path === null ? isAllRead : placeOf(shownFile.path) >= 0)) return placeOf(shownFile.path);
     const numbered = Number(/^#file-(\d+)$/.exec(location.hash)?.[1]) - 1;
     const named = [placeOf(threads?.linkedPath()), files[numbered] ? numbered : -1, placeOf(new URLSearchParams(location.search).get("path"))].find((i) => i >= 0);
-    return named ?? (marks ? places.find((i) => !isRead(i)) ?? -1 : places[0]);
+    return named ?? (marks ? all.find((i) => !isRead(i)) ?? -1 : all[0]);
   };
   marks?.listen(paintRead);
   threads?.follow(el);

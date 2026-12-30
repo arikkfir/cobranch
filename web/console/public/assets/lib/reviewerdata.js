@@ -92,6 +92,10 @@ export const reviewerStates = {
 // reviewerState is how a reviewer's check stands, one the Console doesn't know yet standing as not reviewed.
 export const reviewerState = (state) => reviewerStates[state] || reviewerStates.unreviewed;
 
+// isReviewable says whether a review may still meet a required reviewer's check, by its reviewerState: none can of one who
+// can't approve the head, that doesn't review the branch, or whose username no one has.
+export const isReviewable = (state) => !["not_reviewing", "missing", "cannot_approve"].includes(state);
+
 // openTask is the review task of b's head that keeps its approvals check Processing: the first of its agents' latest
 // tasks in the state the check names; null when there is none.
 export const openTask = (b, c) => (b.reviewTasks || []).find((t) => t.state === c.reviewerState) || null;

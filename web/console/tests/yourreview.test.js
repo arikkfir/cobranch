@@ -152,12 +152,41 @@ test("a draft on a line counts in the review, in its file's row and under its li
   assert.equal(review().querySelector(".change-review-goes").textContent, "1 comment goes with it");
 });
 
+test("a draft whose file the change doesn't show waits in the review itself", async (t) => {
+  const away = (review) => review().querySelector(".change-review-away:not([hidden])"), wordsOf = (review) => away(review)?.querySelectorAll(".change-review-away-draft").map((el) => el.textContent) ?? [];
+  const gone = [fileOf("b.go")], sent = "DraftSent with your review", buttons = "EditRemove";
+  const cases = [
+    { name: "none, while its file shows", files, drafts: { comments: ["One"] }, want: [], goes: "1 comment goes with it" },
+    { name: "a comment", files: gone, drafts: { comments: ["One"] }, says: "One draft is on a file that this change doesn’t show.", want: ["a.go · Line 1" + sent + "One" + buttons], goes: "1 comment goes with it" },
+    { name: "a comment and a reply", files: gone, drafts: { comments: ["One"], replies: ["Two"] }, threads: [threadOn("t1", "a.go")], says: "Two drafts are on files that this change doesn’t show.",
+      want: ["a.go · Line 1" + sent + "One" + buttons, "a.go · Reply to a comment" + sent + "Two" + buttons], goes: "1 comment and 1 reply go with it" },
+    { name: "a reply, where the conversation can't be read", files, drafts: { replies: ["Two"] }, answers: { "/chat": new Error("No chat.") }, says: "One draft is on a file that this change doesn’t show.", want: ["Reply to a comment" + sent + "Two" + buttons], goes: "1 reply goes with it" },
+    { name: "a comment, where the change can't be read", files, drafts: { comments: ["One"] }, answers: { "/diff": new Error("It didn’t answer.") }, says: "One draft is on a file that this change doesn’t show.", want: ["a.go · Line 1" + sent + "One" + buttons], goes: "1 comment goes with it" },
+  ];
+  for (const { name, files: shown, drafts, threads, answers, says, want, goes } of cases) {
+    await t.test(name, async () => {
+      draftedOn(drafts);
+      const { review } = await reviewPage(shown, { threads, answers });
+      assert.deepEqual([wordsOf(review), away(review)?.querySelector("p").textContent, review().querySelector(".change-review-goes").textContent], [want, says, goes]);
+    });
+  }
+  await t.test("which one kept after a push takes out there", async () => {
+    draftedOn({ comments: ["One"], head: "h0h0h0h0h0" });
+    await (await reviewPage(gone)).press("Keep it");
+    const { review, press } = await reviewPage(gone);
+    assert.equal(wordsOf(review).length, 1);
+    await press("Remove");
+    assert.deepEqual([away(review), review().querySelector(".change-review-goes").hidden, draftsOf("/orgs/acme/repos/web", "x", "h1h1h1h1h1").comments], [null, true, []]);
+  });
+});
+
 test("whose review counts", async () => {
   const { viewerStanding } = await import("../public/assets/lib/yourreview.js"), { setMe } = await import("../public/assets/lib/state.js"), can = () => true;
   setMe(noa);
   const b = branchOf({ reviews: [reviewOf(noa, "approved"), reviewOf(dana, "approved"), reviewOf(noa, "changes_requested")] });
   assert.deepEqual(viewerStanding(b, can, omer), { mayReview: true, isOwn: false, mayApprove: true, viewerID: "p1", verdict: "changes_requested" }, "their latest review is the one that counts");
   assert.equal(viewerStanding({ ...b, commit: { ...b.commit, author: { principal: noa } } }, can, omer).mayApprove, false, "not that of whoever wrote the head");
+  assert.equal(viewerStanding({ ...b, checks: [reviewer(noa, "cannot_approve")] }, can, omer).mayApprove, false, "nor that of one whom the API says can't approve it");
   setMe(null);
   assert.deepEqual(viewerStanding(b, can, omer), { mayReview: false, isOwn: false, mayApprove: false, viewerID: undefined, verdict: undefined });
 });

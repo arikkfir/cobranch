@@ -3,7 +3,7 @@
 // { code } among the words.
 
 import { andList, capitalized, plural, shortSHA } from "../format.js";
-import { adviceFrom, latestReviews, requiredReviewers, reviewerState } from "../reviewerdata.js";
+import { adviceFrom, isReviewable, latestReviews, requiredReviewers, reviewerState } from "../reviewerdata.js";
 import { countOf, inWords, opening } from "./words.js";
 
 const checksOf = (b, kind) => (b.checks || []).filter((c) => c.kind === kind);
@@ -29,11 +29,12 @@ export function changeStanding(b, { verdict, viewerID, mayApprove = false } = {}
   if (b.status === "merged") return ["It’s merged."];
   if (verdict === "approved") return ["You approved it.", "success"];
   if (verdict === "changes_requested") return ["You asked for changes.", "warning"];
-  const missing = missingApprovals(b), reviewers = checksOf(b, "reviewer").filter((c) => !c.met);
-  if (reviewers.some((c) => c.principalID === viewerID)) return ["It waits for your review.", "warning"];
-  if (reviewers.length) return ["It waits for " + andList(reviewers.map((c) => reviewerName(b, c))) + "."];
-  if (missing === 1 && mayApprove && !verdict) return ["Yours is the last review.", "warning"];
+  const missing = missingApprovals(b), reviewers = checksOf(b, "reviewer").filter((c) => !c.met), awaited = reviewers.filter((c) => isReviewable(c.reviewerState)), stuck = reviewers.find((c) => !isReviewable(c.reviewerState));
+  if (awaited.some((c) => c.principalID === viewerID)) return ["It waits for your review.", "warning"];
+  if (awaited.length) return ["It waits for " + andList(awaited.map((c) => reviewerName(b, c))) + "."];
+  if (missing === 1 && mayApprove && !verdict && !stuck) return ["Yours is the last review.", "warning"];
   if (missing) return ["It waits for " + countOf(missing, "more approval") + ".", mayApprove ? "warning" : undefined];
+  if (stuck) return [capitalized(reviewerState(stuck.reviewerState).short(stuck.principalID === viewerID ? "you" : reviewerName(b, stuck))) + "."];
   return checksOf(b, "approvals").some((c) => c.required) || checksOf(b, "reviewer").length ? ["It has the approvals it needs."] : [];
 }
 
@@ -113,14 +114,16 @@ function standsNow(b) {
   return ["It has all that ", base, " asks for", b.autoMerge && b.autoMerge.queue ? ", and is in the merge queue." : ", and waits to be merged."];
 }
 
-// verdictSaid is what the viewer's review of b's head, of state, did: { tone, glyph, title, text }.
-export function verdictSaid(b, state, viewerID) {
+// verdictSaid is what the viewer's review of b's head, of state, did: { tone, glyph, title, text }. mayApprove says whether an
+// approval of theirs would count.
+export function verdictSaid(b, state, { viewerID, mayApprove }) {
   const sha = { code: shortSHA(b.head) };
   if (state === "approved") return { tone: "success", glyph: "check", title: ["You approved ", sha], text: standsNow(b) };
+  const theirs = checksOf(b, "reviewer").find((c) => c.principalID === viewerID);
   if (state === "changes_requested") return { tone: "warning", glyph: "circle-alert", title: ["You asked for changes to ", sha],
-    text: requiredReviewers(b).has(viewerID) ? ["It can’t merge until you approve it."] : [{ code: b.base }, " doesn’t ask for your approval by name, so your review holds nothing back."] };
+    text: theirs ? (isReviewable(theirs.reviewerState) ? ["It can’t merge until you approve it."] : standsNow(b)) : [{ code: b.base }, " doesn’t ask for your approval by name, so your review holds nothing back."] };
   return { tone: "info", glyph: "message-square", title: ["You commented on ", sha],
-    text: missingApprovals(b) ? ["It still waits for " + countOf(missingApprovals(b), "more approval") + ", and yours counts."] : standsNow(b) };
+    text: missingApprovals(b) ? ["It still waits for " + countOf(missingApprovals(b), "more approval") + (mayApprove ? ", and yours counts." : ".")] : standsNow(b) };
 }
 
 // draftedWords is how many comments and how many replies there are, those there are none of left out: "2 comments and 1
@@ -132,6 +135,9 @@ export function goesWith(commentCount, replyCount) {
   const parts = draftedWords(commentCount, replyCount, (n, one, many = one + "s") => n + " " + (n === 1 ? one : many));
   return parts.length ? parts.join(" and ") + (commentCount + replyCount === 1 ? " goes with it" : " go with it") : "";
 }
+
+// awaySaid says that count drafts are on files that the change doesn't show, over those drafts.
+export const awaySaid = (count) => opening(count, "draft") + (count === 1 ? " is on a file" : " are on files") + " that this change doesn’t show.";
 
 // pushedMeanwhile says that name's push came while the viewer drafted a review of the commit before it, and what of that
 // hasn't been sent: its comments, its replies, or what the review itself said.

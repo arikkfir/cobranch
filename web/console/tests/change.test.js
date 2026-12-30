@@ -57,6 +57,14 @@ test("the file that the page opens at", async (t) => {
     assert.equal((await reviewPage(files)).shown(), "README.md", "nor once its reader arrives anew");
     await press("Mark read and go on");
   });
+  await t.test("the page drawn again, once they read every one, opens at one that a push changed since", async () => {
+    const read = files.map((f) => f.path), changed = files.with(3, fileOf("lib/c.go", { object: "new" })), marks = { answers: { "/viewed": { files: Object.fromEntries(files.map((f) => [f.path, { object: f.object }])) } } };
+    assert.equal((await reviewPage(files, { read })).shown(), null);
+    assert.equal((await reviewPage(files, { read, again: true })).shown(), null);
+    assert.equal((await reviewPage(changed, { ...marks, again: true })).shown(), "lib/c.go");
+    assert.equal((await reviewPage(files, { read })).shown(), null);
+    assert.equal((await reviewPage([...files, fileOf("new.go")], { read, again: true })).shown(), "new.go", "nor at the end, where a push adds one");
+  });
   await t.test("one that was renamed goes by the name it had too", async () => {
     const renamed = fileOf("lib/z.go", { status: "renamed", oldPath: "lib/y.go" });
     assert.equal((await reviewPage([...files, renamed], { search: "?path=lib/y.go" })).shown(), "lib/z.go");
@@ -123,6 +131,24 @@ test("marking a file read", async (t) => {
     }
     assert.deepEqual(seen, ["lib/a.go", "lib/c.go", "web/b.go"]);
   });
+  await t.test("goes on past the files that the list leaves out, and reads them all again", async (tt) => {
+    tt.after(() => localStorage.clear());
+    localStorage.setItem("cobranch.diff.shown", "with-comments");
+    const seenFrom = async (options) => {
+      const { shown, press, button } = await reviewPage(files, options), seen = [shown()];
+      while (button("Next file")) {
+        await press("Next file");
+        seen.push(shown());
+      }
+      return seen;
+    };
+    assert.deepEqual(await seenFrom({ viewer: null, allowed: [] }), ["README.md", "lib/a.go", "web/b.go", "lib/c.go"], "a list that leaves out every file");
+    assert.deepEqual(await seenFrom({ viewer: null, allowed: [], threads: [threadOn("t1", "web/b.go")] }), ["web/b.go", "README.md", "lib/a.go", "lib/c.go"], "or some");
+    assert.deepEqual(await seenFrom({ read: files.map((f) => f.path), hash: "#file-3" }), ["web/b.go", "lib/c.go"], "or for a viewer who read them all");
+    const { shown, press, count } = await reviewPage(files, { read: files.map((f) => f.path) });
+    await press("Read them again");
+    assert.deepEqual([shown(), count()], ["README.md", "0 of 4 read"]);
+  });
 });
 
 test("the files, listed", async (t) => {
@@ -133,6 +159,12 @@ test("the files, listed", async (t) => {
   await t.test("by folder, its root's first", async () => {
     const { listed } = await reviewPage(files);
     assert.deepEqual(listed(), ["[/]", "README.md", "[lib]", "a.go", "c.go", "[web]", "b.go"]);
+  });
+  await t.test("each by its number in the change, which its address may name", async () => {
+    const mixed = ["docs/a.md", "docs/b/c.md", "docs/d.md", "zz.txt"].map((path) => fileOf(path)), { listed, rows } = await reviewPage(mixed);
+    assert.deepEqual(listed(), ["[/]", "zz.txt", "[docs]", "a.md", "d.md", "[docs/b]", "c.md"]);
+    assert.deepEqual(rows().map((row) => row.querySelector(".changed-file-mark").textContent), ["4", "1", "3", "2"]);
+    assert.equal((await reviewPage(mixed, { hash: "#file-4" })).shown(), "zz.txt");
   });
   await t.test("by the commit that changed each first, with what no commit of its own changed last", async () => {
     const { press, listed } = await reviewPage(files, { answers: commits });

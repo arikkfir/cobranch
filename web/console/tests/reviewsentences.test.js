@@ -43,6 +43,11 @@ test("where its review stands", async (t) => {
     { name: "they only commented", b: branchOf([approvals(0, 1)]), standing: { ...mine, verdict: "neutral" }, want: ["It waits for one more approval.", "warning"] },
     { name: "it has them all", b: branchOf([approvals(1, 1), reviewer(dana, "approved")]), standing: mine, want: ["It has the approvals it needs."] },
     { name: "it needs none", b: branchOf([]), standing: mine, want: [] },
+    { name: "it needs theirs by name, which can’t count", b: branchOf([reviewer(noa, "cannot_approve")]), standing: { viewerID: noa.id }, want: ["You can’t approve it."] },
+    { name: "it needs one who can’t approve it", b: branchOf([reviewer(dana, "cannot_approve")]), standing: mine, want: ["Dana can’t approve it."] },
+    { name: "it needs one who can’t, and one who hasn’t yet", b: branchOf([reviewer(dana, "cannot_approve"), reviewer(avi)]), standing: mine, want: ["It waits for avi."] },
+    { name: "it needs one who can’t, and the viewer’s approval", b: branchOf([reviewer(dana, "cannot_approve"), approvals(0, 1)]), standing: mine, want: ["It waits for one more approval.", "warning"] },
+    { name: "it needs an agent that doesn’t review it", b: branchOf([reviewer(dana, "not_reviewing")]), standing: mine, want: ["Dana doesn’t review this branch."] },
     { name: "a visitor", b: branchOf([approvals(0, 1)]), standing: undefined, want: ["It waits for one more approval.", undefined] },
   ];
   for (const { name, b, standing, want } of cases) await t.test(name, () => assert.deepEqual(changeStanding(b, standing), want));
@@ -97,13 +102,15 @@ test("what a verdict did", async (t) => {
     { name: "many things hold it", b: branchOf([check("a", "running"), check("b"), check("c"), approvals(1, 2), reviewer(dana, "changes_requested"), reviewer(avi), threads(2), issue], [review(dana, "changes_requested"), review(avi, "neutral")]), state: "approved",
       want: "You approved `h1h1h1h`: Six things still hold it: three checks haven’t passed yet, Dana Paz asked for changes, Avi Bar hasn’t approved it, it waits for one more approval, two comments are open, and no issue is linked." },
     { name: "asked for changes, by one it asks by name", b: branchOf([reviewer(noa, "changes_requested")]), state: "changes_requested", want: "You asked for changes to `h1h1h1h`: It can’t merge until you approve it." },
+    { name: "asked for changes, by one whose approval can’t count", b: branchOf([reviewer(noa, "cannot_approve")], [review(noa, "changes_requested")]), state: "changes_requested", want: "You asked for changes to `h1h1h1h`: One thing still holds it: Noa Levi hasn’t approved it." },
     { name: "asked for changes, by another", b: branchOf([approvals(0, 1)]), state: "changes_requested", want: "You asked for changes to `h1h1h1h`: `main` doesn’t ask for your approval by name, so your review holds nothing back." },
     { name: "a comment, and it waits for approvals", b: branchOf([approvals(0, 2)]), state: "neutral", want: "You commented on `h1h1h1h`: It still waits for two more approvals, and yours counts." },
+    { name: "a comment, by one whose approval wouldn’t count", b: branchOf([approvals(0, 1)]), state: "neutral", mayApprove: false, want: "You commented on `h1h1h1h`: It still waits for one more approval." },
     { name: "a comment, and it has them", b: branchOf(passed), state: "neutral", want: "You commented on `h1h1h1h`: It has all that `main` asks for, and waits to be merged." },
   ];
-  for (const { name, b, state, want } of cases) {
+  for (const { name, b, state, mayApprove = true, want } of cases) {
     await t.test(name, () => {
-      const { title, text } = verdictSaid(b, state, noa.id);
+      const { title, text } = verdictSaid(b, state, { viewerID: noa.id, mayApprove });
       assert.equal(words(title) + ": " + words(text), want);
     });
   }

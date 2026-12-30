@@ -16,7 +16,7 @@ import { readTagged } from "./live.js";
 import { candidateAnnotations, candidateWords, ejectedWhy, newestRuns, ordinal, queueNext, queueStanding, shownStatus, timeoutWords } from "./mergequeue.js";
 import { visiting } from "./organization.js";
 import { principal } from "./principal.js";
-import { adviceFrom, openTask, pendingWhy, reviewerState, reviewerStates, reviewsWords } from "./reviewerdata.js";
+import { adviceFrom, isReviewable, openTask, pendingWhy, reviewerState, reviewerStates, reviewsWords } from "./reviewerdata.js";
 import { render } from "./router.js";
 import { pushRuns, timesKept, tookInAllKept } from "./runs.js";
 import { base, config, setCarried } from "./state.js";
@@ -75,7 +75,7 @@ function statusReason(ctx, b, tab, queued) {
   if (b.status === "processing" || !c) return [s.word + ":", [whyNot(at, b), " Every push checks the branch again."], null];
   // A required reviewer that doesn't review the branch, can't approve it or whose username no one has, has no review to
   // view.
-  const reviewed = c.kind === "approvals" || (c.kind === "reviewer" && !["not_reviewing", "missing", "cannot_approve"].includes(c.reviewerState));
+  const reviewed = c.kind === "approvals" || (c.kind === "reviewer" && isReviewable(c.reviewerState));
   const action = reviewed && tab === "" ? go("#reviews", "View reviews")
     : c.kind === "annotation" && tab === "" ? go("#annotations", "View annotations")
     : c.kind === "issue" && holdsIssues(ctx.org, "issues.write") ? secondaryButton("Link to an issue", { size: "m", onclick: () => linkDialog(ctx, b) }) : null;

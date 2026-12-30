@@ -52,6 +52,7 @@ export const changedLabel = (at, t) => t.position?.changed
 //   - tally(paths) is how many on the files at paths are open and how many resolved (threadCount), draftCount(paths)
 //     how many replies to them the viewer's review sends, and listen(key, fn) calls fn after each change of a thread;
 //     key names what fn paints, so the same part drawn again replaces its fn;
+//   - pathOf(id) is the path of the file that thread id shows in, null for one that isn't here;
 //   - follow(el) applies the chat's updates as they come, until el, which shows the diff, has left the page, or
 //     never joined it;
 //   - linked() is the element of the message the page's address names (#message-), whose thread opens as it
@@ -107,6 +108,7 @@ export async function lineThreads(c, drafting) {
       if (drafting && !v.drafts) drafted(v);
       listeners.forEach((fn) => fn());
     } });
+  const pathOf = (id) => (held.has(id) ? fileOf(held.get(id).v.t) : null);
   const linkedView = () => [...held.values()].find((w) => w.v.messages.has(linkedMessage()));
   const at = (sha, path) => [...held.values()].filter((w) => w.v.t.position?.sha === sha && w.v.t.position.path === path);
   let page = await apiPage(c.chat + "?limit=100");
@@ -131,7 +133,8 @@ export async function lineThreads(c, drafting) {
     countAt: (sha, path) => at(sha, path).length,
     draftsAt: (sha, path) => drafting ? at(sha, path).reduce((n, w) => n + drafting.replies.filter((r) => r.threadID === w.v.t.id).length, 0) : 0,
     tally: (paths) => on(paths).reduce((counts, w) => { counts[w.v.t.resolvedAt ? "resolved" : "open"]++; return counts; }, { open: 0, resolved: 0 }),
-    draftCount: (paths) => finished(drafting.replies).filter((r) => paths.includes(held.has(r.threadID) ? fileOf(held.get(r.threadID).v.t) : null)).length,
+    draftCount: (paths) => finished(drafting.replies).filter((r) => paths.includes(pathOf(r.threadID))).length,
+    pathOf,
     listen: (key, fn) => listeners.set(key, fn),
     follow: (el) => {
       followChat(c.chat, after, board.apply, h("div", {}, h("p", {})), stop.signal);
