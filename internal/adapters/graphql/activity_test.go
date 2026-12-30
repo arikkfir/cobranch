@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/git"
 	"cobranch.dev/internal/services/mirrors"
@@ -86,20 +87,20 @@ func TestActivityOfMirrors(t *testing.T) {
 	tests := []struct {
 		name     string
 		give     code.Activity
-		wantKind ActivityKind
+		wantKind models.ActivityKind
 		want     string
 	}{
 		{name: "a drift repaired", give: code.Activity{Kind: code.ActivityMirrorDrifted, Actor: mirror, Repo: "website",
-			Mirror: &code.ActivityMirror{URL: remoteURL, DriftedRefCount: 2, SyncResult: mirrors.ResultSynced}}, wantKind: ActivityKindMirrorDrifted,
+			Mirror: &code.ActivityMirror{URL: remoteURL, DriftedRefCount: 2, SyncResult: mirrors.ResultSynced}}, wantKind: models.ActivityKindMirrorDrifted,
 			want: `{"url":"` + remoteURL + `","driftedRefCount":2,"syncResult":"SYNCED"}`},
 		{name: "a drift that waits", give: code.Activity{Kind: code.ActivityMirrorDrifted, Actor: mirror, Repo: "website",
-			Mirror: &code.ActivityMirror{URL: remoteURL, DriftedRefCount: 1, SyncResult: mirrors.ResultWaiting}}, wantKind: ActivityKindMirrorDrifted,
+			Mirror: &code.ActivityMirror{URL: remoteURL, DriftedRefCount: 1, SyncResult: mirrors.ResultWaiting}}, wantKind: models.ActivityKindMirrorDrifted,
 			want: `{"url":"` + remoteURL + `","driftedRefCount":1,"syncResult":"WAITING"}`},
 		{name: "a drift whose repair failed", give: code.Activity{Kind: code.ActivityMirrorDrifted, Actor: mirror, Repo: "website",
-			Mirror: &code.ActivityMirror{URL: remoteURL, DriftedRefCount: 3, SyncResult: mirrors.ResultFailed}}, wantKind: ActivityKindMirrorDrifted,
+			Mirror: &code.ActivityMirror{URL: remoteURL, DriftedRefCount: 3, SyncResult: mirrors.ResultFailed}}, wantKind: models.ActivityKindMirrorDrifted,
 			want: `{"url":"` + remoteURL + `","driftedRefCount":3,"syncResult":"FAILED"}`},
 		{name: "a failure", give: code.Activity{Kind: code.ActivityMirrorFailed, Actor: mirror, Repo: "website",
-			Mirror: &code.ActivityMirror{URL: remoteURL, Reason: "The remote hung up."}}, wantKind: ActivityKindMirrorFailed,
+			Mirror: &code.ActivityMirror{URL: remoteURL, Reason: "The remote hung up."}}, wantKind: models.ActivityKindMirrorFailed,
 			want: `{"url":"` + remoteURL + `","reason":"The remote hung up."}`},
 	}
 	for _, tt := range tests {
@@ -125,17 +126,17 @@ func TestActivityOfBranches(t *testing.T) {
 	tests := []struct {
 		name     string
 		give     code.Activity
-		wantKind ActivityKind
+		wantKind models.ActivityKind
 		want     string
 	}{
 		{name: "an archived branch deleted for good", give: code.Activity{Kind: code.ActivityBranchDeleted, Actor: maxActor, Repo: "website",
-			Branch: "fix/one", SHA: shaOf("a")}, wantKind: ActivityKindBranchDeleted,
+			Branch: "fix/one", SHA: shaOf("a")}, wantKind: models.ActivityKindBranchDeleted,
 			want: `{"branch":"fix/one","reviewState":null,"sha":"` + shaOf("a") + `"}`},
 		{name: "a review of a live branch's head", give: code.Activity{Kind: code.ActivityReviewed, Actor: maxActor, Repo: "website",
-			Review: code.ReviewApproved, Branch: "feature", SHA: shaOf("b")}, wantKind: ActivityKindReviewed,
+			Review: code.ReviewApproved, Branch: "feature", SHA: shaOf("b")}, wantKind: models.ActivityKindReviewed,
 			want: `{"branch":"feature","reviewState":"APPROVED","sha":"` + shaOf("b") + `"}`},
 		{name: "a review of a commit no live branch is at", give: code.Activity{Kind: code.ActivityReviewed, Actor: maxActor, Repo: "website",
-			Review: code.ReviewApproved, SHA: shaOf("c")}, wantKind: ActivityKindReviewed,
+			Review: code.ReviewApproved, SHA: shaOf("c")}, wantKind: models.ActivityKindReviewed,
 			want: `{"branch":null,"reviewState":"APPROVED","sha":"` + shaOf("c") + `"}`},
 	}
 	for _, tt := range tests {

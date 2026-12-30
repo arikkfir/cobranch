@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/artifacts"
 )
 
@@ -31,11 +32,11 @@ type Artifacts interface {
 }
 
 // artifactPrincipal is p as the API names it, nil for nobody.
-func artifactPrincipal(p artifacts.Principal) *ArtifactPrincipal {
+func artifactPrincipal(p artifacts.Principal) *models.ArtifactPrincipal {
 	if p.ID == uuid.Nil {
 		return nil
 	}
-	return &ArtifactPrincipal{ID: p.ID.String(), DisplayName: p.DisplayName, Username: optional(p.Username)}
+	return &models.ArtifactPrincipal{ID: p.ID.String(), DisplayName: p.DisplayName, Username: optional(p.Username)}
 }
 
 // taskNumber is a task's number, nil for none.
@@ -48,14 +49,14 @@ func taskNumber(n int64) *int64 {
 
 // artifact is a as the API shows it, to a viewer who may only list it its ID, organization, title, kind and owner; its
 // versions and who reaches it resolve on their own.
-func artifact(a artifacts.Artifact) *Artifact {
-	out := &Artifact{ID: a.ID.String(), OrganizationID: a.OrgID.String(), Owner: artifactPrincipal(a.Owner), Title: a.Title,
-		Kind: ArtifactKind(strings.ToUpper(string(a.Kind))), Permissions: a.Permissions}
+func artifact(a artifacts.Artifact) *models.Artifact {
+	out := &models.Artifact{ID: a.ID.String(), OrganizationID: a.OrgID.String(), Owner: artifactPrincipal(a.Owner), Title: a.Title,
+		Kind: models.ArtifactKind(strings.ToUpper(string(a.Kind))), Permissions: a.Permissions}
 	if a.Withheld() {
 		return out
 	}
 	if a.RepoID != uuid.Nil {
-		out.Repository = &ArtifactRepository{ID: a.RepoID.String(), Slug: a.RepoSlug}
+		out.Repository = &models.ArtifactRepository{ID: a.RepoID.String(), Slug: a.RepoSlug}
 	}
 	if a.BranchNumber != 0 {
 		out.BranchNumber = &a.BranchNumber
@@ -65,7 +66,7 @@ func artifact(a artifacts.Artifact) *Artifact {
 	}
 	out.GrantCount = a.GrantCount
 	repoAccess, orgAccess, publicAccess, audience := reach(a.RepositoryAccess), reach(a.OrganizationAccess), publicReach(a.PublicAccess),
-		ArtifactAudience(strings.ToUpper(a.Audience()))
+		models.ArtifactAudience(strings.ToUpper(a.Audience()))
 	head, version, createdAt, updatedAt := int(a.Head), int(a.Version), a.CreatedAt.UTC(), a.UpdatedAt.UTC()
 	out.Summary, out.RepositoryAccess, out.OrganizationAccess, out.PublicAccess, out.Audience = &a.Summary, &repoAccess, &orgAccess, &publicAccess, &audience
 	out.Agent, out.TaskNumber, out.Branch, out.Head, out.MediaType = artifactPrincipal(a.Agent), taskNumber(a.TaskNumber), &a.Branch, &head, &a.MediaType
@@ -74,34 +75,34 @@ func artifact(a artifacts.Artifact) *Artifact {
 	return out
 }
 
-func artifactIssue(i artifacts.Issue) *ArtifactIssue {
-	return &ArtifactIssue{Number: i.Number, Identifier: i.Identifier, Title: i.Title, Status: IssueStatus(upper(i.Status))}
+func artifactIssue(i artifacts.Issue) *models.ArtifactIssue {
+	return &models.ArtifactIssue{Number: i.Number, Identifier: i.Identifier, Title: i.Title, Status: models.IssueStatus(upper(i.Status))}
 }
 
 // listedOnly reports whether a list shows a to a viewer who may only list it, for whom its versions and who reaches it
 // are null rather than an error that would null the whole list.
-func listedOnly(a *Artifact) bool {
+func listedOnly(a *models.Artifact) bool {
 	return a.Permissions != nil && !slices.Contains(a.Permissions, artifacts.PermRead)
 }
 
 // artifactVersion is ver as the API shows it, with its body and HTML only when it has them.
-func artifactVersion(ver artifacts.Version) *ArtifactVersion {
-	return &ArtifactVersion{ID: ver.ID.String(), ArtifactID: ver.ArtifactID.String(), Number: int(ver.Number), MediaType: ver.MediaType, Size: ver.Size,
+func artifactVersion(ver artifacts.Version) *models.ArtifactVersion {
+	return &models.ArtifactVersion{ID: ver.ID.String(), ArtifactID: ver.ArtifactID.String(), Number: int(ver.Number), MediaType: ver.MediaType, Size: ver.Size,
 		Author: artifactPrincipal(ver.Author), TaskNumber: taskNumber(ver.TaskNumber), Note: ver.Note, CreatedAt: ver.CreatedAt.UTC(),
 		Body: nonEmpty(ver.Body), HTML: nonEmpty(ver.HTML)}
 }
 
-func artifactGrant(g artifacts.Grant) *ArtifactGrant {
-	return &ArtifactGrant{PrincipalID: g.Principal.ID.String(), Kind: string(g.Principal.Kind), DisplayName: g.Principal.DisplayName,
-		Username: optional(g.Principal.Username), Role: ArtifactRole(strings.ToUpper(string(g.Role)))}
+func artifactGrant(g artifacts.Grant) *models.ArtifactGrant {
+	return &models.ArtifactGrant{PrincipalID: g.Principal.ID.String(), Kind: string(g.Principal.Kind), DisplayName: g.Principal.DisplayName,
+		Username: optional(g.Principal.Username), Role: models.ArtifactRole(strings.ToUpper(string(g.Role)))}
 }
 
-func reach(r artifacts.Reach) ArtifactReach {
-	return ArtifactReach(strings.ToUpper(string(r)))
+func reach(r artifacts.Reach) models.ArtifactReach {
+	return models.ArtifactReach(strings.ToUpper(string(r)))
 }
 
 // reachOf is the domain's reach of r, "" when absent.
-func reachOf(r *ArtifactReach) artifacts.Reach {
+func reachOf(r *models.ArtifactReach) artifacts.Reach {
 	if r == nil {
 		return ""
 	}
@@ -109,12 +110,12 @@ func reachOf(r *ArtifactReach) artifacts.Reach {
 }
 
 // publicReach is the GraphQL value of a public audience's reach r.
-func publicReach(r artifacts.Reach) ArtifactPublicAccess {
-	return ArtifactPublicAccess(strings.ToUpper(string(r)))
+func publicReach(r artifacts.Reach) models.ArtifactPublicAccess {
+	return models.ArtifactPublicAccess(strings.ToUpper(string(r)))
 }
 
 // publicReachPtr is the domain's reach of a public audience r, nil when absent.
-func publicReachPtr(r *ArtifactPublicAccess) *artifacts.Reach {
+func publicReachPtr(r *models.ArtifactPublicAccess) *artifacts.Reach {
 	if r == nil {
 		return nil
 	}
@@ -123,7 +124,7 @@ func publicReachPtr(r *ArtifactPublicAccess) *artifacts.Reach {
 }
 
 // reachPtr is the domain's reach of r, nil when absent.
-func reachPtr(r *ArtifactReach) *artifacts.Reach {
+func reachPtr(r *models.ArtifactReach) *artifacts.Reach {
 	if r == nil {
 		return nil
 	}

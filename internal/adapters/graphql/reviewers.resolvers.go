@@ -7,10 +7,12 @@ package graphql
 
 import (
 	"context"
+
+	"cobranch.dev/internal/adapters/graphql/models"
 )
 
 // CreateReviewer is the resolver for the createReviewer field.
-func (r *mutationResolver) CreateReviewer(ctx context.Context, organizationID string, input NewReviewer) (*Reviewer, error) {
+func (r *mutationResolver) CreateReviewer(ctx context.Context, organizationID string, input models.NewReviewer) (*models.Reviewer, error) {
 	service, err := r.reviewersOf(ctx)
 	if err != nil {
 		return nil, err
@@ -31,7 +33,7 @@ func (r *mutationResolver) CreateReviewer(ctx context.Context, organizationID st
 }
 
 // UpdateReviewer is the resolver for the updateReviewer field.
-func (r *mutationResolver) UpdateReviewer(ctx context.Context, organizationID string, id string, input ReviewerPatch, expectedVersion *int) (*Reviewer, error) {
+func (r *mutationResolver) UpdateReviewer(ctx context.Context, organizationID string, id string, input models.ReviewerPatch, expectedVersion *int) (*models.Reviewer, error) {
 	v, service, orgID, reviewerID, err := r.reviewerTarget(ctx, organizationID, id)
 	if err != nil {
 		return nil, err
@@ -64,7 +66,7 @@ func (r *mutationResolver) DeleteReviewer(ctx context.Context, organizationID st
 }
 
 // Reviewers is the resolver for the reviewers field.
-func (r *organizationResolver) Reviewers(ctx context.Context, obj *Organization) ([]*Reviewer, error) {
+func (r *organizationResolver) Reviewers(ctx context.Context, obj *models.Organization) ([]*models.Reviewer, error) {
 	service, err := r.reviewersOf(ctx)
 	if err != nil {
 		return nil, err
@@ -85,7 +87,7 @@ func (r *organizationResolver) Reviewers(ctx context.Context, obj *Organization)
 }
 
 // Reviewers is the resolver for the reviewers field.
-func (r *repositoryResolver) Reviewers(ctx context.Context, obj *Repository) ([]*RepositoryReviewer, error) {
+func (r *repositoryResolver) Reviewers(ctx context.Context, obj *models.Repository) ([]*models.RepositoryReviewer, error) {
 	service, err := r.reviewersOf(ctx)
 	if err != nil {
 		return nil, err

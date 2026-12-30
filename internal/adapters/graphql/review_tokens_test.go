@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/graphql/executor"
 	"cobranch.dev/internal/services/auth"
 )
 
@@ -53,12 +54,12 @@ func TestReviewMutations(t *testing.T) {
 	f := newOrgFixture()
 	reviewer := oliviaReviewing(f)
 	for _, name := range reviewMutations {
-		if parsedSchema.Mutation.Fields.ForName(name) == nil {
+		if executor.NewExecutableSchema(executor.Config{}).Schema().Mutation.Fields.ForName(name) == nil {
 			t.Errorf("the schema has no mutation %s", name)
 		}
 	}
-	for _, m := range parsedSchema.Mutation.Fields {
-		body := f.query(reviewer, "mutation { "+selection(parsedSchema, m)+" }")
+	for _, m := range executor.NewExecutableSchema(executor.Config{}).Schema().Mutation.Fields {
+		body := f.query(reviewer, "mutation { "+selection(executor.NewExecutableSchema(executor.Config{}).Schema(), m)+" }")
 		if refused := strings.Contains(body, `"reason":"review.read_only"`); refused == slices.Contains(reviewMutations, m.Name) {
 			t.Errorf("%s as a review: refused %t: %s", m.Name, refused, body)
 		}

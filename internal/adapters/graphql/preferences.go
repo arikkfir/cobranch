@@ -5,12 +5,13 @@ import (
 	"errors"
 	"strings"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/auth"
 )
 
 // preferencesOf is p as the schema shows them.
-func preferencesOf(p auth.Preferences) *Preferences {
-	return &Preferences{Theme: Theme(strings.ToUpper(string(p.Theme))), Version: int(p.Version)}
+func preferencesOf(p auth.Preferences) *models.Preferences {
+	return &models.Preferences{Theme: models.Theme(strings.ToUpper(string(p.Theme))), Version: int(p.Version)}
 }
 
 // failPreferences maps the preferences' answers, then fail's.
@@ -25,7 +26,7 @@ func failPreferences(ctx context.Context, err error, what string) error {
 }
 
 // preferences reads the viewer's preferences.
-func (r *Resolver) preferences(ctx context.Context) (*Preferences, error) {
+func (r *Resolver) preferences(ctx context.Context) (*models.Preferences, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -39,7 +40,7 @@ func (r *Resolver) preferences(ctx context.Context) (*Preferences, error) {
 
 // updatePreferences changes the viewer's preferences input names, from expectedVersion when given and from whichever
 // are there otherwise.
-func (r *Resolver) updatePreferences(ctx context.Context, input PreferencesPatch, expectedVersion *int) (*Preferences, error) {
+func (r *Resolver) updatePreferences(ctx context.Context, input models.PreferencesPatch, expectedVersion *int) (*models.Preferences, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err

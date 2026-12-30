@@ -10,6 +10,7 @@ import (
 	"github.com/99designs/gqlgen/graphql"
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/publication"
 )
 
@@ -25,9 +26,9 @@ type Publication interface {
 }
 
 // publicationCheck is c as the API shows it, without its findings, which its own resolver reads.
-func publicationCheck(c publication.Check) *PublicationCheck {
-	out := &PublicationCheck{ID: c.ID.String(), OrganizationID: c.OrgID.String(), RepositoryID: idOrNil(c.RepoID),
-		State: PublicationCheckState(strings.ToUpper(string(c.State))), Reason: text(c.Reason), FileCount: c.FileCount,
+func publicationCheck(c publication.Check) *models.PublicationCheck {
+	out := &models.PublicationCheck{ID: c.ID.String(), OrganizationID: c.OrgID.String(), RepositoryID: idOrNil(c.RepoID),
+		State: models.PublicationCheckState(strings.ToUpper(string(c.State))), Reason: text(c.Reason), FileCount: c.FileCount,
 		SkippedFileCount: c.SkippedFileCount, CommitCount: c.CommitCount, TagCount: c.TagCount, SearchedSecretCount: c.SearchedSecretCount,
 		UnsearchedSecretCount: c.UnsearchedSecretCount, FindingCount: c.FindingCount, OpenFindingCount: c.OpenFindingCount, Truncated: c.Truncated,
 		Clean: c.Clean(), Stale: c.Stale, Cleared: c.Cleared(), Version: int(c.Version), CreatedByID: idOrNil(c.CreatedBy), CreatedAt: c.CreatedAt.UTC(),
@@ -35,23 +36,23 @@ func publicationCheck(c publication.Check) *PublicationCheck {
 		AnnotationCount: c.AnnotationCount, RunCount: c.RunCount, LogCount: c.LogCount, SkippedLogCount: c.SkippedLogCount, IssueCount: c.IssueCount,
 		LabelCount: c.LabelCount, CommentCount: c.CommentCount, ReviewCount: c.ReviewCount, DeliveryCount: c.DeliveryCount,
 		EnvironmentCount: c.EnvironmentCount, ArtifactCount: c.ArtifactCount}
-	out.Sources = mapAll(c.Sources, func(s publication.Source) PublicationCheckSource {
-		return PublicationCheckSource(strings.ToUpper(string(s)))
+	out.Sources = mapAll(c.Sources, func(s publication.Source) models.PublicationCheckSource {
+		return models.PublicationCheckSource(strings.ToUpper(string(s)))
 	})
 	if c.Refs != nil {
-		out.Refs = make([]*PublicationCheckRef, 0, len(c.Refs))
+		out.Refs = make([]*models.PublicationCheckRef, 0, len(c.Refs))
 		for _, name := range slices.Sorted(maps.Keys(c.Refs)) {
-			out.Refs = append(out.Refs, &PublicationCheckRef{Name: name, Sha: c.Refs[name]})
+			out.Refs = append(out.Refs, &models.PublicationCheckRef{Name: name, Sha: c.Refs[name]})
 		}
 	}
 	return out
 }
 
 // publicationFinding is f as the API shows it.
-func publicationFinding(f publication.Finding) *PublicationFinding {
-	out := &PublicationFinding{ID: f.ID.String(), CheckID: f.CheckID.String(), Kind: PublicationFindingKind(strings.ToUpper(string(f.Kind))),
+func publicationFinding(f publication.Finding) *models.PublicationFinding {
+	out := &models.PublicationFinding{ID: f.ID.String(), CheckID: f.CheckID.String(), Kind: models.PublicationFindingKind(strings.ToUpper(string(f.Kind))),
 		Rule: text(f.Rule), SecretID: idOrNil(f.SecretID), SecretName: text(f.SecretName),
-		Object: PublicationFindingObject(strings.ToUpper(string(f.Object))), ObjectSha: text(f.ObjectSHA), ObjectID: idOrNil(f.ObjectID),
+		Object: models.PublicationFindingObject(strings.ToUpper(string(f.Object))), ObjectSha: text(f.ObjectSHA), ObjectID: idOrNil(f.ObjectID),
 		Field: text(f.Field), CommitSha: text(f.CommitSHA), Path: text(f.Path), OccurrenceCount: f.OccurrenceCount, DecidedByID: idOrNil(f.DecidedBy),
 		DecidedAt: timeOrNil(f.DecidedAt.UTC()), Version: int(f.Version)}
 	if f.Line > 0 {
@@ -62,26 +63,26 @@ func publicationFinding(f publication.Finding) *PublicationFinding {
 		out.ObjectNumber = &number
 	}
 	if f.Decision != publication.DecisionOpen {
-		decision := PublicationFindingDecision(strings.ToUpper(string(f.Decision)))
+		decision := models.PublicationFindingDecision(strings.ToUpper(string(f.Decision)))
 		out.Decision = &decision
 	}
 	return out
 }
 
 // publicationReport is r as the API shows it: the check, with its findings read.
-func publicationReport(r publication.Report) *PublicationCheck {
+func publicationReport(r publication.Report) *models.PublicationCheck {
 	out := publicationCheck(r.Check)
 	out.Findings = nonNil(mapAll(r.Findings, publicationFinding))
 	return out
 }
 
 // publicationDecision is the decision a patch names: DecisionOpen for a null, and a refusal for none.
-func publicationDecision(ctx context.Context, named graphql.Omittable[*PublicationFindingDecision]) (publication.Decision, error) {
+func publicationDecision(ctx context.Context, named graphql.Omittable[*models.PublicationFindingDecision]) (publication.Decision, error) {
 	if !named.IsSet() {
 		return "", refuse(ctx, badUserInput, "finding.decision_invalid", "name the decision: FIXED, DISMISSED, or null to take it back")
 	}
 	decision := publication.DecisionOpen
-	if named := lowered[PublicationFindingDecision, publication.Decision](named.Value()); named != nil {
+	if named := lowered[models.PublicationFindingDecision, publication.Decision](named.Value()); named != nil {
 		decision = *named
 	}
 	return decision, nil
@@ -149,7 +150,7 @@ func (t publicationTarget) scopeKind() string {
 }
 
 // publicationChecks answers a page of the target's checks, as publicationChecks of a repository or an organization.
-func (r *Resolver) publicationChecks(ctx context.Context, target publicationTarget, first int, after *string) (*PublicationCheckPage, error) {
+func (r *Resolver) publicationChecks(ctx context.Context, target publicationTarget, first int, after *string) (*models.PublicationCheckPage, error) {
 	if first < 1 {
 		return nil, refuse(ctx, badUserInput, "limit.invalid", "first is 1 to 100")
 	}
@@ -161,7 +162,7 @@ func (r *Resolver) publicationChecks(ctx context.Context, target publicationTarg
 	if err != nil {
 		return nil, publicationFail(ctx, err, target.scopeKind(), "listing the checks")
 	}
-	out := &PublicationCheckPage{Checks: nonNil(mapAll(page.Checks, publicationCheck))}
+	out := &models.PublicationCheckPage{Checks: nonNil(mapAll(page.Checks, publicationCheck))}
 	if page.Next != (publication.Cursor{}) {
 		out.NextCursor = nextCursor(page.Next.CreatedAt, page.Next.ID)
 	}
@@ -170,7 +171,7 @@ func (r *Resolver) publicationChecks(ctx context.Context, target publicationTarg
 
 // publicationCheckOf answers one of the target's checks with its findings, or null when it has none by id, as
 // publicationCheck of a repository or an organization.
-func (r *Resolver) publicationCheckOf(ctx context.Context, target publicationTarget, id string) (*PublicationCheck, error) {
+func (r *Resolver) publicationCheckOf(ctx context.Context, target publicationTarget, id string) (*models.PublicationCheck, error) {
 	checkID, err := uuid.Parse(id)
 	if err != nil {
 		return nil, nil //nolint:nilerr // an ID that is none names no check, which the field answers as null

@@ -7,6 +7,7 @@ import (
 	"github.com/99designs/gqlgen/graphql"
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/reviewers"
 )
 
@@ -26,16 +27,16 @@ func WithReviewers(service Reviewers) Option {
 }
 
 // reviewer is r as the API shows it.
-func reviewer(r reviewers.Reviewer) *Reviewer {
-	return &Reviewer{ID: r.ID.String(), Agent: agentPrincipal(&r.Agent), Required: r.Required, Repositories: nonNil(r.Repositories),
+func reviewer(r reviewers.Reviewer) *models.Reviewer {
+	return &models.Reviewer{ID: r.ID.String(), Agent: agentPrincipal(&r.Agent), Required: r.Required, Repositories: nonNil(r.Repositories),
 		Branches: nonNil(r.Branches), Paths: nonNil(r.Paths), Instructions: r.Instructions, Include: nonNil(r.Include), MaxDiffLines: r.MaxDiffLines,
 		Takes: nonNil(r.Takes), Version: int(r.Version), CreatedByID: idOrNil(r.CreatedBy), CreatedAt: r.CreatedAt.UTC(),
 		UpdatedByID: idOrNil(r.UpdatedBy), UpdatedAt: r.UpdatedAt.UTC()}
 }
 
 // repositoryReviewer is r as the API shows it: with the fields of its level.
-func repositoryReviewer(r reviewers.RepositoryReviewer) *RepositoryReviewer {
-	out := &RepositoryReviewer{Level: ReviewerLevel(upper(r.Level)), AgentName: r.AgentName, Agent: agentPrincipal(r.Agent), Required: r.Required,
+func repositoryReviewer(r reviewers.RepositoryReviewer) *models.RepositoryReviewer {
+	out := &models.RepositoryReviewer{Level: models.ReviewerLevel(upper(r.Level)), AgentName: r.AgentName, Agent: agentPrincipal(r.Agent), Required: r.Required,
 		Branches: nonNil(r.Branches), Paths: nonNil(r.Paths), Instructions: r.Instructions, Include: nonNil(r.Include), MaxDiffLines: r.MaxDiffLines}
 	if r.Level == reviewers.LevelOrganization {
 		out.ReviewerID, out.Repositories = idOrNil(r.ReviewerID), nonNil(r.Repositories)
@@ -57,7 +58,7 @@ func statedLines(lines *int) int {
 }
 
 // reviewerInput is what a new reviewer's input asks for; a list left out takes everything.
-func reviewerInput(in NewReviewer) reviewers.Input {
+func reviewerInput(in models.NewReviewer) reviewers.Input {
 	out := reviewers.Input{Agent: in.Agent, Rules: reviewers.Rules{Repositories: in.Repositories, Branches: in.Branches, Paths: in.Paths,
 		Include: in.Include, MaxDiffLines: statedLines(in.MaxDiffLines)}}
 	if in.Required != nil {
@@ -71,7 +72,7 @@ func reviewerInput(in NewReviewer) reviewers.Input {
 
 // reviewerPatch is what a reviewer's change asks for: a field left out keeps its value, and a list set to null takes
 // everything again (include, none).
-func reviewerPatch(in ReviewerPatch) reviewers.Patch {
+func reviewerPatch(in models.ReviewerPatch) reviewers.Patch {
 	p := reviewers.Patch{Agent: in.Agent, Required: in.Required, Instructions: in.Instructions}
 	if in.MaxDiffLines != nil {
 		p.MaxDiffLines = new(statedLines(in.MaxDiffLines))

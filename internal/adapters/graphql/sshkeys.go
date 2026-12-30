@@ -7,16 +7,17 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/auth"
 )
 
 // sshKey is k as its user sees it.
-func sshKey(k auth.Credential) *SSHKey {
-	return &SSHKey{ID: k.ID.String(), Name: k.Name, PublicKey: k.PublicKey, Fingerprint: k.Hint, CreatedAt: k.CreatedAt, LastUsedAt: timeOrNil(k.LastUsedAt)}
+func sshKey(k auth.Credential) *models.SSHKey {
+	return &models.SSHKey{ID: k.ID.String(), Name: k.Name, PublicKey: k.PublicKey, Fingerprint: k.Hint, CreatedAt: k.CreatedAt, LastUsedAt: timeOrNil(k.LastUsedAt)}
 }
 
 // sshKeys lists the viewer's SSH keys.
-func (r *Resolver) sshKeys(ctx context.Context) ([]*SSHKey, error) {
+func (r *Resolver) sshKeys(ctx context.Context) ([]*models.SSHKey, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -29,7 +30,7 @@ func (r *Resolver) sshKeys(ctx context.Context) ([]*SSHKey, error) {
 }
 
 // addSSHKey adds an SSH key for the viewer, from their session.
-func (r *Resolver) addSSHKey(ctx context.Context, input SSHKeyInput) (*SSHKey, error) {
+func (r *Resolver) addSSHKey(ctx context.Context, input models.SSHKeyInput) (*models.SSHKey, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err

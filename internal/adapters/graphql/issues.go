@@ -9,6 +9,7 @@ import (
 	"github.com/99designs/gqlgen/graphql"
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/issues"
 )
@@ -54,23 +55,23 @@ type Issues interface {
 }
 
 // issuePriorities maps the domain's priorities to the schema's, by number.
-var issuePriorities = []IssuePriority{IssuePriorityNone, IssuePriorityUrgent, IssuePriorityHigh, IssuePriorityMedium, IssuePriorityLow}
+var issuePriorities = []models.IssuePriority{models.IssuePriorityNone, models.IssuePriorityUrgent, models.IssuePriorityHigh, models.IssuePriorityMedium, models.IssuePriorityLow}
 
 // statusOf is the domain's status of the schema's, which names it in capitals.
-func statusOf(s IssueStatus) issues.Status {
+func statusOf(s models.IssueStatus) issues.Status {
 	return issues.Status(strings.ToLower(string(s)))
 }
 
 // estimateOf is the domain's estimate of the schema's, which names it in capitals.
-func estimateOf(e IssueEstimate) issues.Estimate {
-	if e == IssueEstimateNone {
+func estimateOf(e models.IssueEstimate) issues.Estimate {
+	if e == models.IssueEstimateNone {
 		return issues.EstimateNone
 	}
 	return issues.Estimate(strings.ToLower(string(e)))
 }
 
 // priorityOf is the domain's priority of the schema's.
-func priorityOf(p IssuePriority) issues.Priority {
+func priorityOf(p models.IssuePriority) issues.Priority {
 	for i, schema := range issuePriorities {
 		if schema == p {
 			return issues.Priority(i)
@@ -79,38 +80,38 @@ func priorityOf(p IssuePriority) issues.Priority {
 	return issues.Priority(-1)
 }
 
-func issuePrincipal(p *issues.Principal) *IssuePrincipal {
+func issuePrincipal(p *issues.Principal) *models.IssuePrincipal {
 	if p == nil {
 		return nil
 	}
-	return &IssuePrincipal{ID: p.ID.String(), DisplayName: p.DisplayName, Username: optional(p.Username)}
+	return &models.IssuePrincipal{ID: p.ID.String(), DisplayName: p.DisplayName, Username: optional(p.Username)}
 }
 
 // issueOf is i as the API shows it.
-func issueOf(i issues.Issue) *Issue {
-	out := &Issue{ID: i.ID.String(), OrganizationID: i.OrgID.String(), Kind: IssueKind(strings.ToUpper(string(i.Kind))), Epic: issueEpic(i.Epic), Number: i.Number, Identifier: i.Identifier(), Title: i.Title,
-		Description: i.Description, DescriptionFormat: IssueDescriptionFormat(strings.ToUpper(string(i.DescriptionFormat()))), Status: IssueStatus(strings.ToUpper(string(i.Status))),
-		StatusOrigin: StatusOrigin(strings.ToUpper(string(i.StatusOrigin))), Priority: issuePriorities[i.Priority],
-		Estimate: IssueEstimate(strings.ToUpper(i.Estimate.String())), Assignee: issuePrincipal(i.Assignee),
+func issueOf(i issues.Issue) *models.Issue {
+	out := &models.Issue{ID: i.ID.String(), OrganizationID: i.OrgID.String(), Kind: models.IssueKind(strings.ToUpper(string(i.Kind))), Epic: issueEpic(i.Epic), Number: i.Number, Identifier: i.Identifier(), Title: i.Title,
+		Description: i.Description, DescriptionFormat: models.IssueDescriptionFormat(strings.ToUpper(string(i.DescriptionFormat()))), Status: models.IssueStatus(strings.ToUpper(string(i.Status))),
+		StatusOrigin: models.StatusOrigin(strings.ToUpper(string(i.StatusOrigin))), Priority: issuePriorities[i.Priority],
+		Estimate: models.IssueEstimate(strings.ToUpper(i.Estimate.String())), Assignee: issuePrincipal(i.Assignee),
 		CreatedBy: issuePrincipal(i.CreatedBy), CreatedAt: i.CreatedAt.UTC(), UpdatedAt: i.UpdatedAt.UTC(), Version: int(i.Version), BlockedBy: append([]string{}, i.BlockedBy...), ViewerPermissions: append([]string{}, i.ViewerPermissions...)}
 	if i.DescriptionHTML != "" {
 		out.DescriptionHTML = &i.DescriptionHTML
 	}
 	if r := i.Repository; r != nil {
-		out.Repository = &IssueRepository{ID: r.ID.String(), Slug: r.Slug, Name: r.Name}
+		out.Repository = &models.IssueRepository{ID: r.ID.String(), Slug: r.Slug, Name: r.Name}
 	}
 	if p := i.Progress; p != nil {
-		out.Progress = &EpicProgress{IssueCount: p.IssueCount, DeliveredCount: p.DeliveredCount}
+		out.Progress = &models.EpicProgress{IssueCount: p.IssueCount, DeliveredCount: p.DeliveredCount}
 	}
 	if t := i.Task; t != nil {
-		out.Task = &IssueTask{Number: int(t.Number), State: TaskState(strings.ToUpper(string(t.State)))}
+		out.Task = &models.IssueTask{Number: int(t.Number), State: models.TaskState(strings.ToUpper(string(t.State)))}
 	}
 	out.Drive = issueDrive(i.Drive)
 	if b := i.LiveBranch(); b != nil {
-		out.Branch = &IssueLiveBranch{RepositoryID: b.Repository.ID.String(), RepositorySlug: b.Repository.Slug, Name: b.Name}
+		out.Branch = &models.IssueLiveBranch{RepositoryID: b.Repository.ID.String(), RepositorySlug: b.Repository.Slug, Name: b.Name}
 	}
-	out.Labels = mapAll(i.Labels, func(l issues.IssueLabel) *IssueLabel {
-		return &IssueLabel{ID: l.ID.String(), Name: l.Name, Color: labelColors[l.Color]}
+	out.Labels = mapAll(i.Labels, func(l issues.IssueLabel) *models.IssueLabel {
+		return &models.IssueLabel{ID: l.ID.String(), Name: l.Name, Color: labelColors[l.Color]}
 	})
 	if i.ClosedAt != nil {
 		at := i.ClosedAt.UTC()
@@ -123,18 +124,18 @@ func issueOf(i issues.Issue) *Issue {
 }
 
 // issueEpic is an issue's epic, or a group's, as the API shows it; nil for none.
-func issueEpic(e *issues.RelatedIssue) *IssueEpic {
+func issueEpic(e *issues.RelatedIssue) *models.IssueEpic {
 	if e == nil {
 		return nil
 	}
-	return &IssueEpic{ID: e.ID.String(), Number: e.Number, Identifier: e.Identifier(), Title: e.Title, Status: IssueStatus(strings.ToUpper(string(e.Status)))}
+	return &models.IssueEpic{ID: e.ID.String(), Number: e.Number, Identifier: e.Identifier(), Title: e.Title, Status: models.IssueStatus(strings.ToUpper(string(e.Status)))}
 }
 
-func issueEvent(e issues.Event) *IssueEvent {
-	out := &IssueEvent{ID: e.ID.String(), Kind: e.Kind, Actor: issuePrincipal(e.Actor), App: appOf(e.App), At: e.At.UTC(),
-		Changes: make([]*IssueChange, 0, len(e.Changes))}
+func issueEvent(e issues.Event) *models.IssueEvent {
+	out := &models.IssueEvent{ID: e.ID.String(), Kind: e.Kind, Actor: issuePrincipal(e.Actor), App: appOf(e.App), At: e.At.UTC(),
+		Changes: make([]*models.IssueChange, 0, len(e.Changes))}
 	for _, c := range e.Changes {
-		change := &IssueChange{Field: c.Field}
+		change := &models.IssueChange{Field: c.Field}
 		if c.From != "" {
 			change.From = &c.From
 		}
@@ -144,11 +145,11 @@ func issueEvent(e issues.Event) *IssueEvent {
 		out.Changes = append(out.Changes, change)
 	}
 	if e.StatusOrigin != "" {
-		origin := StatusOrigin(strings.ToUpper(string(e.StatusOrigin)))
+		origin := models.StatusOrigin(strings.ToUpper(string(e.StatusOrigin)))
 		out.StatusOrigin = &origin
 	}
 	if c := e.Cause; c != nil {
-		out.Cause = &IssueEventCause{Event: BranchEvent(strings.ToUpper(string(c.Event)))}
+		out.Cause = &models.IssueEventCause{Event: models.BranchEvent(strings.ToUpper(string(c.Event)))}
 		if c.Branch != "" {
 			out.Cause.Repository, out.Cause.Branch = &c.RepositorySlug, &c.Branch
 		}
@@ -158,35 +159,35 @@ func issueEvent(e issues.Event) *IssueEvent {
 		}
 	}
 	if b := e.Branch; b != nil {
-		out.Branch = &IssueEventBranch{Origin: linkOrigins[b.Origin], Verb: verbs.schemaOf(b.Verb), PreviousVerb: verbs.schemaOf(b.PreviousVerb)}
+		out.Branch = &models.IssueEventBranch{Origin: linkOrigins[b.Origin], Verb: verbs.schemaOf(b.Verb), PreviousVerb: verbs.schemaOf(b.PreviousVerb)}
 		if b.Name != "" {
 			out.Branch.Repository, out.Branch.Name = &b.RepositorySlug, &b.Name
 		}
 	}
 	if t := e.Task; t != nil {
-		out.Task = &IssueEventTask{Number: int(t.Number)}
+		out.Task = &models.IssueEventTask{Number: int(t.Number)}
 		if t.Branch != "" {
 			out.Task.Branch = &t.Branch
 		}
 	}
 	if r := e.Relation; r != nil {
-		out.Relation = &IssueEventRelation{Kind: IssueRelationKind(strings.ToUpper(string(r.Kind))), Number: r.Issue.Number,
+		out.Relation = &models.IssueEventRelation{Kind: models.IssueRelationKind(strings.ToUpper(string(r.Kind))), Number: r.Issue.Number,
 			Identifier: r.Issue.Identifier(), Deleted: r.IssueDeleted}
 	}
 	out.Artifact = issueEventArtifact(e.Artifact)
 	if d := e.Drive; d != nil {
-		out.Drive = &IssueEventDrive{AgentName: d.AgentName, Needs: driveNeed(d.Needs), Plan: unlessZero(d.PlanNumber)}
+		out.Drive = &models.IssueEventDrive{AgentName: d.AgentName, Needs: driveNeed(d.Needs), Plan: unlessZero(d.PlanNumber)}
 	}
 	return out
 }
 
 // issueEventArtifact is the artifact an event names, as the API shows it, without a title once it isn't on the issue;
 // nil for none.
-func issueEventArtifact(a *issues.EventArtifact) *IssueEventArtifact {
+func issueEventArtifact(a *issues.EventArtifact) *models.IssueEventArtifact {
 	if a == nil {
 		return nil
 	}
-	out := &IssueEventArtifact{ID: a.ID.String()}
+	out := &models.IssueEventArtifact{ID: a.ID.String()}
 	if a.Title != "" {
 		out.Title = &a.Title
 	}
@@ -195,18 +196,18 @@ func issueEventArtifact(a *issues.EventArtifact) *IssueEventArtifact {
 
 // linkVerbs maps a link's verbs between the domain and the schema, both ways.
 type linkVerbs struct {
-	schema map[issues.Verb]LinkVerb
-	domain map[LinkVerb]issues.Verb
+	schema map[issues.Verb]models.LinkVerb
+	domain map[models.LinkVerb]issues.Verb
 }
 
 // verbs maps the domain's verbs of a link to the schema's, and back.
 var verbs = linkVerbs{
-	schema: map[issues.Verb]LinkVerb{issues.VerbFixes: LinkVerbFixes, issues.VerbPartOf: LinkVerbPartOf},
-	domain: map[LinkVerb]issues.Verb{LinkVerbFixes: issues.VerbFixes, LinkVerbPartOf: issues.VerbPartOf},
+	schema: map[issues.Verb]models.LinkVerb{issues.VerbFixes: models.LinkVerbFixes, issues.VerbPartOf: models.LinkVerbPartOf},
+	domain: map[models.LinkVerb]issues.Verb{models.LinkVerbFixes: issues.VerbFixes, models.LinkVerbPartOf: issues.VerbPartOf},
 }
 
 // schemaOf is the schema's verb for v, nil for none.
-func (m linkVerbs) schemaOf(v issues.Verb) *LinkVerb {
+func (m linkVerbs) schemaOf(v issues.Verb) *models.LinkVerb {
 	verb, ok := m.schema[v]
 	if !ok {
 		return nil
@@ -216,42 +217,42 @@ func (m linkVerbs) schemaOf(v issues.Verb) *LinkVerb {
 
 // linkOrigins and verbOrigins map what made a link and who set its verb, from the domain to the schema.
 var (
-	linkOrigins = map[issues.LinkOrigin]LinkOrigin{issues.LinkOriginName: LinkOriginName, issues.LinkOriginDescription: LinkOriginDescription,
-		issues.LinkOriginHand: LinkOriginHand}
-	verbOrigins = map[issues.VerbOrigin]VerbOrigin{issues.VerbOriginText: VerbOriginText, issues.VerbOriginHand: VerbOriginHand}
+	linkOrigins = map[issues.LinkOrigin]models.LinkOrigin{issues.LinkOriginName: models.LinkOriginName, issues.LinkOriginDescription: models.LinkOriginDescription,
+		issues.LinkOriginHand: models.LinkOriginHand}
+	verbOrigins = map[issues.VerbOrigin]models.VerbOrigin{issues.VerbOriginText: models.VerbOriginText, issues.VerbOriginHand: models.VerbOriginHand}
 )
 
 // relationKindOf is the domain's name of a relation of the schema's, which names it in capitals.
-func relationKindOf(k IssueRelationKind) issues.RelationKind {
+func relationKindOf(k models.IssueRelationKind) issues.RelationKind {
 	return issues.RelationKind(strings.ToLower(string(k)))
 }
 
 // relatedIssue is an issue that something else names, as the API shows it.
-func relatedIssue(i issues.RelatedIssue) *RelatedIssue {
-	return &RelatedIssue{Number: i.Number, Identifier: i.Identifier(), Title: i.Title, Status: IssueStatus(strings.ToUpper(string(i.Status)))}
+func relatedIssue(i issues.RelatedIssue) *models.RelatedIssue {
+	return &models.RelatedIssue{Number: i.Number, Identifier: i.Identifier(), Title: i.Title, Status: models.IssueStatus(strings.ToUpper(string(i.Status)))}
 }
 
 // issueRelation is one of an issue's relations as the API shows it.
-func issueRelation(r issues.Relation) *IssueRelation {
-	return &IssueRelation{Kind: IssueRelationKind(strings.ToUpper(string(r.Kind))), CreatedBy: issuePrincipal(r.CreatedBy), CreatedAt: r.CreatedAt.UTC(),
+func issueRelation(r issues.Relation) *models.IssueRelation {
+	return &models.IssueRelation{Kind: models.IssueRelationKind(strings.ToUpper(string(r.Kind))), CreatedBy: issuePrincipal(r.CreatedBy), CreatedAt: r.CreatedAt.UTC(),
 		Issue: relatedIssue(r.Issue)}
 }
 
 // issueArtifact is an artifact on an issue as the API shows it.
-func issueArtifact(a issues.AttachedArtifact) *IssueArtifact {
-	return &IssueArtifact{ID: a.ID.String(), Title: a.Title, Kind: ArtifactKind(strings.ToUpper(string(a.Kind))), Head: int(a.Head), MediaType: a.MediaType,
+func issueArtifact(a issues.AttachedArtifact) *models.IssueArtifact {
+	return &models.IssueArtifact{ID: a.ID.String(), Title: a.Title, Kind: models.ArtifactKind(strings.ToUpper(string(a.Kind))), Head: int(a.Head), MediaType: a.MediaType,
 		Size: a.Size, OpenToReaders: a.OpenToReaders, Readable: a.Readable, Manageable: a.Manageable, AttachedBy: issuePrincipal(a.AttachedBy),
 		AttachedAt: a.AttachedAt.UTC(), Version: int(a.Version)}
 }
 
 // branchIssue is a branch's link as the API shows it.
-func branchIssue(l issues.Link) *BranchIssue {
-	return &BranchIssue{Issue: issueOf(l.Issue), Verb: verbs.schema[l.Verb], LinkOrigin: linkOrigins[l.LinkOrigin], VerbOrigin: verbOrigins[l.VerbOrigin]}
+func branchIssue(l issues.Link) *models.BranchIssue {
+	return &models.BranchIssue{Issue: issueOf(l.Issue), Verb: verbs.schema[l.Verb], LinkOrigin: linkOrigins[l.LinkOrigin], VerbOrigin: verbOrigins[l.VerbOrigin]}
 }
 
-func issueBranch(b issues.LinkedBranch) *IssueBranch {
-	out := &IssueBranch{Number: b.Number, Repository: &IssueRepository{ID: b.Repository.ID.String(), Slug: b.Repository.Slug, Name: b.Repository.Name}, Name: b.Name,
-		Head: b.Head, Deleted: b.Deleted, Stage: BranchStage(strings.ToUpper(string(b.Stage))), Stops: branchStops(b.Stops), Verb: verbs.schema[b.Verb], LinkOrigin: linkOrigins[b.LinkOrigin], VerbOrigin: verbOrigins[b.VerbOrigin],
+func issueBranch(b issues.LinkedBranch) *models.IssueBranch {
+	out := &models.IssueBranch{Number: b.Number, Repository: &models.IssueRepository{ID: b.Repository.ID.String(), Slug: b.Repository.Slug, Name: b.Repository.Name}, Name: b.Name,
+		Head: b.Head, Deleted: b.Deleted, Stage: models.BranchStage(strings.ToUpper(string(b.Stage))), Stops: branchStops(b.Stops), Verb: verbs.schema[b.Verb], LinkOrigin: linkOrigins[b.LinkOrigin], VerbOrigin: verbOrigins[b.VerbOrigin],
 		LinkedAt: b.LinkedAt.UTC()}
 	if b.Status != "" {
 		status := branchStatuses[code.BranchStatus(b.Status)]
@@ -303,7 +304,7 @@ func ids(ctx context.Context, field string, values []string) ([]uuid.UUID, error
 }
 
 // issueInput is input as the domain takes it.
-func issueInput(ctx context.Context, input IssueInput) (issues.Input, error) {
+func issueInput(ctx context.Context, input models.IssueInput) (issues.Input, error) {
 	in := issues.Input{Title: input.Title}
 	if input.Kind != nil {
 		in.Kind = issues.Kind(strings.ToLower(string(*input.Kind)))
@@ -343,7 +344,7 @@ func issueInput(ctx context.Context, input IssueInput) (issues.Input, error) {
 }
 
 // importedIssue is input as the domain takes it.
-func importedIssue(ctx context.Context, input IssueImport) (issues.ImportedIssue, error) {
+func importedIssue(ctx context.Context, input models.IssueImport) (issues.ImportedIssue, error) {
 	created, err := issueInput(ctx, *input.Issue)
 	if err != nil {
 		return issues.ImportedIssue{}, err
@@ -381,7 +382,7 @@ func importedMessage(ctx context.Context, authorID string, at time.Time, body st
 }
 
 // issuePatch is input as the domain takes it: null clears an assignee, a repository or an epic.
-func issuePatch(ctx context.Context, input IssuePatch) (issues.Patch, error) {
+func issuePatch(ctx context.Context, input models.IssuePatch) (issues.Patch, error) {
 	p := issues.Patch{Title: input.Title, Description: input.Description}
 	if input.Status != nil {
 		s := statusOf(*input.Status)
@@ -467,11 +468,11 @@ func issueOrg(ctx context.Context, organizationID string) (issues.Viewer, uuid.U
 }
 
 // labelColors maps the domain's colours to the schema's.
-var labelColors = map[issues.Color]LabelColor{issues.ColorGray: LabelColorGray, issues.ColorBlue: LabelColorBlue, issues.ColorGreen: LabelColorGreen,
-	issues.ColorYellow: LabelColorYellow, issues.ColorRed: LabelColorRed}
+var labelColors = map[issues.Color]models.LabelColor{issues.ColorGray: models.LabelColorGray, issues.ColorBlue: models.LabelColorBlue, issues.ColorGreen: models.LabelColorGreen,
+	issues.ColorYellow: models.LabelColorYellow, issues.ColorRed: models.LabelColorRed}
 
 // colorOf is the domain's colour of the schema's.
-func colorOf(c LabelColor) issues.Color {
+func colorOf(c models.LabelColor) issues.Color {
 	for domain, schema := range labelColors {
 		if schema == c {
 			return domain
@@ -481,8 +482,8 @@ func colorOf(c LabelColor) issues.Color {
 }
 
 // labelOf is l as the API shows it.
-func labelOf(l issues.Label) *Label {
-	return &Label{ID: l.ID.String(), Name: l.Name, Color: labelColors[l.Color], Description: l.Description, Issues: l.IssueCount,
+func labelOf(l issues.Label) *models.Label {
+	return &models.Label{ID: l.ID.String(), Name: l.Name, Color: labelColors[l.Color], Description: l.Description, Issues: l.IssueCount,
 		CreatedAt: l.CreatedAt.UTC(), UpdatedAt: l.UpdatedAt.UTC(), Version: int(l.Version)}
 }
 
@@ -507,7 +508,7 @@ func labelOrg(ctx context.Context, organizationID, id string, expectedVersion *i
 }
 
 // issueGrant is a role on an issue as the API shows it.
-func issueGrant(g issues.Grant) *IssueGrant {
-	return &IssueGrant{PrincipalID: g.Principal.ID.String(), Kind: string(g.Principal.Kind), DisplayName: g.Principal.DisplayName,
-		Username: optional(g.Principal.Username), Role: IssueRole(strings.ToUpper(string(g.Role)))}
+func issueGrant(g issues.Grant) *models.IssueGrant {
+	return &models.IssueGrant{PrincipalID: g.Principal.ID.String(), Kind: string(g.Principal.Kind), DisplayName: g.Principal.DisplayName,
+		Username: optional(g.Principal.Username), Role: models.IssueRole(strings.ToUpper(string(g.Role)))}
 }

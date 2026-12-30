@@ -7,10 +7,12 @@ package graphql
 
 import (
 	"context"
+
+	"cobranch.dev/internal/adapters/graphql/models"
 )
 
 // SettingsSummary is the resolver for the settingsSummary field.
-func (r *organizationResolver) SettingsSummary(ctx context.Context, obj *Organization) (*OrganizationSettingsSummary, error) {
+func (r *organizationResolver) SettingsSummary(ctx context.Context, obj *models.Organization) (*models.OrganizationSettingsSummary, error) {
 	summary, err := resolveOrg(ctx, obj, r.Resolver.Overview.SettingsSummary, "summing up the organization's settings")
 	if err != nil {
 		return nil, err

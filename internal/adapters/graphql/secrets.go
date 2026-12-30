@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/secrets"
 )
 
@@ -22,13 +23,13 @@ type Secrets interface {
 }
 
 // secret is s as the API shows it, never with its value; who receives it resolves on its own.
-func secret(s secrets.Secret) *Secret {
-	return &Secret{ID: s.ID.String(), OrganizationID: s.OrgID.String(), RepositoryID: idOrNil(s.RepoID), Name: s.Name, Version: int(s.Version),
+func secret(s secrets.Secret) *models.Secret {
+	return &models.Secret{ID: s.ID.String(), OrganizationID: s.OrgID.String(), RepositoryID: idOrNil(s.RepoID), Name: s.Name, Version: int(s.Version),
 		CreatedByID: idOrNil(s.CreatedBy), CreatedAt: s.CreatedAt.UTC(), UpdatedBy: idOrNil(s.UpdatedBy), UpdatedAt: s.UpdatedAt.UTC()}
 }
 
-func grantee(p secrets.Principal) *Grantee {
-	return &Grantee{PrincipalID: p.ID.String(), Kind: string(p.Kind), DisplayName: p.DisplayName, Username: optional(p.Username), Repository: optional(p.Repo)}
+func grantee(p secrets.Principal) *models.Grantee {
+	return &models.Grantee{PrincipalID: p.ID.String(), Kind: string(p.Kind), DisplayName: p.DisplayName, Username: optional(p.Username), Repository: optional(p.Repo)}
 }
 
 // idOrNil is id as the API shows it, or nil for uuid.Nil, which it shows as null.

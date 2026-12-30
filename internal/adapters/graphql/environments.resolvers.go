@@ -9,26 +9,28 @@ import (
 	"context"
 	"errors"
 
+	"cobranch.dev/internal/adapters/graphql/executor"
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/repos"
 	"github.com/google/uuid"
 )
 
 // Environments is the resolver for the environments field.
-func (r *branchResolver) Environments(ctx context.Context, obj *Branch) ([]*Environment, error) {
+func (r *branchResolver) Environments(ctx context.Context, obj *models.Branch) ([]*models.Environment, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
 	}
-	list, err := r.Code.Environments(ctx, v.User, obj.repoID, obj.Name)
+	list, err := r.Code.Environments(ctx, v.User, obj.RepoID, obj.Name)
 	if err != nil {
 		return nil, fail(ctx, err, "repository", "listing the branch's environments")
 	}
-	return environments(obj.repoID.String(), list), nil
+	return environments(obj.RepoID.String(), list), nil
 }
 
 // Objects is the resolver for the objects field.
-func (r *environmentResolver) Objects(ctx context.Context, obj *Environment) ([]*EnvironmentObject, error) {
+func (r *environmentResolver) Objects(ctx context.Context, obj *models.Environment) ([]*models.EnvironmentObject, error) {
 	v, repoID, err := codeRepo(ctx, obj.RepositoryID)
 	if err != nil {
 		return nil, err
@@ -45,7 +47,7 @@ func (r *environmentResolver) Objects(ctx context.Context, obj *Environment) ([]
 }
 
 // Releases is the resolver for the releases field.
-func (r *environmentResolver) Releases(ctx context.Context, obj *Environment) ([]*EnvironmentRelease, error) {
+func (r *environmentResolver) Releases(ctx context.Context, obj *models.Environment) ([]*models.EnvironmentRelease, error) {
 	v, repoID, err := codeRepo(ctx, obj.RepositoryID)
 	if err != nil {
 		return nil, err
@@ -62,7 +64,7 @@ func (r *environmentResolver) Releases(ctx context.Context, obj *Environment) ([
 }
 
 // Deliveries is the resolver for the deliveries field.
-func (r *environmentResolver) Deliveries(ctx context.Context, obj *Environment, first int, after *string, kinds []DeliveryKind) (*DeliveryPage, error) {
+func (r *environmentResolver) Deliveries(ctx context.Context, obj *models.Environment, first int, after *string, kinds []models.DeliveryKind) (*models.DeliveryPage, error) {
 	v, repoID, err := codeRepo(ctx, obj.RepositoryID)
 	if err != nil {
 		return nil, err
@@ -86,7 +88,7 @@ func (r *environmentResolver) Deliveries(ctx context.Context, obj *Environment, 
 }
 
 // Redeliver is the resolver for the redeliver field.
-func (r *mutationResolver) Redeliver(ctx context.Context, repositoryID string, environmentID string) (*Delivery, error) {
+func (r *mutationResolver) Redeliver(ctx context.Context, repositoryID string, environmentID string) (*models.Delivery, error) {
 	v, repoID, err := codeRepo(ctx, repositoryID)
 	if err != nil {
 		return nil, err
@@ -103,7 +105,7 @@ func (r *mutationResolver) Redeliver(ctx context.Context, repositoryID string, e
 }
 
 // PauseEnvironment is the resolver for the pauseEnvironment field.
-func (r *mutationResolver) PauseEnvironment(ctx context.Context, repositoryID string, environmentID string) (*Environment, error) {
+func (r *mutationResolver) PauseEnvironment(ctx context.Context, repositoryID string, environmentID string) (*models.Environment, error) {
 	v, repoID, err := codeRepo(ctx, repositoryID)
 	if err != nil {
 		return nil, err
@@ -120,7 +122,7 @@ func (r *mutationResolver) PauseEnvironment(ctx context.Context, repositoryID st
 }
 
 // ResumeEnvironment is the resolver for the resumeEnvironment field.
-func (r *mutationResolver) ResumeEnvironment(ctx context.Context, repositoryID string, environmentID string) (*Environment, error) {
+func (r *mutationResolver) ResumeEnvironment(ctx context.Context, repositoryID string, environmentID string) (*models.Environment, error) {
 	v, repoID, err := codeRepo(ctx, repositoryID)
 	if err != nil {
 		return nil, err
@@ -137,7 +139,7 @@ func (r *mutationResolver) ResumeEnvironment(ctx context.Context, repositoryID s
 }
 
 // StartDelivery is the resolver for the startDelivery field.
-func (r *mutationResolver) StartDelivery(ctx context.Context, repositoryID string, number int) (*Delivery, error) {
+func (r *mutationResolver) StartDelivery(ctx context.Context, repositoryID string, number int) (*models.Delivery, error) {
 	v, repoID, err := codeRepo(ctx, repositoryID)
 	if err != nil {
 		return nil, err
@@ -150,7 +152,7 @@ func (r *mutationResolver) StartDelivery(ctx context.Context, repositoryID strin
 }
 
 // Environments is the resolver for the environments field.
-func (r *repositoryResolver) Environments(ctx context.Context, obj *Repository) ([]*Environment, error) {
+func (r *repositoryResolver) Environments(ctx context.Context, obj *models.Repository) ([]*models.Environment, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -163,7 +165,7 @@ func (r *repositoryResolver) Environments(ctx context.Context, obj *Repository) 
 }
 
 // Environment is the resolver for the environment field.
-func (r *repositoryResolver) Environment(ctx context.Context, obj *Repository, id string) (*Environment, error) {
+func (r *repositoryResolver) Environment(ctx context.Context, obj *models.Repository, id string) (*models.Environment, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -183,7 +185,7 @@ func (r *repositoryResolver) Environment(ctx context.Context, obj *Repository, i
 }
 
 // Delivery is the resolver for the delivery field.
-func (r *repositoryResolver) Delivery(ctx context.Context, obj *Repository, number int) (*Delivery, error) {
+func (r *repositoryResolver) Delivery(ctx context.Context, obj *models.Repository, number int) (*models.Delivery, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -199,7 +201,7 @@ func (r *repositoryResolver) Delivery(ctx context.Context, obj *Repository, numb
 }
 
 // DeliveryRoots is the resolver for the deliveryRoots field.
-func (r *repositoryResolver) DeliveryRoots(ctx context.Context, obj *Repository, number int) ([]*DeliveryRoot, error) {
+func (r *repositoryResolver) DeliveryRoots(ctx context.Context, obj *models.Repository, number int) ([]*models.DeliveryRoot, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -215,7 +217,7 @@ func (r *repositoryResolver) DeliveryRoots(ctx context.Context, obj *Repository,
 }
 
 // DeliveryLogs is the resolver for the deliveryLogs field.
-func (r *repositoryResolver) DeliveryLogs(ctx context.Context, obj *Repository, number int, fromLine *int, lineCount *int) ([]*DeliveryLog, error) {
+func (r *repositoryResolver) DeliveryLogs(ctx context.Context, obj *models.Repository, number int, fromLine *int, lineCount *int) ([]*models.DeliveryLog, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -235,7 +237,7 @@ func (r *repositoryResolver) DeliveryLogs(ctx context.Context, obj *Repository, 
 }
 
 // ArchivedBranchDeliveries is the resolver for the archivedBranchDeliveries field.
-func (r *repositoryResolver) ArchivedBranchDeliveries(ctx context.Context, obj *Repository, id string, first int, after *string, kinds []DeliveryKind) (*DeliveryPage, error) {
+func (r *repositoryResolver) ArchivedBranchDeliveries(ctx context.Context, obj *models.Repository, id string, first int, after *string, kinds []models.DeliveryKind) (*models.DeliveryPage, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -262,7 +264,7 @@ func (r *repositoryResolver) ArchivedBranchDeliveries(ctx context.Context, obj *
 }
 
 // DeliveryTargets is the resolver for the deliveryTargets field.
-func (r *repositoryResolver) DeliveryTargets(ctx context.Context, obj *Repository) ([]*DeliveryTarget, error) {
+func (r *repositoryResolver) DeliveryTargets(ctx context.Context, obj *models.Repository) ([]*models.DeliveryTarget, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -275,7 +277,7 @@ func (r *repositoryResolver) DeliveryTargets(ctx context.Context, obj *Repositor
 }
 
 // DeliveryLog is the resolver for the deliveryLog field.
-func (r *subscriptionResolver) DeliveryLog(ctx context.Context, repositoryID string, number int, after *string) (<-chan *DeliveryLogEvent, error) {
+func (r *subscriptionResolver) DeliveryLog(ctx context.Context, repositoryID string, number int, after *string) (<-chan *models.DeliveryLogEvent, error) {
 	v, repoID, err := codeRepo(ctx, repositoryID)
 	if err != nil {
 		return nil, err
@@ -296,7 +298,7 @@ func (r *subscriptionResolver) DeliveryLog(ctx context.Context, repositoryID str
 	return shownEvents(streamCtx, events, closeStream, deliveryLogEvent, "delivery"), nil
 }
 
-// Environment returns EnvironmentResolver implementation.
-func (r *Resolver) Environment() EnvironmentResolver { return &environmentResolver{r} }
+// Environment returns executor.EnvironmentResolver implementation.
+func (r *Resolver) Environment() executor.EnvironmentResolver { return &environmentResolver{r} }
 
 type environmentResolver struct{ *Resolver }

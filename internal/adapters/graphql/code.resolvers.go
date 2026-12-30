@@ -10,6 +10,8 @@ import (
 	"errors"
 	"time"
 
+	"cobranch.dev/internal/adapters/graphql/executor"
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/orgs"
 	"cobranch.dev/internal/services/repos"
@@ -17,7 +19,7 @@ import (
 )
 
 // Description is the resolver for the description field.
-func (r *archivedBranchResolver) Description(ctx context.Context, obj *ArchivedBranch) (*BranchDescription, error) {
+func (r *archivedBranchResolver) Description(ctx context.Context, obj *models.ArchivedBranch) (*models.BranchDescription, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -26,7 +28,7 @@ func (r *archivedBranchResolver) Description(ctx context.Context, obj *ArchivedB
 	if err != nil {
 		return nil, err
 	}
-	d, err := r.Code.ArchivedDescription(ctx, v.User, obj.repoID, branchID)
+	d, err := r.Code.ArchivedDescription(ctx, v.User, obj.RepoID, branchID)
 	if err != nil {
 		return nil, codeFail(ctx, err, "reading the archived branch's description")
 	}
@@ -34,7 +36,7 @@ func (r *archivedBranchResolver) Description(ctx context.Context, obj *ArchivedB
 }
 
 // Description is the resolver for the description field.
-func (r *branchResolver) Description(ctx context.Context, obj *Branch) (*BranchDescription, error) {
+func (r *branchResolver) Description(ctx context.Context, obj *models.Branch) (*models.BranchDescription, error) {
 	if obj.Base == nil {
 		return nil, nil
 	}
@@ -42,7 +44,7 @@ func (r *branchResolver) Description(ctx context.Context, obj *Branch) (*BranchD
 	if err != nil {
 		return nil, err
 	}
-	d, err := r.Code.Description(ctx, v.User, obj.repoID, obj.Name)
+	d, err := r.Code.Description(ctx, v.User, obj.RepoID, obj.Name)
 	if err != nil {
 		return nil, codeFail(ctx, err, "reading the branch's description")
 	}
@@ -50,15 +52,15 @@ func (r *branchResolver) Description(ctx context.Context, obj *Branch) (*BranchD
 }
 
 // Issues is the resolver for the issues field.
-func (r *commitBranchResolver) Issues(ctx context.Context, obj *CommitBranch) ([]*RelatedIssue, error) {
-	if obj.readIssues == nil {
+func (r *commitBranchResolver) Issues(ctx context.Context, obj *models.CommitBranch) ([]*models.RelatedIssue, error) {
+	if obj.ReadIssues == nil {
 		return nil, nil
 	}
 	branchID, err := parseID(ctx, obj.ID, "branch")
 	if err != nil {
 		return nil, err
 	}
-	linked, err := obj.readIssues()
+	linked, err := obj.ReadIssues()
 	if err != nil {
 		return nil, issueFail(ctx, err, "reading the issues of the commits' branches")
 	}
@@ -66,7 +68,7 @@ func (r *commitBranchResolver) Issues(ctx context.Context, obj *CommitBranch) ([
 }
 
 // SetAnnotation is the resolver for the setAnnotation field.
-func (r *mutationResolver) SetAnnotation(ctx context.Context, repositoryID string, sha string, name string, input AnnotationInput, expectedVersion *int) (*Annotation, error) {
+func (r *mutationResolver) SetAnnotation(ctx context.Context, repositoryID string, sha string, name string, input models.AnnotationInput, expectedVersion *int) (*models.Annotation, error) {
 	v, repoID, err := codeRepo(ctx, repositoryID)
 	if err != nil {
 		return nil, err
@@ -99,7 +101,7 @@ func (r *mutationResolver) DeleteAnnotation(ctx context.Context, repositoryID st
 }
 
 // MergeBranch is the resolver for the mergeBranch field.
-func (r *mutationResolver) MergeBranch(ctx context.Context, repositoryID string, branch string, input *MergeInput) (*MergeResult, error) {
+func (r *mutationResolver) MergeBranch(ctx context.Context, repositoryID string, branch string, input *models.MergeInput) (*models.MergeResult, error) {
 	v, repoID, err := codeRepo(ctx, repositoryID)
 	if err != nil {
 		return nil, err
@@ -108,7 +110,7 @@ func (r *mutationResolver) MergeBranch(ctx context.Context, repositoryID string,
 	if err != nil {
 		return nil, mergeFail(ctx, err)
 	}
-	return &MergeResult{Base: mergeResult.Base, Head: mergeResult.Head, CommitSha: mergeResult.Commit}, nil
+	return &models.MergeResult{Base: mergeResult.Base, Head: mergeResult.Head, CommitSha: mergeResult.Commit}, nil
 }
 
 // ArchiveBranch is the resolver for the archiveBranch field.
@@ -175,7 +177,7 @@ func (r *mutationResolver) DeleteBranch(ctx context.Context, repositoryID string
 }
 
 // SubmitReview is the resolver for the submitReview field.
-func (r *mutationResolver) SubmitReview(ctx context.Context, repositoryID string, sha string, input ReviewInput) (*Review, error) {
+func (r *mutationResolver) SubmitReview(ctx context.Context, repositoryID string, sha string, input models.ReviewInput) (*models.Review, error) {
 	v, repoID, err := codeRepo(ctx, repositoryID)
 	if err != nil {
 		return nil, err
@@ -192,7 +194,7 @@ func (r *mutationResolver) SubmitReview(ctx context.Context, repositoryID string
 }
 
 // RequestReview is the resolver for the requestReview field.
-func (r *mutationResolver) RequestReview(ctx context.Context, repositoryID string, branch string, agent *string) (*ReviewTask, error) {
+func (r *mutationResolver) RequestReview(ctx context.Context, repositoryID string, branch string, agent *string) (*models.ReviewTask, error) {
 	v, repoID, err := codeRepo(ctx, repositoryID)
 	if err != nil {
 		return nil, err
@@ -211,7 +213,7 @@ func (r *mutationResolver) RequestReview(ctx context.Context, repositoryID strin
 }
 
 // UpdateViewedFiles is the resolver for the updateViewedFiles field.
-func (r *mutationResolver) UpdateViewedFiles(ctx context.Context, repositoryID string, branch string, files []*ViewedFileInput, expectedETag *string) (*ViewedFiles, error) {
+func (r *mutationResolver) UpdateViewedFiles(ctx context.Context, repositoryID string, branch string, files []*models.ViewedFileInput, expectedETag *string) (*models.ViewedFiles, error) {
 	v, repoID, err := codeRepo(ctx, repositoryID)
 	if err != nil {
 		return nil, err
@@ -228,7 +230,7 @@ func (r *mutationResolver) UpdateViewedFiles(ctx context.Context, repositoryID s
 }
 
 // DescribeBranch is the resolver for the describeBranch field.
-func (r *mutationResolver) DescribeBranch(ctx context.Context, repositoryID string, branch string, description string, expectedVersion *int) (*BranchDescription, error) {
+func (r *mutationResolver) DescribeBranch(ctx context.Context, repositoryID string, branch string, description string, expectedVersion *int) (*models.BranchDescription, error) {
 	v, repoID, err := codeRepo(ctx, repositoryID)
 	if err != nil {
 		return nil, err
@@ -251,7 +253,7 @@ func (r *mutationResolver) DescribeBranch(ctx context.Context, repositoryID stri
 }
 
 // EnableAutoMerge is the resolver for the enableAutoMerge field.
-func (r *mutationResolver) EnableAutoMerge(ctx context.Context, repositoryID string, branch string, method *MergeMethod, expectedVersion *int) (*AutoMerge, error) {
+func (r *mutationResolver) EnableAutoMerge(ctx context.Context, repositoryID string, branch string, method *models.MergeMethod, expectedVersion *int) (*models.AutoMerge, error) {
 	v, repoID, err := codeRepo(ctx, repositoryID)
 	if err != nil {
 		return nil, err
@@ -288,7 +290,7 @@ func (r *mutationResolver) DisableAutoMerge(ctx context.Context, repositoryID st
 }
 
 // Attention is the resolver for the attention field.
-func (r *organizationResolver) Attention(ctx context.Context, obj *Organization) ([]*AttentionBranch, error) {
+func (r *organizationResolver) Attention(ctx context.Context, obj *models.Organization) ([]*models.AttentionBranch, error) {
 	list, err := resolveOrg(ctx, obj, r.Code.Attention, "listing what needs the viewer")
 	if err != nil {
 		return nil, err
@@ -297,7 +299,7 @@ func (r *organizationResolver) Attention(ctx context.Context, obj *Organization)
 }
 
 // Activity is the resolver for the activity field.
-func (r *organizationResolver) Activity(ctx context.Context, obj *Organization, first int, after *string) (*ActivityPage, error) {
+func (r *organizationResolver) Activity(ctx context.Context, obj *models.Organization, first int, after *string) (*models.ActivityPage, error) {
 	at, id, err := pageCursor(ctx, after)
 	if err != nil {
 		return nil, err
@@ -312,14 +314,14 @@ func (r *organizationResolver) Activity(ctx context.Context, obj *Organization, 
 }
 
 // Branches is the resolver for the branches field.
-func (r *repositoryResolver) Branches(ctx context.Context, obj *Repository) ([]*Branch, error) {
+func (r *repositoryResolver) Branches(ctx context.Context, obj *models.Repository) ([]*models.Branch, error) {
 	list, err := resolveRepo(ctx, obj, r.Code.Branches, "listing the branches")
 	if err != nil {
 		return nil, err
 	}
 	out := mapAll(list, branch)
 	for _, b := range out {
-		if err := b.of(ctx, obj); err != nil {
+		if err := bindBranch(ctx, b, obj); err != nil {
 			return nil, err
 		}
 	}
@@ -327,7 +329,7 @@ func (r *repositoryResolver) Branches(ctx context.Context, obj *Repository) ([]*
 }
 
 // Branch is the resolver for the branch field.
-func (r *repositoryResolver) Branch(ctx context.Context, obj *Repository, name string) (*Branch, error) {
+func (r *repositoryResolver) Branch(ctx context.Context, obj *models.Repository, name string) (*models.Branch, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -340,11 +342,11 @@ func (r *repositoryResolver) Branch(ctx context.Context, obj *Repository, name s
 		return nil, fail(ctx, err, "branch", "reading the branch")
 	}
 	out := branch(b)
-	return out, out.of(ctx, obj)
+	return out, bindBranch(ctx, out, obj)
 }
 
 // NumberedBranch is the resolver for the numberedBranch field.
-func (r *repositoryResolver) NumberedBranch(ctx context.Context, obj *Repository, number int) (*NumberedBranch, error) {
+func (r *repositoryResolver) NumberedBranch(ctx context.Context, obj *models.Repository, number int) (*models.NumberedBranch, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -356,11 +358,11 @@ func (r *repositoryResolver) NumberedBranch(ctx context.Context, obj *Repository
 	case err != nil:
 		return nil, fail(ctx, err, "branch", "finding the numbered branch")
 	}
-	return &NumberedBranch{Number: b.Number, ID: b.ID.String(), Name: b.Name, Archived: b.Archived}, nil
+	return &models.NumberedBranch{Number: b.Number, ID: b.ID.String(), Name: b.Name, Archived: b.Archived}, nil
 }
 
 // MergeQueue is the resolver for the mergeQueue field.
-func (r *repositoryResolver) MergeQueue(ctx context.Context, obj *Repository) (*MergeQueue, error) {
+func (r *repositoryResolver) MergeQueue(ctx context.Context, obj *models.Repository) (*models.MergeQueue, error) {
 	queue, err := resolveRepo(ctx, obj, r.Code.MergeQueue, "reading the merge queue")
 	if err != nil {
 		return nil, err
@@ -369,7 +371,7 @@ func (r *repositoryResolver) MergeQueue(ctx context.Context, obj *Repository) (*
 }
 
 // ArchivedBranches is the resolver for the archivedBranches field.
-func (r *repositoryResolver) ArchivedBranches(ctx context.Context, obj *Repository, name *string, personID *string, issue *int, merged *bool, since *time.Time, until *time.Time, first int, after *string) (*ArchivedBranchPage, error) {
+func (r *repositoryResolver) ArchivedBranches(ctx context.Context, obj *models.Repository, name *string, personID *string, issue *int, merged *bool, since *time.Time, until *time.Time, first int, after *string) (*models.ArchivedBranchPage, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -390,7 +392,7 @@ func (r *repositoryResolver) ArchivedBranches(ctx context.Context, obj *Reposito
 	if err != nil {
 		return nil, err
 	}
-	out := &ArchivedBranchPage{Branches: mapAll(page.Branches, shown), ArchivedCount: page.ArchivedCount}
+	out := &models.ArchivedBranchPage{Branches: mapAll(page.Branches, shown), ArchivedCount: page.ArchivedCount}
 	if page.Next != (code.ArchivedCursor{}) {
 		out.NextCursor = nextCursor(page.Next.At, page.Next.ID)
 	}
@@ -398,7 +400,7 @@ func (r *repositoryResolver) ArchivedBranches(ctx context.Context, obj *Reposito
 }
 
 // ArchivedBranch is the resolver for the archivedBranch field.
-func (r *repositoryResolver) ArchivedBranch(ctx context.Context, obj *Repository, id string) (*ArchivedBranch, error) {
+func (r *repositoryResolver) ArchivedBranch(ctx context.Context, obj *models.Repository, id string) (*models.ArchivedBranch, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -422,7 +424,7 @@ func (r *repositoryResolver) ArchivedBranch(ctx context.Context, obj *Repository
 }
 
 // DeletedBranch is the resolver for the deletedBranch field.
-func (r *repositoryResolver) DeletedBranch(ctx context.Context, obj *Repository, name string) (*DeletedBranch, error) {
+func (r *repositoryResolver) DeletedBranch(ctx context.Context, obj *models.Repository, name string) (*models.DeletedBranch, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -438,7 +440,7 @@ func (r *repositoryResolver) DeletedBranch(ctx context.Context, obj *Repository,
 }
 
 // History is the resolver for the history field.
-func (r *repositoryResolver) History(ctx context.Context, obj *Repository, branch string, ref *string, path *string, query *string, parents *HistoryParents, first int, after *string) (*CommitPage, error) {
+func (r *repositoryResolver) History(ctx context.Context, obj *models.Repository, branch string, ref *string, path *string, query *string, parents *models.HistoryParents, first int, after *string) (*models.CommitPage, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -470,7 +472,7 @@ func (r *repositoryResolver) History(ctx context.Context, obj *Repository, branc
 	if err != nil {
 		return nil, err
 	}
-	out := &CommitPage{Commits: commits, Total: page.Total}
+	out := &models.CommitPage{Commits: commits, Total: page.Total}
 	if page.Next != "" {
 		out.NextCursor = &page.Next
 	}
@@ -478,7 +480,7 @@ func (r *repositoryResolver) History(ctx context.Context, obj *Repository, branc
 }
 
 // Commit is the resolver for the commit field.
-func (r *repositoryResolver) Commit(ctx context.Context, obj *Repository, sha string) (*Commit, error) {
+func (r *repositoryResolver) Commit(ctx context.Context, obj *models.Repository, sha string) (*models.Commit, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -495,12 +497,12 @@ func (r *repositoryResolver) Commit(ctx context.Context, obj *Repository, sha st
 		return nil, err
 	}
 	out := commits[0]
-	out.Push = &Push{ID: p.ID.String(), Pusher: commitPrincipal(p.Pusher), Transport: string(p.Transport), At: p.At.UTC(), Branches: nonNil(p.Branches)}
+	out.Push = &models.Push{ID: p.ID.String(), Pusher: commitPrincipal(p.Pusher), Transport: string(p.Transport), At: p.At.UTC(), Branches: nonNil(p.Branches)}
 	return out, nil
 }
 
 // Review is the resolver for the review field.
-func (r *repositoryResolver) Review(ctx context.Context, obj *Repository, id string) (*Review, error) {
+func (r *repositoryResolver) Review(ctx context.Context, obj *models.Repository, id string) (*models.Review, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -520,16 +522,16 @@ func (r *repositoryResolver) Review(ctx context.Context, obj *Repository, id str
 }
 
 // Tags is the resolver for the tags field.
-func (r *repositoryResolver) Tags(ctx context.Context, obj *Repository) ([]*Tag, error) {
+func (r *repositoryResolver) Tags(ctx context.Context, obj *models.Repository) ([]*models.Tag, error) {
 	list, err := resolveRepo(ctx, obj, r.Code.Tags, "listing the tags")
 	if err != nil {
 		return nil, err
 	}
-	return mapAll(list, func(t code.Tag) *Tag { return &Tag{Name: t.Name, Target: t.Target} }), nil
+	return mapAll(list, func(t code.Tag) *models.Tag { return &models.Tag{Name: t.Name, Target: t.Target} }), nil
 }
 
 // Tree is the resolver for the tree field.
-func (r *repositoryResolver) Tree(ctx context.Context, obj *Repository, ref string, path string) (*Tree, error) {
+func (r *repositoryResolver) Tree(ctx context.Context, obj *models.Repository, ref string, path string) (*models.Tree, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -538,7 +540,7 @@ func (r *repositoryResolver) Tree(ctx context.Context, obj *Repository, ref stri
 	if err != nil {
 		return nil, codeFail(ctx, err, "reading the tree")
 	}
-	out := &Tree{CommitSha: t.Commit, Path: t.Path, Sha: t.SHA, Entries: mapAll(t.Entries, entry)}
+	out := &models.Tree{CommitSha: t.Commit, Path: t.Path, Sha: t.SHA, Entries: mapAll(t.Entries, entry)}
 	if t.README != nil {
 		out.Readme = file(*t.README)
 	}
@@ -546,7 +548,7 @@ func (r *repositoryResolver) Tree(ctx context.Context, obj *Repository, ref stri
 }
 
 // WrittenOverview is the resolver for the writtenOverview field.
-func (r *repositoryResolver) WrittenOverview(ctx context.Context, obj *Repository) (*WrittenOverview, error) {
+func (r *repositoryResolver) WrittenOverview(ctx context.Context, obj *models.Repository) (*models.WrittenOverview, error) {
 	o, err := resolveRepo(ctx, obj, r.Code.WrittenOverview, "reading the written overview")
 	if err != nil {
 		return nil, err
@@ -555,7 +557,7 @@ func (r *repositoryResolver) WrittenOverview(ctx context.Context, obj *Repositor
 }
 
 // TreeCommits is the resolver for the treeCommits field.
-func (r *repositoryResolver) TreeCommits(ctx context.Context, obj *Repository, ref string, path string) (*TreeCommits, error) {
+func (r *repositoryResolver) TreeCommits(ctx context.Context, obj *models.Repository, ref string, path string) (*models.TreeCommits, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -568,7 +570,7 @@ func (r *repositoryResolver) TreeCommits(ctx context.Context, obj *Repository, r
 }
 
 // Paths is the resolver for the paths field.
-func (r *repositoryResolver) Paths(ctx context.Context, obj *Repository, ref string) (*Paths, error) {
+func (r *repositoryResolver) Paths(ctx context.Context, obj *models.Repository, ref string) (*models.Paths, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -577,11 +579,11 @@ func (r *repositoryResolver) Paths(ctx context.Context, obj *Repository, ref str
 	if err != nil {
 		return nil, codeFail(ctx, err, "reading the tree's paths")
 	}
-	return &Paths{CommitSha: paths.Commit, Paths: paths.Paths, Truncated: paths.Truncated}, nil
+	return &models.Paths{CommitSha: paths.Commit, Paths: paths.Paths, Truncated: paths.Truncated}, nil
 }
 
 // Blob is the resolver for the blob field.
-func (r *repositoryResolver) Blob(ctx context.Context, obj *Repository, ref string, path string) (*File, error) {
+func (r *repositoryResolver) Blob(ctx context.Context, obj *models.Repository, ref string, path string) (*models.File, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -594,7 +596,7 @@ func (r *repositoryResolver) Blob(ctx context.Context, obj *Repository, ref stri
 }
 
 // Blame is the resolver for the blame field.
-func (r *repositoryResolver) Blame(ctx context.Context, obj *Repository, ref string, path string) (*Blame, error) {
+func (r *repositoryResolver) Blame(ctx context.Context, obj *models.Repository, ref string, path string) (*models.Blame, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -611,7 +613,7 @@ func (r *repositoryResolver) Blame(ctx context.Context, obj *Repository, ref str
 }
 
 // MarkdownDiff is the resolver for the markdownDiff field.
-func (r *repositoryResolver) MarkdownDiff(ctx context.Context, obj *Repository, base *string, head string, oldPath *string, path string) (*MarkdownDiff, error) {
+func (r *repositoryResolver) MarkdownDiff(ctx context.Context, obj *models.Repository, base *string, head string, oldPath *string, path string) (*models.MarkdownDiff, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -620,7 +622,7 @@ func (r *repositoryResolver) MarkdownDiff(ctx context.Context, obj *Repository, 
 	if err != nil {
 		return nil, codeFail(ctx, err, "reading the file's rendered change")
 	}
-	out := &MarkdownDiff{Path: d.Path, OldPath: d.OldPath, HTML: d.HTML, Changed: d.Changed}
+	out := &models.MarkdownDiff{Path: d.Path, OldPath: d.OldPath, HTML: d.HTML, Changed: d.Changed}
 	if d.Base != "" {
 		out.BaseSha = &d.Base
 	}
@@ -631,12 +633,12 @@ func (r *repositoryResolver) MarkdownDiff(ctx context.Context, obj *Repository, 
 }
 
 // BranchDiff is the resolver for the branchDiff field.
-func (r *repositoryResolver) BranchDiff(ctx context.Context, obj *Repository, name string, whitespace DiffWhitespace) (*Diff, error) {
+func (r *repositoryResolver) BranchDiff(ctx context.Context, obj *models.Repository, name string, whitespace models.DiffWhitespace) (*models.Diff, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
 	}
-	d, err := r.Code.BranchDiff(ctx, v, repoID, name, code.DiffFilter{WhitespaceIgnored: whitespace == DiffWhitespaceIgnore})
+	d, err := r.Code.BranchDiff(ctx, v, repoID, name, code.DiffFilter{WhitespaceIgnored: whitespace == models.DiffWhitespaceIgnore})
 	switch {
 	case errors.Is(err, repos.ErrNotFound):
 		return nil, nil
@@ -647,7 +649,7 @@ func (r *repositoryResolver) BranchDiff(ctx context.Context, obj *Repository, na
 }
 
 // BranchDiffCounts is the resolver for the branchDiffCounts field.
-func (r *repositoryResolver) BranchDiffCounts(ctx context.Context, obj *Repository, name string) (*DiffCounts, error) {
+func (r *repositoryResolver) BranchDiffCounts(ctx context.Context, obj *models.Repository, name string) (*models.DiffCounts, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -659,12 +661,12 @@ func (r *repositoryResolver) BranchDiffCounts(ctx context.Context, obj *Reposito
 	case err != nil:
 		return nil, codeFail(ctx, err, "counting the branch's diff")
 	}
-	return &DiffCounts{Base: optional(c.Base), BaseTip: optional(c.BaseTip), Head: c.Head, FileCount: c.Files, Additions: c.Additions,
+	return &models.DiffCounts{Base: optional(c.Base), BaseTip: optional(c.BaseTip), Head: c.Head, FileCount: c.Files, Additions: c.Additions,
 		Deletions: c.Deletions}, nil
 }
 
 // ArchivedBranchDiff is the resolver for the archivedBranchDiff field.
-func (r *repositoryResolver) ArchivedBranchDiff(ctx context.Context, obj *Repository, id string, whitespace DiffWhitespace) (*Diff, error) {
+func (r *repositoryResolver) ArchivedBranchDiff(ctx context.Context, obj *models.Repository, id string, whitespace models.DiffWhitespace) (*models.Diff, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -673,7 +675,7 @@ func (r *repositoryResolver) ArchivedBranchDiff(ctx context.Context, obj *Reposi
 	if err != nil {
 		return nil, nil
 	}
-	d, err := r.Code.ArchivedBranchDiff(ctx, v, repoID, branchID, code.DiffFilter{WhitespaceIgnored: whitespace == DiffWhitespaceIgnore})
+	d, err := r.Code.ArchivedBranchDiff(ctx, v, repoID, branchID, code.DiffFilter{WhitespaceIgnored: whitespace == models.DiffWhitespaceIgnore})
 	switch {
 	case errors.Is(err, repos.ErrNotFound):
 		return nil, nil
@@ -684,7 +686,7 @@ func (r *repositoryResolver) ArchivedBranchDiff(ctx context.Context, obj *Reposi
 }
 
 // ArchivedBranchDiffCounts is the resolver for the archivedBranchDiffCounts field.
-func (r *repositoryResolver) ArchivedBranchDiffCounts(ctx context.Context, obj *Repository, id string) (*DiffCounts, error) {
+func (r *repositoryResolver) ArchivedBranchDiffCounts(ctx context.Context, obj *models.Repository, id string) (*models.DiffCounts, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -700,17 +702,17 @@ func (r *repositoryResolver) ArchivedBranchDiffCounts(ctx context.Context, obj *
 	case err != nil:
 		return nil, codeFail(ctx, err, "counting the archived branch's diff")
 	}
-	return &DiffCounts{Base: optional(c.Base), BaseTip: optional(c.BaseTip), Head: c.Head, FileCount: c.Files, Additions: c.Additions,
+	return &models.DiffCounts{Base: optional(c.Base), BaseTip: optional(c.BaseTip), Head: c.Head, FileCount: c.Files, Additions: c.Additions,
 		Deletions: c.Deletions}, nil
 }
 
 // CommitDiff is the resolver for the commitDiff field.
-func (r *repositoryResolver) CommitDiff(ctx context.Context, obj *Repository, sha string, whitespace DiffWhitespace) (*Diff, error) {
+func (r *repositoryResolver) CommitDiff(ctx context.Context, obj *models.Repository, sha string, whitespace models.DiffWhitespace) (*models.Diff, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
 	}
-	d, err := r.Code.CommitDiff(ctx, v, repoID, sha, code.DiffFilter{WhitespaceIgnored: whitespace == DiffWhitespaceIgnore})
+	d, err := r.Code.CommitDiff(ctx, v, repoID, sha, code.DiffFilter{WhitespaceIgnored: whitespace == models.DiffWhitespaceIgnore})
 	switch {
 	case errors.Is(err, repos.ErrNotFound):
 		return nil, nil
@@ -721,7 +723,7 @@ func (r *repositoryResolver) CommitDiff(ctx context.Context, obj *Repository, sh
 }
 
 // ViewedFiles is the resolver for the viewedFiles field.
-func (r *repositoryResolver) ViewedFiles(ctx context.Context, obj *Repository, branch string) (*ViewedFiles, error) {
+func (r *repositoryResolver) ViewedFiles(ctx context.Context, obj *models.Repository, branch string) (*models.ViewedFiles, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -736,14 +738,16 @@ func (r *repositoryResolver) ViewedFiles(ctx context.Context, obj *Repository, b
 	return viewedFiles(marks), nil
 }
 
-// ArchivedBranch returns ArchivedBranchResolver implementation.
-func (r *Resolver) ArchivedBranch() ArchivedBranchResolver { return &archivedBranchResolver{r} }
+// ArchivedBranch returns executor.ArchivedBranchResolver implementation.
+func (r *Resolver) ArchivedBranch() executor.ArchivedBranchResolver {
+	return &archivedBranchResolver{r}
+}
 
-// Branch returns BranchResolver implementation.
-func (r *Resolver) Branch() BranchResolver { return &branchResolver{r} }
+// Branch returns executor.BranchResolver implementation.
+func (r *Resolver) Branch() executor.BranchResolver { return &branchResolver{r} }
 
-// CommitBranch returns CommitBranchResolver implementation.
-func (r *Resolver) CommitBranch() CommitBranchResolver { return &commitBranchResolver{r} }
+// CommitBranch returns executor.CommitBranchResolver implementation.
+func (r *Resolver) CommitBranch() executor.CommitBranchResolver { return &commitBranchResolver{r} }
 
 type (
 	archivedBranchResolver struct{ *Resolver }

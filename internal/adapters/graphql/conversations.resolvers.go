@@ -8,11 +8,12 @@ package graphql
 import (
 	"context"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"github.com/google/uuid"
 )
 
 // Conversation is the resolver for the conversation field.
-func (r *agentResolver) Conversation(ctx context.Context, obj *Agent, first int, after *string) (*ChatPage, error) {
+func (r *agentResolver) Conversation(ctx context.Context, obj *models.Agent, first int, after *string) (*models.ChatPage, error) {
 	agentID, err := parseID(ctx, obj.ID, "agent")
 	if err != nil {
 		return nil, err
@@ -25,7 +26,7 @@ func (r *agentResolver) Conversation(ctx context.Context, obj *Agent, first int,
 }
 
 // StartConversationThread is the resolver for the startConversationThread field.
-func (r *mutationResolver) StartConversationThread(ctx context.Context, scope ConversationScope, input ChatThreadInput) (*ChatThread, error) {
+func (r *mutationResolver) StartConversationThread(ctx context.Context, scope models.ConversationScope, input models.ChatThreadInput) (*models.ChatThread, error) {
 	v, subj, err := r.conversationOf(ctx, scope)
 	if err != nil {
 		return nil, err
@@ -34,7 +35,7 @@ func (r *mutationResolver) StartConversationThread(ctx context.Context, scope Co
 }
 
 // PostConversationMessage is the resolver for the postConversationMessage field.
-func (r *mutationResolver) PostConversationMessage(ctx context.Context, scope ConversationScope, threadID string, input ChatMessageInput) (*ChatMessage, error) {
+func (r *mutationResolver) PostConversationMessage(ctx context.Context, scope models.ConversationScope, threadID string, input models.ChatMessageInput) (*models.ChatMessage, error) {
 	v, subj, err := r.conversationOf(ctx, scope)
 	if err != nil {
 		return nil, err
@@ -43,7 +44,7 @@ func (r *mutationResolver) PostConversationMessage(ctx context.Context, scope Co
 }
 
 // EditConversationMessage is the resolver for the editConversationMessage field.
-func (r *mutationResolver) EditConversationMessage(ctx context.Context, scope ConversationScope, threadID string, messageID string, body string, expectedVersion *int) (*ChatMessage, error) {
+func (r *mutationResolver) EditConversationMessage(ctx context.Context, scope models.ConversationScope, threadID string, messageID string, body string, expectedVersion *int) (*models.ChatMessage, error) {
 	v, subj, err := r.conversationOf(ctx, scope)
 	if err != nil {
 		return nil, err
@@ -52,7 +53,7 @@ func (r *mutationResolver) EditConversationMessage(ctx context.Context, scope Co
 }
 
 // DeleteConversationMessage is the resolver for the deleteConversationMessage field.
-func (r *mutationResolver) DeleteConversationMessage(ctx context.Context, scope ConversationScope, threadID string, messageID string, expectedVersion *int) (bool, error) {
+func (r *mutationResolver) DeleteConversationMessage(ctx context.Context, scope models.ConversationScope, threadID string, messageID string, expectedVersion *int) (bool, error) {
 	v, subj, err := r.conversationOf(ctx, scope)
 	if err != nil {
 		return false, err
@@ -61,7 +62,7 @@ func (r *mutationResolver) DeleteConversationMessage(ctx context.Context, scope 
 }
 
 // ResolveConversationThread is the resolver for the resolveConversationThread field.
-func (r *mutationResolver) ResolveConversationThread(ctx context.Context, scope ConversationScope, threadID string, resolved bool, expectedVersion *int) (*ChatThread, error) {
+func (r *mutationResolver) ResolveConversationThread(ctx context.Context, scope models.ConversationScope, threadID string, resolved bool, expectedVersion *int) (*models.ChatThread, error) {
 	v, subj, err := r.conversationOf(ctx, scope)
 	if err != nil {
 		return nil, err
@@ -70,7 +71,7 @@ func (r *mutationResolver) ResolveConversationThread(ctx context.Context, scope 
 }
 
 // Conversation is the resolver for the conversation field.
-func (r *organizationResolver) Conversation(ctx context.Context, obj *Organization, first int, after *string) (*ChatPage, error) {
+func (r *organizationResolver) Conversation(ctx context.Context, obj *models.Organization, first int, after *string) (*models.ChatPage, error) {
 	v, subj, err := r.conversation(ctx, obj.ID, uuid.Nil, uuid.Nil)
 	if err != nil {
 		return nil, err
@@ -79,7 +80,7 @@ func (r *organizationResolver) Conversation(ctx context.Context, obj *Organizati
 }
 
 // Conversation is the resolver for the conversation field.
-func (r *repositoryResolver) Conversation(ctx context.Context, obj *Repository, first int, after *string) (*ChatPage, error) {
+func (r *repositoryResolver) Conversation(ctx context.Context, obj *models.Repository, first int, after *string) (*models.ChatPage, error) {
 	repoID, err := parseID(ctx, obj.ID, "repository")
 	if err != nil {
 		return nil, err
@@ -92,7 +93,7 @@ func (r *repositoryResolver) Conversation(ctx context.Context, obj *Repository, 
 }
 
 // ConversationUpdates is the resolver for the conversationUpdates field.
-func (r *subscriptionResolver) ConversationUpdates(ctx context.Context, scope ConversationScope, updatesCursor string) (<-chan *ChatUpdate, error) {
+func (r *subscriptionResolver) ConversationUpdates(ctx context.Context, scope models.ConversationScope, updatesCursor string) (<-chan *models.ChatUpdate, error) {
 	v, subj, err := r.conversationOf(ctx, scope)
 	if err != nil {
 		return nil, err

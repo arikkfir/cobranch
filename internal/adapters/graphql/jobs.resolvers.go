@@ -10,13 +10,15 @@ import (
 	"errors"
 	"strings"
 
+	"cobranch.dev/internal/adapters/graphql/executor"
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/jobs"
 	"cobranch.dev/internal/services/repos"
 )
 
 // CancelRun is the resolver for the cancelRun field.
-func (r *mutationResolver) CancelRun(ctx context.Context, repositoryID string, number int) (*Run, error) {
+func (r *mutationResolver) CancelRun(ctx context.Context, repositoryID string, number int) (*models.Run, error) {
 	v, repoID, err := codeRepo(ctx, repositoryID)
 	if err != nil {
 		return nil, err
@@ -29,7 +31,7 @@ func (r *mutationResolver) CancelRun(ctx context.Context, repositoryID string, n
 }
 
 // StartRun is the resolver for the startRun field.
-func (r *mutationResolver) StartRun(ctx context.Context, repositoryID string, number int) (*Run, error) {
+func (r *mutationResolver) StartRun(ctx context.Context, repositoryID string, number int) (*models.Run, error) {
 	v, repoID, err := codeRepo(ctx, repositoryID)
 	if err != nil {
 		return nil, err
@@ -42,7 +44,7 @@ func (r *mutationResolver) StartRun(ctx context.Context, repositoryID string, nu
 }
 
 // RerunRun is the resolver for the rerunRun field.
-func (r *mutationResolver) RerunRun(ctx context.Context, repositoryID string, number int) (*Run, error) {
+func (r *mutationResolver) RerunRun(ctx context.Context, repositoryID string, number int) (*models.Run, error) {
 	v, repoID, err := codeRepo(ctx, repositoryID)
 	if err != nil {
 		return nil, err
@@ -55,7 +57,7 @@ func (r *mutationResolver) RerunRun(ctx context.Context, repositoryID string, nu
 }
 
 // RunJob is the resolver for the runJob field.
-func (r *mutationResolver) RunJob(ctx context.Context, repositoryID string, branch string, job string) (*Run, error) {
+func (r *mutationResolver) RunJob(ctx context.Context, repositoryID string, branch string, job string) (*models.Run, error) {
 	v, repoID, err := codeRepo(ctx, repositoryID)
 	if err != nil {
 		return nil, err
@@ -68,7 +70,7 @@ func (r *mutationResolver) RunJob(ctx context.Context, repositoryID string, bran
 }
 
 // PostEvent is the resolver for the postEvent field.
-func (r *mutationResolver) PostEvent(ctx context.Context, repositoryID string, name string, branch *string, data any) ([]*Run, error) {
+func (r *mutationResolver) PostEvent(ctx context.Context, repositoryID string, name string, branch *string, data any) ([]*models.Run, error) {
 	v, repoID, err := codeRepo(ctx, repositoryID)
 	if err != nil {
 		return nil, err
@@ -81,7 +83,7 @@ func (r *mutationResolver) PostEvent(ctx context.Context, repositoryID string, n
 	if err != nil {
 		return nil, fail(ctx, err, "repository", "posting the event")
 	}
-	out := make([]*Run, 0, len(runs))
+	out := make([]*models.Run, 0, len(runs))
 	for _, queuedRun := range runs {
 		apiRun, err := run(queuedRun)
 		if err != nil {
@@ -93,7 +95,7 @@ func (r *mutationResolver) PostEvent(ctx context.Context, repositoryID string, n
 }
 
 // Runs is the resolver for the runs field.
-func (r *repositoryResolver) Runs(ctx context.Context, obj *Repository, sha *string, job *string, branch *string, branchID *string, states []RunState, query *string, first int, after *string) (*RunPage, error) {
+func (r *repositoryResolver) Runs(ctx context.Context, obj *models.Repository, sha *string, job *string, branch *string, branchID *string, states []models.RunState, query *string, first int, after *string) (*models.RunPage, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -124,7 +126,7 @@ func (r *repositoryResolver) Runs(ctx context.Context, obj *Repository, sha *str
 }
 
 // Run is the resolver for the run field.
-func (r *repositoryResolver) Run(ctx context.Context, obj *Repository, number int) (*Run, error) {
+func (r *repositoryResolver) Run(ctx context.Context, obj *models.Repository, number int) (*models.Run, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -140,7 +142,7 @@ func (r *repositoryResolver) Run(ctx context.Context, obj *Repository, number in
 }
 
 // Logs is the resolver for the logs field.
-func (r *runResolver) Logs(ctx context.Context, obj *Run, fromLine *int, lineCount *int) ([]*RunLog, error) {
+func (r *runResolver) Logs(ctx context.Context, obj *models.Run, fromLine *int, lineCount *int) ([]*models.RunLog, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -149,7 +151,7 @@ func (r *runResolver) Logs(ctx context.Context, obj *Run, fromLine *int, lineCou
 	if err != nil {
 		return nil, fail(ctx, err, "run", "reading the run's logs")
 	}
-	logs, err := r.Code.RunLogs(ctx, v.User, obj.repoID, int64(obj.Number), lines)
+	logs, err := r.Code.RunLogs(ctx, v.User, obj.RepoID, int64(obj.Number), lines)
 	if err != nil {
 		return nil, fail(ctx, err, "run", "reading the run's logs")
 	}
@@ -157,12 +159,12 @@ func (r *runResolver) Logs(ctx context.Context, obj *Run, fromLine *int, lineCou
 }
 
 // Steps is the resolver for the steps field.
-func (r *runResolver) Steps(ctx context.Context, obj *Run) ([]*RunStep, error) {
+func (r *runResolver) Steps(ctx context.Context, obj *models.Run) ([]*models.RunStep, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
 	}
-	steps, err := r.Code.RunSteps(ctx, v.User, obj.repoID, int64(obj.Number))
+	steps, err := r.Code.RunSteps(ctx, v.User, obj.RepoID, int64(obj.Number))
 	if err != nil {
 		return nil, fail(ctx, err, "run", "reading the run's steps")
 	}
@@ -170,24 +172,24 @@ func (r *runResolver) Steps(ctx context.Context, obj *Run) ([]*RunStep, error) {
 }
 
 // Artifacts is the resolver for the artifacts field.
-func (r *runResolver) Artifacts(ctx context.Context, obj *Run) ([]*RunArtifact, error) {
+func (r *runResolver) Artifacts(ctx context.Context, obj *models.Run) ([]*models.RunArtifact, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
 	}
-	artifacts, err := r.Code.RunArtifacts(ctx, v.User, obj.repoID, int64(obj.Number))
+	artifacts, err := r.Code.RunArtifacts(ctx, v.User, obj.RepoID, int64(obj.Number))
 	if err != nil {
 		return nil, fail(ctx, err, "run", "reading the run's artifacts")
 	}
-	out := make([]*RunArtifact, len(artifacts))
+	out := make([]*models.RunArtifact, len(artifacts))
 	for i, a := range artifacts {
-		out[i] = &RunArtifact{Name: a.Name, SizeBytes: a.Size, CreatedAt: a.CreatedAt.UTC(), ExpiresAt: utc(a.ExpiresAt), Held: a.Held}
+		out[i] = &models.RunArtifact{Name: a.Name, SizeBytes: a.Size, CreatedAt: a.CreatedAt.UTC(), ExpiresAt: utc(a.ExpiresAt), Held: a.Held}
 	}
 	return out, nil
 }
 
 // RunLog is the resolver for the runLog field.
-func (r *subscriptionResolver) RunLog(ctx context.Context, repositoryID string, number int, after *string) (<-chan *RunLogEvent, error) {
+func (r *subscriptionResolver) RunLog(ctx context.Context, repositoryID string, number int, after *string) (<-chan *models.RunLogEvent, error) {
 	v, repoID, err := codeRepo(ctx, repositoryID)
 	if err != nil {
 		return nil, err
@@ -208,7 +210,7 @@ func (r *subscriptionResolver) RunLog(ctx context.Context, repositoryID string, 
 	return shownEvents(streamCtx, events, closeStream, runLogEvent, "run"), nil
 }
 
-// Run returns RunResolver implementation.
-func (r *Resolver) Run() RunResolver { return &runResolver{r} }
+// Run returns executor.RunResolver implementation.
+func (r *Resolver) Run() executor.RunResolver { return &runResolver{r} }
 
 type runResolver struct{ *Resolver }

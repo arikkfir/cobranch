@@ -9,12 +9,14 @@ import (
 	"context"
 	"errors"
 
+	"cobranch.dev/internal/adapters/graphql/executor"
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/mirrors"
 	"github.com/google/uuid"
 )
 
 // Syncs is the resolver for the syncs field.
-func (r *mirrorResolver) Syncs(ctx context.Context, obj *Mirror, first int, after *string) (*MirrorSyncPage, error) {
+func (r *mirrorResolver) Syncs(ctx context.Context, obj *models.Mirror, first int, after *string) (*models.MirrorSyncPage, error) {
 	target, err := mirrorOf(ctx, obj.OrganizationID, obj.RepositoryID, obj.ID)
 	if err != nil {
 		return nil, err
@@ -31,7 +33,7 @@ func (r *mirrorResolver) Syncs(ctx context.Context, obj *Mirror, first int, afte
 }
 
 // Plan is the resolver for the plan field.
-func (r *mirrorResolver) Plan(ctx context.Context, obj *Mirror) (*MirrorPlan, error) {
+func (r *mirrorResolver) Plan(ctx context.Context, obj *models.Mirror) (*models.MirrorPlan, error) {
 	target, err := mirrorOf(ctx, obj.OrganizationID, obj.RepositoryID, obj.ID)
 	if err != nil {
 		return nil, err
@@ -44,7 +46,7 @@ func (r *mirrorResolver) Plan(ctx context.Context, obj *Mirror) (*MirrorPlan, er
 }
 
 // CreateMirror is the resolver for the createMirror field.
-func (r *mutationResolver) CreateMirror(ctx context.Context, organizationID string, repositoryID string, input NewMirror) (*Mirror, error) {
+func (r *mutationResolver) CreateMirror(ctx context.Context, organizationID string, repositoryID string, input models.NewMirror) (*models.Mirror, error) {
 	target, err := mirrorsOf(ctx, organizationID, repositoryID)
 	if err != nil {
 		return nil, err
@@ -61,7 +63,7 @@ func (r *mutationResolver) CreateMirror(ctx context.Context, organizationID stri
 }
 
 // UpdateMirror is the resolver for the updateMirror field.
-func (r *mutationResolver) UpdateMirror(ctx context.Context, organizationID string, repositoryID string, id string, input MirrorChange, expectedVersion *int) (*Mirror, error) {
+func (r *mutationResolver) UpdateMirror(ctx context.Context, organizationID string, repositoryID string, id string, input models.MirrorChange, expectedVersion *int) (*models.Mirror, error) {
 	target, err := mirrorOf(ctx, organizationID, repositoryID, id)
 	if err != nil {
 		return nil, err
@@ -98,7 +100,7 @@ func (r *mutationResolver) DeleteMirror(ctx context.Context, organizationID stri
 }
 
 // SyncMirror is the resolver for the syncMirror field.
-func (r *mutationResolver) SyncMirror(ctx context.Context, organizationID string, repositoryID string, id string, planID *string) (*Mirror, error) {
+func (r *mutationResolver) SyncMirror(ctx context.Context, organizationID string, repositoryID string, id string, planID *string) (*models.Mirror, error) {
 	target, err := mirrorOf(ctx, organizationID, repositoryID, id)
 	if err != nil {
 		return nil, err
@@ -115,7 +117,7 @@ func (r *mutationResolver) SyncMirror(ctx context.Context, organizationID string
 }
 
 // Mirrors is the resolver for the mirrors field.
-func (r *repositoryResolver) Mirrors(ctx context.Context, obj *Repository) ([]*Mirror, error) {
+func (r *repositoryResolver) Mirrors(ctx context.Context, obj *models.Repository) ([]*models.Mirror, error) {
 	target, err := mirrorsOf(ctx, obj.OrganizationID, obj.ID)
 	if err != nil {
 		return nil, err
@@ -128,7 +130,7 @@ func (r *repositoryResolver) Mirrors(ctx context.Context, obj *Repository) ([]*M
 }
 
 // Mirror is the resolver for the mirror field.
-func (r *repositoryResolver) Mirror(ctx context.Context, obj *Repository, id string) (*Mirror, error) {
+func (r *repositoryResolver) Mirror(ctx context.Context, obj *models.Repository, id string) (*models.Mirror, error) {
 	target, err := mirrorsOf(ctx, obj.OrganizationID, obj.ID)
 	if err != nil {
 		return nil, err
@@ -148,7 +150,7 @@ func (r *repositoryResolver) Mirror(ctx context.Context, obj *Repository, id str
 }
 
 // MirrorConnection is the resolver for the mirrorConnection field.
-func (r *repositoryResolver) MirrorConnection(ctx context.Context, obj *Repository, url string, state *string) (*MirrorConnection, error) {
+func (r *repositoryResolver) MirrorConnection(ctx context.Context, obj *models.Repository, url string, state *string) (*models.MirrorConnection, error) {
 	target, err := mirrorsOf(ctx, obj.OrganizationID, obj.ID)
 	if err != nil {
 		return nil, err
@@ -160,7 +162,7 @@ func (r *repositoryResolver) MirrorConnection(ctx context.Context, obj *Reposito
 	return mirrorConnection(c), nil
 }
 
-// Mirror returns MirrorResolver implementation.
-func (r *Resolver) Mirror() MirrorResolver { return &mirrorResolver{r} }
+// Mirror returns executor.MirrorResolver implementation.
+func (r *Resolver) Mirror() executor.MirrorResolver { return &mirrorResolver{r} }
 
 type mirrorResolver struct{ *Resolver }

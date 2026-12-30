@@ -8,12 +8,13 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/orgs"
 )
 
 // connectedApps lists the apps the viewer let act as them, newest first.
-func (r *Resolver) connectedApps(ctx context.Context) ([]*ConnectedApp, error) {
+func (r *Resolver) connectedApps(ctx context.Context) ([]*models.ConnectedApp, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -50,22 +51,22 @@ func (r *Resolver) endConnectedApp(ctx context.Context, id string) (bool, error)
 }
 
 // organizationConnectedApps lists the apps that act in the organization as its members, each with its member.
-func (r *Resolver) organizationConnectedApps(ctx context.Context, obj *Organization) ([]*ConnectedApp, error) {
+func (r *Resolver) organizationConnectedApps(ctx context.Context, obj *models.Organization) ([]*models.ConnectedApp, error) {
 	apps, err := resolveOrg(ctx, obj, r.Orgs.ConnectedApps, "listing the connected apps")
 	if err != nil {
 		return nil, err
 	}
-	return nonNil(mapAll(apps, func(c orgs.ConnectedApp) *ConnectedApp {
+	return nonNil(mapAll(apps, func(c orgs.ConnectedApp) *models.ConnectedApp {
 		out := connectedApp(c.Grant)
-		out.Person = &Actor{ID: c.Person.ID.String(), DisplayName: c.Person.DisplayName, Username: optional(c.Person.Username), Kind: string(c.Person.Kind)}
+		out.Person = &models.Actor{ID: c.Person.ID.String(), DisplayName: c.Person.DisplayName, Username: optional(c.Person.Username), Kind: string(c.Person.Kind)}
 		return out
 	})), nil
 }
 
 // connectedApp is a person's grant to an app as the schema shows it.
-func connectedApp(g auth.OAuthGrant) *ConnectedApp {
-	out := &ConnectedApp{ID: g.ID.String(), App: &App{ID: g.Client.ID, Name: g.Client.Name}, RedirectURI: g.RedirectURI,
-		Access: ConnectedAppAccess(strings.ToUpper(string(g.Access))), CreatedAt: g.CreatedAt.UTC()}
+func connectedApp(g auth.OAuthGrant) *models.ConnectedApp {
+	out := &models.ConnectedApp{ID: g.ID.String(), App: &models.App{ID: g.Client.ID, Name: g.Client.Name}, RedirectURI: g.RedirectURI,
+		Access: models.ConnectedAppAccess(strings.ToUpper(string(g.Access))), CreatedAt: g.CreatedAt.UTC()}
 	if g.OrgIDs != nil {
 		out.OrganizationIDs = mapAll(g.OrgIDs, uuid.UUID.String)
 	}
@@ -77,9 +78,9 @@ func connectedApp(g auth.OAuthGrant) *ConnectedApp {
 }
 
 // appOf is the app an actor acted through; nil for none.
-func appOf(c auth.OAuthClient) *App {
+func appOf(c auth.OAuthClient) *models.App {
 	if c.ID == "" {
 		return nil
 	}
-	return &App{ID: c.ID, Name: c.Name}
+	return &models.App{ID: c.ID, Name: c.Name}
 }

@@ -8,12 +8,13 @@ package graphql
 import (
 	"context"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/overview"
 	"github.com/google/uuid"
 )
 
 // Today is the resolver for the today field.
-func (r *organizationResolver) Today(ctx context.Context, obj *Organization, zone *string, principalID *string, after *string) (*OrganizationToday, error) {
+func (r *organizationResolver) Today(ctx context.Context, obj *models.Organization, zone *string, principalID *string, after *string) (*models.OrganizationToday, error) {
 	orgID, err := parseID(ctx, obj.ID, "organization")
 	if err != nil {
 		return nil, err

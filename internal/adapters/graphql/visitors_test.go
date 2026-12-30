@@ -14,6 +14,8 @@ import (
 	"github.com/vektah/gqlparser/v2/ast"
 	"github.com/vektah/gqlparser/v2/gqlerror"
 
+	"cobranch.dev/internal/adapters/graphql/executor"
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/adapters/server"
 	"cobranch.dev/internal/services/auth"
 )
@@ -22,7 +24,7 @@ import (
 // mutation, and a caller with no credential reads it as a visitor; one that takes no credential is a query's, named in
 // anyoneReaches; any other answers UNAUTHENTICATED to a caller with no credential before its resolver runs.
 func TestFieldAdmissions(t *testing.T) {
-	schema := NewExecutableSchema(Config{}).Schema()
+	schema := executor.NewExecutableSchema(executor.Config{}).Schema()
 	for _, name := range anyoneReaches {
 		object, field, _ := strings.Cut(name, ".")
 		if def := schema.Types[object]; def == nil || def.Fields.ForName(field) == nil {
@@ -43,7 +45,7 @@ func TestFieldAdmissions(t *testing.T) {
 
 // TestCostlyReads checks that every field costlyReads names is one of api/graphql/'s, marked for visitors.
 func TestCostlyReads(t *testing.T) {
-	schema := NewExecutableSchema(Config{}).Schema()
+	schema := executor.NewExecutableSchema(executor.Config{}).Schema()
 	for _, name := range costlyReads {
 		object, field, _ := strings.Cut(name, ".")
 		def := schema.Types[object]
@@ -113,7 +115,7 @@ func TestSignedInVisitorFieldAdmissions(t *testing.T) {
 	f := visitedFixture(uuid.New(), true, true)
 	r := &Resolver{Orgs: f.service, Repos: f.repos}
 	ctx := auth.WithViewer(t.Context(), *nia(f))
-	for _, def := range NewExecutableSchema(Config{}).Schema().Types {
+	for _, def := range executor.NewExecutableSchema(executor.Config{}).Schema().Types {
 		if def.Kind != ast.Object || strings.HasPrefix(def.Name, "__") {
 			continue
 		}
@@ -138,7 +140,7 @@ func visitedField(f *orgFixture, object string, def *ast.FieldDefinition) (*grap
 	root := object == "Query" || object == "Mutation" || object == "Subscription"
 	named := object == "Query" && def.Name == "organization"
 	fc := fieldOf(object, def, &graphql.FieldContext{Object: "Query",
-		Result: &Organization{ID: f.acme.ID.String(), Slug: "acme", Visibility: OrganizationVisibilityPublic}}, nil)
+		Result: &models.Organization{ID: f.acme.ID.String(), Slug: "acme", Visibility: models.OrganizationVisibilityPublic}}, nil)
 	if root {
 		ids := map[string]any{"organizationID": f.acme.ID.String(), "repositoryID": f.website.ID.String()}
 		args := map[string]any{"slug": "acme"}
@@ -293,7 +295,7 @@ func TestVisitorsByID(t *testing.T) {
 		{name: "an ID of nothing", viewer: nia, id: uuid.NewString()},
 		{name: "an ID that is no UUID", viewer: nia, id: "nope"},
 	}
-	schema := NewExecutableSchema(Config{}).Schema()
+	schema := executor.NewExecutableSchema(executor.Config{}).Schema()
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := visitedFixture(uuid.New(), !tt.private, !tt.private && !tt.websitePrivate)
@@ -335,15 +337,15 @@ func visitedFixture(keyID uuid.UUID, acmePublic, websitePublic bool) *orgFixture
 // members below Acme, Repository.branches and access below the website, or Query.organization of slug and
 // Query.installation; Acme and the website show as public as acmePublic and websitePublic say.
 func fieldsAt(f *orgFixture, at, slug string, acmePublic, websitePublic bool) [2]*graphql.FieldContext {
-	schema := NewExecutableSchema(Config{}).Schema()
+	schema := executor.NewExecutableSchema(executor.Config{}).Schema()
 	defined := func(object, name string) *ast.FieldDefinition { return schema.Types[object].Fields.ForName(name) }
-	acme := &Organization{ID: f.acme.ID.String(), Slug: "acme", Visibility: OrganizationVisibilityPrivate}
+	acme := &models.Organization{ID: f.acme.ID.String(), Slug: "acme", Visibility: models.OrganizationVisibilityPrivate}
 	if acmePublic {
-		acme.Visibility = OrganizationVisibilityPublic
+		acme.Visibility = models.OrganizationVisibilityPublic
 	}
-	website := &Repository{ID: f.website.ID.String(), OrganizationID: f.acme.ID.String(), Slug: "website", Visibility: RepositoryVisibilityPrivate}
+	website := &models.Repository{ID: f.website.ID.String(), OrganizationID: f.acme.ID.String(), Slug: "website", Visibility: models.RepositoryVisibilityPrivate}
 	if websitePublic {
-		website.Visibility = RepositoryVisibilityPublic
+		website.Visibility = models.RepositoryVisibilityPublic
 	}
 	switch at {
 	case "organization":
@@ -353,7 +355,7 @@ func fieldsAt(f *orgFixture, at, slug string, acmePublic, websitePublic bool) [2
 	case "repository", "listed repository":
 		parent := &graphql.FieldContext{Object: "Organization", Result: website}
 		if at == "listed repository" {
-			parent = &graphql.FieldContext{Parent: &graphql.FieldContext{Object: "Organization", Result: []*Repository{website}}, Result: &website}
+			parent = &graphql.FieldContext{Parent: &graphql.FieldContext{Object: "Organization", Result: []*models.Repository{website}}, Result: &website}
 		}
 		return [2]*graphql.FieldContext{fieldOf("Repository", defined("Repository", "branches"), parent, nil),
 			fieldOf("Repository", defined("Repository", "access"), parent, nil)}
@@ -414,9 +416,9 @@ func TestVisitorRateLimits(t *testing.T) {
 	server.LimitVisitors(server.NewVisitorLimits(2, 1, 0), http.HandlerFunc(func(_ http.ResponseWriter, req *http.Request) {
 		limited = req.Context()
 	})).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
-	schema := NewExecutableSchema(Config{}).Schema()
-	website := &graphql.FieldContext{Object: "Organization", Result: &Repository{ID: f.website.ID.String(), OrganizationID: f.acme.ID.String(),
-		Slug: "website", Visibility: RepositoryVisibilityPublic}}
+	schema := executor.NewExecutableSchema(executor.Config{}).Schema()
+	website := &graphql.FieldContext{Object: "Organization", Result: &models.Repository{ID: f.website.ID.String(), OrganizationID: f.acme.ID.String(),
+		Slug: "website", Visibility: models.RepositoryVisibilityPublic}}
 	for _, operation := range []struct {
 		name   string
 		viewer func(f *orgFixture) *auth.Authentication

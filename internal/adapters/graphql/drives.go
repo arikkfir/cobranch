@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/issues"
 )
 
@@ -29,11 +30,13 @@ func unlessZero[T comparable](v T) *T {
 	return &v
 }
 
-func driveState(s issues.DriveState) DriveState { return DriveState(strings.ToUpper(string(s))) }
+func driveState(s issues.DriveState) models.DriveState {
+	return models.DriveState(strings.ToUpper(string(s)))
+}
 
 // driveNeed is the schema's need for n, which it names in capitals; nil for none.
-func driveNeed(n issues.DriveNeed) *DriveNeed {
-	return unlessZero(DriveNeed(strings.ToUpper(string(n))))
+func driveNeed(n issues.DriveNeed) *models.DriveNeed {
+	return unlessZero(models.DriveNeed(strings.ToUpper(string(n))))
 }
 
 // unlessNil is id as the schema writes it; nil for uuid.Nil.
@@ -45,29 +48,29 @@ func unlessNil(id uuid.UUID) *string {
 }
 
 // issueDrive is an issue's live drive as the issue shows it; nil for none.
-func issueDrive(d *issues.DriveSummary) *IssueDrive {
+func issueDrive(d *issues.DriveSummary) *models.IssueDrive {
 	if d == nil {
 		return nil
 	}
-	return &IssueDrive{State: driveState(d.State), Needs: driveNeed(d.Needs), Paused: d.Paused, WaitingPlan: unlessZero(d.WaitingPlanNumber)}
+	return &models.IssueDrive{State: driveState(d.State), Needs: driveNeed(d.Needs), Paused: d.Paused, WaitingPlan: unlessZero(d.WaitingPlanNumber)}
 }
 
 // driveOf is d as the API shows it.
-func driveOf(d issues.Drive) *Drive {
-	out := &Drive{ID: d.ID.String(), Agent: issuePrincipal(&d.Agent), AssignedBy: issuePrincipal(d.AssignedBy), State: driveState(d.State), Needs: driveNeed(d.Needs),
-		PausedAt: utc(d.PausedAt), PausedBy: issuePrincipal(d.PausedBy), EndedAt: utc(d.EndedAt), EndReason: unlessZero(DriveEndReason(strings.ToUpper(string(d.EndReason)))),
+func driveOf(d issues.Drive) *models.Drive {
+	out := &models.Drive{ID: d.ID.String(), Agent: issuePrincipal(&d.Agent), AssignedBy: issuePrincipal(d.AssignedBy), State: driveState(d.State), Needs: driveNeed(d.Needs),
+		PausedAt: utc(d.PausedAt), PausedBy: issuePrincipal(d.PausedBy), EndedAt: utc(d.EndedAt), EndReason: unlessZero(models.DriveEndReason(strings.ToUpper(string(d.EndReason)))),
 		ThreadID: unlessNil(d.ThreadID), Plans: mapAll(d.Plans, drivePlan), SpentUsd: d.Spent.String(), CreatedAt: d.CreatedAt.UTC(), UpdatedAt: d.UpdatedAt.UTC(), Version: int(d.Version)}
 	if t := d.Task; t != nil {
-		out.Task = &IssueTask{Number: int(t.Number), State: TaskState(strings.ToUpper(string(t.State)))}
+		out.Task = &models.IssueTask{Number: int(t.Number), State: models.TaskState(strings.ToUpper(string(t.State)))}
 	}
 	if n := d.Notes; n != nil {
-		out.Notes = &DriveNotes{ArtifactID: n.ArtifactID.String(), TaskNumber: unlessZero(int(n.TaskNumber))}
+		out.Notes = &models.DriveNotes{ArtifactID: n.ArtifactID.String(), TaskNumber: unlessZero(int(n.TaskNumber))}
 	}
 	return out
 }
 
-func drivePlan(p issues.Plan) *DrivePlan {
-	out := &DrivePlan{Number: p.Number, State: DrivePlanState(strings.ToUpper(string(p.State))), MessageID: p.MessageID.String(), ThreadID: p.ThreadID.String(),
+func drivePlan(p issues.Plan) *models.DrivePlan {
+	out := &models.DrivePlan{Number: p.Number, State: models.DrivePlanState(strings.ToUpper(string(p.State))), MessageID: p.MessageID.String(), ThreadID: p.ThreadID.String(),
 		Body: p.Body, TaskNumber: unlessZero(int(p.TaskNumber)), PostedAt: p.PostedAt.UTC(), AnsweredBy: issuePrincipal(p.AnsweredBy), AnsweredAt: utc(p.AnsweredAt),
 		ReplyID: unlessNil(p.ReplyID)}
 	if p.State == issues.PlanApproved {
@@ -91,7 +94,7 @@ func driveFail(ctx context.Context, err error, what string) error {
 
 // directDrive has act change a drive of one of the organization's issues for the viewer, and answers it. what says what
 // it does, for the errors.
-func directDrive(ctx context.Context, organizationID, what string, act func(v issues.Viewer, orgID uuid.UUID) (issues.Drive, error)) (*Drive, error) {
+func directDrive(ctx context.Context, organizationID, what string, act func(v issues.Viewer, orgID uuid.UUID) (issues.Drive, error)) (*models.Drive, error) {
 	v, orgID, err := issueOrg(ctx, organizationID)
 	if err != nil {
 		return nil, err

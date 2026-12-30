@@ -8,12 +8,14 @@ package graphql
 import (
 	"context"
 
+	"cobranch.dev/internal/adapters/graphql/executor"
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/secrets"
 	"github.com/google/uuid"
 )
 
 // CreateSecret is the resolver for the createSecret field.
-func (r *mutationResolver) CreateSecret(ctx context.Context, organizationID string, repositoryID *string, input NewSecret) (*Secret, error) {
+func (r *mutationResolver) CreateSecret(ctx context.Context, organizationID string, repositoryID *string, input models.NewSecret) (*models.Secret, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -37,7 +39,7 @@ func (r *mutationResolver) CreateSecret(ctx context.Context, organizationID stri
 }
 
 // UpdateSecret is the resolver for the updateSecret field.
-func (r *mutationResolver) UpdateSecret(ctx context.Context, organizationID string, id string, input SecretChange, expectedVersion *int) (*Secret, error) {
+func (r *mutationResolver) UpdateSecret(ctx context.Context, organizationID string, id string, input models.SecretChange, expectedVersion *int) (*models.Secret, error) {
 	v, orgID, secretID, err := secretTarget(ctx, organizationID, id)
 	if err != nil {
 		return nil, err
@@ -106,7 +108,7 @@ func (r *mutationResolver) RevokeSecret(ctx context.Context, organizationID stri
 }
 
 // Secrets is the resolver for the secrets field.
-func (r *organizationResolver) Secrets(ctx context.Context, obj *Organization) ([]*Secret, error) {
+func (r *organizationResolver) Secrets(ctx context.Context, obj *models.Organization) ([]*models.Secret, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -123,7 +125,7 @@ func (r *organizationResolver) Secrets(ctx context.Context, obj *Organization) (
 }
 
 // Secrets is the resolver for the secrets field.
-func (r *repositoryResolver) Secrets(ctx context.Context, obj *Repository) ([]*Secret, error) {
+func (r *repositoryResolver) Secrets(ctx context.Context, obj *models.Repository) ([]*models.Secret, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -140,7 +142,7 @@ func (r *repositoryResolver) Secrets(ctx context.Context, obj *Repository) ([]*S
 }
 
 // JobPrincipals is the resolver for the jobPrincipals field.
-func (r *repositoryResolver) JobPrincipals(ctx context.Context, obj *Repository) ([]*Grantee, error) {
+func (r *repositoryResolver) JobPrincipals(ctx context.Context, obj *models.Repository) ([]*models.Grantee, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -157,7 +159,7 @@ func (r *repositoryResolver) JobPrincipals(ctx context.Context, obj *Repository)
 }
 
 // Access is the resolver for the access field.
-func (r *secretResolver) Access(ctx context.Context, obj *Secret) ([]*Grantee, error) {
+func (r *secretResolver) Access(ctx context.Context, obj *models.Secret) ([]*models.Grantee, error) {
 	v, orgID, secretID, err := secretTarget(ctx, obj.OrganizationID, obj.ID)
 	if err != nil {
 		return nil, err
@@ -169,7 +171,7 @@ func (r *secretResolver) Access(ctx context.Context, obj *Secret) ([]*Grantee, e
 	return nonNil(mapAll(list, grantee)), nil
 }
 
-// Secret returns SecretResolver implementation.
-func (r *Resolver) Secret() SecretResolver { return &secretResolver{r} }
+// Secret returns executor.SecretResolver implementation.
+func (r *Resolver) Secret() executor.SecretResolver { return &secretResolver{r} }
 
 type secretResolver struct{ *Resolver }

@@ -9,12 +9,13 @@ import (
 	"context"
 	"errors"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/issues"
 	"github.com/google/uuid"
 )
 
 // ApproveIssuePlan is the resolver for the approveIssuePlan field.
-func (r *mutationResolver) ApproveIssuePlan(ctx context.Context, organizationID string, number int, plan int, body *string) (*Drive, error) {
+func (r *mutationResolver) ApproveIssuePlan(ctx context.Context, organizationID string, number int, plan int, body *string) (*models.Drive, error) {
 	return directDrive(ctx, organizationID, "approving the plan", func(v issues.Viewer, orgID uuid.UUID) (issues.Drive, error) {
 		var answers string
 		if body != nil {
@@ -25,28 +26,28 @@ func (r *mutationResolver) ApproveIssuePlan(ctx context.Context, organizationID 
 }
 
 // RequestIssuePlanChanges is the resolver for the requestIssuePlanChanges field.
-func (r *mutationResolver) RequestIssuePlanChanges(ctx context.Context, organizationID string, number int, plan int, body string) (*Drive, error) {
+func (r *mutationResolver) RequestIssuePlanChanges(ctx context.Context, organizationID string, number int, plan int, body string) (*models.Drive, error) {
 	return directDrive(ctx, organizationID, "asking for changes to the plan", func(v issues.Viewer, orgID uuid.UUID) (issues.Drive, error) {
 		return r.IssueService.RequestPlanChanges(ctx, v, orgID, number, plan, body)
 	})
 }
 
 // PauseIssueDrive is the resolver for the pauseIssueDrive field.
-func (r *mutationResolver) PauseIssueDrive(ctx context.Context, organizationID string, number int) (*Drive, error) {
+func (r *mutationResolver) PauseIssueDrive(ctx context.Context, organizationID string, number int) (*models.Drive, error) {
 	return directDrive(ctx, organizationID, "pausing the agent", func(v issues.Viewer, orgID uuid.UUID) (issues.Drive, error) {
 		return r.IssueService.PauseDrive(ctx, v, orgID, number)
 	})
 }
 
 // ResumeIssueDrive is the resolver for the resumeIssueDrive field.
-func (r *mutationResolver) ResumeIssueDrive(ctx context.Context, organizationID string, number int) (*Drive, error) {
+func (r *mutationResolver) ResumeIssueDrive(ctx context.Context, organizationID string, number int) (*models.Drive, error) {
 	return directDrive(ctx, organizationID, "resuming the agent", func(v issues.Viewer, orgID uuid.UUID) (issues.Drive, error) {
 		return r.IssueService.ResumeDrive(ctx, v, orgID, number)
 	})
 }
 
 // IssueDrive is the resolver for the issueDrive field.
-func (r *organizationResolver) IssueDrive(ctx context.Context, obj *Organization, number int) (*Drive, error) {
+func (r *organizationResolver) IssueDrive(ctx context.Context, obj *models.Organization, number int) (*models.Drive, error) {
 	v, orgID, err := issueOrg(ctx, obj.ID)
 	if err != nil {
 		return nil, err

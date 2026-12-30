@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/git"
 	"cobranch.dev/internal/services/mirrors"
 )
@@ -25,8 +26,8 @@ type Mirrors interface {
 }
 
 // mirrorSyncPage is page as the API shows it.
-func mirrorSyncPage(page mirrors.SyncPage) *MirrorSyncPage {
-	out := &MirrorSyncPage{Syncs: mapAll(page.Syncs, mirrorPastSync)}
+func mirrorSyncPage(page mirrors.SyncPage) *models.MirrorSyncPage {
+	out := &models.MirrorSyncPage{Syncs: mapAll(page.Syncs, mirrorPastSync)}
 	if page.Next != (mirrors.SyncCursor{}) {
 		out.NextCursor = nextCursor(page.Next.FinishedAt, page.Next.ID)
 	}
@@ -34,15 +35,15 @@ func mirrorSyncPage(page mirrors.SyncPage) *MirrorSyncPage {
 }
 
 // mirrorPastSync is p as the API shows it.
-func mirrorPastSync(p mirrors.PastSync) *MirrorPastSync {
-	out := &MirrorPastSync{ID: p.ID.String(), Trigger: MirrorSyncTrigger(strings.ToUpper(string(p.Trigger))), StartedAt: p.StartedAt.UTC(),
-		FinishedAt: p.FinishedAt.UTC(), Result: MirrorSyncResult(strings.ToUpper(string(p.Result))), CreatedCount: p.CreatedCount,
+func mirrorPastSync(p mirrors.PastSync) *models.MirrorPastSync {
+	out := &models.MirrorPastSync{ID: p.ID.String(), Trigger: models.MirrorSyncTrigger(strings.ToUpper(string(p.Trigger))), StartedAt: p.StartedAt.UTC(),
+		FinishedAt: p.FinishedAt.UTC(), Result: models.MirrorSyncResult(strings.ToUpper(string(p.Result))), CreatedCount: p.CreatedCount,
 		MovedCount: p.MovedCount, DeletedCount: p.DeletedCount}
 	if p.Reason != "" {
 		out.Reason = &p.Reason
 	}
-	out.Drift = mapAll(p.Drift, func(d mirrors.Drift) *MirrorDrift {
-		drift := &MirrorDrift{Ref: d.Ref}
+	out.Drift = mapAll(p.Drift, func(d mirrors.Drift) *models.MirrorDrift {
+		drift := &models.MirrorDrift{Ref: d.Ref}
 		if d.Expected != git.ZeroSHA {
 			drift.ExpectedSha = &d.Expected
 		}
@@ -55,19 +56,19 @@ func mirrorPastSync(p mirrors.PastSync) *MirrorPastSync {
 }
 
 // mirrorPlan is plan as the API shows it.
-func mirrorPlan(plan mirrors.AwaitedPlan) *MirrorPlan {
-	out := &MirrorPlan{Changes: make([]*MirrorPlanChange, 0, len(plan.Commands))}
+func mirrorPlan(plan mirrors.AwaitedPlan) *models.MirrorPlan {
+	out := &models.MirrorPlan{Changes: make([]*models.MirrorPlanChange, 0, len(plan.Commands))}
 	if plan.ID != "" {
 		checkedAt := plan.CheckedAt.UTC()
 		out.ID, out.CheckedAt = &plan.ID, &checkedAt
 	}
 	for _, c := range plan.Commands {
-		change := &MirrorPlanChange{Ref: c.Ref, Action: MirrorPlanActionMove, FromSha: &c.Old, ToSha: &c.New}
+		change := &models.MirrorPlanChange{Ref: c.Ref, Action: models.MirrorPlanActionMove, FromSha: &c.Old, ToSha: &c.New}
 		switch git.ZeroSHA {
 		case c.Old:
-			change.Action, change.FromSha = MirrorPlanActionCreate, nil
+			change.Action, change.FromSha = models.MirrorPlanActionCreate, nil
 		case c.New:
-			change.Action, change.ToSha = MirrorPlanActionDelete, nil
+			change.Action, change.ToSha = models.MirrorPlanActionDelete, nil
 		}
 		out.Changes = append(out.Changes, change)
 	}
@@ -75,13 +76,13 @@ func mirrorPlan(plan mirrors.AwaitedPlan) *MirrorPlan {
 }
 
 // mirror is m as the API shows it.
-func mirror(m mirrors.Mirror) *Mirror {
-	return &Mirror{ID: m.ID.String(), OrganizationID: m.OrgID.String(), RepositoryID: m.RepoID.String(), PrincipalID: m.PrincipalID.String(),
-		URL: m.URL, Host: MirrorHost(strings.ToUpper(string(m.Host))), Username: m.Username, SecretID: idOrNil(m.SecretID),
+func mirror(m mirrors.Mirror) *models.Mirror {
+	return &models.Mirror{ID: m.ID.String(), OrganizationID: m.OrgID.String(), RepositoryID: m.RepoID.String(), PrincipalID: m.PrincipalID.String(),
+		URL: m.URL, Host: models.MirrorHost(strings.ToUpper(string(m.Host))), Username: m.Username, SecretID: idOrNil(m.SecretID),
 		CredentialGranted: m.CredentialGranted, SSHHostKey: text(m.SSHHostKey), CaCertificate: text(m.CACertificate),
-		Visibility: MirrorVisibility(strings.ToUpper(string(m.Visibility))), PublicationCleared: m.PublicationCleared, OnDrift: MirrorOnDrift(strings.ToUpper(string(m.OnDrift))),
-		State: MirrorState(strings.ToUpper(string(m.State))), Sync: MirrorSync(strings.ToUpper(string(m.Sync))), SyncReason: text(m.SyncReason),
-		SyncedAt: timeOrNil(m.SyncedAt.UTC()), Protection: MirrorProtection(strings.ToUpper(string(m.Protection))),
+		Visibility: models.MirrorVisibility(strings.ToUpper(string(m.Visibility))), PublicationCleared: m.PublicationCleared, OnDrift: models.MirrorOnDrift(strings.ToUpper(string(m.OnDrift))),
+		State: models.MirrorState(strings.ToUpper(string(m.State))), Sync: models.MirrorSync(strings.ToUpper(string(m.Sync))), SyncReason: text(m.SyncReason),
+		SyncedAt: timeOrNil(m.SyncedAt.UTC()), Protection: models.MirrorProtection(strings.ToUpper(string(m.Protection))),
 		ProtectionReason: text(m.ProtectionReason), CheckedAt: timeOrNil(m.CheckedAt.UTC()), Version: int(m.Version), CreatedByID: idOrNil(m.CreatedBy),
 		CreatedAt: m.CreatedAt.UTC(), UpdatedByID: idOrNil(m.UpdatedBy), UpdatedAt: m.UpdatedAt.UTC()}
 }
@@ -96,10 +97,10 @@ func lowered[Enum ~string, Word ~string](value *Enum) *Word {
 }
 
 // newMirror is the mirror an input makes; it refuses a secret that is no ID.
-func newMirror(ctx context.Context, input NewMirror) (mirrors.Input, error) {
+func newMirror(ctx context.Context, input models.NewMirror) (mirrors.Input, error) {
 	in := mirrors.Input{URL: input.URL, GitHubCode: orEmpty(input.GithubCode), Username: orEmpty(input.Username), SSHHostKey: orEmpty(input.SSHHostKey),
 		CACertificate: orEmpty(input.CaCertificate)}
-	if host := lowered[MirrorHost, mirrors.Host](input.Host); host != nil {
+	if host := lowered[models.MirrorHost, mirrors.Host](input.Host); host != nil {
 		in.Host = *host
 	}
 	if input.SecretID != nil {
@@ -109,20 +110,20 @@ func newMirror(ctx context.Context, input NewMirror) (mirrors.Input, error) {
 		}
 		in.SecretID = secretID
 	}
-	if visibility := lowered[MirrorVisibility, mirrors.Visibility](input.Visibility); visibility != nil {
+	if visibility := lowered[models.MirrorVisibility, mirrors.Visibility](input.Visibility); visibility != nil {
 		in.Visibility = *visibility
 	}
-	if onDrift := lowered[MirrorOnDrift, mirrors.OnDrift](input.OnDrift); onDrift != nil {
+	if onDrift := lowered[models.MirrorOnDrift, mirrors.OnDrift](input.OnDrift); onDrift != nil {
 		in.OnDrift = *onDrift
 	}
 	return in, nil
 }
 
 // mirrorPatch is what an input sets of a mirror; it refuses a secret that is no ID.
-func mirrorPatch(ctx context.Context, input MirrorChange) (mirrors.Patch, error) {
+func mirrorPatch(ctx context.Context, input models.MirrorChange) (mirrors.Patch, error) {
 	p := mirrors.Patch{URL: input.URL, Username: input.Username, SSHHostKey: input.SSHHostKey, CACertificate: input.CaCertificate,
-		Visibility: lowered[MirrorVisibility, mirrors.Visibility](input.Visibility), OnDrift: lowered[MirrorOnDrift, mirrors.OnDrift](input.OnDrift),
-		State: lowered[MirrorState, mirrors.State](input.State)}
+		Visibility: lowered[models.MirrorVisibility, mirrors.Visibility](input.Visibility), OnDrift: lowered[models.MirrorOnDrift, mirrors.OnDrift](input.OnDrift),
+		State: lowered[models.MirrorState, mirrors.State](input.State)}
 	if input.SecretID != nil {
 		secretID, err := uuid.Parse(*input.SecretID)
 		if err != nil {
@@ -188,8 +189,8 @@ func gitHubFail(ctx context.Context, err error) error {
 }
 
 // mirrorConnection is c as the API shows it.
-func mirrorConnection(c mirrors.Connection) *MirrorConnection {
-	return &MirrorConnection{Host: MirrorHost(strings.ToUpper(string(c.Host))), Repository: text(c.Repository), Installed: c.Installed, ConnectURL: text(c.ConnectURL)}
+func mirrorConnection(c mirrors.Connection) *models.MirrorConnection {
+	return &models.MirrorConnection{Host: models.MirrorHost(strings.ToUpper(string(c.Host))), Repository: text(c.Repository), Installed: c.Installed, ConnectURL: text(c.ConnectURL)}
 }
 
 // mirrorVersion is the version of a mirror that expectedVersion names, from 1: mirrors.AnyVersion without one.

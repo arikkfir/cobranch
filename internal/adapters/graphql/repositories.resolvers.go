@@ -10,12 +10,14 @@ import (
 	"errors"
 	"fmt"
 
+	"cobranch.dev/internal/adapters/graphql/executor"
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/repos"
 	"github.com/google/uuid"
 )
 
 // CreateRepository is the resolver for the createRepository field.
-func (r *mutationResolver) CreateRepository(ctx context.Context, organizationID string, input RepositoryInput) (*Repository, error) {
+func (r *mutationResolver) CreateRepository(ctx context.Context, organizationID string, input models.RepositoryInput) (*models.Repository, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -32,7 +34,7 @@ func (r *mutationResolver) CreateRepository(ctx context.Context, organizationID 
 }
 
 // UpdateRepository is the resolver for the updateRepository field.
-func (r *mutationResolver) UpdateRepository(ctx context.Context, id string, input RepositoryInput) (*Repository, error) {
+func (r *mutationResolver) UpdateRepository(ctx context.Context, id string, input models.RepositoryInput) (*models.Repository, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -65,7 +67,7 @@ func (r *mutationResolver) DeleteRepository(ctx context.Context, id string) (boo
 }
 
 // SetRepositoryVisibility is the resolver for the setRepositoryVisibility field.
-func (r *mutationResolver) SetRepositoryVisibility(ctx context.Context, id string, visibility RepositoryVisibility) (*Repository, error) {
+func (r *mutationResolver) SetRepositoryVisibility(ctx context.Context, id string, visibility models.RepositoryVisibility) (*models.Repository, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -92,12 +94,12 @@ func (r *mutationResolver) RevokeRepositoryRole(ctx context.Context, repositoryI
 }
 
 // Repositories is the resolver for the repositories field.
-func (r *organizationResolver) Repositories(ctx context.Context, obj *Organization) ([]*Repository, error) {
+func (r *organizationResolver) Repositories(ctx context.Context, obj *models.Organization) ([]*models.Repository, error) {
 	list, err := resolveOrg(ctx, obj, r.Repos.List, "listing the repositories")
 	if err != nil {
 		return nil, err
 	}
-	return mapAll(list, func(l repos.ListEntry) *Repository {
+	return mapAll(list, func(l repos.ListEntry) *models.Repository {
 		out := repository(l.Repository)
 		out.Summary = repositorySummary(l.Summary)
 		return out
@@ -105,7 +107,7 @@ func (r *organizationResolver) Repositories(ctx context.Context, obj *Organizati
 }
 
 // Repository is the resolver for the repository field.
-func (r *organizationResolver) Repository(ctx context.Context, obj *Organization, slug string) (*Repository, error) {
+func (r *organizationResolver) Repository(ctx context.Context, obj *models.Organization, slug string) (*models.Repository, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -125,7 +127,7 @@ func (r *organizationResolver) Repository(ctx context.Context, obj *Organization
 }
 
 // ViewerPermissions is the resolver for the viewerPermissions field.
-func (r *repositoryResolver) ViewerPermissions(ctx context.Context, obj *Repository) ([]string, error) {
+func (r *repositoryResolver) ViewerPermissions(ctx context.Context, obj *models.Repository) ([]string, error) {
 	return resolveRepo(ctx, obj, func(ctx context.Context, v repos.Viewer, id uuid.UUID) ([]string, error) {
 		_, permissions, err := r.Repos.ByID(ctx, v, id)
 		if err != nil {
@@ -136,7 +138,7 @@ func (r *repositoryResolver) ViewerPermissions(ctx context.Context, obj *Reposit
 }
 
 // Access is the resolver for the access field.
-func (r *repositoryResolver) Access(ctx context.Context, obj *Repository) ([]*RepositoryAccess, error) {
+func (r *repositoryResolver) Access(ctx context.Context, obj *models.Repository) ([]*models.RepositoryAccess, error) {
 	all, err := resolveRepo(ctx, obj, r.Repos.Access, "listing the repository's grants")
 	if err != nil {
 		return nil, err
@@ -145,7 +147,7 @@ func (r *repositoryResolver) Access(ctx context.Context, obj *Repository) ([]*Re
 }
 
 // Roles is the resolver for the roles field.
-func (r *repositoryResolver) Roles(ctx context.Context, obj *Repository) ([]*Role, error) {
+func (r *repositoryResolver) Roles(ctx context.Context, obj *models.Repository) ([]*models.Role, error) {
 	all, err := resolveRepo(ctx, obj, r.Repos.Roles, "listing the roles")
 	if err != nil {
 		return nil, err
@@ -153,7 +155,7 @@ func (r *repositoryResolver) Roles(ctx context.Context, obj *Repository) ([]*Rol
 	return mapAll(all, role), nil
 }
 
-// Repository returns RepositoryResolver implementation.
-func (r *Resolver) Repository() RepositoryResolver { return &repositoryResolver{r} }
+// Repository returns executor.RepositoryResolver implementation.
+func (r *Resolver) Repository() executor.RepositoryResolver { return &repositoryResolver{r} }
 
 type repositoryResolver struct{ *Resolver }

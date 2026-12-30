@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/jobs"
@@ -121,41 +122,41 @@ func codeFail(ctx context.Context, err error, what string) error {
 
 // treeCommits is what last changed a directory as the schema shows it: each entry's latest commit by the entry's
 // name.
-func treeCommits(last code.TreeCommits) *TreeCommits {
-	commits := make(map[string]*Commit, len(last.Commits))
+func treeCommits(last code.TreeCommits) *models.TreeCommits {
+	commits := make(map[string]*models.Commit, len(last.Commits))
 	for _, c := range last.Commits {
 		commits[c.SHA] = commit(c)
 	}
-	out := &TreeCommits{CommitSha: last.Commit, Path: last.Path, Count: last.Count, LatestCommit: commits[last.Latest], Entries: []*EntryCommit{}}
+	out := &models.TreeCommits{CommitSha: last.Commit, Path: last.Path, Count: last.Count, LatestCommit: commits[last.Latest], Entries: []*models.EntryCommit{}}
 	for _, name := range slices.Sorted(maps.Keys(last.Entries)) {
-		out.Entries = append(out.Entries, &EntryCommit{Name: name, Commit: commits[last.Entries[name]]})
+		out.Entries = append(out.Entries, &models.EntryCommit{Name: name, Commit: commits[last.Entries[name]]})
 	}
 	return out
 }
 
 // blameOf is a file's blame as the schema shows it: each run with its commit of list, when a push recorded it.
-func blameOf(blame code.FileBlame, list []*Commit) *Blame {
-	commits := make(map[string]*Commit, len(list))
+func blameOf(blame code.FileBlame, list []*models.Commit) *models.Blame {
+	commits := make(map[string]*models.Commit, len(list))
 	for _, c := range list {
 		commits[c.Sha] = c
 	}
-	out := &Blame{CommitSha: blame.Commit, Path: blame.Path, Ranges: make([]*BlameRange, 0, len(blame.Ranges))}
+	out := &models.Blame{CommitSha: blame.Commit, Path: blame.Path, Ranges: make([]*models.BlameRange, 0, len(blame.Ranges))}
 	for _, r := range blame.Ranges {
-		out.Ranges = append(out.Ranges, &BlameRange{Start: r.Start, Lines: r.Lines, Sha: r.SHA, Commit: commits[r.SHA]})
+		out.Ranges = append(out.Ranges, &models.BlameRange{Start: r.Start, Lines: r.Lines, Sha: r.SHA, Commit: commits[r.SHA]})
 	}
 	return out
 }
 
 // historyParents are the parents a history follows as the domain names them.
-var historyParents = map[HistoryParents]code.Parents{HistoryParentsFirst: code.ParentsFirst, HistoryParentsAll: code.ParentsAll}
+var historyParents = map[models.HistoryParents]code.Parents{models.HistoryParentsFirst: code.ParentsFirst, models.HistoryParentsAll: code.ParentsAll}
 
 // entryKinds are the kinds of a tree's entries as the API shows them.
-var entryKinds = map[code.EntryKind]EntryKind{
-	code.KindTree: EntryKindTree, code.KindBlob: EntryKindBlob, code.KindSymlink: EntryKindSymlink, code.KindSubmodule: EntryKindSubmodule,
+var entryKinds = map[code.EntryKind]models.EntryKind{
+	code.KindTree: models.EntryKindTree, code.KindBlob: models.EntryKindBlob, code.KindSymlink: models.EntryKindSymlink, code.KindSubmodule: models.EntryKindSubmodule,
 }
 
-func entry(e code.Entry) *TreeEntry {
-	out := &TreeEntry{Name: e.Name, Path: e.Path, Kind: entryKinds[e.Kind], Mode: e.Mode, Sha: e.SHA}
+func entry(e code.Entry) *models.TreeEntry {
+	out := &models.TreeEntry{Name: e.Name, Path: e.Path, Kind: entryKinds[e.Kind], Mode: e.Mode, Sha: e.SHA}
 	if e.Kind == code.KindBlob || e.Kind == code.KindSymlink {
 		size := int(e.Size)
 		out.Size = &size
@@ -163,8 +164,8 @@ func entry(e code.Entry) *TreeEntry {
 	return out
 }
 
-func file(f code.File) *File {
-	out := &File{CommitSha: f.Commit, Path: f.Path, Name: f.Name, Kind: entryKinds[f.Kind], Mode: f.Mode, Sha: f.SHA, Size: int(f.Size),
+func file(f code.File) *models.File {
+	out := &models.File{CommitSha: f.Commit, Path: f.Path, Name: f.Name, Kind: entryKinds[f.Kind], Mode: f.Mode, Sha: f.SHA, Size: int(f.Size),
 		Binary: f.Binary, Truncated: f.Truncated}
 	if !f.Binary {
 		out.Text = &f.Text
@@ -177,44 +178,44 @@ func file(f code.File) *File {
 
 // fileStatuses and lineKinds map the domain's diffs' statuses and kinds to the schema's.
 var (
-	fileStatuses = map[code.FileStatus]FileStatus{
-		code.FileAdded: FileStatusAdded, code.FileModified: FileStatusModified, code.FileDeleted: FileStatusDeleted,
-		code.FileRenamed: FileStatusRenamed, code.FileTypeChanged: FileStatusTypeChanged,
+	fileStatuses = map[code.FileStatus]models.FileStatus{
+		code.FileAdded: models.FileStatusAdded, code.FileModified: models.FileStatusModified, code.FileDeleted: models.FileStatusDeleted,
+		code.FileRenamed: models.FileStatusRenamed, code.FileTypeChanged: models.FileStatusTypeChanged,
 	}
-	lineKinds = map[code.LineKind]LineKind{code.LineContext: LineKindContext, code.LineAdded: LineKindAdded, code.LineRemoved: LineKindRemoved}
+	lineKinds = map[code.LineKind]models.LineKind{code.LineContext: models.LineKindContext, code.LineAdded: models.LineKindAdded, code.LineRemoved: models.LineKindRemoved}
 )
 
 // writtenOverview is o as the API shows it.
-func writtenOverview(o code.WrittenOverview) *WrittenOverview {
-	out := &WrittenOverview{State: WrittenOverviewState(strings.ToUpper(string(o.State)))}
+func writtenOverview(o code.WrittenOverview) *models.WrittenOverview {
+	out := &models.WrittenOverview{State: models.WrittenOverviewState(strings.ToUpper(string(o.State)))}
 	if o.Text != "" {
 		out.Text, out.HTML, out.Commit, out.WrittenAt = &o.Text, &o.HTML, &o.Commit, utc(&o.WrittenAt)
 	}
 	if f := o.Failure; f != nil {
-		out.Failure = &WrittenOverviewFailure{FailedAt: f.FailedAt.UTC(), Reason: WrittenOverviewFailureReason(strings.ToUpper(string(f.Reason))), Provider: f.Provider}
+		out.Failure = &models.WrittenOverviewFailure{FailedAt: f.FailedAt.UTC(), Reason: models.WrittenOverviewFailureReason(strings.ToUpper(string(f.Reason))), Provider: f.Provider}
 	}
 	return out
 }
 
 // diff is d as the API shows it.
-func diff(d code.Diff) *Diff {
-	return &Diff{Base: optional(d.Base), BaseTip: optional(d.BaseTip), Head: d.Head, Files: mapAll(d.Files, fileDiff),
+func diff(d code.Diff) *models.Diff {
+	return &models.Diff{Base: optional(d.Base), BaseTip: optional(d.BaseTip), Head: d.Head, Files: mapAll(d.Files, fileDiff),
 		FilesLeftOut: d.FilesLeftOut, Additions: d.Additions, Deletions: d.Deletions}
 }
 
-func fileDiff(f code.FileDiff) *FileDiff {
-	return &FileDiff{Status: fileStatuses[f.Status], Path: f.Path, OldPath: optional(f.OldPath), OldMode: optional(f.OldMode),
+func fileDiff(f code.FileDiff) *models.FileDiff {
+	return &models.FileDiff{Status: fileStatuses[f.Status], Path: f.Path, OldPath: optional(f.OldPath), OldMode: optional(f.OldMode),
 		Mode: optional(f.Mode), OldObject: optional(f.OldObject), Object: optional(f.Object), Binary: f.Binary, Additions: f.Additions, Deletions: f.Deletions, Truncated: f.Truncated,
 		Generated: f.Generated, Hunks: mapAll(f.Hunks, hunk)}
 }
 
-func hunk(h code.Hunk) *Hunk {
-	return &Hunk{OldStart: h.OldStart, OldLines: h.OldLines, NewStart: h.NewStart, NewLines: h.NewLines, Section: h.Section,
+func hunk(h code.Hunk) *models.Hunk {
+	return &models.Hunk{OldStart: h.OldStart, OldLines: h.OldLines, NewStart: h.NewStart, NewLines: h.NewLines, Section: h.Section,
 		Lines: mapAll(h.Lines, diffLine)}
 }
 
-func diffLine(l code.DiffLine) *DiffLine {
-	out := &DiffLine{Kind: lineKinds[l.Kind], Text: l.Text, NoNewline: l.NoNewline}
+func diffLine(l code.DiffLine) *models.DiffLine {
+	out := &models.DiffLine{Kind: lineKinds[l.Kind], Text: l.Text, NoNewline: l.NoNewline}
 	if l.Kind != code.LineAdded {
 		out.OldLine = &l.Old
 	}
@@ -232,45 +233,45 @@ func optional(s string) *string {
 	return &s
 }
 
-func commitPrincipal(p *code.Principal) *PrincipalRef {
+func commitPrincipal(p *code.Principal) *models.PrincipalRef {
 	if p == nil {
 		return nil
 	}
-	return &PrincipalRef{ID: p.ID.String(), DisplayName: p.DisplayName, Username: optional(p.Username)}
+	return &models.PrincipalRef{ID: p.ID.String(), DisplayName: p.DisplayName, Username: optional(p.Username)}
 }
 
 // actor is who did something, with their kind, as the API shows them; nil for nobody.
-func actor(a *code.Actor) *Actor {
+func actor(a *code.Actor) *models.Actor {
 	if a == nil {
 		return nil
 	}
-	return &Actor{ID: a.ID.String(), DisplayName: a.DisplayName, Username: optional(a.Username), Kind: a.Kind}
+	return &models.Actor{ID: a.ID.String(), DisplayName: a.DisplayName, Username: optional(a.Username), Kind: a.Kind}
 }
 
-func person(p code.Person) *Person {
-	return &Person{Name: p.Name, Email: p.Email, At: p.At.UTC(), Zone: p.Zone, Principal: commitPrincipal(p.Principal)}
+func person(p code.Person) *models.Person {
+	return &models.Person{Name: p.Name, Email: p.Email, At: p.At.UTC(), Zone: p.Zone, Principal: commitPrincipal(p.Principal)}
 }
 
 // commit is c as the API shows it; a list's commits come without their pushes.
-func commit(c code.Commit) *Commit {
+func commit(c code.Commit) *models.Commit {
 	parents := c.Parents
 	if parents == nil {
 		parents = []string{}
 	}
-	out := &Commit{Sha: c.SHA, Tree: c.Tree, Parents: parents, Message: c.Message, Author: person(c.Author), Committer: person(c.Committer),
+	out := &models.Commit{Sha: c.SHA, Tree: c.Tree, Parents: parents, Message: c.Message, Author: person(c.Author), Committer: person(c.Committer),
 		Signature: c.Signature, Annotations: mapAll(c.Annotations, annotation), Reviews: mapAll(c.Reviews, review)}
 	out.Branch, out.Landing = commitBranch(c.Branch), commitLanding(c.Landing)
 	return out
 }
 
 // reviewStates maps the domain's review states to the schema's.
-var reviewStates = map[code.ReviewState]ReviewState{
-	code.ReviewApproved: ReviewStateApproved, code.ReviewChangesRequested: ReviewStateChangesRequested, code.ReviewNeutral: ReviewStateNeutral,
+var reviewStates = map[code.ReviewState]models.ReviewState{
+	code.ReviewApproved: models.ReviewStateApproved, code.ReviewChangesRequested: models.ReviewStateChangesRequested, code.ReviewNeutral: models.ReviewStateNeutral,
 }
 
 // reviewInput is the review in submits, as the code service takes it; a reply's thread ID that isn't a UUID names no
 // thread, which is refused (BAD_USER_INPUT, thread.unknown).
-func reviewInput(ctx context.Context, in ReviewInput) (code.ReviewInput, error) {
+func reviewInput(ctx context.Context, in models.ReviewInput) (code.ReviewInput, error) {
 	out := code.ReviewInput{State: reviewStateOf(in.State), Body: in.Body, Comments: make([]code.ReviewComment, len(in.Comments))}
 	if in.Branch != nil {
 		out.Branch = *in.Branch
@@ -289,7 +290,7 @@ func reviewInput(ctx context.Context, in ReviewInput) (code.ReviewInput, error) 
 }
 
 // reviewStateOf is the domain's review state that state is.
-func reviewStateOf(state ReviewState) code.ReviewState {
+func reviewStateOf(state models.ReviewState) code.ReviewState {
 	for domain, schema := range reviewStates {
 		if schema == state {
 			return domain
@@ -298,19 +299,19 @@ func reviewStateOf(state ReviewState) code.ReviewState {
 	return ""
 }
 
-func review(r code.Review) *Review {
-	return &Review{ID: r.ID.String(), Sha: r.SHA, State: reviewStates[r.State], Body: r.Body, HTML: r.HTML, Reviewer: commitPrincipal(r.Reviewer),
+func review(r code.Review) *models.Review {
+	return &models.Review{ID: r.ID.String(), Sha: r.SHA, State: reviewStates[r.State], Body: r.Body, HTML: r.HTML, Reviewer: commitPrincipal(r.Reviewer),
 		ByPerson: r.ReviewerKind == auth.KindUser, ReviewerKind: string(r.ReviewerKind), SubmittedAt: r.SubmittedAt.UTC()}
 }
 
 // annotationStatuses maps the domain's annotation statuses to the schema's, and back.
-var annotationStatuses = map[code.AnnotationStatus]AnnotationStatus{
-	code.AnnotationPending: AnnotationStatusPending, code.AnnotationInProgress: AnnotationStatusInProgress,
-	code.AnnotationFailed: AnnotationStatusFailed, code.AnnotationSuccessful: AnnotationStatusSuccessful,
+var annotationStatuses = map[code.AnnotationStatus]models.AnnotationStatus{
+	code.AnnotationPending: models.AnnotationStatusPending, code.AnnotationInProgress: models.AnnotationStatusInProgress,
+	code.AnnotationFailed: models.AnnotationStatusFailed, code.AnnotationSuccessful: models.AnnotationStatusSuccessful,
 }
 
-func annotation(a code.Annotation) *Annotation {
-	out := &Annotation{ID: a.ID.String(), Name: a.Name, Status: annotationStatuses[a.Status], Summary: a.Summary, Link: a.Link,
+func annotation(a code.Annotation) *models.Annotation {
+	out := &models.Annotation{ID: a.ID.String(), Name: a.Name, Status: annotationStatuses[a.Status], Summary: a.Summary, Link: a.Link,
 		Principal: commitPrincipal(a.Principal), CreatedAt: a.CreatedAt.UTC(), UpdatedAt: a.UpdatedAt.UTC(), StartedAt: a.StartedAt.UTC(),
 		Version: int(a.Version)}
 	if a.CompletedAt != nil {
@@ -321,7 +322,7 @@ func annotation(a code.Annotation) *Annotation {
 }
 
 // annotationInput is in as the domain takes it, for the annotation of name.
-func annotationInput(name string, in AnnotationInput) code.AnnotationInput {
+func annotationInput(name string, in models.AnnotationInput) code.AnnotationInput {
 	out := code.AnnotationInput{Name: name, Summary: in.Summary, Link: in.Link}
 	for domain, schema := range annotationStatuses {
 		if schema == in.Status {
@@ -355,74 +356,20 @@ func codeRepo(ctx context.Context, repositoryID string) (code.Viewer, uuid.UUID,
 	return v.User, repoID, nil
 }
 
-// Branch is one of a repository's live branches as the schema shows it, with the organization and repository it is
-// of, from which its issue and environments resolve.
-type Branch struct {
-	ID string `json:"id"`
-	// Number is its running number in the repository, which it keeps for good.
-	Number         int                `json:"number"`
-	Name           string             `json:"name"`
-	Head           string             `json:"head"`
-	Commit         *Commit            `json:"commit,omitempty"`
-	CreatedAt      time.Time          `json:"createdAt"`
-	UpdatedAt      time.Time          `json:"updatedAt"`
-	Base           *string            `json:"base,omitempty"`
-	Status         *BranchStatus      `json:"status,omitempty"`
-	Checks         []*BranchCheck     `json:"checks"`
-	Ahead          *int               `json:"ahead,omitempty"`
-	Behind         *int               `json:"behind,omitempty"`
-	Requirements   *MergeRequirements `json:"requirements,omitempty"`
-	Merge          *BranchMerge       `json:"merge,omitempty"`
-	SettingsError  *string            `json:"settingsError,omitempty"`
-	AIReview       *AIReview          `json:"aiReview,omitempty"`
-	ReviewTasks    []*ReviewTask      `json:"reviewTasks"`
-	ManualJobs     []string           `json:"manualJobs"`
-	ArchivePolicy  *ArchivePolicy     `json:"archivePolicy,omitempty"`
-	AutoMerge      *AutoMerge         `json:"autoMerge,omitempty"`
-	AutoMergeEnded *AutoMergeEnded    `json:"autoMergeEnded,omitempty"`
-	Stops          *BranchStops       `json:"stops,omitempty"`
-
-	orgID, repoID uuid.UUID
-}
-
-// of makes b the branch of repo, which its issue and environments resolve from.
-func (b *Branch) of(ctx context.Context, repo *Repository) error {
+// bindBranch makes b the branch of repo, which its issue and environments resolve from.
+func bindBranch(ctx context.Context, b *models.Branch, repo *models.Repository) error {
 	var err error
-	if b.orgID, err = parseID(ctx, repo.OrganizationID, "organization"); err != nil {
+	if b.OrgID, err = parseID(ctx, repo.OrganizationID, "organization"); err != nil {
 		return err
 	}
-	b.repoID, err = parseID(ctx, repo.ID, "repository")
+	b.RepoID, err = parseID(ctx, repo.ID, "repository")
 	return err
-}
-
-// ArchivedBranch is one of a repository's archived branches as the schema shows it, with the organization and
-// repository it is of, from which its issue resolves.
-type ArchivedBranch struct {
-	ID string `json:"id"`
-	// Number is its running number in the repository, which it keeps for good.
-	Number     int           `json:"number"`
-	Name       string        `json:"name"`
-	Head       string        `json:"head"`
-	Commit     *Commit       `json:"commit,omitempty"`
-	CreatedAt  time.Time     `json:"createdAt"`
-	ArchivedAt time.Time     `json:"archivedAt"`
-	ArchivedBy *PrincipalRef `json:"archivedBy,omitempty"`
-	Cause      ArchiveCause  `json:"cause"`
-	Base       *string       `json:"base,omitempty"`
-	AheadCount *int          `json:"aheadCount,omitempty"`
-	Merged     bool          `json:"merged"`
-	Merge      *BranchMerge  `json:"merge,omitempty"`
-	// AutoMergeEnded is why its auto-merge last went off, as it stood when it was archived.
-	AutoMergeEnded *AutoMergeEnded `json:"autoMergeEnded,omitempty"`
-	Stops          *BranchStops    `json:"stops,omitempty"`
-
-	orgID, repoID uuid.UUID
 }
 
 // branch is b as the API shows it: every branch but main with its base, status, checks and facts, any branch
 // /cobranch.yaml names with what a merge into it needs, and any branch merged with its last merge.
-func branch(b code.Branch) *Branch {
-	out := &Branch{ID: b.ID.String(), Number: b.Number, Name: b.Name, Head: b.Head, CreatedAt: b.CreatedAt, UpdatedAt: b.UpdatedAt, Checks: mapAll(b.Checks, check)}
+func branch(b code.Branch) *models.Branch {
+	out := &models.Branch{ID: b.ID.String(), Number: b.Number, Name: b.Name, Head: b.Head, CreatedAt: b.CreatedAt, UpdatedAt: b.UpdatedAt, Checks: mapAll(b.Checks, check)}
 	if b.Commit != nil {
 		out.Commit = commit(*b.Commit)
 	}
@@ -438,26 +385,26 @@ func branch(b code.Branch) *Branch {
 		if annotations == nil {
 			annotations = []string{}
 		}
-		out.Requirements = &MergeRequirements{Annotations: annotations, LinearHistory: r.LinearHistory, ResolvedThreads: r.ResolvedThreads, LinkedIssue: r.LinkedIssue}
+		out.Requirements = &models.MergeRequirements{Annotations: annotations, LinearHistory: r.LinearHistory, ResolvedThreads: r.ResolvedThreads, LinkedIssue: r.LinkedIssue}
 		if r.Reviews != nil {
 			reviewers := append([]string{}, r.Reviews.Reviewers...)
-			out.Requirements.Reviews = &ReviewRequirements{Approvals: r.Reviews.Approvals, Reviewers: reviewers}
+			out.Requirements.Reviews = &models.ReviewRequirements{Approvals: r.Reviews.Approvals, Reviewers: reviewers}
 		}
 		if q := r.MergeQueue; q != nil {
-			out.Requirements.MergeQueue = &MergeQueueRequirement{TimeoutSeconds: int(q.Timeout / time.Second)}
+			out.Requirements.MergeQueue = &models.MergeQueueRequirement{TimeoutSeconds: int(q.Timeout / time.Second)}
 		}
 	}
 	if m := b.Merge; m != nil {
-		out.Merge = &BranchMerge{Head: m.Head, By: commitPrincipal(m.By), At: m.At.UTC()}
+		out.Merge = &models.BranchMerge{Head: m.Head, By: commitPrincipal(m.By), At: m.At.UTC()}
 	}
 	if b.SettingsError != "" {
 		out.SettingsError = &b.SettingsError
 	}
 	out.ManualJobs = append([]string{}, b.ManualJobs...)
 	if p := b.ArchivePolicy; p != nil {
-		out.ArchivePolicy = &ArchivePolicy{MergedAfterSeconds: seconds(p.MergedAfterSeconds), InactiveAfterSeconds: seconds(p.InactiveAfterSeconds)}
+		out.ArchivePolicy = &models.ArchivePolicy{MergedAfterSeconds: seconds(p.MergedAfterSeconds), InactiveAfterSeconds: seconds(p.InactiveAfterSeconds)}
 	}
-	out.ReviewTasks = make([]*ReviewTask, 0, len(b.ReviewTasks))
+	out.ReviewTasks = make([]*models.ReviewTask, 0, len(b.ReviewTasks))
 	for _, t := range b.ReviewTasks {
 		out.ReviewTasks = append(out.ReviewTasks, reviewTask(t))
 	}
@@ -472,41 +419,41 @@ func branch(b code.Branch) *Branch {
 }
 
 // autoMerge is a branch's auto-merge as the API shows it.
-func autoMerge(am code.AutoMerge) *AutoMerge {
+func autoMerge(am code.AutoMerge) *models.AutoMerge {
 	holder := am.Holder
-	out := &AutoMerge{Holder: commitPrincipal(&holder), Since: am.Since.UTC(), Version: int(am.Version)}
+	out := &models.AutoMerge{Holder: commitPrincipal(&holder), Since: am.Since.UTC(), Version: int(am.Version)}
 	for method, domain := range mergeMethods {
 		if domain == am.Method {
 			out.Method = &method
 		}
 	}
 	if q := am.Queue; q != nil {
-		out.Queue = &QueuePlace{Position: q.Position}
+		out.Queue = &models.QueuePlace{Position: q.Position}
 		if c := q.Candidate; c != nil {
-			out.Queue.Candidate = &QueuedCandidate{Number: int(c.Number), Branch: c.Branch, Commit: c.Commit, Base: c.Base, Since: c.Since.UTC()}
+			out.Queue.Candidate = &models.QueuedCandidate{Number: int(c.Number), Branch: c.Branch, Commit: c.Commit, Base: c.Base, Since: c.Since.UTC()}
 		}
 	}
 	return out
 }
 
 // mergeQueue is q as the API shows it.
-func mergeQueue(q code.MergeQueue) *MergeQueue {
-	out := &MergeQueue{Branches: make([]*QueuedBranch, 0, len(q.Branches))}
+func mergeQueue(q code.MergeQueue) *models.MergeQueue {
+	out := &models.MergeQueue{Branches: make([]*models.QueuedBranch, 0, len(q.Branches))}
 	for _, b := range q.Branches {
 		holder := b.Holder
-		out.Branches = append(out.Branches, &QueuedBranch{Name: b.Branch, Head: b.Head, Holder: commitPrincipal(&holder), QueuedAt: b.QueuedAt.UTC(),
+		out.Branches = append(out.Branches, &models.QueuedBranch{Name: b.Branch, Head: b.Head, Holder: commitPrincipal(&holder), QueuedAt: b.QueuedAt.UTC(),
 			Position: b.Position})
 	}
 	if c := q.Candidate; c != nil {
-		out.Candidate = &QueueCandidate{Number: int(c.Number), Branch: c.Branch, Queued: c.Queued, Head: c.Head, Commit: c.Commit, Base: c.Base,
+		out.Candidate = &models.QueueCandidate{Number: int(c.Number), Branch: c.Branch, Queued: c.Queued, Head: c.Head, Commit: c.Commit, Base: c.Base,
 			Since: c.Since.UTC(), TimeoutAt: c.TimeoutAt.UTC(), Annotations: mapAll(c.Annotations, annotation)}
 	}
 	return out
 }
 
 // autoMergeEnded is why a branch's auto-merge went off as the API shows it.
-func autoMergeEnded(ended code.AutoMergeEnded) *AutoMergeEnded {
-	out := &AutoMergeEnded{Reason: AutoMergeEndedReason(strings.ToUpper(string(ended.Reason))), At: ended.At.UTC(), By: commitPrincipal(ended.By)}
+func autoMergeEnded(ended code.AutoMergeEnded) *models.AutoMergeEnded {
+	out := &models.AutoMergeEnded{Reason: models.AutoMergeEndedReason(strings.ToUpper(string(ended.Reason))), At: ended.At.UTC(), By: commitPrincipal(ended.By)}
 	if ended.Head != "" {
 		out.Head = &ended.Head
 	}
@@ -514,7 +461,7 @@ func autoMergeEnded(ended code.AutoMergeEnded) *AutoMergeEnded {
 		out.Message = &ended.Message
 	}
 	if c := ended.Candidate; c != nil {
-		out.Candidate = &EndedCandidate{Number: int(c.Number), Commit: c.Commit}
+		out.Candidate = &models.EndedCandidate{Number: int(c.Number), Commit: c.Commit}
 	}
 	out.Annotation = nonEmpty(ended.Annotation)
 	return out
@@ -549,9 +496,9 @@ func autoMergeFail(ctx context.Context, err error, what string) error {
 }
 
 // reviewTask is an agent's review task for a branch's head as the API shows it.
-func reviewTask(t code.ReviewTask) *ReviewTask {
-	agent := &PrincipalRef{ID: t.Agent.ID.String(), DisplayName: t.Agent.DisplayName, Username: optional(t.Agent.Username)}
-	out := &ReviewTask{Agent: agent, TaskNumber: int(t.TaskNumber), State: ReviewTaskState(strings.ToUpper(string(t.State)))}
+func reviewTask(t code.ReviewTask) *models.ReviewTask {
+	agent := &models.PrincipalRef{ID: t.Agent.ID.String(), DisplayName: t.Agent.DisplayName, Username: optional(t.Agent.Username)}
+	out := &models.ReviewTask{Agent: agent, TaskNumber: int(t.TaskNumber), State: models.ReviewTaskState(strings.ToUpper(string(t.State)))}
 	if t.Reason != "" {
 		out.Reason = &t.Reason
 	}
@@ -559,20 +506,20 @@ func reviewTask(t code.ReviewTask) *ReviewTask {
 }
 
 // deletedBranch is b as the deprecated field shows it.
-func deletedBranch(b code.ArchivedBranch) *DeletedBranch {
-	out := &DeletedBranch{Name: b.Name, Head: b.Head, CreatedAt: b.CreatedAt.UTC(), DeletedAt: b.ArchivedAt.UTC(), DeletedBy: commitPrincipal(b.ArchivedBy)}
+func deletedBranch(b code.ArchivedBranch) *models.DeletedBranch {
+	out := &models.DeletedBranch{Name: b.Name, Head: b.Head, CreatedAt: b.CreatedAt.UTC(), DeletedAt: b.ArchivedAt.UTC(), DeletedBy: commitPrincipal(b.ArchivedBy)}
 	if b.Commit != nil {
 		out.Commit = commit(*b.Commit)
 	}
 	if m := b.Merge; m != nil {
-		out.Merge = &BranchMerge{Head: m.Head, By: commitPrincipal(m.By), At: m.At.UTC()}
+		out.Merge = &models.BranchMerge{Head: m.Head, By: commitPrincipal(m.By), At: m.At.UTC()}
 	}
 	return out
 }
 
 // archivedBranchOf is the mapping of a repository's archived branches to the API's, each with the organization and
 // repository it is of.
-func archivedBranchOf(ctx context.Context, repo *Repository) (func(code.ArchivedBranch) *ArchivedBranch, error) {
+func archivedBranchOf(ctx context.Context, repo *models.Repository) (func(code.ArchivedBranch) *models.ArchivedBranch, error) {
 	orgID, err := parseID(ctx, repo.OrganizationID, "organization")
 	if err != nil {
 		return nil, err
@@ -581,17 +528,17 @@ func archivedBranchOf(ctx context.Context, repo *Repository) (func(code.Archived
 	if err != nil {
 		return nil, err
 	}
-	return func(b code.ArchivedBranch) *ArchivedBranch {
+	return func(b code.ArchivedBranch) *models.ArchivedBranch {
 		out := archivedBranch(b)
-		out.orgID, out.repoID = orgID, repoID
+		out.OrgID, out.RepoID = orgID, repoID
 		return out
 	}, nil
 }
 
 // archivedBranch is b as the API shows it.
-func archivedBranch(b code.ArchivedBranch) *ArchivedBranch {
-	out := &ArchivedBranch{ID: b.ID.String(), Number: b.Number, Name: b.Name, Head: b.Head, CreatedAt: b.CreatedAt.UTC(), ArchivedAt: b.ArchivedAt.UTC(),
-		ArchivedBy: commitPrincipal(b.ArchivedBy), Cause: ArchiveCause(strings.ToUpper(string(b.Cause))), AheadCount: b.Ahead, Merged: b.Merged()}
+func archivedBranch(b code.ArchivedBranch) *models.ArchivedBranch {
+	out := &models.ArchivedBranch{ID: b.ID.String(), Number: b.Number, Name: b.Name, Head: b.Head, CreatedAt: b.CreatedAt.UTC(), ArchivedAt: b.ArchivedAt.UTC(),
+		ArchivedBy: commitPrincipal(b.ArchivedBy), Cause: models.ArchiveCause(strings.ToUpper(string(b.Cause))), AheadCount: b.Ahead, Merged: b.Merged()}
 	if b.Base != "" {
 		out.Base = &b.Base
 	}
@@ -599,7 +546,7 @@ func archivedBranch(b code.ArchivedBranch) *ArchivedBranch {
 		out.Commit = commit(*b.Commit)
 	}
 	if m := b.Merge; m != nil {
-		out.Merge = &BranchMerge{Head: m.Head, By: commitPrincipal(m.By), At: m.At.UTC()}
+		out.Merge = &models.BranchMerge{Head: m.Head, By: commitPrincipal(m.By), At: m.At.UTC()}
 	}
 	if b.AutoMergeEnded != nil {
 		out.AutoMergeEnded = autoMergeEnded(*b.AutoMergeEnded)
@@ -637,22 +584,22 @@ func archivedFilter(ctx context.Context, name, personID *string, issue *int, mer
 }
 
 // branchStatuses maps the domain's branch statuses to the schema's.
-var branchStatuses = map[code.BranchStatus]BranchStatus{
-	code.StatusProcessing: BranchStatusProcessing, code.StatusBlocked: BranchStatusBlocked, code.StatusEmpty: BranchStatusEmpty,
-	code.StatusMerged: BranchStatusMerged, code.StatusReady: BranchStatusReady,
+var branchStatuses = map[code.BranchStatus]models.BranchStatus{
+	code.StatusProcessing: models.BranchStatusProcessing, code.StatusBlocked: models.BranchStatusBlocked, code.StatusEmpty: models.BranchStatusEmpty,
+	code.StatusMerged: models.BranchStatusMerged, code.StatusReady: models.BranchStatusReady,
 }
 
 // checkKinds maps the domain's kinds of checks to the schema's.
-var checkKinds = map[code.CheckKind]BranchCheckKind{
-	code.CheckAnnotation: BranchCheckKindAnnotation, code.CheckApprovals: BranchCheckKindApprovals, code.CheckReviewer: BranchCheckKindReviewer,
-	code.CheckThreads: BranchCheckKindThreads, code.CheckIssue: BranchCheckKindIssue, code.CheckConflict: BranchCheckKindConflict,
+var checkKinds = map[code.CheckKind]models.BranchCheckKind{
+	code.CheckAnnotation: models.BranchCheckKindAnnotation, code.CheckApprovals: models.BranchCheckKindApprovals, code.CheckReviewer: models.BranchCheckKindReviewer,
+	code.CheckThreads: models.BranchCheckKindThreads, code.CheckIssue: models.BranchCheckKindIssue, code.CheckConflict: models.BranchCheckKindConflict,
 	// The kinds Cobranch works out no more, which a branch's stored checks hold until its status is worked out again.
-	"changes_requested": BranchCheckKindChangesRequested, "ai": BranchCheckKindAi,
+	"changes_requested": models.BranchCheckKindChangesRequested, "ai": models.BranchCheckKindAi,
 }
 
 // check is one of a branch's checks as the API shows it, each field only where its kind has it.
-func check(c code.Check) *BranchCheck {
-	out := &BranchCheck{Kind: checkKinds[c.Kind], Met: c.Met}
+func check(c code.Check) *models.BranchCheck {
+	out := &models.BranchCheck{Kind: checkKinds[c.Kind], Met: c.Met}
 	switch c.Kind {
 	case code.CheckAnnotation:
 		out.Name = &c.Name
@@ -669,7 +616,7 @@ func check(c code.Check) *BranchCheck {
 	case code.CheckApprovals:
 		out.Count, out.Required = &c.Count, &c.Required
 		if c.Reviewer != "" {
-			state := ReviewerState(strings.ToUpper(string(c.Reviewer)))
+			state := models.ReviewerState(strings.ToUpper(string(c.Reviewer)))
 			out.ReviewerState = &state
 		}
 	case code.CheckReviewer:
@@ -681,7 +628,7 @@ func check(c code.Check) *BranchCheck {
 				out.AgentID = &id
 			}
 		}
-		state := ReviewerState(strings.ToUpper(string(c.Reviewer)))
+		state := models.ReviewerState(strings.ToUpper(string(c.Reviewer)))
 		out.ReviewerState = &state
 		if c.Reason != "" {
 			out.Reason = &c.Reason
@@ -691,10 +638,10 @@ func check(c code.Check) *BranchCheck {
 }
 
 // mergeMethods maps the schema's merge methods to the domain's.
-var mergeMethods = map[MergeMethod]code.MergeMethod{MergeMethodMerge: code.MethodMerge, MergeMethodFastForward: code.MethodFastForward}
+var mergeMethods = map[models.MergeMethod]code.MergeMethod{models.MergeMethodMerge: code.MethodMerge, models.MergeMethodFastForward: code.MethodFastForward}
 
 // mergeInput is in as the domain takes it; nil asks for the defaults.
-func mergeInput(in *MergeInput) code.MergeInput {
+func mergeInput(in *models.MergeInput) code.MergeInput {
 	var out code.MergeInput
 	if in == nil {
 		return out
@@ -776,6 +723,6 @@ func seconds(wait *int64) *int {
 }
 
 // branchDescription is what a branch says of itself as the schema shows it.
-func branchDescription(d code.BranchDescription) *BranchDescription {
-	return &BranchDescription{Description: d.Markdown, DescriptionHTML: d.HTML, Version: int(d.Version)}
+func branchDescription(d code.BranchDescription) *models.BranchDescription {
+	return &models.BranchDescription{Description: d.Markdown, DescriptionHTML: d.HTML, Version: int(d.Version)}
 }

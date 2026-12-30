@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/auth/authtest"
 	"cobranch.dev/internal/services/orgs"
@@ -90,11 +91,11 @@ func TestOrganizationConnectedApps(t *testing.T) {
 func TestConnectedAppAccess(t *testing.T) {
 	tests := []struct {
 		access auth.OAuthAccess
-		want   ConnectedAppAccess
+		want   models.ConnectedAppAccess
 	}{
-		{auth.OAuthRead, ConnectedAppAccessRead},
-		{auth.OAuthWrite, ConnectedAppAccessWrite},
-		{auth.OAuthAdminister, ConnectedAppAccessAdminister},
+		{auth.OAuthRead, models.ConnectedAppAccessRead},
+		{auth.OAuthWrite, models.ConnectedAppAccessWrite},
+		{auth.OAuthAdminister, models.ConnectedAppAccessAdminister},
 	}
 	for _, tt := range tests {
 		t.Run(string(tt.access), func(t *testing.T) {

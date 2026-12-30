@@ -9,11 +9,13 @@ import (
 	"context"
 	"errors"
 
+	"cobranch.dev/internal/adapters/graphql/executor"
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/repos"
 )
 
 // Chat is the resolver for the chat field.
-func (r *issueResolver) Chat(ctx context.Context, obj *Issue, first int, after *string) (*ChatPage, error) {
+func (r *issueResolver) Chat(ctx context.Context, obj *models.Issue, first int, after *string) (*models.ChatPage, error) {
 	v, subj, err := r.issueChatOf(ctx, obj.OrganizationID, obj.Number)
 	if err != nil {
 		return nil, err
@@ -22,7 +24,7 @@ func (r *issueResolver) Chat(ctx context.Context, obj *Issue, first int, after *
 }
 
 // StartChatThread is the resolver for the startChatThread field.
-func (r *mutationResolver) StartChatThread(ctx context.Context, repositoryID string, branch *string, archivedBranchID *string, input ChatThreadInput) (*ChatThread, error) {
+func (r *mutationResolver) StartChatThread(ctx context.Context, repositoryID string, branch *string, archivedBranchID *string, input models.ChatThreadInput) (*models.ChatThread, error) {
 	v, subj, err := r.chatOf(ctx, repositoryID, branch, archivedBranchID)
 	if err != nil {
 		return nil, err
@@ -31,7 +33,7 @@ func (r *mutationResolver) StartChatThread(ctx context.Context, repositoryID str
 }
 
 // PostChatMessage is the resolver for the postChatMessage field.
-func (r *mutationResolver) PostChatMessage(ctx context.Context, repositoryID string, branch *string, archivedBranchID *string, threadID string, input ChatMessageInput) (*ChatMessage, error) {
+func (r *mutationResolver) PostChatMessage(ctx context.Context, repositoryID string, branch *string, archivedBranchID *string, threadID string, input models.ChatMessageInput) (*models.ChatMessage, error) {
 	v, subj, err := r.chatOf(ctx, repositoryID, branch, archivedBranchID)
 	if err != nil {
 		return nil, err
@@ -40,7 +42,7 @@ func (r *mutationResolver) PostChatMessage(ctx context.Context, repositoryID str
 }
 
 // EditChatMessage is the resolver for the editChatMessage field.
-func (r *mutationResolver) EditChatMessage(ctx context.Context, repositoryID string, branch *string, archivedBranchID *string, threadID string, messageID string, body string, expectedVersion *int) (*ChatMessage, error) {
+func (r *mutationResolver) EditChatMessage(ctx context.Context, repositoryID string, branch *string, archivedBranchID *string, threadID string, messageID string, body string, expectedVersion *int) (*models.ChatMessage, error) {
 	v, subj, err := r.chatOf(ctx, repositoryID, branch, archivedBranchID)
 	if err != nil {
 		return nil, err
@@ -58,7 +60,7 @@ func (r *mutationResolver) DeleteChatMessage(ctx context.Context, repositoryID s
 }
 
 // ResolveChatThread is the resolver for the resolveChatThread field.
-func (r *mutationResolver) ResolveChatThread(ctx context.Context, repositoryID string, branch *string, archivedBranchID *string, threadID string, resolved bool, expectedVersion *int) (*ChatThread, error) {
+func (r *mutationResolver) ResolveChatThread(ctx context.Context, repositoryID string, branch *string, archivedBranchID *string, threadID string, resolved bool, expectedVersion *int) (*models.ChatThread, error) {
 	v, subj, err := r.chatOf(ctx, repositoryID, branch, archivedBranchID)
 	if err != nil {
 		return nil, err
@@ -67,7 +69,7 @@ func (r *mutationResolver) ResolveChatThread(ctx context.Context, repositoryID s
 }
 
 // StartIssueChatThread is the resolver for the startIssueChatThread field.
-func (r *mutationResolver) StartIssueChatThread(ctx context.Context, organizationID string, number int, input ChatThreadInput) (*ChatThread, error) {
+func (r *mutationResolver) StartIssueChatThread(ctx context.Context, organizationID string, number int, input models.ChatThreadInput) (*models.ChatThread, error) {
 	v, subj, err := r.issueChatOf(ctx, organizationID, number)
 	if err != nil {
 		return nil, err
@@ -76,7 +78,7 @@ func (r *mutationResolver) StartIssueChatThread(ctx context.Context, organizatio
 }
 
 // PostIssueChatMessage is the resolver for the postIssueChatMessage field.
-func (r *mutationResolver) PostIssueChatMessage(ctx context.Context, organizationID string, number int, threadID string, input ChatMessageInput) (*ChatMessage, error) {
+func (r *mutationResolver) PostIssueChatMessage(ctx context.Context, organizationID string, number int, threadID string, input models.ChatMessageInput) (*models.ChatMessage, error) {
 	v, subj, err := r.issueChatOf(ctx, organizationID, number)
 	if err != nil {
 		return nil, err
@@ -85,7 +87,7 @@ func (r *mutationResolver) PostIssueChatMessage(ctx context.Context, organizatio
 }
 
 // EditIssueChatMessage is the resolver for the editIssueChatMessage field.
-func (r *mutationResolver) EditIssueChatMessage(ctx context.Context, organizationID string, number int, threadID string, messageID string, body string, expectedVersion *int) (*ChatMessage, error) {
+func (r *mutationResolver) EditIssueChatMessage(ctx context.Context, organizationID string, number int, threadID string, messageID string, body string, expectedVersion *int) (*models.ChatMessage, error) {
 	v, subj, err := r.issueChatOf(ctx, organizationID, number)
 	if err != nil {
 		return nil, err
@@ -103,7 +105,7 @@ func (r *mutationResolver) DeleteIssueChatMessage(ctx context.Context, organizat
 }
 
 // ResolveIssueChatThread is the resolver for the resolveIssueChatThread field.
-func (r *mutationResolver) ResolveIssueChatThread(ctx context.Context, organizationID string, number int, threadID string, resolved bool, expectedVersion *int) (*ChatThread, error) {
+func (r *mutationResolver) ResolveIssueChatThread(ctx context.Context, organizationID string, number int, threadID string, resolved bool, expectedVersion *int) (*models.ChatThread, error) {
 	v, subj, err := r.issueChatOf(ctx, organizationID, number)
 	if err != nil {
 		return nil, err
@@ -112,7 +114,7 @@ func (r *mutationResolver) ResolveIssueChatThread(ctx context.Context, organizat
 }
 
 // Chat is the resolver for the chat field.
-func (r *repositoryResolver) Chat(ctx context.Context, obj *Repository, branch *string, archivedBranchID *string, first int, after *string) (*ChatPage, error) {
+func (r *repositoryResolver) Chat(ctx context.Context, obj *models.Repository, branch *string, archivedBranchID *string, first int, after *string) (*models.ChatPage, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -131,7 +133,7 @@ func (r *repositoryResolver) Chat(ctx context.Context, obj *Repository, branch *
 }
 
 // ChatUpdates is the resolver for the chatUpdates field.
-func (r *subscriptionResolver) ChatUpdates(ctx context.Context, repositoryID string, branch *string, archivedBranchID *string, updatesCursor string) (<-chan *ChatUpdate, error) {
+func (r *subscriptionResolver) ChatUpdates(ctx context.Context, repositoryID string, branch *string, archivedBranchID *string, updatesCursor string) (<-chan *models.ChatUpdate, error) {
 	v, subj, err := r.chatOf(ctx, repositoryID, branch, archivedBranchID)
 	if err != nil {
 		return nil, err
@@ -140,7 +142,7 @@ func (r *subscriptionResolver) ChatUpdates(ctx context.Context, repositoryID str
 }
 
 // IssueChatUpdates is the resolver for the issueChatUpdates field.
-func (r *subscriptionResolver) IssueChatUpdates(ctx context.Context, organizationID string, number int, updatesCursor string) (<-chan *ChatUpdate, error) {
+func (r *subscriptionResolver) IssueChatUpdates(ctx context.Context, organizationID string, number int, updatesCursor string) (<-chan *models.ChatUpdate, error) {
 	v, subj, err := r.issueChatOf(ctx, organizationID, number)
 	if err != nil {
 		return nil, err
@@ -148,7 +150,7 @@ func (r *subscriptionResolver) IssueChatUpdates(ctx context.Context, organizatio
 	return r.followChat(ctx, v, subj, updatesCursor)
 }
 
-// Subscription returns SubscriptionResolver implementation.
-func (r *Resolver) Subscription() SubscriptionResolver { return &subscriptionResolver{r} }
+// Subscription returns executor.SubscriptionResolver implementation.
+func (r *Resolver) Subscription() executor.SubscriptionResolver { return &subscriptionResolver{r} }
 
 type subscriptionResolver struct{ *Resolver }

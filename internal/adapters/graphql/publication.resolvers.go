@@ -7,10 +7,13 @@ package graphql
 
 import (
 	"context"
+
+	"cobranch.dev/internal/adapters/graphql/executor"
+	"cobranch.dev/internal/adapters/graphql/models"
 )
 
 // StartPublicationCheck is the resolver for the startPublicationCheck field.
-func (r *mutationResolver) StartPublicationCheck(ctx context.Context, organizationID string, repositoryID *string) (*PublicationCheck, error) {
+func (r *mutationResolver) StartPublicationCheck(ctx context.Context, organizationID string, repositoryID *string) (*models.PublicationCheck, error) {
 	target, err := publicationOf(ctx, organizationID, repositoryID, "")
 	if err != nil {
 		return nil, err
@@ -23,7 +26,7 @@ func (r *mutationResolver) StartPublicationCheck(ctx context.Context, organizati
 }
 
 // DecidePublicationFinding is the resolver for the decidePublicationFinding field.
-func (r *mutationResolver) DecidePublicationFinding(ctx context.Context, organizationID string, repositoryID *string, checkID string, id string, input PublicationFindingPatch, expectedVersion *int) (*PublicationFinding, error) {
+func (r *mutationResolver) DecidePublicationFinding(ctx context.Context, organizationID string, repositoryID *string, checkID string, id string, input models.PublicationFindingPatch, expectedVersion *int) (*models.PublicationFinding, error) {
 	target, err := publicationOf(ctx, organizationID, repositoryID, checkID)
 	if err != nil {
 		return nil, err
@@ -48,7 +51,7 @@ func (r *mutationResolver) DecidePublicationFinding(ctx context.Context, organiz
 }
 
 // DecideLogFinding is the resolver for the decideLogFinding field.
-func (r *mutationResolver) DecideLogFinding(ctx context.Context, organizationID string, repositoryID string, id string, input LogFindingPatch, expectedVersion *int) (*LogFinding, error) {
+func (r *mutationResolver) DecideLogFinding(ctx context.Context, organizationID string, repositoryID string, id string, input models.LogFindingPatch, expectedVersion *int) (*models.LogFinding, error) {
 	target, err := publicationOf(ctx, organizationID, &repositoryID, "")
 	if err != nil {
 		return nil, err
@@ -77,7 +80,7 @@ func (r *mutationResolver) DecideLogFinding(ctx context.Context, organizationID 
 }
 
 // PublicationChecks is the resolver for the publicationChecks field.
-func (r *organizationResolver) PublicationChecks(ctx context.Context, obj *Organization, first int, after *string) (*PublicationCheckPage, error) {
+func (r *organizationResolver) PublicationChecks(ctx context.Context, obj *models.Organization, first int, after *string) (*models.PublicationCheckPage, error) {
 	target, err := publicationOf(ctx, obj.ID, nil, "")
 	if err != nil {
 		return nil, err
@@ -86,7 +89,7 @@ func (r *organizationResolver) PublicationChecks(ctx context.Context, obj *Organ
 }
 
 // PublicationCheck is the resolver for the publicationCheck field.
-func (r *organizationResolver) PublicationCheck(ctx context.Context, obj *Organization, id string) (*PublicationCheck, error) {
+func (r *organizationResolver) PublicationCheck(ctx context.Context, obj *models.Organization, id string) (*models.PublicationCheck, error) {
 	target, err := publicationOf(ctx, obj.ID, nil, "")
 	if err != nil {
 		return nil, err
@@ -95,7 +98,7 @@ func (r *organizationResolver) PublicationCheck(ctx context.Context, obj *Organi
 }
 
 // Findings is the resolver for the findings field.
-func (r *publicationCheckResolver) Findings(ctx context.Context, obj *PublicationCheck) ([]*PublicationFinding, error) {
+func (r *publicationCheckResolver) Findings(ctx context.Context, obj *models.PublicationCheck) ([]*models.PublicationFinding, error) {
 	if obj.Findings != nil {
 		return obj.Findings, nil
 	}
@@ -111,7 +114,7 @@ func (r *publicationCheckResolver) Findings(ctx context.Context, obj *Publicatio
 }
 
 // PublicationChecks is the resolver for the publicationChecks field.
-func (r *repositoryResolver) PublicationChecks(ctx context.Context, obj *Repository, first int, after *string) (*PublicationCheckPage, error) {
+func (r *repositoryResolver) PublicationChecks(ctx context.Context, obj *models.Repository, first int, after *string) (*models.PublicationCheckPage, error) {
 	target, err := publicationOf(ctx, obj.OrganizationID, &obj.ID, "")
 	if err != nil {
 		return nil, err
@@ -120,7 +123,7 @@ func (r *repositoryResolver) PublicationChecks(ctx context.Context, obj *Reposit
 }
 
 // PublicationCheck is the resolver for the publicationCheck field.
-func (r *repositoryResolver) PublicationCheck(ctx context.Context, obj *Repository, id string) (*PublicationCheck, error) {
+func (r *repositoryResolver) PublicationCheck(ctx context.Context, obj *models.Repository, id string) (*models.PublicationCheck, error) {
 	target, err := publicationOf(ctx, obj.OrganizationID, &obj.ID, "")
 	if err != nil {
 		return nil, err
@@ -129,7 +132,7 @@ func (r *repositoryResolver) PublicationCheck(ctx context.Context, obj *Reposito
 }
 
 // LogFindings is the resolver for the logFindings field.
-func (r *repositoryResolver) LogFindings(ctx context.Context, obj *Repository, runNumber *int, first int, after *string) (*LogFindingPage, error) {
+func (r *repositoryResolver) LogFindings(ctx context.Context, obj *models.Repository, runNumber *int, first int, after *string) (*models.LogFindingPage, error) {
 	target, err := publicationOf(ctx, obj.OrganizationID, &obj.ID, "")
 	if err != nil {
 		return nil, err
@@ -137,7 +140,9 @@ func (r *repositoryResolver) LogFindings(ctx context.Context, obj *Repository, r
 	return r.logFindings(ctx, target, runNumber, first, after)
 }
 
-// PublicationCheck returns PublicationCheckResolver implementation.
-func (r *Resolver) PublicationCheck() PublicationCheckResolver { return &publicationCheckResolver{r} }
+// PublicationCheck returns executor.PublicationCheckResolver implementation.
+func (r *Resolver) PublicationCheck() executor.PublicationCheckResolver {
+	return &publicationCheckResolver{r}
+}
 
 type publicationCheckResolver struct{ *Resolver }

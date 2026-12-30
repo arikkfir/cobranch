@@ -8,6 +8,7 @@ import (
 	"github.com/99designs/gqlgen/graphql"
 	"github.com/vektah/gqlparser/v2/gqlerror"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/orgs"
 )
@@ -35,16 +36,16 @@ func signInFirst(ctx context.Context) error {
 }
 
 // user is u as the API shows them; sessions, organizations and the rest resolve on their own.
-func user(u auth.User) *User {
-	emails := make([]*Email, 0, len(u.Emails))
+func user(u auth.User) *models.User {
+	emails := make([]*models.Email, 0, len(u.Emails))
 	for _, e := range u.Emails {
-		emails = append(emails, &Email{Email: e.Email, Verified: e.Verified})
+		emails = append(emails, &models.Email{Email: e.Email, Verified: e.Verified})
 	}
-	return &User{ID: u.ID.String(), DisplayName: u.DisplayName, Username: optional(u.Username), Version: int(u.Version), Emails: emails}
+	return &models.User{ID: u.ID.String(), DisplayName: u.DisplayName, Username: optional(u.Username), Version: int(u.Version), Emails: emails}
 }
 
 // changeUsername gives the viewer the username they chose, from expectedVersion or from any version without one.
-func (r *Resolver) changeUsername(ctx context.Context, username string, expectedVersion *int) (*User, error) {
+func (r *Resolver) changeUsername(ctx context.Context, username string, expectedVersion *int) (*models.User, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -64,7 +65,7 @@ func (r *Resolver) changeUsername(ctx context.Context, username string, expected
 }
 
 // usernameCheck answers whether a person or an agent holds username, without saying who.
-func (r *Resolver) usernameCheck(ctx context.Context, username string) (*UsernameCheck, error) {
+func (r *Resolver) usernameCheck(ctx context.Context, username string) (*models.UsernameCheck, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -76,11 +77,11 @@ func (r *Resolver) usernameCheck(ctx context.Context, username string) (*Usernam
 	if err != nil {
 		return nil, fail(ctx, err, "username", "Checking the username")
 	}
-	return &UsernameCheck{Username: name, Taken: taken}, nil
+	return &models.UsernameCheck{Username: name, Taken: taken}, nil
 }
 
 // principal answers who holds username, as its address shows them.
-func (r *Resolver) principal(ctx context.Context, username string) (*Profile, error) {
+func (r *Resolver) principal(ctx context.Context, username string) (*models.Profile, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -89,23 +90,23 @@ func (r *Resolver) principal(ctx context.Context, username string) (*Profile, er
 	if err != nil {
 		return nil, fail(ctx, err, "principal", "Finding who holds the username")
 	}
-	out := &Profile{ID: found.ID.String(), Kind: ProfileKind(upper(found.Kind)), Username: found.Username, DisplayName: found.DisplayName,
-		Organizations: make([]*ProfileOrganization, 0, len(found.Organizations))}
+	out := &models.Profile{ID: found.ID.String(), Kind: models.ProfileKind(upper(found.Kind)), Username: found.Username, DisplayName: found.DisplayName,
+		Organizations: make([]*models.ProfileOrganization, 0, len(found.Organizations))}
 	for _, org := range found.Organizations {
-		out.Organizations = append(out.Organizations, &ProfileOrganization{ID: org.ID.String(), Slug: org.Slug, Name: org.Name, Roles: mapAll(org.Roles, role)})
+		out.Organizations = append(out.Organizations, &models.ProfileOrganization{ID: org.ID.String(), Slug: org.Slug, Name: org.Name, Roles: mapAll(org.Roles, role)})
 	}
 	return out, nil
 }
 
 // sessions lists the viewer's live sessions, marking the request's own.
-func (r *Resolver) sessions(ctx context.Context, v auth.Authentication) ([]*Session, error) {
+func (r *Resolver) sessions(ctx context.Context, v auth.Authentication) ([]*models.Session, error) {
 	all, err := r.Sessions.Sessions(ctx, v.User.ID)
 	if err != nil {
 		return nil, errors.New("the sessions could not be listed")
 	}
-	out := make([]*Session, 0, len(all))
+	out := make([]*models.Session, 0, len(all))
 	for _, s := range all {
-		out = append(out, &Session{
+		out = append(out, &models.Session{
 			ID: s.ID.String(), CreatedAt: s.CreatedAt, LastSeenAt: s.LastSeenAt, ExpiresAt: minTime(s.IdleExpiresAt, s.ExpiresAt),
 			UserAgent: s.UserAgent, IP: s.IP, Current: s.ID == v.Session.ID,
 		})
