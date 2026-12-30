@@ -15,7 +15,6 @@ import (
 	"cobranch.dev/internal/services/git"
 	"cobranch.dev/internal/services/orgs"
 	"cobranch.dev/internal/services/orgs/orgstest"
-	"cobranch.dev/internal/services/repos"
 )
 
 // attentionFixture is an organization with two repositories: website, where Max is a Developer (who merges and
@@ -154,39 +153,6 @@ func (tt attentionCase) run(t *testing.T) {
 	}
 	if fmt.Sprint(names) != fmt.Sprint(tt.want) {
 		t.Errorf("Attention() = %q, want %q", names, tt.want)
-	}
-}
-
-// TestAttentionCount checks how many of a repository's branches wait for a viewer: none that only runs its jobs, and
-// none of another repository.
-func TestAttentionCount(t *testing.T) {
-	t.Parallel()
-	f := newAttentionFixture()
-	f.branch(f.website, "wip/mine", f.max.ID, code.StatusProcessing, 1)
-	f.branch(f.website, "agent/ready", f.ann, code.StatusReady, 2)
-	f.branch(f.website, "feature/theirs", f.ann, code.StatusBlocked, 3, unapproved)
-	f.branch(f.website, "fix/old", f.max.ID, code.StatusBlocked, 30)
-	f.branch(f.book, "fix/notes", f.max.ID, code.StatusBlocked, 5)
-	f.branch(f.book, "ready/theirs", f.ann, code.StatusReady, 6)
-	tests := []struct {
-		name    string
-		viewer  code.Viewer
-		repoID  uuid.UUID
-		want    int64
-		wantErr error
-	}{
-		{name: "one's own Blocked head, a review and a merge", viewer: f.max, repoID: f.website, want: 3},
-		{name: "one's own Blocked head where one only reads", viewer: f.max, repoID: f.book, want: 1},
-		{name: "one who doesn't read the repository", viewer: f.nia, repoID: f.website, wantErr: repos.ErrNotFound},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			got, err := f.service.AttentionCount(context.Background(), tt.viewer, tt.repoID)
-			if got != tt.want || !errors.Is(err, tt.wantErr) {
-				t.Errorf("AttentionCount() = %d, %v; want %d, %v", got, err, tt.want, tt.wantErr)
-			}
-		})
 	}
 }
 

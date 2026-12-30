@@ -2,6 +2,7 @@ package overview
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -14,25 +15,23 @@ import (
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/live"
+	"cobranch.dev/internal/services/orgs"
 	"cobranch.dev/internal/services/repos"
 )
 
-// movingDays is how many days a branch counts as moving after its last push; after them it is quiet.
-const movingDays = 7
-
-// RepositoryStanding is how a repository stands now, as a viewer sees it: where main runs, and how many branches, runs
-// and issues are open.
+// RepositoryStanding is how a repository stands now, as a viewer sees it: where main runs, its open branches, and how
+// many runs and issues are open.
 type RepositoryStanding struct {
+	RepoID uuid.UUID
+	// Repo is its slug.
+	Repo string
 	Main Main
-	// OpenBranchCount counts the live branches, but main, that aren't merged, and MovingBranchCount those of them whose
-	// head moved in the last week.
-	OpenBranchCount   int64
-	MovingBranchCount int64
-	// NeedsViewerCount counts the branches that wait for the viewer to act, and QueuedBranchCount those the merge queue
-	// holds; both nil for a visitor, whom no branch needs and who doesn't see the queue.
-	NeedsViewerCount  *int64
-	QueuedBranchCount *int64
-	RunningRunCount   int64
+	// Branches sum up its open branches, and list those that moved last.
+	Branches        code.OpenBranches
+	RunningRunCount int64
+	// People wrote the branches of Branches.Moving, the one whose branch moved last first; while none moves, it is
+	// whoever pushed last.
+	People []code.Actor
 	// Issues counts the repository's issues; nil for a viewer who doesn't read them.
 	Issues *RepositoryIssues
 }
@@ -42,6 +41,9 @@ type Main struct {
 	Commit string
 	// Liveness is the worst of its environments', and Undelivered with none.
 	Liveness Liveness
+	// LiveSince is when the last of its environments got its commit, while it is Live; nil otherwise, and once that isn't
+	// known any more.
+	LiveSince *time.Time
 	// Environments are those that follow main, but the ones in dry mode, by target.
 	Environments []MainEnvironment
 }
@@ -112,9 +114,9 @@ func (e MainEnvironment) liveness() Liveness {
 	return Live
 }
 
-// weigh sets the liveness of each of m's environments, and of m, the worst of them.
+// weigh sets the liveness of each of m's environments, and of m, the worst of them, and since when it is Live.
 func (m *Main) weigh() {
-	m.Liveness = Undelivered
+	m.Liveness, m.LiveSince = Undelivered, nil
 	for i := range m.Environments {
 		e := &m.Environments[i]
 		e.Liveness = e.liveness()
@@ -122,51 +124,132 @@ func (m *Main) weigh() {
 			m.Liveness = e.Liveness
 		}
 	}
-}
-
-// RepositoryStanding answers how the repository stands now, as v sees it. It takes repo.read, and answers
-// repos.ErrNotFound without it; its issues take issues.read on the repository.
-func (s *Service) RepositoryStanding(ctx context.Context, v Viewer, repoID uuid.UUID) (RepositoryStanding, error) {
-	ctx, span := tracer.Start(ctx, "overview.Service.RepositoryStanding", trace.WithAttributes(attribute.String("cobranch.repository.id", repoID.String())))
-	defer span.End()
-	permissions, visiting, err := s.reads(ctx, v, repoID)
-	if err != nil {
-		return RepositoryStanding{}, recordFailure(span, "reading the repository's standing", err)
+	if m.Liveness != Live {
+		return
 	}
-	st, err := s.store.RepositoryStanding(ctx, repoID, time.Now().AddDate(0, 0, -movingDays))
-	if err != nil {
-		return RepositoryStanding{}, recordFailure(span, "reading the repository's standing", err)
-	}
-	st.Main.weigh()
-	if slices.Contains(permissions, issues.PermRead) {
-		if st.Issues, err = s.store.RepositoryIssues(ctx, repoID); err != nil {
-			return RepositoryStanding{}, recordFailure(span, "counting the repository's issues", err)
+	for _, e := range m.Environments {
+		if e.HeldSince == nil {
+			m.LiveSince = nil
+			return
+		}
+		if m.LiveSince == nil || e.HeldSince.After(*m.LiveSince) {
+			m.LiveSince = e.HeldSince
 		}
 	}
-	if visiting {
-		return st, nil
-	}
-	if st.QueuedBranchCount, err = s.store.QueuedBranchCount(ctx, repoID); err != nil {
-		return RepositoryStanding{}, recordFailure(span, "counting the merge queue", err)
-	}
-	needsViewerCount, err := s.branches.AttentionCount(ctx, v, repoID)
+}
+
+// RepositoryStanding answers how one of the organization's repositories stands now, as v sees it. It takes repo.read,
+// and answers repos.ErrNotFound without it; its issues take issues.read on the repository.
+func (s *Service) RepositoryStanding(ctx context.Context, v Viewer, orgID, repoID uuid.UUID) (RepositoryStanding, error) {
+	ctx, span := tracer.Start(ctx, "overview.Service.RepositoryStanding", trace.WithAttributes(attribute.String("cobranch.repository.id", repoID.String())))
+	defer span.End()
+	standings, err := s.standings(ctx, v, orgID, []uuid.UUID{repoID})
 	if err != nil {
-		return RepositoryStanding{}, recordFailure(span, "counting the branches that need the viewer", err)
+		return RepositoryStanding{}, recordFailure(span, "reading the repository's standing", err)
 	}
-	st.NeedsViewerCount = &needsViewerCount
-	return st, nil
+	if len(standings) == 0 {
+		return RepositoryStanding{}, repos.ErrNotFound
+	}
+	return standings[0], nil
+}
+
+// RepositoryStandings answers how each of the organization's repositories that v reads stands now, as RepositoryStanding
+// answers each, by slug. The lists of repositories show them. It takes org.view, and answers
+// orgs.ErrNotFound without it.
+func (s *Service) RepositoryStandings(ctx context.Context, v Viewer, orgID uuid.UUID) ([]RepositoryStanding, error) {
+	ctx, span := tracer.Start(ctx, "overview.Service.RepositoryStandings", trace.WithAttributes(attribute.String("cobranch.organization.id", orgID.String())))
+	defer span.End()
+	if err := s.authz.Can(ctx, v.ID, orgs.PermView, auth.ScopeOrganization, orgID); err != nil {
+		if errors.Is(err, auth.ErrForbidden) {
+			err = orgs.ErrNotFound
+		}
+		return nil, recordFailure(span, "reading the repositories' standings", err)
+	}
+	standings, err := s.standings(ctx, v, orgID, nil)
+	return standings, recordFailure(span, "reading the repositories' standings", err)
+}
+
+// standings is how those of the organization's repositories of repoIDs that v reads stand, or of all of them for nil, by
+// slug: one read of each part, however many they are.
+func (s *Service) standings(ctx context.Context, v Viewer, orgID uuid.UUID, repoIDs []uuid.UUID) ([]RepositoryStanding, error) {
+	readIDs, err := s.authz.Repositories(ctx, v.ID, orgID, repos.PermRead)
+	if err != nil {
+		return nil, fmt.Errorf("listing the repositories the viewer reads: %w", err)
+	}
+	if repoIDs != nil {
+		readIDs = slices.DeleteFunc(readIDs, func(id uuid.UUID) bool { return !slices.Contains(repoIDs, id) })
+	}
+	if len(readIDs) == 0 {
+		return nil, nil
+	}
+	issueRepoIDs, err := s.authz.Repositories(ctx, v.ID, orgID, issues.PermRead)
+	if err != nil {
+		return nil, fmt.Errorf("listing the repositories whose issues the viewer reads: %w", err)
+	}
+	standings, err := s.store.RepositoryStandings(ctx, readIDs)
+	if err != nil {
+		return nil, fmt.Errorf("reading the repositories: %w", err)
+	}
+	branches, err := s.branches.OpenBranches(ctx, v, orgID, readIDs)
+	if err != nil {
+		return nil, fmt.Errorf("summing up the open branches: %w", err)
+	}
+	issueCounts, err := s.store.RepositoryIssues(ctx, readIDs)
+	if err != nil {
+		return nil, fmt.Errorf("counting the issues: %w", err)
+	}
+	for i := range standings {
+		st := &standings[i]
+		st.Main.weigh()
+		if open := branches[st.RepoID]; open != nil {
+			st.Branches = *open
+		}
+		if authors := movingAuthors(st.Branches.Moving); len(authors) > 0 {
+			st.People = authors
+		}
+		if slices.Contains(issueRepoIDs, st.RepoID) {
+			counts := issueCounts[st.RepoID]
+			st.Issues = &counts
+		}
+	}
+	return standings, nil
+}
+
+// movingAuthors are the principals who wrote the heads of branches, each once, in the branches' order.
+func movingAuthors(branches []code.BranchSummary) []code.Actor {
+	var authors []code.Actor
+	for _, b := range branches {
+		if b.Author != nil && !slices.ContainsFunc(authors, func(a code.Actor) bool { return a.ID == b.Author.ID }) {
+			authors = append(authors, *b.Author)
+		}
+	}
+	return authors
 }
 
 // FollowRepositoryStanding sends the repository's standing, as RepositoryStanding answers it, at once, then again each
 // time it changes, until ctx ends or a read fails, and then closes the channel. The repository's pages follow it.
-func (s *Service) FollowRepositoryStanding(ctx context.Context, v Viewer, repoID uuid.UUID) (<-chan RepositoryStanding, error) {
+func (s *Service) FollowRepositoryStanding(ctx context.Context, v Viewer, orgID, repoID uuid.UUID) (<-chan RepositoryStanding, error) {
 	ctx, span := tracer.Start(ctx, "overview.Service.FollowRepositoryStanding", trace.WithAttributes(attribute.String("cobranch.repository.id", repoID.String())))
 	defer span.End()
-	standings, err := live.Follow(ctx, s.notifier, live.Poll, func(ctx context.Context) (RepositoryStanding, error) { return s.RepositoryStanding(ctx, v, repoID) }, repoID)
+	standings, err := live.Follow(ctx, s.notifier, live.Poll, func(ctx context.Context) (RepositoryStanding, error) {
+		return s.RepositoryStanding(ctx, v, orgID, repoID)
+	}, repoID)
 	if err != nil {
 		return nil, recordFailure(span, "following the repository's standing", err)
 	}
 	return standings, nil
+}
+
+// FollowRepositoryStandings sends the standings of the organization's repositories, as RepositoryStandings answers them,
+// at once, then again each time one changes, until ctx ends or a read fails, and then closes the channel. The lists of
+// repositories follow them.
+func (s *Service) FollowRepositoryStandings(ctx context.Context, v Viewer, orgID uuid.UUID) (<-chan []RepositoryStanding, error) {
+	ctx, span := tracer.Start(ctx, "overview.Service.FollowRepositoryStandings", trace.WithAttributes(attribute.String("cobranch.organization.id", orgID.String())))
+	defer span.End()
+	standings, err := live.Follow(ctx, s.notifier, live.Poll, func(ctx context.Context) ([]RepositoryStanding, error) {
+		return s.RepositoryStandings(ctx, v, orgID)
+	}, orgID)
+	return standings, recordFailure(span, "following the repositories' standings", err)
 }
 
 // reads lists what v holds at the repository, or answers repos.ErrNotFound when v doesn't read it, and reports whether

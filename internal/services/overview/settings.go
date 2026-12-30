@@ -19,11 +19,13 @@ import (
 	"cobranch.dev/internal/services/webhooks"
 )
 
-// Repositories answers what an organization takes of what its limits cap, for a viewer with org.read, and who holds the
-// roles that reach a repository, for a viewer with repo.read; the repositories' service is one.
+// Repositories answers what an organization takes of what its limits cap, for a viewer with org.read, who holds the
+// roles that reach a repository, for a viewer with repo.read, and the repositories the installation's home lists: the
+// repositories' service.
 type Repositories interface {
 	Usage(ctx context.Context, v Viewer, orgID uuid.UUID) (repos.Usage, error)
 	Access(ctx context.Context, v Viewer, repoID uuid.UUID) ([]repos.Access, error)
+	Home(ctx context.Context, v Viewer, yoursAfter, publicAfter string) (repos.Home, error)
 }
 
 // CheckLister lists the publication checks of a repository, for a viewer with repo.manage, or of an organization's own

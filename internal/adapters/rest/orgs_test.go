@@ -140,7 +140,6 @@ func newOrgFixture(t *testing.T) *orgFixture {
 	f.artifactStore.Now, f.artifactStore.RepoSlugs[f.website.ID] = now, "website"
 	f.artifacts = artifacts.NewService(f.artifactStore, auth.NewAuthorizer(store), markdown.New(nil, nil)).WithFiles(&artifactstest.Files{})
 	f.overviewStore = overviewtest.NewStore()
-	f.overview = overview.NewService(f.overviewStore, auth.NewAuthorizer(store), f.repos, f.publication, f.reviewers, f.code)
 	f.push = code.Push{ID: uuid.New(), Pusher: &code.Principal{ID: f.olivia.User.ID, DisplayName: "Olivia"}, Transport: git.TransportHTTPS, At: now,
 		Branches: []string{"main", "feature"}}
 	f.addBranches()
@@ -207,6 +206,7 @@ func (f *orgFixture) addIssues() {
 	f.store.AddUser(f.scout.ID, f.scout.Name)
 	f.issues = issues.NewService(f.issueStore, markdown.New(nil, nil), auth.NewAuthorizer(f.store)).WithAgents(f.agents, f.agentStore, issuestest.Comments{Store: f.chatStore, Issues: f.issueStore}).WithFiles(f.artifacts)
 	f.issues.SetClock(func() time.Time { return now })
+	f.overview = overview.NewService(f.overviewStore, auth.NewAuthorizer(f.store), f.repos, f.publication, f.reviewers, f.code, f.issues)
 }
 
 // addChats gives the fixture the chats' service, with the Console at https://cobranch.test, over a store that knows the

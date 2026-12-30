@@ -340,7 +340,7 @@ func (s *Store) PublicEntries(ctx context.Context, withoutIDs []uuid.UUID, after
 			continue
 		}
 		org := s.Orgs.Orgs[r.OrgID]
-		e := repos.HomeEntry{RepoID: id, OrganizationSlug: org.Slug, OrganizationName: org.Name, Slug: r.Slug, Name: r.Name,
+		e := repos.HomeEntry{RepoID: id, OrgID: org.ID, OrganizationSlug: org.Slug, OrganizationName: org.Name, Slug: r.Slug, Name: r.Name,
 			Description: r.Description, Visibility: repos.VisibilityPublic, PushedAt: s.RepoSummaries[id].LastPushAt}
 		if after == nil || repos.CompareHome(e.Cursor(), *after) > 0 {
 			out = append(out, e)

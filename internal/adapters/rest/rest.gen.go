@@ -2297,6 +2297,27 @@ func (e MirrorPlanChangeAction) Valid() bool {
 	}
 }
 
+// Defines values for MovingBranchNeed.
+const (
+	MovingBranchFix    MovingBranchNeed = "fix"
+	MovingBranchMerge  MovingBranchNeed = "merge"
+	MovingBranchReview MovingBranchNeed = "review"
+)
+
+// Valid indicates whether the value is a known member of the MovingBranchNeed enum.
+func (e MovingBranchNeed) Valid() bool {
+	switch e {
+	case MovingBranchFix:
+		return true
+	case MovingBranchMerge:
+		return true
+	case MovingBranchReview:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NearestLimitResource.
 const (
 	LimitedArtifacts    NearestLimitResource = "artifacts"
@@ -3918,6 +3939,21 @@ type AnnotationInput struct {
 // AnnotationStatus Where an annotation stands, in any order its principal sets them.
 type AnnotationStatus string
 
+// Answered What the viewer did since the day began that others waited for.
+type Answered struct {
+	// MergedBranchCount The branches they merged.
+	MergedBranchCount int64 `json:"mergedBranchCount"`
+
+	// PlanCount The agents' plans they approved or asked to change.
+	PlanCount int64 `json:"planCount"`
+
+	// QuestionCount Their messages that answered an agent in the thread of its task.
+	QuestionCount int64 `json:"questionCount"`
+
+	// ReviewCount The reviews they gave.
+	ReviewCount int64 `json:"reviewCount"`
+}
+
 // App An app a person let act as them through OAuth, as its client document names it.
 type App struct {
 	// Id The URL of the app's client document, which is its client ID.
@@ -4487,6 +4523,31 @@ type BranchStops struct {
 
 // BranchStopsAt The stop it stands at: the first with a requirement it doesn't meet, queue once it is Ready, and live once it merged.
 type BranchStopsAt string
+
+// BranchSummary A branch, live or archived, with how far it got, as a list that shows no more of it names it.
+type BranchSummary struct {
+	// Author Who wrote its head; absent when no principal matches the author.
+	Author *Actor             `json:"author,omitempty"`
+	Id     openapi_types.UUID `json:"id"`
+
+	// Name Its name, without refs/heads/.
+	Name string `json:"name"`
+
+	// Number Its own number in its repository, which it keeps for good.
+	Number int `json:"number"`
+
+	// Repository The slug of the repository it is of.
+	Repository string `json:"repository"`
+
+	// Status Where a branch stands as a request to merge into its base, the first that holds: processing while the push worker hasn't worked out its last push, a required annotation on its head is pending or in progress, a required agent's review task for its head is open, or any review task for its head is while its approvals fall short; blocked when it has commits to merge and a requirement holds them back, a required person's approval among them; empty when it has none; merged when a merge took its head into its base; ready otherwise.
+	Status BranchStatus `json:"status"`
+
+	// Stops How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the one they are told in. main has none, and a visitor reads none of an archived branch whose head main doesn't hold.
+	Stops *BranchStops `json:"stops,omitempty"`
+
+	// UpdatedAt When a push last moved its head.
+	UpdatedAt time.Time `json:"updatedAt"`
+}
 
 // CandidateRef The merge queue's candidate that a run or an environment on its hidden branch is of; left out of any other. Cobranch keeps it after the hidden branch is gone.
 type CandidateRef struct {
@@ -5850,7 +5911,7 @@ type HomeGroup struct {
 	Repositories []HomeRow                 `json:"repositories"`
 }
 
-// HomeRow A repository as the home lists it, with what a visitor reads of it and no more.
+// HomeRow A repository as the home lists it: in yours as the viewer sees it, and in public with what a visitor reads of it and no more.
 type HomeRow struct {
 	Organization struct {
 		Name string `json:"name"`
@@ -5865,6 +5926,9 @@ type HomeRow struct {
 		Slug        string                      `json:"slug"`
 		Visibility  HomeRowRepositoryVisibility `json:"visibility"`
 	} `json:"repository"`
+
+	// Standing How a repository stands now, as the viewer sees it.
+	Standing RepositoryStanding `json:"standing"`
 }
 
 // HomeRowRepositoryVisibility defines model for HomeRow.Repository.Visibility.
@@ -6956,6 +7020,15 @@ type LabelPatch struct {
 	Name *string `json:"name,omitempty"`
 }
 
+// LandedBranches The branches that merged into main since the day began.
+type LandedBranches struct {
+	// Branches The 50 of them that merged last, the latest first.
+	Branches []BranchSummary `json:"branches"`
+
+	// Count All of them.
+	Count int64 `json:"count"`
+}
+
 // Language A programming language, and how much is written in it.
 type Language struct {
 	// Bytes The bytes of the files written in it.
@@ -6992,6 +7065,15 @@ type LinkOrigin string
 
 // LinkVerb What a branch does for an issue it works on: it fixes the issue, or it is part of the work on it, which more branches finish. Only a branch that fixes an issue takes it to merged and delivered.
 type LinkVerb string
+
+// ListedRepositoryStanding One of an organization's repositories, and how it stands.
+type ListedRepositoryStanding struct {
+	// Repository The repository's slug.
+	Repository string `json:"repository"`
+
+	// Standing How a repository stands now, as the viewer sees it.
+	Standing RepositoryStanding `json:"standing"`
+}
 
 // LiveStop The environments that follow a branch's base, where its merge runs. Not started until it merges, it is then running until each of them held the merge, waiting while a member paused one that doesn't, failed when a delivery to one gave up or its workloads fail, and done from then on. It is skipped when no environment follows its base.
 type LiveStop struct {
@@ -7119,6 +7201,9 @@ type MainStanding struct {
 
 	// Environments The environments that follow it, but those in dry mode, by target.
 	Environments []MainEnvironment `json:"environments"`
+
+	// LiveSince When the last of its environments got the commit it holds; absent unless state is live, and once that isn't known any more.
+	LiveSince *time.Time `json:"liveSince,omitempty"`
 
 	// State How far an environment that follows main got with it, and for main the worst of its environments. failed, its newest delivery failed; unhealthy, its objects aren't all well; delivering, a delivery or the rollout after it is on its way; undelivered, it got no commit yet, or no environment follows main; live, it runs its commit well.
 	State Liveness `json:"state"`
@@ -7619,6 +7704,35 @@ type ModelsSummary struct {
 	UsedModelCount int64 `json:"usedModelCount"`
 }
 
+// MovingBranch A branch that waits for the viewer or moves, and the repository it is of.
+type MovingBranch struct {
+	// Branch One of a repository's live branches and the commit it is at. Every branch but main is a request to merge into its base, main, and carries its status; main carries none of base, status, ahead and behind, and its checks are empty.
+	Branch Branch `json:"branch"`
+
+	// Issues The issues it works on that the viewer reads, those it fixes first, then those it is part of, each by number.
+	Issues []RelatedIssue `json:"issues"`
+
+	// Need Why it waits for the viewer: fix, a Blocked head they wrote; review, an approval they may give; merge, Ready and theirs to merge. Absent for one that only moves.
+	Need *MovingBranchNeed `json:"need,omitempty"`
+
+	// Repository The repository's slug.
+	Repository string `json:"repository"`
+}
+
+// MovingBranchNeed Why it waits for the viewer: fix, a Blocked head they wrote; review, an approval they may give; merge, Ready and theirs to merge. Absent for one that only moves.
+type MovingBranchNeed string
+
+// MovingBranches A page of the branches that wait for the viewer, then of those that move.
+type MovingBranches struct {
+	Branches []MovingBranch `json:"branches"`
+
+	// Count Those on every page.
+	Count int64 `json:"count"`
+
+	// NeedsViewerCount Those of them that wait for the viewer, whether or not they moved in the last 7 days.
+	NeedsViewerCount int64 `json:"needsViewerCount"`
+}
+
 // MyTask The task a task token works, the slug of its organization, which the harness's calls name, its agent's standing instructions, which the task starts from, and email, which its commits carry, and the issue or the private conversation whose chat it talks in.
 type MyTask struct {
 	// AgentEmail The email of the task's agent, verified, so that the commits that carry it are the agent's.
@@ -7849,10 +7963,13 @@ type NumberedBranch struct {
 
 // OpenBranchCounts The repository's live branches, but main, that aren't merged.
 type OpenBranchCounts struct {
+	// BlockedCount Those that are Blocked.
+	BlockedCount int64 `json:"blockedCount"`
+
 	// MovingCount Those whose head moved in the last 7 days; the others are quiet.
 	MovingCount int64 `json:"movingCount"`
 
-	// NeedsViewerCount Those that wait for the viewer to fix, review or merge them, as listOrganizationAttention says why, over the 1,000 that moved last; absent to a visitor.
+	// NeedsViewerCount Those that wait for the viewer to fix, review or merge them, as listOrganizationAttention says why; absent to a visitor.
 	NeedsViewerCount *int64 `json:"needsViewerCount,omitempty"`
 
 	// OpenCount All of them.
@@ -7926,6 +8043,9 @@ type OrganizationOverview struct {
 
 	// Members The organization's members.
 	Members int64 `json:"members"`
+
+	// MovingBranches Those that aren't merged and whose head moved in the last 7 days, whatever the period.
+	MovingBranches int64 `json:"movingBranches"`
 
 	// Outcomes How the tasks that totals counts stand now.
 	Outcomes TaskOutcomes `json:"outcomes"`
@@ -8024,6 +8144,24 @@ type OrganizationSpend struct {
 
 	// Zone The time zone its days begin and end in.
 	Zone string `json:"zone"`
+}
+
+// OrganizationToday What an organization's work comes to right now, as the viewer sees it.
+type OrganizationToday struct {
+	// Answered What the viewer did since the day began that others waited for.
+	Answered Answered `json:"answered"`
+
+	// Issues The issues whose agents wait for the viewer; absent for a viewer who reads no issues.
+	Issues *WaitingIssues `json:"issues,omitempty"`
+
+	// Landed The branches that merged into main since the day began.
+	Landed LandedBranches `json:"landed"`
+
+	// Mains Where the main of each repository the viewer reads runs, by the repository's slug.
+	Mains []RepositoryMain `json:"mains"`
+
+	// Moving A page of the branches that wait for the viewer, then of those that move.
+	Moving MovingBranches `json:"moving"`
 }
 
 // OrganizationUsage What an organization takes of what its limits cap, with the Git data of each of its repositories the viewer reads.
@@ -8819,6 +8957,15 @@ type RepositoryIssueCounts struct {
 	OpenCount    int64 `json:"openCount"`
 }
 
+// RepositoryMain Where the main of one of an organization's repositories runs.
+type RepositoryMain struct {
+	// Main The repository's default branch, and where it runs.
+	Main MainStanding `json:"main"`
+
+	// Repository The repository's slug.
+	Repository string `json:"repository"`
+}
+
 // RepositoryReviewer A reviewer of a repository's pushes, of either level.
 type RepositoryReviewer struct {
 	// Agent Who is behind a commit's author or committer, a push, an annotation, a review, a merge or a deletion, who an issue is assigned to, created it or changed it, and the agent of a review task; absent from a person until the push worker maps their email, and from the rest once its principal is gone.
@@ -8896,6 +9043,12 @@ type RepositoryStanding struct {
 
 	// Main The repository's default branch, and where it runs.
 	Main MainStanding `json:"main"`
+
+	// Moving The 30 of its open branches whose head moved last, of those that moved in the last 7 days, the latest first.
+	Moving []BranchSummary `json:"moving"`
+
+	// People Who works on it, people and agents alike: whoever wrote the heads of moving, the one whose branch moved last first; while none moves, whoever pushed last.
+	People []Actor `json:"people"`
 
 	// RunningRunCount The job runs that are running, those that wait or are queued left out.
 	RunningRunCount int64 `json:"runningRunCount"`
@@ -10013,6 +10166,24 @@ type VisibilityChange struct {
 
 // VisibilityChangeVisibility public, which everyone sees while the installation allows public access, and a repository only while its organization is public too; private, which only those granted it see.
 type VisibilityChangeVisibility string
+
+// WaitingIssue An issue whose agent waits for the viewer, as its drive's needs says.
+type WaitingIssue struct {
+	// Issue A piece of the organization's work, named by its organization's issue key and its number.
+	Issue Issue `json:"issue"`
+
+	// Question What the agent last wrote in the thread of its task, its first 1,000 characters, in Markdown; absent unless it waits for an answer.
+	Question *string `json:"question,omitempty"`
+}
+
+// WaitingIssues The issues whose agents wait for the viewer; absent for a viewer who reads no issues.
+type WaitingIssues struct {
+	// Count All of them.
+	Count int64 `json:"count"`
+
+	// Issues The 50 of them that changed last, the latest first.
+	Issues []WaitingIssue `json:"issues"`
+}
 
 // Webhook A webhook of the organization's or of one of its repositories, as its managers see it: never its headers' values or its signing secret.
 type Webhook struct {
@@ -12284,6 +12455,15 @@ type GetOrganizationSpendParams struct {
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
+// ListRepositoryStandingsParams defines parameters for ListRepositoryStandings.
+type ListRepositoryStandingsParams struct {
+	// WaitSeconds How many seconds to wait for the list to change while it is still the one If-None-Match names; at most 15, so a server that stops lets every wait end first.
+	WaitSeconds *WaitForChange `form:"waitSeconds,omitempty" json:"waitSeconds,omitempty"`
+
+	// IfNoneMatch The ETag of the answer the caller holds; while it is still theirs, the answer is 304.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
 // ListTasksParams defines parameters for ListTasks.
 type ListTasksParams struct {
 	// AgentID Only this agent's tasks, by its ID.
@@ -12343,6 +12523,24 @@ type GetTranscriptStreamParams struct {
 
 // GetTranscriptEntryParams defines parameters for GetTranscriptEntry.
 type GetTranscriptEntryParams struct {
+	// IfNoneMatch The ETag of the answer the caller holds; while it is still theirs, the answer is 304.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
+// GetOrganizationTodayParams defines parameters for GetOrganizationToday.
+type GetOrganizationTodayParams struct {
+	// Zone The IANA time zone the day begins in, such as Asia/Jerusalem; UTC when absent.
+	Zone *string `form:"zone,omitempty" json:"zone,omitempty"`
+
+	// PrincipalID Only the branches, moving and landed, whose head this principal wrote, by its ID; everyone's when absent.
+	PrincipalID *openapi_types.UUID `form:"principal,omitempty" json:"principal,omitempty"`
+
+	// Cursor Where the page of moving branches starts, as the previous page's Link names it; the first when left out. Opaque.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// WaitSeconds How many seconds to wait for the list to change while it is still the one If-None-Match names; at most 15, so a server that stops lets every wait end first.
+	WaitSeconds *WaitForChange `form:"waitSeconds,omitempty" json:"waitSeconds,omitempty"`
+
 	// IfNoneMatch The ETag of the answer the caller holds; while it is still theirs, the answer is 304.
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
@@ -13687,7 +13885,7 @@ type ServerInterface interface {
 	// GetRepositorySettingsSummary How each part of the repository's settings stands, in a few counts each: who reaches it, its secrets, mirrors, webhooks, reviewers and publication check. Takes repo.read, held rather than anyone's. A part that takes a permission of its own is absent for a viewer without it, never zero. With If-None-Match and wait, it waits up to wait seconds for the summary to change before it answers 304, so a client follows the summary by asking again with the answer's ETag.
 	// (GET /orgs/{org}/repos/{repo}/settings-summary)
 	GetRepositorySettingsSummary(w http.ResponseWriter, r *http.Request, org Org, repo Repo, params GetRepositorySettingsSummaryParams)
-	// GetRepositoryStanding How the repository stands now: main's commit and how far each environment that follows it got with it, how many branches are open and which of them moved in the last week, how many job runs are running, and its open issues. Takes repo.read. The issues are absent for a viewer who doesn't read them, and to a visitor so are the merge queue's length and how many branches need the viewer. With If-None-Match and wait, it waits up to wait seconds for the standing to change before it answers 304, so a client follows the standing by asking again with the answer's ETag.
+	// GetRepositoryStanding How the repository stands now: main's commit and how far each environment that follows it got with it, how many branches are open and which of them moved in the last week, who works on it, how many job runs are running, and its open issues. Takes repo.read. The issues are absent for a viewer who doesn't read them, and to a visitor so are the merge queue's length and how many branches need the viewer. With If-None-Match and wait, it waits up to wait seconds for the standing to change before it answers 304, so a client follows the standing by asking again with the answer's ETag.
 	// (GET /orgs/{org}/repos/{repo}/standing)
 	GetRepositoryStanding(w http.ResponseWriter, r *http.Request, org Org, repo Repo, params GetRepositoryStandingParams)
 	// GetRepositoryStatistics What the repository did over a period of days in a time zone, the last 30 by default: the branches it merged, how long a push took to go live, how its job runs and its deliveries ended, the commits of each day by people, by agents and by automation, and who wrote them; and what it is now: its languages, its licenses, how many commits it has, its latest tag and the size of its Git data. Takes repo.read.
@@ -13774,6 +13972,9 @@ type ServerInterface interface {
 	// GetOrganizationSpend What the organization's agents spent in a month, in a time zone: each agent's tasks queued then and what its calls then cost, with the costliest of those tasks that the viewer sees, and what each model's calls then read, wrote and cost. Takes org.read. The counts and amounts count every task of the organization, those on repositories the viewer doesn't read too, as its usage counts every repository.
 	// (GET /orgs/{org}/spend)
 	GetOrganizationSpend(w http.ResponseWriter, r *http.Request, org Org, params GetOrganizationSpendParams)
+	// ListRepositoryStandings How each of the organization's repositories that the viewer reads stands now, by slug, as getRepositoryStanding says it of one. Takes org.view. With If-None-Match and wait, it waits up to wait seconds for a standing to change before it answers 304, so a client follows them by asking again with the answer's ETag.
+	// (GET /orgs/{org}/standings)
+	ListRepositoryStandings(w http.ResponseWriter, r *http.Request, org Org, params ListRepositoryStandingsParams)
 	// ListTasks A page of the organization's tasks, newest first, leaving out those on repositories the viewer doesn't read, and those of issues the viewer doesn't read; takes org.read. With If-None-Match and wait, it waits up to wait seconds for the page to change before it answers 304, so a client follows the page by asking again with the answer's ETag.
 	// (GET /orgs/{org}/tasks)
 	ListTasks(w http.ResponseWriter, r *http.Request, org Org, params ListTasksParams)
@@ -13798,6 +13999,9 @@ type ServerInterface interface {
 	// GetTranscriptEntry One entry of a task's transcript, by its number; who reads the transcript reads it.
 	// (GET /orgs/{org}/tasks/{number}/transcript/{seq})
 	GetTranscriptEntry(w http.ResponseWriter, r *http.Request, org Org, number TaskNumber, seq int, params GetTranscriptEntryParams)
+	// GetOrganizationToday What the organization's work comes to right now: a page of 50 of the branches that wait for the viewer to fix, review or merge them, by that need in that order, and then of those whose head moved in the last 7 days, the latest moved first in each group; the issues whose agents wait for the viewer; the branches that merged since the day began in the zone, the last merged first; where each repository's main runs; and what the viewer answered since then. Takes org.read. Branches and mains are those of the repositories the viewer reads, and a viewer who reads no issues gets none of them, nor their count. With If-None-Match and wait, it waits up to wait seconds for the answer to change before it answers 304, so a client follows it by asking again with the answer's ETag.
+	// (GET /orgs/{org}/today)
+	GetOrganizationToday(w http.ResponseWriter, r *http.Request, org Org, params GetOrganizationTodayParams)
 	// GetOrganizationUsage What the organization takes of what its limits cap, each against the limit that applies, with the Git data of each of its repositories the viewer reads; takes org.read. The totals count every repository, those the viewer doesn't read too. With If-None-Match and wait, it waits up to wait seconds for the usage to change before it answers 304, so a client follows the usage by asking again with the answer's ETag.
 	// (GET /orgs/{org}/usage)
 	GetOrganizationUsage(w http.ResponseWriter, r *http.Request, org Org, params GetOrganizationUsageParams)
@@ -33105,6 +33309,69 @@ func (siw *ServerInterfaceWrapper) GetOrganizationSpend(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// ListRepositoryStandings operation middleware
+func (siw *ServerInterfaceWrapper) ListRepositoryStandings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListRepositoryStandingsParams
+
+	// ------------- Optional query parameter "waitSeconds" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "waitSeconds", r.URL.Query(), &params.WaitSeconds, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "waitSeconds"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "waitSeconds", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRepositoryStandings(w, r, org, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTasks operation middleware
 func (siw *ServerInterfaceWrapper) ListTasks(w http.ResponseWriter, r *http.Request) {
 
@@ -33620,6 +33887,108 @@ func (siw *ServerInterfaceWrapper) GetTranscriptEntry(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetTranscriptEntry(w, r, org, number, seq, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetOrganizationToday operation middleware
+func (siw *ServerInterfaceWrapper) GetOrganizationToday(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetOrganizationTodayParams
+
+	// ------------- Optional query parameter "zone" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "zone", r.URL.Query(), &params.Zone, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "zone"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "zone", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "principal" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "principal", r.URL.Query(), &params.PrincipalID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "principal"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "principal", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "waitSeconds" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "waitSeconds", r.URL.Query(), &params.WaitSeconds, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "waitSeconds"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "waitSeconds", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOrganizationToday(w, r, org, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -34569,6 +34938,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/usage", wrapper.GetOrganizationUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/overview", wrapper.GetOrganizationOverview)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/settings-summary", wrapper.GetOrganizationSettingsSummary)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/today", wrapper.GetOrganizationToday)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/standings", wrapper.ListRepositoryStandings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/attention", wrapper.ListOrganizationAttention)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/activity", wrapper.ListOrganizationActivity)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/leave", wrapper.LeaveOrganization)
@@ -71254,6 +71625,114 @@ func (response GetOrganizationSpenddefaultApplicationProblemPlusJSONResponse) Vi
 	return err
 }
 
+type ListRepositoryStandingsRequestObject struct {
+	Org    Org `json:"org"`
+	Params ListRepositoryStandingsParams
+}
+
+type ListRepositoryStandingsResponseObject interface {
+	VisitListRepositoryStandingsResponse(w http.ResponseWriter) error
+}
+
+type ListRepositoryStandings200ResponseHeaders struct {
+	ETag string
+}
+
+type ListRepositoryStandings200JSONResponse struct {
+	Body struct {
+		Repositories []ListedRepositoryStanding `json:"repositories"`
+	}
+	Headers ListRepositoryStandings200ResponseHeaders
+}
+
+func (response ListRepositoryStandings200JSONResponse) VisitListRepositoryStandingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRepositoryStandings304ResponseHeaders struct {
+	ETag string
+}
+
+type ListRepositoryStandings304Response struct {
+	Headers ListRepositoryStandings304ResponseHeaders
+}
+
+func (response ListRepositoryStandings304Response) VisitListRepositoryStandingsResponse(w http.ResponseWriter) error {
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(304)
+	return nil
+}
+
+type ListRepositoryStandings400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListRepositoryStandings400ApplicationProblemPlusJSONResponse) VisitListRepositoryStandingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRepositoryStandings401ApplicationProblemPlusJSONResponse Problem
+
+func (response ListRepositoryStandings401ApplicationProblemPlusJSONResponse) VisitListRepositoryStandingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRepositoryStandings404ApplicationProblemPlusJSONResponse Problem
+
+func (response ListRepositoryStandings404ApplicationProblemPlusJSONResponse) VisitListRepositoryStandingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRepositoryStandingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListRepositoryStandingsdefaultApplicationProblemPlusJSONResponse) VisitListRepositoryStandingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListTasksRequestObject struct {
 	Org    Org `json:"org"`
 	Params ListTasksParams
@@ -72177,6 +72656,116 @@ type GetTranscriptEntrydefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetTranscriptEntrydefaultApplicationProblemPlusJSONResponse) VisitGetTranscriptEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOrganizationTodayRequestObject struct {
+	Org    Org `json:"org"`
+	Params GetOrganizationTodayParams
+}
+
+type GetOrganizationTodayResponseObject interface {
+	VisitGetOrganizationTodayResponse(w http.ResponseWriter) error
+}
+
+type GetOrganizationToday200ResponseHeaders struct {
+	ETag string
+	Link *string
+}
+
+type GetOrganizationToday200JSONResponse struct {
+	Body    OrganizationToday
+	Headers GetOrganizationToday200ResponseHeaders
+}
+
+func (response GetOrganizationToday200JSONResponse) VisitGetOrganizationTodayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	if response.Headers.Link != nil {
+		w.Header().Set("Link", fmt.Sprint(*response.Headers.Link))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOrganizationToday304ResponseHeaders struct {
+	ETag string
+}
+
+type GetOrganizationToday304Response struct {
+	Headers GetOrganizationToday304ResponseHeaders
+}
+
+func (response GetOrganizationToday304Response) VisitGetOrganizationTodayResponse(w http.ResponseWriter) error {
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(304)
+	return nil
+}
+
+type GetOrganizationToday400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetOrganizationToday400ApplicationProblemPlusJSONResponse) VisitGetOrganizationTodayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOrganizationToday401ApplicationProblemPlusJSONResponse Problem
+
+func (response GetOrganizationToday401ApplicationProblemPlusJSONResponse) VisitGetOrganizationTodayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOrganizationToday404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetOrganizationToday404ApplicationProblemPlusJSONResponse) VisitGetOrganizationTodayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOrganizationTodaydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetOrganizationTodaydefaultApplicationProblemPlusJSONResponse) VisitGetOrganizationTodayResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -74675,7 +75264,7 @@ type StrictServerInterface interface {
 	// GetRepositorySettingsSummary How each part of the repository's settings stands, in a few counts each: who reaches it, its secrets, mirrors, webhooks, reviewers and publication check. Takes repo.read, held rather than anyone's. A part that takes a permission of its own is absent for a viewer without it, never zero. With If-None-Match and wait, it waits up to wait seconds for the summary to change before it answers 304, so a client follows the summary by asking again with the answer's ETag.
 	// (GET /orgs/{org}/repos/{repo}/settings-summary)
 	GetRepositorySettingsSummary(ctx context.Context, request GetRepositorySettingsSummaryRequestObject) (GetRepositorySettingsSummaryResponseObject, error)
-	// GetRepositoryStanding How the repository stands now: main's commit and how far each environment that follows it got with it, how many branches are open and which of them moved in the last week, how many job runs are running, and its open issues. Takes repo.read. The issues are absent for a viewer who doesn't read them, and to a visitor so are the merge queue's length and how many branches need the viewer. With If-None-Match and wait, it waits up to wait seconds for the standing to change before it answers 304, so a client follows the standing by asking again with the answer's ETag.
+	// GetRepositoryStanding How the repository stands now: main's commit and how far each environment that follows it got with it, how many branches are open and which of them moved in the last week, who works on it, how many job runs are running, and its open issues. Takes repo.read. The issues are absent for a viewer who doesn't read them, and to a visitor so are the merge queue's length and how many branches need the viewer. With If-None-Match and wait, it waits up to wait seconds for the standing to change before it answers 304, so a client follows the standing by asking again with the answer's ETag.
 	// (GET /orgs/{org}/repos/{repo}/standing)
 	GetRepositoryStanding(ctx context.Context, request GetRepositoryStandingRequestObject) (GetRepositoryStandingResponseObject, error)
 	// GetRepositoryStatistics What the repository did over a period of days in a time zone, the last 30 by default: the branches it merged, how long a push took to go live, how its job runs and its deliveries ended, the commits of each day by people, by agents and by automation, and who wrote them; and what it is now: its languages, its licenses, how many commits it has, its latest tag and the size of its Git data. Takes repo.read.
@@ -74762,6 +75351,9 @@ type StrictServerInterface interface {
 	// GetOrganizationSpend What the organization's agents spent in a month, in a time zone: each agent's tasks queued then and what its calls then cost, with the costliest of those tasks that the viewer sees, and what each model's calls then read, wrote and cost. Takes org.read. The counts and amounts count every task of the organization, those on repositories the viewer doesn't read too, as its usage counts every repository.
 	// (GET /orgs/{org}/spend)
 	GetOrganizationSpend(ctx context.Context, request GetOrganizationSpendRequestObject) (GetOrganizationSpendResponseObject, error)
+	// ListRepositoryStandings How each of the organization's repositories that the viewer reads stands now, by slug, as getRepositoryStanding says it of one. Takes org.view. With If-None-Match and wait, it waits up to wait seconds for a standing to change before it answers 304, so a client follows them by asking again with the answer's ETag.
+	// (GET /orgs/{org}/standings)
+	ListRepositoryStandings(ctx context.Context, request ListRepositoryStandingsRequestObject) (ListRepositoryStandingsResponseObject, error)
 	// ListTasks A page of the organization's tasks, newest first, leaving out those on repositories the viewer doesn't read, and those of issues the viewer doesn't read; takes org.read. With If-None-Match and wait, it waits up to wait seconds for the page to change before it answers 304, so a client follows the page by asking again with the answer's ETag.
 	// (GET /orgs/{org}/tasks)
 	ListTasks(ctx context.Context, request ListTasksRequestObject) (ListTasksResponseObject, error)
@@ -74786,6 +75378,9 @@ type StrictServerInterface interface {
 	// GetTranscriptEntry One entry of a task's transcript, by its number; who reads the transcript reads it.
 	// (GET /orgs/{org}/tasks/{number}/transcript/{seq})
 	GetTranscriptEntry(ctx context.Context, request GetTranscriptEntryRequestObject) (GetTranscriptEntryResponseObject, error)
+	// GetOrganizationToday What the organization's work comes to right now: a page of 50 of the branches that wait for the viewer to fix, review or merge them, by that need in that order, and then of those whose head moved in the last 7 days, the latest moved first in each group; the issues whose agents wait for the viewer; the branches that merged since the day began in the zone, the last merged first; where each repository's main runs; and what the viewer answered since then. Takes org.read. Branches and mains are those of the repositories the viewer reads, and a viewer who reads no issues gets none of them, nor their count. With If-None-Match and wait, it waits up to wait seconds for the answer to change before it answers 304, so a client follows it by asking again with the answer's ETag.
+	// (GET /orgs/{org}/today)
+	GetOrganizationToday(ctx context.Context, request GetOrganizationTodayRequestObject) (GetOrganizationTodayResponseObject, error)
 	// GetOrganizationUsage What the organization takes of what its limits cap, each against the limit that applies, with the Git data of each of its repositories the viewer reads; takes org.read. The totals count every repository, those the viewer doesn't read too. With If-None-Match and wait, it waits up to wait seconds for the usage to change before it answers 304, so a client follows the usage by asking again with the answer's ETag.
 	// (GET /orgs/{org}/usage)
 	GetOrganizationUsage(ctx context.Context, request GetOrganizationUsageRequestObject) (GetOrganizationUsageResponseObject, error)
@@ -84821,6 +85416,33 @@ func (sh *strictHandler) GetOrganizationSpend(w http.ResponseWriter, r *http.Req
 	}
 }
 
+// ListRepositoryStandings operation middleware
+func (sh *strictHandler) ListRepositoryStandings(w http.ResponseWriter, r *http.Request, org Org, params ListRepositoryStandingsParams) {
+	var request ListRepositoryStandingsRequestObject
+
+	request.Org = org
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListRepositoryStandings(ctx, request.(ListRepositoryStandingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRepositoryStandings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRepositoryStandingsResponseObject); ok {
+		if err := validResponse.VisitListRepositoryStandingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListTasks operation middleware
 func (sh *strictHandler) ListTasks(w http.ResponseWriter, r *http.Request, org Org, params ListTasksParams) {
 	var request ListTasksRequestObject
@@ -85049,6 +85671,33 @@ func (sh *strictHandler) GetTranscriptEntry(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetTranscriptEntryResponseObject); ok {
 		if err := validResponse.VisitGetTranscriptEntryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetOrganizationToday operation middleware
+func (sh *strictHandler) GetOrganizationToday(w http.ResponseWriter, r *http.Request, org Org, params GetOrganizationTodayParams) {
+	var request GetOrganizationTodayRequestObject
+
+	request.Org = org
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetOrganizationToday(ctx, request.(GetOrganizationTodayRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetOrganizationToday")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetOrganizationTodayResponseObject); ok {
+		if err := validResponse.VisitGetOrganizationTodayResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

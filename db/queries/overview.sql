@@ -1,7 +1,7 @@
 -- OverviewCounts counts, as they stand, the organization's members and agents, its open issues and those opened from
 -- since until until, among those of the scopes of issue_scope_ids, repositories and single issues, or among all of them
--- without it, the live branches but main of the repositories of repo_ids that are Ready and Blocked, the agents with a task running, and
--- the tasks queued.
+-- without it, the live branches but main of the repositories of repo_ids that are Ready and Blocked, and those that
+-- aren't merged whose head moved from moved_since on, the agents with a task running, and the tasks queued.
 -- name: OverviewCounts :one
 SELECT
     (SELECT count(*) FROM memberships m WHERE m.org_id = @org_id)::bigint AS member_count,
@@ -14,6 +14,9 @@ SELECT
      WHERE b.repo_id = ANY (@repo_ids::uuid[]) AND b.archived_at IS NULL AND b.name <> 'main' AND NOT starts_with(b.name, 'cobranch/') AND b.status = 'ready')::bigint AS ready_branch_count,
     (SELECT count(*) FROM branches b
      WHERE b.repo_id = ANY (@repo_ids::uuid[]) AND b.archived_at IS NULL AND b.name <> 'main' AND NOT starts_with(b.name, 'cobranch/') AND b.status = 'blocked')::bigint AS blocked_branch_count,
+    (SELECT count(*) FROM branches b
+     WHERE b.repo_id = ANY (@repo_ids::uuid[]) AND b.archived_at IS NULL AND b.name <> 'main' AND NOT starts_with(b.name, 'cobranch/')
+       AND b.status IS DISTINCT FROM 'merged' AND b.updated_at >= @moved_since)::bigint AS moving_branch_count,
     (SELECT count(DISTINCT t.agent_id) FROM agent_tasks t WHERE t.org_id = @org_id AND t.state = 'running')::bigint AS working_agent_count,
     (SELECT count(*) FROM agent_tasks t WHERE t.org_id = @org_id AND t.state = 'queued')::bigint AS queued_task_count;
 

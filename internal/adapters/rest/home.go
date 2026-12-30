@@ -10,7 +10,7 @@ import (
 	"github.com/oapi-codegen/nullable"
 
 	"cobranch.dev/internal/services/auth"
-	"cobranch.dev/internal/services/repos"
+	"cobranch.dev/internal/services/overview"
 )
 
 // GetHome answers the installation's home as the viewer sees it, or 304 while it is what If-None-Match names.
@@ -26,7 +26,7 @@ func (a api) GetHome(ctx context.Context, req GetHomeRequestObject) (GetHomeResp
 	if req.Params.PublicAfter != nil {
 		publicAfter = *req.Params.PublicAfter
 	}
-	home, err := a.repos.Home(ctx, v, yoursAfter, publicAfter)
+	home, err := a.overview.Home(ctx, v, yoursAfter, publicAfter)
 	if errors.Is(err, auth.ErrUnauthenticated) {
 		return nil, errUnauthenticated
 	}
@@ -45,14 +45,15 @@ func (a api) GetHome(ctx context.Context, req GetHomeRequestObject) (GetHomeResp
 	return answer, err
 }
 
-// homeGroup is g as the API shows it: each entry's names, description, visibility and last push, and nothing else.
-func homeGroup(g repos.HomeGroup) HomeGroup {
-	out := HomeGroup{Repositories: make([]HomeRow, 0, len(g.Entries)), Next: nullable.NewNullNullable[string]()}
+// homeGroup is g as the API shows it: each row's names, description, visibility, last push and standing, and nothing
+// else.
+func homeGroup(g overview.HomeGroup) HomeGroup {
+	out := HomeGroup{Repositories: make([]HomeRow, 0, len(g.Rows)), Next: nullable.NewNullNullable[string]()}
 	if g.Next != "" {
 		out.Next = nullable.NewNullableWithValue(g.Next)
 	}
-	for _, e := range g.Entries {
-		row := HomeRow{PushedAt: nullable.NewNullNullable[time.Time]()}
+	for _, e := range g.Rows {
+		row := HomeRow{PushedAt: nullable.NewNullNullable[time.Time](), Standing: repositoryStanding(e.Standing)}
 		row.Organization.Slug, row.Organization.Name = e.OrganizationSlug, e.OrganizationName
 		row.Repository.Slug, row.Repository.Name, row.Repository.Description = e.Slug, e.Name, e.Description
 		row.Repository.Visibility = HomeRowRepositoryVisibility(e.Visibility)
@@ -66,7 +67,7 @@ func homeGroup(g repos.HomeGroup) HomeGroup {
 
 // homeLinks is the Link header of a page of the home: each group's next page, titled with the group, on the other
 // group's page as params asked for it; empty when both groups are on their last.
-func homeLinks(params GetHomeParams, home repos.Home) string {
+func homeLinks(params GetHomeParams, home overview.Home) string {
 	var links []string
 	for _, group := range []struct {
 		title, parameter, next string

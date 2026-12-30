@@ -14,10 +14,17 @@ import (
 	"cobranch.dev/internal/services/repos"
 )
 
-// websiteRow is the website as the home lists it once it was pushed to at now, with its visibility: all a row holds.
-func websiteRow(visibility string) string {
+// websiteRow is the website as the home lists it once it was pushed to at now, with its visibility, and what waits for
+// the viewer and in the queue, which a visitor isn't told: all a row holds.
+func websiteRow(visibility string, isVisitor bool) string {
+	needs, queued := `"needsViewerCount":1,`, `,"queuedCount":0`
+	if isVisitor {
+		needs, queued = "", ""
+	}
 	return `{"organization":{"name":"Acme","slug":"acme"},"pushedAt":"2026-10-30T12:00:00Z",` +
-		`"repository":{"description":"","name":"Website","slug":"website","visibility":"` + visibility + `"}}`
+		`"repository":{"description":"","name":"Website","slug":"website","visibility":"` + visibility + `"},` +
+		`"standing":{"branches":{"blockedCount":1,"movingCount":0,` + needs + `"openCount":2` + queued + `},"issues":{"blockedCount":0,"openCount":0},` +
+		`"main":{"environments":[],"state":"undelivered"},"moving":[],"people":[],"runningRunCount":0}}`
 }
 
 // pushedPublicWebsite turns Acme and the website public, and has the website pushed to at now.
@@ -58,17 +65,17 @@ func TestHomeAPI(t *testing.T) {
 	r01Cursor := repos.HomeCursor{Group: "yours", PushedAt: &r01PushedAt, OrganizationSlug: "acme", Slug: "r01"}.String()
 	publicCursor := repos.HomeCursor{Group: "public", PushedAt: &now, OrganizationSlug: "acme", Slug: "website"}.String()
 	runOrgCases(t, []orgCase{
-		{name: "signed out", method: "GET", path: fixed("/v1/home"), before: pushedPublicWebsite, wantStatus: 200, check: homeIs("", websiteRow("public"))},
+		{name: "signed out", method: "GET", path: fixed("/v1/home"), before: pushedPublicWebsite, wantStatus: 200, check: homeIs("", websiteRow("public", true))},
 		{name: "signed out while the installation forbids public access", method: "GET", path: fixed("/v1/home"), wantStatus: 401,
 			wantCode: "auth.unauthenticated"},
 		{name: "signed in, a member of nothing", viewer: nia, method: "GET", path: fixed("/v1/home"), before: pushedPublicWebsite, wantStatus: 200,
-			check: homeIs("", websiteRow("public"))},
+			check: homeIs("", websiteRow("public", true))},
 		{name: "signed in, a member of nothing, nothing public", viewer: nia, method: "GET", path: fixed("/v1/home"), wantStatus: 200, check: homeIs("", "")},
 		{name: "an Owner's own, which public leaves out", viewer: olivia, method: "GET", path: fixed("/v1/home"), before: pushedPublicWebsite, wantStatus: 200,
-			check: homeIs(websiteRow("public"), "")},
+			check: homeIs(websiteRow("public", false), "")},
 		{name: "an Owner's private repository shows to them alone", viewer: olivia, method: "GET", path: fixed("/v1/home"),
 			before: func(f *orgFixture) { f.repoStore.RepoSummaries[f.website.ID] = repos.Summary{LastPushAt: now} }, wantStatus: 200,
-			check: homeIs(websiteRow("private"), "")},
+			check: homeIs(websiteRow("private", false), "")},
 		{name: "a page of an Owner's own links the next, on the public page asked for", viewer: olivia, method: "GET",
 			path: func(*orgFixture) string { return "/v1/home?publicAfter=" + publicCursor }, before: thirteenPushed, wantStatus: 200,
 			wantHeader: http.Header{"Link": {`<?publicAfter=` + publicCursor + `&yoursAfter=` + r01Cursor + `>; rel="next"; title="yours"`}}},

@@ -151,6 +151,8 @@ func TestOverviewStore(t *testing.T) {
 	seedOverview(t, f)
 	s := NewOverviewStore(f.pool)
 	ctx := context.Background()
+	// Of website's two open branches, stray stopped moving.
+	exec(ctx, t, f.pool, "UPDATE branches SET updated_at = now() - interval '8 days' WHERE repo_id = $1 AND name = 'stray'", f.website.ID)
 	period := func(from, to, zone string) overview.Period {
 		p, err := overview.PeriodIn(from, to, zone, overviewDay)
 		if err != nil {
@@ -199,9 +201,9 @@ func TestOverviewStore(t *testing.T) {
 				t.Errorf("Overview() = days %q, repositories %q; want %q, %q", days, repos, tt.wantDays, tt.wantRepo)
 			}
 			if got.MemberCount != members || got.AgentCount != agentCount || got.WorkingAgents != 1 || got.QueuedTasks != 1 ||
-				[2]int64{got.ReadyBranches, got.BlockedBranches} != tt.wantReady || got.Issues == nil || *got.Issues != (overview.Issues{OpenCount: 1, OpenedCount: tt.wantOpened}) {
-				t.Errorf("Overview() counts = %d members, %d agents, %d working, %d queued, %d ready, %d blocked, issues %+v; want %d, %d, 1, 1, %v, {1 %d}",
-					got.MemberCount, got.AgentCount, got.WorkingAgents, got.QueuedTasks, got.ReadyBranches, got.BlockedBranches, got.Issues, members, agentCount, tt.wantReady, tt.wantOpened)
+				[2]int64{got.ReadyBranches, got.BlockedBranches} != tt.wantReady || got.MovingBranches != tt.wantReady[0] || got.Issues == nil || *got.Issues != (overview.Issues{OpenCount: 1, OpenedCount: tt.wantOpened}) {
+				t.Errorf("Overview() counts = %d members, %d agents, %d working, %d queued, %d ready, %d blocked, %d moving, issues %+v; want %d, %d, 1, 1, %v, the Ready one moving, {1 %d}",
+					got.MemberCount, got.AgentCount, got.WorkingAgents, got.QueuedTasks, got.ReadyBranches, got.BlockedBranches, got.MovingBranches, got.Issues, members, agentCount, tt.wantReady, tt.wantOpened)
 			}
 		})
 	}

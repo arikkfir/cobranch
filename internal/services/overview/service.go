@@ -37,14 +37,15 @@ type Store interface {
 	SettingsCounts(ctx context.Context, orgID uuid.UUID) (SettingsCounts, error)
 	// RepositorySettingsCounts counts what the parts of the repository's settings hold of its own now.
 	RepositorySettingsCounts(ctx context.Context, repoID uuid.UUID) (RepositorySettingsCounts, error)
-	// RepositoryStanding reads how the repository stands: main's commit and the environments that follow it, its open
-	// branches, those whose head moved since movedSince as moving, and its running runs. It leaves every Liveness and
-	// the counts that not every viewer sees unset.
-	RepositoryStanding(ctx context.Context, repoID uuid.UUID, movedSince time.Time) (RepositoryStanding, error)
-	// RepositoryIssues counts the repository's open and Blocked issues.
-	RepositoryIssues(ctx context.Context, repoID uuid.UUID) (*RepositoryIssues, error)
-	// QueuedBranchCount counts the branches the repository's merge queue holds, which no visitor may read.
-	QueuedBranchCount(ctx context.Context, repoID uuid.UUID) (*int64, error)
+	// RepositoryStandings reads how each of the repositories of repoIDs stands, by slug: main's commit and the
+	// environments that follow it, its running runs, and in People whoever pushed last. It leaves the rest unset, every
+	// Liveness with it.
+	RepositoryStandings(ctx context.Context, repoIDs []uuid.UUID) ([]RepositoryStanding, error)
+	// RepositoryIssues counts the open and Blocked issues of each of the repositories of repoIDs, by ID; one without any
+	// may be left out.
+	RepositoryIssues(ctx context.Context, repoIDs []uuid.UUID) (map[uuid.UUID]RepositoryIssues, error)
+	// Answered counts what the principal did in the organization from since on that others waited for.
+	Answered(ctx context.Context, orgID, principalID uuid.UUID, since time.Time) (Answered, error)
 	// RepositoryStatistics sums up what the repository did over p. It leaves Period, Days, People, Agents and
 	// Facts unset.
 	RepositoryStatistics(ctx context.Context, repoID uuid.UUID, p Period) (RepositoryStatistics, error)
@@ -54,32 +55,36 @@ type Store interface {
 	AuthorDays(ctx context.Context, repoID uuid.UUID, p Period) ([]AuthorDay, error)
 }
 
-// Branches says which branches need a viewer: the service of the repositories' code (code.Service).
+// Branches answers what an organization's branches come to for a viewer: the service of the repositories' code
+// (code.Service).
 type Branches interface {
-	// AttentionCount counts the repository's branches that wait for v to act.
-	AttentionCount(ctx context.Context, v Viewer, repoID uuid.UUID) (int64, error)
+	OpenBranches(ctx context.Context, v Viewer, orgID uuid.UUID, repoIDs []uuid.UUID) (map[uuid.UUID]*code.OpenBranches, error)
+	MovingBranches(ctx context.Context, v Viewer, orgID uuid.UUID, q code.MovingQuery) (code.MovingPage, error)
+	LandedBranches(ctx context.Context, v Viewer, orgID, authorID uuid.UUID, since time.Time) (code.LandedBranches, error)
 }
 
 // Service answers the figures of an organization and of its repositories.
 type Service struct {
 	store Store
 	authz *auth.Authorizer
-	// repositories, checks and reviewers answer the parts of the settings' summaries that other services know.
+	// repositories, checks and reviewers answer the parts of the settings' summaries that other services know, and
+	// repositories the home's lists.
 	repositories Repositories
 	checks       CheckLister
 	reviewers    ReviewerLister
-	// branches says which of a repository's branches need whoever reads its standing.
+	// branches says which branches need whoever reads, and which move, and issues which issues wait for them.
 	branches Branches
+	issues   IssueReader
 	// notifier says when an organization's figures may have changed, for those who follow them; nil, which never says,
 	// leaves followers to read again once a minute.
 	notifier live.Notifier
 }
 
-// NewService returns a Service over store, checking permissions with authz, which takes an organization's usage and who
-// reaches a repository from repositories, their publication checks from checks, a repository's reviewers from reviewers,
-// and what its branches need from branches.
-func NewService(store Store, authz *auth.Authorizer, repositories Repositories, checks CheckLister, reviewers ReviewerLister, branches Branches) *Service {
-	return &Service{store: store, authz: authz, repositories: repositories, checks: checks, reviewers: reviewers, branches: branches}
+// NewService returns a Service over store, checking permissions with authz, which takes an organization's usage, who
+// reaches a repository and the home's lists from repositories, their publication checks from checks, a repository's
+// reviewers from reviewers, what its branches come to from branches, and the issues of its Today from issues.
+func NewService(store Store, authz *auth.Authorizer, repositories Repositories, checks CheckLister, reviewers ReviewerLister, branches Branches, issues IssueReader) *Service {
+	return &Service{store: store, authz: authz, repositories: repositories, checks: checks, reviewers: reviewers, branches: branches, issues: issues}
 }
 
 // Viewer is who an operation runs for: a signed-in user, or the user or API key a credential acts as.
@@ -147,6 +152,9 @@ func everyDay(p Period, days []Day) []Day {
 // recordFailure records err on span as the failure of what, and wraps it, unless it is an answer the viewer's request earns.
 func recordFailure(span trace.Span, what string, err error) error {
 	var verr *orgs.ValidationError
+	if err == nil {
+		return nil
+	}
 	if errors.Is(err, orgs.ErrNotFound) || errors.Is(err, repos.ErrNotFound) || errors.As(err, &verr) {
 		return err
 	}

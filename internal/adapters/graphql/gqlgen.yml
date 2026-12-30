@@ -74,6 +74,8 @@ models:
       spend: { resolver: true }
       conversation: { resolver: true }
       attention: { resolver: true }
+      today: { resolver: true }
+      repositoryStandings: { resolver: true }
       activity: { resolver: true }
       overview: { resolver: true }
       settingsSummary: { resolver: true }

@@ -53,15 +53,15 @@ WHERE b.org_id = $1 AND b.repo_id = $2 AND b.id = $3 AND b.archived_at IS NOT NU
 -- name: BranchLinks :many
 SELECT issue_id, verb, link_origin, verb_origin, unlinked, issue_key FROM branch_issues WHERE branch_id = $1 ORDER BY linked_at, issue_id;
 
--- LinkedIssues lists the issues that the branches branch_ids names, of one repository, are linked to: those a branch fixes
--- first, then those it is part of, each by number.
+-- LinkedIssues lists the issues that the branches branch_ids names, of the repositories of repo_ids, are linked to: those
+-- a branch fixes first, then those it is part of, each by number.
 -- name: LinkedIssues :many
 SELECT l.branch_id, i.id, i.repo_id, o.issue_key, i.number, i.title, i.status
 FROM branch_issues l
     JOIN branches b ON b.id = l.branch_id
     JOIN issues i ON i.id = l.issue_id
     JOIN organizations o ON o.id = i.org_id
-WHERE b.repo_id = @repo_id AND l.branch_id = ANY (@branch_ids::uuid[]) AND NOT l.unlinked
+WHERE b.repo_id = ANY (@repo_ids::uuid[]) AND l.branch_id = ANY (@branch_ids::uuid[]) AND NOT l.unlinked
 ORDER BY l.branch_id, l.verb = 'part-of', i.number;
 
 -- LockBranchText locks a live branch, so its links change one change at a time, and reads its text: its name, its

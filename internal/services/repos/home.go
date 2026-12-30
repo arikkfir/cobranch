@@ -26,8 +26,10 @@ const HomePageSize = 12
 
 // HomeEntry is a repository as the home lists it: what a visitor reads of it and no more.
 type HomeEntry struct {
-	// RepoID is the repository's ID, which tells the public group what the viewer's own already lists; no API shows it.
+	// RepoID is the repository's ID, which tells the public group what the viewer's own already lists, and OrgID its
+	// organization's; no API shows them.
 	RepoID           uuid.UUID
+	OrgID            uuid.UUID
 	OrganizationSlug string
 	OrganizationName string
 	Slug             string
@@ -209,7 +211,7 @@ func (s *Service) homeYours(ctx context.Context, v Viewer) ([]HomeEntry, error) 
 			return nil, fmt.Errorf("reading the last pushes of organization %s: %w", org.ID, err)
 		}
 		for _, r := range list {
-			entries = append(entries, HomeEntry{RepoID: r.ID, OrganizationSlug: org.Slug, OrganizationName: org.Name, Slug: r.Slug,
+			entries = append(entries, HomeEntry{RepoID: r.ID, OrgID: org.ID, OrganizationSlug: org.Slug, OrganizationName: org.Name, Slug: r.Slug,
 				Name: r.Name, Description: r.Description, Visibility: r.Visibility, PushedAt: summaries[r.ID].LastPushAt})
 		}
 	}

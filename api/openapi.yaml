@@ -1266,6 +1266,108 @@ paths:
           $ref: "#/components/responses/Problem"
         default:
           $ref: "#/components/responses/Problem"
+  /orgs/{org}/today:
+    get:
+      operationId: getOrganizationToday
+      summary: >-
+        What the organization's work comes to right now: a page of 50 of the branches that wait for the viewer to fix,
+        review or merge them, by that need in that order, and then of those whose head moved in the last 7 days, the
+        latest moved first in each group; the issues whose agents wait for the viewer; the branches that merged since the
+        day began in the zone, the last merged first; where each repository's main runs; and what the viewer answered
+        since then. Takes org.read. Branches and mains are those of the repositories the viewer reads, and a viewer who
+        reads no issues gets none of them, nor their count.
+        With If-None-Match and wait, it waits up to wait seconds for the answer to change before it answers 304, so a
+        client follows it by asking again with the answer's ETag.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - name: zone
+          in: query
+          description: The IANA time zone the day begins in, such as Asia/Jerusalem; UTC when absent.
+          schema:
+            type: string
+        - name: principal
+          in: query
+          description: Only the branches, moving and landed, whose head this principal wrote, by its ID; everyone's when absent.
+          x-go-name: PrincipalID
+          schema:
+            type: string
+            format: uuid
+        - name: cursor
+          in: query
+          description: Where the page of moving branches starts, as the previous page's Link names it; the first when left out. Opaque.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/ifNoneMatch"
+        - $ref: "#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The organization's today.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Link:
+              description: The next page of moving branches, as rel="next" (RFC 8288), relative to this page's URL; absent after the last page.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationToday"
+        "304":
+          description: The answer is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /orgs/{org}/standings:
+    get:
+      operationId: listRepositoryStandings
+      x-visitor: true
+      summary: >-
+        How each of the organization's repositories that the viewer reads stands now, by slug, as getRepositoryStanding
+        says it of one. Takes org.view.
+        With If-None-Match and wait, it waits up to wait seconds for a standing to change before it answers 304, so a
+        client follows them by asking again with the answer's ETag.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/ifNoneMatch"
+        - $ref: "#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The repositories' standings.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [repositories]
+                properties:
+                  repositories:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ListedRepositoryStanding"
+        "304":
+          description: The standings are still the ones If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
   /orgs/{org}/attention:
     get:
       operationId: listOrganizationAttention
@@ -8587,7 +8689,8 @@ paths:
       x-visitor: true
       summary: >-
         How the repository stands now: main's commit and how far each environment that follows it got with it, how many
-        branches are open and which of them moved in the last week, how many job runs are running, and its open issues.
+        branches are open and which of them moved in the last week, who works on it, how many job runs are running, and
+        its open issues.
         Takes repo.read. The issues are absent for a viewer who doesn't read them, and to a visitor so are the merge
         queue's length and how many branches need the viewer.
         With If-None-Match and wait, it waits up to wait seconds for the standing to change before it answers 304, so a
@@ -14328,8 +14431,10 @@ components:
           description: The cursor of the page after this one; null on the last.
     HomeRow:
       type: object
-      description: A repository as the home lists it, with what a visitor reads of it and no more.
-      required: [organization, repository, pushedAt]
+      description: >-
+        A repository as the home lists it: in yours as the viewer sees it, and in public with what a visitor reads of it
+        and no more.
+      required: [organization, repository, pushedAt, standing]
       properties:
         organization:
           type: object
@@ -14357,6 +14462,8 @@ components:
           type: [string, "null"]
           format: date-time
           description: When its last push was recorded; null before its first.
+        standing:
+          $ref: "#/components/schemas/RepositoryStanding"
     Installation:
       type: object
       description: What the installation allows, and where its people reach it.
@@ -14599,7 +14706,7 @@ components:
       description: >-
         How an organization's work stands, and what it did over a period of days in a time zone. Amounts are US
         dollars, as decimals with at most six digits after the point, such as 42.18.
-      required: [from, to, zone, members, repositories, agents, readyBranches, blockedBranches, workingAgents, queuedTasks, totals, days, outcomes, byAgent, byJob, byRepository]
+      required: [from, to, zone, members, repositories, agents, readyBranches, blockedBranches, movingBranches, workingAgents, queuedTasks, totals, days, outcomes, byAgent, byJob, byRepository]
       properties:
         from:
           type: string
@@ -14632,6 +14739,10 @@ components:
           type: integer
           format: int64
           description: Those that are Blocked.
+        movingBranches:
+          type: integer
+          format: int64
+          description: Those that aren't merged and whose head moved in the last 7 days, whatever the period.
         workingAgents:
           type: integer
           format: int64
@@ -14673,18 +14784,197 @@ components:
     RepositoryStanding:
       type: object
       description: How a repository stands now, as the viewer sees it.
-      required: [main, branches, runningRunCount]
+      required: [main, branches, moving, people, runningRunCount]
       properties:
         main:
           $ref: "#/components/schemas/MainStanding"
         branches:
           $ref: "#/components/schemas/OpenBranchCounts"
+        moving:
+          type: array
+          description: The 30 of its open branches whose head moved last, of those that moved in the last 7 days, the latest first.
+          items:
+            $ref: "#/components/schemas/BranchSummary"
+        people:
+          type: array
+          description: >-
+            Who works on it, people and agents alike: whoever wrote the heads of moving, the one whose branch moved last
+            first; while none moves, whoever pushed last.
+          items:
+            $ref: "#/components/schemas/Actor"
         runningRunCount:
           type: integer
           format: int64
           description: The job runs that are running, those that wait or are queued left out.
         issues:
           $ref: "#/components/schemas/RepositoryIssueCounts"
+    ListedRepositoryStanding:
+      type: object
+      description: One of an organization's repositories, and how it stands.
+      required: [repository, standing]
+      properties:
+        repository:
+          type: string
+          description: The repository's slug.
+        standing:
+          $ref: "#/components/schemas/RepositoryStanding"
+    BranchSummary:
+      type: object
+      description: A branch, live or archived, with how far it got, as a list that shows no more of it names it.
+      required: [id, repository, number, name, status, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        repository:
+          type: string
+          description: The slug of the repository it is of.
+        number:
+          type: integer
+          description: Its own number in its repository, which it keeps for good.
+        name:
+          type: string
+          description: Its name, without refs/heads/.
+        status:
+          $ref: "#/components/schemas/BranchStatus"
+        author:
+          description: Who wrote its head; absent when no principal matches the author.
+          allOf:
+            - $ref: "#/components/schemas/Actor"
+        updatedAt:
+          type: string
+          format: date-time
+          description: When a push last moved its head.
+        stops:
+          $ref: "#/components/schemas/BranchStops"
+    OrganizationToday:
+      type: object
+      description: What an organization's work comes to right now, as the viewer sees it.
+      required: [moving, landed, mains, answered]
+      properties:
+        moving:
+          $ref: "#/components/schemas/MovingBranches"
+        issues:
+          $ref: "#/components/schemas/WaitingIssues"
+        landed:
+          $ref: "#/components/schemas/LandedBranches"
+        mains:
+          type: array
+          description: Where the main of each repository the viewer reads runs, by the repository's slug.
+          items:
+            $ref: "#/components/schemas/RepositoryMain"
+        answered:
+          $ref: "#/components/schemas/Answered"
+    MovingBranches:
+      type: object
+      description: A page of the branches that wait for the viewer, then of those that move.
+      required: [count, needsViewerCount, branches]
+      properties:
+        count:
+          type: integer
+          format: int64
+          description: Those on every page.
+        needsViewerCount:
+          type: integer
+          format: int64
+          description: Those of them that wait for the viewer, whether or not they moved in the last 7 days.
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/MovingBranch"
+    MovingBranch:
+      type: object
+      description: A branch that waits for the viewer or moves, and the repository it is of.
+      required: [repository, branch, issues]
+      properties:
+        repository:
+          type: string
+          description: The repository's slug.
+        branch:
+          $ref: "#/components/schemas/Branch"
+        need:
+          type: string
+          description: >-
+            Why it waits for the viewer: fix, a Blocked head they wrote; review, an approval they may give; merge, Ready
+            and theirs to merge. Absent for one that only moves.
+          enum: [fix, review, merge]
+          x-enum-varnames: [MovingBranchFix, MovingBranchReview, MovingBranchMerge]
+        issues:
+          type: array
+          description: The issues it works on that the viewer reads, those it fixes first, then those it is part of, each by number.
+          items:
+            $ref: "#/components/schemas/RelatedIssue"
+    WaitingIssues:
+      type: object
+      description: The issues whose agents wait for the viewer; absent for a viewer who reads no issues.
+      required: [count, issues]
+      properties:
+        count:
+          type: integer
+          format: int64
+          description: All of them.
+        issues:
+          type: array
+          description: The 50 of them that changed last, the latest first.
+          items:
+            $ref: "#/components/schemas/WaitingIssue"
+    WaitingIssue:
+      type: object
+      description: An issue whose agent waits for the viewer, as its drive's needs says.
+      required: [issue]
+      properties:
+        issue:
+          $ref: "#/components/schemas/Issue"
+        question:
+          type: string
+          description: >-
+            What the agent last wrote in the thread of its task, its first 1,000 characters, in Markdown; absent unless it
+            waits for an answer.
+    LandedBranches:
+      type: object
+      description: The branches that merged into main since the day began.
+      required: [count, branches]
+      properties:
+        count:
+          type: integer
+          format: int64
+          description: All of them.
+        branches:
+          type: array
+          description: The 50 of them that merged last, the latest first.
+          items:
+            $ref: "#/components/schemas/BranchSummary"
+    RepositoryMain:
+      type: object
+      description: Where the main of one of an organization's repositories runs.
+      required: [repository, main]
+      properties:
+        repository:
+          type: string
+          description: The repository's slug.
+        main:
+          $ref: "#/components/schemas/MainStanding"
+    Answered:
+      type: object
+      description: What the viewer did since the day began that others waited for.
+      required: [reviewCount, planCount, questionCount, mergedBranchCount]
+      properties:
+        reviewCount:
+          type: integer
+          format: int64
+          description: The reviews they gave.
+        planCount:
+          type: integer
+          format: int64
+          description: The agents' plans they approved or asked to change.
+        questionCount:
+          type: integer
+          format: int64
+          description: Their messages that answered an agent in the thread of its task.
+        mergedBranchCount:
+          type: integer
+          format: int64
+          description: The branches they merged.
     MainStanding:
       type: object
       description: The repository's default branch, and where it runs.
@@ -14695,6 +14985,12 @@ components:
           description: The commit it is at; absent before its first.
         state:
           $ref: "#/components/schemas/Liveness"
+        liveSince:
+          type: string
+          format: date-time
+          description: >-
+            When the last of its environments got the commit it holds; absent unless state is live, and once that isn't
+            known any more.
         environments:
           type: array
           description: The environments that follow it, but those in dry mode, by target.
@@ -14757,12 +15053,16 @@ components:
     OpenBranchCounts:
       type: object
       description: The repository's live branches, but main, that aren't merged.
-      required: [openCount, movingCount]
+      required: [openCount, blockedCount, movingCount]
       properties:
         openCount:
           type: integer
           format: int64
           description: All of them.
+        blockedCount:
+          type: integer
+          format: int64
+          description: Those that are Blocked.
         movingCount:
           type: integer
           format: int64
@@ -14770,7 +15070,7 @@ components:
         needsViewerCount:
           type: integer
           format: int64
-          description: Those that wait for the viewer to fix, review or merge them, as listOrganizationAttention says why, over the 1,000 that moved last; absent to a visitor.
+          description: Those that wait for the viewer to fix, review or merge them, as listOrganizationAttention says why; absent to a visitor.
         queuedCount:
           type: integer
           format: int64
