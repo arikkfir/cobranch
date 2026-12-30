@@ -111,6 +111,8 @@ jobs:
           env: &lint-env
             - {name: GOCACHE, value: /go-cache/lint}
             - {name: GOLANGCI_LINT_CACHE, value: /go-cache/golangci}
+            # Go collects its garbage before the container reaches its limit, which it doesn't know by itself.
+            - {name: GOMEMLIMIT, value: 5GiB}
             - *gomodcache
             - *gotoolchain
             - *goflags

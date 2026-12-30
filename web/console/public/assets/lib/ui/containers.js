@@ -256,13 +256,35 @@ export const rowAside = (content, { code = false, width, class: layoutClass, ...
   h("span", { class: classed(["list-row-aside", code ? "list-row-aside-code" : null, width ? "list-row-aside-" + width : null].filter(Boolean).join(" "), layoutClass), ...attrs }, content);
 
 // sideSection is a Side section, one of the things to know that stand beside what a page holds, on the page's own ground: its
-// rows, such as a flush list (listOf) or Side lines, under a small title, with an action at the title's end.
-export const sideSection = (title, action, ...content) => h("section", { class: "side-section" }, h("header", { class: "side-section-header" }, h("h2", { class: "side-section-title" }, title), action), content);
+// rows, such as a flush list (listOf), Side lines or Events, under header, as sideHeader takes it, or its title alone. One
+// without a title holds a header that its page draws by itself, or again.
+export const sideSection = (header, ...content) => {
+  const named = typeof header === "string" ? { title: header } : header;
+  return h("section", { class: "side-section" }, named.title ? sideHeader(named) : null, content);
+};
 
-// sideLines are Side lines, what a Side section's thing belongs with, a line each (sideLine): lead, the name of an icon or an
-// element, then words, cut where they don't fit, and end, such as what copies them. With byAgent the icon is in an agent's violet.
+// sideHeader is a Side section's header: its small title, meta, a count or a few words on what it holds, and an action at
+// its end, a Ghost button of size xs.
+export const sideHeader = ({ title, meta, action }) => h("header", { class: "side-section-header" }, h("h2", { class: "side-section-title" }, title),
+  meta ? h("span", { class: "side-section-meta" }, meta) : null, action);
+
+// sideLines are Side lines, the things that a Side section holds, a line each (sideLine), or sideNote in their place, a
+// line of words where there is none.
 export const sideLines = (lines) => h("ul", { class: "side-lines" }, lines);
-export const sideLine = (lead, words, { end, byAgent = false } = {}) => h("li", { class: "side-line" + (byAgent ? " side-line-by-agent" : "") }, typeof lead === "string" ? icon(lead) : lead, h("span", { class: "side-line-words", ...cutLine }, words), end);
+export const sideNote = (words) => h("p", { class: "side-note" }, words);
+
+// sideLine is a Side line: the icon that lead names, or lead itself, such as a Status icon, then words, cut where they
+// don't fit, and end, such as what copies them or a Pill. With key, such as an issue's, or href, the words are the name of a
+// thing, with its key ahead of it, and href leads there. before says how the thing relates to what the section is about,
+// ahead of its icon, in danger's ink where danger is set. more is the button of its menu, which shows once the line is
+// pointed at or the keyboard is there. With byAgent the icon is in an agent's violet.
+export const sideLine = (lead, words, { before, danger = false, key, href, more, end, byAgent = false, ...attrs } = {}) => h("li", { class: "side-line" + (byAgent ? " side-line-by-agent" : ""), ...attrs },
+  before ? h("span", { class: "side-line-before" + (danger ? " side-line-danger" : "") }, before) : null, typeof lead === "string" ? icon(lead) : lead,
+  h("span", { class: "side-line-words", ...cutLine }, key || href ? h(href ? "a" : "span", { class: "side-line-name", href, ...rowLink(href) }, key ? [h("code", { class: "side-line-key" }, key), " "] : null, words) : words),
+  more ? h("span", { class: "side-line-more" }, more) : null, end);
+
+// sideAside is a few words at a Side line's end, such as a file's size, and the icon after them.
+export const sideAside = (...content) => h("span", { class: "side-line-aside" }, content);
 
 // standings are a Side section's list of Standings, each a standing: how one part of a thing stands, title over note,
 // after the icon glyph names, in tone. noteTone is the note's own, for one that asks for something. With an href the
@@ -287,8 +309,10 @@ export const eventRow = ({ face, name, when, more = null, aside = null, amount =
 // eventSubject is what an Event on a line is about, as its words name it: a link, given its href.
 export const eventSubject = (content, attrs = {}) => h(attrs.href ? "a" : "span", { class: "event-subject", ...attrs }, content);
 
-// factsOf is what a card says of its thing, a property to a line, each a Fact (fact).
+// factsOf is what a card says of its thing, a property to a line, each a Fact (fact), and sideFacts what a panel or a side
+// column says of its own, on its own ground, closer to each other.
 export const factsOf = (...rows) => h("dl", { class: "facts" }, rows);
+export const sideFacts = (...rows) => h("dl", { class: "facts facts-side" }, rows);
 
 // figuresOf are Facts whose values are counts, one under the other at the end of a Side card.
 export const figuresOf = (...rows) => h("dl", { class: "facts facts-figures" }, rows);
@@ -297,12 +321,13 @@ export const figuresOf = (...rows) => h("dl", { class: "facts facts-figures" }, 
 export const factsAcross = (...rows) => h("dl", { class: "facts facts-across" }, rows);
 
 // fact is a Fact: a property's name, then its value, such as words, a principal or the button that changes it; code
-// sets it in code type.
-export const fact = (label, value, { code = false } = {}) => h("div", { class: "fact" }, h("dt", { class: "fact-label" }, label),
-  h("dd", { class: "fact-value" + (code ? " fact-code" : "") }, value));
+// sets it in code type, and muted is for one that matters less than the others, such as who opened an issue.
+export const fact = (label, value, { code = false, muted = false } = {}) => h("div", { class: "fact" }, h("dt", { class: "fact-label" }, label),
+  h("dd", { class: "fact-value" + (code ? " fact-code" : "") + (muted ? " fact-muted" : "") }, value));
 
-// mixedValue is the value of a property on which several things differ.
+// mixedValue is the value of a property on which several things differ, and noValue the words of one that a thing hasn't.
 export const mixedValue = () => h("span", { class: "fact-mixed" }, "Mixed");
+export const noValue = (words) => h("span", { class: "fact-none" }, words);
 
 // noticeGlyphs are the icon each tone of a Notice shows.
 const noticeGlyphs = { neutral: "lightbulb", info: "info", success: "circle-check", warning: "triangle-alert", danger: "circle-x", ai: "sparkles" };

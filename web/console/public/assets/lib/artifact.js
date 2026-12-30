@@ -140,14 +140,14 @@ function others(a, access) {
 // sharing it with there, or is told why not (fail), and how many others read it; Change opens Share. Everyone alone, to a
 // visitor.
 function whoSees(org, a, access, repo, manage, { share, refresh, fail }) {
-  if (!access) return sideSection("Who sees it", null, listOf(listRow({ lead: statusDisc("neutral", "globe"), title: "Everyone, signed in or not" }, rowAside(reachWords.view)), { flush: true }));
+  if (!access) return sideSection({ title: "Who sees it" }, listOf(listRow({ lead: statusDisc("neutral", "globe"), title: "Everyone, signed in or not" }, rowAside(reachWords.view)), { flush: true }));
   const audiences = readers(org, a, access, repo), holders = holdersOf(a, access), rest = others(a, access);
   const holder = ({ principal: p, role, agent, granted }) => {
     const { avatar, name } = principalParts(p, { agent: agent || isAgent(a, p), size: 32 });
     return listRow({ lead: avatar, title: name, meta: !audiences.length && holders.length === 1 && !rest ? "Nobody else sees it" : null }, rowAside(roleWords[role]),
       manage && granted ? iconButton("x", "Stop sharing with " + p.displayName, { title: "Stop sharing", onclick: () => api("DELETE", artifactPath(org, a) + "/access/" + p.id).then(refresh, fail) }) : null);
   };
-  return sideSection("Who sees it", manage ? ghostButton("Change", { size: "xs", onclick: share }) : null, listOf([...audiences, ...holders.map(holder), rest].filter(Boolean), { flush: true }));
+  return sideSection({ title: "Who sees it", action: manage ? ghostButton("Change", { size: "xs", onclick: share }) : null }, listOf([...audiences, ...holders.map(holder), rest].filter(Boolean), { flush: true }));
 }
 
 // issueHref is the page of an issue that an artifact is on.
@@ -165,7 +165,7 @@ function belongsWith(org, a, repo, visitor) {
     a.branch ? sideLine("git-branch", repo && a.branchNumber ? h("a", { href: base + org.slug + "/" + slug + "/" + a.branchNumber, "data-nav": "" }, branch()) : branch(), { byAgent: !!a.agent, end: copyBranchName(a.branch) }) : null,
     slug ? sideLine("folder-git-2", repo ? h("a", { href: base + org.slug + "/" + slug, "data-nav": "" }, h("code", {}, slug)) : h("code", {}, slug)) : null,
     a.taskNumber && a.agent && !visitor ? sideLine("bot", [link("Task #" + a.taskNumber, taskPage(org, { agent: a.agent, number: a.taskNumber }), { "data-nav": "" }), " of " + a.agent.displayName], { byAgent: true }) : null].filter(Boolean);
-  return lines.length ? sideSection("It belongs with", null, sideLines(lines)) : null;
+  return lines.length ? sideSection({ title: "It belongs with" }, sideLines(lines)) : null;
 }
 
 // actionsOf are what the viewer can do with an artifact, at version v: Edit; Open alone, for what a browser shows by itself; Share,
