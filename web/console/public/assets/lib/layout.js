@@ -185,7 +185,7 @@ export const nameCrumb = (main, last) => recrumb(main, [...(latest?.crumbs ?? []
 // with can, or of no organization when org is null; the breadcrumbs, each { label, href, code }, the last the page shown,
 // whose trailHidden says that they name the browser's tab and a phone's way back alone, under a title that says as much;
 // the heading above the page, when its group of pages has one (pageHeading); and its conversation's subject, as a page's
-// module names it (lib/conversationhost.js). A preview's page says so under its header, or over the page when it has none.
+// module names it (lib/conversationhost.js). A preview's page says so first, under its breadcrumbs.
 export function frame({ org, can, crumbs, subject, head }) {
   const main = h("main", { class: "page" });
   // A page that draws itself again keeps what its viewer did to it (lib/keepstate.js).
@@ -198,9 +198,7 @@ export function frame({ org, can, crumbs, subject, head }) {
   const isDrawn = shell.root.isConnected;
   if (!isDrawn) app.replaceChildren(shell.root);
   const notice = previewing() && org ? previewNotice(org) : null;
-  const header = notice && head ? head.querySelector(".page-header") : null;
-  if (header) header.after(notice);
-  showPage(shell.content, [latest.trail, head, header ? null : notice, main].filter(Boolean), main, isDrawn, { isRedraw: () => !movedFrom, onShow: () => { showGiven(); takeFocus(); } });
+  showPage(shell.content, [latest.trail, notice, head, main].filter(Boolean), main, isDrawn, { isRedraw: () => !movedFrom, onShow: () => { showGiven(); takeFocus(); } });
   tellShell();
   nameWindow();
   setPalettePage(org, can);
