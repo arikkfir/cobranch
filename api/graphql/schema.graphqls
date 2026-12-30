@@ -61,6 +61,8 @@ type ProfileOrganization {
   id: ID!
   slug: String!
   name: String!
+  "The roles they hold at the organization, by name."
+  roles: [Role!]!
 }
 
 "Whether a username is taken."
@@ -455,6 +457,8 @@ type Invitation {
   roleID: ID!
   "The role's name; empty once a custom role it offered is gone."
   roleName: String!
+  "Who made the invitation; null once they are gone."
+  invitedBy: PrincipalRef
   createdAt: Time!
   expiresAt: Time!
 }

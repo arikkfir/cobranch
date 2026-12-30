@@ -95,3 +95,22 @@ test("the components page's index marks what its reader is at", () => {
     assert.deepEqual(marked(), want, "at " + top);
   }
 });
+
+test("the components page stops listening to the page's scrolling once it is left, scrolled or not", () => {
+  const listeners = new Set(), { addEventListener, removeEventListener } = document;
+  document.addEventListener = (type, listener, ...rest) => { if (type === "scroll") listeners.add(listener); addEventListener.call(document, type, listener, ...rest); };
+  document.removeEventListener = (type, listener, ...rest) => { listeners.delete(listener); removeEventListener.call(document, type, listener, ...rest); };
+  try {
+    for (const top of [0, 300]) {
+      const page = helpAt("/help/components");
+      page.querySelectorAll("section.specimens").forEach((section) => { section.getClientRects = () => (section.isConnected ? [{}] : []); });
+      document.documentElement.scrollTo({ top });
+      assert.equal(listeners.size, 1, "while it shows, at " + top);
+      document.body.replaceChildren();
+      document.documentElement.scrollTo({ top: top + 100 });
+      assert.equal(listeners.size, 0, "after it, from " + top);
+    }
+  } finally {
+    Object.assign(document, { addEventListener, removeEventListener });
+  }
+});

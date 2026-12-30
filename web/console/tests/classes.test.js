@@ -8,9 +8,9 @@ import { test } from "node:test";
 import "./support/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
-import { appAndPerson, arrival, card, cardBody, cardFootnote, cardNote, cardSection, coverCard, coverCards, emptyState, eventRow, eventsOf, fact, factsHeader, factsOf, failure, hero, hint, invitation,
-  invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection, panelViewer, rowAside,
-  sectionHeader, settingsCard, sideLine, sideLines, sideSection, standing, standings, statusSentence, wayIn, waysForward, waysIn, well } from "../public/assets/lib/ui/containers.js";
+import { appAndPerson, arrival, card, cardBody, cardFootnote, cardNote, cardPart, cardSection, coverCard, coverCards, emptyState, eventRow, eventsOf, fact, factsAcross, factsHeader, factsOf, failure, hero, hint,
+  invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection, panelViewer, rowAside, sectionHeader,
+  settingsCard, sideLine, sideLines, sideSection, standing, standings, statusSentence, wayIn, waysForward, waysIn, well } from "../public/assets/lib/ui/containers.js";
 import { askBar, askBarNotice, askBarSearch, askButton } from "../public/assets/lib/ui/askbar.js";
 import * as conversation from "../public/assets/lib/ui/conversation.js";
 import * as data from "../public/assets/lib/ui/data.js";
@@ -172,7 +172,7 @@ function drawnForms() {
 function drawnStatusAndPeople() {
   const tones = ["neutral", "info", "success", "warning", "danger", "ai"];
   const faces = [20, 24, 28, 32, 36, 40].map((size) => personAvatar("Noa Levi", { size }));
-  return [...[...tones, "quiet", "merged"].map((tone) => pill("Passed", { tone })), ...["m", "s"].flatMap((size) => [...tones, "merged"].map((tone) => statusWord(tone, "check", "Passed", { size }))),
+  return [...[...tones, "quiet", "merged"].map((tone) => pill("Passed", { tone })), ...["m", "s"].flatMap((size) => [...tones, "merged"].map((tone) => statusWord(tone, "check", "Passed", { size }))), statusWord("success", null, "Passed"),
     ...[16, 14].flatMap((size) => [...tones, "merged"].map((tone) => statusIcon(tone, "check", "Passed", { size }))), ...[24, 32, 40].flatMap((size) => tones.map((tone) => statusDisc(tone, "check", { size }))),
     codeChip("main"), key("⌘K"), ...["present", "working", "free"].map((state) => agentAvatar("Builder", { state })), machineAvatar("ci/test"), unclaimedAvatar(), ...[24, 28].map((size) => avatarStack("Who works on it", faces, { size })),
     principal(null, "Noa Levi"), principalFace(faces[0]), principalCard(faces[0], "Noa Levi", { username: "noa", words: "What it does." })];
@@ -180,14 +180,16 @@ function drawnStatusAndPeople() {
 function drawnContainers() {
   const { table, tableBody } = data;
   return [...["neutral", "info", "success", "warning", "danger", "ai"].flatMap((tone) => [notice(tone, "Not saved", "Try again."), card({}, statusSentence(tone, "check", "Ready.", "Every check passed."))]), failure().el,
-    noticeWith({ tone: "ai", title: "It waits", beneath: well("a: b", { code: true }) }), hero("Two branches wait.", "The rest waits too.", { over: "Today", waits: true, actions: "Review" }), hero("rotate.go changed today.", null, { size: "m" }), leadSentence("Two are open.", [{ words: "One waits", href: "/", waits: true, code: true }]), hint("lightbulb", "Without it."), pageHero("Nothing is here.", "It was moved.", "Back", "Next try"),
+    noticeWith({ tone: "ai", title: "It waits", beneath: well("a: b", { code: true }) }), hero("Two branches wait.", "The rest waits too.", { over: "Today", waits: true, actions: "Review" }), hero("main", "is behind.", { size: "m", tone: "warning", under: "Two others are live." }), leadSentence("Two are open.", [{ words: "One waits", href: "/", waits: true, code: true }]), hint("lightbulb", "Without it."), pageHero("Nothing is here.", "It was moved.", "Back", "Next try"),
     pageHeader({ lead: personAvatar("Noa Levi", { size: 40 }), title: "feature/push-worker", code: true, number: 7, description: "4 commits", cut: true, actions: "Merge" }), pageHeader({ title: "website", large: true, standing: "main is live." }), factsHeader({ title: "Load test", marks: ["Report"], facts: ["By the hour"], actions: ["Share"] }), hero("Two artifacts.", "Both are new.", { end: "Add" }),
     sideSection("Now", "Change", standings(standing("rocket", "main is live", "Since 14:20", { tone: "success", href: "/" })), sideLines([sideLine("git-branch", "main", { byAgent: true, end: "Copy" })])), sectionHeader("Webhooks", "Who hears.", "Add"), panel({ title: "Sign in", centred: true }, panelForm({}, panelSection("Ask to join", { meta: "1 of 3" }, panelButtons("Ask"))), panelOr(),
       panelNote("You asked.", { waits: true, centred: true }), panelViewer(null, "Noa Levi")), waysIn([wayIn({ lead: "Google", name: "Continue with Google" })]), appAndPerson(null), invitations("Acme invited you", [invitation("Acme", "As Developer")]),
     arrival({ lead: "Every change,", rest: "to live." }, "Sign in", ["Cobranch"]),
-    settingsCard({ title: "General", about: "What it is called.", actions: "Check", foot: "It asks first.", footAction: "Delete" }),
+    settingsCard({ title: "General", about: "What it is called.", actions: actions.primaryButton("Check"), foot: "It asks first.", footAction: "Delete" }), cardPart("What it ran before", data.historyOf("Deliveries", [])), factsAcross(fact("Namespace", "main")),
     card({ title: "Commits", meta: "4 ahead", actions: "Add" }, table("Commits", [], tableBody([]))), card({}, notice("info", "Read this"), card({}, cardSection("Objects"), cardBody("Words"), cardNote("None yet."), cardFootnote("Declared on main."))),
-    listOf([listRow({ glyph: "git-branch", title: "main", code: true, meta: principal(null, "Noa Levi"), wrapped: true }, rowAside("9f3c2e1", { code: true })), listRow({ picture: "/a.png", title: "a.png", line: true })], { flush: true }), listOf(listRow({ title: "Load test", words: "By the hour" }, ...["word", "time"].map((width) => rowAside("now", { width }))), { onPage: true }),
+    listOf([listRow({ glyph: "git-branch", title: "main", code: true, meta: principal(null, "Noa Levi"), wrapped: true }, rowAside("9f3c2e1", { code: true })), listRow({ picture: "/a.png", title: "a.png", line: true })], { flush: true }), listOf(listRow({ title: "Load test", words: "By the hour" }, ...["word", "time", "times"].map((width) => rowAside("now", { width }))), { onPage: true }),
+    listOf(listRow({ title: "ci/test", number: "#7", meta: actions.iconButton("copy", "Copy"), face: personAvatar("Noa Levi"), words: "Noa pushed" }), { onPage: true, stacks: true }),
+    listOf(listRow({ title: "Preview", words: actions.link("example.com", "#"), note: { words: "No room", tone: "danger" } }), { onPage: true, stacks: true }),
     coverCards([...["document", "diagram", "report", "page", "file", "listed"].map((kind) => coverCard({ kind, title: "Load test", href: "/a", text: "By the hour" }))]),
     factsOf(fact("Namespace", "main", { code: true }), fact("Status", mixedValue())), eventsOf([eventRow({ name: "Noa Levi", when: { words: "now" } }, " started it")]), card({ title: "Queue" }, emptyState("clock", "No tasks", "They wait here.")), waysForward(emptyState("plus", "Create one", "Start empty.", "New"))];
 }
@@ -211,11 +213,16 @@ function drawnConversation() {
     conversationHeading("", ""), row, threadItem(), columns];
 }
 function drawnData() {
-  const { actionsCell, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell, draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, issueCard,
-    lineOfStops, lowBars, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps, pickedCardClass, rail, shareMeter, statistic, statistics, table, tableBody, tableRow, takingCellClass, tickCell, tickColumn, timeCell } = data;
+  const { actionsCell, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell,
+    draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, historyOf, historyStep, issueCard, lineOfStops, lowBars, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps,
+    part, partsOf, pickedCardClass, rail, shareMeter, statistic, statistics, stopRow, stopRows, table, tableBody, tableRow, takingCellClass, tickCell, tickColumn, timeCell } = data;
   const states = ["done", "live", "now", "agent", "needs-you", "failed", "next"].map((state) => ({ state, word: "Stop", note: "Now" }));
-  return [...["large", "medium", "numbered", "vertical", "small", "mini"].map((size) => lineOfStops("Steps", states, { size })),
+  const went = ["Push", "Live"].map((word, i) => ({ state: i ? "next" : "done", word }));
+  return [...["large", "medium", "numbered", "vertical", "small", "mini", "row"].map((size) => lineOfStops("Steps", states, { size })),
     rail("Branches", [{ name: "Checks", branches: [{ name: "#1", reason: "Ready", state: "ready", agent: true }] }], { state: "live", words: "Live" }), numberedSteps(["Push"]),
+    stopRows("Environments", ["Push", "Live"], [...["neutral", "info", "success", "warning", "danger"].map((tone) => stopRow({ glyph: "box", tone, title: "main", href: "/", meta: "main", stops: went, words: "Live" }))], { pickedOnPhone: true }),
+    partsOf(part({ glyph: "box", name: "api", href: "/", kind: "Deployment", mark: actions.ghostButton("Notes", { size: "xs" }), why: "It can't start.", amount: "1 of 2", standing: "Unwell" })),
+    historyOf("Deliveries", ["holds", "past", "now", "failed", "never"].map((state) => historyStep({ state, title: "Show pushes", href: "/", code: "9f3c2e1", words: "an hour ago", took: "22 s" }))),
     meter("Storage", "43", " of 50 GiB", 0.86), shareMeter("Storage", 0.86, "86%", { fill: true }), figure("Open issues", "9", "2 blocked"), statistics(statistic("31", "branches merged")), lowBars("Commits", "3 commits", [{ name: "Today", amount: 3, says: "3 commits" }]),
     ...[[1, 0, 2], [0, 0, 3]].map((amounts) => bars("Tasks", "3", "in 3 days", amounts.map((amount) => ({ name: "Today", amount, says: amount + " tasks" })))),
     bars("Commits", "3", "in 2 days", [[1, 0], [1, 1]].map((amounts) => ({ name: "Today", amounts, says: "Some" })), { stack: [{ tone: "inverse", words: "2 by people" }, { tone: "ai", words: "1 by agents", agent: true }] }),

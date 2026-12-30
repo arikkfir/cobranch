@@ -24,6 +24,7 @@ for (const { name, drawn, markup } of [
     markup: `<span class="status-word status-word-m status-word-${tone}">${glyph("circle-check")}Live</span>` })),
   { name: "a Status word among captions", drawn: statusWord("danger", "octagon-alert", "2 blocked", { size: "s" }),
     markup: `<span class="status-word status-word-s status-word-danger">${glyph("octagon-alert")}2 blocked</span>` },
+  { name: "a Status word beside the disc that has its icon", drawn: statusWord("info", null, "Running"), markup: `<span class="status-word status-word-alone status-word-info">Running</span>` },
   { name: "a Status word that says more", drawn: statusWord("warning", "triangle-alert", "Can't start", { title: "Queued: no runner", class: "run-state" }),
     markup: `<span class="status-word status-word-m status-word-warning run-state" title="Queued: no runner">${glyph("triangle-alert")}Can't start</span>` },
   { name: "a Status word that has no more to say", drawn: statusWord("danger", "circle-x", "Failed", { title: null }), markup: `<span class="status-word status-word-m status-word-danger">${glyph("circle-x")}Failed</span>` },

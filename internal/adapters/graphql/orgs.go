@@ -256,8 +256,12 @@ func member(m orgs.Member) *Member {
 }
 
 func invitation(i orgs.Invitation) *Invitation {
-	return &Invitation{ID: i.ID.String(), OrganizationID: i.OrgID.String(), OrganizationSlug: i.OrgSlug, OrganizationName: i.OrgName,
+	out := &Invitation{ID: i.ID.String(), OrganizationID: i.OrgID.String(), OrganizationSlug: i.OrgSlug, OrganizationName: i.OrgName,
 		Email: i.Email, RoleID: i.RoleID.String(), RoleName: i.RoleName, CreatedAt: i.CreatedAt, ExpiresAt: i.ExpiresAt}
+	if i.InvitedBy != uuid.Nil {
+		out.InvitedBy = &PrincipalRef{ID: i.InvitedBy.String(), DisplayName: i.InviterName, Username: optional(i.InviterUsername)}
+	}
+	return out
 }
 
 func joinRequest(r orgs.JoinRequest) *JoinRequest {

@@ -304,11 +304,13 @@ type Invitation struct {
 	Email            string
 	RoleID           uuid.UUID
 	// RoleName names the role, for whoever reads the invitation; empty once a custom role is gone.
-	RoleName  string
-	InvitedBy uuid.UUID
-	State     State
-	CreatedAt time.Time
-	ExpiresAt time.Time
+	RoleName string
+	// InvitedBy is who made it, with their display name and their username; zero once they are gone.
+	InvitedBy                    uuid.UUID
+	InviterName, InviterUsername string
+	State                        State
+	CreatedAt                    time.Time
+	ExpiresAt                    time.Time
 }
 
 // JoinRequest is a user's request to join an organization, waiting for one of its member managers.

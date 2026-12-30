@@ -2,7 +2,10 @@ package rest
 
 import (
 	"net/http"
+	"slices"
 	"testing"
+
+	"github.com/google/uuid"
 
 	"cobranch.dev/internal/adapters/stacktest"
 )
@@ -46,4 +49,44 @@ func TestVisitorsReadArtifacts(t *testing.T) {
 			}
 		}
 	})
+	t.Run("each reads where it belongs as far as they read there", func(t *testing.T) { checkArtifactPlace(t, s, acme, plan) })
+}
+
+// checkArtifactPlace puts plan on website's branch feature, on ACME-1, about website, and on ACME-4, about handbook, and checks
+// that a visitor and someone of neither organization read the branch's number and ACME-1, and not that ACME-4 has it
+// nor how many hold a role on it, which a member reads.
+func checkArtifactPlace(t *testing.T, s *leakStack, path string, plan uuid.UUID) {
+	s.Exec(t, "UPDATE artifacts SET branch = 'feature' WHERE id = $1", plan)
+	for _, number := range []int{4, 1} {
+		s.Exec(t, `INSERT INTO issue_artifacts (issue_id, artifact_id, org_id, open_to_readers, attached_by)
+			SELECT id, $1, org_id, true, $2 FROM issues WHERE org_id = $3 AND number = $4`, plan, stacktest.Olivia, stacktest.Acme, number)
+	}
+	for caller, want := range map[string]struct {
+		identifiers []string
+		isMember    bool
+	}{
+		"anyone": {identifiers: []string{"ACME-1"}}, "nia": {identifiers: []string{"ACME-1"}}, "max": {identifiers: []string{"ACME-1"}, isMember: true},
+		"olivia": {identifiers: []string{"ACME-4", "ACME-1"}, isMember: true},
+	} {
+		for _, at := range []string{path + plan.String(), websitePath + "/artifacts"} {
+			var got struct {
+				Artifact
+				Artifacts []Artifact
+			}
+			decodeInto(t, s.call(caller, http.MethodGet, at), &got)
+			a, isListed := got.Artifact, len(got.Artifacts) > 0
+			if isListed {
+				a = got.Artifacts[slices.IndexFunc(got.Artifacts, func(a Artifact) bool { return a.Id == plan })]
+			}
+			var identifiers []string
+			if a.Issues != nil {
+				for _, issue := range *a.Issues {
+					identifiers = append(identifiers, issue.Identifier)
+				}
+			}
+			if (a.GrantCount != nil) != want.isMember || !isListed && (val(a.BranchNumber) == 0 || !slices.Equal(identifiers, want.identifiers)) {
+				t.Errorf("%s read %+v at %s, on %v, want it on %v, with who holds a role on it: %t", caller, a, at, identifiers, want.identifiers, want.isMember)
+			}
+		}
+	}
 }

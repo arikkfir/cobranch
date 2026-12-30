@@ -105,7 +105,7 @@ function waiting(invited) {
   const named = location.hash.slice(1);
   const rows = invited.toSorted((a, b) => (b.id === named) - (a.id === named)).map((inv, i) => {
     const answer = (verb, then) => ({ currentTarget }) => attempt(currentTarget, error, () => api("POST", "/me/invitations/" + inv.id + "/" + verb).then(then));
-    return invitation(inv.orgName, "As " + (inv.roleName || "a member") + ", to " + inv.email + ", until " + new Date(inv.expiresAt).toLocaleDateString(undefined, { month: "long", day: "numeric" }),
+    return invitation(inv.orgName, (inv.invitedBy ? "By " + inv.invitedBy.displayName + ", as " : "As ") + (inv.roleName || "a member") + ", to " + inv.email + ", until " + new Date(inv.expiresAt).toLocaleDateString(undefined, { month: "long", day: "numeric" }),
       (i ? secondaryButton : primaryButton)("Join", { "aria-label": "Join " + inv.orgName, onclick: answer("accept", open) }), secondaryButton("Decline", { "aria-label": "Decline " + inv.orgName, onclick: answer("decline", showAgain) }));
   });
   const orgCount = new Set(invited.map((inv) => inv.orgID)).size;

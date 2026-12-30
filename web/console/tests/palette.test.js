@@ -320,6 +320,17 @@ test("among names as near, what its viewer is in comes first, then what they ope
   assert.deepEqual(rowsSaid(), ["Planter, Agent", "Plan B, Artifact", "Planner, Agent", "Plan A, Artifact"]);
 });
 
+test("among issues of like names, what its viewer opened last comes first", async () => {
+  const path = organization({ repositories: [], artifacts: [], agents: [] });
+  await show();
+  for (const number of [2, 1]) remember(org, "issues", { key: String(number), href: "/x" });
+  await openRead();
+  answers[path + "/issues"] = { issues: [3, 2, 1].map((number) => issue(number, "Release notes")) };
+  typeWords("release");
+  await passed(searchRest);
+  assert.deepEqual(rowsSaid(), [1, 2, 3].map((number) => `ACME-${number} Release notes, Issue, In progress`));
+});
+
 test("a branch that somebody must look at says so in red, and a name cut short says the whole of it", async () => {
   organization();
   await show("/website");

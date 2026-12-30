@@ -7,7 +7,7 @@
 // STACK_PORT is the stack's port, as for dev/stack.sh.
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { budgetOf, exceptions, shellLimit } from "./budget.js";
+import { budgetOf, conversationBudget, exceptions, shellLimit } from "./budget.js";
 import { chromium, consoleURL, idPattern, open, pageSets, schemes, signIn, viewerContext } from "./stack.js";
 
 const openPagesCount = 4;
@@ -69,12 +69,12 @@ const movedPaths = {
   "/orchard/tasks/9": "/orchard/agents/*/tasks/9",
 };
 
-// withoutShell is heldPaths, those of the requests a page and its shell hold open, without the shell's: each of these
-// once, since a page may follow a list that the shell follows too.
-function withoutShell(heldPaths, shellPaths) {
-  const pagePaths = [...heldPaths];
-  for (const path of shellPaths) if (pagePaths.includes(path)) pagePaths.splice(pagePaths.indexOf(path), 1);
-  return pagePaths;
+// pathsBesides are paths, those of the requests held open, without otherPaths: each of these once, since a page may
+// follow a list that its shell or its conversation follows too.
+function pathsBesides(paths, otherPaths) {
+  const pathsLeft = [...paths];
+  for (const path of otherPaths) if (pathsLeft.includes(path)) pathsLeft.splice(pathsLeft.indexOf(path), 1);
+  return pathsLeft;
 }
 
 // unstyledElements runs in the page: those of its first document's elements that are missing, or whose property is as the
@@ -164,15 +164,15 @@ function noteListsNotWaiting(page, paths) {
   });
 }
 
-// holdingText says how many requests a page holds, for a line of the run.
-const holdingText = ({ paths, conversationShown }) => paths.length + (conversationShown ? " with its conversation" : "");
+// holdingText says how many requests a page or its conversation holds, for a line of the run.
+const holdingText = ({ paths, budget }) => (budget === conversationBudget ? "its conversation holds " : "holds ") + paths.length;
 
 // check opens a page in a browser context of its own, so that none depends on another, and answers its holdings, none
 // for a page that didn't draw, its problems and its styles' variables. A holding is the API's paths of the requests the
-// page holds open besides those at shellPaths, with the budget they come out of: one of the page as it opens, and, when
-// it has a conversation, one with that opened or closed.
-async function check(browser, { user, storageState, path, colorScheme, paneOpen, shellPaths }) {
-  const context = await viewerContext(browser, { storageState, colorScheme, paneOpen });
+// page holds open besides those at shellPaths, with the budget they come out of: one of the page, and one of its
+// conversation, when it has one that opens and closes.
+async function check(browser, { user, storageState, path, colorScheme, shellPaths }) {
+  const context = await viewerContext(browser, { storageState, colorScheme });
   const holdings = [], problems = [], notWaitingPaths = new Set();
   let variables = { definedNames: [], uses: [] };
   try {
@@ -189,9 +189,9 @@ async function check(browser, { user, storageState, path, colorScheme, paneOpen,
     const heldPaths = await open(page, path);
     const shownPath = withoutIDs(page.url().slice(consoleURL.length));
     const holdingNow = async () => {
-      const paths = withoutShell(await heldPaths(), shellPaths);
+      const paths = pathsBesides(await heldPaths(), shellPaths);
       const conversationShown = await page.getByRole("complementary", { name: "Conversation" }).isVisible();
-      return { paths, conversationShown, budget: budgetOf(shownPath.split("#")[0], conversationShown) };
+      return { paths, conversationShown, budget: budgetOf(shownPath.split("#")[0]) };
     };
     holdings.push(await holdingNow());
     if (shownPath !== withoutIDs(movedPaths[path] ?? path)) problems.push("showed " + page.url());
@@ -205,12 +205,15 @@ async function check(browser, { user, storageState, path, colorScheme, paneOpen,
     if (styledElements[path]) problems.push(...(await page.evaluate(unstyledElements, styledElements[path])).map((selector) => `its document draws no styled ${selector}`));
     variables = await page.evaluate(styleVariables);
     // Last, since everything above is of the page as it opened.
-    const { conversationShown } = holdings[0];
+    const [asOpened] = holdings;
     await page.keyboard.press(conversationKeys);
-    const holding = await holdingNow();
-    if (holding.conversationShown !== conversationShown) holdings.push(holding);
+    const afterKeys = await holdingNow();
+    if (afterKeys.conversationShown !== asOpened.conversationShown) {
+      const [alone, together] = asOpened.conversationShown ? [afterKeys, asOpened] : [asOpened, afterKeys];
+      holdings.splice(0, 1, alone, { paths: pathsBesides(together.paths, alone.paths), budget: conversationBudget });
+    }
     // What follows is of the page with its conversation, if it has one.
-    if (conversationShown) await page.keyboard.press(conversationKeys);
+    if (asOpened.conversationShown) await page.keyboard.press(conversationKeys);
     for (const width of windowWidths) {
       await page.setViewportSize({ width, height: 900 });
       const pixels = await page.evaluate(sidewaysWidth);
@@ -224,12 +227,12 @@ async function check(browser, { user, storageState, path, colorScheme, paneOpen,
   }
   for (const path of notWaitingPaths) problems.push(`follows ${path}, which answers at once instead of waiting for a change`);
   for (const holding of holdings) {
-    if (holding.paths.length > holding.budget.limit) problems.push(`holds ${holdingText(holding)}, over its budget of ${holding.budget.limit}: ${holding.paths.join(" ")}`);
+    if (holding.paths.length > holding.budget.limit) problems.push(`${holdingText(holding)}, over its budget of ${holding.budget.limit}: ${holding.paths.join(" ")}`);
   }
   return { holdings, problems, variables };
 }
 
-const pages = Object.values(pageSets).flatMap(({ user, paneOpen, paths }) => paths.map((path) => ({ user, paneOpen, path })));
+const pages = Object.values(pageSets).flatMap(({ user, paths }) => paths.map((path) => ({ user, path })));
 pages.push(...modulePaths.filter((path) => !pages.some((page) => page.user === "owner" && page.path === path)).map((path) => ({ user: "owner", path })));
 
 const started = Date.now();
@@ -268,7 +271,7 @@ try {
       variables.definedNames.forEach((name) => definedNames.add(name));
       variables.uses.forEach(([name, source]) => sourceByUsedName.set(name, source));
       problemCount += problems.length;
-      console.log([`${view.path}, ${view.user ?? "visitor"}, ${view.colorScheme}: ${holdings.length ? "holds " + holdings.map(holdingText).join(", ") : "not drawn"}`, ...problems].join("\n  PROBLEM: "));
+      console.log([`${view.path}, ${view.user ?? "visitor"}, ${view.colorScheme}: ${holdings.map(holdingText).join(", ") || "not drawn"}`, ...problems].join("\n  PROBLEM: "));
     }
   }));
   if (openedCount < views.length) {
@@ -281,11 +284,11 @@ try {
       console.log(`PROBLEM: nothing defines ${name}, which ${source} uses`);
     }
     for (const budget of exceptions) {
-      const page = budget.address + (budget.conversationShown ? " with its conversation" : ""), mostHeldCount = mostHeldCountByBudget.get(budget);
+      const mostHeldCount = mostHeldCountByBudget.get(budget);
       if (mostHeldCount === undefined) {
         problemCount++;
-        console.log(`PROBLEM: the design gives ${page} a budget of ${budget.limit}, and no page opened is at that address`);
-      } else if (mostHeldCount < budget.limit) console.log(`${page} held ${mostHeldCount} at most, where the design gives it ${budget.limit}`);
+        console.log(`PROBLEM: the design gives ${budget.address} a budget of ${budget.limit}, and no page opened is at that address`);
+      } else if (mostHeldCount < budget.limit) console.log(`${budget.address} held ${mostHeldCount} at most, where the design gives it ${budget.limit}`);
     }
   }
   console.log(`Opened ${openedCount} of ${views.length} pages in ${Math.round((Date.now() - started) / 1000)} s: ${problemCount} problems`);

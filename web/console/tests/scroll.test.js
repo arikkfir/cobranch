@@ -93,12 +93,12 @@ test("revealInPart leaves the page where it is, in a browser that scrolls every 
   // that doesn't moves the page to 900 as well.
   const list = { scrollHeight: 4000, clientHeight: 500, overflowY: "auto" }, shortList = { ...list, scrollHeight: 500 };
   const row = { scrollHeight: 40, clientHeight: 40, overflowY: "visible" };
-  const pane = { scrollHeight: 600, clientHeight: 600, overflowY: "visible", position: "fixed" };
+  const conversation = { scrollHeight: 600, clientHeight: 600, overflowY: "visible", position: "fixed" };
   const cases = [
     { name: "a browser that scrolls the nearest part alone", readsContainer: true, parents: [row, list], want: 300 },
     { name: "a message in a list of the page", parents: [row, list], want: 300 },
-    { name: "a message in the list of a pane fixed beside the page", parents: [row, list, pane], want: 300 },
-    { name: "a list short enough to show whole, in the pane", parents: [row, shortList, pane], want: 300 },
+    { name: "a message in the list of a conversation fixed beside the page", parents: [row, list, conversation], want: 300 },
+    { name: "a list short enough to show whole, in the conversation", parents: [row, shortList, conversation], want: 300 },
     { name: "a part that the page alone scrolls", parents: [row], want: 900 },
     { name: "a list short enough to show whole, in the page", parents: [shortList], want: 900 },
   ];

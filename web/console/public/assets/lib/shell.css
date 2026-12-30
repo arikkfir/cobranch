@@ -3,8 +3,8 @@
    of pages shares above its Facets. Tokens only (tokens.css). */
 
 /* How wide a page is at most, its padding included, as the design draws it; and a conversation's width,
-   beside the page or over it, and in the pane. None is a token of the design system's. */
-:root { --page-width: 1280px; --conversation-width: 340px; --pane-width: 320px; }
+   beside the page or over it. Neither is a token of the design system's. */
+:root { --page-width: 1280px; --conversation-width: 340px; }
 
 /* What the shell covers of the window, on its own pages alone: the island, or on a phone its header and its bar. The
    document's scroll-padding keeps what comes into view clear of both, and lib/scroll.js tells the modules by it what
@@ -41,8 +41,7 @@ html:has(> body.app-body-shell .app-signed-out) { --inset-top: var(--island-inse
 
 /* The page and the conversation beside it, at least as high as the window. The document scrolls the page. The insets hold
    the room of a focus ring, which the room over the page counts as its own. A wider window has the page in the middle,
-   the room of a conversation beside it included, or in the middle of what the pane leaves it. Under the page is the
-   credit, on a public one. */
+   the room of a conversation beside it included. Under the page is the credit, on a public one. */
 body.app-body-shell { min-height: 0; }
 .app-body { --app-content-padding: var(--space-32); display: flex; flex-direction: column; min-height: 100dvh; padding-block: var(--inset-top) var(--inset-bottom); }
 .app-content { flex: 1 0 auto; width: 100%; max-width: var(--page-width); margin-inline: auto; padding: calc(var(--space-56) - var(--space-4)) var(--app-content-padding) var(--app-content-padding); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-24); }
@@ -90,7 +89,7 @@ body.app-body-shell { min-height: 0; }
 .app-conversation-beside, .app-conversation-over { border-radius: var(--radius-4xl); }
 .app-conversation-beside { top: calc(var(--inset-top) + var(--space-56) - var(--space-4)); right: calc(max(0px, (100% - var(--page-width)) / 2) + var(--space-32)); max-height: calc(100dvh - var(--inset-top) - var(--space-56) + var(--space-4) - var(--space-32)); box-shadow: var(--shadow-raised); }
 .app-conversation-over { top: calc(var(--inset-top) + var(--space-8)); right: var(--space-16); max-height: calc(100dvh - var(--inset-top) - var(--space-8) - var(--space-16)); box-shadow: var(--shadow-floating); }
-.app-conversation[aria-busy="true"]:not(.app-conversation-pane) { visibility: hidden; }
+.app-conversation[aria-busy="true"] { visibility: hidden; }
 /* As the page itself, it is what the document scrolls, under the heading that the page draws. */
 .app-conversation-page { position: static; display: block; width: 100%; max-width: var(--page-width); margin-inline: auto; padding: var(--space-24) var(--app-content-padding) var(--app-content-padding); background: none; }
 .app-body:has(> .app-conversation-page:not([hidden])) > .app-content { flex: none; padding-bottom: 0; }
@@ -104,21 +103,6 @@ code.app-conversation-subject { font: var(--text-code-small-regular); color: var
 .app-conversation-page-link { grid-area: 1 / 2 / span 2; }
 .app-conversation-close { grid-area: 1 / 3 / span 2; }
 
-/* App/Conversation pane (lib/pane.js), as high as what shows of the window: on a screen the body keeps its width free
-   while it is open beside the page, and below 1100px it lies over the page, with its close button. */
-.app-conversation-pane { top: var(--inset-top); right: 0; bottom: var(--inset-bottom); width: var(--pane-width); border-left: 1px solid var(--color-border-default); }
-@media screen and (min-width: 1101px) { .app-body:has(> .app-conversation-pane:not([hidden])) { padding-right: var(--pane-width); } }
-.app-conversation-pane > .app-conversation-header { row-gap: var(--space-2); padding: var(--space-12); border-bottom: 1px solid var(--color-border-default); }
-.app-conversation-pane .app-conversation-title { align-items: center; gap: var(--space-6); }
-.app-conversation-pane .app-conversation-title strong { font: var(--text-small-medium); letter-spacing: normal; }
-.app-conversation-pane .app-conversation-scope { grid-column: 1 / -1; }
-.app-conversation-pane .app-conversation-page-link { grid-area: 1 / 2; }
-.app-conversation-pane .app-conversation-close { display: none; grid-area: 1 / 3; }
-.app-pane-mode { display: inline-flex; align-items: center; gap: var(--space-2); flex: none; margin-left: auto; padding: var(--space-2) var(--space-4) var(--space-2) var(--space-6);
-  border: 0; border-radius: var(--radius-full); background: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); cursor: pointer; }
-.app-pane-mode:hover, .app-pane-mode[aria-expanded="true"] { background: var(--color-bg-sunken); color: var(--color-fg-default); }
-.app-pane-mode .icon svg { width: var(--space-12); height: var(--space-12); }
-
 /* A browser prints what is fixed on each sheet of paper, over the page's own words. Paper has no shell, so no room is
    kept for one, and its width, a phone's or not, never lays a page out as a phone does. It has margins of its own, and
    nothing on it scrolls: what is wider than it is shows whole, and the browser shrinks the page to fit, by a third at most. */
@@ -130,11 +114,7 @@ code.app-conversation-subject { font: var(--text-code-small-regular); color: var
   .app-content > main.page > * { flex: none; }
 }
 
-/* Narrower windows. On a phone a conversation lies over all of the page. */
-@media (max-width: 1100px) {
-  .app-conversation-pane { box-shadow: var(--shadow-floating); }
-  .app-conversation-pane .app-conversation-close { display: inline-flex; }
-}
+/* On a phone a conversation lies over all of the page. */
 @media screen and (max-width: 767px) {
   .app-body { --app-content-padding: var(--space-16); }
   .app-content { padding-top: calc(var(--space-14) - var(--space-4)); }

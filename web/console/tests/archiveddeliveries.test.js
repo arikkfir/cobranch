@@ -39,3 +39,9 @@ test("an archived branch's deliveries are followed until each of its environment
     });
   }
 });
+
+test("an archived branch's teardown says that its branch was archived", async () => {
+  globalThis.fetch = async () => ({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({ deliveries: [delivery("preview", 2, "teardown", "succeeded")] }) });
+  const [el] = await archivedDeliveries({ path: "/orgs/acme/repos/web", at, fail: assert.fail, follow: () => {} }, { id: "b1", name: "feature/cart" });
+  assert.match(el.querySelector(".list-row").textContent, /Teardown: its branch was archived/);
+});

@@ -73,6 +73,42 @@ func TestAgentsMigrationMovesReservedSlugs(t *testing.T) {
 	}
 }
 
+// TestConversationPageMigrationMovesReservedSlugs checks that migration 00192, which gives the Console the page
+// conversation, moves the repositories that had that slug to free ones, and keeps their old slugs leading to them.
+func TestConversationPageMigrationMovesReservedSlugs(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := testDatabase(t)
+	if err := newSchema(t, pool, migrationsBefore(t, "00192")).Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// Each repository's slugs before the migration, its current one first.
+	ids := insertRepositories(ctx, t, pool, map[string][]string{"conversation": {"conversation", "talk"}, "taken": {"conversation-repository"},
+		"website": {"website"}})
+	if err := newSchema(t, pool, migrations.FS, migrations.Go...).Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		repo      string
+		wantSlug  string
+		wantSlugs []string
+	}{
+		{repo: "conversation", wantSlug: "conversation-repository-2", wantSlugs: []string{"conversation", "conversation-repository-2", "talk"}},
+		{repo: "taken", wantSlug: "conversation-repository", wantSlugs: []string{"conversation-repository"}},
+		{repo: "website", wantSlug: "website", wantSlugs: []string{"website"}},
+	} {
+		t.Run(tt.repo, func(t *testing.T) {
+			var slug string
+			if err := pool.QueryRow(ctx, "SELECT slug FROM repositories WHERE id = $1", ids[tt.repo]).Scan(&slug); err != nil || slug != tt.wantSlug {
+				t.Errorf("slug = %q, %v; want %q", slug, err, tt.wantSlug)
+			}
+			if all := repositorySlugs(ctx, t, pool, ids[tt.repo]); !slices.Equal(all, tt.wantSlugs) {
+				t.Errorf("slugs = %v, want %v", all, tt.wantSlugs)
+			}
+		})
+	}
+}
+
 // TestArtifactsPageMigrationMovesReservedSlugs checks that migration 00056, which gives the Console the page artifacts,
 // moves the repositories that had that slug to free ones, and keeps their old slugs leading to them.
 func TestArtifactsPageMigrationMovesReservedSlugs(t *testing.T) {

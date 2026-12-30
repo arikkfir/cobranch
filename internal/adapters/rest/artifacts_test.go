@@ -80,7 +80,7 @@ func TestArtifactsAPI(t *testing.T) {
 	notes := `{"id":"` + notesID.String() + `","title":"Notes","kind":"report","repositoryAccess":"view","mediaType":"text/markdown","body":"# Notes\n"}`
 	runOrgCases(t, []orgCase{
 		{name: "make one", viewer: maxim, method: "POST", path: repoArtifacts(t, ""), body: notes, wantStatus: 201,
-			wantHeader: http.Header{"Etag": []string{`"1"`}, "Location": []string{"/v1/orgs/acme/artifacts/" + notesID.String()}},
+			wantTag: `"1-`, wantHeader: http.Header{"Location": []string{"/v1/orgs/acme/artifacts/" + notesID.String()}},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
 				got := decode[Artifact](t, body)
 				if got.Id != notesID || got.Repository == nil || got.Repository.Slug != "website" || val(got.Audience) != ArtifactAudienceRepository || val(got.Head) != 1 ||
@@ -89,7 +89,7 @@ func TestArtifactsAPI(t *testing.T) {
 					t.Errorf("made %s", body)
 				}
 			}},
-		{name: "make the same one again", viewer: maxim, method: "POST", body: notes, wantStatus: 200, wantHeader: http.Header{"Etag": []string{`"1"`}},
+		{name: "make the same one again", viewer: maxim, method: "POST", body: notes, wantStatus: 200, wantTag: `"1-`,
 			path: func(f *orgFixture) string {
 				p := repoArtifacts(t, "")(f)
 				if rec := f.call(&f.max, "POST", p, notes); rec.Code != 201 {
@@ -150,10 +150,28 @@ func TestRepositoryArtifactsAPI(t *testing.T) {
 	})
 }
 
+// planPath is the URL of Olivia's plan.
+var planPath = "/v1/orgs/acme/artifacts/" + planID.String()
+
+// planTag is the ETag Olivia reads her plan with.
+func (f *orgFixture) planTag() string {
+	return f.call(&f.olivia, "GET", planPath, "").Header().Get("Etag")
+}
+
+// placePlan has Olivia's plan come from branch plan, number 7, and puts it on ACME-42, about website.
+func (f *orgFixture) placePlan() {
+	plan := f.artifactStore.Artifacts[planID]
+	plan.Branch = "plan"
+	f.artifactStore.Artifacts[planID], f.artifactStore.BranchNumbers["plan"] = plan, 7
+	f.artifactStore.OnIssues[planID] = []artifactstest.Issue{{RepoID: f.website.ID,
+		Issue: artifacts.Issue{Number: 42, Identifier: "ACME-42", Title: "Plan the launch", Status: "in_review"}}}
+}
+
 func TestArtifactAPI(t *testing.T) {
 	t.Parallel()
+	withPlan := func(f *orgFixture) { f.withArtifacts(t) }
 	runOrgCases(t, []orgCase{
-		{name: "get one", viewer: olivia, method: "GET", path: artifactPath(t, planID, ""), wantStatus: 200, wantHeader: http.Header{"Etag": []string{`"1"`}},
+		{name: "get one", viewer: olivia, method: "GET", path: artifactPath(t, planID, ""), wantStatus: 200, wantTag: `"1-`,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
 				got := decode[Artifact](t, body)
 				if val(got.Audience) != ArtifactAudiencePrivate || got.Permissions == nil || len(*got.Permissions) != 4 || val(got.MediaType) != artifacts.MediaMarkdown ||
@@ -161,13 +179,28 @@ func TestArtifactAPI(t *testing.T) {
 					t.Errorf("got %s", body)
 				}
 			}},
-		{name: "get one held as it is", viewer: olivia, method: "GET", path: artifactPath(t, planID, ""), header: http.Header{"If-None-Match": []string{`"1"`}}, wantStatus: 304},
+		{name: "get one held as it is", viewer: olivia, method: "GET", before: withPlan, path: fixed(planPath), wantStatus: 304,
+			headerFor: func(f *orgFixture) http.Header { return http.Header{"If-None-Match": []string{f.planTag()}} }},
+		{name: "get one held from before it went on an issue", viewer: olivia, method: "GET", before: withPlan, path: fixed(planPath), wantStatus: 200, wantTag: `"1-`,
+			headerFor: func(f *orgFixture) http.Header {
+				tag := f.planTag()
+				f.placePlan()
+				return http.Header{"If-None-Match": []string{tag}}
+			}},
+		{name: "get where one belongs", viewer: olivia, method: "GET", before: func(f *orgFixture) { withPlan(f); f.placePlan() }, path: fixed(planPath), wantStatus: 200,
+			check: func(t *testing.T, _ *orgFixture, body []byte) {
+				got := decode[Artifact](t, body)
+				want := []ArtifactIssue{{Number: 42, Identifier: "ACME-42", Title: "Plan the launch", Status: IssueStatusInReview}}
+				if val(got.BranchNumber) != 7 || val(got.GrantCount) != 1 || !slices.Equal(val(got.Issues), want) {
+					t.Errorf("got %s", body)
+				}
+			}},
 		{name: "get a private one", viewer: maxim, method: "GET", path: artifactPath(t, planID, ""), wantStatus: 404, wantCode: "artifact.not_found"},
 		{name: "change one without If-Match", viewer: olivia, method: "PATCH", path: artifactPath(t, planID, ""), body: `{"title":"Roadmap"}`, wantStatus: 428, wantCode: "precondition.required"},
 		{name: "change one changed since", viewer: olivia, method: "PATCH", path: artifactPath(t, planID, ""), body: `{"title":"Roadmap"}`, header: ifMatchHeader(`"4"`),
 			wantStatus: 412, wantCode: "precondition.failed"},
 		{name: "change one", viewer: olivia, method: "PATCH", path: artifactPath(t, planID, ""), body: `{"title":"Roadmap","organizationAccess":"edit"}`,
-			header: ifMatchHeader(`"1"`), wantStatus: 200, wantHeader: http.Header{"Etag": []string{`"2"`}},
+			header: ifMatchHeader(`"1"`), wantStatus: 200, wantTag: `"2-`,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
 				if got := decode[Artifact](t, body); got.Title != "Roadmap" || val(got.Audience) != ArtifactAudienceOrganization {
 					t.Errorf("changed %s", body)
@@ -175,7 +208,7 @@ func TestArtifactAPI(t *testing.T) {
 			}},
 		{name: "change who a viewed one reaches", viewer: maxim, method: "PATCH", path: artifactPath(t, chartID, ""), body: `{"repositoryAccess":"edit"}`,
 			header: ifMatchHeader("*"), wantStatus: 403, wantCode: "auth.forbidden"},
-		{name: "delete one", viewer: olivia, method: "DELETE", path: artifactPath(t, planID, ""), header: ifMatchHeader(`"1"`), wantStatus: 204,
+		{name: "delete one by its ETag", viewer: olivia, method: "DELETE", before: withPlan, path: fixed(planPath), headerFor: func(f *orgFixture) http.Header { return ifMatchHeader(f.planTag()) }, wantStatus: 204,
 			check: func(t *testing.T, f *orgFixture, _ []byte) {
 				if _, ok := f.artifactStore.Artifacts[planID]; ok {
 					t.Error("the plan is still there")
@@ -189,7 +222,7 @@ func TestArtifactVersionsAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "add a version", viewer: olivia, method: "POST", path: artifactPath(t, planID, "/versions"), header: ifMatchHeader(`"1"`),
 			body: `{"mediaType":"text/html","body":"<p>Plan</p>","note":"as a page"}`, wantStatus: 201,
-			wantHeader: http.Header{"Etag": []string{`"2"`}, "Location": []string{"/v1/orgs/acme/artifacts/" + planID.String() + "/versions/2"}},
+			wantTag: `"2-`, wantHeader: http.Header{"Location": []string{"/v1/orgs/acme/artifacts/" + planID.String() + "/versions/2"}},
 			check: func(t *testing.T, f *orgFixture, body []byte) {
 				got := decode[ArtifactVersion](t, body)
 				if got.Number != 2 || got.Body != nil || got.Note != "as a page" || got.Size != 11 || len(f.artifactStore.Kept[planID]) != 2 {
@@ -261,6 +294,7 @@ func TestArtifactAccessAPI(t *testing.T) {
 			bodyOf: func(f *orgFixture) string { return `{"principalID":"` + f.max.User.ID.String() + `","role":"editor"}` },
 			check: func(t *testing.T, f *orgFixture, _ []byte) {
 				if rec := f.call(&f.max, "GET", "/v1/orgs/acme/artifacts/"+planID.String()+"/access", ""); rec.Code != 200 ||
+					!strings.Contains(rec.Body.String(), `"memberCount":2`) || !strings.Contains(rec.Body.String(), `"agentCount":0`) ||
 					!strings.Contains(rec.Body.String(), `"displayName":"Max","kind":"user","principalID":"`+f.max.User.ID.String()+`","role":"editor"`) {
 					t.Errorf("access = %d %s", rec.Code, rec.Body)
 				}
@@ -308,7 +342,7 @@ func TestOrganizationArtifactsAPI(t *testing.T) {
 	notes := `{"id":"` + notesID.String() + `","title":"Notes","kind":"report","mediaType":"text/markdown","body":"# Notes\n"}`
 	runOrgCases(t, []orgCase{
 		{name: "make one attached to no repository", viewer: maxim, method: "POST", path: orgArtifacts(t, ""), body: notes, wantStatus: 201,
-			wantHeader: http.Header{"Etag": []string{`"1"`}, "Location": []string{"/v1/orgs/acme/artifacts/" + notesID.String()}},
+			wantTag: `"1-`, wantHeader: http.Header{"Location": []string{"/v1/orgs/acme/artifacts/" + notesID.String()}},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
 				got := decode[Artifact](t, body)
 				if got.Id != notesID || got.Repository != nil || got.Owner == nil || got.Owner.DisplayName != "Max" || val(got.Audience) != ArtifactAudiencePrivate {
