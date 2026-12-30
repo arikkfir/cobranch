@@ -23,6 +23,7 @@ func TestVisitorsReadJobsAndDelivery(t *testing.T) {
 	s.check(t, []leak{read(websitePath + "/archived-branches/" + s.archived.Old.String() + "/deliveries"),
 		read(websitePath + "/archived-branches/" + s.archived.Gone.String() + "/deliveries")})
 	t.Run("a visitor reads no cluster a target names", s.checkClusters)
+	t.Run("a visitor reads the number of an environment's branch", s.checkBranchNumbers)
 	t.Run("a visitor reads no subject of a commit no live ref reaches", s.checkSubjects)
 	t.Run("a visitor finds no run by a commit no live ref reaches", s.checkRunsByCommit)
 	t.Run("a visitor reads no secret's name, nor what a target's cluster answered", s.checkFailures)
@@ -142,6 +143,25 @@ func (s *leakStack) checkClusters(t *testing.T) {
 		got := []bool{targets.Targets[1].ClusterSecretID != nil, envs.Environments[0].ClusterSecretID != nil, env.ClusterSecretID != nil}
 		if !slices.Equal(got, []bool{wantCluster, wantCluster, wantCluster}) {
 			t.Errorf("%s: the target's, the listed environment's and the environment's cluster read: %v, want %t", caller, got, wantCluster)
+		}
+	}
+}
+
+// checkBranchNumbers checks that a visitor, and someone signed in who belongs to neither organization, read the number of
+// the branch that website's environment of feature delivers, listed or by its ID, as a member does.
+func (s *leakStack) checkBranchNumbers(t *testing.T) {
+	for _, caller := range []string{"anyone", "nia", "max"} {
+		var branch Branch
+		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/branches/feature"), &branch)
+		var envs struct{ Environments []Environment }
+		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/environments?branch=feature"), &envs)
+		var env Environment
+		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/environments/"+s.Environment(t, stacktest.Website, "feature").String()), &env)
+		if len(envs.Environments) != 1 || envs.Environments[0].BranchNumber == nil || env.BranchNumber == nil {
+			t.Fatalf("%s: environments %+v and %+v; want feature's, each with its branch's number", caller, envs.Environments, env)
+		}
+		if got := []int32{*envs.Environments[0].BranchNumber, *env.BranchNumber}; !slices.Equal(got, []int32{branch.Number, branch.Number}) {
+			t.Errorf("%s: the listed environment's and the environment's branch number %v, want feature's own, %d", caller, got, branch.Number)
 		}
 	}
 }
