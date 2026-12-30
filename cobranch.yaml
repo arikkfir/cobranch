@@ -373,8 +373,8 @@ jobs:
       push:
         branches: ["**", "!main"]
         paths:
-          ["**.go", go.mod, go.sum, "api/**", "db/**", "internal/**", "web/console/**", "dev/**", Dockerfile, "ci/**",
-           cobranch.yaml]
+          ["**.go", go.mod, go.sum, "api/**", "db/**", "internal/**", "web/console/**", "dev/**",
+           chart/cobranch/files/push-website.sh, docs/cobranch/designs/flow.mdx, Dockerfile, "ci/**", cobranch.yaml]
     artifacts:
       - {artifactName: cobranch, target: /images/cobranch}
       - {artifactName: cobranch-console, target: /images/cobranch-console}
