@@ -147,6 +147,31 @@ test("a row names the branch that was linked last, the live ones first, and says
   }
 });
 
+test("a view without columns has a table of its own on a phone, and another in a wide window", async () => {
+  await show({ properties: ["identifier"] });
+  const columnCounts = () => [body.querySelectorAll("th").length, body.querySelector("tr[data-number]").children.length];
+  await until(() => numbers().join() === "1,2", "the issues show");
+  assert.deepEqual(columnCounts(), [2, 2], "the box that picks a row, and the issue");
+  for (const { matches, want } of [{ matches: true, want: [1, 1] }, { matches: false, want: [2, 2] }]) {
+    phone.matches = matches;
+    phone.heard();
+    assert.deepEqual(columnCounts(), want);
+  }
+});
+
+test("what is said in the place of a group's issues lies across the table on a phone, and in a wide window again", async () => {
+  failing = ["in_progress"];
+  await show();
+  const across = () => Number(body.querySelector('[role="alert"]').closest("td").getAttribute("colspan"));
+  await until(() => body.querySelector('[role="alert"]'), "it says that they didn't load");
+  assert.equal(across(), 4);
+  for (const { matches, want } of [{ matches: true, want: 1 }, { matches: false, want: 4 }]) {
+    phone.matches = matches;
+    phone.heard();
+    assert.equal(across(), want);
+  }
+});
+
 test("a row's box picks its issue beside those picked", async () => {
   await show();
   await until(() => numbers().length === 2, "the issues show");

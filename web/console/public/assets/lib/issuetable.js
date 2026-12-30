@@ -137,7 +137,7 @@ function groupBodies(t, wanted) {
 // that picks each row, or on a phone of one column. While its columns stay, it is the one it showed before, as far across
 // as its reader had scrolled it.
 function grid(t, bodies) {
-  const columns = phoneWidth.matches ? ["Issue"] : tableColumns(t), key = phoneWidth.matches ? "" : shownColumns(t).join();
+  const columns = phoneWidth.matches ? ["Issue"] : tableColumns(t), key = phoneWidth.matches ? "phone" : shownColumns(t).join();
   if (t.grid?.key !== key) t.grid = { key, el: table("Issues", columns, [], { onPage: true, fixed: true }) };
   const rows = t.grid.el.querySelector("table");
   putChildren(rows, [...rows.children].filter((part) => part.tagName !== "TBODY").concat(bodies));

@@ -340,10 +340,12 @@ function placeItems(t, leaf, issues) {
   markSelection(t);
 }
 
-// drawItems draws every issue that t shows again, for a layout that draws them another way from now on.
+// drawItems draws every issue that t shows again, and what stands in the place of a group's, for a layout that draws them
+// another way from now on.
 export function drawItems(t) {
   for (const leaf of t.leaves.values()) {
     for (const item of leaf.items.values()) item.el = t.itemOf(t, item.issue);
+    leaf.note = leaf.noted = null;
     fill(leaf);
     showItems(t, leaf);
     observe(t, leaf);
