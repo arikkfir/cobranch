@@ -257,6 +257,22 @@ func (s *Service) FollowArchivedBranches(ctx context.Context, v Viewer, repoID u
 	return pages, recordFailure(span, "following the archived branches", err)
 }
 
+// FollowArchivedBranchDeliveries sends the page of one of the repository's archived branches' deliveries that
+// ArchivedBranchDeliveries lists for kinds, before and limit, at once, then again each time it changes (the teardowns
+// its archiving queued run), until ctx ends or a read fails, and then closes the channel. An archived branch's
+// Environment tab follows its first page.
+func (s *Service) FollowArchivedBranchDeliveries(ctx context.Context, v Viewer, repoID, id uuid.UUID, kinds []DeliveryKind, before int64,
+	limit int) (<-chan DeliveryPage, error) {
+	ctx, span := tracer.Start(ctx, "code.Service.FollowArchivedBranchDeliveries")
+	defer span.End()
+	span.SetAttributes(attribute.String("cobranch.repository.id", repoID.String()), attribute.String("cobranch.branch.id", id.String()))
+	page, err := live.Follow(ctx, s.notifier, live.Poll, func(ctx context.Context) (DeliveryPage, error) {
+		page, err := s.ArchivedBranchDeliveries(ctx, v, repoID, id, kinds, before, limit)
+		return page, gone(err)
+	}, repoID)
+	return page, recordFailure(span, "following the archived branch's deliveries", err)
+}
+
 // gone marks err live.ErrGone when it says that what a follower reads is gone or no longer the viewer's to read (a
 // branch deleted, its ref with it, the repository or the viewer's access to it), so that the follower stops without
 // reporting a failure.

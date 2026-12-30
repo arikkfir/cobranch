@@ -56,7 +56,7 @@ type Run struct {
 	// other run, and before the task is assigned.
 	TaskNumber int64
 	State      jobs.State
-	// Reason says why it waits, failed or was cancelled.
+	// Reason says why it waits, failed or was cancelled, or how it succeeded, in its job's own words where it said some.
 	Reason string
 	// StartProblem is its start, which the controller tried and failed and tries again, while it is queued; nil
 	// without one.
@@ -105,11 +105,20 @@ type RunsQuery struct {
 }
 
 // RunPage is a page of a repository's runs, newest first, and the number the next page lists runs before; 0 after the
-// last. The first page counts every run its query keeps in Total; a later page counts none.
+// last. The first page counts every run its query keeps in Total, and says how the repository's runs stand in Counts,
+// whatever its query keeps; a later page has neither.
 type RunPage struct {
-	Runs  []Run
-	Next  int64
-	Total *int
+	Runs   []Run
+	Next   int64
+	Total  *int
+	Counts *RunCounts
+}
+
+// RunCounts is how a repository's runs stand: how many wait, are queued or run now, and how many ended in the last 24
+// hours, by how.
+type RunCounts struct {
+	WaitingCount, QueuedCount, RunningCount     int
+	SucceededCount, FailedCount, CancelledCount int
 }
 
 // Errors of runs.
@@ -139,6 +148,8 @@ type RunStore interface {
 	Runs(ctx context.Context, repoID uuid.UUID, q RunsQuery) ([]Run, error)
 	// CountRuns counts the repository's runs that q's filters keep, whatever its page.
 	CountRuns(ctx context.Context, repoID uuid.UUID, q RunsQuery) (int, error)
+	// RunCounts is how the repository's runs stand.
+	RunCounts(ctx context.Context, repoID uuid.UUID) (RunCounts, error)
 	// Run finds one of the repository's runs by number, or repos.ErrNotFound.
 	Run(ctx context.Context, repoID uuid.UUID, number int64) (Run, error)
 	// IssueIDToken issues the run numbered number an ID token for audience, in one transaction that holds the run:
@@ -172,8 +183,8 @@ type RunStore interface {
 	PostEvent(ctx context.Context, actor uuid.UUID, repoID uuid.UUID, in EventInput) ([]Run, error)
 }
 
-// Runs lists a page of the repository's runs that q keeps, newest first, and on the first page counts them all; it takes
-// repo.read. A visitor who asks for those at a commit no live branch or tag reaches finds none, as for a commit the
+// Runs lists a page of the repository's runs that q keeps, newest first, and on the first page counts them all and says
+// how the repository's runs stand; it takes repo.read. A visitor who asks for those at a commit no live branch or tag reaches finds none, as for a commit the
 // repository doesn't hold, as readCommit has it, and reads each run as visitorRun has it.
 func (s *Service) Runs(ctx context.Context, v Viewer, repoID uuid.UUID, q RunsQuery) (RunPage, error) {
 	ctx, span := tracer.Start(ctx, "code.Service.Runs")
@@ -187,10 +198,18 @@ func (s *Service) Runs(ctx context.Context, v Viewer, repoID uuid.UUID, q RunsQu
 	if err := validateRunsQuery(q); err != nil {
 		return RunPage{}, err
 	}
+	page := RunPage{Runs: []Run{}}
+	if q.Before == 0 {
+		counts, err := s.store.RunCounts(ctx, repoID)
+		if err != nil {
+			return RunPage{}, recordFailure(span, "counting the runs", err)
+		}
+		page.Total, page.Counts = new(int), &counts
+	}
 	if visiting && q.SHA != "" {
 		err := s.reached(ctx, repoID, q.SHA)
 		if errors.Is(err, ErrRefNotFound) {
-			return noRuns(q), nil
+			return page, nil
 		}
 		if err != nil {
 			return RunPage{}, recordFailure(span, "reading the runs", err)
@@ -205,7 +224,7 @@ func (s *Service) Runs(ctx context.Context, v Viewer, repoID uuid.UUID, q RunsQu
 	if err != nil {
 		return RunPage{}, recordFailure(span, "reading the runs", err)
 	}
-	page := RunPage{Runs: list}
+	page.Runs = list
 	if len(list) > limit {
 		page.Runs = list[:limit]
 		page.Next = list[limit-1].Number
@@ -217,22 +236,11 @@ func (s *Service) Runs(ctx context.Context, v Viewer, repoID uuid.UUID, q RunsQu
 		return RunPage{}, recordFailure(span, "reading the runs", err)
 	}
 	if q.Before == 0 {
-		n, err := s.store.CountRuns(ctx, repoID, q)
-		if err != nil {
+		if *page.Total, err = s.store.CountRuns(ctx, repoID, q); err != nil {
 			return RunPage{}, recordFailure(span, "counting the runs", err)
 		}
-		page.Total = &n
 	}
 	return page, nil
-}
-
-// noRuns is the page that q finds when it keeps no run: on the first page, counted.
-func noRuns(q RunsQuery) RunPage {
-	page := RunPage{Runs: []Run{}}
-	if q.Before == 0 {
-		page.Total = new(int)
-	}
-	return page
 }
 
 // validateRunsQuery answers what is wrong with q: a commit that isn't one's full name, a job's or a branch's name past

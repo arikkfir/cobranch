@@ -1,18 +1,134 @@
 {
-  "home": { "user": "owner", "paths": ["/", "/acme", "/acme/activity"] },
-  "issues": { "user": "owner", "paths": ["/acme/issues", "/acme/issues/views/board", "/acme/issues/views/mine", "/acme/issues/views/epics", "/acme/issues/labels", "/acme/issues/new", "/acme/issues/ACME-2", "/acme/issues/ACME-3#message-00000000-0000-7000-8000-00000000d522"] },
-  "repository": { "user": "owner", "paths": ["/acme/repos", "/acme/handbook", "/acme/website/tree/main/docs", "/acme/website/blob/main/README.md", "/acme/website/blob/main/docs/brand.mdx", "/acme/website/blob/main/css/site.css", "/acme/website/blob/main/images/logo.png", "/acme/website/commits/main", "/acme/website/commit/56a3a75a95a1318ca6f62bb3c5797ddf538e666f"] },
-  "branch": { "user": "owner", "paths": ["/acme/website", "/acme/website/branches", "/acme/website/branches/feature/search", "/acme/website/branches/feature/search?tab=changes", "/acme/website/branches/feature/search?tab=jobs"] },
-  "runs": { "user": "owner", "paths": ["/acme/website/runs", "/acme/website/environments"] },
-  "conversation": { "user": "rosa", "paneOpen": true, "paths": ["/orchard", "/orchard/issues/ORCH-5", "/orchard/issues/ORCH-7", "/orchard/storefront/branches/orch-6-gift-notes", "/orchard/storefront/branches/orch-6-gift-notes?tab=changes", "/orchard/storefront/conversation", "/orchard/agents/*/conversation"] },
-  "orchard": { "user": "rosa", "paths": ["/orchard/activity", "/orchard/storefront", "/orchard/storefront/branches", "/orchard/storefront/branches?state=archived", "/orchard/storefront/branches/main", "/orchard/storefront/branches/main?tab=environment", "/orchard/storefront/branches/orch-6-gift-notes?tab=changes", "/orchard/storefront/branches/orch-6-gift-notes?tab=jobs", "/orchard/storefront/6", "/orchard/storefront/6?tab=changes", "/orchard/storefront/6?tab=jobs", "/orchard/storefront/runs", "/orchard/storefront/runs/24", "/orchard/storefront/environments", "/orchard/storefront/environments/*", "/orchard/storefront/environments/*/4", "/orchard/storefront/settings/secrets", "/orchard/storefront/settings/webhooks", "/orchard/storefront/issues?issue=ORCH-1", "/orchard/handbook/blob/main/packing/box.md", "/orchard/issues/ORCH-1", "/orchard/issues?issue=ORCH-1", "/orchard/issues/views/board?issue=ORCH-1", "/orchard/artifacts/*"] },
-  "agents": { "user": "rosa", "paths": ["/orchard/agents", "/orchard/agents/activity", "/orchard/agents/quotas", "/@builder", "/orchard/tasks/5", "/orchard/tasks/6", "/orchard/tasks/9", "/orchard/storefront/agents", "/orchard/settings/agents"] },
-  "artifacts": { "user": "rosa", "paths": ["/orchard/artifacts", "/orchard/artifacts?kind=report", "/orchard/artifacts?kind=file", "/orchard/storefront/artifacts", "/orchard/storefront/artifacts?kind=file", "/orchard/handbook/artifacts"] },
-  "artifacts-none": { "user": "owner", "paths": ["/acme/artifacts", "/acme/website/artifacts"] },
-  "organization-settings": { "user": "owner", "paths": ["/acme/settings", "/acme/settings/members", "/acme/settings/roles", "/acme/settings/api-keys", "/acme/settings/secrets", "/acme/settings/models", "/acme/settings/webhooks", "/acme/settings/publication", "/acme/settings/usage"] },
-  "repository-settings": { "user": "owner", "paths": ["/acme/website/settings", "/acme/website/settings/access", "/acme/website/settings/secrets", "/acme/website/settings/mirrors", "/acme/website/settings/publication"] },
-  "account": { "user": "owner", "paths": ["/settings", "/settings/preferences", "/connect/github", "/@olivia"] },
-  "components": { "user": "owner", "paths": ["/help", "/help/components"] },
-  "welcome": { "user": "newcomer", "paths": ["/", "/new"] },
-  "sign-in": { "user": null, "paths": ["/sign-in", "/authorize"] }
+  "home": { "user": "owner", "paths": [
+    "/",
+    "/acme",
+    "/acme/activity"
+  ] },
+  "issues": { "user": "owner", "paths": [
+    "/acme/issues",
+    "/acme/issues/views/board",
+    "/acme/issues/views/mine",
+    "/acme/issues/views/epics",
+    "/acme/issues/labels",
+    "/acme/issues/new",
+    "/acme/issues/ACME-2",
+    "/acme/issues/ACME-3#message-00000000-0000-7000-8000-00000000d522"
+  ] },
+  "repository": { "user": "owner", "paths": [
+    "/acme/repos",
+    "/acme/handbook",
+    "/acme/website/tree/main/docs",
+    "/acme/website/blob/main/README.md",
+    "/acme/website/blob/main/docs/brand.mdx",
+    "/acme/website/blob/main/css/site.css",
+    "/acme/website/blob/main/images/logo.png",
+    "/acme/website/commits/main",
+    "/acme/website/commit/56a3a75a95a1318ca6f62bb3c5797ddf538e666f"
+  ] },
+  "branch": { "user": "owner", "paths": [
+    "/acme/website",
+    "/acme/website/branches",
+    "/acme/website/branches/feature/search",
+    "/acme/website/branches/feature/search?tab=changes",
+    "/acme/website/branches/feature/search?tab=jobs"
+  ] },
+  "runs": { "user": "owner", "paths": [
+    "/acme/website/runs",
+    "/acme/website/environments"
+  ] },
+  "conversation": { "user": "rosa", "paneOpen": true, "paths": [
+    "/orchard",
+    "/orchard/issues/ORCH-5",
+    "/orchard/issues/ORCH-7",
+    "/orchard/storefront/branches/orch-6-gift-notes",
+    "/orchard/storefront/branches/orch-6-gift-notes?tab=changes",
+    "/orchard/storefront/conversation",
+    "/orchard/agents/*/conversation"
+  ] },
+  "orchard": { "user": "rosa", "paths": [
+    "/orchard/activity",
+    "/orchard/storefront",
+    "/orchard/storefront/branches",
+    "/orchard/storefront/branches?state=archived",
+    "/orchard/storefront/branches/main",
+    "/orchard/storefront/branches/main?tab=environment",
+    "/orchard/storefront/branches/orch-6-gift-notes?tab=changes",
+    "/orchard/storefront/branches/orch-6-gift-notes?tab=jobs",
+    "/orchard/storefront/6",
+    "/orchard/storefront/6?tab=changes",
+    "/orchard/storefront/6?tab=environment",
+    "/orchard/storefront/6?tab=jobs",
+    "/orchard/storefront/runs",
+    "/orchard/storefront/runs/24",
+    "/orchard/storefront/environments",
+    "/orchard/storefront/environments/*",
+    "/orchard/storefront/environments/*/4",
+    "/orchard/storefront/settings/secrets",
+    "/orchard/storefront/settings/webhooks",
+    "/orchard/storefront/issues?issue=ORCH-1",
+    "/orchard/handbook/blob/main/packing/box.md",
+    "/orchard/issues/ORCH-1",
+    "/orchard/issues?issue=ORCH-1",
+    "/orchard/issues/views/board?issue=ORCH-1",
+    "/orchard/artifacts/*"
+  ] },
+  "agents": { "user": "rosa", "paths": [
+    "/orchard/agents",
+    "/orchard/agents/activity",
+    "/orchard/agents/quotas",
+    "/@builder",
+    "/orchard/tasks/5",
+    "/orchard/tasks/6",
+    "/orchard/tasks/9",
+    "/orchard/storefront/agents",
+    "/orchard/settings/agents"
+  ] },
+  "artifacts": { "user": "rosa", "paths": [
+    "/orchard/artifacts",
+    "/orchard/artifacts?kind=report",
+    "/orchard/artifacts?kind=file",
+    "/orchard/storefront/artifacts",
+    "/orchard/storefront/artifacts?kind=file",
+    "/orchard/handbook/artifacts"
+  ] },
+  "artifacts-none": { "user": "owner", "paths": [
+    "/acme/artifacts",
+    "/acme/website/artifacts"
+  ] },
+  "organization-settings": { "user": "owner", "paths": [
+    "/acme/settings",
+    "/acme/settings/members",
+    "/acme/settings/roles",
+    "/acme/settings/api-keys",
+    "/acme/settings/secrets",
+    "/acme/settings/models",
+    "/acme/settings/webhooks",
+    "/acme/settings/publication",
+    "/acme/settings/usage"
+  ] },
+  "repository-settings": { "user": "owner", "paths": [
+    "/acme/website/settings",
+    "/acme/website/settings/access",
+    "/acme/website/settings/secrets",
+    "/acme/website/settings/mirrors",
+    "/acme/website/settings/publication"
+  ] },
+  "account": { "user": "owner", "paths": [
+    "/settings",
+    "/settings/preferences",
+    "/connect/github",
+    "/@olivia"
+  ] },
+  "components": { "user": "owner", "paths": [
+    "/help",
+    "/help/components"
+  ] },
+  "welcome": { "user": "newcomer", "paths": [
+    "/",
+    "/new"
+  ] },
+  "sign-in": { "user": null, "paths": [
+    "/sign-in",
+    "/authorize"
+  ] }
 }

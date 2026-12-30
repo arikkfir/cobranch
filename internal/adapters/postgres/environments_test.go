@@ -482,6 +482,66 @@ func TestCodeStoreReadsDeliveries(t *testing.T) {
 	}
 }
 
+// An environment says its branch's number: the live one's of the name, whichever was created last, or, while it is torn
+// down, that of the one archived last; one that delivers tags has none.
+func TestCodeStoreNumbersEnvironmentsBranches(t *testing.T) {
+	t.Parallel()
+	f := newJobsFixture(t)
+	ctx, repo := t.Context(), f.website.ID
+	_, preview := f.pushTwoDeliveries(t)
+	live := func() code.Branch {
+		t.Helper()
+		b, err := f.c.Branch(ctx, repo, "feature/login")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	check := func(when string, want int) {
+		t.Helper()
+		one, err := f.c.Environment(ctx, repo, preview.ID)
+		if err != nil || one.BranchNumber != want {
+			t.Errorf("%s: Environment(preview) is of branch #%d, %v; want #%d", when, one.BranchNumber, err, want)
+		}
+		list, err := f.c.Environments(ctx, repo, "feature/login")
+		if err != nil || len(list) != 1 || list[0].BranchNumber != want {
+			t.Errorf("%s: Environments(feature/login) = %+v, %v; want one of branch #%d", when, list, err, want)
+		}
+	}
+	// Each archiving is an hour after the one before.
+	hours := 0
+	archive := func(head string) {
+		t.Helper()
+		hours++
+		p := pushOf(repo, f.max, "", []git.RefUpdate{{Name: "refs/heads/feature/login", Old: head, New: git.ZeroSHA}})
+		p.ReceivedAt = now.Add(time.Duration(hours) * time.Hour)
+		f.push(t, p)
+	}
+	first := live()
+	check("while the branch is live", first.Number)
+	archive(shaB)
+	check("once it is archived", first.Number)
+	f.push(t, pushOf(repo, f.max, "pack-3", []git.RefUpdate{{Name: "refs/heads/feature/login", Old: git.ZeroSHA, New: shaC}},
+		commit(shaC, person("Max", "max@example.com"), shaA)), tip(t, "feature/login", "blob-1", deliveryFile))
+	again := live()
+	if again.Number == first.Number || first.Number == 0 {
+		t.Fatalf("the branches of the name are #%d and #%d, want two numbers", first.Number, again.Number)
+	}
+	check("once another branch took its name", again.Number)
+	archive(shaC)
+	check("once that is archived too", again.Number)
+	restore := pushOf(repo, f.max, "", []git.RefUpdate{{Name: "refs/heads/feature/login", Old: git.ZeroSHA, New: shaB}})
+	restore.RestoredBranchID = first.ID
+	f.push(t, restore, tip(t, "feature/login", "blob-1", deliveryFile))
+	check("once the first is restored", first.Number)
+	if _, err := f.pool.Exec(ctx, "UPDATE environments SET branch = NULL, tag = 'v1.0.0' WHERE id = $1", preview.ID); err != nil {
+		t.Fatal(err)
+	}
+	if one, err := f.c.Environment(ctx, repo, preview.ID); err != nil || one.BranchNumber != 0 {
+		t.Errorf("of a tag: Environment(preview) is of branch #%d, %v; want none", one.BranchNumber, err)
+	}
+}
+
 // plannedFile delivers main to production, at a fixed URL, and each feature/ branch to a preview in the cluster of the
 // secret it names, each at a URL of its own; previews render a kustomization too, of their namespace's overlay.
 const plannedFile = `delivery:

@@ -488,6 +488,38 @@ func TestCodeStoreFiltersRuns(t *testing.T) {
 	}
 }
 
+// A repository's runs stand as those that haven't ended, whenever they were queued, and those that ended in the last 24
+// hours; another repository's count nowhere.
+func TestCodeStoreCountsRunsByState(t *testing.T) {
+	t.Parallel()
+	f := newJobsFixture(t)
+	repo := f.website.ID
+	f.pushTwoRuns(t) // #1 queued, #2 waiting
+	ended := func(state string, hours int) string {
+		return fmt.Sprintf("('%s', now() - interval '%d hours')", state, hours)
+	}
+	if _, err := f.pool.Exec(t.Context(), `INSERT INTO job_runs (id, org_id, repo_id, number, job_id, sha, ref, trigger, definition, state, reason, attempt, ended_at)
+		SELECT gen_random_uuid(), r.org_id, r.repo_id, r.number + 1 + row_number() OVER (), r.job_id, r.sha, r.ref, r.trigger, r.definition, n.state, '', 1, n.ended_at
+		FROM job_runs r CROSS JOIN (VALUES ('running', NULL::timestamptz), `+
+		strings.Join([]string{ended("succeeded", 1), ended("succeeded", 23), ended("succeeded", 25), ended("failed", 2), ended("failed", 240),
+			ended("cancelled", 3), ended("cancelled", 4)}, ", ")+`) AS n (state, ended_at) WHERE r.repo_id = $1 AND r.number = 1`, repo); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name string
+		repo uuid.UUID
+		want code.RunCounts
+	}{
+		{name: "website", repo: repo, want: code.RunCounts{WaitingCount: 1, QueuedCount: 1, RunningCount: 1, SucceededCount: 2, FailedCount: 1, CancelledCount: 2}},
+		{name: "a repository without runs", repo: f.secret.ID},
+	}
+	for _, tt := range tests {
+		if got, err := f.c.RunCounts(t.Context(), tt.repo); err != nil || got != tt.want {
+			t.Errorf("%s: RunCounts() = %+v, %v; want %+v", tt.name, got, err, tt.want)
+		}
+	}
+}
+
 func TestJobsMigrationRollsBack(t *testing.T) {
 	t.Parallel()
 	f := newJobsFixture(t)

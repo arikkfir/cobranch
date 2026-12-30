@@ -18,6 +18,9 @@ func environment(repositoryID string, e code.Environment) *Environment {
 		cluster := e.ClusterSecretID.String()
 		out.ClusterSecretID = &cluster
 	}
+	if e.BranchNumber != 0 {
+		out.BranchNumber = &e.BranchNumber
+	}
 	out.ClusterName, out.URL = nonEmpty(e.ClusterName), nonEmpty(e.URL)
 	out.State, out.FailureReason = EnvironmentState(strings.ToUpper(string(e.State))), nonEmpty(e.FailureReason)
 	out.RetryAt, out.ObservedAt = utc(e.RetryAt), utc(e.ObservedAt)

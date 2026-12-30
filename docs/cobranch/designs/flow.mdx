@@ -263,6 +263,7 @@ A read that waits for a change keeps its request open for up to 15 seconds, then
 
 - **The island reads its menus once and follows a list only while its menu is open.** A menu that shows several lists follows one of them, the one whose change means that the others may have changed: for Issues the issues, for Agents the tasks. When it answers, the menu reads the others again. A list without an ETag, such as the views and the pins, is read when its menu opens.
 - **What several parts of a page share counts once,** as the page's: the one request behind its status icons of up to a hundred issues, or behind its links to a repository's branches.
+- **What can't change any more is read, never followed:** an archived branch's deliveries, once each of its environments is torn down.
 - **What a menu counts or spends is read, never followed:** the members in the organization's, and in Agents' the month's spend, at most once a minute.
 
 Held requests go to the REST API, so its address must be served over HTTP/2, and the Console's with it: over HTTP/1.1 a browser opens six connections to a host, and held requests use them up.
@@ -310,7 +311,7 @@ These pages hold more than three today, alone or with their conversation beside 
 - **Beside an epic in the side panel, the organization's Issues seldom follow both of their counts,** their groups' and the epic's issues'. The one that arrives first gives up, since the page doesn't show it yet. Now and then the two arrive together, so the numbers of the table and of the board are for both: one more than most runs find.
 - **A repository's Issues follow one of them as the page opens.** Their heading follows the mirrors from when the page shows, and that stops what their table follows: its groups and their count. So that row's numbers are for the mirrors and the epic with its one count, the most that it holds in whatever order the answers arrive. The job doesn't change the view or the search there, after which the table follows in the mirrors' place and the page may hold more.
 - **Real data holds more** where a page follows each thing it lists: each group of issues in sight, once for every 50 issues read of it; each environment of a branch; each secret; and each webhook.
-- **The job doesn't see** what a page holds while something goes on, since everything in the demo data has ended: a run, a delivery or a task at work, whose page reads a stream, and a branch that the merge queue tests. Nor does it open two views with a fault of their own: the commits from a commit's SHA on, which log a 404 and hold four with their conversation, and an archived branch's Environment, which asks for its deliveries again and again without a pause.
+- **The job doesn't see** what a page holds while something goes on, since everything in the demo data has ended: a run, a delivery or a task at work, whose page reads a stream, and a branch that the merge queue tests. Nor does it open one view with a fault of its own: the commits from a commit's SHA on, which log a 404 and hold four with their conversation.
 
 ### Scrolling
 
