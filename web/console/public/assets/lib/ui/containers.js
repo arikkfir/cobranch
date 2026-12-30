@@ -40,7 +40,7 @@ export const cutLine = {
 export const pageTitle = (content, { code = false } = {}) => h("h1", { class: "page-header-title" + (code ? " page-header-code" : "") }, content);
 
 // pageHeader is a Page header, the top of a page's content: its title, a line on what the page holds, and its actions at
-// the end, Buttons of size m, primary last. lead is the avatar of whom the page is about, glyph an icon ahead of the
+// the end, Buttons of size m, or l beside a story, primary last. lead is the avatar of whom the page is about, glyph an icon ahead of the
 // title, and mark what stands after it, such as a Pill. With cut, a description longer than its line is
 // cut. story, in place of a description, is for the page of one thing that happened, such as a task: a sentence or two on
 // how it came to be, under a larger title. large is for a place that holds pages of its own, as a repository does: its name leads them all, and standing, a

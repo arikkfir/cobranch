@@ -490,7 +490,7 @@ Each task has a volume of its own, or its [drive](./issues.mdx#agents)'s, which 
 
 [![A task's page once it finished: where it came from, what it did, its transcript, its facts and its spend](./design-system/agent-task.png)](./design-system/agent-task.png)
 
-A task's page (`lib/task.js`, its words in `lib/sentences/task.js`) opens on what the task was asked, how it stands, and a sentence on where it came from and how long it worked. Its number is in the crumbs.
+A task's page (`lib/task.js`, its words in `lib/sentences/task.js`) opens on what the task was asked, how it stands, and a sentence on where it came from and how long it worked. Its number is in the crumbs, and titles the card of its facts, since a phone has no crumbs.
 
 | The task                    | Says                                    | And in a Notice                                                     |
 | --------------------------- | --------------------------------------- | ------------------------------------------------------------------- |
@@ -504,7 +504,8 @@ A task's page (`lib/task.js`, its words in `lib/sentences/task.js`) opens on wha
 - **Where it came from is one of six:** an issue, and which of its tasks this is; a person, who gave it the work directly, on a branch, in a repository or neither; a conversation; a private one; a branch it reviews; or a run of a job. A review names nobody, since Cobranch starts it by itself.
 - **Its facts and its spend stand beside the transcript,** in a card each. The meter turns amber from 80% of the cap, and red once it is reached. On a phone the spend comes first.
 - **Somebody else's private task isn't found.** The drawing has a page that says it is private. The API answers that there is no such task, so the page does too, and tells nobody that there is one.
-- **A task that waits doesn't say how long it worked,** since nothing records when it began to wait.
+- **A task that started may wait for a pod again,** as when the cluster moved it. The sentence then ends with what the pod waits for, until the Notice says that it can't start.
+- **A task that waits for an answer doesn't say how long it worked,** since nothing records when it began to wait.
 
 #### The transcript on the page
 

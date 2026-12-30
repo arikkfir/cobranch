@@ -45,13 +45,15 @@ export function taskOrigin(t, draw = {}) {
   return [giver, " gave it this task", ...(t.branch ? [" on ", branch(t)] : t.repositorySlug ? [" in " + t.repositorySlug] : []), "."];
 }
 
-// taskTime says, in parts, how long t has waited, and what for until its Notice says that; how long it worked, and at which
-// commit; or when it started, for one that waits for an answer, since nothing says how long it did.
+// taskTime says, in parts, how long t has waited; how long it worked, and at which commit; or when it started, for one that
+// waits for an answer, since nothing says how long it did. Then what its pod waits for, until its Notice says that: also
+// that of a task that started, whose pod may wait again.
 export function taskTime(t, { commit = names.commit } = {}, now = Date.now()) {
-  if (t.state === "queued") return ["It has waited for " + forTime(t.createdAt, now) + (t.startProblem && !cantStart(t) ? ": " + inside(plainText(t.startProblem.reason)) : "") + "."];
+  const reason = t.startProblem && !cantStart(t) ? plainText(t.startProblem.reason) : "", ending = reason ? ". " + sentence(reason) : ".";
+  if (t.state === "queued") return ["It has waited for " + forTime(t.createdAt, now) + (reason ? ": " + inside(reason) : "") + "."];
   if (!t.startedAt) return ["It never started."];
-  if (t.state === "waiting") return ["It started " + forTime(t.startedAt, now) + " ago."];
-  return ["It " + (t.state === "running" ? "has worked" : "worked") + " for " + forTime(t.startedAt, t.endedAt ?? now), ...(t.sha ? [" at ", commit(t)] : []), "."];
+  if (t.state === "waiting") return ["It started " + forTime(t.startedAt, now) + " ago" + ending];
+  return ["It " + (t.state === "running" ? "has worked" : "worked") + " for " + forTime(t.startedAt, t.endedAt ?? now), ...(t.sha ? [" at ", commit(t)] : []), ending];
 }
 
 // taskNotice is what the Notice of t's page says, its tone, its title and its text in parts: that its pod can't start, that it

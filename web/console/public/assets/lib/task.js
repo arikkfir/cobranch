@@ -106,12 +106,12 @@ function kindOf(org, t) {
   return { chat: "Chat", job: "Job run", review: "Review" }[t.kind] ?? (issue ? ["Issue ", issue] : "Assigned");
 }
 
-// factsCard is what t is (Task): its agent and its kind, the run whose task it is and its commit, the repository and the
+// factsCard is what t is (Task #231, which a phone, without the crumbs, says here alone): its agent and its kind, the run whose task it is and its commit, the repository and the
 // branch it works on, who gave it, and when it started, or was queued, and ended. Copy branch name follows the branch.
 function factsCard(org, t) {
   const moment = (at) => h("span", { title: whenExactly(at) }, ago(at)), at = placeOf(org, t), isJob = t.kind === "job";
   const giver = startsItself(t) ? "Cobranch" : t.assignedBy ? principal(t.assignedBy) : "Someone since gone";
-  return sideCard("The task", null, factsOf(...[
+  return sideCard("Task #" + t.number, null, factsOf(...[
     fact("Agent", principal(t.agent, { agent: true, org })), fact("Kind", kindOf(org, t)),
     isJob && t.run && at ? fact("Run", named((t.assignedBy ? t.assignedBy.displayName + " " : "") + "#" + t.run, at.run(t.run))) : null,
     at ? fact("Repository", named(t.repositorySlug, base + org.slug + "/" + t.repositorySlug)) : null,

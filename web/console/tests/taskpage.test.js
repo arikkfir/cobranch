@@ -67,7 +67,13 @@ test("a task's facts", async (t) => {
       want: { ...given, Kind: "Job run", Run: "ci/review #8841", Commit: "2f81c07", "Started by": "ci/review", Ended: "1 min ago" } },
     { name: "without a repository, from somebody who left", more: { issue: undefined, repositorySlug: undefined, branch: undefined, branchNumber: undefined, assignedBy: undefined }, want: { Agent: "Builder", Kind: "Assigned", "Assigned by": "Someone since gone", Started: "6 min ago" } },
   ];
-  for (const { name, more, want } of cases) await t.test(name, async () => assert.deepEqual(factsOf(await drawn(more)), want));
+  for (const { name, more, want } of cases) {
+    await t.test(name, async () => {
+      const main = await drawn(more);
+      assert.equal(wordsOf(main.querySelector(".side-card-title")), "Task #" + running.number);
+      assert.deepEqual(factsOf(main), want);
+    });
+  }
 });
 
 test("End this task asks first, and then the page shows the task as it ended", async () => {

@@ -54,6 +54,10 @@ test("taskTime", (t) => cases(t, (more) => taskTime({ ...task, ...more }, {}, no
   ["waiting for a node", [pod("The cluster has no node for its pod")], "It has waited for 6 minutes: the cluster has no node for its pod."],
   ["with a reason that starts with a name", [pod("Cobranch couldn't start it")], "It has waited for 6 minutes: Cobranch couldn't start it."],
   ["with a pod that can't start, which its Notice says", [pod("The cluster can't pull an image of its pod", stalled)], "It has waited for 6 minutes."],
+  ["working, its new pod waiting for a node", [{ startProblem: { reason: "The cluster has no node for its pod" } }], "It has worked for 4 minutes. The cluster has no node for its pod."],
+  ["working at a commit, its new pod waiting", [{ kind: "job", sha: "2f81c0712345", startProblem: { reason: "Its pod waits for the cluster" } }], "It has worked for 4 minutes at 2f81c07. Its pod waits for the cluster."],
+  ["waiting for an answer, its new pod waiting", [{ state: "waiting", startProblem: { reason: "Its pod waits for the cluster" } }], "It started 4 minutes ago. Its pod waits for the cluster."],
+  ["working, its new pod unable to start, which its Notice says", [{ startProblem: { reason: "The cluster has no node for its pod", ...stalled } }], "It has worked for 4 minutes."],
 ]));
 
 test("taskNotice", (t) => {
