@@ -18,9 +18,3 @@ export function appReach(connected, orgNames) {
   const names = ids.map((id) => orgNames.get(id)).filter(Boolean);
   return names.length === ids.length ? names.join(", ") : ids.length + (ids.length === 1 ? " organization" : " organizations");
 }
-
-// appsCount is how many apps a list holds and how many people let them act, as an organization's settings count them.
-export function appsCount(apps) {
-  const peopleCount = new Set(apps.map((a) => a.person && a.person.id)).size;
-  return apps.length + (apps.length === 1 ? " app · " : " apps · ") + peopleCount + (peopleCount === 1 ? " person" : " people");
-}
