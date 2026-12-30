@@ -131,8 +131,8 @@ export async function spendReport(org) {
 // mayEdit is whether the viewer changes agent a: its creator does, and so does whoever manages the organization's
 // principals; nobody changes a repository's agent but its main's /cobranch.yaml.
 export const mayEdit = (a, can) => !a.repositoryID && ((a.createdBy && a.createdBy.id === me.id) || can("org.principals.manage"));
-// editorPage is the address of Settings · Agents with agent a's editor open.
-export const editorPage = (org, a) => base + org.slug + "/settings/agents?" + new URLSearchParams({ agent: a.id });
+// setupPage is the address of how an agent is set up, where whoever may changes it.
+export const setupPage = (org, id) => agentPage(org, id) + "/setup";
 // mayCancel is whether the viewer may cancel t: its assigner may, and so may whoever manages the organization's
 // principals, while it hasn't ended.
 export const mayCancel = (t, can) => activeTask(t) && ((t.assignedBy && t.assignedBy.id === me.id) || can("org.principals.manage"));
