@@ -52,7 +52,7 @@
 tbody > .epic-plan-row:hover > td.epic-plan-cell { background: none; }
 .epic-plan-line { display: flex; align-items: center; gap: var(--space-10); min-height: var(--space-48); box-sizing: border-box; padding: var(--space-8) 0; color: var(--color-fg-muted); }
 .epic-plan-line.tone-warning { padding: var(--space-8) var(--space-8) var(--space-8) var(--space-14); border-radius: var(--radius-xl); background: var(--color-status-warning-bg); color: var(--color-status-warning-fg); }
-.epic-plan-words { flex: 1; min-width: 0; margin: 0; font: var(--text-small-medium); overflow-wrap: anywhere; }
+.epic-plan-words { flex: 1; min-width: 0; margin: 0 auto 0 0; font: var(--text-small-medium); overflow-wrap: anywhere; }
 /* In the side panel the Meter lies between the section's header and its issues. */
 .issue-panel .epic-meter { padding: var(--space-4) 0 var(--space-8); }
 @media screen and (max-width: 767px) {

@@ -36,7 +36,7 @@
 .epic-counts { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-16); margin: 0; padding: 0; list-style: none; color: var(--color-fg-muted); font: var(--text-caption-regular); }
 .epic-bar-named + .epic-counts { display: none; }
 .epic-count { display: flex; align-items: center; gap: var(--space-6); }
-.epic-foot { margin: 0; padding-top: var(--space-12); border-top: 1px solid var(--color-border-default); color: var(--color-fg-subtle); font: var(--text-small-regular); }
+.epic-foot { max-width: none; margin: 0; padding: var(--space-12) max(0px, 100% - var(--text-width)) 0 0; border-top: 1px solid var(--color-border-default); color: var(--color-fg-subtle); font: var(--text-small-regular); }
 /* An epic's description folds after eight lines. */
 .issue-text-folded { max-height: calc(8 * var(--space-24)); overflow: hidden; }
 .issue-text-folded:not(:has(+ [hidden])) { mask-image: linear-gradient(currentcolor calc(100% - var(--space-24)), transparent); }
