@@ -382,6 +382,24 @@ func archivedReviewed(f *annotators, r code.Review) uuid.UUID {
 	return b.ID
 }
 
+// headReview is the one review of the head of b, an archived branch, unless reading it failed with err.
+func headReview(b code.ArchivedBranch, err error) (code.Review, error) {
+	if err != nil {
+		return code.Review{}, fmt.Errorf("reading the archived branch: %w", err)
+	}
+	return b.Commit.Reviews[0], nil
+}
+
+// listedArchived is the one archived branch of f's repository, as the list of them has it.
+func listedArchived(t *testing.T, f *annotators) (code.ArchivedBranch, error) {
+	t.Helper()
+	page, err := f.service.ArchivedBranches(t.Context(), f.rae, f.repo, code.ArchivedFilter{}, code.ArchivedCursor{}, 0)
+	if err != nil || len(page.Branches) != 1 {
+		return code.ArchivedBranch{}, fmt.Errorf("listed %d: %w", len(page.Branches), err)
+	}
+	return page.Branches[0], nil
+}
+
 func TestReviewsMarkdown(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -404,18 +422,15 @@ func TestReviewsMarkdown(t *testing.T) {
 			return page.Reviews[1], nil
 		}},
 		{name: "with an archived branch", read: func(f *annotators, r code.Review) (code.Review, error) {
-			b, err := f.service.ArchivedBranch(t.Context(), f.rae, f.repo, archivedReviewed(f, r))
-			return b.Commit.Reviews[0], err
+			return headReview(f.service.ArchivedBranch(t.Context(), f.rae, f.repo, archivedReviewed(f, r)))
 		}},
 		{name: "with an archived branch found by its name", read: func(f *annotators, r code.Review) (code.Review, error) {
 			archivedReviewed(f, r)
-			b, err := f.service.ArchivedBranchNamed(t.Context(), f.rae, f.repo, "docs")
-			return b.Commit.Reviews[0], err
+			return headReview(f.service.ArchivedBranchNamed(t.Context(), f.rae, f.repo, "docs"))
 		}},
 		{name: "with a list of archived branches", read: func(f *annotators, r code.Review) (code.Review, error) {
 			archivedReviewed(f, r)
-			page, err := f.service.ArchivedBranches(t.Context(), f.rae, f.repo, code.ArchivedFilter{}, code.ArchivedCursor{}, 0)
-			return page.Branches[0].Commit.Reviews[0], err
+			return headReview(listedArchived(t, f))
 		}},
 		{name: "a renderer that fails", fail: errors.New("broken"), wantErr: true},
 	}
