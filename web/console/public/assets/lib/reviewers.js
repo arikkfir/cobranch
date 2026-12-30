@@ -1,5 +1,5 @@
-// What Settings › Reviewers, an organization's (pages/org/settings/reviewers.js) and a repository's
-// (pages/repo/settings/reviewers.js), draw alike: a reviewer's name over its instructions, and what it reviews.
+// What Settings › Reviewers of a repository (pages/repo/settings/reviewers.js) draws: a reviewer's name over its
+// instructions, and what it reviews.
 import { h } from "./dom.js";
 import { patternLists } from "./reviewerdata.js";
 import { cell, cellLines } from "./ui/data.js";

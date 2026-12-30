@@ -3,7 +3,7 @@
 // what shows when the summary can't be read. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { answers, hold, settled, statuses } from "./support/shell.js";
+import { answers, asked, hold, settled, statuses } from "./support/shell.js";
 
 // drawn tells the page that the element it observes was given other children.
 let drawn = () => {};
@@ -86,12 +86,37 @@ test("a part that draws itself again has how it stands read again", async () => 
   assert.deepEqual([tiles()[1][1], head.querySelector("h1").textContent, document.activeElement?.textContent], ["7 people", "Acme is 7 people and 4 agents. Nothing here needs you.", "Members7 people"]);
 });
 
+test("a part that is drawn after the viewer has left has nothing read again", async () => {
+  const { main, shows } = open("members");
+  await shows;
+  main.remove();
+  asked.length = 0;
+  drawn();
+  await settled();
+  assert.deepEqual(asked, []);
+});
+
 test("a summary that can't be read leaves the parts their tiles", async () => {
   statuses["/orgs/refused/settings-summary"] = 500;
   const { head, main, shows, tiles } = open("members", undefined, { ...acme, id: "o4", slug: "refused" });
   await shows;
   assert.equal(head.querySelector("h1").textContent, "Acme, its settings. How they stand couldn’t be read.");
   assert.deepEqual([tiles().map(([words, note]) => [words, note]), main.textContent], [[["General", "Acme · private"], ["Members", undefined], ["Webhooks", undefined]], "Members shows"]);
+});
+
+test("the organization's, a repository's and the viewer's own settings each open under the switch, which names whose show", async (t) => {
+  const { default: repositorySettings } = await import("../public/assets/pages/repo/settings.js"), { default: ownSettings } = await import("../public/assets/pages/settings.js");
+  tabPages.set("repo/settings", new Map([["", { tab: { label: "General", order: 0 }, default: () => [] }]]));
+  const preferences = h("main");
+  ownSettings({ main: preferences, org: acme, rest: ["preferences"] });
+  const cases = [
+    { name: "the organization's", under: settings.heading({ org: acme }), want: "OrganizationAcme" },
+    { name: "a repository's", under: h("div", {}, await repositorySettings({ org: acme, repo: { slug: "web" }, root: "/acme/web", rest: [], can: () => true })), want: "Repositoryweb" },
+    { name: "the viewer's own", under: preferences, want: "YouOlivia Owner" },
+  ];
+  for (const { name, under, want } of cases) {
+    await t.test(name, () => assert.deepEqual(under.querySelectorAll("a").filter((place) => place.classList.contains("segment") && place.getAttribute("aria-current") === "page").map((place) => place.textContent), [want]));
+  }
 });
 
 // places are the places that a switch leads to, each its words, its address and whether it is the one that shows.
@@ -112,6 +137,13 @@ test("the switch leads to the organization's settings, a repository's and the vi
     assert.equal(scopeSwitch({ org: acme, scope: "you" }).querySelectorAll("a").length, 3);
     forgetRepository(acme, "website");
     assert.equal(scopeSwitch({ org: acme, scope: "you" }).querySelectorAll("a").length, 2);
+  });
+  await t.test("with none forgotten where the browser keeps nothing", () => {
+    rememberRepository(acme, "website");
+    const { removeItem } = localStorage;
+    localStorage.removeItem = () => { throw new Error("denied"); };
+    assert.doesNotThrow(() => forgetRepository(acme, "website"));
+    localStorage.removeItem = removeItem;
   });
   await t.test("not for a visitor, nor for whoever is in no organization", () => {
     assert.equal(scopeSwitch({ org: null, scope: "you" }), null);
