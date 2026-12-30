@@ -209,8 +209,6 @@ export const cellTags = (tags) => h("span", { class: "cell-tags" }, tags);
 
 // What a Table group shows: its icon or its person, its name, and how many rows it has.
 const groupWords = (lead, name, count) => [lead, h("span", { class: "table-group-label" }, name), " ", h("span", { class: "table-group-count" }, String(count))];
-// groupHead is a Table group, Kind=Loose: what heads a table, or a column of a board, of its own.
-export const groupHead = (lead, name, count, { class: layoutClass, ...attrs } = {}) => h("div", { class: classes("table-group-header", layoutClass), ...attrs }, groupWords(lead, name, count));
 // groupRow is a Table group on its page: a row across the table's columnCount columns, over the rows it opens and closes
 // once its button is pressed, which toggle hears. Each group stands apart from the one before, and says so while it is
 // closed; in a tree, where they follow each other, an arrow says it. level is 1, or 2 for a group within one. A group
@@ -220,3 +218,37 @@ export function groupRow(lead, name, count, columnCount, { level = 1, tree = fal
     tree || open || !count ? null : [" ", h("span", { class: "table-group-note" }, "\u00b7 closed", h("span", { class: "table-group-hint" }, ", click to open"))]);
   return h("tr", { class: classes("table-group-row", tree && "table-group-row-in-tree", level === 2 && "table-group-row-level-2") }, h("td", { colspan: String(columnCount) }, button));
 }
+
+// The states of a card and of a cell that a board changes by itself, beside dropLineClasses, a line above or below a card.
+export const pickedCardClass = "issue-card-picked", draggedCardClass = "issue-card-dragging", takingCellClass = "board-cell-taking";
+
+// What names a column of a board or a lane of it: its name, and how many cards it holds.
+const boardWords = (name, count) => [h("span", { class: "board-name" }, name), " ", h("span", { class: "board-count" }, String(count))];
+// boardColumn is a Board column, over the cards that share something: on a stop, lead, its icon or its person, then its name
+// and how many cards it has. onward draws the way from it to the next one, where its cards go next.
+export const boardColumn = (lead, name, count, { onward = false, class: layoutClass, ...attrs } = {}) => h("div", { class: classes("board-column", layoutClass), ...attrs },
+  h("span", { class: "board-column-stop" }, lead), onward ? h("span", { class: "board-column-way" }) : null, h("div", { class: "board-column-words" }, boardWords(name, count)));
+// boardLane is a Board lane, over a row of cells: its icon or its person, its name and how many cards it has.
+export const boardLane = (lead, name, count, { class: layoutClass, ...attrs } = {}) => h("div", { class: classes("board-lane", layoutClass), ...attrs }, h("div", { class: "board-lane-words" }, lead, boardWords(name, count)));
+// boardCell is a Board cell, the cards of a column, or of one lane of it. label names it.
+export const boardCell = (cards = [], { label, class: layoutClass, ...attrs } = {}) => h("div", { class: classes("board-cell", layoutClass), role: "group", "aria-label": label, ...attrs }, cards);
+// boardNote says in a cell, after the icon glyph names, that its cards load, or that they failed to, over what tries again.
+export const boardNote = (glyph, words, { failed = false, action = null } = {}) => h("div", { class: classes("board-note", failed && "board-note-failed") }, icon(glyph), h("div", { class: "board-note-words" }, words, action));
+
+// issueCard is an Issue card, an issue on a board. head are its key and what stands beside it, end what stands across from
+// them, and subject its subject line. Under it are the lines that it has: its epic, or how far an epic is (progress), its marks and its
+// labels, Pills each, its facts and its branches. person is the avatar of who has it, in the corner, after what says that
+// it is being saved while saving holds.
+export const issueCard = ({ head, end = null, subject, epic, progress, marks = [], labels = [], facts = [], branches = [], person }, { saving = false, class: layoutClass, ...attrs } = {}) =>
+  h("article", { class: classes("issue-card", layoutClass), "aria-busy": saving ? "true" : null, ...attrs },
+    head.some(Boolean) || end ? h("div", { class: "issue-card-head" }, head, end ? h("span", { class: "issue-card-end" }, end) : null) : null,
+    h("span", { class: "issue-card-subject" }, subject), epic, progress,
+    marks.length ? h("div", { class: "issue-card-marks" }, marks) : null,
+    labels.length ? h("div", { class: "issue-card-marks" }, labels) : null,
+    facts.length ? h("div", { class: "issue-card-facts" }, facts) : null,
+    branches.length || person || saving ? h("div", { class: "issue-card-foot" }, h("div", { class: "issue-card-branches" }, branches), saving ? icon("loader-circle", "Saving") : null, person) : null);
+// cardFact is a fact of an Issue card, or its epic, after its icon; cardBranch a branch of it, its icon and the link of its
+// name; and cardMore says how many branches more it has.
+export const cardFact = (lead, words, attrs = {}) => h("span", { class: "issue-card-fact", ...attrs }, lead, h("span", { class: "issue-card-fact-words" }, words));
+export const cardBranch = (lead, name) => h("span", { class: "issue-card-branch" }, lead, name);
+export const cardMore = (words) => h("span", { class: "issue-card-more" }, words);

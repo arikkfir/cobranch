@@ -1,5 +1,5 @@
-// Tests of the sentence that says how a list of issues stands, and of what it and a phone's quick choices narrow the list
-// to (lib/sentences/issues.js). Run with `node --test web/console/tests/`.
+// Tests of the sentences on a list of issues: how they stand, what that and a phone's quick choices narrow the list to, and
+// what a drag of a board's card does (lib/sentences/issues.js). Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
@@ -7,7 +7,7 @@ import "./support/dom.js";
 // What lib/sentences/issues.js imports listens to the page as it loads, which this test doesn't look at.
 Object.assign(globalThis, { window: globalThis, location: new URL("https://console.test/acme/issues"), matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { getItem: () => null, setItem() {} },
   addEventListener() {}, setInterval: () => 0 });
-const { chosenFilter, issueStanding, listSentence, narrowedFilter, offeredChoices, standingGroups, standingOf } = await import("../public/assets/lib/sentences/issues.js");
+const { chosenFilter, dragSentence, issueStanding, listSentence, narrowedFilter, offeredChoices, standingGroups, standingOf } = await import("../public/assets/lib/sentences/issues.js");
 
 // counted is the API's answer for a list of so many issues of each status, each with how many of its agents are in each
 // state.
@@ -110,4 +110,15 @@ test("how an issue stands, beside its identifier on a phone", async (t) => {
     { name: "an agent whose work ended", issue: { assignee, drive: { state: "ended" } }, want: { words: "12 min ago", tone: "neutral" } },
   ];
   for (const { name, issue, want } of cases) await t.test(name, () => assert.deepEqual(issueStanding({ updatedAt, ...issue }), want));
+});
+
+test("what dragging a card of a board does", async (t) => {
+  const cases = [
+    { groupBy: ["status"], want: "Drag a card to change its status. The branches move it too: a card slides right by itself as its branch is reviewed, merged and delivered." },
+    { groupBy: ["priority"], want: "Drag a card to change its priority." },
+    { groupBy: ["status", "assignee"], want: "Drag a card to change its status, or to another lane to change whom it is assigned to." },
+    { groupBy: ["status", "agent"], want: "Drag a card along its lane to change its status. Its lane is its agent’s state, which only the agent’s work changes." },
+    { groupBy: ["estimate", "creator"], want: "Drag a card along its lane to change its size. Its lane is who created it, which nothing changes." },
+  ];
+  for (const { groupBy, want } of cases) await t.test(groupBy.join(" and "), () => assert.equal(dragSentence(groupBy), want));
 });

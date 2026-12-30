@@ -84,11 +84,11 @@ function serveIssues(issues, groupBy) {
 
 // cardsOf are the numbers of the cards in each cell of a board that holds some, by the cell's name, one being saved with
 // an ellipsis after it.
-const cardsOf = (board) => Object.fromEntries(board.querySelectorAll(".board-cell").filter((box) => box.children.length)
-  .map((box) => [box.getAttribute("aria-label"), box.children.map((el) => el.dataset.number + (el.getAttribute("aria-busy") ? "…" : "")).join(" ")]));
-// countsShown are the counts in the headers of a board's groups that hold cards, by the group's name.
-const countsShown = (board) => Object.fromEntries(board.querySelectorAll(".table-group-header")
-  .map((el) => [el.querySelectorAll(".table-group-label")[0].textContent, el.querySelectorAll(".table-group-count")[0].textContent]).filter(([, count]) => count !== "0"));
+const cardsOf = (board) => Object.fromEntries(board.querySelectorAll(".board-cell").filter((box) => box.querySelector("[data-number]"))
+  .map((box) => [box.getAttribute("aria-label"), box.querySelectorAll("[data-number]").map((el) => el.dataset.number + (el.getAttribute("aria-busy") ? "…" : "")).join(" ")]));
+// countsShown are the counts of a board's columns and lanes that hold cards, by their names.
+const countsShown = (board) => Object.fromEntries(board.querySelectorAll(".board-column, .board-lane")
+  .map((el) => [el.querySelector(".board-name").textContent, el.querySelector(".board-count").textContent]).filter(([, count]) => count !== "0"));
 
 test("a dropped card moves at once, and goes back when the API refuses the change", async (t) => {
   const cases = [
@@ -110,7 +110,7 @@ test("a dropped card moves at once, and goes back when the API refuses the chang
           empty: () => document.createElement("p"), fail: (err) => failures.push(err) });
         await board.show({ filter: { match: "all", conditions: [] }, groupBy: c.groupBy, sort: [], properties: [] }, "");
         const box = (name) => board.el.querySelectorAll(".board-cell").find((b) => b.getAttribute("aria-label") === name);
-        await until(() => box(c.from)?.children.length && box(c.to)?.children.length, "the cards show");
+        await until(() => [c.from, c.to].every((name) => box(name)?.querySelector("[data-number]")), "the cards show");
         const before = { cards: cardsOf(board.el), counts: countsShown(board.el) };
 
         const event = (type, target) => ({ type, target, preventDefault() {}, dataTransfer: { setData() {} } });
@@ -123,7 +123,7 @@ test("a dropped card moves at once, and goes back when the API refuses the chang
         const want = status === 200 ? { ...c.wantMoved, cards: JSON.parse(JSON.stringify(c.wantMoved.cards).replace("…", "")) } : before;
         await until(() => isDeepStrictEqual(cardsOf(board.el), want.cards), "the cards are " + JSON.stringify(want.cards));
         assert.deepEqual(countsShown(board.el), want.counts);
-        assert.equal(failures.length, status === 200 ? 0 : 1);
+        assert.deepEqual(failures, status === 200 ? [] : [{ title: "ACME-1 didn’t move", message: "Someone changed it meanwhile: here it is as they left it." }]);
         board.stop();
       });
     }
@@ -215,7 +215,7 @@ test("a card dropped on another repository moves once the viewer agrees, and onl
         empty: () => document.createElement("p"), fail: (err) => assert.fail(err) });
       await board.show({ filter: { match: "all", conditions: [] }, groupBy: ["repository"], sort: [], properties: [] }, "");
       const box = (name) => board.el.querySelectorAll(".board-cell").find((b) => b.getAttribute("aria-label") === name);
-      await until(() => ["web", "api", "docs"].every((name) => box(name)?.children.length), "the cards show");
+      await until(() => ["web", "api", "docs"].every((name) => box(name)?.querySelector("[data-number]")), "the cards show");
       const event = (type, target) => ({ type, target, preventDefault() {}, dataTransfer: { setData() {} } });
       const dialogs = () => body.querySelectorAll("dialog");
       board.el.dispatchEvent(event("dragstart", box("web").children[0]));

@@ -6,7 +6,7 @@ import { codeSpecimens } from "../lib/codespecimens.js";
 import { conversationSpecimens } from "../lib/conversationspecimens.js";
 import { dataSpecimens } from "../lib/dataspecimens.js";
 import { icon } from "../lib/icons.js";
-import { agentStateWord, blockedByMark, progressMeter } from "../lib/issues.js";
+import { agentStateWord } from "../lib/issues.js";
 import { overlaySpecimens } from "../lib/overlayspecimens.js";
 import { answerLine, planAsks } from "../lib/plan.js";
 import { shellSpecimens } from "../lib/shellspecimens.js";
@@ -18,11 +18,10 @@ import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
 import { aiButton, changeNote, chooseSegment, dangerButton, destructiveButton, facet, facets, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
   showBusy, settingButton, softButton, tile, titleMenu, valueButton } from "../lib/ui/actions.js";
 import { card, cardBody, fact, factsOf, notice, sectionTitle } from "../lib/ui/containers.js";
-import { dropLineClasses } from "../lib/ui/data.js";
 import { checkbox, copyField, dateField, editableWord, fieldRow, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, sentences, showError, showRefusal, switchControl, textArea,
   textField, wordPanel } from "../lib/ui/forms.js";
 import { popover } from "../lib/ui/overlay.js";
-import { agentAvatar, personAvatar } from "../lib/ui/people.js";
+import { agentAvatar } from "../lib/ui/people.js";
 import { pill } from "../lib/ui/status.js";
 
 // Help: the Console's reference pages, behind the sign-in. /help/components draws every component of the Console and the
@@ -215,19 +214,6 @@ function sentenceSpecimens() {
     h("div", { class: "specimens-row" }, panel(), panel(null, true), panel("What is wrong, and what to do")));
 }
 
-// keyLink is an issue's key as the specimens show it, the link to the issue's page.
-const keyLink = (key) => h("a", { class: "issue-key-link", href: "#" }, h("code", {}, key));
-// issueCard is an Issue card specimen, with a property of each kind.
-const issueCard = (key, subject, state = "") => h("article", { class: "issue-card" + state }, h("div", { class: "issue-card-head" }, keyLink(key),
-  blockedByMark({ blockedBy: ["KF-57"] }), personAvatar("Noa Levi", { alone: true })), h("span", { class: "issue-card-title" }, subject),
-h("div", { class: "issue-card-properties" }, h("span", {}, icon("signal-high"), "High"), h("span", { title: "Size" }, icon("ruler"), "M"), h("span", {}, icon("folder-git-2"), h("code", {}, "cobranch"))),
-h("div", { class: "issue-card-labels" }, pill("security", { tone: "warning" }), pill("api", { tone: "info" })),
-h("div", { class: "issue-card-branch" }, icon("git-branch"), h("a", { href: "#" }, "feature/push-worker"), h("span", {}, "Reviewed")));
-// epicLine leads an epic's key with the icon that tells it from an issue.
-const epicLine = (key) => { const el = icon("boxes", "Epic"); el.className += " epic-icon"; return [el, keyLink(key)]; };
-// progress is how far an epic is, as a card shows it.
-const progress = progressMeter({ deliveredCount: 2, issueCount: 5 });
-
 // agentAtWork is the agent that works on an issue, whose plan waits for a yes.
 const agentAtWork = () => card({ lead: agentAvatar("Builder", { size: 24 }), title: "Builder", actions: ghostButton("Pause", { size: "xs", glyph: "pause" }), class: "agent-at-work" },
   factsOf(fact("State", agentStateWord("needs_you")), fact("Plan", h("span", {}, link("Version 1", "#", { inSentence: true }), ", waits for a yes")),
@@ -248,9 +234,6 @@ const planAnswers = () => {
 function patterns() {
   return section("Patterns", "What recurs across screens, composed from the components above.",
     [["Filters", ".filters .filters-count"], ["Resize handle", ".resize-handle .resize-handle-grip"],
-      ["an issue's key", ".issue-key-link"], ["an epic's icon", ".epic-icon"],
-      ["Board/Cell", ".board-cell .board-cell-over"], ["Issue card", ".issue-card .issue-card-head .issue-card-title .issue-card-epic .issue-card-properties .issue-card-labels .issue-card-branch .issue-card-selected .issue-card-dragging"],
-      ["Drop line", "dropLineClasses"],
       ["Swatch", ".swatches .swatch .is-chosen"], ["A branch beside what it brought", ".row-branch"], ["Pattern/Agent at work", ".agent-at-work"], ["Pattern/Plan", ".plan-answer .plan-answer-line .plan-answer-actions .plan-answer-form"],
       ["Pattern/Inline code", ".inline-code .code-marks-box .code-marks .code-marks-span"], ["Branch link", ".branch-link"], ["Subject line", ".subject-line"]],
     h("div", { class: "specimens-fields" }, h("p", { class: "muted-paragraph" }, "Where does ", h("code", { class: "inline-code" }, "writeStatus"), " keep the branch status?"),
@@ -263,12 +246,6 @@ function patterns() {
     h("div", { class: "filters" }, searchField("Filter by name", () => {}, { class: "filters-search" }),
       h("span", { class: "filters-count" }, "5 keys · 1 revoked")),
     h("div", { class: "resize-handle", role: "separator", tabindex: "0", "aria-orientation": "vertical", "aria-label": "Resize handle" }, h("span", { class: "resize-handle-grip" })),
-    h("div", { class: "specimens-row" }, h("div", { class: "board-cell" }, issueCard("KF-61", "Rotate API keys without a sign-out", " issue-card-selected"), issueCard("KF-42", "Show pushes before the client returns")),
-      h("div", { class: "board-cell" }, h("article", { class: "issue-card" }, h("div", { class: "issue-card-head" }, epicLine("KF-70"), personAvatar("Noa Levi", { alone: true })), h("span", { class: "issue-card-title" }, "Sign in with a passkey"),
-        progress),
-      h("article", { class: "issue-card" }, h("div", { class: "issue-card-head" }, keyLink("KF-71")), h("span", { class: "issue-card-title" }, "Keep a passkey for each person"),
-        h("div", { class: "issue-card-epic" }, icon("boxes"), subjectLine("Sign in with a passkey")))),
-      h("div", { class: "board-cell board-cell-over" }, issueCard("KF-66", "Rotate a webhook's secret without losing an event", " issue-card-dragging"), issueCard("KF-67", "The card a dragged one would come after", " " + dropLineClasses.after))),
     h("div", { class: "swatches" }, ["info", "success", "warning", "danger"].map((tone, i) =>
       h("span", { class: "swatch" + (i === 0 ? " is-chosen" : "") }, pill("bug", { tone, glyph: "check" })))),
     agentAtWork(), card({}, cardBody(planAnswers())));

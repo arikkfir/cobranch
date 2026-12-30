@@ -103,3 +103,18 @@ export function issueStanding({ blockedBy, drive, assignee, updatedAt }) {
   const name = assignee?.displayName ?? "Its agent";
   return { words: name + (state === "needs_you" ? agentNeeds[drive.needs] ?? " waits for a person" : " is " + agentStates[state].word.toLowerCase()), tone: agentStates[state].tone };
 }
+
+// movedWords are what dragging a card to another column or lane of a board changes of its issue, by the board's grouping.
+const movedWords = { status: "its status", priority: "its priority", estimate: "its size", assignee: "whom it is assigned to", labels: "its label", epic: "its epic", repository: "its repository" };
+
+// dragSentence says what dragging a card of a board does, by the board's groupings: its columns' and its lanes', if any. A
+// lane that no drag changes says whose it is instead.
+export function dragSentence([column, lane]) {
+  const changes = "change " + movedWords[column];
+  switch (lane) {
+    case undefined: return "Drag a card to " + changes + "." + (column === "status" ? " The branches move it too: a card slides right by itself as its branch is reviewed, merged and delivered." : "");
+    case "agent": return "Drag a card along its lane to " + changes + ". Its lane is its agent’s state, which only the agent’s work changes.";
+    case "creator": return "Drag a card along its lane to " + changes + ". Its lane is who created it, which nothing changes.";
+  }
+  return "Drag a card to " + changes + ", or to another lane to change " + movedWords[lane] + ".";
+}

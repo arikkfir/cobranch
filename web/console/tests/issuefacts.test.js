@@ -25,7 +25,7 @@ globalThis.fetch = async (url) => ({ ok: !!artifacts && String(url).endsWith("/i
 const { issueFacts } = await import("../public/assets/lib/issue.js");
 const { blockedByMark, issueCan } = await import("../public/assets/lib/issues.js");
 const { cellOf, issueRow } = await import("../public/assets/lib/issuetable.js");
-const { issueCard } = await import("../public/assets/lib/issueboard.js");
+const { cardOf } = await import("../public/assets/lib/issueboard.js");
 const { propertyWords } = await import("../public/assets/lib/issueviews.js");
 const { valueChoices } = await import("../public/assets/lib/viewconditions.js");
 const { icon } = await import("../public/assets/lib/icons.js");
@@ -179,7 +179,7 @@ test("a filter's values each lead with their icon", async (t) => {
 });
 
 test("an issue's key opens its page, and nothing else of its row or card does", async (t) => {
-  const layouts = { "table's row": issueRow, "board's card": issueCard };
+  const layouts = { "table's row": issueRow, "board's card": cardOf };
   const cases = [
     { name: "with its key", properties: ["identifier", "priority"], want: [["ACME-2", "/acme/issues/ACME-2"]] },
     { name: "without its key", properties: ["priority"], want: [] },
@@ -196,7 +196,7 @@ test("an issue's key opens its page, and nothing else of its row or card does", 
 });
 
 test("a table's row and a board's card say where the issue's agent stands", async (t) => {
-  const layouts = { "table's row": issueRow, "board's card": issueCard };
+  const layouts = { "table's row": issueRow, "board's card": cardOf };
   const cases = [
     { name: "no agent", drive: undefined, state: [], title: null },
     { name: "one that writes its plan", drive: { state: "planning", paused: false }, state: ["Planning"], title: "Its agent writes a plan" },
@@ -209,9 +209,9 @@ test("a table's row and a board's card say where the issue's agent stands", asyn
       await t.test(layout + ": " + c.name, () => {
         const shows = (properties) => draw({ org, choices, shown: { properties }, can: () => true }, { ...issue, drive: c.drive });
         const marks = (el) => el.querySelectorAll(".issue-mark").map((x) => [x.textContent, x.getAttribute("title")]);
-        const shown = shows(["agent"]), said = shown.querySelectorAll(".status-word, .cell-led").map((x) => x.textContent);
-        assert.deepEqual([said, marks(shown)], [c.state, []], "property Agent, which says it alone");
-        assert.deepEqual(marks(shows([])), c.state.map((word) => [word, c.title]), "a mark, without it");
+        const shown = shows(["agent"]), said = shown.querySelectorAll(".cell-led").map((x) => x.textContent), mark = c.state.map((word) => [word, c.title]);
+        assert.deepEqual([said, marks(shown)], layout === "table's row" ? [c.state, []] : [[], mark], "a table's column says it alone");
+        assert.deepEqual(marks(shows([])), mark, "a mark, without one");
       });
     }
   }
@@ -261,9 +261,9 @@ test("a board's card names three branches, then says how many more there are", a
   for (const c of [{ count: 3, want: "" }, { count: 4, want: "+1 more branch" }, { count: 5, want: "+2 more branches" }]) {
     await t.test(String(c.count), () => {
       const branches = Array.from({ length: c.count }, (_, n) => ({ name: "b" + n, repository: { slug: "website" }, stage: "active", deleted: false }));
-      const card = issueCard({ org, choices, shown: { properties: ["branches"] }, can: () => true }, { ...issue, branches });
+      const card = cardOf({ org, choices, shown: { properties: ["branches"], groupBy: [] }, can: () => true }, { ...issue, branches });
       assert.equal(all(card).filter((x) => x.className === "issue-card-branch").length, 3);
-      assert.equal(all(card).filter((x) => x.className === "issue-card-properties").map((x) => x.textContent).join(), c.want);
+      assert.equal(all(card).filter((x) => x.className === "issue-card-more").map((x) => x.textContent).join(), c.want);
     });
   }
 });
@@ -271,7 +271,7 @@ test("a board's card names three branches, then says how many more there are", a
 test("an epic shows its icon and its progress where an issue shows its epic", async (t) => {
   const billing = { ...issue, epic: { number: 7, identifier: "ACME-7", title: "Billing" } };
   const epic = { ...issue, kind: "epic", progress: { deliveredCount: 2, issueCount: 5 } };
-  const layouts = { "table's row": issueRow, "board's card": issueCard };
+  const layouts = { "table's row": issueRow, "board's card": cardOf };
   const cases = [
     { name: "an issue in an epic", of: billing, icon: false, says: "Billing", width: undefined },
     { name: "an epic", of: epic, icon: true, says: "2 of 5", width: "width: 40.0%" },

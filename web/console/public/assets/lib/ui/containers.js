@@ -204,12 +204,12 @@ export const noticeWith = ({ tone, lead = icon(noticeGlyphs[tone]), title, text,
     beneath ? h("div", { class: "notice-beneath" }, beneath) : null), actions);
 
 // failure is a danger notice, hidden until fail(err) shows what went wrong, which it then does until the page draws again;
-// a warning instead for an error whose tone says so, such as a refusal that asks to confirm.
+// a warning instead for an error whose tone says so, such as a refusal that asks to confirm, under the title of one that has it.
 export function failure() {
   const el = notice("danger");
   el.hidden = true;
   return { el, fail: (err) => {
-    const shown = notice(err.tone === "warning" ? "warning" : "danger", null, err.message);
+    const shown = notice(err.tone === "warning" ? "warning" : "danger", err.title, err.message);
     el.className = shown.className;
     el.setAttribute("role", shown.getAttribute("role"));
     el.replaceChildren(...shown.children);

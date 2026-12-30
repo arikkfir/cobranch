@@ -7,21 +7,23 @@
 .issue-side { display: flex; flex-direction: column; gap: var(--space-24); flex: none; width: var(--aside-width); }
 .issue-assign { width: 100%; }
 /* The board reaches the page's bottom, and is 480px high at least, past which the page scrolls: it scrolls both ways
-   itself, with its columns' names held at its top and its lanes' at its left. Its columns are 264px wide, 12px apart. */
+   itself, with its columns' names held at its top and its lanes' at its left. Its edges are past the page's own by the
+   room that its cards' shadows and outlines take. Its columns share its width, from 200px, the 12px between them with it. */
 .app-content:has(.issues-board) { display: flex; flex-direction: column; }
 .app-content > main.page:has(.issues-board) { display: flex; flex-direction: column; flex: 1 0 auto; }
 .issues-body:has(.issues-board) { flex: 1 0 480px; align-items: stretch; height: 0; }
 .issues-view-content:has(> .issues-board) { display: flex; }
-.issues-board { flex: 1; min-width: 0; overflow: auto; }
-.issues-board-grid {
-  display: grid; grid-template-columns: repeat(var(--issues-board-columns), 264px); grid-auto-rows: auto; grid-template-rows: auto minmax(0, 1fr);
-  column-gap: var(--space-12); width: max-content; min-height: 100%;
-}
-.issues-board-grid > .issues-board-head { position: sticky; top: 0; z-index: var(--layer-part); box-sizing: content-box; padding-bottom: var(--space-8); background: var(--color-bg-canvas); }
-.issues-board-lanes { grid-template-rows: none; align-content: start; }
-.issues-board-lane { grid-column: 1 / -1; padding-block: var(--space-12) var(--space-4); }
-.issues-board-head + .issues-board-lane { padding-top: var(--space-4); }
-.issues-board-lane > .issues-board-head { position: sticky; left: 0; width: max-content; }
+.issues-board { --issues-board-room: var(--space-20); --issues-column-width: 200px; container-type: inline-size; flex: 1; min-width: 0; margin-inline: calc(-1 * var(--issues-board-room)); overflow: auto; }
+.issues-board-canvas { display: flex; flex-direction: column; min-width: calc(var(--issues-board-columns) * var(--issues-column-width) + 2 * var(--issues-board-room)); min-height: 100%; padding: 0 var(--issues-board-room); overflow: clip; }
+.issues-board-grid { --board-lane-left: var(--issues-board-room); display: grid; grid-template-columns: repeat(var(--issues-board-columns), minmax(var(--issues-column-width), 264px)); flex: none; }
+/* A card that scrolls under a column's name goes out of sight there, and the ground of a cell that takes a card shows. */
+.issues-board-head { position: sticky; top: 0; z-index: var(--layer-part); background: linear-gradient(var(--color-bg-canvas) 0 0) no-repeat 0 0 / 100% calc(100% - var(--space-6)); }
+/* A column is as high as its cards, and takes one anywhere under its name, as far as the board goes. */
+.issues-board-grid:not(.issues-board-lanes) > .issues-board-cell { align-self: start; min-height: 120px; }
+.issues-board-grid:not(.issues-board-lanes) > .issues-board-cell::after { content: ""; position: absolute; inset: 100% 0 auto; height: 100dvh; }
+.issues-board-lane { grid-column: 1 / -1; }
+.issues-board-lanes > .issues-board-cell { margin-bottom: var(--space-14); }
+.issues-board-hint { position: sticky; left: var(--issues-board-room); box-sizing: border-box; width: calc(100cqi - 2 * var(--issues-board-room)); margin: 0; padding-block: var(--space-24); color: var(--color-fg-subtle); font: var(--text-small-regular); }
 /* The side panel, 400px, beside the groups and level with their top: it stays in sight, with a scroll of its own, while
    the page scrolls. Its sections lie flush in it, a line between them. */
 .issues-body { display: flex; align-items: flex-start; gap: var(--space-24); min-width: 0; }
@@ -68,12 +70,14 @@
 }
 @media screen and (max-width: 767px) {
   .issues-body { margin-top: calc(var(--space-20) - var(--space-24)); }
+  .issues-board { --issues-board-room: var(--space-16); }
   .labels-table :is(th, td):nth-child(2) { display: none; }
 }
 /* On paper, which scrolls nowhere, the board shows as far as it goes and as high as its cards, and what follows it on the
    page comes after, the side panel too. */
 @media print {
   .issues-board { overflow: visible; }
+  .issues-board-canvas { min-width: 0; min-height: 0; overflow: visible; }
   .issues-body { flex-direction: column; align-items: stretch; }
   .issues-view-content:has(> .issues-board) { display: block; flex: none; } /* in a row, a card that goes to the next sheet lies over what follows */
   .issues-body:has(.issues-board) { height: auto; }

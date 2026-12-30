@@ -28,6 +28,7 @@
 .specimens-title { margin: 0 0 var(--space-4); font: var(--text-body-semibold); }
 /* What is pointed at shows a card over itself. */
 .specimens-tipped { padding-top: var(--space-72); }
+.specimens-board { box-sizing: border-box; width: 204px; padding-block: var(--space-6); }
 /* A dialog that is drawn on the page rather than opened over it, and a menu under the button that opened it. */
 .specimens-dialog { position: static; margin: 0; }
 .specimens-long { max-height: calc(11 * var(--size-control-md)); }

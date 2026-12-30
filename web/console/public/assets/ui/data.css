@@ -225,8 +225,7 @@ a.cell-led:hover .cell-line { text-decoration: underline; }
 .cell-issue-subject { flex: 1 0 var(--space-48); min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-body-medium); text-overflow: ellipsis; white-space: nowrap; }
 @container issue-cell (width < 16rem) { .cell-issue-subject { flex-shrink: 1; } }
 
-/* Table group: what a group of rows shares, over a table or a column of a board of its own. */
-.table-group-header { display: flex; align-items: center; gap: var(--space-10); height: var(--size-control-sm); }
+/* Table group: what a group of rows shares. */
 .table-group-label { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-body-semibold); text-overflow: ellipsis; white-space: nowrap; }
 .table-group-count { color: var(--color-fg-subtle); font: var(--text-small-regular); }
 
@@ -308,3 +307,57 @@ a.cell-led:hover .cell-line { text-decoration: underline; }
   .table-on-page .table-group-toggle > .icon, .table-on-page .table-group-toggle > .status-icon, .table-on-page .table-group-toggle > .avatar { display: none; }
   .table-on-page .table-note { padding-left: var(--space-2); }
 }
+
+/* Board column: what the cards under it share, its icon on a stop, with the way to the next column where they go there. */
+.board-column { position: relative; min-width: 0; }
+.board-column-stop { display: grid; place-items: center; width: var(--size-control-md); height: var(--size-control-md); margin: var(--space-2) var(--space-6); border-radius: var(--radius-full); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); color: var(--color-fg-default); }
+.board-column-way { position: absolute; top: 19px; right: var(--space-14); left: calc(var(--space-6) + var(--size-control-md) + var(--space-8)); height: 2px; border-radius: var(--radius-full); background: var(--color-border-strong); }
+.board-column-words { display: flex; align-items: center; gap: var(--space-6); height: var(--size-control-lg); padding: 0 var(--space-14) 0 var(--space-6); }
+.board-name { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-body-semibold); text-overflow: ellipsis; white-space: nowrap; }
+.board-count { color: var(--color-fg-subtle); font: var(--text-small-regular); }
+
+/* Board lane: a row of cells across every column, under a line. Its name stays in sight where the board scrolls across,
+   --board-lane-left from its edge. */
+.board-lane { border-top: 1px solid var(--color-border-default); }
+.board-lane-words { position: sticky; left: var(--board-lane-left, 0px); display: flex; align-items: center; gap: var(--space-8); width: max-content; max-width: 100%; padding: var(--space-14) var(--space-6) var(--space-10); }
+
+/* Board cell: the cards of a column, or of one lane of it, with the gap to the next column on its right. While it takes the
+   card that is dragged over it, a ground shows around its cards. */
+.board-cell { --board-cell-ground: transparent; position: relative; display: flex; flex-direction: column; gap: var(--space-10); min-width: 0; padding-right: var(--space-12); }
+.board-cell::before { content: ""; position: absolute; inset: calc(-1 * var(--space-6)) var(--space-6) calc(-1 * var(--space-6)) calc(-1 * var(--space-6)); border-radius: var(--radius-2xl); background: var(--board-cell-ground); }
+.board-cell-taking { --board-cell-ground: var(--color-status-info-bg); }
+.board-note { position: relative; display: flex; gap: var(--space-8); padding: var(--space-6) var(--space-6) 0; color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
+.board-note > .icon { flex: none; height: calc(var(--space-20) - var(--space-2)); }
+.board-note-words { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-6); min-width: 0; }
+.board-note-failed { color: var(--color-fg-default); }
+.board-note-failed > .icon { color: var(--color-status-danger-solid); }
+
+/* Issue card: an issue on a board. It rises under the pointer, keeps an outline once it is picked, and fades while it is
+   dragged, when a line in the gap beside another card says where it would land. */
+.issue-card { position: relative; display: flex; flex: none; break-inside: avoid; flex-direction: column; gap: var(--space-10); min-width: 0; padding: var(--space-14) var(--space-14) var(--space-12); border-radius: var(--radius-2xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.issue-card:hover { box-shadow: var(--shadow-floating); }
+.issue-card:focus { outline: none; }
+.issue-card-picked, .issue-card-picked:focus { outline: 2px solid var(--color-action-primary-bg); }
+.issue-card:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
+.issue-card-dragging { opacity: 0.5; }
+.issue-card:is(.drop-line-before, .drop-line-after)::before { content: ""; position: absolute; right: 0; left: 0; height: 2px; background: var(--color-border-focus); }
+.issue-card.drop-line-before::before { top: calc(-1 * var(--space-6)); }
+.issue-card.drop-line-after::before { bottom: calc(-1 * var(--space-6)); }
+.issue-card-head { display: flex; align-items: center; gap: var(--space-8); height: 18px; color: var(--color-fg-muted); font: var(--text-caption-medium); }
+.issue-card-head > .icon { color: var(--color-fg-default); }
+.issue-card-head > .icon svg { stroke-width: calc(var(--size-icon-sm) / 12); }
+.issue-card-end { display: inline-flex; margin-left: auto; }
+.issue-card-subject { color: var(--color-fg-default); font: var(--text-body-medium); overflow-wrap: anywhere; }
+.issue-card-marks { display: flex; flex-wrap: wrap; gap: var(--space-4); min-width: 0; }
+.issue-card-facts { display: flex; flex-wrap: wrap; gap: var(--space-6) var(--space-12); min-width: 0; }
+.issue-card-fact, .issue-card-branch { display: flex; align-items: center; gap: var(--space-4); min-width: 0; max-width: 100%; color: var(--color-fg-muted); font: var(--text-caption-regular); }
+.issue-card-fact > .icon { color: var(--color-fg-subtle); }
+.issue-card-fact > .icon svg { width: var(--space-14); height: var(--space-14); stroke-width: calc(var(--space-14) / 12); }
+.issue-card-fact-words, .issue-card-branch > :not(.icon, .status-icon) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.issue-card-fact code { color: inherit; font: var(--text-code-small-regular); line-height: 1; }
+.issue-card-foot { display: flex; align-items: flex-end; gap: var(--space-8); min-width: 0; }
+.issue-card-branches { display: flex; flex: 1; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.issue-card-branch { font: var(--text-code-small-regular); }
+.issue-card-branch > a { color: var(--color-fg-default); text-decoration: none; }
+.issue-card-branch > a:is(:hover, :focus-visible) { text-decoration: underline; }
+.issue-card-more { color: var(--color-fg-subtle); font: var(--text-caption-regular); }

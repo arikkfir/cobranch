@@ -13,11 +13,11 @@
 import { worksIn } from "./agent.js";
 import { copyBranchName } from "./code.js";
 import { h, putChildren } from "./dom.js";
-import { plural, since, whenExactly } from "./format.js";
+import { since, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
 import { assigneeItems, choiceItems, labelChoices, propertyValue } from "./issue.js";
 import { handOrdered, placeIn, placeItem, takeDrags } from "./issuedrag.js";
-import { changeIssue, clickedIssue, createGroups, drawItems, issueAPIPath, issueOf, keyedIssue, leafOf, loadAgain, markSelection, placeLeaves, selectIssue, selectNone, showGroups,
+import { changeIssue, clickedIssue, createGroups, drawItems, issueAPIPath, issueOf, keyedIssue, leafOf, loadAgain, markSelection, noteWords, placeLeaves, selectIssue, selectNone, showGroups,
   shownNumbers, stopGroups } from "./issuegroups.js";
 import { agentMark, blockedByMark, branchHref, epicIcon, epicItems, epicLink, issueKeyLink, issuePath, labelPill, progressMeter, propertyIcon, statusItems } from "./issues.js";
 import { agentStateOf, agentStates, alikeProperties, columnsOf, columnWidths, groupWord, issueEstimates, issuePriorities, movedProperty, movedSelection, propertyWords, shownGroups } from "./issueviews.js";
@@ -219,12 +219,12 @@ function resize(t, p, e) {
 }
 
 // groupLeading is what leads a group's name: the icon of its status, its priority or its agent's state, a person's or an
-// agent's avatar, or the icon of a label, an epic or a repository; an estimate's group has none.
-export function groupLeading(property, g) {
+// agent's avatar, of size, or the icon of a label, an epic or a repository; an estimate's group has none.
+export function groupLeading(property, g, { size } = {}) {
   switch (property) {
     case "status": return issueStatuses[g.value] ? propertyIcon("status", g.value) : null;
     case "priority": return propertyIcon("priority", g.value);
-    case "assignee": case "creator": return g.principal ? principalAvatar(g.principal) : unclaimedAvatar();
+    case "assignee": case "creator": return g.principal ? principalAvatar(g.principal, { size }) : unclaimedAvatar(null, { size });
     case "agent": return statusIcon(agentStates[g.value]?.tone ?? "neutral", agentStates[g.value]?.icon ?? "minus");
     case "labels": return icon("tag");
     case "epic": return propertyIcon("epic");
@@ -246,13 +246,12 @@ function issueGroupRow(t, key, level, property, g) {
 
 // noteOf says in a group's place that its issues load, or that they didn't, with a button that loads them at once.
 function noteOf(t, leaf) {
-  if (!leaf.failure) return noteRow("loader-circle", "Loading " + plural(leaf.count, "issue"), columnCount(t));
+  if (!leaf.failure) return noteRow("loader-circle", noteWords(leaf), columnCount(t));
   const again = ghostButton("Try again", { size: "xs", onclick: () => {
     leaf.head?.querySelector("button").focus();
     loadAgain(t, leaf);
   } });
-  const why = (leaf.failure.status && leaf.failure.message) || "Cobranch doesn’t answer.";
-  return noteRow("circle-x", [h("span", { role: "alert" }, "These issues didn’t load. " + why), again], columnCount(t), { failed: true });
+  return noteRow("circle-x", [h("span", { role: "alert" }, noteWords(leaf)), again], columnCount(t), { failed: true });
 }
 
 // shownColumns are the columns the table draws after the Issue column: the view's, without those every issue has alike.

@@ -14,7 +14,7 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.addEventListener = () => {};
 globalThis.setInterval = () => 0;
-const { agentStateOf, boardOf, changedParts, changesOf, conditionOf, conditionWords, listedKind, defaultProperties, editedCondition, filterParams, groupsPath, groupWords, issueNumber, laidOut, leafPath, movedCounts, movedIssue, movedPlace, movedProperty,
+const { agentStateOf, boardOf, changedParts, changesOf, conditionOf, conditionWords, listedKind, defaultProperties, editedCondition, filterParams, groupsPath, groupWords, isOnward, issueNumber, laidOut, leafPath, movedCounts, movedIssue, movedPlace, movedProperty,
   placeAmong, movedSelection, operatorOf,
   patchOf, savedDefinition, selectedAfter, shownDefinition, shownGroups, sortWords, toggledProperty, viewAddress, viewWords } = await import("../public/assets/lib/issueviews.js");
 
@@ -302,6 +302,8 @@ test("boardOf", () => {
       want: { columns: ["urgent:0", "high:0", "medium:0", "low:2", "none:0"], lanes: null } },
     { name: "no column that the filter rules out", groupBy: ["priority"], groups: [], conditions: [{ property: "priority", operator: "any_of", values: ["high", "low"] }],
       want: { columns: ["high:0", "low:0"], lanes: null } },
+    { name: "the statuses in the order an issue goes through them, then those beside its way", groupBy: ["status"], groups: [{ value: "in_progress", count: 1 }, { value: "blocked", count: 2 }, { value: "delivered", count: 1 }],
+      want: { columns: ["backlog:0", "todo:0", "in_progress:1", "in_review:0", "merged:0", "delivered:1", "blocked:2", "canceled:0", "duplicate:0"], lanes: null } },
     { name: "a lane for each group of the second grouping that holds cards, in its order, with the cards of its row", groupBy: ["estimate", "repository"],
       groups: [{ value: "s", count: 3, groups: [{ ...website, count: 2 }, { value: "none", count: 1 }] }, { value: "m", count: 2, groups: [{ ...api, count: 1 }, { ...website, count: 1 }] }],
       want: { columns: ["xs:0", "s:3", "m:2", "l:0", "xl:0", "none:0"], lanes: ["r2:1", "r1:3", "none:1"] } },
@@ -309,6 +311,13 @@ test("boardOf", () => {
   for (const { name, groupBy, groups, conditions = [], want } of tt) {
     const got = boardOf({ count: 0, groups }, { ...saved, layout: "board", groupBy, filter: { match: "all", conditions } }, choices);
     assert.deepEqual({ columns: words(got.columns), lanes: words(got.lanes) }, want, name);
+  }
+});
+
+test("isOnward", async (t) => {
+  for (const { name, property = "status", values, want } of [{ name: "from a status to the next", values: ["todo", "in_progress"], want: true }, { name: "past one that no column has", values: ["todo", "merged"], want: true },
+    { name: "to a status beside the way", values: ["delivered", "blocked"], want: false }, { name: "from the last column", values: ["delivered"], want: false }, { name: "between priorities", property: "priority", values: ["urgent", "high"], want: false }]) {
+    await t.test(name, () => assert.equal(isOnward(property, ...values.map((value) => ({ value }))), want));
   }
 });
 

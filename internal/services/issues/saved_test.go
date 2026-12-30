@@ -108,7 +108,7 @@ func TestBuiltInViews(t *testing.T) {
 	want := map[string][]issues.Property{
 		"all":   list,
 		"mine":  list,
-		"board": {issues.PropertyIdentifier, issues.PropertyPriority, issues.PropertyAssignee, issues.PropertyEstimate, issues.PropertyLabels},
+		"board": {issues.PropertyIdentifier, issues.PropertyPriority, issues.PropertyAssignee, issues.PropertyBranches, issues.PropertyBlockedBy},
 		"epics": {issues.PropertyIdentifier, issues.PropertyStatus, issues.PropertyProgress, issues.PropertyPriority, issues.PropertyAssignee,
 			issues.PropertyLabels, issues.PropertyUpdated},
 	}

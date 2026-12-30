@@ -406,12 +406,20 @@ function ranked(property, groups) {
   return ranks.map((r) => r.g);
 }
 
+// statusFlow are the statuses that an issue goes through, in their order. The others, such as Blocked, are beside its way.
+const statusFlow = ["backlog", "todo", "in_progress", "in_review", "merged", "delivered"];
+// isOnward is whether an issue goes from column g of a board, by property, to the next one after it, if any.
+export const isOnward = (property, g, next) => property === "status" && [g, next].every((column) => statusFlow.includes(column?.value));
+
 // boardOf is a board's columns and swim-lanes, from the API's groups: a column for each group the first grouping may
-// hold that the filter doesn't rule out, with issues or without, so that a card can move to any of them; and a lane for
+// hold that the filter doesn't rule out, with issues or without, so that a card can move to any of them, those of the
+// statuses beside an issue's way after the others; and a lane for
 // each group of the second that holds issues, counting the cards in its row, or null for a board without lanes.
 export function boardOf(answer, shown, choices, options = {}) {
-  const [, lanesProperty] = shown.groupBy;
-  const columns = shownGroups(answer, { ...shown, emptyGroupsShown: true }, choices, options);
+  const [columnsProperty, lanesProperty] = shown.groupBy;
+  const groups = shownGroups(answer, { ...shown, emptyGroupsShown: true }, choices, options);
+  const isBeside = (g) => columnsProperty === "status" && !statusFlow.includes(g.value);
+  const columns = [...groups.filter((g) => !isBeside(g)), ...groups.filter(isBeside)];
   if (!lanesProperty) return { columns, lanes: null };
   const lanes = new Map();
   for (const g of columns.flatMap((c) => c.groups || [])) lanes.set(g.value, { ...g, count: g.count + (lanes.get(g.value)?.count || 0) });

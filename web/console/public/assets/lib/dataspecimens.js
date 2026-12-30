@@ -4,15 +4,16 @@
 
 import { h } from "./dom.js";
 import { icon } from "./icons.js";
-import { blockedByMark } from "./issues.js";
+import { agentMark, blockedByMark, epicIcon, labelPill, progressMeter } from "./issues.js";
+import { agentStates } from "./issueviews.js";
 import { branchStatusIcon, issueStatuses, issueStatusIcon } from "./statusicons.js";
 import { states } from "./specimens.js";
-import { ghostButton, iconButton, valueButton } from "./ui/actions.js";
+import { ghostButton, iconButton, secondaryButton, valueButton } from "./ui/actions.js";
 import { card } from "./ui/containers.js";
-import { actionsCell, actionsColumn, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupHead, groupRow, limitTone, lineOfStops, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps, rail, shareMeter,
-  table, tableBody, tableRow, tickCell, tickColumn, timeCell } from "./ui/data.js";
+import { actionsCell, actionsColumn, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell, draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, issueCard, limitTone, lineOfStops, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps, pickedCardClass, rail, shareMeter,
+  table, tableBody, tableRow, takingCellClass, tickCell, tickColumn, timeCell } from "./ui/data.js";
 import { checkbox } from "./ui/forms.js";
-import { agentAvatar, personAvatar } from "./ui/people.js";
+import { agentAvatar, personAvatar, unclaimedAvatar } from "./ui/people.js";
 import { pill, statusIcon, statusWord } from "./ui/status.js";
 
 // ground is the raised surface that a component stands on in Figma's section.
@@ -107,6 +108,24 @@ const groupsOnPage = (tree) => {
     ...(tree ? [] : [tableBody([group(...inReview(), { open: true }), noteRow("loader-circle", "Loading 2 issues", 5)]), tableBody([group(...inReview(), { open: true }), noteRow("circle-x", ["These issues didn’t load. Cobranch doesn’t answer.", ghostButton("Try again", { size: "xs" })], 5, { failed: true })])])];
 };
 
+// onBoard is a part of a board as wide as a column of it.
+const onBoard = (...parts) => h("div", { class: "specimens-board" }, parts);
+// pushesCard is the Issue card of one issue, with parts in place of its own, and attrs.
+const pushesCard = (parts = {}, attrs = {}) => issueCard({ head: [issueKey("KF-42"), statusIcon("danger", "triangle-alert", "Urgent priority")], subject: "Show pushes before the client returns", marks: [blockedByMark({ blockedBy: ["KF-57"] })],
+  branches: [cardBranch(branchStatusIcon({ tone: "danger" }), h("a", { href: "#" }, "kf-42-pushes"))], person: personAvatar("Noa Levi", { alone: true }), ...parts }, attrs);
+// everyProperty are the parts of a card that shows all that an issue may have.
+const everyProperty = { head: [issueKey("KF-65"), icon("signal-low", "Low priority"), h("span", { title: "Size" }, "M")], end: issueStatusIcon(issueStatuses.in_progress), subject: "Show what a run cost on its page", epic: cardFact(icon("boxes"), "What agents cost"),
+  marks: [blockedByMark({ blockedBy: ["KF-57"] }), agentMark({ drive: { state: "working" } })], labels: [labelPill({ name: "api", color: "blue" }), labelPill({ name: "runs", color: "gray" })],
+  facts: [cardFact(icon("folder-git-2"), h("code", {}, "cobranch")), cardFact(icon("user"), "By Arik Kfir"), cardFact(icon("clock"), "Created 21 Dec"), cardFact(icon("clock"), "2 min ago"), cardFact(icon("circle-check"), "Closed 27 Dec")],
+  branches: [...[["info", "kf-65-run-cost"], ["success", "kf-65-prices"]].map(([tone, name]) => cardBranch(branchStatusIcon({ tone }), h("a", { href: "#" }, name))), cardBranch(branchStatusIcon({ tone: "neutral" }), h("span", {}, "kf-65-old")), cardMore("+2 more branches")],
+  person: agentAvatar("Builder", { alone: true }) };
+// cards are the Issue card in each of its states, and with each of what it may hold: the state's name, its attributes and
+// its parts.
+const cards = [["Card", {}], ["Pointed at", { "data-held": "hover" }], ["Picked", { class: pickedCardClass }], ["Focused", { "data-held": "focus" }], ["Dragging", { class: draggedCardClass }], ["Saving", { saving: true }],
+  ["Drop before", { class: dropLineClasses.before }], ["Drop after", { class: dropLineClasses.after }], ["Agent", {}, { marks: [agentMark({ drive: { state: "needs_you" } })], branches: [], person: agentAvatar("Builder", { alone: true }) }],
+  ["Unassigned", {}, { marks: [], branches: [], person: unclaimedAvatar(null, { alone: true }) }], ["Epic", {}, { head: [epicIcon({ kind: "epic" }), issueKey("KF-64")], subject: "What agents cost", marks: [], branches: [], progress: progressMeter({ deliveredCount: 3, issueCount: 8 }) }],
+  ["Every property", {}, everyProperty]];
+
 // dataSpecimens are the family's sections on the page, each as section(title, says, names, ...specimens) lays one out.
 export const dataSpecimens = (section) => [
   section("Lines", "Steps in their order, and how far they are. A stop's disc says its state, by its colour, its icon and a word for assistive technology, and a stop that has a page of its own is a link to it. In a row of a list the line is one picture of dots, which says all of its stops.",
@@ -141,9 +160,15 @@ export const dataSpecimens = (section) => [
     repositories("Repositories"), repositories("Repositories, focused", { tabindex: "0", "data-held": "focus" }),
     card({ title: "By repository", meta: "this month", class: "specimens-wide" }, repositories("By repository")),
     heads(), table("Rows", ["State", "Issue", "Assignee", "Updated", { name: "Tasks", number: true }], tableBody(rows), { cut: true, class: "specimens-wide" }),
-    table("Cells", [{ name: "Kind", width: "200px" }, "Cell"], tableBody(cells.map(([kind, drawn]) => tableRow([mutedCell(kind), drawn]))), { fixed: true, class: "specimens-wide" }),
-    groupHead(...inReview())),
+    table("Cells", [{ name: "Kind", width: "200px" }, "Cell"], tableBody(cells.map(([kind, drawn]) => tableRow([mutedCell(kind), drawn]))), { fixed: true, class: "specimens-wide" })),
   section("Tables on their page", "A table that is what its page is for, such as a view's issues, lies on the page itself: no ground, and no line between rows. The row pointed at gets a ground, and shows what it offers: a box that picks it, and Copy beside its branch. A picked one keeps an outline. A column's name is dragged to move it, and its edge to size it. A group's name opens and closes its rows, and in a tree an arrow says which. In the place of rows that load, or that didn't, a line says so. On a phone it is a list of two lines a row.",
     [["Table names on its page", "table(…, { onPage: true })"], ["Table row on its page", "tableRow(), noteRow()"], ["Table group on its page", "groupRow()"]],
     namesOnPage(), onPage("Rows on its page", tableBody(rowsOnPage())), onPage("Groups apart", groupsOnPage(false)), onPage("Groups in a tree", groupsOnPage(true))),
+  section("Boards", "Issues as cards, in a column for each value that they share, and in lanes across them. A column's name is under a stop, with a line to the next one where its cards go there. A card says what holds its issue and who has it, and shows only the properties that the view picked. While a card is dragged, the cell that takes it gets a ground, and a line says where the card would land. A cell says in its place that its cards load, or that they didn't.",
+    [["Board column", "boardColumn()"], ["Board lane", "boardLane()"], ["Board cell", "boardCell(), boardNote()"], ["Issue card", "issueCard()"]],
+    states(["Column", onBoard(boardColumn(groupIcon(issueStatuses.in_review), "In review", 2, { onward: true }))], ["Column, the last on its way", onBoard(boardColumn(groupIcon(issueStatuses.delivered), "Delivered", 14))],
+      ["Column of a person", onBoard(boardColumn(personAvatar("Noa Levi", { size: 24 }), "Noa Levi", 3))], ["Lane", onBoard(boardLane(groupIcon(agentStates.needs_you), "Needs you", 2))], ["Lane of a person", onBoard(boardLane(personAvatar("Noa Levi"), "Noa Levi", 3))]),
+    h("div", { class: "specimens-row" }, cards.map(([name, attrs, parts]) => h("div", { class: "specimens-stack" }, h("span", { class: "specimens-head" }, name), onBoard(boardCell([pushesCard(parts, attrs)]))))),
+    states(["Cell that takes the card", onBoard(boardCell([pushesCard(), pushesCard({}, { class: dropLineClasses.before })], { class: takingCellClass }))], ["Cell that loads", onBoard(boardCell(boardNote("loader-circle", "Loading 12 issues")))],
+      ["Cell that failed", onBoard(boardCell(boardNote("circle-x", "These issues didn’t load. Cobranch doesn’t answer.", { failed: true, action: secondaryButton("Try again", { size: "xs" }) })))])),
 ];

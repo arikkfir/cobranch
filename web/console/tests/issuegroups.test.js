@@ -103,7 +103,7 @@ test("a layout reads a group as it comes into sight, and ahead of that only in a
   const board = elementOf("div");
   const cases = [
     { name: "a table, in the page", scroller: undefined, want: { root: null, rootMargin: "0px" } },
-    { name: "a board, in itself", scroller: board, want: { root: board, rootMargin: "600px 276px" } },
+    { name: "a board, in itself", scroller: board, want: { root: board, rootMargin: "600px 264px" } },
   ];
   for (const c of cases) {
     await t.test(c.name, () => {

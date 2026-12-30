@@ -50,7 +50,9 @@ const drawn = [
   ["figure", "figure-(?:label|line|value|note)", "figure"], ["bars", "bars-(?:days?|plot|part(?:-[a-z]+)?|axis|legend|key(?:-agent)?|lone(?:-value)?)", "bars"],
   ["table", "table-(?:fixed|on-page|sorted|sort|resize)|column-dragging", "table"], ["noteRow", "table-note(?:-failed)?"], ["timeCell", "cell-time"], ["tickCell", "cell-tick"], ["cellSays", "cell-says"], ["tableRow", "row-(?:selected|muted|dragging)|drop-line-(?:before|after)"], ["mutedCell", "cell-muted"], ["codeCell", "cell-mono"], ["numberCell", "cell-number"], ["menuCell", "cell-menu"], ["actionsCell", "cell-actions"],
   ["cellNothing", "cell-unassigned"], ["cellLines", "cell-line(?:s|-more)?"], ["cellLed", "cell-led"], ["cellIssue", "cell-issue(?:-subject)?"], ["cellBranch", "cell-branch"], ["cellTags", "cell-tags"],
-  ["groupHead", "table-group-(?:header|label|count)"], ["groupRow", "table-group-(?:row(?:-in-tree|-level-2)?|toggle|note|hint)"],
+  ["groupRow", "table-group-(?:row(?:-in-tree|-level-2)?|label|count|toggle|note|hint)"],
+  ["boardColumn", "board-column(?:-[a-z]+)?"], ["boardLane", "board-lane(?:-words)?"], ["boardCell", "board-(?:cell(?:-taking)?|name|count)"], ["boardNote", "board-note(?:-[a-z]+)?"],
+  ["issueCard", "issue-card(?:-(?:head|end|subject|marks|facts|foot|branches|picked|dragging))?"], ["cardFact", "issue-card-fact(?:-words)?"], ["cardBranch", "issue-card-branch"], ["cardMore", "issue-card-more"],
   ["documentFrame", "document-(?:frame|on-canvas|change|old|new|table)", "document"], ["diagram", "diagram-(?:shrunk|error)", "diagram"],
 ].map(([builder, classes, whole]) => ({ builder, classes: new RegExp("[\"'`\\s](?:" + classes + ")[\\s\"'`]"), whole: whole && new RegExp("\\bclass(?:Name)?\\s*[:=][^,;}\\n]*[\"'`\\s]" + whole + "[\\s\"'`]") }));
 

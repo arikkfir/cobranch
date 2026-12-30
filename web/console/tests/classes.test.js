@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import "./support/dom.js";
+import { icon } from "../public/assets/lib/icons.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
 import { card, cardBody, cardFootnote, cardNote, cardSection, coverCard, coverCards, emptyState, eventRow, eventsOf, fact, factsOf, failure, hero, hint, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageHero,
   panel, panelButtons, panelSection, rowAside, sectionHeader, settingsCard, statusSentence, waysForward, well } from "../public/assets/lib/ui/containers.js";
@@ -198,8 +199,8 @@ function drawnConversation() {
     asks, composerNote("Members write here."), menu, conversationFrame([], conversationMessages(conversationEmpty(), conversationThreads()), asks)];
 }
 function drawnData() {
-  const { actionsCell, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupHead, groupRow, lineOfStops, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps, rail, shareMeter, table,
-    tableBody, tableRow, tickCell, tickColumn, timeCell } = data;
+  const { actionsCell, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell, draggedColumnClass, draggedRowClass, draggedCardClass, dropLineClasses, figure, groupRow, issueCard, lineOfStops, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps, pickedCardClass, rail, shareMeter, table,
+    tableBody, tableRow, takingCellClass, tickCell, tickColumn, timeCell } = data;
   const states = ["done", "live", "now", "agent", "needs-you", "failed", "next"].map((state) => ({ state, word: "Stop", note: "Now" }));
   return [...["large", "medium", "vertical", "mini"].map((size) => lineOfStops("Steps", states, { size })),
     rail("Branches", [{ name: "Checks", branches: [{ name: "#1", reason: "Ready", state: "ready", agent: true }] }], { state: "live", words: "Live" }), numberedSteps(["Push"]),
@@ -208,7 +209,10 @@ function drawnData() {
     bars("Commits", "3", "in 2 days", [[1, 0], [1, 1]].map((amounts) => ({ name: "Today", amounts, says: "Some" })), { stack: [{ tone: "inverse", words: "2 by people" }, { tone: "ai", words: "1 by agents", agent: true }] }),
     table("Runs", [{ name: "Spend", sorted: "descending", sort() {}, resize() {} }], tableBody([tableRow([], { selected: true }), tableRow([], { muted: true }), ...[draggedRowClass, ...Object.values(dropLineClasses)].map((state) => tableRow([], { class: state }))]), { fixed: true, cut: true }),
     ...[actionsCell, codeCell, menuCell, mutedCell, numberCell].map((build) => build("")), cell([cellNothing(), cellLines("api", "Serves"), cellLed("", "Builder"), cellIssue([], "KF-42", "Show pushes"), cellBranch("main"), cellTags([])], { wide: true, cut: true }),
-    groupHead(null, "In review", 2), groupRow(null, "Noa", 1, 3, { level: 2, tree: true, open: true, toggle() {} }),
+    boardColumn(icon("eye"), "In review", 2, { onward: true }), boardLane(icon("user"), "Needs you", 2), boardCell([], { class: takingCellClass }), boardNote("circle-x", "These issues didn’t load.", { failed: true }),
+    issueCard({ head: [icon("minus"), "KF-42"], end: "In review", subject: "Show pushes", epic: cardFact(icon("boxes"), document.createElement("code")), marks: ["Blocked"], labels: ["bug"], facts: [cardFact("", "Today")],
+      branches: [cardBranch(statusIcon("info", "git-branch"), actions.link("main", "#")), cardMore("+1 more branch")] }, { saving: true }), ...[pickedCardClass, draggedCardClass, ...Object.values(dropLineClasses)].map((state) => issueCard({ head: [] }, { class: state })),
+    groupRow(null, "Noa", 1, 3, { level: 2, tree: true, open: true, toggle() {} }),
     table("Issues", [tickColumn, { name: "Updated", time: true, class: draggedColumnClass, draggable: "true", resize() {} }], tableBody([groupRow(null, "Noa", 1, 2, { open: false, toggle() {} }), tableRow([tickCell(checkbox({})), timeCell("Now"), menuCell(actions.valueButton("High", { size: "xs" })), cell(cellBranch("main", actions.iconButton("copy", "Copy"))), cell(cellLed(statusIcon("danger", "bot"), personAvatar("Noa Levi")))]), noteRow("bot", cellSays("danger", "Blocked"), 2, { failed: true })]), { onPage: true })];
 }
 function drawnOverlays() {

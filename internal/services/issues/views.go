@@ -159,7 +159,7 @@ var builtInViews = []View{
 	{BuiltIn: "all", Name: "All issues", Shared: true, Definition: Definition{Layout: LayoutTable, GroupBy: []Property{PropertyStatus},
 		Properties: listProperties, GroupLayout: GroupLayoutGrids}},
 	{BuiltIn: "board", Name: "Board", Shared: true, Definition: Definition{Layout: LayoutBoard, GroupBy: []Property{PropertyStatus},
-		Properties: []Property{PropertyIdentifier, PropertyPriority, PropertyAssignee, PropertyEstimate, PropertyLabels}, GroupLayout: GroupLayoutGrids}},
+		Properties: []Property{PropertyIdentifier, PropertyPriority, PropertyAssignee, PropertyBranches, PropertyBlockedBy}, GroupLayout: GroupLayoutGrids}},
 	{BuiltIn: "mine", Name: "My issues", Shared: true, Definition: Definition{Layout: LayoutTable, GroupBy: []Property{PropertyStatus},
 		Filter:     Filter{Match: MatchAll, Conditions: []Condition{{Property: PropertyAssignee, Operator: OperatorIs, Values: []string{ValueMe}}}},
 		Properties: listProperties, GroupLayout: GroupLayoutGrids}},
