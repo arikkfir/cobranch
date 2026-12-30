@@ -196,7 +196,7 @@ Each takes the permission its operation takes in the REST API, or in the Admin A
 | Tool | What it does |
 | --- | --- |
 | `update_repository`, `delete_repository`, `set_repository_visibility` | Changes a repository's slug, name or description; deletes it with everything it holds; turns it public or private |
-| `get_repository_standing`, `get_repository_statistics` | Where its main runs and what is open now; what it did over a period of days, who wrote its commits, and its languages and license |
+| `get_repository_standing`, `get_repository_statistics` | Where its main runs and what is open now; what it did over a period of days, who wrote its commits, and its languages, licenses, commit count and latest tag |
 | `get_directory_history` | What last changed a directory and each of its entries, as `git log -- path` tells it |
 | `list_repository_access`, `list_repository_roles`, `grant_repository_role`, `revoke_repository_role` | Who holds roles on a repository; the roles it grants; gives or takes one |
 | `list_secrets`, `list_repository_secrets`, `create_secret`, `create_repository_secret` | An organization's or a repository's secrets, by name, and who receives each; adds one |

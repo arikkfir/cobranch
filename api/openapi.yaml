@@ -8587,7 +8587,8 @@ paths:
       summary: >-
         What the repository did over a period of days in a time zone, the last 30 by default: the branches it merged, how
         long a push took to go live, how its job runs and its deliveries ended, the commits of each day by people, by
-        agents and by automation, and who wrote them; and the size of its Git data now. Takes repo.read.
+        agents and by automation, and who wrote them; and what it is now: its languages, its licenses, how many commits
+        it has, its latest tag and the size of its Git data. Takes repo.read.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/repo"

@@ -517,7 +517,7 @@ var repositoryTools = []Tool{
 	{Name: "get_repository_standing", Operation: "getRepositoryStanding",
 		Description: "How a repository stands now: the commit main is at and how far each environment that follows it got with it, its open branches with those that wait for the caller, its running runs and its open issues."},
 	{Name: "get_repository_statistics", Operation: "getRepositoryStatistics",
-		Description: "What a repository did over a period of days, the last 30 by default: branches merged, the median time from a push to live, how runs and deliveries ended, each day's commits by people, agents and automation, who wrote them, and the size of its Git data."},
+		Description: "What a repository did over a period of days, the last 30 by default: branches merged, the median time from a push to live, how runs and deliveries ended, each day's commits by people, agents and automation, and who wrote them; and what it is now: its languages, licenses, commit count, latest tag and the size of its Git data."},
 	{Name: "get_directory_history", Operation: "getTreeCommits",
 		Description: "What last changed a directory at a path of a commit, as git log -- path tells it: how many commits changed it, the latest, and the latest that changed each of its entries. ref is a branch, a tag or a commit's full name; main when left out."},
 	{Name: "list_repository_access", Operation: "listRepositoryAccess",

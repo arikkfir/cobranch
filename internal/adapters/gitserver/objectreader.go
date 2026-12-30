@@ -16,6 +16,10 @@ import (
 // maxWrittenFiles is the most files WrittenFiles lists: a larger tree's languages are those of its first files.
 const maxWrittenFiles = 100_000
 
+// maxWrittenSize is the most a file holds to be read for the marker of a generated one: nobody writes a larger one by
+// hand, so it counts only where .gitattributes says that it isn't generated.
+const maxWrittenSize = 1 << 20
+
 // OpenObjects opens the repository's objects as a snapshot read now holds them, for work that acts for nobody, such
 // as working out its icon or its facts (code.ObjectReaders). It checks no permission: only the Git server's own loops
 // call it.
@@ -106,7 +110,7 @@ func readFiles(printed *nulTokens, counts func(path string) bool) ([]code.Entry,
 }
 
 // writtenOf leaves out of files, of commit, those that Cobranch recognizes as generated (code.Generated). It reads the
-// first lines of each file that .gitattributes and its path say nothing of.
+// first lines of each file that .gitattributes and its path say nothing of, and leaves out those past maxWrittenSize.
 func (s *Server) writtenOf(ctx context.Context, dir, commit string, files []code.Entry) ([]code.Entry, error) {
 	if len(files) == 0 {
 		return nil, nil
@@ -125,7 +129,7 @@ func (s *Server) writtenOf(ctx context.Context, dir, commit string, files []code
 		switch attribute := attributes[f.Path]; {
 		case attribute == code.AttributeUnset:
 			written = append(written, f)
-		case attribute != code.AttributeSet && !code.GeneratedPath(f.Path):
+		case attribute != code.AttributeSet && !code.GeneratedPath(f.Path) && f.Size <= maxWrittenSize:
 			undecided = append(undecided, f)
 			objects.WriteString(f.SHA + "\n")
 		}
