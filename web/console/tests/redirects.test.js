@@ -68,7 +68,7 @@ const { consolePages, orgPages, repoPages, tabPages } = await import("../public/
 const pagesOf = async (into, directory, names) => {
   for (const name of names) into.set(name, await import(`../public/assets/pages/${directory}/${name || "index"}.js`));
 };
-await pagesOf(orgPages, "org", ["", "agents", "api-keys", "artifacts", "issues", "members", "repos", "roles", "secrets", "settings", "tasks"]);
+await pagesOf(orgPages, "org", ["", "agents", "api-keys", "artifacts", "conversation", "issues", "members", "repos", "roles", "secrets", "settings", "tasks"]);
 await pagesOf(repoPages, "repo", ["", "access", "blob", "branches", "changes", "conversation", "runs", "secrets", "settings", "tree"]);
 consolePages.set("connect", await import("../public/assets/pages/connect.js"));
 tabPages.set("org/agents", new Map([["", await import("../public/assets/pages/org/agents/index.js")]]));
@@ -96,6 +96,10 @@ test("a redirect keeps the query and the fragment of the address it was given", 
     { name: "a part no repository has", at: "/acme/web/nothing?x=1#y", want: "/acme/web?x=1#y" },
     { name: "the archived branches, at the repository's own address before the branches had a page", at: "/acme/web?state=archived&q=login&merged=true#y", want: "/acme/web/branches?state=archived&q=login&merged=true#y" },
     { name: "a branch's changes, whose tab wins over the address's", at: "/acme/web/changes/feature/x?tab=jobs&w=1#file-2", want: "/acme/web/branches/feature/x?tab=changes&w=1#file-2" },
+    { name: "a message of the viewer's conversation about an organization", at: "/acme?x=1#message-m1", want: "/acme/conversation?x=1#message-m1" },
+    { name: "a thread of it", at: "/acme#thread-t1", want: "/acme/conversation#thread-t1" },
+    { name: "more than an organization's conversation has", at: "/acme/conversation/nothing?x=1#y", want: "/acme/conversation?x=1#y" },
+    { name: "an organization's conversation, for a visitor, who has none", organization: visited, at: "/acme/conversation?x=1#message-m1", want: "/acme?x=1#message-m1" },
     { name: "a message of the viewer's conversation about a repository", at: "/acme/web?x=1#message-m1", want: "/acme/web/conversation?x=1#message-m1" },
     { name: "a thread of it", at: "/acme/web#thread-t1", want: "/acme/web/conversation#thread-t1" },
     { name: "more than a repository's conversation has", at: "/acme/web/conversation/nothing?x=1#y", want: "/acme/web?x=1#y" },

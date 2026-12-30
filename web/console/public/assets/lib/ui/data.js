@@ -31,17 +31,51 @@ const lineStop = (size, { state, word, note, number, says = stopStates[state].sa
 // lineOfStops is a Line of stops, which label names: steps in their order, and how far they are. Each of stops is a Line
 // stop's state, word, note, whether it is selected, and its link's attributes. size is large for a page's own line,
 // medium in a card, numbered for stops that are told by their numbers, such as an artifact's versions, and vertical down a
-// narrow one. small, its words under its discs, and mini, dots alone for a row of a list, are each one picture, which says
-// them all and leads nowhere.
+// narrow one. small, its words under its discs, mini, dots alone for a row of a list, and row, discs as far apart as the
+// columns of its list, whose stop to come is an empty one (stopRow), are each one picture, which says them all and leads
+// nowhere.
 export function lineOfStops(label, stops, { size = "large", class: layoutClass } = {}) {
   const className = classes("line-of-stops", "line-of-stops-" + size, layoutClass);
-  if (size === "mini" || size === "small") {
+  if (["mini", "small", "row"].includes(size)) {
+    const disc = ({ state, glyph = state === "next" ? null : stopStates[state].glyph }) => h("span", { class: "line-stop-disc" }, glyph ? icon(glyph) : null);
     return h("span", { class: className, role: "img", "aria-label": label + ": " + stops.map(({ word, state, says = stopStates[state].says }) => word + ", " + says).join("; ") },
-      stops.map(({ state, word }) => h("span", { class: `line-stop line-stop-${size} line-stop-${state}` }, size === "small" ? h("span", { class: "line-stop-word" }, word) : null)));
+      stops.map((stop) => h("span", { class: `line-stop line-stop-${size} line-stop-${stop.state}` }, size === "small" ? h("span", { class: "line-stop-word" }, stop.word) : size === "row" ? disc(stop) : null)));
   }
   return h(stops.some(({ href }) => href) ? "nav" : "div", { class: className, role: stops.some(({ href }) => href) ? null : "group", "aria-label": label },
     h("ol", {}, stops.map((stop) => h("li", {}, lineStop(size, stop)))));
 }
+
+// stopRows is a list of Rows of stops (stopRow), which label names, for things that go the same way: stopNames, over them,
+// are what the stops of each are, in their order, or null where none shows any. Where the list is narrow its rows show dots,
+// and no names. With pickedOnPhone, a phone shows its picked row alone, for a list that another page has whole.
+export const stopRows = (label, stopNames, rows, { pickedOnPhone = false } = {}) => h("div", { class: classes("stop-rows", pickedOnPhone && "stop-rows-picked-on-phone") },
+  stopNames ? h("div", { class: "stop-rows-names", "aria-hidden": "true" }, h("div", {}, stopNames.map((name) => h("span", {}, name)))) : null, h("ul", { "aria-label": label }, rows));
+
+// stopRow is a Row of stops: what a thing is, by the icon glyph names, its title, which href makes a link that takes a press
+// anywhere on the row, and meta, where it comes from; how far it is, stops as a Line of stops takes them; and how it stands,
+// words in tone. The one that the page is about is selected.
+export const stopRow = ({ glyph, tone, title, href, meta, stops, words, selected = false, ...attrs }) => h("li", { class: "stop-row tone-" + tone, "aria-current": selected ? "true" : null, ...attrs },
+  h("div", { class: "stop-row-thing" }, h("span", { class: "stop-row-tile stop-row-tile-" + tone }, icon(glyph)),
+    h("div", { class: "stop-row-text" }, h("a", { class: "stop-row-name", href, "data-nav": "" }, title), h("span", { class: "stop-row-meta", title: meta }, meta))),
+  stops ? lineOfStops(title, stops, { size: "row" }) : null, h("span", { class: "stop-row-words" }, words));
+
+// partsOf is what a thing is made of, each a Part (part), and part is one: the icon glyph names, its name, a link where it has an
+// href, what kind of thing it is, with mark after that, such as a button that opens its notes, why it is unwell, amount, how
+// much of it there is, and standing, its Status word.
+export const partsOf = (rows) => h("ul", { class: "parts" }, rows);
+export const part = ({ glyph, name, href, kind, mark, why, amount, standing, ...attrs }) => h("li", { class: "part", ...attrs }, icon(glyph),
+  h("div", {}, h("div", { class: "part-line" }, h(href ? "a" : "span", { class: "part-name", href, "data-nav": href ? "" : null }, name), h("span", { class: "part-kind" }, kind), mark), why ? h("p", { class: "part-why" }, why) : null),
+  amount ? h("span", { class: "part-amount" }, amount) : null, h("span", { class: "part-standing" }, standing));
+
+// historyOf is what a thing went through, newest first, each a History step (historyStep), on a line. label names it.
+export const historyOf = (label, steps) => h("ol", { class: "history", "aria-label": label }, steps);
+
+// historyStep is a History step in state: holds, for the one that holds now, past, now, for one under way, failed, or never, for
+// one that never ran. Its title opens it, code is the commit that it brought, words say when and how it went, cut to a line, and
+// took how long; whole is what its tooltip says.
+export const historyStep = ({ state, title, href, code, words, took, whole, ...attrs }) => h("li", { class: "history-step history-step-" + state, title: whole, ...attrs },
+  h("div", { class: "history-step-text" }, h("a", { class: "history-step-title", href, "data-nav": "" }, title), h("div", { class: "history-step-line" }, code ? [code, h("span", {}, " \u00b7 ")] : null, h("span", {}, words))),
+  took ? h("span", { class: "history-step-took" }, took) : null);
 
 // numberedSteps are what to do in order, each a Step: its number beside what it says. They are the catalogue's: the
 // worker that renders an MDX page can load no builder, and writes the same markup itself (frames/starlight.js).
@@ -105,6 +139,11 @@ function keepDay(e) {
   for (const day of e.currentTarget.children) day.setAttribute("tabindex", day === e.target ? "0" : "-1");
 }
 
+// statistic is a Statistic: value, one number, over words, which say what it counts. A few of them stand in a grid
+// (statistics) beside a page's main column, where a Figure's label would title each of them.
+export const statistic = (value, words) => h("div", { class: "statistic" }, h("span", { class: "statistic-value" }, value), " ", h("span", { class: "statistic-words" }, words));
+export const statistics = (...parts) => h("div", { class: "statistics" }, parts);
+
 // bars is Bars: a value by day, under the Figure of label, its total and its note. Each of days, one at least, has its
 // name, its amount, and says, the amount in words, which a tooltip shows with the name while the day is pointed at or
 // focused. The bars are in tone: ai for agents' work and money, inverse for machines'. While at most one day has an
@@ -112,10 +151,19 @@ function keepDay(e) {
 // Stacked, a day has amounts, one for each of stack: a tone, and words with its total, which the legend shows after a
 // person's round mark or an agent's square one. large and headingLevel are the figure's, which figured leaves out where its
 // page shows it apart.
-export function bars(label, total, note, days, { tone = "inverse", stack = null, figured = true, large, headingLevel, class: layoutClass, ...attrs } = {}) {
+export const bars = (label, total, note, days, { figured = true, large, headingLevel, ...options } = {}) =>
+  barsUnder(figured ? figure(label, total, note, { large, headingLevel }) : null, label, days, options);
+
+// lowBars are Bars, Size=S, for the narrow column beside a page's main one: their total in words, such as "181 commits",
+// over lower bars, which label names to assistive technology.
+export const lowBars = (label, total, days, { class: layoutClass, ...options } = {}) =>
+  barsUnder(h("div", { class: "bars-total" }, total), label, days, { class: classes("bars-low", layoutClass), ...options });
+
+// barsUnder draws the bars of days under head, their total.
+function barsUnder(head, label, days, { tone = "inverse", stack = null, class: layoutClass, ...attrs }) {
   const all = days.map(({ amount, amounts = [amount], ...day }) => ({ ...day, amounts, sum: amounts.reduce((sum, n) => sum + n, 0) }));
   const valued = all.filter(({ sum }) => sum), most = Math.max(...all.map(({ sum }) => sum)), last = all.length - 1;
-  const frame = (...parts) => h("div", { class: classes("bars", layoutClass), role: "group", "aria-label": label, ...attrs }, figured ? figure(label, total, note, { large, headingLevel }) : null, parts);
+  const frame = (...parts) => h("div", { class: classes("bars", layoutClass), role: "group", "aria-label": label, ...attrs }, head, parts);
   if (valued.length < 2) {
     const [{ says, name }] = valued.length ? valued : all;
     return frame(h("div", { class: "bars-lone" }, h("span", { class: "bars-lone-value" }, says), " ", h("span", {}, valued.length || !last ? name : name + " \u2013 " + all[last].name)));

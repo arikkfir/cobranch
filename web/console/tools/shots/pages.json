@@ -36,12 +36,13 @@
     "/acme/website/runs",
     "/acme/website/environments"
   ] },
-  "conversation": { "user": "rosa", "paneOpen": true, "paths": [
+  "conversation": { "user": "rosa", "paths": [
     "/orchard",
     "/orchard/issues/ORCH-5",
     "/orchard/issues/ORCH-7",
     "/orchard/storefront/branches/orch-6-gift-notes",
     "/orchard/storefront/branches/orch-6-gift-notes?tab=changes",
+    "/orchard/conversation",
     "/orchard/storefront/conversation",
     "/orchard/agents/*/conversation"
   ] },

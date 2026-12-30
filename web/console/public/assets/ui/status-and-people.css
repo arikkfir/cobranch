@@ -24,10 +24,11 @@
   border-radius: var(--radius-full); background: var(--status-bg); color: var(--status-fg); font: var(--text-caption-medium); text-decoration: none; white-space: nowrap;
 }
 
-/* Status word: an icon, a word and a colour, always the three. */
+/* Status word: an icon, a word and a colour, always the three. In a row whose Status disc has the icon, the word stands alone. */
 .status-word { display: inline-flex; align-items: center; flex: none; border-radius: var(--radius-xs); color: var(--status-fg); text-decoration: none; white-space: nowrap; }
 .status-word-m { --status-glyph: var(--space-14); gap: var(--space-6); font: var(--text-small-medium); }
 .status-word-s { --status-glyph: var(--space-12); gap: var(--space-4); font: var(--text-caption-medium); }
+.status-word-alone { font: var(--text-small-semibold); }
 button.status-word { padding: 0; border: 0; background: none; cursor: pointer; }
 :is(a, button):is(.pill, .status-word):hover { text-decoration: underline; }
 

@@ -91,7 +91,7 @@ var followCases = []struct {
 }
 
 // TestFollowBranches holds each case of the design's case table
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issue-management.mdx, "How an issue
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issue-management.mdx, "How an issue
 // follows its branches"), each branch given by what its stage follows from.
 func TestFollowBranches(t *testing.T) {
 	for _, tc := range followCases {

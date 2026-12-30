@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
-import { actionsCell, actionsColumn, amountCell, amountMeter, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell, figure, groupRow, issueCard, limitTone, lineOfStops, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps, rail, rowOfCounts, shareMeter, table, tableBody,
-  tableRow, tickCell, tickColumn, timeCell } from "../public/assets/lib/ui/data.js";
+import { actionsCell, actionsColumn, amountCell, amountMeter, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell, figure, groupRow, issueCard,
+  limitTone, lineOfStops, lowBars, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps, rail, rowOfCounts, shareMeter, statistic, statistics, table, tableBody, tableRow, tickCell, tickColumn, timeCell } from "../public/assets/lib/ui/data.js";
 
 const glyph = (name, label) => icon(name, label).outerHTML.replace(/ style="[^"]*"/, "");
 const markupOf = (el) => el.outerHTML.replace(/ style="--spin-phase[^"]*"/g, "");
@@ -76,6 +76,9 @@ for (const { name, drawn, markup } of [
   { name: "a Figure that its card's title names", drawn: figure(null, "9", "this month"), markup: `<div class="figure"><span class="figure-line"><span class="figure-value">9</span> <span class="figure-note">this month</span></span></div>` },
   { name: "Bars without the Figure that their page shows apart", drawn: bars("Tasks per day", null, null, threeDays(0).slice(0, 1), { figured: false }),
     markup: `<div class="bars" role="group" aria-label="Tasks per day"><div class="bars-lone"><span class="bars-lone-value">0 tasks</span> <span>1 Dec</span></div></div>` },
+  { name: "Statistics", drawn: statistics(statistic("31", "branches merged"), null), markup: `<div class="statistics"><div class="statistic"><span class="statistic-value">31</span> <span class="statistic-words">branches merged</span></div></div>` },
+  { name: "low Bars, whose total is in words", drawn: lowBars("Commits per day", "2 commits", threeDays(0, 2, 0), { class: "column" }),
+    markup: `<div class="bars bars-low column" role="group" aria-label="Commits per day"><div class="bars-total">2 commits</div><div class="bars-lone"><span class="bars-lone-value">2 tasks</span> <span>2 Dec</span></div></div>` },
   { name: "Bars of a single series, one of whose days has none", drawn: bars("Tasks per day", "6", "in 3 days", threeDays(4, 0, 2), { tone: "ai" }),
     markup: barsMarkup("Tasks per day", "6", `<div class="bars-days"><div class="bars-plot">${dayMarkup("1 Dec · 4 tasks", -1, `<span class="bars-part bars-part-past tone-ai" style="height: 100.0%"></span>`)}` +
       `${dayMarkup("2 Dec · 0 tasks", -1, `<span class="bars-part bars-part-none"></span>`)}${dayMarkup("Today · 2 tasks", 0, `<span class="bars-part tone-ai" style="height: 50.0%"></span>`)}</div>` +

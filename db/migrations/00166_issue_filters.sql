@@ -1,6 +1,6 @@
 -- Issue filters: the functions that every list of issues runs. They say whether an issue meets a filter, which groups
 -- it falls in, and which keys it sorts by. The API passes a filter to them as data, so no query text is built from it
--- (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issue-management.mdx, "Filters, grouping
+-- (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issue-management.mdx, "Filters, grouping
 -- and sorting").
 --
 -- A list calls them for every issue of the organization, so each call must be cheap. issue_groups is SQL, which

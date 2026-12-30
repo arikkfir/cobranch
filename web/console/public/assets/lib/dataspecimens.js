@@ -10,8 +10,9 @@ import { branchStatusIcon, issueStatuses, issueStatusIcon } from "./statusicons.
 import { section, states } from "./specimens.js";
 import { ghostButton, iconButton, secondaryButton, valueButton } from "./ui/actions.js";
 import { card } from "./ui/containers.js";
-import { actionsCell, actionsColumn, amountCell, amountMeter, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell, draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, issueCard, limitTone, lineOfStops, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps, pickedCardClass, rail, rowOfCounts, shareMeter,
-  table, tableBody, tableRow, takingCellClass, tickCell, tickColumn, timeCell } from "./ui/data.js";
+import { actionsCell, actionsColumn, amountCell, amountMeter, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags,
+  codeCell, draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, historyOf, historyStep, issueCard, limitTone, lineOfStops, lowBars, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps,
+  part, partsOf, pickedCardClass, rail, rowOfCounts, shareMeter, statistic, statistics, stopRow, stopRows, table, tableBody, tableRow, takingCellClass, tickCell, tickColumn, timeCell } from "./ui/data.js";
 import { checkbox } from "./ui/forms.js";
 import { agentAvatar, personAvatar, unclaimedAvatar } from "./ui/people.js";
 import { pill, statusIcon, statusWord } from "./ui/status.js";
@@ -31,6 +32,16 @@ const versions = [["done", "First draft", "Builder, 2 days ago"], ["done", "Afte
 const linked = (stops, index, more = { selected: true }) => stops.map((stop, i) => ({ ...stop, href: "#", ...(i === index ? more : {}) }));
 // upTo are the stops of a branch's line, done up to the one at index, which is in state.
 const upTo = (index, state) => ["Push", "Checks", "Preview", "Review", "Queue", "Live"].map((word, i) => ({ word, state: i < index ? "done" : i === index ? state : "next" }));
+
+// deliveries is a list of Rows of stops for environments, with more on the first of them, or only that one with alone.
+const deliveryStops = ["Commit", "Images", "Objects", "Checks", "Live"];
+const wentTo = (index, state) => deliveryStops.map((word, i) => ({ word, state: i < index ? "done" : i === index ? state : "next" }));
+const deliveries = (more = {}, { alone = false, ...options } = {}) => stopRows("Environments", deliveryStops, [
+  stopRow({ glyph: "rocket", tone: "success", title: "production", href: "#", meta: "from main", stops: wentTo(4, "live"), words: "Live, 14 minutes ago", ...more }),
+  ...(alone ? [] : [stopRow({ glyph: "git-branch", tone: "info", title: "feature/push-worker", href: "#", meta: "#412", stops: wentTo(2, "now"), words: "Applying objects" }),
+    stopRow({ glyph: "git-branch", tone: "danger", title: "noa/invites", href: "#", meta: "#421", stops: wentTo(1, "failed"), words: "Copying images failed" }),
+    stopRow({ glyph: "git-branch", tone: "warning", title: "agent/kf-57-api", href: "#", meta: "#418", stops: wentTo(2, "needs-you"), words: "Waits for approval" }),
+    stopRow({ glyph: "tag", tone: "neutral", title: "staging", href: "#", meta: "from tags v*", words: "Nothing delivered yet" })])], options);
 
 const branch = (name, state, reason, more = {}) => ({ name, state, reason, href: "#", ...more });
 const agent = { agent: true };
@@ -145,6 +156,23 @@ export const dataSpecimens = () => [
     states(["Live", rail("Open branches of cobranch", moving(), { state: "live", words: "Live 1 h ago" })], ["Delivering", rail("Open branches of docs", stages([], [], [], [], [branch("#87 noa/typos", "now", "First in line")]), { state: "delivering", words: "Delivering" })],
       ["Failed", rail("Open branches of cli", stages([], [branch("#12 agent/login", "now", "Checks run", agent)]), { state: "failed", words: "Delivery failed" })], ["Pointed at", h("div", { class: "specimens-tipped" }, rail("Open branches of cobranch", moving({ "data-held": "hover" }), { state: "live", words: "Live 1 h ago" }))],
       ["Focused", h("div", { class: "specimens-tipped" }, rail("Open branches of cobranch", moving({ "data-held": "focus" }), { state: "live", words: "Live 1 h ago" }))])]),
+  section("Rows of stops", "Things that go the same way, a row each: what the thing is, how far it is on its line, and how it stands, in words. The names of the stops stand once, over the rows. A row rises off the page under the pointer, and stays up where the page is about it; a press anywhere on it opens the thing. One that has no line to show says the rest without it. In a narrow list the line is dots, and a phone may show the picked row alone.",
+    [["Row of stops", "stopRows() stopRow()"], ["Line stop in a row", "lineOfStops({ size: \"row\" })"]],
+    () => states(["Default", deliveries()], ["Hover", deliveries({ "data-held": "hover" }, { alone: true })], ["Selected", deliveries({ selected: true }, { alone: true, pickedOnPhone: true })], ["Focus", deliveries({ "data-held": "focus" }, { alone: true })],
+      ["Narrow", h("div", { class: "specimens-fields" }, deliveries({ selected: true }))])),
+  section("Parts and history", "Part is one of the things that something is made of, such as a workload of an environment: what it is, how much of it there is and how it stands, with the reason under it while it is unwell. History step is one time that something went through a change, newest first: a dot in the colour of how it went, on a line, with the commit that it brought and how long it took.",
+    [["Part", "partsOf() part()"], ["History step", "historyOf() historyStep()"]],
+    () => states(["Parts", ground(partsOf([
+      part({ glyph: "box", name: "worker", kind: "Deployment", amount: "1 of 2", why: "Back-off restarting failed container worker in pod worker-7d9f", standing: statusWord("danger", "circle-x", "Unwell") }),
+      part({ glyph: "box", name: "api", kind: "Deployment", amount: "3 of 3", standing: statusWord("success", "circle-check", "Healthy") }),
+      part({ glyph: "package", name: "postgresql", kind: "Helm release", mark: ghostButton("Notes", { size: "xs" }), amount: "16.4.1", standing: statusWord("success", "circle-check", "Healthy") }),
+      part({ glyph: "cloud", name: "infra/dns", href: "#", kind: "Terraform root", standing: statusWord("neutral", "circle-check", "Applied") })]))],
+    ["History", ground(historyOf("Deliveries", [
+      historyStep({ state: "now", title: "Tell a push from a retry", href: "#", code: h("code", {}, "41f0c2a"), words: "copying images · #216 · push", took: "38 s so far" }),
+      historyStep({ state: "holds", title: "Show pushes as they land", href: "#", code: h("code", {}, "8d10c4e"), words: "14 minutes ago · #215 · push", took: "22 s" }),
+      historyStep({ state: "failed", title: "Move the queue to its own worker", href: "#", code: h("a", { href: "#" }, "9f3c2e1"), words: "copying images failed yesterday · #214 · push", took: "1 min 05 s" }),
+      historyStep({ state: "past", title: "Rotate the signing keys", href: "#", code: h("code", {}, "e41b6a2"), words: "2 days ago · #213 · Noa Levi", took: "24 s" }),
+      historyStep({ state: "never", title: "Name the release", href: "#", code: h("code", {}, "77ab0d3"), words: "cancelled 3 days ago · #212 · push" })]))])),
   section("Steps", "What to do in order, in an MDX page or an issue's description. Each step's number sits in a disc, with a line down to the next.", [["Step", "numberedSteps()"]],
     () => ground(numberedSteps([["Read the plan", "It lists every object that the delivery will change."], ["Apply the plan", "The delivery starts by itself once it is approved."]]
       .map(([title, says]) => [h("p", { class: "specimens-title" }, title), h("p", { class: "muted-paragraph" }, says)])))),
@@ -159,11 +187,14 @@ export const dataSpecimens = () => [
     () => states(["No note", ground(figure("Open issues", "9"))], ["Plain note", ground(figure("What agents spent", "$41.20", "of $120.00"))], ["Large", ground(figure("What agents spent", "$41.20", "over 42 tasks", { large: true }))], ["Toned note", ground(figure("Agents at their limit", "2", "Builder and Reviewer wait", { tone: "danger" }))])),
   section("Counts", "How many of each thing there are now, in a row that wraps. Each is a link to the page that lists them.", [["Count", "rowOfCounts()"]],
     () => states(["Default", rowOfCounts("The organization now", counts())], ["Pointed at", rowOfCounts("The organization now", counts({ "data-held": "hover" }))], ["Focused", rowOfCounts("The organization now", counts({ "data-held": "focus" }))])),
+  section("Statistics", "One number of several that stand together in a narrow column, two in a row, over the words that say what it counts.", [["Statistic", "statistics() statistic()"]],
+    () => states(["Four", h("div", { class: "specimens-aside" }, statistics(statistic("31", "branches merged"), statistic("42 min", "push to live, median"), statistic("94%", "of 1,120 runs passed"), statistic("28", "deliveries, 1 failed")))])),
   section("Bars", "A value by day, under the figure of its total. Violet is agents' work and money, ink is machines'. A single series fades every day but the last; a day that is pointed at or focused is solid, under a tooltip of its day and value, and the arrow keys move between the days. While at most one day has a value, that value and its day stand in the bars' place.",
-    [["Bars", "bars()"]], () => h("div", { class: "specimens-row" }, [["AI", bars("Tasks per day", "42", "in 30 days", tasks, { tone: "ai" })], ["Ink", bars("Job minutes per day", "1,220", "in 30 days", minutes)],
+    [["Bars", "bars() lowBars()"]], () => h("div", { class: "specimens-row" }, [["AI", bars("Tasks per day", "42", "in 30 days", tasks, { tone: "ai" })], ["Ink", bars("Job minutes per day", "1,220", "in 30 days", minutes)],
       ["Pointed at", bars("Tasks per day", "42", "in 30 days", pointedAt(tasks, 10, "hover"), { tone: "ai" })], ["Focused", bars("Tasks per day", "42", "in 30 days", pointedAt(tasks, 1, "focus"), { tone: "ai" })],
       ["One day", bars("Tasks per day", "3", "in 30 days", lone(3), { tone: "ai" })], ["No day", bars("Tasks per day", "0", "in 30 days", lone(0), { tone: "ai" })],
-      ["Stacked", bars("Commits per day", "181", "in 30 days", commits, { stack: [{ tone: "inverse", words: "108 by people" }, { tone: "ai", words: "73 by agents", agent: true }] })]]
+      ["Stacked", bars("Commits per day", "181", "in 30 days", commits, { stack: [{ tone: "inverse", words: "108 by people" }, { tone: "ai", words: "73 by agents", agent: true }] })],
+      ["Stacked, in a narrow column", lowBars("Commits per day", "181 commits", commits, { stack: [{ tone: "inverse", words: "108 by people" }, { tone: "ai", words: "73 by agents", agent: true }], class: "specimens-aside" })]]
       .map(([words, drawn]) => h("div", { class: "specimens-stack" }, h("span", { class: "specimens-head" }, words), card({ class: "specimens-ground specimens-card" }, drawn))))),
   section("Tables", "Objects of one kind, a row each: branches, runs, members. The whole row answers the pointer, and a row that leads somewhere names it in its first cell. Names in code, such as a branch, are mono; figures align right, under a head that does. Narrower than its columns, a table scrolls sideways inside its ground, which the keyboard reaches when nothing in it takes the focus.",
     [["Table", "table() tableBody()"], ["Table header cell", "table()"], ["Table row", "tableRow()"], ["Table cell", "cell() mutedCell() codeCell() numberCell() amountCell() timeCell() menuCell() tickCell() actionsCell()"]],

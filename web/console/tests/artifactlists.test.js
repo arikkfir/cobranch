@@ -7,7 +7,7 @@ import "./support/shell.js";
 import { setMe } from "../public/assets/lib/state.js";
 
 const { h } = await import("../public/assets/lib/dom.js");
-const { audienceOf, filteredArtifacts, taskOf } = await import("../public/assets/lib/artifactlist.js");
+const { audienceOf, audienceWord, filteredArtifacts, taskOf } = await import("../public/assets/lib/artifactlist.js");
 const organization = await import("../public/assets/pages/org/artifacts.js");
 const repository = await import("../public/assets/pages/repo/artifacts.js");
 
@@ -132,4 +132,17 @@ test("an artifact's task leads to it, and a visitor, who can't open it, reads th
   const written = { ...load, taskNumber: 16, branch: "hourly" }, org = { slug: "acme" };
   assert.equal(taskOf(org, written).getAttribute("href"), "/acme/agents/builder/tasks/16");
   assert.deepEqual([taskOf(org, written, { visitor: true }).tagName, taskOf(org, { ...load, taskNumber: 16 }, { visitor: true })], ["SPAN", null]);
+});
+
+test("a list says who reads each artifact, and how many hold a role on one that is kept to them", async (t) => {
+  const cases = [
+    { name: "everyone", of: load, want: "Public" },
+    { name: "a repository's readers", of: queue, want: "Repository" },
+    { name: "the viewer, whose it is, alone", of: { ...plan, grantCount: 1 }, want: "Only you" },
+    { name: "the viewer, whose it is, and another", of: { ...plan, grantCount: 2 }, want: "You and 1 other" },
+    { name: "the viewer, whose it is, and others", of: { ...plan, grantCount: 3 }, want: "You and 2 others" },
+    { name: "the viewer, among those it is shared with", of: { ...plan, owner: builder, grantCount: 3 }, want: "Shared with you" },
+    { name: "nobody that the viewer may know of", of: costs, want: "Listed" },
+  ];
+  for (const { name, of, want } of cases) await t.test(name, () => assert.equal(audienceWord(of, audienceOf(of, of.repository)).textContent, want));
 });

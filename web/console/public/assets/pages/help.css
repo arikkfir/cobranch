@@ -47,8 +47,9 @@
 .specimens-stack { display: flex; flex-direction: column; gap: var(--space-12); align-items: flex-start; }
 .specimens-notices { width: 100%; max-width: 480px; align-items: stretch; }
 .specimens-card { width: min(360px, calc(100vw - 2 * var(--space-16))); }
-.specimens-pane { box-sizing: border-box; width: 320px; max-width: 100%; }
-.specimens-pane-inset { padding: var(--space-12); }
+.specimens-aside { width: 296px; max-width: 100%; }
+.specimens-conversation { box-sizing: border-box; width: 320px; max-width: 100%; }
+.specimens-conversation-inset { padding: var(--space-12); }
 .specimens-ground { gap: var(--space-12); padding: var(--space-16); }
 .specimens-title { margin: 0 0 var(--space-4); font: var(--text-body-semibold); }
 /* What is pointed at shows a card over itself. */

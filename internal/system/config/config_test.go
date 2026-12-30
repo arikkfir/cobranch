@@ -546,6 +546,10 @@ func TestLoadGitServer(t *testing.T) {
 			want: GitServer{HTTPAddr: ":8080", DataDir: "/var/lib/cobranch/git", CacheSize: 10 << 30, MaxPushSize: 2 << 30, InternalAddr: ":8081",
 				ShutdownTimeout: 20 * time.Second, SecretsKey: "a secrets key of at least 32 characters"}},
 		{name: "a limit below 0", env: with(map[string]string{"COBRANCH_LIMITS_ORGANIZATIONS_PER_USER": "-1"}), wantErr: true},
+		{name: "a provider's gateway", env: with(map[string]string{"COBRANCH_AGENTS_PROVIDER_URLS": `{"anthropic":"https://gateway.example.com/anthropic"}`}),
+			want: GitServer{HTTPAddr: ":8080", DataDir: "/var/lib/cobranch/git", CacheSize: 10 << 30, MaxPushSize: 2 << 30, InternalAddr: ":8081",
+				ShutdownTimeout: 20 * time.Second, ProviderURLs: JSON[map[string]string]{Value: map[string]string{"anthropic": "https://gateway.example.com/anthropic"}}}},
+		{name: "a provider's gateway that isn't a URL", env: with(map[string]string{"COBRANCH_AGENTS_PROVIDER_URLS": `{"anthropic":"gateway:8080"}`}), wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

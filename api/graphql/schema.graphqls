@@ -1,5 +1,5 @@
 # Cobranch's GraphQL schema, written first: internal/adapters/graphql generates its resolvers' types from it. It is the
-# Console's surface (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/architecture.mdx, "API conventions").
+# Console's surface (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/architecture.mdx, "API conventions").
 
 "An instant, as RFC 3339."
 scalar Time
@@ -61,6 +61,8 @@ type ProfileOrganization {
   id: ID!
   slug: String!
   name: String!
+  "The roles they hold at the organization, by name."
+  roles: [Role!]!
 }
 
 "Whether a username is taken."
@@ -455,6 +457,8 @@ type Invitation {
   roleID: ID!
   "The role's name; empty once a custom role it offered is gone."
   roleName: String!
+  "Who made the invitation; null once they are gone."
+  invitedBy: PrincipalRef
   createdAt: Time!
   expiresAt: Time!
 }

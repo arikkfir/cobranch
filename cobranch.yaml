@@ -1,5 +1,5 @@
 # Cobranch's branch checks and deliveries on cobranch.app, where its source lives
-# (docs/cobranch/designs/repository.mdx). GitHub's arikkfir-org/cobranch is a read-only mirror of this repository.
+# (docs/cobranch/designs/repository.mdx). GitHub's arikkfir/cobranch is a read-only mirror of this repository.
 #
 # What a merge into main needs: the nine jobs passing on the branch's head, and one approval of it by a person or an
 # agent other than whoever pushed or authored it. The branch is linked to an issue, too. In the merge queue, every job
@@ -309,7 +309,7 @@ jobs:
         - name: console
           image: gcr.io/kaniko-project/executor:v1.23.2-debug
           args:
-            - --context=dir:///workspace/web/console
+            - --context=dir:///workspace
             - --dockerfile=/workspace/web/console/Dockerfile
             - --no-push
             - --registry-mirror=mirror.gcr.io
@@ -321,7 +321,7 @@ jobs:
         - name: back-office
           image: gcr.io/kaniko-project/executor:v1.23.2-debug
           args:
-            - --context=dir:///workspace/web
+            - --context=dir:///workspace
             - --dockerfile=/workspace/web/back-office/Dockerfile
             - --no-push
             - --registry-mirror=mirror.gcr.io
@@ -332,7 +332,7 @@ jobs:
         - name: opencode
           image: gcr.io/kaniko-project/executor:v1.23.2-debug
           args:
-            - --context=dir:///workspace/opencode
+            - --context=dir:///workspace
             - --dockerfile=/workspace/opencode/Dockerfile
             - --no-push
             - --registry-mirror=mirror.gcr.io

@@ -42,11 +42,12 @@ export const pageTitle = (content, { code = false } = {}) => h("h1", { class: "p
 // pageHeader is a Page header, the top of a page's content: its title, a line on what the page holds, and its actions at
 // the end, Buttons of size m, primary last. lead is the avatar of whom the page is about, glyph an icon ahead of the
 // title, number a task's, and mark what stands after it, such as a Pill. With cut, a description longer than its line is
-// cut.
-export const pageHeader = ({ lead, glyph, number, title, code, mark, description, cut = false, actions }) => h("header", { class: "page-header" + (lead ? " page-header-led" : "") }, lead,
+// cut. large is for a place that holds pages of its own, as a repository does: its name leads them all, and standing, a
+// sentence on how it stands, takes the description's place on a phone.
+export const pageHeader = ({ lead, glyph, number, title, code, mark, description, cut = false, large = false, standing, actions }) => h("header", { class: "page-header" + (lead ? " page-header-led" : "") + (large ? " page-header-large" : "") }, lead,
   h("div", { class: "page-header-text" },
     h("div", { class: "page-header-line" }, glyph ? icon(glyph) : null, number ? h("span", { class: "page-header-number" }, "#" + number) : null, pageTitle(title, { code }), mark),
-    description ? h("p", { class: "page-header-description" + (cut ? " page-header-cut" : ""), ...(cut ? cutLine : {}) }, description) : null),
+    description ? h("p", { class: "page-header-description" + (cut ? " page-header-cut" : ""), ...(cut ? cutLine : {}) }, description) : null, standing ? h("p", { class: "page-header-standing" }, standing) : null),
   actions ? h("div", { class: "page-header-actions" }, actions) : null);
 
 // factsHeader is a Page header that holds facts, for the page of one thing to read, such as an artifact: its title, over
@@ -66,15 +67,16 @@ export const sectionHeader = (title, description, ...actions) => h("header", { c
   actions.some(Boolean) ? h("div", { class: "section-header-actions" }, actions) : null);
 
 // hero is a Hero, the one sentence that an area opens with, which is its page's title: what is true now, then the rest of
-// it, if any, muted, or with waits in the warning's ink, where the rest waits for the viewer. over is the line over it,
-// when and where, and actions are what can be done about it. end stands beside it: a control that changes what it tells
-// of, such as the period, or what makes one more of what the page lists. size is l, or m for the page of one thing among others, such as a file. lead, an avatar of 64, stands
-// before a sentence on whom the page is about, with about, a few more words on them, under it.
-export const hero = (now, rest, { over, waits = false, actions, end, size = "l", lead, about } = {}) => {
-  const title = h("h1", { class: "hero-title" }, now, rest ? [" ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") }, rest)] : null);
-  const line = lead ? [lead, h("div", { class: "hero-text" }, title, about ? h("p", { class: "hero-about" }, about) : null), end] : [title, end];
-  return h("header", { class: "hero" + (size === "m" ? " hero-m" : "") + (end ? " hero-ended" : "") + (lead ? " hero-led" : "") }, over ? h("p", { class: "hero-over" }, over) : null, end || lead ? h("div", { class: "hero-line" }, line) : title,
-    actions ? h("div", { class: "hero-actions" }, actions) : null);
+// it, if any, muted, or with waits in the warning's ink, where the rest waits for the viewer, or in tone, where it says how
+// the thing that the page is about stands. over is the line over it, when and where, under a line on what else there is,
+// and actions are what can be done about it, under them. end stands beside it: a control that changes what it tells of,
+// such as the period, or what makes one more of what the page lists. size is l, or m for the page of one thing among
+// others, such as an environment or a file. lead, an avatar of 64, stands before a sentence on whom the page is about.
+export const hero = (now, rest, { over, under, waits = false, tone, actions, end, size = "l", lead } = {}) => {
+  const title = h("h1", { class: "hero-title" }, now, rest ? [" ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") + (tone ? " hero-rest-toned tone-" + tone : "") }, rest)] : null);
+  const more = under ? h("p", { class: "hero-under" }, under) : null, words = lead ? h("div", { class: "hero-text" }, title, more) : title;
+  return h("header", { class: "hero" + (size === "m" ? " hero-m" : "") + (end ? " hero-ended" : "") + (lead ? " hero-led" : "") }, over ? h("p", { class: "hero-over" }, over) : null,
+    end || lead ? h("div", { class: "hero-line" }, lead, words, end) : words, lead ? null : more, actions ? h("div", { class: "hero-actions" }, actions) : null);
 };
 
 // pageHero is all that a page says when it has nothing else to show: a Hero, over what can be done about it, Buttons of
@@ -184,13 +186,17 @@ export const cardFooter = (...actions) => h("footer", { class: "card-footer" }, 
 // cardFootnote is a Card footer that says a word on what the card holds, and may end in an action.
 export const cardFootnote = (words, ...actions) => cardFooter(h("p", { class: "card-footnote" }, words), ...actions);
 
-// settingsCard is a Settings card, one part of the settings: its title over a line on what it is about, with what can be done
-// here across from them, primary last, then its content, Sentences (lib/ui/forms.js), a Status sentence or a list, and at its foot a
-// word on what else there is to know, which may end in an action.
+// settingsCard is a Settings card, one part of the settings, or all that a page says of one thing, such as an environment: its
+// title over a line on what it is about, with what can be done here across from them, primary last, then its content,
+// Sentences (lib/ui/forms.js), a Status sentence, a list or its parts (cardPart), and at its foot a word on what else there is to
+// know, which may end in an action.
 export const settingsCard = ({ title, about, actions, foot, footAction }, ...content) => card({ class: "settings-card" },
   h("header", { class: "settings-card-header" }, h("div", { class: "settings-card-text" }, h("h2", { class: "settings-card-title" }, title), about ? h("p", { class: "settings-card-about" }, about) : null),
     [actions].flat().some(Boolean) ? h("div", { class: "settings-card-actions" }, actions) : null),
   content, foot ? h("footer", { class: "settings-card-foot" }, h("p", {}, foot), footAction) : null);
+
+// cardPart is a Card part, one of the things that a Settings card about one thing says of it: its title, a caption, over content.
+export const cardPart = (title, ...content) => h("section", { class: "card-part" }, h("h3", { class: "card-part-title" }, title), content);
 
 // well is a Well, a sunken part of a card or a notice: a few words, or with code, lines as they are written.
 export const well = (content, { code = false } = {}) => h(code ? "pre" : "div", { class: "well" + (code ? " well-code" : "") }, content);
@@ -201,8 +207,10 @@ export const hint = (glyph, ...words) => h("p", { class: "hint" }, icon(glyph), 
 // listOf is a card's list of rows (listRow). flush is for one that stands in no card, such as a dialog's, whose rows'
 // words line up with what is around it. onPage is for one that is what its page holds, such as a repository's artifacts:
 // its rows stand on the page's own ground, the one pointed at rises off it, and a press anywhere on it follows its title's
-// link, but for another link that it holds.
-export const listOf = (rows, { flush = false, onPage = false } = {}) => h("ul", { class: "list" + (flush ? " list-flush" : "") + (onPage ? " list-on-page" : "") }, rows);
+// link, but for another link that it holds. Where such a list is narrow, as on a phone, what stands between a row's title and
+// its end goes, unless the list stacks: then each part of a row stands on a line of its own, with how it stands beside its
+// title, for a list whose rows' words say what no other place does.
+export const listOf = (rows, { flush = false, onPage = false, stacks = false } = {}) => h("ul", { class: "list" + (flush ? " list-flush" : "") + (onPage ? " list-on-page" : "") + (stacks ? " list-stacks" : "") }, rows);
 
 // rowLink is how a row's link goes to href: within the Console for one of its paths, apart from it for an external
 // one, and as the browser does for a download and for an address of the page's own, such as ?definition.
@@ -215,21 +223,29 @@ const rowLink = (href, external, download) => external ? { target: "_blank", rel
 // for a row of one line. code is for a name in code type, selected for the row that a pane or a form shows, and with whole
 // the link is the whole row. An external href is out of the Console, so it opens apart from it. words are what a row on
 // its page (listOf's onPage) says between its title and its end, words on one line or a picture of how the thing stands,
-// which a phone has no room for: its title's tooltip says cut words whole, since its link lies over them.
-export function listRow({ lead, glyph, picture, title, mark, href, external = false, whole = false, code = false, meta, words, wrapped = false, line = false, selected, class: layoutClass, ...attrs }, ...ends) {
+// which a phone has no room for: its title's tooltip says cut words whole, since its link lies over them. face, the avatar of
+// whoever is behind them, stands before them. note, { words, tone }, stands under them, smaller, for what a row has to add,
+// such as why its thing failed, in danger's tone; without words, it stands in their place. number tells the thing from
+// others of its title, such as #1484, and stands after it, quieter.
+export function listRow({ lead, glyph, picture, title, number, mark, href, external = false, whole = false, code = false, meta, words, note, face, wrapped = false, line = false, selected, class: layoutClass, ...attrs }, ...ends) {
   const classes = classed("list-row", [line ? "list-row-line" : null, wrapped ? "list-row-wrapped" : null, layoutClass].filter(Boolean).join(" "));
   const ofLine = wrapped ? {} : cutLine;
-  const between = words ? h("div", { class: "list-row-words" }, words) : null;
-  const name = { class: "list-row-name", ...ofLine, ...(between ? { onpointerenter: ({ currentTarget: line }) => sayWhole(line, line, between) } : {}) };
+  const said = words ? h(face ? "span" : "div", { class: face || note ? "list-row-said" : "list-row-words" }, words) : null;
+  const noted = note ? h("div", { class: "list-row-note" + (note.tone ? " list-row-note-" + note.tone : "") }, note.words) : null;
+  const between = noted ? h("div", { class: "list-row-words list-row-words-noted" }, said, noted) : face && said ? h("div", { class: "list-row-words list-row-words-led" }, face, said) : said;
+  const cutParts = [said, noted].filter(Boolean);
+  const name = { class: "list-row-name", ...ofLine, ...(cutParts.length ? { onpointerenter: ({ currentTarget: line }) => sayWhole(line, line, ...cutParts) } : {}) };
+  const named = number ? [title, " ", h("span", { class: "list-row-number" }, number)] : title;
   const parts = [lead, glyph ? h("span", { class: "list-row-icon" }, icon(glyph)) : null, picture ? h("img", { class: "list-row-picture", src: picture, alt: "", loading: "lazy" }) : null,
-    h("div", { class: "list-row-text" }, h("div", { class: "list-row-title" + (code ? " list-row-code" : "") }, href && !whole ? h("a", { ...name, href, ...rowLink(href, external) }, title) : h("span", name, title), mark),
+    h("div", { class: "list-row-text" }, h("div", { class: "list-row-title" + (code ? " list-row-code" : "") }, href && !whole ? h("a", { ...name, href, ...rowLink(href, external) }, named) : h("span", name, named), mark),
       meta ? h("div", { class: "list-row-meta", ...ofLine }, meta) : null), between, ends.flat(3).some(Boolean) ? h("div", { class: "list-row-ends" }, ends) : null];
   const row = { class: classes, "aria-current": selected ? "true" : null, ...attrs };
   return whole ? h("li", {}, h("a", { ...row, href, ...rowLink(href, external, attrs.download) }, parts)) : h("li", row, parts);
 }
 
 // rowAside is a few words at a row's end, such as who may read it or when it ran; code sets a SHA or an amount in code
-// type. width lines the ends of a list's rows up, by what they hold: a word, such as a Status word, or a time.
+// type. width lines the ends of a list's rows up, by what they hold: a word, such as a Status word, a time, or times, two
+// lines of them, an element each, the first of which leads.
 export const rowAside = (content, { code = false, width, class: layoutClass, ...attrs } = {}) =>
   h("span", { class: classed(["list-row-aside", code ? "list-row-aside-code" : null, width ? "list-row-aside-" + width : null].filter(Boolean).join(" "), layoutClass), ...attrs }, content);
 
@@ -237,10 +253,19 @@ export const rowAside = (content, { code = false, width, class: layoutClass, ...
 // rows, such as a flush list (listOf) or Side lines, under a small title, with an action at the title's end.
 export const sideSection = (title, action, ...content) => h("section", { class: "side-section" }, h("header", { class: "side-section-header" }, h("h2", { class: "side-section-title" }, title), action), content);
 
-// sideLines are Side lines, what a Side section's thing belongs with, a line each (sideLine): the icon that glyph names,
-// then words, cut where they don't fit, and end, such as what copies them. With byAgent the icon is in an agent's violet.
+// sideLines are Side lines, what a Side section's thing belongs with, a line each (sideLine): lead, the name of an icon or an
+// element, then words, cut where they don't fit, and end, such as what copies them. With byAgent the icon is in an agent's violet.
 export const sideLines = (lines) => h("ul", { class: "side-lines" }, lines);
-export const sideLine = (glyph, words, { end, byAgent = false } = {}) => h("li", { class: "side-line" + (byAgent ? " side-line-by-agent" : "") }, icon(glyph), h("span", { class: "side-line-words", ...cutLine }, words), end);
+export const sideLine = (lead, words, { end, byAgent = false } = {}) => h("li", { class: "side-line" + (byAgent ? " side-line-by-agent" : "") }, typeof lead === "string" ? icon(lead) : lead, h("span", { class: "side-line-words", ...cutLine }, words), end);
+
+// standings are a Side section's list of Standings, each a standing: how one part of a thing stands, title over note,
+// after the icon glyph names, in tone. noteTone is the note's own, for one that asks for something. With an href the
+// whole of it is a link to that part. Its class is its layout's.
+export const standings = (...rows) => h("ul", { class: "standings" }, rows);
+export const standing = (glyph, title, note, { tone, noteTone, href, class: layoutClass } = {}) => h("li", { class: layoutClass || null }, h(href ? "a" : "div", { class: "standing", href, "data-nav": href ? "" : null },
+  h("span", { class: classed("standing-mark", tone && "tone-" + tone) }, icon(glyph)),
+  h("span", { class: "standing-text" }, h("span", { class: "standing-title" }, title), note ? [" ", h("span", { class: classed("standing-note", noteTone && "tone-" + noteTone) }, note)] : null),
+  href ? icon("chevron-right") : null));
 
 // eventsOf is what happened to something, or around it, each an Event (eventRow), in the order given. onLine sets them on a
 // line that runs from face to face, for a day of what somebody did, with more room for each.
@@ -258,6 +283,9 @@ export const eventSubject = (content, attrs = {}) => h(attrs.href ? "a" : "span"
 
 // factsOf is what a card says of its thing, a property to a line, each a Fact (fact).
 export const factsOf = (...rows) => h("dl", { class: "facts" }, rows);
+
+// factsAcross are a few Facts side by side, each value under its name, and on a phone beside it.
+export const factsAcross = (...rows) => h("dl", { class: "facts facts-across" }, rows);
 
 // fact is a Fact: a property's name, then its value, such as words, a principal or the button that changes it; code
 // sets it in code type.

@@ -1,6 +1,6 @@
 # An organization's issues: the work its members create, assign, relate to each other and move through nine statuses,
 # each named by the organization's issue key and a number, such as ACME-42
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issues.mdx).
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issues.mdx).
 
 extend type Organization {
   "The key its issues' identifiers start with, such as ACME in ACME-42; null for a viewer without org.read."

@@ -111,6 +111,15 @@ func TestArtifacts(t *testing.T) {
 			want: []string{`"title":"Plan","audience":"PRIVATE","mediaType":"text/markdown","permissions":["artifacts.list","artifacts.manage","artifacts.read","artifacts.write"]`,
 				`"versions":[{"number":1,"body":null}]`, `"versionByNumber":{"number":1,"body":"# Plan\n","html":"`, `Plan\u003c/h1\u003e`, `"owner":{"displayName":"Olivia"}`,
 				`"access":{"repositoryAccess":"NONE","grants":[{"displayName":"Olivia","kind":"user","role":"OWNER"}]}`}},
+		{name: "where one belongs, and how many reach it", viewer: olivia, document: func(f *orgFixture) string {
+			query := artifactQuery(planID, `{ branchNumber issues { number identifier title status } grantCount access { memberCount agentCount } }`)(f)
+			plan := f.artifactStore.Artifacts[planID]
+			plan.Branch = "plan"
+			f.artifactStore.Artifacts[planID], f.artifactStore.BranchNumbers["plan"] = plan, 7
+			f.artifactStore.OnIssues[planID] = []artifactstest.Issue{{RepoID: f.website.ID,
+				Issue: artifacts.Issue{Number: 42, Identifier: "ACME-42", Title: "Plan the launch", Status: "in_review"}}}
+			return query
+		}, want: []string{`"artifact":{"branchNumber":7,"issues":[{"number":42,"identifier":"ACME-42","title":"Plan the launch","status":"IN_REVIEW"}],"grantCount":1,"access":{"memberCount":1,"agentCount":0}}`}},
 		{name: "a version that isn't there", viewer: olivia, document: artifactQuery(planID, `{ versionByNumber(number: 4) { number } }`),
 			want: []string{`"versionByNumber":null`}},
 		{name: "a private one", viewer: maxim, document: artifactQuery(planID, `{ title }`), want: []string{`"artifact":null`}},

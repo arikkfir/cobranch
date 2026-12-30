@@ -1,7 +1,7 @@
 import { readAgents } from "./agents.js";
 import { api } from "./api.js";
 import { consolePages, orgPages } from "./assets.js";
-import { privateSubject } from "./chat.js";
+import { linkedMessage, linkedThread, privateSubject } from "./chat.js";
 import { frame, frameAddress, showPanel } from "./layout.js";
 import { showNothing } from "./pagefailure.js";
 import { leavePreview, previewing } from "./preview.js";
@@ -61,9 +61,9 @@ export const visibilityPill = (visibility) => pill(visibilities[visibility].name
 // without an organization visits none.
 export const visiting = (org) => !!org && !org.viewerPermissions.includes("org.read");
 
-// readOnly is a shared conversation as a visitor reads it: its threads, with nothing to write, ask or moderate, not to
-// be pinned, since a visitor's other pages have no conversation, and a note in the composer's place on who writes there.
-export const readOnly = (s, org) => ({ ...s, post: false, moderate: false, ask: false, pin: false, note: "Only members of " + org.name + " write here." });
+// readOnly is a shared conversation as a visitor reads it: its threads, with nothing to write, ask or moderate,
+// and a note in the composer's place on who writes there.
+export const readOnly = (s, org) => ({ ...s, post: false, moderate: false, ask: false, note: "Only members of " + org.name + " write here." });
 
 // crumbsOf is the breadcrumbs a page's module names after its organization's (and its repository's): its crumbs
 // export, a list or a function of what the page shows that returns one.
@@ -72,10 +72,10 @@ export const crumbsOf = (m, ctx) => (typeof m.crumbs === "function" ? m.crumbs(c
 // subjectOf is the conversation a page's module names for its page (lib/conversationhost.js), from its subject export, which
 // may answer a promise of it, with where the page shows it, its placement export, "beside", "over" or "page", or a
 // function of what the page shows that answers one; or else fallback: its organization's, or its repository's, which show
-// in the pane unless a module that has no subject of its own places them, as a Conversation page's does, and whose ask bar
-// says what the module's hint export does, words or a function as crumbs is, as a list's. A visitor has a conversation only where the module says visitors
-// see its subject (visitorsSeeSubject: a branch's chat, an issue's comments), to read; nowhere else, since every other
-// conversation is a member's own.
+// over the page unless a module that has no subject of its own places them, as a Conversation page's does, and whose ask
+// bar says what the module's hint export does, words or a function as crumbs is, as a list's. A visitor has a conversation
+// only where the module says visitors see its subject (visitorsSeeSubject: a branch's chat, an issue's comments), to read;
+// nowhere else, since every other conversation is a member's own.
 export function subjectOf(m, ctx, fallback) {
   const hint = typeof m.hint === "function" ? m.hint(ctx) : m.hint;
   if (fallback && hint) fallback.hint = hint;
@@ -88,7 +88,7 @@ export function subjectOf(m, ctx, fallback) {
 
 // orgSubject is an organization's conversation, which every page of the organization that names no other has: each
 // viewer's own, private to them.
-const orgSubject = (org, can) => ({ ...privateSubject("org:" + org.slug, org.name, false, "/orgs/" + org.slug + "/conversation", can), pageHref: null });
+const orgSubject = (org, can) => privateSubject("org:" + org.slug, org.name, false, "/orgs/" + org.slug + "/conversation", can);
 
 // An organization's pages, each a module of pages/org/ (its home index.js), and its repositories' pages, in the app
 // shell (lib/layout.js). A page's module draws it into main from its default export, given the organization, main,
@@ -127,6 +127,8 @@ export async function showOrganization(slug, page, sub, rest) {
   // While its pages show, readAgents keeps its agents, which may be newer by now than those this move read.
   if (!agentList || agentsOrg?.slug !== org.slug) setAgents(org, agentList || [], true);
   const can = (p) => org.viewerPermissions.includes(p);
+  // The API's links to what was said in the viewer's conversation about the organization name the organization alone.
+  if (!page && !visitor && (linkedThread() || linkedMessage())) return redirect("/" + org.slug + "/conversation");
   const home = !page && visitor;
   const pageModule = orgPages.get(home ? "repos" : page);
   if (pageModule && pageModule.allowed && !pageModule.allowed(can, sub, org)) return redirect("/" + org.slug);
@@ -160,7 +162,7 @@ export function lastOrganization() {
 // showConsolePage draws one of the Console's own pages (consolePages, pages/<part>.js) in the app shell, with the
 // island of the organization this browser opened last, or its first, or of none. Its module draws it into main from its
 // default export, given main, the route's parts after its own (rest) and that organization, and names it in the
-// breadcrumbs with its crumbs. The pane shows its subject, if it has one.
+// breadcrumbs with its crumbs. Its conversation is its subject's, if it has one.
 export const showConsolePage = (part, rest) => showShellPage(consolePages.get(part), part, rest);
 
 // showShellPage draws module m's page in the app shell, as showConsolePage does, at the Console's path part, with

@@ -107,6 +107,21 @@ func (q *Queries) Artifact(ctx context.Context, id uuid.UUID) (ArtifactRow, erro
 	return i, err
 }
 
+const artifactBranchNumber = `-- name: ArtifactBranchNumber :one
+SELECT b.number FROM artifacts a JOIN branches b ON b.repo_id = a.repo_id AND b.name = a.branch
+WHERE a.id = $1::uuid
+ORDER BY b.created_at > a.created_at, greatest(b.created_at, a.created_at) - least(b.created_at, a.created_at) LIMIT 1
+`
+
+// ArtifactBranchNumber finds the number of the branch that the artifact names. A later branch may take the name of one
+// that is gone: it is the one that had the name when the artifact was made, or else the next to take it. No row for none.
+func (q *Queries) ArtifactBranchNumber(ctx context.Context, artifactID uuid.UUID) (*int32, error) {
+	row := q.db.QueryRow(ctx, artifactBranchNumber, artifactID)
+	var number *int32
+	err := row.Scan(&number)
+	return number, err
+}
+
 const artifactForUpdate = `-- name: ArtifactForUpdate :one
 SELECT id, org_id, repo_id, title, head_version, version, created_by FROM artifacts WHERE id = $1 FOR UPDATE
 `
@@ -135,6 +150,38 @@ func (q *Queries) ArtifactForUpdate(ctx context.Context, id uuid.UUID) (Artifact
 		&i.CreatedBy,
 	)
 	return i, err
+}
+
+const artifactGrantCounts = `-- name: ArtifactGrantCounts :many
+SELECT scope_id::uuid AS artifact_id, count(*)::integer AS grant_count FROM grants
+WHERE scope = 'artifact' AND scope_id = ANY ($1::uuid[]) GROUP BY scope_id
+`
+
+type ArtifactGrantCountsRow struct {
+	ArtifactID uuid.UUID
+	GrantCount int32
+}
+
+// ArtifactGrantCounts counts the roles principals hold on each of the artifacts that ids names, which visitors don't
+// read. An artifact on which nobody holds one has no row.
+func (q *Queries) ArtifactGrantCounts(ctx context.Context, ids []uuid.UUID) ([]ArtifactGrantCountsRow, error) {
+	rows, err := q.db.Query(ctx, artifactGrantCounts, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ArtifactGrantCountsRow
+	for rows.Next() {
+		var i ArtifactGrantCountsRow
+		if err := rows.Scan(&i.ArtifactID, &i.GrantCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const artifactGrantees = `-- name: ArtifactGrantees :many
@@ -177,6 +224,47 @@ func (q *Queries) ArtifactGrantees(ctx context.Context, artifactID uuid.UUID) ([
 	return items, nil
 }
 
+const artifactIssues = `-- name: ArtifactIssues :many
+SELECT i.number, o.issue_key, i.title, i.status FROM issue_artifacts ia
+JOIN issues i ON i.id = ia.issue_id JOIN organizations o ON o.id = i.org_id
+WHERE ia.artifact_id = $1::uuid AND (i.repo_id = ANY ($2::uuid[]) OR i.id = ANY ($2::uuid[]))
+ORDER BY ia.attached_at, i.number
+`
+
+type ArtifactIssuesRow struct {
+	Number   int32
+	IssueKey string
+	Title    string
+	Status   string
+}
+
+// ArtifactIssues lists the issues the artifact is on in the scopes, repositories and single issues, that give the reader
+// issues.read, the first it was added to first.
+func (q *Queries) ArtifactIssues(ctx context.Context, artifactID uuid.UUID, scopeIds []uuid.UUID) ([]ArtifactIssuesRow, error) {
+	rows, err := q.db.Query(ctx, artifactIssues, artifactID, scopeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ArtifactIssuesRow
+	for rows.Next() {
+		var i ArtifactIssuesRow
+		if err := rows.Scan(
+			&i.Number,
+			&i.IssueKey,
+			&i.Title,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const artifactPermissions = `-- name: ArtifactPermissions :many
 SELECT DISTINCT ap.permission::text AS permission FROM artifact_permissions($1::uuid, $2::uuid) ap
 WHERE ap.permission = ANY ($3::text[])
@@ -203,6 +291,27 @@ func (q *Queries) ArtifactPermissions(ctx context.Context, principalID uuid.UUID
 		return nil, err
 	}
 	return items, nil
+}
+
+const artifactReaderCounts = `-- name: ArtifactReaderCounts :one
+SELECT count(*) FILTER (WHERE p.kind = 'user')::integer AS member_count, count(*) FILTER (WHERE p.kind = 'agent')::integer AS agent_count
+FROM principals p
+WHERE (p.id IN (SELECT m.user_id FROM memberships m WHERE m.org_id = $1::uuid) OR (p.kind = 'agent' AND p.org_id = $1::uuid))
+  AND EXISTS (SELECT 1 FROM artifact_permissions(p.id, $2::uuid) ap WHERE ap.permission = 'artifacts.read')
+`
+
+type ArtifactReaderCountsRow struct {
+	MemberCount int32
+	AgentCount  int32
+}
+
+// ArtifactReaderCounts counts the organization's members and its agents that read the artifact, as artifact_permissions
+// answers it for each.
+func (q *Queries) ArtifactReaderCounts(ctx context.Context, orgID uuid.UUID, artifactID uuid.UUID) (ArtifactReaderCountsRow, error) {
+	row := q.db.QueryRow(ctx, artifactReaderCounts, orgID, artifactID)
+	var i ArtifactReaderCountsRow
+	err := row.Scan(&i.MemberCount, &i.AgentCount)
+	return i, err
 }
 
 const artifactTaskNumbers = `-- name: ArtifactTaskNumbers :many

@@ -1,6 +1,6 @@
 -- Performance: how each job's runs and each target's deliveries did, a row a day, from which Cobranch says when a
 -- run or a delivery will likely end and how often its job or target succeeds
--- (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/performance.mdx).
+-- (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/performance.mdx).
 -- +goose Up
 
 -- A day of a job's runs, or of a target's deliveries, that ended then, in UTC: how many succeeded and failed, and how

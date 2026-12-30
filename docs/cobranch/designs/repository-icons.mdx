@@ -63,7 +63,7 @@ sequenceDiagram
 
 - Every Git server replica runs a loop. It works out the due icons at once when it starts, again on each push's notification, and every 5 minutes. Two replicas may pick the same icon at once. Both record an answer, so that is harmless, but both calls are paid.
 - The Git server reads the README from a snapshot of the repository in its own process. It acts for nobody, so it needs no viewer's token. It opens the provider's key with the secrets key, as the publication guard opens secrets.
-- The call goes straight to the provider through the model adapter that agents' calls use.
+- The call goes straight to the provider, or to the gateway that `agents.providerURLs` names for it, through the model adapter that agents' calls use.
 - A change of the icon notifies the repository's followers, so an open menu draws the new icon without a reload.
 
 ## What it costs

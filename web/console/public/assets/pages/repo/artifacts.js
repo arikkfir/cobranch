@@ -1,14 +1,19 @@
+import { api } from "../../lib/api.js";
 import { audienceOf, audienceWord, changedAt, filteredArtifacts, formatOf, taskOf, waysToArtifacts, writerOf } from "../../lib/artifactlist.js";
 import { artifactHref, kinds, readArtifacts, updatedLabel } from "../../lib/artifacts.js";
 import { compose } from "../../lib/conversationhost.js";
 import { h } from "../../lib/dom.js";
 import { repositoryArtifacts } from "../../lib/sentences/artifacts.js";
+import { artifactsCaption } from "../../lib/sentences/repository.js";
 import { aiButton } from "../../lib/ui/actions.js";
 import { leadSentence, listOf, listRow, rowAside } from "../../lib/ui/containers.js";
 import { statusDisc } from "../../lib/ui/status.js";
 
-// nav makes Artifacts one of a repository's tabs, before its Settings.
+// nav makes Artifacts one of a repository's tabs, the last; count counts those that the viewer may list, and told is what
+// the tab says of so many.
 export const nav = { label: "Artifacts", order: 70 };
+export const count = ({ path }) => api("GET", path + "/artifacts").then((d) => d.artifacts.length);
+export const told = (count) => ({ note: artifactsCaption(count) });
 export const accepts = (rest) => !rest.length;
 export const crumbs = ({ root }) => [{ label: "Artifacts", href: root + "/artifacts" }];
 

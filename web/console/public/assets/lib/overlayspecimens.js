@@ -10,7 +10,7 @@ import { issueStatuses } from "./statusicons.js";
 import { iconButton, secondaryButton, showBusy, valueButton } from "./ui/actions.js";
 import { card } from "./ui/containers.js";
 import { checkbox, copyField, formField, groupField, option, optionsField, select, textField } from "./ui/forms.js";
-import { choicesButton, choicesValue, dialog, fileItem, filesMenu, fullSizeDialog, menu, menuButton, menuDivider, menuGroup, menuItem, menuNote, moreButton, popover, popoverButton, showSaving, tooltip } from "./ui/overlay.js";
+import { choicesButton, choicesValue, dialog, dialogNote, fileItem, filesMenu, fullSizeDialog, menu, menuButton, menuDivider, menuGroup, menuItem, menuNote, moreButton, popover, popoverButton, showSaving, tooltip } from "./ui/overlay.js";
 import { agentAvatar, personAvatar, unclaimedAvatar } from "./ui/people.js";
 import { pill, statusIcon } from "./ui/status.js";
 
@@ -108,14 +108,16 @@ export const overlaySpecimens = () => [
     () => [states(["Popover, fields", popover("Group", grouping())], ["Popover, a value", popover("Clone website", address())],
       ["Tooltip, short", tooltip("Tooltip")], ["Tooltip, long", tooltip("What a number means, or why a thing stands as it does, on as many lines as it takes: at most 320 wide.")]),
     h("div", { class: "specimens-row" }, popoverButton(secondaryButton("Open a popover", { menu: true }), grouping, { name: "Group" }), iconButton("copy", "Copy the SHA", { type: "outlined", size: 32 }), h("span", { class: "specimens-head" }, "Rest on the button, or reach it with Tab"))]),
-  section("Dialogs", "A Dialog is a question or a few fields over the page, on the scrim: 520 wide, or 720 with a table or a log. Its title says what it does, and its button says it again, Cancel first and the action last. Its first field has the focus, or Cancel. Escape, the x and a press on the scrim close it. A refusal says why at its head, and everything typed stays. While its action runs, its button is busy. What puts an agent to work is in its violet. What can’t be undone is in danger, and asks for a name typed where much would go. One that only answers has a single button. One that is taller than the window scrolls between its title and its buttons, and a drawing opened at its full size stands alone.",
-    [["Dialog", "dialog() openDialog() ask() fullSizeDialog()"]],
+  section("Dialogs", "A Dialog is a question or a few fields over the page, on the scrim: 520 wide, or 720 with a table or a log. Its title says what it does, and its button says it again, Cancel first and the action last. Its first field has the focus, or Cancel. Escape, the x and a press on the scrim close it. A refusal says why at its head, and everything typed stays. While its action runs, its button is busy. What puts an agent to work is in its violet. What can’t be undone is in danger, and asks for a name typed where much would go. One that only answers has a single button. One that shows a secret once closes by its button alone. One that is taller than the window scrolls between its title and its buttons, and a drawing opened at its full size stands alone.",
+    [["Dialog", "dialog() dialogNote() openDialog() showOnce() ask() fullSizeDialog()"]],
     () => [states(["Form", drawn(dialog(invitation()).el)], ["Form, refused", refused()], ["Form, busy", busy()], ["Form, long", long()],
       ["Question", drawn(dialog({ title: "Archive feature/search?", body: h("p", {}, "Its commits and its conversation stay, and it can be restored at any time."), action: "Archive" }).el)],
       ["Can’t be undone", drawn(dialog({ title: "Delete ACME-2?", body: h("p", {}, "It goes with its activity and comments. An issue that won’t be done is Canceled instead."), action: "Delete", danger: true }).el)],
       ["Puts an agent to work", drawn(dialog({ title: "Give Builder a task", body: formField("Title", textField({ size: "l", value: "Fix the flaky test in push" })), action: "Give the task", ai: true }).el)],
       ["Asks for a name", unnamed()],
-      ["Answer", drawn(dialog({ title: "deploy-bot is ready", body: [h("p", {}, "Copy its secret now. Cobranch keeps only a hash of it, so nobody sees it again."), copyField("cbk_live_example", { name: "Secret" })] }).el)],
+      ["Answer", drawn(dialog({ title: "Release manager", body: h("p", {}, "It merges branches and delivers them, in every repository.") }).el)],
+      ["Shown once", drawn(dialog({ title: "deploy-bot is ready", done: "I copied it", body: [h("p", {}, "Copy its secret now. Cobranch keeps only a hash of it, so nobody sees it again."), copyField("cbk_live_example", { name: "Secret" }),
+        dialogNote("Role: Release manager. Ends Dec 28, 2027.")] }).el)],
       ["With another action", drawn(dialog({ title: "Edit the webhook", action: "Save", body: formField("Address", textField({ size: "l", type: "url", value: "https://hooks.example.com/cobranch" })), lead: secondaryButton("New signing secret", { size: "l" }) }).el)],
       ["Wide", drawn(dialog(month()).el)], ["Full size", drawn(fullSizeDialog("Diagram at full size", rotation()))]),
     h("div", { class: "specimens-row" }, secondaryButton("Open a form", { onclick: invites }),

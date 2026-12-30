@@ -658,7 +658,7 @@ Agents add no workload, and one RBAC object, only when `imagePullSecrets` is set
 | `agents.idleTimeout`         | 30m                                          | How long a waiting task keeps its pod                                                     |
 | `agents.maxTurns`            | 200                                          | A task's most model turns, which the REST server names too                                |
 | `agents.maxTokens`           | 8192                                         | The most tokens of one turn's answer                                                      |
-| `agents.providerURLs`        | None                                         | Where the model proxy sends a provider's requests instead of its own address, by provider |
+| `agents.providerURLs`        | None                                         | Where requests to a provider go instead, by provider: the agents' and the Git server's    |
 | `images.openCode`            | `…/cobranch-opencode` at the chart's version | OpenCode's image, which every task's pod copies it from                                   |
 
 An installation with `jobs.podsEnabled: false` runs no agent pods: tasks fail with `this installation runs no pods`, and chats work as ever.

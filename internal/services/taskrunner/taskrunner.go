@@ -4,7 +4,7 @@
 // too long for an answer, and starts its next once one comes; fails a task whose pods keep dying or that outlives its
 // timeout; and keeps each task's files on a volume its pods mount in turn, which it deletes once the task ended, or, when
 // the task is of a drive, two weeks after the drive did. It reaches the tasks, the cluster and the secrets only through its ports
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "The agent's pod").
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "The agent's pod").
 package taskrunner
 
 import (

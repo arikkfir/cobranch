@@ -111,9 +111,9 @@ test("the card of an artifact that a message brought", async (t) => {
   orgPages.delete("artifacts");
 });
 
-test("a thread's size, in the pane and on a line of a change", async (t) => {
+test("a thread's size, in its conversation and on a line of a change", async (t) => {
   const cases = [
-    { name: "in the pane", options: {}, thread: "thread", message: "message", body: "message-body message-body-plain", face: "avatar-28", id: "message-m1" },
+    { name: "in its conversation", options: {}, thread: "thread", message: "message", body: "message-body message-body-plain", face: "avatar-28", id: "message-m1" },
     { name: "on a line", options: { inline: true }, thread: "thread thread-on-line", message: "message message-on-line", body: "message-body message-body-plain message-body-small", face: "avatar-24", id: null },
   ];
   for (const c of cases) {

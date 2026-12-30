@@ -59,7 +59,7 @@ test("agentPartOf", () => assert.deepEqual([[], ["issues"], ["tasks"], ["setup"]
 
 test("what an agent is on now: its task on an issue, step by step, with its notes and its last tasks", async () => {
   const main = await drawn();
-  assert.deepEqual([wordsOf(main.querySelector("h1")), wordsOf(main.querySelector(".hero-about"))], ["Builder is working on KF-61.", "Works issues. It holds one issue."]);
+  assert.deepEqual([wordsOf(main.querySelector("h1")), wordsOf(main.querySelector(".hero-under"))], ["Builder is working on KF-61.", "Works issues. It holds one issue."]);
   assert.deepEqual(textsOf(main, ".tile"), ["NowOn KF-61", "Issues1 that it holds", "Tasks3 this month, 1 succeeded", "Setuplarge \u00b7 $8.00 a task"]);
   assert.deepEqual(main.querySelectorAll(".tile").map((tile) => tile.getAttribute("href")), ["", "/issues", "/tasks", "/setup"].map((part) => "/acme/agents/a1" + part));
   const work = main.querySelector(".agent-work-words");
@@ -127,10 +127,10 @@ test("an agent that stands still on an issue leads to what it waits for", async 
   answers[prefix + "/tasks"] = { tasks: [ended] };
   Object.assign(answers, { [prefix + "/issues"]: { issues: [heldOf({ state: "needs_you", needs: "approval" })] }, [prefix + "/issues/61/drive"]: { ...drive, state: "needs_you", needs: "approval", plans: [{ number: 1, state: "waiting" }], notes: undefined } });
   const main = await drawn(), reading = await drawn("", ["org.read", "issues.read"]);
-  assert.equal(wordsOf(main.querySelector(".hero-about")), "Works issues. It holds one issue.");
+  assert.equal(wordsOf(main.querySelector(".hero-under")), "Works issues. It holds one issue.");
   assert.deepEqual(main.querySelector(".agent-work-actions").children.map(wordsOf), ["Read its plan for KF-61", "Pause", "Assign to me"]);
   assert.deepEqual([main.querySelectorAll(".agent-deeds").length, asked.some((path) => path.endsWith("/transcript"))], [0, false]);
-  assert.deepEqual([wordsOf(reading.querySelector(".hero-about")), reading.querySelectorAll(".agent-work-actions").length], ["Works issues. It holds one issue.", 0]);
+  assert.deepEqual([wordsOf(reading.querySelector(".hero-under")), reading.querySelectorAll(".agent-work-actions").length], ["Works issues. It holds one issue.", 0]);
 });
 
 test("a task that somebody asked in private says no more than that, and isn't read", async () => {

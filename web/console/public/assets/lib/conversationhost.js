@@ -5,39 +5,38 @@
 // organization's or its repository's. The host draws a subject's conversation (lib/chat.js) only while it is open, and
 // keeps following it, live, while the viewer moves between pages of the same subject.
 //
-// It shows a conversation in one of four places, its subject's placement, which the module names beside it: "beside"
-// the page, as a branch's or an issue's; "over" it, as a branch's on its files and runs; as the "page" itself, under the
-// heading that a Conversation page draws, where it is always open (lib/conversationpage.js); and, for one that names none,
-// in the pane (lib/pane.js), until that goes. A window too narrow for two has over the page what others have beside it.
+// It shows a conversation in one of three places, its subject's placement, which the module names beside it: "beside"
+// the page, as a branch's or an issue's; as the "page" itself, under the heading that a Conversation page draws, where it
+// is always open (lib/conversationpage.js); and "over" the page, as a branch's on its files and runs, and as one that names
+// none. A window too narrow for two has over the page what others have beside it.
 //
-// A subject is { key, title, code, scope, placement, chat, pageHref, post, moderate, ask, pin, asks, placeholder, gone, at, note, readers, hint }: two pages whose
-// subjects have the same key share the conversation the host shows; title names it in the header, in code type when
-// code is set, and scope says under it who sees it. pageHref is the address of its Conversation page, for one that has it. chat is the REST API's path of its conversation; post and moderate are what the viewer may do there, and ask whether they may ask the
-// organization's agents there (the page's agents.assign, unless the subject says); pin false leaves the pane's header without
-// its mode menu, for a subject the viewer may not pin (a visitor's); asks is the agent of an agent's
-// conversation, whose name heads it and which every thread asks; placeholder is the composer's text; gone shows
-// the conversation to be read, as it was; at holds the repository's links, for threads on lines of its files; none
-// says, under the empty state, what would start the subject's conversation; note, for a viewer who may not post,
-// says in the composer's place who may (a visitor's). readers and hint are the ask bar's, which stands in for the
-// conversation while it doesn't show (lib/askbar.js).
+// A subject is { key, title, code, scope, placement, chat, pageHref, post, moderate, ask, asks, placeholder, gone, at,
+// note, readers, hint }: two pages whose subjects have the same key share the conversation the host shows; title names
+// it in the header, in code type when code is set, and scope says under it who sees it. pageHref is the address of its
+// Conversation page, for one that has it. chat is the REST API's path of its conversation; post and moderate are what
+// the viewer may do there, and ask whether they may ask the organization's agents there (the page's agents.assign,
+// unless the subject says); asks is the agent of an agent's conversation, whose name heads it and which every thread
+// asks; placeholder is the composer's text; gone shows the conversation to be read, as it was; at holds the
+// repository's links, for threads on lines of its files; none says, under the empty state, what would start the
+// subject's conversation; note, for a viewer who may not post, says in the composer's place who may (a visitor's).
+// readers and hint are the ask bar's, which stands in for the conversation while it doesn't show (lib/askbar.js).
 
 import { conversation } from "./chat.js";
 import { conversationPage } from "./conversationpage.js";
 import { h } from "./dom.js";
-import { modeMenu, pinnedSubject, pinTo } from "./pane.js";
 import { goesBack } from "./place.js";
 import { setScrollTop } from "./scroll.js";
-import { focusComposer, paneKeyARIA, paneKeyName, togglePane } from "./shortcuts.js";
+import { conversationKeyARIA, conversationKeyName, focusComposer, toggleConversation } from "./shortcuts.js";
 import { pagePending } from "./swap.js";
 import { iconButton } from "./ui/actions.js";
 import { notice } from "./ui/containers.js";
 import { conversationMessages } from "./ui/conversation.js";
 
-// openKeys are where this browser remembers, for each place, whether the viewer left the conversation open there. One over
-// the page isn't remembered: it covers what they came for, so each page opens without it.
-const openKeys = { pane: "cobranch.pane", beside: "cobranch.conversation" };
-const remembered = (placement) => { try { return localStorage.getItem(openKeys[placement]); } catch { return null; } };
-const isOpenIn = { pane: remembered("pane") === "open", beside: remembered("beside") !== "closed", over: false, page: true };
+// openKey is where this browser remembers whether the viewer left the conversation open beside the page. One over the page
+// isn't remembered: it covers what they came for, so each page opens without it.
+const openKey = "cobranch.conversation";
+const remembered = () => { try { return localStorage.getItem(openKey); } catch { return null; } };
+const isOpenIn = { beside: remembered() !== "closed", over: false, page: true };
 
 // narrowQuery says whether the window has no room for a conversation beside the page (lib/shell.css). A sheet of paper, which has
 // no conversation, is no window: printing changes nothing here.
@@ -46,13 +45,12 @@ narrowQuery.addEventListener("change", () => { if (!matchMedia("print").matches)
 
 let ownSubject = null; // the subject of the page on screen, null while it has none
 let ownPath = null; // the path of the page that gave it
-// placementNow is where the page has its conversation now, or the pane while it is open and pinned to another, but for a
-// Conversation page's, which is what its viewer came for.
-const placementNow = () => ownSubject?.placement === "page" ? "page" : pinnedSubject && isOpenIn.pane ? "pane" : ownSubject?.placement === "beside" && narrowQuery.matches ? "over" : ownSubject?.placement ?? "pane";
+// placementNow is where the page has its conversation now.
+const placementNow = () => ownSubject?.placement === "beside" && narrowQuery.matches ? "over" : ownSubject?.placement ?? "over";
 let given = null; // { subject } that a page gave and the host doesn't show yet: its subject is undefined until it is known
 let isKnown = true; // whether ownSubject is that of the page on screen, rather than of the one before while its own is still worked out
 let pageSubject = null; // what converse was last given, which converseOn returns to
-let drawn = null; // { key, look, isPage, stop, el } of the conversation drawn, while it is open: look is what its header was drawn for, isPage whether a Conversation page draws it, and el is it, once it is read
+let drawn = null; // { key, placement, stop, el } of the conversation drawn, while it is open: placement is where its header was drawn for, and el is it, once it is read
 let entering = null; // where the focus goes in the conversation once it is read: "thread", the one the ask bar started (enterThread), or "composer", for whoever wrote in the bar as it went
 let composed = null; // { key, text, pick }: the text compose leaves for the composer of the page's conversation, of key, until it is drawn
 const drafts = new Map(); // what the viewer wrote and hasn't sent, by its subject's key (lib/chat.js threadBoard), until the Console loads again
@@ -69,34 +67,29 @@ const shownToggle = () => toggles.find((toggle) => toggle.getClientRects().lengt
 
 // The shortcut opens and closes it from anywhere on a page that has one, its own composer included, which it leads to on
 // a Conversation page.
-addEventListener("keydown", (e) => { if (placementNow() === "page") focusComposer(e, host); else togglePane(e, shownToggle(), host, setOpen); });
+addEventListener("keydown", (e) => { if (placementNow() === "page") focusComposer(e, host); else toggleConversation(e, shownToggle(), host, setOpen); });
 
 // conversationElement is what holds the conversation, and conversationToggle a button that opens and closes it, one for
 // each part of the shell that has it.
 export const conversationElement = () => host;
 export function conversationToggle() {
-  const toggle = iconButton("message-square", "Conversation", { size: 36, title: `Conversation (${paneKeyName()})`, "aria-keyshortcuts": paneKeyARIA(), "aria-pressed": String(!host.hidden), onclick: () => setOpen(host.hidden) });
+  const toggle = iconButton("message-square", "Conversation", { size: 36, title: `Conversation (${conversationKeyName()})`, "aria-keyshortcuts": conversationKeyARIA(), "aria-pressed": String(!host.hidden), onclick: () => setOpen(host.hidden) });
   toggles.push(toggle);
   return toggle;
 }
 
-// setOpen opens or closes the conversation where the page has it, which this browser remembers for that place.
+// setOpen opens or closes the conversation where the page has it, which this browser remembers for one beside it.
 export function setOpen(open) {
-  setOpenIn(placementNow(), open);
+  const placement = placementNow();
+  isOpenIn[placement] = open;
+  if (placement === "beside") try { localStorage.setItem(openKey, open ? "open" : "closed"); } catch { /* a convenience */ }
   show();
 }
 
-function setOpenIn(placement, open) {
-  isOpenIn[placement] = open;
-  if (openKeys[placement]) try { localStorage.setItem(openKeys[placement], open ? "open" : "closed"); } catch { /* a convenience */ }
-}
-
 // closeOverPage closes the conversation over the page, as every move does, for the page after a wider or a narrower window
-// too, and the pane where it covers the page, as on a phone (lib/shell.css), one that the page left has no place for too:
-// what a move there shows would change behind it.
+// too: what a move there shows would change behind it.
 export function closeOverPage() {
   isOpenIn.over = false;
-  if (isOpenIn.pane && matchMedia("(max-width: 767px)").matches) setOpenIn("pane", false);
   show();
 }
 
@@ -117,8 +110,8 @@ export function leave() {
 }
 
 // converse gives the page's subject, or a promise of it, and whether the viewer may ask the organization's agents on
-// the page (ask): its conversation shows with the page, unless the pane is pinned to another, and a link to one of its
-// threads or messages opens it there. A page with no subject (null, or a promise of null) shows none.
+// the page (ask): its conversation shows with the page, and a link to one of its threads or messages opens it there. A
+// page with no subject (null, or a promise of null) shows none.
 export function converse(subject, ask) {
   pageSubject = [subject, ask];
   give(subject, ask);
@@ -152,7 +145,7 @@ export function showGiven() {
   if (!given) return;
   isKnown = given.subject !== undefined;
   if (!isKnown) {
-    if (ownSubject?.placement && ownPath !== location.pathname) ownSubject = null;
+    if (ownPath !== location.pathname) ownSubject = null;
     return show();
   }
   ownSubject = given.subject;
@@ -174,12 +167,11 @@ export function goToThread() {
   return true;
 }
 
-// show shows the page's conversation, or the one the pane is pinned to, if the viewer has it open there. A page
-// without one has neither it nor its buttons, which keep their room (ui/shell.css), and a Conversation page, where nothing
-// closes it, has no button either; whether it was open, and what the pane is pinned to, stay as the viewer left them for
-// the next page that has one. While none shows, the ask bar is told the page's subject, null where it has none, or
-// undefined until it is known. Whichever of the two goes does so first, so that the other finds its draft, and the focus
-// of whoever writes it.
+// show shows the page's conversation, if the viewer has it open there. A page without one has neither it nor its
+// buttons, which keep their room (ui/shell.css), and a Conversation page, where nothing closes it, has no button either;
+// whether it was open stays as the viewer left it for the next page that has one. While none shows, the ask bar is told
+// the page's subject, null where it has none, or undefined until it is known. Whichever of the two goes does so first, so
+// that the other finds its draft, and the focus of whoever writes it.
 function show() {
   const placement = placementNow(), isOpen = isOpenIn[placement];
   host.hidden = !ownSubject || !isOpen;
@@ -194,27 +186,25 @@ function show() {
     if (isWriting) askBar?.writeOn();
   } else {
     const isWriting = askBar?.show(null);
-    draw(placement === "pane" ? pinnedSubject ?? ownSubject : ownSubject, placement);
+    draw(ownSubject, placement);
     if (isWriting) enter("composer");
   }
 }
 
-// draw draws s's conversation in placement, out of sight until it is read but for the pane, which stands beside what the
-// viewer reads. One that shows already stays as it is, under the header of where it is now, but on a Conversation page,
-// which shows its threads in a way of its own, under no header.
+// draw draws s's conversation in placement, out of sight until it is read. One that shows already stays as it is, under
+// the header of where it is now, but on a Conversation page, which shows its threads in a way of its own, under no header.
 function draw(s, placement) {
-  const isPage = placement === "page", isPinned = s === pinnedSubject, look = placement + isPinned;
-  const header = () => headerOf(s, placement, placement === "pane" && s.pin !== false ? modeMenu(isPinned, (pinned) => { pinTo(pinned ? s : null); show(); }) : null);
+  const isPage = placement === "page";
   host.className = "app-conversation app-conversation-" + placement;
-  if (drawn?.key === s.key && drawn.isPage === isPage) {
-    if (!isPage && drawn.look !== look) host.firstElementChild.replaceWith(header());
-    drawn.look = look;
+  if (drawn?.key === s.key && (drawn.placement === "page") === isPage) {
+    if (drawn.placement !== placement) host.firstElementChild.replaceWith(headerOf(s, placement));
+    drawn.placement = placement;
     return;
   }
   stop();
   const signal = new AbortController(), body = conversationMessages();
-  drawn = { key: s.key, look, isPage, stop: signal };
-  host.replaceChildren(...(isPage ? [] : [header()]), body);
+  drawn = { key: s.key, placement, stop: signal };
+  host.replaceChildren(...(isPage ? [] : [headerOf(s, placement)]), body);
   host.setAttribute("aria-busy", "true");
   (isPage ? conversationPage : conversation)(s, signal.signal, draftsOf(s)).then((el) => {
     if (signal.signal.aborted) return;
@@ -233,25 +223,24 @@ function draw(s, placement) {
 }
 
 // headerOf is the header over s's conversation in placement: Conversation, or the agent that every message there asks;
-// what it is about, unless that is the page beside it; the pane's mode, if any; who sees it; the link to its Conversation
-// page, if it has one; and the button that closes it, which leaves the focus on the one that opens it again.
-function headerOf(s, placement, mode) {
+// what it is about, unless that is the page beside it; who sees it; the link to its Conversation page, if it
+// has one; and the button that closes it, which leaves the focus on the one that opens it again.
+function headerOf(s, placement) {
   const close = () => { setOpen(false); shownToggle()?.focus(); };
   const isBeside = placement === "beside";
   return h("header", { class: "app-conversation-header" },
     h("div", { class: "app-conversation-title" }, h("strong", {}, s.asks ? s.title : "Conversation"),
-      s.title && !s.asks && !isBeside ? h(s.code ? "code" : "span", { class: "app-conversation-subject" }, s.title) : null, mode),
+      s.title && !s.asks && !isBeside ? h(s.code ? "code" : "span", { class: "app-conversation-subject" }, s.title) : null),
     h("p", { class: "app-conversation-scope" }, s.scope || ""),
-    s.pageHref ? iconButton("maximize-2", "Open the conversation's own page", { size: placement === "pane" ? 28 : 32, class: "app-conversation-page-link", href: s.pageHref, "data-nav": "" }) : null,
+    s.pageHref ? iconButton("maximize-2", "Open the conversation's own page", { size: 32, class: "app-conversation-page-link", href: s.pageHref, "data-nav": "" }) : null,
     isBeside ? iconButton("panel-right", "Tuck the conversation away", { size: 32, class: "app-conversation-close", title: "Tuck the conversation away", onclick: close })
-      : iconButton("x", "Close the conversation", { size: placement === "pane" ? 28 : 32, class: "app-conversation-close", title: "Close", onclick: close }));
+      : iconButton("x", "Close the conversation", { size: 32, class: "app-conversation-close", title: "Close", onclick: close }));
 }
 
-// openPage opens the page's own conversation, which the pane leaves the one it is pinned to for.
+// openPage opens the page's conversation, which a Conversation page always has open.
 function openPage() {
-  if (placementNow() === "page") return show();
-  pinTo(null);
-  setOpen(true);
+  if (placementNow() === "page") show();
+  else setOpen(true);
 }
 
 // compose puts text in the ask bar, for the viewer to finish and send, which asks whom to ask; or, where the page's

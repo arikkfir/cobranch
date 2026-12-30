@@ -14,7 +14,7 @@ import { assignTask } from "./agentdialogs.js";
 import { api } from "./api.js";
 import { orgPages } from "./assets.js";
 import { branchStatuses } from "./branchdata.js";
-import { branchHref, holdsIssues, issuePath, issuesPath } from "./issues.js";
+import { branchHref, holdsIssues, issueItem, issuesPath } from "./issues.js";
 import { closeMenu, closeMenuIn } from "./menu.js";
 import { shownStatus } from "./mergequeue.js";
 import { visiting } from "./organization.js";
@@ -144,12 +144,17 @@ function read() {
   draw();
 }
 
+// visitRanks answers what says the visitRank of an item of an organization's section, by its key.
+function visitRanks(org, part) {
+  const keys = openedKeys(org, part);
+  return ({ key }) => { const at = keys.indexOf(key); return at < 0 ? undefined : at; };
+}
+
 // things are what the lists hold, by name, each as lib/palettedata.js has them: all that is found by name in all, and
 // what shows before a word is typed in lately, with the agents that the viewer may give work to (workers).
 function things(listsByName) {
   const { org } = page, slug = repositoryOnScreen(org), valueOf = (name) => valueIn(listsByName, name);
-  const visitRanks = (part) => { const keys = openedKeys(org, part); return ({ key }) => { const at = keys.indexOf(key); return at < 0 ? undefined : at; }; };
-  const agentRank = visitRanks("agents"), artifactRank = visitRanks("artifacts");
+  const agentRank = visitRanks(org, "agents"), artifactRank = visitRanks(org, "artifacts");
   const branches = (valueOf("branches") ?? []).map((b) => ({ kind: "branch", key: b.name, name: b.name, aliases: b.status ? ["#" + b.number, String(b.number)] : [], number: b.status ? b.number : null, status: b.status ? shownStatus(b) : null, updatedAt: b.updatedAt, href: branchHref(org, slug, b.name) }));
   const repositories = (valueOf("repositories")?.items ?? []).map((r) => ({ kind: "repository", key: r.key, name: r.key, aliases: r.name ? [r.name] : [], glyph: r.icon, href: r.href, isHere: r.key === slug }));
   const views = (valueOf("issues")?.views ?? []).map((v) => ({ kind: "view", key: v.id, name: v.name, glyph: v.glyph, href: v.href }));
@@ -186,7 +191,7 @@ function searchIssues(listsByName) {
   if (key === (search?.key ?? null)) return;
   search?.stop.abort();
   if (!key) return void (search = null);
-  const stop = new AbortController(), { org } = page, now = search = { key, issues: stillFound(search?.issues ?? [], typed), isSearching: true, hasFailed: false, stop };
+  const stop = new AbortController(), { org } = page, issueRank = visitRanks(org, "issues"), now = search = { key, issues: stillFound(search?.issues ?? [], typed), isSearching: true, hasFailed: false, stop };
   const conditions = [{ property: "kind", operator: "any_of", values: ["issue", "epic"] }, ...words.slice(0, 19).map((word) => ({ property: "text", operator: "contains", values: [word.slice(0, longestWord)] }))];
   const finish = (found) => {
     if (search !== now) return;
@@ -195,7 +200,7 @@ function searchIssues(listsByName) {
   };
   setTimeout(() => {
     if (!stop.signal.aborted) api("GET", issuesPath(org, { filter: { match: "all", conditions }, sort: "-updated", limit: "20", ...where }), undefined, {}, stop.signal)
-      .then(({ issues }) => finish({ issues: issues.map((i) => issueOf({ ...i, href: base + issuePath(org, i).slice(1) })) }), () => finish({ hasFailed: true }));
+      .then(({ issues }) => finish({ issues: issues.map((i) => issueItem(org, i)).map((i) => ({ ...issueOf(i), visitRank: issueRank(i) })) }), () => finish({ hasFailed: true }));
   }, searchRest);
 }
 

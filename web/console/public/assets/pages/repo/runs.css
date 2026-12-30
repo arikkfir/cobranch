@@ -1,6 +1,6 @@
 /* A run's page (Repository · Jobs · Run): its header, a title line in Heading/Semibold over a line of what it ran and why
-   in Small/Regular that wraps, and its notice; then its 300px Steps card, over its Artifacts card, beside the selected step's log, or under it beside
-   the conversation pane. The components draw everything else. */
+   in Small/Regular that wraps, and its notice; then its 300px Steps card, over its Artifacts card, beside the
+   selected step's log, or under it in a narrow window. The components draw everything else. */
 .run-page { display: flex; flex-direction: column; gap: var(--space-24); container-type: inline-size; }
 .run-header { display: grid; gap: var(--space-6); min-width: 0; }
 .run-meta-slot { display: contents; }
@@ -24,30 +24,16 @@
   .run-columns { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* The Jobs screen: its filters over its table, and the table's columns at the widths the screen draws them; the
-   components draw everything else. */
-.runs-page { display: flex; flex-direction: column; gap: var(--space-24); container-type: inline-size; }
-.runs-table th:nth-child(2) { width: 240px; }
-.runs-table th:nth-child(3) { width: 90px; }
-.runs-table th:nth-child(4) { width: 140px; }
-.runs-table th:nth-child(5) { width: 110px; }
-.runs-table th:nth-child(6) { width: 90px; }
-.runs-table th:nth-child(7) { width: 190px; }
-.runs-table th:nth-child(8) { width: 56px; }
-/* Narrower, as beside the conversation pane, the table drops its Commit column and narrows Branch, then drops Branch
-   and Started and narrows Duration, which cuts how long a run has left, and on a phone drops Waited and Duration, so a
-   run's job keeps its room. */
-@container (max-width: 1000px) {
-  .runs-table :is(th, td):nth-child(3) { display: none; }
-  .runs-table th:nth-child(2) { width: 180px; }
-}
-@container (max-width: 720px) {
-  .runs-table :is(th, td):is(:nth-child(2), :nth-child(5)) { display: none; }
-  .runs-table th:nth-child(7) { width: 90px; }
-  .runs-filters > .filters-count { flex-basis: 100%; }
-}
-@container (max-width: 540px) {
-  .runs-table :is(th, td):is(:nth-child(6), :nth-child(7)) { display: none; }
+/* The Jobs of a repository: how its runs stand, over their filters, with their count across from them, and the runs. */
+.runs-page { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-20); }
+.runs-page > :not(button) { align-self: stretch; }
+.runs-filters { gap: var(--space-8); }
+.runs-filters > .filters-search { max-width: 240px; margin-right: 0; }
+.runs-filters > .filters-count { margin-left: auto; }
+/* What a repository that ran nothing shows: a first cobranch.yaml, beside an agent to ask for one. */
+.runs-first { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: var(--space-16); }
+@media screen and (max-width: 767px) {
+  .runs-filters > .filters-search { max-width: none; }
 }
 
 /* A branch's Jobs tab: a card per push, a job its head starts by hand in a row of the Annotation row's box around an

@@ -14,7 +14,8 @@ import { icon } from "../public/assets/lib/icons.js";
 import { ghostButton } from "../public/assets/lib/ui/actions.js";
 import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, cover, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, eventSubject, fact, factsOf,
   failure, hero, hint, inkTile, invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageTitle, panel, panelButtons, panelForm, panelNote, panelOr,
-  panelSection, panelViewer, rowAside, sectionHeader, sectionTitle, settingsCard, showLead, statusSentence, wayIn, waysForward, waysIn, well } from "../public/assets/lib/ui/containers.js";
+  panelSection, panelViewer, rowAside, sectionHeader, sectionTitle, settingsCard, showLead, sideLine, sideLines, sideSection, standing, standings, statusSentence, wayIn, waysForward, waysIn,
+  well } from "../public/assets/lib/ui/containers.js";
 import { statusDisc } from "../public/assets/lib/ui/status.js";
 
 const glyph = (name) => icon(name).outerHTML;
@@ -74,6 +75,13 @@ for (const { name, drawn, markup } of [
   { name: "a List that its page holds", drawn: listOf(h("li"), { onPage: true }), markup: `<ul class="list list-on-page"><li></li></ul>` },
   { name: "a List row on its page, with words between its title and its end", drawn: listRow({ title: "Load test", href: "/a", words: "By the hour" }, rowAside("now", { width: "time" })),
     markup: `<li class="list-row"><div class="list-row-text"><div class="list-row-title"><a class="list-row-name" href="/a" data-nav="">Load test</a></div></div><div class="list-row-words">By the hour</div><div class="list-row-ends"><span class="list-row-aside list-row-aside-time">now</span></div></li>` },
+  { name: "a List that stacks where it is narrow", drawn: listOf(h("li"), { onPage: true, stacks: true }), markup: `<ul class="list list-on-page list-stacks"><li></li></ul>` },
+  { name: "a List row whose words someone is behind, and its thing's number", drawn: listRow({ title: "ci/test", number: "#7", href: "/7", face: h("i"), words: "Noa pushed" }, rowAside([h("span", {}, "41s"), h("span", {}, "waited 9s")], { width: "times" })),
+    markup: `<li class="list-row"><div class="list-row-text"><div class="list-row-title"><a class="list-row-name" href="/7" data-nav="">ci/test <span class="list-row-number">#7</span></a></div></div><div class="list-row-words list-row-words-led"><i></i><span class="list-row-said">Noa pushed</span></div><div class="list-row-ends"><span class="list-row-aside list-row-aside-times"><span>41s</span><span>waited 9s</span></span></div></li>` },
+  { name: "a List row that has more to say under its words, where something is wrong", drawn: listRow({ title: "Preview", href: "/p", words: "example.com", note: { words: "No room", tone: "danger" } }),
+    markup: `<li class="list-row"><div class="list-row-text"><div class="list-row-title"><a class="list-row-name" href="/p" data-nav="">Preview</a></div></div><div class="list-row-words list-row-words-noted"><div class="list-row-said">example.com</div><div class="list-row-note list-row-note-danger">No room</div></div></li>` },
+  { name: "a List row with a note alone", drawn: listRow({ title: "Preview", href: "/p", note: { words: "Waits for a member" } }),
+    markup: `<li class="list-row"><div class="list-row-text"><div class="list-row-title"><a class="list-row-name" href="/p" data-nav="">Preview</a></div></div><div class="list-row-words list-row-words-noted"><div class="list-row-note">Waits for a member</div></div></li>` },
   { name: "a List row of a title", drawn: listRow({ title: "Theme" }), markup: `<li class="list-row"><div class="list-row-text"><div class="list-row-title"><span class="list-row-name">Theme</span></div></div></li>` },
   { name: "a List row of all it may hold", drawn: listRow({ glyph: "git-branch", title: "main", href: "/main", mark: h("s"), code: true, meta: "3 commits", class: "commits-row", "data-filter": "main" }, null, rowAside("now"), [retry()]),
     markup: `<li class="list-row commits-row" data-filter="main"><span class="list-row-icon">${glyph("git-branch")}</span><div class="list-row-text"><div class="list-row-title list-row-code"><a class="list-row-name" href="/main" data-nav="">main</a><s></s></div><div class="list-row-meta">3 commits</div></div><div class="list-row-ends"><span class="list-row-aside">now</span>${retry().outerHTML}</div></li>` },
@@ -110,6 +118,18 @@ for (const { name, drawn, markup } of [
   { name: "a Page header of a task, by its number, whose line would be cut if it had one", drawn: pageHeader({ number: 9, title: "Speed up checkout", cut: true }),
     markup: `<header class="page-header"><div class="page-header-text"><div class="page-header-line"><span class="page-header-number">#9</span><h1 class="page-header-title">Speed up checkout</h1></div></div></header>` },
   { name: "a page's title in code type", drawn: pageTitle("feature/push-worker", { code: true }), markup: `<h1 class="page-header-title page-header-code">feature/push-worker</h1>` },
+  { name: "a large Page header, which says on a phone how its place stands", drawn: pageHeader({ title: "website", code: true, large: true, description: "The shop", standing: [h("b", {}, "main is live"), "."] }),
+    markup: `<header class="page-header page-header-large"><div class="page-header-text"><div class="page-header-line"><h1 class="page-header-title page-header-code">website</h1></div><p class="page-header-description">The shop</p>` +
+      `<p class="page-header-standing"><b>main is live</b>.</p></div></header>` },
+  { name: "a Side section of Standings, one of which leads nowhere", drawn: sideSection("Now", null, standings(standing("rocket", "main is live", "Since 14:20", { tone: "success", href: "/e", class: "main-row" }),
+    standing("git-branch", "2 branches", "1 needs you", { noteTone: "warning" }), null, standing("circle-dot", "No issues open"))),
+  markup: `<section class="side-section"><header class="side-section-header"><h2 class="side-section-title">Now</h2></header><ul class="standings">` +
+    `<li class="main-row"><a class="standing" href="/e" data-nav=""><span class="standing-mark tone-success">${glyph("rocket")}</span><span class="standing-text"><span class="standing-title">main is live</span> <span class="standing-note">Since 14:20</span></span>${glyph("chevron-right")}</a></li>` +
+    `<li><div class="standing"><span class="standing-mark">${glyph("git-branch")}</span><span class="standing-text"><span class="standing-title">2 branches</span> <span class="standing-note tone-warning">1 needs you</span></span></div></li>` +
+    `<li><div class="standing"><span class="standing-mark">${glyph("circle-dot")}</span><span class="standing-text"><span class="standing-title">No issues open</span></span></div></li></ul></section>` },
+  { name: "a Side section of Side lines, with an action", drawn: sideSection("It belongs with", h("b", {}, "Change"), sideLines([sideLine("git-branch", "main", { byAgent: true, end: h("i") }), sideLine("database", "84 MiB")])),
+    markup: `<section class="side-section"><header class="side-section-header"><h2 class="side-section-title">It belongs with</h2><b>Change</b></header><ul class="side-lines">` +
+      `<li class="side-line side-line-by-agent">${glyph("git-branch")}<span class="side-line-words">main</span><i></i></li><li class="side-line">${glyph("database")}<span class="side-line-words">84 MiB</span></li></ul></section>` },
   { name: "a Hero", drawn: hero("Two branches wait.", "Everything else moves."),
     markup: `<header class="hero"><h1 class="hero-title">Two branches wait. <span class="hero-rest">Everything else moves.</span></h1></header>` },
   { name: "a Hero that says one thing", drawn: hero("Nothing spent."), markup: `<header class="hero"><h1 class="hero-title">Nothing spent.</h1></header>` },

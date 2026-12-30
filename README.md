@@ -10,7 +10,7 @@ gitlab.com are. This repository is the product; running cobranch.app is a later 
 Cobranch was called DevHub until its rename ([ENG-221](https://linear.app/arikkfir/issue/ENG-221)); version 0.0.1 was
 published under that name.
 
-Cobranch is a Kfirs project, created by Arik Kfir, and is released under the [MIT License](LICENSE).
+Cobranch is a Kfirs project, created by Arik Kfir, and is licensed under the [GNU Affero General Public License, version 3](LICENSE) ([License](#license)).
 
 ## Status
 
@@ -100,7 +100,7 @@ COBRANCH_GIT_COMPACT_MIN_PACKS=8 COBRANCH_GIT_DATA_DIR=/tmp/cobranch-git bin/cob
 
 They log text here and JSON in a pod (`COBRANCH_LOG_FORMAT` picks one, `COBRANCH_LOG_LEVEL` the level), and send traces
 and metrics wherever OpenTelemetry's own variables point, such as `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`, or nowhere
-([Observability](https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/architecture.mdx#observability)); `OTEL_METRICS_EXPORTER=prometheus` serves the metrics at `http://localhost:9464/metrics` instead
+([Observability](https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/architecture.mdx#observability)); `OTEL_METRICS_EXPORTER=prometheus` serves the metrics at `http://localhost:9464/metrics` instead
 ([Monitoring](docs/cobranch/designs/monitoring.mdx)).
 
 `render` needs no database: from a checkout's `/cobranch.yaml`, it prints, as one YAML stream, what a delivery of a commit of a branch to one of the branch's targets would apply ([the design](docs/cobranch/designs/delivery.mdx#roots-and-rendering)); a delivery's pod, whose `COBRANCH_UPLOAD_URL` and `COBRANCH_TOKEN` name its delivery and its token, uploads it instead, since it may hold Secrets. It takes the target from the checkout's own file, or, as a delivery's pod does, with `--namespace`, the environment's namespace, which `main`'s targets grant:
@@ -152,8 +152,8 @@ repositories and tag `dev`:
 
 ```bash
 docker build --build-arg VERSION=dev -t registry.example.com/cobranch:dev .
-docker build -t registry.example.com/cobranch-console:dev web/console
-docker build -t registry.example.com/cobranch-back-office:dev -f web/back-office/Dockerfile web
+docker build -t registry.example.com/cobranch-console:dev -f web/console/Dockerfile .
+docker build -t registry.example.com/cobranch-back-office:dev -f web/back-office/Dockerfile .
 docker push registry.example.com/cobranch:dev && docker push registry.example.com/cobranch-console:dev
 docker push registry.example.com/cobranch-back-office:dev
 ```
@@ -161,7 +161,7 @@ docker push registry.example.com/cobranch-back-office:dev
 Image `cobranch-opencode` is needed by an installation with agents, whose every task runs on it:
 
 ```bash
-docker build -t registry.example.com/cobranch-opencode:dev opencode
+docker build -t registry.example.com/cobranch-opencode:dev -f opencode/Dockerfile .
 docker push registry.example.com/cobranch-opencode:dev
 ```
 
@@ -175,3 +175,7 @@ traces, set `telemetry.traces.endpoint` to your OpenTelemetry Collector's or a v
 ## Contributing
 
 Cobranch follows the organization's house rules (<https://docs.dev.kfirs.com/CONTRIBUTING.md>) and its own [`AGENTS.md`](AGENTS.md): an issue of `kfirs` on cobranch.app for every change, branches through the merge queue, and a design document for every meaningful unit of work.
+
+## License
+
+Cobranch is copyright © 2026 [Arik Kfir](https://arikkfir.dev) ([KFIRS](https://kfirs.com)), and licensed under the [GNU Affero General Public License, version 3](LICENSE). Whoever passes on Cobranch, or a work based on it, keeps the author's attribution in [`NOTICE`](NOTICE), and whoever lets others use a modified Cobranch over a network offers them its source.

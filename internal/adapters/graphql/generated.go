@@ -240,10 +240,13 @@ type ComplexityRoot struct {
 		Agent              func(childComplexity int) int
 		Audience           func(childComplexity int) int
 		Branch             func(childComplexity int) int
+		BranchNumber       func(childComplexity int) int
 		CreatedAt          func(childComplexity int) int
 		CreatedBy          func(childComplexity int) int
+		GrantCount         func(childComplexity int) int
 		Head               func(childComplexity int) int
 		ID                 func(childComplexity int) int
+		Issues             func(childComplexity int) int
 		Kind               func(childComplexity int) int
 		MediaType          func(childComplexity int) int
 		OrganizationAccess func(childComplexity int) int
@@ -264,7 +267,9 @@ type ComplexityRoot struct {
 	}
 
 	ArtifactAccess struct {
+		AgentCount         func(childComplexity int) int
 		Grants             func(childComplexity int) int
+		MemberCount        func(childComplexity int) int
 		OrganizationAccess func(childComplexity int) int
 		PublicAccess       func(childComplexity int) int
 		RepositoryAccess   func(childComplexity int) int
@@ -276,6 +281,13 @@ type ComplexityRoot struct {
 		PrincipalID func(childComplexity int) int
 		Role        func(childComplexity int) int
 		Username    func(childComplexity int) int
+	}
+
+	ArtifactIssue struct {
+		Identifier func(childComplexity int) int
+		Number     func(childComplexity int) int
+		Status     func(childComplexity int) int
+		Title      func(childComplexity int) int
 	}
 
 	ArtifactPrincipal struct {
@@ -862,6 +874,7 @@ type ComplexityRoot struct {
 		Email            func(childComplexity int) int
 		ExpiresAt        func(childComplexity int) int
 		ID               func(childComplexity int) int
+		InvitedBy        func(childComplexity int) int
 		OrganizationID   func(childComplexity int) int
 		OrganizationName func(childComplexity int) int
 		OrganizationSlug func(childComplexity int) int
@@ -1799,9 +1812,10 @@ type ComplexityRoot struct {
 	}
 
 	ProfileOrganization struct {
-		ID   func(childComplexity int) int
-		Name func(childComplexity int) int
-		Slug func(childComplexity int) int
+		ID    func(childComplexity int) int
+		Name  func(childComplexity int) int
+		Roles func(childComplexity int) int
+		Slug  func(childComplexity int) int
 	}
 
 	PublicationCheck struct {
@@ -3659,6 +3673,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Artifact.Branch(childComplexity), true
+	case "Artifact.branchNumber":
+		if e.ComplexityRoot.Artifact.BranchNumber == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Artifact.BranchNumber(childComplexity), true
 	case "Artifact.createdAt":
 		if e.ComplexityRoot.Artifact.CreatedAt == nil {
 			break
@@ -3671,6 +3691,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Artifact.CreatedBy(childComplexity), true
+	case "Artifact.grantCount":
+		if e.ComplexityRoot.Artifact.GrantCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Artifact.GrantCount(childComplexity), true
 	case "Artifact.head":
 		if e.ComplexityRoot.Artifact.Head == nil {
 			break
@@ -3683,6 +3709,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Artifact.ID(childComplexity), true
+	case "Artifact.issues":
+		if e.ComplexityRoot.Artifact.Issues == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Artifact.Issues(childComplexity), true
 	case "Artifact.kind":
 		if e.ComplexityRoot.Artifact.Kind == nil {
 			break
@@ -3791,12 +3823,24 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.Artifact.Versions(childComplexity), true
 
+	case "ArtifactAccess.agentCount":
+		if e.ComplexityRoot.ArtifactAccess.AgentCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ArtifactAccess.AgentCount(childComplexity), true
 	case "ArtifactAccess.grants":
 		if e.ComplexityRoot.ArtifactAccess.Grants == nil {
 			break
 		}
 
 		return e.ComplexityRoot.ArtifactAccess.Grants(childComplexity), true
+	case "ArtifactAccess.memberCount":
+		if e.ComplexityRoot.ArtifactAccess.MemberCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ArtifactAccess.MemberCount(childComplexity), true
 	case "ArtifactAccess.organizationAccess":
 		if e.ComplexityRoot.ArtifactAccess.OrganizationAccess == nil {
 			break
@@ -3846,6 +3890,31 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ArtifactGrant.Username(childComplexity), true
+
+	case "ArtifactIssue.identifier":
+		if e.ComplexityRoot.ArtifactIssue.Identifier == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ArtifactIssue.Identifier(childComplexity), true
+	case "ArtifactIssue.number":
+		if e.ComplexityRoot.ArtifactIssue.Number == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ArtifactIssue.Number(childComplexity), true
+	case "ArtifactIssue.status":
+		if e.ComplexityRoot.ArtifactIssue.Status == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ArtifactIssue.Status(childComplexity), true
+	case "ArtifactIssue.title":
+		if e.ComplexityRoot.ArtifactIssue.Title == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ArtifactIssue.Title(childComplexity), true
 
 	case "ArtifactPrincipal.displayName":
 		if e.ComplexityRoot.ArtifactPrincipal.DisplayName == nil {
@@ -6313,6 +6382,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Invitation.ID(childComplexity), true
+	case "Invitation.invitedBy":
+		if e.ComplexityRoot.Invitation.InvitedBy == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Invitation.InvitedBy(childComplexity), true
 	case "Invitation.organizationID":
 		if e.ComplexityRoot.Invitation.OrganizationID == nil {
 			break
@@ -11278,6 +11353,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ProfileOrganization.Name(childComplexity), true
+	case "ProfileOrganization.roles":
+		if e.ComplexityRoot.ProfileOrganization.Roles == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ProfileOrganization.Roles(childComplexity), true
 	case "ProfileOrganization.slug":
 		if e.ComplexityRoot.ProfileOrganization.Slug == nil {
 			break
@@ -14822,7 +14903,7 @@ func newExecutionContext(
 var sources = []*ast.Source{
 	{Name: "../../../api/graphql/agents.graphqls", Input: `# An organization's agents, principals it owns that its members create and assign tasks to, and their tasks, each of
 # which does no more than both its agent and its assigner may
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "Agents" and "Tasks").
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "Agents" and "Tasks").
 
 extend type Organization {
   "The organization's agents by name, each with its grants; takes org.read."
@@ -15335,7 +15416,7 @@ enum TaskTranscriptEventKind {
 	{Name: "../../../api/graphql/artifacts.graphqls", Input: `# The documents, diagrams, reports and pages that agents write when asked: each the person's who asked for it, attached
 # to a repository or to none, kept in versions that never change, and reached through grants on it, on its owner, on
 # its repository and at its organization, and through its two audiences
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/artifacts.mdx).
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/artifacts.mdx).
 
 extend type Organization {
   "One of the organization's artifacts by ID: null unless it is there and the viewer holds artifacts.read on it, which a grant on the artifact or on its owner gives without its repository's repo.read."
@@ -15437,6 +15518,12 @@ type Artifact {
   taskNumber: Int64
   "The branch it came from; empty for none."
   branch: String
+  "The number of that branch in its repository, null for none and for a name no branch had; Organization.artifact and updateArtifact alone answer it."
+  branchNumber: Int
+  "The issues it is on that the viewer reads, the first it was added to first; Organization.artifact and updateArtifact alone answer them."
+  issues: [ArtifactIssue!]
+  "How many principals hold a role on it itself, its owner and the agent that wrote it among them, as access lists them; null for a viewer who doesn't read its organization, or who may only list it."
+  grantCount: Int
   "Its newest version's number, the one it shows."
   head: Int
   "The format of its newest version: text/markdown, image/svg+xml or text/html, or a file's media type."
@@ -15463,6 +15550,16 @@ type Artifact {
 type ArtifactRepository {
   id: ID!
   slug: String!
+}
+
+"An issue an artifact is on."
+type ArtifactIssue {
+  number: Int!
+  "Its organization's issue key and its number, such as ACME-42."
+  identifier: String!
+  "Its subject line, one line of Markdown."
+  title: String!
+  status: IssueStatus!
 }
 
 "Who wrote an artifact or a version of it, by name."
@@ -15502,6 +15599,10 @@ type ArtifactAccess {
   organizationAccess: ArtifactReach!
   publicAccess: ArtifactPublicAccess!
   grants: [ArtifactGrant!]!
+  "How many of the organization's members read it, whichever way it reaches them: a role on it, on its owner, on its repository or at its organization, an audience, or an issue it is open on. Its public audience counts nobody."
+  memberCount: Int!
+  "How many of the organization's agents read it, counted the same way."
+  agentCount: Int!
 }
 
 "A role a principal holds on an artifact itself, or on a person."
@@ -15562,7 +15663,7 @@ input NewArtifactVersion {
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/chats.graphqls", Input: `# The chats on branches: every branch carries a chat of threads of Markdown messages, a thread perhaps anchored to
 # lines of a file at a commit, which its viewers follow live
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "Branch chats").
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "Branch chats").
 
 extend type Repository {
   "A page of the chat of one of the repository's branches: by branch, its name without refs/heads/, the live one, or else the one of that name archived last; or by archivedBranchID, an archived branch's ID, which names it whatever took its name since. Name it one way (BAD_USER_INPUT, branch.invalid otherwise). An archived branch's chat stays open. Its threads newest first, from the newest or from after, where the previous page's nextCursor says the next one starts, each with its messages in the order they were posted; null unless such a branch is or was there; takes repo.read. first is 1 to 100."
@@ -15758,7 +15859,7 @@ type Subscription {
 }
 
 # An issue's comments are a chat of its own, whose threads point at no file
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issues.mdx, "Comments").
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issues.mdx, "Comments").
 extend type Issue {
   "A page of its chat, its comments: its threads newest first, from the newest or from after, where the previous page's nextCursor says the next one starts, each with its messages in the order they were posted; takes issues.read, on the issue, its repository or the organization. first is 1 to 100."
   chat(first: Int! = 30, after: String): ChatPage! @visitor
@@ -15783,15 +15884,15 @@ extend type Subscription {
 }
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/code.graphqls", Input: `# A repository's code as pushes recorded it: its branches, its history and its commits
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/git-hosting.mdx, "The Console"); and its tags,
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/git-hosting.mdx, "The Console"); and its tags,
 # trees and files, which the Git server reads
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/code-browsing.mdx, "Trees and files"); and
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/code-browsing.mdx, "Trees and files"); and
 # the annotations principals set on its commits
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/branch-status.mdx, "Annotations"); and its
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/branch-status.mdx, "Annotations"); and its
 # branches' merges (the same design, "Merging") and archived branches
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/branch-archiving.mdx); and the reviews principals
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/branch-archiving.mdx); and the reviews principals
 # submit of its commits and the diffs they review
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/reviews.mdx, "Reviews" and "Diffs").
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/reviews.mdx, "Reviews" and "Diffs").
 
 extend type Repository {
   "The repository's live branches, main first and then the latest pushed first, by name among equals, each with the commit it is at, its status as a request to merge into its base and what a merge into it needs; takes repo.read."
@@ -16838,7 +16939,7 @@ type Push {
 }
 
 # What needs each viewer across an organization's repositories, and what happened in them, newest first
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/branch-status.mdx, "What needs you").
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/branch-status.mdx, "What needs you").
 
 extend type Organization {
   "The branches of the organization that need the viewer, at most 20, of the repositories they read: Blocked with a head they wrote (FIX), waiting for an approval they may give of a head they neither wrote nor reviewed (REVIEW), Ready and theirs to merge (MERGE), or Processing with a head they wrote (WATCH); by need in that order, then the latest moved first. Takes org.read."
@@ -16967,7 +17068,7 @@ type ActivityDelivery {
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/conversations.graphqls", Input: `# Each person's own conversations: one about each organization they read, about each of its repositories and with
 # each of its agents, which only they read; their threads point at no file
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/conversations.mdx).
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/conversations.mdx).
 
 extend type Organization {
   "A page of the viewer's own conversation about the organization, which only they read: its threads newest first, from the newest or from after, where the previous page's nextCursor says the next one starts, each with its messages in the order they were posted; takes org.read. first is 1 to 100."
@@ -17012,7 +17113,7 @@ extend type Subscription {
 }
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/drives.graphqls", Input: `# Agents' work on issues: a drive for each assignment of an issue to an agent, with the plans it posts and the answers
-# people give them (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issues.mdx).
+# people give them (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issues.mdx).
 
 extend type Organization {
   "The drive of one of the organization's issues, by the issue's number: the newest one, one that ended too. Null for an issue no agent was ever assigned; takes issues.read on the issue."
@@ -17159,7 +17260,7 @@ extend type Mutation {
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/environments.graphqls", Input: `# A repository's environments: a target of main's /cobranch.yaml and a live branch it delivers, with the deliveries that
 # pushes and members queue for each, and what a member does to them
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/delivery.mdx, "The Console and APIs").
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/delivery.mdx, "The Console and APIs").
 
 extend type Repository {
   "The repository's environments, by target and then branch, each with its newest delivery; takes repo.read."
@@ -17607,7 +17708,7 @@ enum DeliveryState {
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/issues.graphqls", Input: `# An organization's issues: the work its members create, assign, relate to each other and move through nine statuses,
 # each named by the organization's issue key and a number, such as ACME-42
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issues.mdx).
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issues.mdx).
 
 extend type Organization {
   "The key its issues' identifiers start with, such as ACME in ACME-42; null for a viewer without org.read."
@@ -18492,7 +18593,7 @@ extend type Mutation {
 }
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/jobs.graphqls", Input: `# A repository's runs of the jobs its /cobranch.yaml declares, each at a commit for the event that queued it, and what
-# a member does to them (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/jobs.mdx, "A run's
+# a member does to them (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/jobs.mdx, "A run's
 # life").
 
 "A JSON object, such as a Kubernetes pod spec."
@@ -18846,7 +18947,7 @@ type StartProblem {
 }
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/mirrors.graphqls", Input: `# A repository's remote mirrors: the exact, read-only copies it keeps of itself on other Git hosts, which Cobranch alone
-# pushes to (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/remote-mirrors.mdx).
+# pushes to (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/remote-mirrors.mdx).
 
 extend type Repository {
   "The repository's mirrors, by remote; takes repo.read."
@@ -19106,7 +19207,7 @@ input MirrorChange {
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/publication.graphqls", Input: `# A repository's publication checks, and an organization's of its own content: what Cobranch found that looks like a
 # secret in what the repository or the organization would publish, and what people decided of each finding
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/publication-check.mdx).
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/publication-check.mdx).
 
 extend type Organization {
   "A page of the organization's checks of its own content, what it says of itself, newest first; from the newest or from after, where the previous page's nextCursor says the next one starts; takes org.manage. Its repositories' checks are theirs. first is 1 to 100."
@@ -19390,7 +19491,7 @@ input LogFindingPatch {
 }
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/repositories.graphqls", Input: `# Repositories: an organization's Git repositories, their settings and the grants that reach them
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/git-hosting.mdx, "Repositories").
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/git-hosting.mdx, "Repositories").
 
 "Who reaches a repository, as its grants say: setRepositoryVisibility turns it public or private, and its grants make a private one internal."
 enum RepositoryVisibility {
@@ -19509,7 +19610,7 @@ input RepositoryInput {
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/reviewers.graphqls", Input: `# The reviewers of an organization and of its repositories: agents that review pushes, each picking them by repository,
 # branch and path patterns and anti-patterns, with instructions of its own
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/review-agents.mdx).
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/review-agents.mdx).
 
 extend type Organization {
   "The organization's reviewers, oldest first; takes org.read of the viewer's own."
@@ -19623,7 +19724,7 @@ input ReviewerPatch {
 }
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/schema.graphqls", Input: `# Cobranch's GraphQL schema, written first: internal/adapters/graphql generates its resolvers' types from it. It is the
-# Console's surface (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/architecture.mdx, "API conventions").
+# Console's surface (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/architecture.mdx, "API conventions").
 
 "An instant, as RFC 3339."
 scalar Time
@@ -19685,6 +19786,8 @@ type ProfileOrganization {
   id: ID!
   slug: String!
   name: String!
+  "The roles they hold at the organization, by name."
+  roles: [Role!]!
 }
 
 "Whether a username is taken."
@@ -20079,6 +20182,8 @@ type Invitation {
   roleID: ID!
   "The role's name; empty once a custom role it offered is gone."
   roleName: String!
+  "Who made the invitation; null once they are gone."
+  invitedBy: PrincipalRef
   createdAt: Time!
   expiresAt: Time!
 }
@@ -20136,7 +20241,7 @@ type HomeRepository {
 }
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/secrets.graphqls", Input: `# The secrets of an organization and of its repositories, sealed with the installation's secrets key, and who receives
-# them (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/jobs.mdx, "Secrets").
+# them (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/jobs.mdx, "Secrets").
 
 extend type Organization {
   "The organization's own secrets, which its repositories' jobs share, by name and never with their values; takes secrets.manage at the organization."
@@ -20210,7 +20315,7 @@ input SecretChange {
 }
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/settings.graphqls", Input: `# The settings' summary: how each part of an organization's settings stands
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/quotas.mdx, "How the settings stand").
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/quotas.mdx, "How the settings stand").
 
 "How each part of an organization's settings stands, in a few counts each."
 type OrganizationSettingsSummary {
@@ -20329,7 +20434,7 @@ extend type Organization {
 }
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/usage.graphqls", Input: `# Usage: what users and organizations take of what the installation's limits cap
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/quotas.mdx, "The Console", "An organization's figures").
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/quotas.mdx, "The Console", "An organization's figures").
 
 "An integer that may pass GraphQL's 32-bit Int, such as a number of bytes: a JSON number."
 scalar Int64
@@ -20616,7 +20721,7 @@ type CommitAuthors {
 }
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/webhooks.graphqls", Input: `# The webhooks of an organization and of its repositories: where Cobranch posts their events, signed, and how each post
-# went (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/mcp-server.mdx, "Events").
+# went (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/mcp-server.mdx, "Events").
 
 extend type Organization {
   "The organization's own webhooks, which get its repositories' events too, never with their headers' values or signing secrets; takes webhooks.manage at the organization."
@@ -21193,6 +21298,12 @@ func (ec *executionContext) childFields_Artifact(ctx context.Context, field grap
 		return ec.fieldContext_Artifact_taskNumber(ctx, field)
 	case "branch":
 		return ec.fieldContext_Artifact_branch(ctx, field)
+	case "branchNumber":
+		return ec.fieldContext_Artifact_branchNumber(ctx, field)
+	case "issues":
+		return ec.fieldContext_Artifact_issues(ctx, field)
+	case "grantCount":
+		return ec.fieldContext_Artifact_grantCount(ctx, field)
 	case "head":
 		return ec.fieldContext_Artifact_head(ctx, field)
 	case "mediaType":
@@ -21229,6 +21340,10 @@ func (ec *executionContext) childFields_ArtifactAccess(ctx context.Context, fiel
 		return ec.fieldContext_ArtifactAccess_publicAccess(ctx, field)
 	case "grants":
 		return ec.fieldContext_ArtifactAccess_grants(ctx, field)
+	case "memberCount":
+		return ec.fieldContext_ArtifactAccess_memberCount(ctx, field)
+	case "agentCount":
+		return ec.fieldContext_ArtifactAccess_agentCount(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ArtifactAccess", field.Name)
 }
@@ -21247,6 +21362,20 @@ func (ec *executionContext) childFields_ArtifactGrant(ctx context.Context, field
 		return ec.fieldContext_ArtifactGrant_role(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ArtifactGrant", field.Name)
+}
+
+func (ec *executionContext) childFields_ArtifactIssue(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "number":
+		return ec.fieldContext_ArtifactIssue_number(ctx, field)
+	case "identifier":
+		return ec.fieldContext_ArtifactIssue_identifier(ctx, field)
+	case "title":
+		return ec.fieldContext_ArtifactIssue_title(ctx, field)
+	case "status":
+		return ec.fieldContext_ArtifactIssue_status(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ArtifactIssue", field.Name)
 }
 
 func (ec *executionContext) childFields_ArtifactPrincipal(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -22423,6 +22552,8 @@ func (ec *executionContext) childFields_Invitation(ctx context.Context, field gr
 		return ec.fieldContext_Invitation_roleID(ctx, field)
 	case "roleName":
 		return ec.fieldContext_Invitation_roleName(ctx, field)
+	case "invitedBy":
+		return ec.fieldContext_Invitation_invitedBy(ctx, field)
 	case "createdAt":
 		return ec.fieldContext_Invitation_createdAt(ctx, field)
 	case "expiresAt":
@@ -24007,6 +24138,8 @@ func (ec *executionContext) childFields_ProfileOrganization(ctx context.Context,
 		return ec.fieldContext_ProfileOrganization_slug(ctx, field)
 	case "name":
 		return ec.fieldContext_ProfileOrganization_name(ctx, field)
+	case "roles":
+		return ec.fieldContext_ProfileOrganization_roles(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ProfileOrganization", field.Name)
 }
@@ -35126,6 +35259,84 @@ func (ec *executionContext) fieldContext_Artifact_branch(_ context.Context, fiel
 	return graphql.NewScalarFieldContext("Artifact", field, false, false, "String")
 }
 
+func (ec *executionContext) _Artifact_branchNumber(ctx context.Context, field graphql.CollectedField, obj *Artifact) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Artifact_branchNumber(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.BranchNumber, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Artifact_branchNumber(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Artifact", field, false, false, "Int")
+}
+
+func (ec *executionContext) _Artifact_issues(ctx context.Context, field graphql.CollectedField, obj *Artifact) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Artifact_issues(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Issues, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*ArtifactIssue) graphql.Marshaler {
+			return ec.marshalOArtifactIssue2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐArtifactIssueᚄ(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Artifact_issues(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Artifact",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ArtifactIssue(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Artifact_grantCount(ctx context.Context, field graphql.CollectedField, obj *Artifact) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Artifact_grantCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.GrantCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Artifact_grantCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Artifact", field, false, false, "Int")
+}
+
 func (ec *executionContext) _Artifact_head(ctx context.Context, field graphql.CollectedField, obj *Artifact) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -35537,6 +35748,52 @@ func (ec *executionContext) fieldContext_ArtifactAccess_grants(_ context.Context
 	return fc, nil
 }
 
+func (ec *executionContext) _ArtifactAccess_memberCount(ctx context.Context, field graphql.CollectedField, obj *ArtifactAccess) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ArtifactAccess_memberCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.MemberCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ArtifactAccess_memberCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ArtifactAccess", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ArtifactAccess_agentCount(ctx context.Context, field graphql.CollectedField, obj *ArtifactAccess) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ArtifactAccess_agentCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AgentCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ArtifactAccess_agentCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ArtifactAccess", field, false, false, "Int")
+}
+
 func (ec *executionContext) _ArtifactGrant_principalID(ctx context.Context, field graphql.CollectedField, obj *ArtifactGrant) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -35650,6 +35907,98 @@ func (ec *executionContext) _ArtifactGrant_role(ctx context.Context, field graph
 }
 func (ec *executionContext) fieldContext_ArtifactGrant_role(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ArtifactGrant", field, false, false, "ArtifactRole")
+}
+
+func (ec *executionContext) _ArtifactIssue_number(ctx context.Context, field graphql.CollectedField, obj *ArtifactIssue) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ArtifactIssue_number(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Number, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ArtifactIssue_number(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ArtifactIssue", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ArtifactIssue_identifier(ctx context.Context, field graphql.CollectedField, obj *ArtifactIssue) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ArtifactIssue_identifier(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Identifier, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ArtifactIssue_identifier(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ArtifactIssue", field, false, false, "String")
+}
+
+func (ec *executionContext) _ArtifactIssue_title(ctx context.Context, field graphql.CollectedField, obj *ArtifactIssue) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ArtifactIssue_title(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Title, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ArtifactIssue_title(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ArtifactIssue", field, false, false, "String")
+}
+
+func (ec *executionContext) _ArtifactIssue_status(ctx context.Context, field graphql.CollectedField, obj *ArtifactIssue) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ArtifactIssue_status(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Status, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v IssueStatus) graphql.Marshaler {
+			return ec.marshalNIssueStatus2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐIssueStatus(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ArtifactIssue_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ArtifactIssue", field, false, false, "IssueStatus")
 }
 
 func (ec *executionContext) _ArtifactPrincipal_id(ctx context.Context, field graphql.CollectedField, obj *ArtifactPrincipal) (ret graphql.Marshaler) {
@@ -45660,6 +46009,38 @@ func (ec *executionContext) _Invitation_roleName(ctx context.Context, field grap
 }
 func (ec *executionContext) fieldContext_Invitation_roleName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Invitation", field, false, false, "String")
+}
+
+func (ec *executionContext) _Invitation_invitedBy(ctx context.Context, field graphql.CollectedField, obj *Invitation) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Invitation_invitedBy(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.InvitedBy, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *PrincipalRef) graphql.Marshaler {
+			return ec.marshalOPrincipalRef2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐPrincipalRef(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Invitation_invitedBy(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Invitation",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_PrincipalRef(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _Invitation_createdAt(ctx context.Context, field graphql.CollectedField, obj *Invitation) (ret graphql.Marshaler) {
@@ -65590,6 +65971,38 @@ func (ec *executionContext) fieldContext_ProfileOrganization_name(_ context.Cont
 	return graphql.NewScalarFieldContext("ProfileOrganization", field, false, false, "String")
 }
 
+func (ec *executionContext) _ProfileOrganization_roles(ctx context.Context, field graphql.CollectedField, obj *ProfileOrganization) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ProfileOrganization_roles(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Roles, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*Role) graphql.Marshaler {
+			return ec.marshalNRole2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐRoleᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ProfileOrganization_roles(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ProfileOrganization",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Role(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _PublicationCheck_findings(ctx context.Context, field graphql.CollectedField, obj *PublicationCheck) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -85053,6 +85466,21 @@ func (ec *executionContext) _Artifact(ctx context.Context, sel ast.SelectionSet,
 			if out.Values[i] == graphql.RequiredNull {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
+		case "branchNumber":
+			out.Values[i] = ec._Artifact_branchNumber(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "issues":
+			out.Values[i] = ec._Artifact_issues(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "grantCount":
+			out.Values[i] = ec._Artifact_grantCount(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
 		case "head":
 			out.Values[i] = ec._Artifact_head(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
@@ -85159,6 +85587,16 @@ func (ec *executionContext) _ArtifactAccess(ctx context.Context, sel ast.Selecti
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "memberCount":
+			out.Values[i] = ec._ArtifactAccess_memberCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "agentCount":
+			out.Values[i] = ec._ArtifactAccess_agentCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -85209,6 +85647,54 @@ func (ec *executionContext) _ArtifactGrant(ctx context.Context, sel ast.Selectio
 			}
 		case "role":
 			out.Values[i] = ec._ArtifactGrant_role(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var artifactIssueImplementors = []string{"ArtifactIssue"}
+
+func (ec *executionContext) _ArtifactIssue(ctx context.Context, sel ast.SelectionSet, obj *ArtifactIssue) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, artifactIssueImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ArtifactIssue")
+		case "number":
+			out.Values[i] = ec._ArtifactIssue_number(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "identifier":
+			out.Values[i] = ec._ArtifactIssue_identifier(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "title":
+			out.Values[i] = ec._ArtifactIssue_title(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "status":
+			out.Values[i] = ec._ArtifactIssue_status(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -88967,6 +89453,11 @@ func (ec *executionContext) _Invitation(ctx context.Context, sel ast.SelectionSe
 		case "roleName":
 			out.Values[i] = ec._Invitation_roleName(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "invitedBy":
+			out.Values[i] = ec._Invitation_invitedBy(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
 		case "createdAt":
@@ -95124,6 +95615,11 @@ func (ec *executionContext) _ProfileOrganization(ctx context.Context, sel ast.Se
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "roles":
+			out.Values[i] = ec._ProfileOrganization_roles(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -100473,6 +100969,14 @@ func (ec *executionContext) marshalNArtifactGrant2ᚖcobranchᚗdevᚋinternal�
 	return ec._ArtifactGrant(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNArtifactIssue2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐArtifactIssue(ctx context.Context, sel ast.SelectionSet, v *ArtifactIssue) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ArtifactIssue!")
+		return graphql.Null
+	}
+	return ec._ArtifactIssue(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalNArtifactKind2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐArtifactKind(ctx context.Context, v any) (ArtifactKind, error) {
 	var res ArtifactKind
 	err := res.UnmarshalGQL(v)
@@ -104865,6 +105369,25 @@ func (ec *executionContext) marshalOArtifactAudience2ᚖcobranchᚗdevᚋinterna
 		return graphql.Null
 	}
 	return v
+}
+
+func (ec *executionContext) marshalOArtifactIssue2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐArtifactIssueᚄ(ctx context.Context, sel ast.SelectionSet, v []*ArtifactIssue) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNArtifactIssue2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐArtifactIssue(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
 }
 
 func (ec *executionContext) unmarshalOArtifactKind2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐArtifactKind(ctx context.Context, v any) (*ArtifactKind, error) {

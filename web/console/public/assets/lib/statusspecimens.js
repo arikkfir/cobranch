@@ -29,10 +29,10 @@ const labels = () => section("Labels", "Words that say what a thing is, or how i
     .map(([state, attrs]) => [state, ...Object.values(pillTones).map((tone) => pill("Pill", { tone, ...attrs }))])),
   grid(["Code chip", "Key"], [[codeChip("code"), key("⌘K")]])]);
 
-const status = () => section("Status", "A status is an icon, a word and a colour together. A Status word says how a thing stands in a row, a list or a line of facts. A Status icon says how an issue or a branch stands before its name, and its word shows under the pointer: an issue's status has an icon of its own, and a branch's is the colour of its branch icon. In amber, too faint to stand alone, the word stands beside it. A Status disc is the status of a row's subject, whose words say it.",
+const status = () => section("Status", "A status is an icon, a word and a colour together. A Status word says how a thing stands in a row, a list or a line of facts; where the row's Status disc has the icon, the word stands alone. A Status icon says how an issue or a branch stands before its name, and its word shows under the pointer: an issue's status has an icon of its own, and a branch's is the colour of its branch icon. In amber, too faint to stand alone, the word stands beside it. A Status disc is the status of a row's subject, whose words say it.",
   [["Status word", "statusWord()"], ["Status icon", "statusIcon()"], ["Status disc", "statusDisc()"]],
-  () => [grid(["Status word", "M", "Hover", "Focus", "S", "Hover", "Focus"], Object.entries(wordTones).map(([name, tone]) =>
-    [name, ...["m", "s"].flatMap((size) => [{}, opened("hover"), opened("focus")].map((attrs) => statusWord(tone, "circle", "Status", { size, ...attrs })))])),
+  () => [grid(["Status word", "M", "Hover", "Focus", "S", "Hover", "Focus", "Beside its disc"], Object.entries(wordTones).map(([name, tone]) =>
+    [name, ...["m", "s"].flatMap((size) => [{}, opened("hover"), opened("focus")].map((attrs) => statusWord(tone, "circle", "Status", { size, ...attrs }))), statusWord(tone, null, "Status")])),
   grid(["Status icon", "16", "14", "Status disc", "24", "32", "40"], Object.entries(wordTones).map(([name, tone]) => [name, ...[16, 14].map((size) => statusIcon(tone, "circle", "In review", { size })),
     ...(tone === "merged" ? [null, null, null, null] : [name, ...[24, 32, 40].map((size) => statusDisc(tone, "circle", { size }))])])),
   grid(["Set", "Statuses"], [...[["Branch", branchStatuses], ["Annotation", annotationStatuses], ["Review", reviewStates]].map(([name, set]) =>
