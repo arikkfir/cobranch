@@ -125,6 +125,8 @@
 .sentences { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-14); max-width: 880px; }
 .sentence { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .sentence-words { margin: 0; color: var(--color-fg-default); font: var(--text-lead-regular); }
+.sentence-joint { white-space: nowrap; }
+.sentence-joint > * { white-space: normal; }
 .sentence-refusal { display: flex; align-items: center; gap: var(--space-6); margin: 0; color: var(--color-status-danger-fg); font: var(--text-small-regular); }
 .sentence-refusal:empty { display: none; }
 .sentence-refusal > .icon svg { width: var(--space-14); height: var(--space-14); }

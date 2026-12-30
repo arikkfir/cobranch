@@ -166,7 +166,7 @@ function drawnForms() {
   const refused = formField("Name", checkbox(), "What it is for");
   showError(refused, "What to do about it");
   return [refused, fieldRow([formField("Email", textField())], "What they are for"), ...["l", "s"].flatMap((size) => [textField({ size, code: true }), textArea({ size, code: true }), selectBox(select([["a", "A"]], { size })), copyField("cbk_1", { size })]),
-    sentences(sentence(editableWord("Address", "acme", { code: true }))), wordPanel(formField("Address", textField()), () => {}, () => {}),
+    sentences(sentence(editableWord("Address", "acme", { code: true })), sentence(editableWord("Name", "Acme", { opens() {} }), ".")), wordPanel(formField("Address", textField()), () => {}, () => {}),
     ...["m", "s"].map((size) => searchField("Find a repository", () => {}, { size, shortcut: "T" })),
     optionsField("Who may read it", [option(checkbox(), "What it picks", "What it means"), option(radio(), "What it picks"), option(switchControl(), "What it picks")], "What it is for")];
 }

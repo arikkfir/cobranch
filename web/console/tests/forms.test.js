@@ -44,6 +44,9 @@ for (const { name, drawn, markup } of [
   { name: "Sentences", drawn: sentences(h("i"), null, h("b")), markup: `<div class="sentences"><i></i><b></b></div>` },
   { name: "a Sentence", drawn: sentence("At cobranch.example/", editableWord("Address", "acme"), "."),
     markup: `<div class="sentence"><p class="sentence-words">At cobranch.example/<span class="editable-word">acme</span>.</p><p class="sentence-refusal" role="alert"></p></div>` },
+  { name: "a Sentence whose comma and full stop stay with the words before them", drawn: sentence("It is ", editableWord("Name", "Acme", { opens() {} }), [", at ", editableWord("Address", "acme", { opens() {} })], "."),
+    markup: `<div class="sentence"><p class="sentence-words">It is <span class="sentence-joint"><button class="editable-word" type="button" aria-label="Name: Acme" aria-busy="false" aria-haspopup="dialog"><span>Acme</span></button>,</span> at `
+      + `<span class="sentence-joint"><button class="editable-word" type="button" aria-label="Address: acme" aria-busy="false" aria-haspopup="dialog"><span>acme</span></button>.</span></p><p class="sentence-refusal" role="alert"></p></div>` },
   { name: "a Word panel", drawn: wordPanel(formField("Name", textField({ size: "l" })), () => {}, () => {}),
     markup: `<form class="word-panel"><div class="form-field"><label class="form-field-label" for="form-1">Name</label><input class="field field-l" id="form-1" aria-describedby="form-2"></input><div class="form-field-help" aria-live="polite" id="form-2"></div></div>`
       + `<div class="word-panel-actions"><button class="button button-ghost button-m" type="button">Cancel</button><button class="button button-primary button-m" type="submit">Save</button></div></form>` },
