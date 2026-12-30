@@ -9,10 +9,10 @@ import { ago, separated, when } from "../../../lib/format.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { changeRoles, isOwnerRole, roleSelect, rolesMenu } from "../../../lib/organization.js";
 import { principalParts } from "../../../lib/principal.js";
-import { rowSearch } from "../../../lib/rowsearch.js";
+import { filteredList } from "../../../lib/rowsearch.js";
 import { base, me, roles, setRoles } from "../../../lib/state.js";
 import { link, primaryButton, secondaryButton } from "../../../lib/ui/actions.js";
-import { failure, listOf, listRow, rowAside, settingsCard, statusSentence } from "../../../lib/ui/containers.js";
+import { failure, listRow, rowAside, settingsCard } from "../../../lib/ui/containers.js";
 import { fieldRow, formField, textField } from "../../../lib/ui/forms.js";
 import { menuItem, moreButton } from "../../../lib/ui/overlay.js";
 import { personAvatar } from "../../../lib/ui/people.js";
@@ -21,9 +21,6 @@ import { statusWord } from "../../../lib/ui/status.js";
 export const tab = { label: "Members", order: 10, glyph: "users" };
 export const view = "organization.members";
 export default ({ org, main, can }) => showMembers(org, main, can);
-
-// readAtOnce is how many rows are read at a glance: a longer list has a filter.
-const readAtOnce = 9;
 
 // showMembers draws the page from its lists, which it follows while it shows, and again once one changes, here or
 // elsewhere; failed is why the change that drew it was refused.
@@ -49,11 +46,9 @@ async function showMembers(org, main, can, failed = null) {
 
   const drawn = { org, path, manages, grants: can("org.grants.manage"), act, refresh, fail: error.fail };
   const rows = [...joinRequests.map((request) => requestRow(request, drawn)), ...members.map((member) => memberRow(member, drawn)), ...invitations.map((invitation) => invitationRow(invitation, drawn))];
-  const list = listOf(rows, { flush: true });
-  const none = statusSentence("neutral", "search", "Nobody matches.", "Look for another name, username or email.");
-  none.hidden = true;
+  const { listing, search } = filteredList(rows, "Filter people", "Nobody matches.", "Look for another name, username or email.");
   main.replaceChildren(error.el, settingsCard({ title: "Members", about: ["People, and what they may do. Agents are members too: they are under ", link("Agents", base + org.slug + "/agents", { inSentence: true, "data-nav": "" }), "."],
-    actions: [rows.length > readAtOnce ? rowSearch("Filter people", rows, list, none) : null, manages ? primaryButton("Invite someone", { size: "l", glyph: "plus", onclick: () => invite(org, refresh) }) : null] }, list, none));
+    actions: [search, manages ? primaryButton("Invite someone", { size: "l", glyph: "plus", onclick: () => invite(org, refresh) }) : null] }, ...listing));
   followLists(lists.map((followed, i) => [followed, answers[i].tag]), still, () => drawAgain(refresh, still));
 }
 

@@ -8,7 +8,7 @@ import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
 import { fromNow, plural, when } from "../../../lib/format.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
-import { rowSearch } from "../../../lib/rowsearch.js";
+import { filteredList } from "../../../lib/rowsearch.js";
 import { appDeeds, peopleOf } from "../../../lib/sentences/apps.js";
 import { failure, listOf, listRow, rowAside, settingsCard, statusSentence } from "../../../lib/ui/containers.js";
 import { menuItem, moreButton } from "../../../lib/ui/overlay.js";
@@ -19,9 +19,6 @@ export const allowed = (can) => can("org.principals.manage");
 export const view = "organization.connected-apps";
 export default ({ org, main }) => showConnectedApps(org, main);
 
-// readAtOnce is how many rows are read at a glance: a longer list has a filter.
-const readAtOnce = 9;
-
 const personName = (connection) => connection.person?.displayName ?? "Someone since gone";
 const actedWords = (at) => (at ? "last acted " + fromNow(at) : "never acted");
 
@@ -31,13 +28,11 @@ async function showConnectedApps(org, main) {
   const error = failure(), path = "/orgs/" + org.slug + "/connected-apps";
   const list = await readTagged(path);
   const rows = [...Map.groupBy(list.data.connectedApps, (c) => c.app.id).values()].map((connections) => appRow(org, connections));
-  const listing = listOf(rows, { flush: true });
-  const none = statusSentence("neutral", "search", "No app matches.", "Look for another app, address or person.");
-  none.hidden = true;
+  const { listing, search } = filteredList(rows, "Filter apps", "No app matches.", "Look for another app, address or person.");
   main.replaceChildren(error.el, settingsCard({ title: "Connected apps", about: "Apps that members let act for them, such as Claude Code.",
-    actions: rows.length > readAtOnce ? rowSearch("Filter apps", rows, listing, none) : null,
+    actions: search,
     foot: rows.length ? "An app does what its person may do here, and no more than they allowed it. They end its access from their own account." : null },
-  ...(rows.length ? [listing, none] : [statusSentence("neutral", "plug", "No app is connected.", "Those that members let act for them show here, with who let them and what they may do.")])));
+  ...(rows.length ? listing : [statusSentence("neutral", "plug", "No app is connected.", "Those that members let act for them show here, with who let them and what they may do.")])));
   const still = () => error.el.isConnected;
   followLists([[path, list.tag]], still, () => drawAgain(() => showConnectedApps(org, main), still));
 }
