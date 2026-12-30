@@ -36,7 +36,12 @@ async function showGeneral(org, main, can) {
   // The island, the breadcrumbs and the heading say the organization's name, and the address its slug, so a change of
   // either draws the whole page; one of anything else draws the card, which leaves the page where it is.
   const isRenamed = () => org.name !== name || org.slug !== slug;
-  const changed = () => drawAgain(() => isRenamed() ? readOrganizations().then(render) : showGeneral(org, main, can), () => card.isConnected);
+  // The page takes its new address by itself: the old one leads here too, but by a move, which puts the focus on the heading.
+  const drawRenamed = () => {
+    history.replaceState(history.state, "", base + org.slug + location.pathname.slice((base + slug).length));
+    return render();
+  };
+  const changed = () => drawAgain(() => isRenamed() ? readOrganizations().then(drawRenamed) : showGeneral(org, main, can), () => card.isConnected);
   const save = can("org.manage") ? saverOf(org, "/orgs/" + slug, { changed }) : null;
   const card = settingsCard({ title: "General", about: "What the organization is called, and who finds it.",
     ...(save ? { foot: "Deleting the organization removes its repositories, issues and artifacts for good. It asks for its name first.", footAction: destructiveButton("Delete organization", { onclick: () => askToDelete(org) }) } : {}) },
