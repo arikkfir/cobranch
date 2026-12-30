@@ -16,7 +16,7 @@ import { readTagged } from "./live.js";
 import { candidateAnnotations, candidateWords, ejectedWhy, newestRuns, ordinal, queueNext, queueStanding, shownStatus, timeoutWords } from "./mergequeue.js";
 import { visiting } from "./organization.js";
 import { principal } from "./principal.js";
-import { adviceFrom, openTask, pendingWhy, reviewerState, reviewerStates, reviewsWords } from "./reviewerdata.js";
+import { adviceFrom, isReviewable, openTask, pendingWhy, reviewerState, reviewerStates, reviewsWords } from "./reviewerdata.js";
 import { render } from "./router.js";
 import { pushRuns, timesKept, tookInAllKept } from "./runs.js";
 import { base, config, setCarried } from "./state.js";
@@ -55,10 +55,10 @@ async function baseRequirements({ path }, b) {
   return baseBranch && baseBranch.requirements;
 }
 
-// statusReason is how b's merge stands, why, and the button that opens what that names, if any: the reviews on the Overview
-// and Files changed tabs, the annotations on the Overview, which alone show them, or the one that links an issue, for a
-// viewer who may link one. A Ready branch's reason says what the merge queue does with it next, for a viewer who reads its
-// auto-merge (queued), and one in the queue stands so.
+// statusReason is how b's merge stands, why, and the button that opens what that names, if any: the reviews and the
+// annotations on the Overview, which alone shows them, or the one that links an issue, for a viewer who may link one. A
+// Ready branch's reason says what the merge queue does with it next, for a viewer who reads its auto-merge (queued), and
+// one in the queue stands so.
 function statusReason(ctx, b, tab, queued) {
   const { at } = ctx;
   const s = branchStatuses[b.status];
@@ -75,8 +75,8 @@ function statusReason(ctx, b, tab, queued) {
   if (b.status === "processing" || !c) return [s.word + ":", [whyNot(at, b), " Every push checks the branch again."], null];
   // A required reviewer that doesn't review the branch, can't approve it or whose username no one has, has no review to
   // view.
-  const reviewed = c.kind === "approvals" || (c.kind === "reviewer" && !["not_reviewing", "missing", "cannot_approve"].includes(c.reviewerState));
-  const action = reviewed && (tab === "" || tab === "changes") ? go("#reviews", "View reviews")
+  const reviewed = c.kind === "approvals" || (c.kind === "reviewer" && isReviewable(c.reviewerState));
+  const action = reviewed && tab === "" ? go("#reviews", "View reviews")
     : c.kind === "annotation" && tab === "" ? go("#annotations", "View annotations")
     : c.kind === "issue" && holdsIssues(ctx.org, "issues.write") ? secondaryButton("Link to an issue", { size: "m", onclick: () => linkDialog(ctx, b) }) : null;
   const again = { threads: " Resolving the last one checks the branch again.", issue: " A link checks the branch again, without a push." };

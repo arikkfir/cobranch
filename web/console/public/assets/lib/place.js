@@ -125,8 +125,7 @@ function toPart(main, sizes) {
     if (!named) return false;
     if (named !== part) {
       openers.get(named)?.();
-      // Watching the part too has it looked at again in the same frame, after what sizes itself above it, as a diff's
-      // pinned row does (lib/diff.js keepPinnedHeight).
+      // Watching the part too has it looked at again in the same frame, after what sizes itself above it.
       sizes.observe(named);
       part = named;
     }

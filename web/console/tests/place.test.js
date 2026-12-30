@@ -47,8 +47,7 @@ globalThis.setInterval = () => 0;
 // The page as a browser lays it out: an element is where its top says, in pixels down the page, unless a class or its
 // own hidden hides it.
 let scrolled; // what scrolls the page
-const hides = (el) => el.hidden || el.matches(".app-pending") || (el.matches(".diff-file-viewed") && !!el.closest(".diff-hide-viewed"))
-  || (el.matches(".diff-card") && !!el.closest(".diff-only-commented") && !el.matches(".diff-file-commented, .diff-file-linked"));
+const hides = (el) => el.hidden || el.matches(".app-pending") || (el.matches(".diff-card") && !!el.closest(".diff-only-commented") && !el.matches(".diff-file-commented, .diff-file-linked"));
 const shows = (el) => el.isConnected && !hides(el) && (!el.parentElement || shows(el.parentElement));
 Object.assign(document.body.constructor.prototype, {
   getClientRects() { return shows(this) ? [{}] : []; },
@@ -77,14 +76,13 @@ async function drawn() {
 
 const diffOf = (...paths) => ({ base: "b0", head: "h1", additions: 1, deletions: 0, filesLeftOut: 0, files: paths.map((path) => ({ path, status: "modified", additions: 1, deletions: 0, object: path,
   hunks: [{ oldStart: 1, oldLines: 0, newStart: 1, newLines: 1, lines: [{ kind: "added", text: "x", newLine: 1 }] }] })) });
-let viewedFiles = {}; // the viewer's Viewed marks
 // answers are what the API answers, by path under /v1; a read of anything else waits for good.
 const branch = "/orgs/acme/repos/web/branches/x";
 const answers = {
   "/orgs/acme": () => ({ slug: "acme", name: "Acme", visibility: "public", viewerPermissions: [] }),
   "/orgs/acme/repos/web": () => ({ id: "r1", slug: "web", name: "Web", description: "", visibility: "public", viewerPermissions: ["repo.read"] }),
   "/orgs/nobody": () => ({ status: 404 }), "/auth/providers": () => ({ providers: [], seeded: [] }),
-  [branch + "/diff"]: () => diffOf("a.go", "b.go"), [branch + "/viewed"]: () => ({ files: viewedFiles }), [branch + "/chat"]: () => ({ threads: [], updatesCursor: "c1" }),
+  [branch + "/diff"]: () => diffOf("a.go", "b.go"), [branch + "/chat"]: () => ({ threads: [], updatesCursor: "c1" }),
 };
 let held = null; // what the API's answers wait for
 globalThis.fetch = async (url) => {
@@ -506,41 +504,32 @@ test("readsEnd", async (t) => {
   }
 });
 
-test("a file's changes show, unfolded, each time the reader arrives at them", async (t) => {
+test("a file's changes show each time the reader arrives at them, though the files shown leave it out", async (t) => {
   const changes = "/acme/web/branches/x?tab=changes", secondFile = changes + "#file-2";
-  // The changes of a.go and b.go, with their conversation and the viewer's Viewed marks.
+  // The changes of a.go and b.go, neither of which has a comment, with their conversation.
   const changed = async () => {
-    const parts = await diffView(branch + "/diff", { blob: () => "/acme/web/blob" }, null, { key: "branch:x", chat: branch + "/chat" }, branch + "/viewed");
+    const parts = await diffView(branch + "/diff", { blob: () => "/acme/web/blob" }, { chat: { key: "branch:x", chat: branch + "/chat" } });
     Object.assign(withID(parts[0], "file-2"), { top: 900 });
     return parts;
   };
-  const secondViewed = { "b.go": { object: "b.go" } };
-  const read = () => {
-    const card = document.getElementById("file-2");
-    return { showing: shows(card), folded: card.classList.contains("diff-file-viewed"), top: scrolled.scrollTop };
-  };
-  const atIt = { showing: true, folded: false, top: 900 };
+  const atIt = { showing: true, top: 900 }, leftOut = { showing: false, top: 0 };
   const cases = [
-    { name: "a file Not viewed hides", shown: "not-viewed", viewed: secondViewed, moves: [], want: atIt },
-    { name: "a file With comments leaves out", shown: "with-comments", viewed: {}, moves: [], want: atIt },
-    { name: "a file viewed, which its page folds", shown: "all", viewed: secondViewed, moves: [], want: atIt },
-    { name: "on Back from another page", shown: "not-viewed", viewed: secondViewed, moves: [() => linked("/acme/web/commits"), () => cameTo(secondFile)], want: atIt },
-    { name: "by another link to them", shown: "not-viewed", viewed: secondViewed, moves: [() => linked("/acme/web/commits"), () => linked(secondFile)], want: atIt },
-    { name: "in place, by a link to a file hidden", from: changes, shown: "not-viewed", viewed: secondViewed, moves: [() => cameTo(secondFile)], want: atIt, drawnCount: 1 },
-    { name: "in place, by a link to a file folded", from: changes, shown: "all", viewed: secondViewed, moves: [() => cameTo(secondFile)], want: atIt, drawnCount: 1 },
-    { name: "but not as the page draws again once it is read", shown: "not-viewed", viewed: secondViewed,
-      moves: [() => mock.timers.tick(5000), async () => { render(); await drawn(); }], want: { showing: false, folded: true, top: 0 } },
-    { name: "but not for another file", from: changes + "#file-1", shown: "not-viewed", viewed: secondViewed, moves: [], want: { showing: false, folded: true, top: 0 } },
-    { name: "but not for a file the changes don't have", from: changes + "#file-3", shown: "not-viewed", viewed: secondViewed, moves: [], want: { showing: false, folded: true, top: 0 } },
+    { name: "as the page opens", moves: [], want: atIt },
+    { name: "on Back from another page", moves: [() => linked("/acme/web/commits"), () => cameTo(secondFile)], want: atIt },
+    { name: "by another link to them", moves: [() => linked("/acme/web/commits"), () => linked(secondFile)], want: atIt },
+    { name: "in place", from: changes, moves: [() => cameTo(secondFile)], want: atIt, drawnCount: 1 },
+    { name: "but not as the page draws again once it is read", moves: [() => mock.timers.tick(5000), async () => { render(); await drawn(); }], want: leftOut },
+    { name: "but not for another file", from: changes + "#file-1", moves: [], want: leftOut },
+    { name: "but not for a file the changes don't have", from: changes + "#file-3", moves: [], want: leftOut },
   ];
+  stored.set("cobranch.diff.shown", "with-comments");
+  t.after(() => stored.delete("cobranch.diff.shown"));
   for (const c of cases) {
     await t.test(c.name, async () => {
-      stored.set("cobranch.diff.shown", c.shown);
-      viewedFiles = c.viewed;
       drawnCount = 0;
       await loaded(c.from ?? secondFile, changed);
       for (const move of c.moves) await move();
-      assert.deepEqual(read(), c.want);
+      assert.deepEqual({ showing: shows(document.getElementById("file-2")), top: scrolled.scrollTop }, c.want);
       if (c.drawnCount) assert.equal(drawnCount, c.drawnCount, "how many times the page drew");
     });
   }
@@ -548,7 +537,7 @@ test("a file's changes show, unfolded, each time the reader arrives at them", as
 
 test("a file its reader collapsed on a commit expands at a link to it, as its button says", async () => {
   const folds = foldedFiles("collapsed", { getItem: () => '["b.go"]', setItem() {}, removeItem() {} });
-  await loaded("/acme/web/branches/x#file-2", () => diffView(branch + "/diff", { blob: () => "/acme/web/blob" }, null, null, null, null, folds));
+  await loaded("/acme/web/branches/x#file-2", () => diffView(branch + "/diff", { blob: () => "/acme/web/blob" }, { folds }));
   const card = document.getElementById("file-2"), button = card.querySelector("button");
   assert.deepEqual({ folded: card.classList.contains("diff-card-folded"), says: button.getAttribute("aria-label"), expanded: button.getAttribute("aria-expanded") },
     { folded: false, says: "Collapse b.go", expanded: "true" });

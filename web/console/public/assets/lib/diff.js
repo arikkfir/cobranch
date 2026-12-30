@@ -1,95 +1,62 @@
-// A diff, as the Commit and Branch screens draw it: a line counting the files and lines it changes beside the Unified
-// and Split switch, then a card of each file's change (Diff card), its hunks' lines in one column, or the old beside
-// the new, with more of the unchanged lines around them, or the whole file, on its viewer's request. A branch's lists
-// its files first, in a card its viewer can collapse, and draws its chat's threads under the lines they are on, and its viewer's Viewed marks, which
-// fold the files they hold, with how many files they marked, and shows all of them, those not viewed or those with unresolved comments. A commit's lets its viewer collapse each file, and keeps which in this browser. A Markdown
-// file's card shows its lines (Source) or the document rendered, with what changed marked on it (Preview), and an MDX
-// page's its lines or its page rendered, marked the same way, or without marks where the two can't be compared.
+// A diff, as the pages of a commit and of an archived branch draw it: a line counting the files and lines it changes beside
+// Hide whitespace and the Unified and Split switch, then a card of each file's change (lib/filechange.js). An archived
+// branch's lists its files first, in a card its viewer can collapse, draws its chat's threads under the lines they are on,
+// and shows all of its files or those with unresolved comments. A commit's lets its viewer collapse each file, and keeps
+// which in this browser. The page Review shows a live branch's change one file at a time instead (lib/change.js).
 
 import { api } from "./api.js";
 import { linkedMessage } from "./chat.js";
 import { keptChoice, keptText } from "./choice.js";
-import { copyIcon } from "./code.js";
-import { fileGaps, fileLines, gapControls, hiddenLines, rowShows, showLines, shownLines, sizeEnd, step } from "./context.js";
 import { lineThreads } from "./diffthreads.js";
 import { h } from "./dom.js";
-import { draftCard, draftForm } from "./drafts.js";
-import { lineChanges } from "./inlinechanges.js";
+import { countOf, fileChanges, layoutSwitch, pathsOf } from "./filechange.js";
 import { plural } from "./format.js";
 import { icon } from "./icons.js";
-import { renderedFrame } from "./markdown.js";
-import { changeOf, sentence } from "./mdx.js";
-import { chosenView, commentsNote, draftsOn, hasFolds, isMDX, previewable, previewURL, sidesOf, splitSides } from "./mdview.js";
-import { mdxFrame, mdxPage, untextual } from "./mdxpage.js";
 import { arrival, setOpener, settle } from "./place.js";
 import { foldReadingOn } from "./readon.js";
-import { resizeHandle } from "./resizehandle.js";
+import { filesWidthHandle } from "./resizehandle.js";
 import { reveal } from "./scroll.js";
-import { chooseSegment, ghostButton, iconButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
-import { changedFile, changedFiles, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, fileDocument, foldDiffCard, threadCount } from "./ui/code.js";
+import { chooseSegment, iconButton, segmentedControl, setIcon } from "./ui/actions.js";
+import { changedFile, changedFiles, diffStat, foldDiffCard } from "./ui/code.js";
 import { card, cardHeader, notice } from "./ui/containers.js";
-import { shareMeter } from "./ui/data.js";
-import { documentTitles } from "./ui/document.js";
-import { checkbox, option, switchControl } from "./ui/forms.js";
-import { menuItem, moreButton } from "./ui/overlay.js";
+import { option, switchControl } from "./ui/forms.js";
 import { chosenWhitespace, whitespaceURL } from "./whitespace.js";
 
-// layoutKey is where this browser keeps how its viewer last read a diff, split or unified, on every page.
-const layoutKey = "cobranch.diff.layout";
-const savedLayout = () => {
-  try {
-    return localStorage.getItem(layoutKey) === "split" ? "split" : "unified";
-  } catch {
-    return "unified";
-  }
-};
-
-// shownFilesKey is where this browser keeps which files of a branch's diff its viewer shows, on every branch: "all",
-// "not-viewed" or "with-comments".
+// shownFilesKey is where this browser keeps which files of a branch's diff its viewer shows, on every branch: "all" or
+// "with-comments".
 const shownFilesKey = "cobranch.diff.shown";
 
 // filesFoldKey is where this browser keeps whether its viewer collapsed the Files card of a branch's diff, on every
 // branch: "collapsed" while they did.
 const filesFoldKey = "cobranch.diff.files";
 
-// filesWidthKey is where this browser keeps how wide its viewer made the Files card beside a branch's diff, on every
-// branch, in pixels: "" while they left it as it was.
-const filesWidthKey = "cobranch.diff.files-width";
+// The Files card beside a diff takes at most filesMaxShare of the diff's width (diff.css bounds it so too, for a window
+// that changes).
+const filesMaxShare = 0.6;
 
-// The Files card beside a diff is at least filesMinWidth pixels wide, and takes at most filesMaxShare of the diff's
-// width (diff.css bounds it so too, for a window that changes).
-const filesMinWidth = 200, filesMaxShare = 0.6;
-
-// longFile is how many lines of a file's change show at once: a longer one waits for its viewer to ask.
-const longFile = 500;
-
-// diffView reads the diff at url and answers what shows it: its counts, the layout switch and its files' cards, or
-// why it couldn't be read. With drafting, a reviewer drafts comments on its lines. With chat, a branch's conversation
-// ({ chat, post, moderate } as its subject has them), a card lists its files first, and the conversation's
-// threads show under the lines they are on, or at the top of their files. With viewed, the URL of a signed-in viewer's Viewed marks on the branch,
-// each file's card has Viewed, which marks it and folds it, and the counts show how many files are marked. With chat, a
-// switcher picks which files show. With missing, a diff the API answers 404 for shows what
-// missing answers in place of the failure. With folds, the files its viewer collapsed (lib/folds.js foldedFiles), each
-// file's card has Collapse, which folds it to its header, or expands it, and keeps which in folds. Hide whitespace,
-// beside the layout switch, reads the diff again without changes of whitespace alone, or with them, and keeps which.
-export async function diffView(url, at, drafting, chat, viewed, missing, folds) {
+// diffView reads the diff at url and answers what shows it: its counts, the layout switch and its files' cards, or why it
+// couldn't be read. With chat, an archived branch's conversation ({ chat, post, moderate } as its subject has them), a card
+// lists its files first, the conversation's threads show under the lines they are on, or at the top of their files, and a
+// switcher picks which files show. With missing, a diff the API answers 404 for shows what missing answers in place of
+// the failure. With folds, the files its viewer collapsed (lib/folds.js foldedFiles), each file's card has Collapse, which
+// folds it to its header, or expands it, and keeps which in folds. Hide whitespace, beside the layout switch, reads the
+// diff again without changes of whitespace alone, or with them, and keeps which.
+export async function diffView(url, at, { chat = null, missing = null, folds = null } = {}) {
   const parts = h("div", { class: "diff-parts" });
   const choice = chosenWhitespace();
   const whitespace = { get ignored() { return choice.ignored(); }, set: (on) => { choice.set(on); return draw(); } };
-  const draw = async () => parts.replaceChildren(...(await diffParts(whitespaceURL(url, choice.ignored()), at, drafting, chat, viewed, missing, folds,
-    whitespace)).filter(Boolean));
+  const draw = async () => parts.replaceChildren(...(await diffParts(whitespaceURL(url, choice.ignored()), at, { chat, missing, folds, whitespace })).filter(Boolean));
   await draw();
   return [parts];
 }
 
 // diffParts are what diffView shows of the diff at url, as it reads it: its counts, Hide whitespace, which
 // whitespace ({ ignored, set(on) }) holds, the layout switch and its files' cards, or why it couldn't be read.
-async function diffParts(url, at, drafting, chat, viewed, missing, folds, whitespace) {
-  let d, threads, marks;
+async function diffParts(url, at, { chat, missing, folds, whitespace }) {
+  let d, threads;
   try {
-    // Threads or marks that can't be read leave the diff without them, and say so.
-    [d, threads, marks] = await Promise.all([api("GET", url), chat ? lineThreads(chat, drafting).catch((err) => ({ failed: err })) : null,
-      viewed ? viewedMarks(viewed).catch((err) => ({ failed: err })) : null]);
+    // Threads that can't be read leave the diff without them, and say so.
+    [d, threads] = await Promise.all([api("GET", url), chat ? lineThreads(chat).catch((err) => ({ failed: err })) : null]);
   } catch (err) {
     if (missing && err.status === 404) return missing();
     // A diff that hides whitespace and can't be read keeps Hide whitespace, to show it with whitespace again.
@@ -97,98 +64,66 @@ async function diffParts(url, at, drafting, chat, viewed, missing, folds, whites
       : "The changes couldn't be read: " + err.message),
     whitespace.ignored ? h("div", { class: "diff-stats" }, h("span", { class: "spacer" }), whitespaceBox(whitespace)) : null];
   }
-  let layout = savedLayout();
   const cards = h("div", { class: "diff-cards" });
   const unread = threads && threads.failed ? notice("warning", null, "The branch's threads on these lines couldn't be read: " + threads.failed.message) : null;
   if (unread) threads = null;
   if (threads) threads.follow(cards);
-  const unmarked = marks && marks.failed ? notice("warning", null, "Your Viewed marks couldn't be read: " + marks.failed.message) : null;
-  if (unmarked) marks = null;
-  // Why a mark didn't change, once one didn't.
-  const problem = h("div", { hidden: true });
-  if (marks) {
-    marks.fails((err) => { problem.replaceChildren(notice("warning", null, "The Viewed mark couldn't change: " + err.message)); problem.hidden = false; });
-    marks.listen(() => { problem.hidden = true; });
-  }
-  // How far each file's gaps show, kept while the layout changes: the n-th file's under n.
-  const repo = url.split("/").slice(0, 5).join("/");
-  const expansions = new Map();
-  const expansionOf = (f, i) => {
-    if (!expansions.has(i)) expansions.set(i, expansion(f, repo, d.head));
-    return expansions.get(i);
-  };
-  // The view its viewer last chose for Markdown files and MDX pages, and each such file's rendered change, read once it
-  // first shows.
-  const view = chosenView(), previews = new Map(), inTurn = oneAtATime();
-  const previewFor = (f, i) => {
-    if (!previewable(f)) return null;
-    if (!previews.has(i)) previews.set(i, isMDX(f.path) ? { view, mdx: mdxPages(repo, at, d, f, inTurn) }
-      : { view, rendered: null, read() { return this.rendered ??= api("GET", previewURL(repo, d, f)).catch((err) => { this.rendered = null; throw err; }); } });
-    return previews.get(i);
-  };
+  const changes = fileChanges({ repo: url.split("/").slice(0, 5).join("/"), at, d, threads });
+  // shownCards are the files' cards as they show, in the diff's order.
+  let shownCards = [];
   const draw = () => {
-    // The file that a link showed stays shown, folded or not as it was.
-    const linked = [...cards.children].findIndex((c) => c.classList.contains("diff-file-linked"));
-    const viewed = linked >= 0 && cards.children[linked].classList.contains("diff-file-viewed");
-    cards.replaceChildren(...d.files.map((f, i) => changedFileCard(f, i, at, d, drafting, threads, layout, marks, folds,
-      f.hunks.length ? expansionOf(f, i) : null, previewFor(f, i))));
-    if (linked < 0) return;
-    cards.children[linked].classList.add("diff-file-linked");
-    showViewed(cards.children[linked], viewed);
+    // The file that a link showed stays shown.
+    const linked = shownCards.findIndex(({ el }) => el.classList.contains("diff-file-linked"));
+    shownCards = d.files.map((f, i) => foldableCard(f, changes.card(i, { layout: layout.shown() }), folds));
+    cards.replaceChildren(...shownCards.map(({ el }) => el));
+    if (linked >= 0) shownCards[linked].el.classList.add("diff-file-linked");
+    if (shown) shown.paint();
   };
-  const drawAgain = () => { draw(); if (shown) shown.paint(); };
-  const switcher = segmentedControl("Layout", [{ value: "unified", words: "Unified" }, { value: "split", words: "Split" }], layout, (to) => {
-    layout = to;
-    try {
-      localStorage.setItem(layoutKey, to);
-    } catch {}
-    drawAgain();
-  }, { size: "s" });
+  const layout = layoutSwitch(draw);
   const files = d.files.length + d.filesLeftOut;
-  const list = chat && d.files.length ? filesCard(d, cards, marks, threads) : null;
-  const progress = marks && d.files.length ? viewedProgress(d.files, marks) : null;
-  const shown = list && (marks || threads) ? shownFiles(d.files, marks, threads, cards, list) : null;
-  // With Viewed marks, the stats row stays pinned under the island, its Viewed meter along its bottom (diff.css).
-  const stats = h("div", { class: progress ? "diff-stats diff-stats-pinned" : "diff-stats" },
+  const list = chat && d.files.length ? filesCard(d, cards, threads) : null;
+  const shown = list && threads ? shownFiles(d.files, threads, cards, list) : null;
+  const stats = h("div", { class: "diff-stats" },
     h("span", {}, files ? plural(files, "file") + " changed" : "No files changed"),
     files ? diffStat(d.additions, d.deletions) : null,
-    progress ? progress.count : null,
-    h("div", { class: "diff-stats-controls" }, shown ? shown.switcher : null, d.files.length || whitespace.ignored ? whitespaceBox(whitespace) : null, d.files.length ? switcher : null),
-    progress ? progress.meter : null);
-  if (progress) keepPinnedHeight(stats);
-  drawAgain();
-  if (threads) revealLinked(threads);
+    h("div", { class: "diff-stats-controls" }, shown ? shown.switcher : null, d.files.length || whitespace.ignored ? whitespaceBox(whitespace) : null, d.files.length ? layout.el : null));
+  draw();
+  if (threads) revealLinked(threads, (el) => shownCards.find((card) => card.el === el).showLines());
   // With room, the Files card sits left of the cards and scrolls on its own (diff.css); without, it stands above them.
   const body = list ? besideFiles(list, cards) : d.files.length ? cards : null;
-  return [stats, unread, unmarked, problem, shown ? shown.note : null, body,
-    d.filesLeftOut ? h("p", { class: "diff-left-out" }, plural(d.filesLeftOut, "more file") + " changed past the 3,000 a diff shows.") : null];
+  return [stats, unread, shown ? shown.note : null, body, leftOut(d)];
+}
+
+// leftOut says how many of diff d's files don't show, past the most that a diff shows, or null while all of them do.
+export const leftOut = (d) => d.filesLeftOut ? h("p", { class: "diff-left-out" }, plural(d.filesLeftOut, "more file") + " changed past the 3,000 a diff shows.") : null;
+
+// foldableCard is file f's card, with Collapse before its path where folds keep which files its viewer collapsed. A link
+// to a file shows it though the shown files leave it out.
+function foldableCard(f, fileCard, folds) {
+  if (folds) fileCard.header.firstChild.prepend(foldButton(f, fileCard.el, folds));
+  else setOpener(fileCard.el, () => fileCard.el.classList.add("diff-file-linked"));
+  return fileCard;
 }
 
 // revealedArrival is the arrival (lib/place.js) whose message a diff last brought into view: the page drawn again leaves
 // the viewer where they scrolled since.
 let revealedArrival = null;
 
-// showLinked shows card, the file a link leads to, unfolded, when Viewed folds it or the shown files leave it out.
-function showLinked(card) {
-  showViewed(card, false);
-  card.classList.add("diff-file-linked");
-}
-
 // revealLinked brings the message the page's address names into view, when threads (lib/diffthreads.js) hold it, once
-// the page shows the diff: it unfolds the file's card, which Viewed folds or the shown files leave out, and shows a Markdown
-// file's lines in place of its Preview. Until then each frame looks again, for up to two seconds.
-function revealLinked(threads, frames = 120) {
+// the page shows the diff: its file's card shows though the shown files leave it out, with its lines in place of a
+// document's Preview (showLines). Until then each frame looks again, for up to two seconds.
+export function revealLinked(threads, showLines, frames = 120) {
   if (!linkedMessage() || revealedArrival === arrival || !threads.linked()) return;
   requestAnimationFrame(() => {
     const el = threads.linked();
     if (!el || !el.isConnected) {
-      if (frames) revealLinked(threads, frames - 1);
+      if (frames) revealLinked(threads, showLines, frames - 1);
       return;
     }
     revealedArrival = arrival;
-    const card = el.closest(".diff-card");
-    showLinked(card);
-    if (card.querySelector(".diff-source")?.hidden) card.querySelector(".diff-view").show("source");
+    const fileCard = el.closest(".diff-card");
+    fileCard.classList.add("diff-file-linked");
+    showLines(fileCard);
     settle();
     reveal(el, "center");
   });
@@ -204,163 +139,66 @@ function whitespaceBox(whitespace) {
   return option(box, "Hide whitespace", null, { class: "diff-whitespace" });
 }
 
-// viewedProgress shows how far a signed-in viewer has read a diff's files, as marks keeps their Viewed marks. It answers
-// two parts. count is "Viewed X / Y": the files they marked, out of the files the diff shows. meter holds the same
-// share as a Meter. Each part redraws as a mark changes.
-function viewedProgress(files, marks) {
-  const count = h("span", { class: "diff-stats-viewed" });
-  const meter = h("div", { class: "diff-stats-meter" });
-  const paint = () => {
-    const viewed = files.filter((f) => marks.has(f)).length;
-    count.replaceChildren("Viewed " + viewed + " / " + files.length);
-    meter.replaceChildren(shareMeter("Files viewed", viewed / files.length, null, { tone: "success", fill: true }));
-  };
-  marks.listen(paint);
-  paint();
-  return { count, meter };
-}
-
-// keepPinnedHeight tells the parts of the diff that stick below its pinned stats row how tall the row is, as it wraps
-// in a narrow window.
-function keepPinnedHeight(stats) {
-  new ResizeObserver(() => {
-    if (stats.isConnected) stats.parentElement.style.setProperty("--diff-pinned-height", stats.getBoundingClientRect().height + "px");
-  }).observe(stats);
-}
-
-// shownFiles picks which of a diff's files show, each its card in cards and its row in list, the Files card: all of
-// them; with marks, those its viewer has not marked Viewed; with threads, those with unresolved comments. It answers
-// three parts. switcher picks one of these, and this browser keeps the choice. note says why no file shows once the
-// choice leaves out every file; list hides then. paint shows the choice again on cards drawn anew. A file comes and
-// goes as its mark or its threads change.
-function shownFiles(files, marks, threads, cards, list) {
-  const options = [{ value: "all", words: "All" }, marks ? { value: "not-viewed", words: "Not viewed" } : null, threads ? { value: "with-comments", words: "With comments" } : null].filter(Boolean);
+// shownFiles picks which of a diff's files show, each its card in cards and its row in list, the Files card: all of them,
+// or those with unresolved comments, as threads tell. It answers three parts. switcher picks one of these, and this
+// browser keeps the choice. note says why no file shows once the choice leaves out every file; list hides then. paint
+// shows the choice again on cards drawn anew. A file comes and goes as its threads change.
+function shownFiles(files, threads, cards, list) {
   const kept = keptText(shownFilesKey);
-  const choice = () => options.some(({ value }) => value === kept.value()) ? kept.value() : "all";
-  const note = h("p", { class: "diff-left-out", hidden: true });
+  const choice = () => kept.value() === "with-comments" ? "with-comments" : "all";
+  const note = h("p", { class: "diff-left-out", hidden: true }, "No file has unresolved comments. Choose All to see every file.");
   const paint = () => {
-    const chosen = choice();
-    const commented = files.map((f) => !!threads && threads.tally(pathsOf(f)).open > 0);
-    const leftOut = chosen === "not-viewed" ? files.every((f) => marks.has(f)) : chosen === "with-comments" && !commented.includes(true);
-    chooseSegment(switcher, chosen);
-    for (const el of [cards, list]) {
-      el.classList.toggle("diff-hide-viewed", chosen === "not-viewed");
-      el.classList.toggle("diff-only-commented", chosen === "with-comments");
-    }
+    const isFiltered = choice() === "with-comments", commented = files.map((f) => threads.tally(pathsOf(f)).open > 0);
+    chooseSegment(switcher, choice());
+    for (const el of [cards, list]) el.classList.toggle("diff-only-commented", isFiltered);
     commented.forEach((on, i) => {
       list.rows[i].classList.toggle("diff-file-commented", on);
-      showCommented(cards.children[i], on, chosen === "with-comments");
+      showCommented(cards.children[i], on, isFiltered);
     });
-    list.hidden = leftOut;
-    note.hidden = !leftOut;
-    note.replaceChildren(chosen === "not-viewed" ? "You viewed every file. Choose All to see them again." : "No file has unresolved comments. Choose All to see every file.");
+    list.hidden = isFiltered && !commented.includes(true);
+    note.hidden = !list.hidden;
   };
-  const switcher = segmentedControl("Files shown", options, choice(), (value) => {
+  const switcher = segmentedControl("Files shown", [{ value: "all", words: "All" }, { value: "with-comments", words: "With comments" }], choice(), (value) => {
     kept.set(value);
-    for (const card of cards.children) card.classList.remove("diff-file-linked");
+    for (const fileCard of cards.children) fileCard.classList.remove("diff-file-linked");
     paint();
   }, { size: "s" });
-  if (marks) marks.listen(paint);
-  if (threads) threads.listen("shown", paint);
+  threads.listen("shown", paint);
   return { switcher, note, paint };
 }
 
 // showCommented marks card as a file with unresolved comments, or no longer one. A card that this hides, while only
-// files with comments show, leaves its place to the next file, as one that Viewed hides does.
+// files with comments show, leaves its place to the next file.
 function showCommented(card, on, only) {
   const mark = (is) => card.classList.toggle("diff-file-commented", is);
   if (only && !on && card.classList.contains("diff-file-commented")) foldReadingOn(card, card.children[0], () => mark(false), () => mark(true));
   else mark(on);
 }
 
-// showViewed marks card as a file its viewer viewed, which folds it, and which Not viewed hides, or no longer one.
-function showViewed(card, viewed) {
-  card.classList.toggle("diff-file-viewed", viewed);
-  foldDiffCard(card, viewed);
-}
-
 // besideFiles is list, the Files card, and cards, the files' changes, which sit side by side where there is room
 // (diff.css), with a handle between them that sets how wide list is. This browser keeps the width.
 function besideFiles(list, cards) {
-  const width = keptText(filesWidthKey);
-  const show = (px) => body.style.setProperty("--diff-files-width", px ? px + "px" : "");
-  const handle = resizeHandle("Width of Files", {
-    range: () => ({ min: filesMinWidth, max: body.clientWidth * filesMaxShare, width: list.getBoundingClientRect().width }),
-    resize: show, kept: (px) => width.set(String(px)), reset: () => { width.set(""); show(0); },
-  });
-  const body = h("div", { class: "diff-body" }, list, handle, cards);
-  show(Number.parseInt(width.value(), 10));
+  const body = h("div", { class: "diff-body" });
+  body.append(list, filesWidthHandle(list, { maxWidth: () => body.clientWidth * filesMaxShare, show: (width) => body.style.setProperty("--diff-files-width", width ? width + "px" : "") }), cards);
   return body;
 }
 
-// expansion is how far the gaps of file f of a diff show (lib/context.js), and its text at the diff's head, read from
-// repository repo (the API's path) once its viewer first asks for more: read() answers the text, as fileLines splits
-// it, and sizes the gap after the last hunk; a file whose text the API doesn't answer rejects, and a read that failed
-// is tried again.
-function expansion(f, repo, head) {
-  const ex = { gaps: fileGaps(f.hunks), file: null, reading: null };
-  // A binary or cut-short file's text can't fill its gaps, so it shows its hunks alone.
-  if (f.binary || f.truncated) for (const g of ex.gaps) g.size = 0;
-  ex.read = () => ex.reading ??= api("GET", repo + "/blob?ref=" + encodeURIComponent(head) + "&path=" + encodeURIComponent(f.path)).then((b) => {
-    if (b.binary || b.truncated || typeof b.text !== "string") throw new Error("it is too large to show here");
-    ex.file = fileLines(b.text);
-    sizeEnd(ex.gaps, ex.file.lines.length);
-    return ex.file;
-  }).catch((err) => {
-    ex.reading = null;
-    throw err;
-  });
-  return ex;
-}
-
-// pathOf is how a file's change names it: its path, after the one it had for a renamed file.
-const pathOf = (f) => f.oldPath ? f.oldPath + " → " + f.path : f.path;
-
-// viewedMarks reads a viewer's Viewed marks on a branch at url and answers what keeps them: has(f) tells whether the
-// diff's file f is marked at the content it shows, so a file changed since its mark shows unviewed again; set(f, on)
-// marks it there, or takes its mark off, then tells each of listen's listeners; fail(err) and fails(listener) say why
-// a mark didn't change.
-async function viewedMarks(url) {
-  let files = (await api("GET", url)).files;
-  const listeners = [], failures = [];
-  return {
-    has: (f) => !!files[f.path] && (files[f.path].object || "") === (f.object || ""),
-    listen: (fn) => listeners.push(fn),
-    fails: (fn) => failures.push(fn),
-    fail: (err) => failures.forEach((fn) => fn(err)),
-    async set(f, on) {
-      // A file the branch deletes has no object: its mark holds none.
-      const mark = on ? (f.object ? { object: f.object } : {}) : null;
-      files = (await api("PATCH", url, { files: { [f.path]: mark } }, { "Content-Type": "application/merge-patch+json", "If-Match": "*" })).files;
-      listeners.forEach((fn) => fn());
-    },
-  };
-}
-
-// filesCard is the card that lists a diff's files (Files), each with Copy path, what it adds and removes, and a link down to its
-// change among cards, the n-th file's the n-th card; with marks, a file marked Viewed shows muted, with a check, and its
-// row hides while the viewer shows the files not viewed. With threads, a file that holds review threads counts them.
-// Clicking its header collapses the card to the header, or expands it again, and this browser keeps which. The card's
-// rows hold the files' rows, in the diff's order.
-function filesCard(d, cards, marks, threads) {
+// filesCard is the card that lists a diff's files (Files), each a link down to its change among cards, the n-th file's the
+// n-th card. With threads, a file that holds review threads counts them. Clicking its header collapses the card to the
+// header, or expands it again, and this browser keeps which. The card's rows hold the files' rows, in the diff's order.
+function filesCard(d, cards, threads) {
   const down = (i) => (e) => {
     e.preventDefault();
-    const card = cards.children[i];
-    if (card) reveal(card, "start");
+    const fileCard = cards.children[i];
+    if (fileCard) reveal(fileCard, "start");
   };
-  const rows = d.files.map((f, i) => changedFile({ ...f, href: "#file-" + (i + 1), path: pathOf(f), open: down(i), copy: copyPath(f, "diff-files-copy"), threads: threads ? countOf(f, threads, "files") : null }));
-  if (marks) {
-    const paint = () => rows.forEach((row, i) => {
-      const viewed = marks.has(d.files[i]);
-      row.view(viewed);
-      row.el.classList.toggle("diff-file-viewed", viewed);
-    });
-    paint();
-    marks.listen(paint);
-  }
-  const filesList = card({ class: "diff-files", "aria-label": "Files" }, changedFiles(rows.map((row) => row.el), "diff-files-list"));
+  const rows = d.files.map((f, i) => {
+    const slash = f.path.lastIndexOf("/");
+    return changedFile({ ...f, href: "#file-" + (i + 1), number: i + 1, name: f.path.slice(slash + 1), title: f.path, under: f.path.slice(0, Math.max(slash, 0)), open: down(i), threads: threads ? countOf(f, threads, "files") : null }).el;
+  });
+  const filesList = card({ class: "diff-files", "aria-label": "Files" }, changedFiles(rows, { id: "diff-files-list" }));
   filesList.prepend(filesHeader(filesList));
-  filesList.rows = rows.map((row) => row.el);
+  filesList.rows = rows;
   return filesList;
 }
 
@@ -397,46 +235,6 @@ function filesHeader(card) {
   }, class: "diff-files-header" });
 }
 
-// pathsOf are the paths file f's threads name: its own, and for a renamed file its old one.
-const pathsOf = (f) => f.oldPath ? [f.path, f.oldPath] : [f.path];
-
-// countOf counts the review threads on file f (threadCount), again as threads resolve or reopen. A renamed file counts
-// the threads on its old path too. place names where the count sits, the Files card or the file's own card, so a count
-// drawn again in its place takes over from the one before it.
-function countOf(f, threads, place) {
-  const paths = pathsOf(f), { el, count } = threadCount();
-  const paint = () => {
-    const { open, resolved } = threads.tally(paths);
-    count(open, resolved);
-  };
-  paint();
-  threads.listen(place + "\n" + f.path, paint);
-  return el;
-}
-
-// viewedBox is a file's Viewed checkbox in its card's header, which folds card while the viewer has f marked Viewed in
-// marks, and marks it, or takes the mark off, when they check it; a mark that doesn't change unfolds it again. Checked
-// while header is pinned over the file's lines, it brings the next file to the top, to read on from its first line,
-// and a mark that then doesn't change returns its viewer to where they were.
-function viewedBox(f, card, header, marks) {
-  const fold = (on) => showViewed(card, on);
-  const box = checkbox({ checked: marks.has(f), "aria-label": "Viewed " + f.path, onchange: () => {
-    const on = box.checked;
-    box.disabled = true;
-    // undo takes back what checking it, or clearing it, showed: its viewer folds the file and reads on, or unfolds it.
-    const undo = on ? foldReadingOn(card, header, () => fold(true), () => fold(false)) : () => fold(true);
-    if (!on) fold(false);
-    marks.set(f, on).then(() => { box.disabled = false; }, (err) => {
-      box.disabled = false;
-      box.checked = !on;
-      undo();
-      marks.fail(err);
-    });
-  } });
-  fold(box.checked);
-  return option(box, "Viewed");
-}
-
 // foldButton is a file's Collapse button, first in its card's header: chevron-down while card shows the file's change,
 // chevron-right while it is folded to its header. Pressing it folds card, or expands it, and keeps which in folds. A link
 // to the file expands it as a press does.
@@ -456,451 +254,4 @@ function foldButton(f, card, folds) {
   paint();
   setOpener(card, () => fold(false));
   return button;
-}
-
-// copyPath is a file's Copy path button, beside its path, with a class of its place, if any: it copies the path the file
-// has in the diff's head.
-function copyPath(f, className) {
-  const button = copyIcon(f.path, "Copy path " + f.path);
-  if (className) button.classList.add(className);
-  return button;
-}
-
-// changedFileCard is d's i-th file's change (Diff card): Collapse with folds, its path, Copy path, what it adds and removes, Full file
-// with ex, a menu to its file, and Viewed with marks, last, over its hunks, laid out as layout says, or why it shows none;
-// threads draws the threads on its lines under them. With ex (expansion), each hunk's header row, and a row after the
-// last hunk while the file goes on, show more of the unchanged lines around the changes, and Full file shows them all,
-// or the changes alone again. With preview (a Markdown file's rendered change and its viewer's chosen view), its header
-// has Source and Preview, and Preview shows the document in place of the lines, the old beside the new when layout is
-// split, with a Full file of its own, which opens the document's folds.
-function changedFileCard(f, i, at, d, drafting, threads, layout, marks, folds, ex, preview) {
-  const file = f.status === "deleted" ? (d.base ? at.blob(d.base, f.path) : null) : at.blob(d.head, f.path);
-  const more = moreButton("More for " + f.path, () => fileItems(f, file));
-  const { el: card, header } = diffCard("file-" + (i + 1), f.path, pathOf(f), copyPath(f), f.binary ? null : diffStat(f.additions, f.deletions),
-    threads ? countOf(f, threads, "card") : null);
-  const notes = [];
-  if (f.oldMode && f.mode && f.oldMode !== f.mode) notes.push("Mode " + f.oldMode + " → " + f.mode + ".");
-  if (f.binary) notes.push("A binary file: its lines don't show.");
-  else if (f.truncated) notes.push("Too large to show here: " + plural(f.additions + f.deletions, "line") + " changed.");
-  else if (!f.hunks.length && !notes.length) notes.push(f.status === "renamed" ? "Renamed without changes." : f.status === "added" ? "An empty file, added." : "An empty file.");
-  const drafter = drafting ? lineDrafter(f, d, drafting) : null;
-  // What shows under a line: the threads on it, then the comments drafted on it.
-  const below = (l, row) => [...(threads ? threads.under(anchorOf(f, d, l), row) : []), ...(drafter ? drafter.drafted(l) : [])];
-  // The file's threads head its card, and each line drawn takes its own from there.
-  const top = threads ? () => threads.top(pathsOf(f)) : null;
-  const rowsOf = (lines) => layout === "split" ? splitRows(lines, drafter, below) : unifiedRows(lines, drafter, below);
-  const loose = top ? top() : null;
-  const { body, problem, fullButton } = f.hunks.length ? hunksView(f, ex, layout, rowsOf, top) : {};
-  // A file with a Preview keeps its lines apart, so that Preview hides them whole.
-  const source = preview ? h("div", { class: "diff-source" }, problem, body) : null;
-  card.append(...notes.map((n) => diffNote(n)), ...[loose, ...(source ? [source] : [problem, body])].filter(Boolean));
-  // Full file shows on every file, so the header's buttons stay in the same places. It is disabled when the change
-  // already shows the whole file, or shows no lines.
-  const full = fullButton || noFullFileButton(f);
-  if (folds) header.prepend(foldButton(f, card, folds));
-  else setOpener(card, () => showLinked(card));
-  if (preview) header.append(...viewSwitch(f, d, preview, card, [source, full], { threads, drafting }, layout));
-  header.append(full, more);
-  if (marks) header.append(viewedBox(f, card, header, marks));
-  return card;
-}
-
-// mdxPages are MDX page f's pages in diff d, read from the repository at repo (the API's path) and rendered once each
-// first shows: page(side) answers the page before the change ("old", at d's base) or after it ("new", at its head) as
-// mdxPage renders it. A side that can't be read is read again when next asked. inTurn (oneAtATime) renders the diff's
-// pages one after another, so that a diff of many pages, opened on Preview, starts one renderer at a time, in the
-// cards' order. change() answers what changed between the two (mdxChange), compared once.
-function mdxPages(repo, at, d, f, inTurn) {
-  const pages = new Map();
-  const page = (side) => {
-    if (pages.has(side)) return pages.get(side);
-    const [sha, path] = side === "old" ? [d.base, f.oldPath || f.path] : [d.head, f.path];
-    const rendered = inTurn(() => api("GET", repo + "/blob?" + new URLSearchParams({ ref: sha, path })).then((b) => {
-      const why = untextual(b);
-      if (why) throw new Error(path + " can't be read: " + why);
-      return mdxPage(repo, at, sha, b);
-    })).catch((err) => { pages.delete(side); throw err; });
-    pages.set(side, rendered);
-    return rendered;
-  };
-  let compared = null;
-  const change = () => compared ??= mdxChange(repo, page).then((answer) => { if (answer.unmarked) compared = null; return answer; });
-  return { page, change };
-}
-
-// mdxChange is what changed between an MDX page's two sides, page("old") and page("new"), as one document with its
-// marks (changeOf), which the API compares, or { unmarked }, why it has none: a side can't be read or shown, the two
-// can't be compared, or they differ in their stylesheets alone.
-async function mdxChange(repo, page) {
-  try {
-    const [before, after] = await Promise.all([page("old"), page("new")]);
-    if (after.error !== undefined) return { unmarked: "the page can't be shown." };
-    if (before.error !== undefined) return { unmarked: "the page before it can't be shown. " + sentence(before.error) };
-    const change = await changeOf(before, after, (oldHTML, newHTML) => api("POST", repo + "/html-diff", { oldHTML, newHTML }));
-    return change.restyled && !change.changed ? { unmarked: "only the page's styles changed." } : change;
-  } catch (err) {
-    return { unmarked: sentence(err.message) };
-  }
-}
-
-// oneAtATime answers a function that runs each work it is given, a function that answers a promise, once the work given
-// before it has ended, whether it succeeded or not, and answers the work's own promise.
-function oneAtATime() {
-  let last = Promise.resolve();
-  return (work) => {
-    const turn = last.then(work);
-    last = turn.catch(() => {});
-    return turn;
-  };
-}
-
-// viewSwitch is a Markdown file's Source and Preview switch in its card's header (View), with Preview's own Full file
-// after it. Preview's Full file takes the place of Source's. It is disabled while the document has no folds.
-// Source shows the file's lines, which are source (the elements that hold its hunks and Full file). Preview
-// hides them and shows, at the card's end, the document as the API rendered its change (preview.read), with the marks
-// drawn on it, laid out as layout says, under a line that counts the threads and drafted comments its lines carry
-// (comments: the diff's threads and drafting), which only Source shows. While the document folds blocks, Full file
-// opens every fold, or closes them again. A change that leaves the document as it was says so, and one that couldn't
-// be rendered says why and goes back to Source. Its viewer's choice is kept for every Markdown file (preview.view).
-// An MDX page's Preview (preview.mdx) shows its change the same way, compared once the browser has rendered both pages
-// (mdxDocuments).
-function viewSwitch(f, d, preview, card, source, comments, layout) {
-  const pane = h("div", { class: "diff-preview", hidden: true });
-  // Why the preview didn't show, once it didn't.
-  const failed = diffNote();
-  card.append(failed, pane);
-  const switcher = segmentedControl("View of " + f.path, [{ value: "source", words: "Source" }, { value: "preview", words: "Preview" }], null, (value) => choose(value), { size: "s", class: "diff-view" });
-  // folds are the document's folds as the pane shows them, set once it shows a document that has any.
-  let folds = null;
-  const fullButton = iconButton("unfold-vertical", "Full file", { hidden: true, onclick: () => folds.toggle() });
-  const paint = (value) => {
-    chooseSegment(switcher, value);
-    for (const el of source) if (el) el.hidden = value === "preview";
-    pane.hidden = value !== "preview";
-    fullButton.hidden = value !== "preview";
-    if (!folds) paintNoFullFile(fullButton, f);
-  };
-  // choose keeps the view its viewer asked for, from the header or from Preview's own way to Source, and shows it.
-  const choose = (value) => { preview.view.set(value); show(value); };
-  // shown is the view the card shows now: a rendered change that arrives after its viewer left Preview draws nothing.
-  let shown = "source";
-  const show = async (value) => {
-    shown = value;
-    folds = null;
-    paint(value);
-    if (value !== "preview") return;
-    failed.hidden = true;
-    pane.replaceChildren(diffNote("Rendering…"));
-    try {
-      const documents = await (preview.mdx ? mdxDocuments(preview.mdx, layout, f.status) : preview.read().then((rendered) => renderedChange(rendered, layout, f.status)));
-      if (shown !== "preview") return;
-      if (documents && documents.folds) folds = foldsOf(documents.frames, (on) => paintFullButton(fullButton, f, on));
-      pane.replaceChildren(...previewContent(f, d, documents, comments, () => choose("source")));
-      paint(value);
-    } catch (err) {
-      if (shown !== "preview") return;
-      failed.textContent = "The preview couldn't be made: " + err.message;
-      show("source");
-      failed.hidden = false;
-    }
-  };
-  show(preview.view.get());
-  // A thread a link names shows its lines (revealLinked), leaving the viewer's choice as it is.
-  switcher.show = show;
-  return [switcher, fullButton];
-}
-
-// renderedChange is change, a rendered change ({ html, changed }, and the document's own style when it has one), in the
-// frames that draw its marks, laid out as layout says: one document with everything the change added and removed, or,
-// split, the old document beside the new. A file the change added has no old document, and one it deleted no new one:
-// status (the file's) leaves that side empty, as a split's lines do. It answers the element that holds them, the frames,
-// and whether the document has folds, or null for a change that leaves the document as it was.
-function renderedChange({ html, changed, style }, layout, status) {
-  if (!changed) return null;
-  const folds = hasFolds(html);
-  if (layout !== "split") {
-    const frame = renderedFrame(html, { style, change: true });
-    return { element: frame, frames: [frame], folds };
-  }
-  const sides = splitSides(status).map((side) => side && renderedFrame(html, { style, change: true, side }));
-  return { element: diffSides(sides), frames: sides.filter(Boolean), folds };
-}
-
-// mdxDocuments are what an MDX page's Preview shows of its change (mdx, mdxPages), laid out as layout says: a page the
-// change left on both sides with its marks and folds, as renderedChange draws them, or null when it renders the same;
-// and one it added or deleted, or whose change has no marks, as its pages (renderedPages), with a note that says why
-// it has none.
-async function mdxDocuments(mdx, layout, status) {
-  if (splitSides(status).includes(null)) return renderedPages(mdx.page, layout, status);
-  const change = await mdx.change();
-  if (change.unmarked) return { ...await renderedPages(mdx.page, layout, status), note: "The change isn't marked: " + change.unmarked };
-  return renderedChange(change, layout, status);
-}
-
-// renderedPages are an MDX page's pages (page, mdxPages) as its file's page shows them, in its own padding, laid out as
-// layout says: the page after the change, or before it for a file the change deleted, or, split, the old page beside
-// the new, with the side the file lacks left empty, as renderedChange does.
-async function renderedPages(page, layout, status) {
-  const shown = async (side) => fileDocument(await mdxFrame(await page(side), documentTitles[side]));
-  if (layout !== "split") return { element: await shown(status === "deleted" ? "old" : "new"), frames: [] };
-  const sides = await Promise.all(splitSides(status).map((side) => (side ? shown(side) : null)));
-  return { element: diffSides(sides), frames: [] };
-}
-
-// foldsOf are the folds of a rendered change that frames show, each frame the same document: toggle() opens them all,
-// or closes them once all are open, and a fold its viewer opens or closes in one frame does the same in the others, so
-// the sides of a split stay in step. painted(on) hears whether all are open, at first and after each change.
-function foldsOf(frames, painted) {
-  const all = () => frames.map((frame) => [...(frame.contentDocument ? frame.contentDocument.querySelectorAll("details.md-fold") : [])]);
-  const allOpen = () => all().every((folds) => folds.every((fold) => fold.open));
-  for (const frame of frames) frame.addEventListener("load", () => {
-    // A toggle doesn't bubble, so the document hears it on its way down.
-    frame.contentDocument.addEventListener("toggle", (e) => {
-      const mine = [...frame.contentDocument.querySelectorAll("details.md-fold")], n = mine.indexOf(e.target);
-      if (n < 0) return;
-      for (const folds of all()) if (folds[n]) folds[n].open = e.target.open;
-      painted(allOpen());
-    }, true);
-  });
-  painted(false);
-  return {
-    toggle() {
-      const open = !allOpen();
-      for (const folds of all()) for (const fold of folds) fold.open = open;
-      painted(open);
-    },
-  };
-}
-
-// previewContent is what a Markdown file's Preview shows of file f of diff d's change: how many threads, drafted
-// comments and drafted replies its lines carry, with a way to Source (toSource), which shows them; then documents, the change as the API
-// rendered it, in its frames, under the note it comes with, if any, or, for a change that leaves the document as it was
-// (none), a line that says so.
-function previewContent(f, d, documents, comments, toSource) {
-  const sides = sidesOf(d, f);
-  const threadCount = comments.threads ? sides.reduce((n, [sha, path]) => n + comments.threads.countAt(sha, path), 0) : 0;
-  const draftCount = comments.drafting ? draftsOn(comments.drafting.comments, sides) : 0;
-  const replyCount = comments.threads ? sides.reduce((n, [sha, path]) => n + comments.threads.draftsAt(sha, path), 0) : 0;
-  const sourceLink = () => ghostButton("Show Source", { size: "xs", onclick: toSource });
-  const note = commentsNote(threadCount, draftCount, replyCount);
-  return [...(note ? [diffNote(note, sourceLink())] : []), ...(documents && documents.note ? [diffNote(documents.note)] : []),
-    documents ? documents.element : diffNote("No visible changes. See Source.")];
-}
-
-// hunksView is the lines of file f's hunks, laid out as layout says, rowsOf drawing lines in it, with what ex (its
-// expansion) shows of the lines around them: each hunk's header row, and a row after the last hunk while the file goes
-// on, show more of them, in place, so the rest of the card and comments being written in it stay. It answers the body
-// (the lines, or a long change folded until its viewer asks), problem (why more of the file didn't show, once it
-// didn't) and fullButton (Full file, which shows the whole file or the changes alone again, while the file has lines
-// outside its hunks). A hunk's header goes once every line between it and the change above, or the file's start,
-// shows, so the two read as one.
-function hunksView(f, ex, layout, rowsOf, fresh) {
-  // Why more of the file didn't show, once it didn't.
-  const problem = diffNote();
-  // gapRows are the rows of the gaps that show (diffGap), the n-th gap's under n; drawn tells whether the
-  // hunks' lines show yet.
-  let gapRows = [], drawn = false, body, fullButton = null;
-  const count = f.hunks.length;
-  const shows = (n) => rowShows(ex.gaps[n], n, count);
-  const paintGap = (n) => {
-    if (shows(n)) gapRows[n].buttons.replaceChildren(...gapControls(ex.gaps[n], n, count).map((kind) => expandButton(f, ex.gaps[n], kind, () => showMore(n, kind))));
-    else {
-      gapRows[n].el.remove();
-      gapRows[n] = null;
-    }
-  };
-  const gapRow = (n) => {
-    gapRows[n] = diffGap(n < count ? hunkHead(f.hunks[n]) : "", layout === "split");
-    paintGap(n);
-    return gapRows[n].el;
-  };
-  // rows are the hunks' lines between their gaps, each gap's lines that show around its row.
-  const rows = () => {
-    gapRows = [];
-    drawn = true;
-    if (fresh) fresh();
-    const out = [];
-    for (let n = 0; n <= count; n++) {
-      const g = ex.gaps[n];
-      out.push(...rowsOf(shownLines(g, ex.file, "top")));
-      if (shows(n)) out.push(gapRow(n));
-      out.push(...rowsOf(shownLines(g, ex.file, "bottom")));
-      if (n < count) out.push(...rowsOf(f.hunks[n].lines));
-    }
-    return diffLines(out, layout === "split");
-  };
-  const redraw = () => {
-    const next = rows();
-    body.replaceWith(next);
-    body = next;
-  };
-  // allShown tells whether every unchanged line of the file shows, its whole file.
-  const allShown = () => !!ex.file && ex.gaps.every((g) => hiddenLines(g) === 0);
-  const paintFull = () => { if (fullButton) paintFullButton(fullButton, f, allShown()); };
-  const read = (showReading) => readFile(ex, showReading, problem);
-  // showMore shows more of the n-th gap's lines: a step over the change below it (up), under the change above it
-  // (down), or all that are left (all), in place, so the rest of the card, and comments being written in it, stay.
-  const showMore = async (n, kind) => {
-    const head = gapRows[n];
-    if (!await read((on) => { for (const button of head.buttons.children) button.disabled = on; }) || gapRows[n] !== head) return;
-    const g = ex.gaps[n];
-    if (kind === "up") head.el.after(...rowsOf(showLines(g, ex.file, "bottom", step)));
-    else head.el.before(...rowsOf(showLines(g, ex.file, "top", kind === "all" ? hiddenLines(g) : step)));
-    paintGap(n);
-    paintFull();
-  };
-  // toggleFull shows the whole file, or, when it shows, the changes alone again.
-  const toggleFull = async () => {
-    if (allShown()) {
-      for (const g of ex.gaps) g.top = g.bottom = 0;
-      redraw();
-    } else if (await read((on) => (on ? showBusy : showReady)(fullButton))) {
-      for (let n = 0; n <= count; n++) {
-        const g = ex.gaps[n], hidden = hiddenLines(g);
-        if (!hidden) continue;
-        const lines = showLines(g, ex.file, "top", hidden);
-        if (drawn && gapRows[n]) gapRows[n].el.before(...rowsOf(lines));
-      }
-      if (drawn) gapRows.forEach((head, n) => { if (head) paintGap(n); });
-      else redraw();
-    }
-    paintFull();
-  };
-  const lineCount = f.hunks.reduce((n, hk) => n + hk.lines.length, 0);
-  body = lineCount <= longFile ? rows() : diffNote("A long change, folded.", secondaryButton("Show " + plural(lineCount, "line"), { size: "xs", onclick: redraw }));
-  if (ex.gaps.some((g) => g.size !== 0)) {
-    fullButton = iconButton("unfold-vertical", "Full file", { onclick: toggleFull });
-    paintFull();
-  }
-  return { body, problem, fullButton };
-}
-
-// readFile reads the text of the file whose expansion is ex, once, and answers whether it could; showReading(on) shows
-// on what its viewer pressed that it is being read, and problem says why it couldn't, and hides once it could.
-async function readFile(ex, showReading, problem) {
-  showReading(true);
-  try {
-    await ex.read();
-    problem.hidden = true;
-    return true;
-  } catch (err) {
-    problem.textContent = "More of the file couldn't be read: " + err.message;
-    problem.hidden = false;
-    return false;
-  } finally {
-    showReading(false);
-  }
-}
-
-// expandButton is the button of gap g of file f that shows what kind (lib/context.js gapControls) names of its lines when
-// pressed.
-const expandButton = (f, g, kind, press) => kind === "all" ? diffGapButton("all", "Show " + plural(hiddenLines(g), "hidden line"), f.path, press)
-  : kind === "up" ? diffGapButton("above", "Show more lines above", f.path, press) : diffGapButton("below", "Show more lines below", f.path, press);
-
-// paintFullButton draws file f's Full file button as whether its whole file shows: unfold-vertical, which shows it,
-// or fold-vertical, which shows its changes alone again.
-function paintFullButton(button, f, on) {
-  button.disabled = false;
-  button.setAttribute("aria-pressed", String(on));
-  if (on) setIcon(button, "fold-vertical", "Show changes only in " + f.path, "Show changes only");
-  else setIcon(button, "unfold-vertical", "Show full file of " + f.path, "Show full file");
-}
-
-// paintNoFullFile draws file f's Full file button disabled and dimmed. There is no more of the file to show.
-function paintNoFullFile(button, f) {
-  button.disabled = true;
-  button.removeAttribute("aria-pressed");
-  setIcon(button, "unfold-vertical", "No more of " + f.path + " to show", "No more of the file to show");
-}
-
-// noFullFileButton is file f's Full file button when there is no more of the file to show. It is disabled, and it
-// keeps its place in the header.
-function noFullFileButton(f) {
-  const button = iconButton("unfold-vertical", "Full file");
-  paintNoFullFile(button, f);
-  return button;
-}
-
-// fileItems are the rows of a file's menu: View file, at the commit that holds it, and Copy path.
-const fileItems = (f, file) => [file ? menuItem("View file", { glyph: "file", href: file, "data-nav": "" }) : null,
-  menuItem("Copy path", { glyph: "copy", onclick: () => navigator.clipboard.writeText(f.path).catch(() => {}) })];
-
-// hunkHead is a hunk's header line: its ranges in the old file and the new, and the section it falls in.
-const hunkHead = (hk) => "@@ -" + hk.oldStart + "," + hk.oldLines + " +" + hk.newStart + "," + hk.newLines + " @@" + (hk.section ? " " + hk.section : "");
-
-// unifiedRows are lines in one column, each with below(line) beneath it; with drafter, a line takes a comment. A changed
-// line marks what changed from its pair (lib/inlinechanges.js).
-function unifiedRows(lines, drafter, below) {
-  const changes = lineChanges(lines);
-  return lines.flatMap((l) => {
-    const row = diffLine(l, changes.get(l), drafter?.comment(l));
-    return [row, ...below(l, row)];
-  });
-}
-
-// splitRows are lines with the old beside the new: context on both sides, and a removed line beside the added line at
-// its place in the change, which replaced it (changeRows), each marking what changed from the other when they are
-// alike; a line with none at its place has the other side empty. What shows below a line spans both. With drafter, a
-// removed line takes a comment on the old side and every other line on the new.
-function splitRows(lines, drafter, below) {
-  const changes = lineChanges(lines);
-  const half = (l, takesComment) => l && { line: l, changes: changes.get(l), comment: takesComment ? drafter?.comment(l) : null };
-  const row = (old, now) => {
-    const el = diffSplitLine(half(old, old?.kind === "removed"), half(now, now?.kind !== "removed"));
-    return [el, ...(old && old.kind === "removed" ? below(old, el) : []), ...(now ? below(now, el) : [])];
-  };
-  const out = [];
-  for (let i = 0; i < lines.length;) {
-    if (lines[i].kind === "context") {
-      out.push(...row(lines[i], lines[i]));
-      i++;
-      continue;
-    }
-    const removedLines = [], addedLines = [];
-    while (i < lines.length && lines[i].kind === "removed") removedLines.push(lines[i++]);
-    while (i < lines.length && lines[i].kind === "added") addedLines.push(lines[i++]);
-    out.push(...changeRows(removedLines, addedLines, row));
-  }
-  return out;
-}
-
-// changeRows are Split's rows for a run of removed lines and the run of added lines right after it, as row draws an
-// old line beside a new one: the n-th removed line and the n-th added line share a row, alike or not, so a line and
-// what replaced it read across (ENG-547). The longer run's other lines follow, with nothing on the other side.
-function changeRows(removedLines, addedLines, row) {
-  const out = [];
-  for (let j = 0; j < Math.max(removedLines.length, addedLines.length); j++) out.push(...row(removedLines[j] || null, addedLines[j] || null));
-  return out;
-}
-
-// anchorOf is where line l of file f of diff d is: an added or unchanged line at its number in d's head, a removed one
-// at its number in d's base, where a reviewer saw it.
-const anchorOf = (f, d, l) => l.kind === "removed" ? { sha: d.base, path: f.oldPath || f.path, startLine: l.oldLine, endLine: l.oldLine }
-  : { sha: d.head, path: f.path, startLine: l.newLine, endLine: l.newLine };
-
-// lineDrafter drafts comments on the lines of file f of diff d into drafting's, each anchored where its line is.
-function lineDrafter(f, d, drafting) {
-  const same = (a, b) => a.sha === b.sha && a.path === b.path && a.startLine === b.startLine && a.endLine === b.endLine;
-  const drafted = (c) => {
-    const row = diffDraft(draftCard(drafting.comments, c, () => drafting.changed(), () => row.remove()));
-    return row;
-  };
-  const open = (line, anchor) => {
-    const add = (body) => {
-      const c = { anchor, body };
-      drafting.comments.push(c);
-      row.replaceWith(drafted(c));
-      drafting.changed();
-    };
-    const row = diffDraft(draftForm("", "What about this line? In Markdown.", "Add comment", add, () => row.remove()));
-    line.after(row);
-    row.querySelector("textarea").focus();
-  };
-  return {
-    comment: (l) => {
-      const a = anchorOf(f, d, l);
-      return { label: "Comment on line " + a.startLine + " of " + a.path, press: (row) => open(row, a) };
-    },
-    drafted: (l) => drafting.comments.filter((c) => same(c.anchor, anchorOf(f, d, l))).map(drafted),
-  };
 }
