@@ -91,6 +91,7 @@ export const overlaySpecimens = () => [
     () => [grid(["Menu item", "Default", "Hover", "Pressed", "Focus", "Disabled"], [["Default", {}, true], ["Checked", { checked: true }, true], ["Mixed", { checked: "mixed", several: true }, false], ["Danger", { danger: true }, false]].map(([name, attrs, isLocked]) =>
       [name, ...[{}, held("hover"), held("pressed"), held("focus")].map((state) => item({ ...attrs, ...state })), isLocked ? item({ ...attrs, why }) : null])),
     states(["Actions", menu("ACME-2", branchRows(held("hover")))],
+      ["Code", menu("Files beside rotate.go", [menuItem("grace", { glyph: "folder", href: "#", code: true }), menuItem("rotate.go", { glyph: "file-code", href: "#", code: true, "aria-current": "true" }), menuItem("theme", { glyph: "folder-git-2", code: true, why: "A submodule, which another repository holds" })])],
       ["Ways", menu("Your account", [menuGroup("Olivia Owner · olivia", [menuItem("Account", { glyph: "user", href: "#" }), menuItem("Members", { glyph: "users", href: "#", tail: "3", "aria-current": "page" })]), menuDivider(), menuItem("Sign out", { glyph: "log-out" })])],
       ["One choice", menu("Status", statusRows())],
       ["Someone", menu("Assignee", assigneeRows())],

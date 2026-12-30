@@ -4,16 +4,17 @@
 
 import { mark } from "./brand.js";
 import { threadBoard } from "./chat.js";
+import { colouredLines } from "./codecolours.js";
 import { looseLabel } from "./diffthreads.js";
 import { h } from "./dom.js";
 import { icon } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
 import { section, states } from "./specimens.js";
 import { ghostButton, iconButton, link, primaryButton } from "./ui/actions.js";
-import { blameCell, changedFile, changedFiles, codeLines, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads,
-  fileCard, fileDocument, fileEditor, fileLink, filePicture, fileText, foldDiffCard, logBlock, logLine, logNote, logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid,
+import { blameCell, changedFile, changedFiles, codeLines, commitStop, commitStops, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads,
+  fileCard, fileDocument, fileEditor, fileLink, filePicture, fileText, foldDiffCard, logBlock, logLine, logNote, logText, pickCommitStop, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid,
   terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow } from "./ui/code.js";
-import { card, emptyState } from "./ui/containers.js";
+import { card, cardBody, emptyState } from "./ui/containers.js";
 import { checkbox, option, textArea } from "./ui/forms.js";
 import { personAvatar } from "./ui/people.js";
 
@@ -28,6 +29,21 @@ function pickedLines() {
   const lines = codeLines(linesOfCode, { pick: (n) => lines.mark([n, n]), copy: () => navigator.clipboard.writeText(location.href) });
   lines.mark([3, 3]);
   return lines;
+}
+
+// broughtLines are lines of code in their language's colours, of which the commit picked beside them brought two.
+function broughtLines() {
+  const { el, brought } = codeLines(colouredLines("rotate.go", ["// matches reports whether secret is the key's own.", ...linesOfCode, "\treturn errors.New(\"expired\") == nil", "}"].join("\n")));
+  brought([3, 4]);
+  return el;
+}
+
+// fileCommits are the commits that changed a file, the first of which is picked, and on this page a press moves that.
+function fileCommits() {
+  const stops = commitStops("The commits that changed it", [["c1", "Noa Levi", "Compare hashes in constant time", "2 hours ago", ["In ", h("a", { href: "#" }, "kf-61-api-key-rotation")]],
+    ["c2", "Maya Peretz", "Keep the old key alive until its grace ends", "3 days ago", "Its lines were replaced since"], ["c3", "Noa Levi", "Add API keys", "last month", "Where the file began"]]
+    .map(([value, name, title, when, note], i) => commitStop({ face: personAvatar(name, { size: 28 }), title, by: [name, " · ", when, " · ", h("code", {}, "9f3c2e" + i)], note, value, isPicked: !i, pick: () => pickCommitStop(stops, value) })));
+  return stops;
 }
 
 function blamedLines() {
@@ -201,8 +217,8 @@ const wideDiagram = "flowchart LR\n" + ["Key secret A", "Rotate", "Successor sec
 
 // codeSpecimens are the family's sections on the page.
 export const codeSpecimens = () => [
-  section("Files", "A file on a page of its own, its lines, who last changed them, and a directory's rows.",
-    [["File card", "fileCard() fileEditor() fileDocument() fileText() filePicture() fileLink()"], ["Code line", "codeLines()"], ["Blame", "blameCell()"], ["Tree row", "tree() treeRow()"]],
+  section("Files", "A file on a page of its own, its lines, who last changed them, the commits that did, and a directory's rows. A press of a commit marks the lines it brought.",
+    [["File card", "fileCard() fileEditor() fileDocument() fileText() filePicture() fileLink()"], ["Code line", "codeLines()"], ["Blame", "blameCell()"], ["Commit stop", "commitStops() commitStop() pickCommitStop()"], ["Tree row", "tree() treeRow()"]],
     () => states(["Its lines", fileCard("file-code", "rotate.go", "4 lines · 156 B · Go", [ghost("Raw"), ghost("Blame"), ghost("History", "history"), iconButton("copy", "Copy")], pickedLines().el)],
       ["The document its page is about", fileCard("book-open", h("a", { href: "#" }, "README.md"), [fileEditor(null, "Noa Levi edited it 3 weeks ago · "), "Its first 1 MiB"], link("Open the file", "#"), fileDocument(renderedFrame(writtenDocument), { leading: true }))],
       ["Its text", fileCard("file-text", h("a", { href: "#" }, "README"), "", null, fileText(plainText))],
@@ -210,7 +226,9 @@ export const codeSpecimens = () => [
       ["A link", fileCard("link", "LATEST", "symlink · 14 bytes", [ghost("History", "history"), iconButton("copy", "Copy")], fileLink("#", "docs/v3/notes.md", "Links to this file in the same commit"))],
       ["Not shown", fileCard("file-code", "backup.tar", "2.4 MB · binary", [ghost("Download"), ghost("History", "history")],
         emptyState("file", "Not shown", "Files over 1 MiB, and binary files of any size, aren't shown. Download it, or clone the repository.", primaryButton("Download 2.4 MB", { size: "m" })))],
-      ["Blame", ground(blamedLines())], ["Tree row", ground(treeRows())])),
+      ["Coloured, and Brought", ground(broughtLines())], ["Blame", ground(blamedLines())],
+      ["Commit stop", card({ title: "Commits" }, cardBody(fileCommits()))], ["Commit stop, that leads to its commit", card({ title: "Commits" }, cardBody(commitStops("The commits that changed it", [commitStop({ face: personAvatar("Noa Levi", { size: 28 }), title: "Draw the logo again", href: "#", by: "Noa Levi · yesterday" })])))],
+      ["Tree row", ground(treeRows())])),
   section("Changes", "What a change does to each of its files, in one column or two, with what its reviewers say under its lines. A reviewer's comment button shows on the line under the pointer, and on the focused one.",
     [["Diff line", "diffLine()"], ["Diff split line", "diffSplitLine()"], ["Diff gap", "diffGap() diffGapButton()"], ["Diff stat", "diffStat()"], ["Changed file", "changedFiles() changedFile() threadCount()"], ["Diff card", "diffCard() foldDiffCard() diffNote()"],
       ["Diff sides", "diffSides()"], ["Diff thread", "diffThread() diffThreads() diffDraft() threadForm() threadDraft() threadDrafts()"]],

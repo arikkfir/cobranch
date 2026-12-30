@@ -53,6 +53,11 @@ const without = (name) => places.filter((place) => place.name !== name);
 const outside = { conversation: null, places: [{ name: "In the open", href: "#open" }, { name: "Documentation", href: "#documentation" }], currentHref: "#open" };
 const conversation = (attrs) => iconButton("message-square", "Conversation", { size: 36, "aria-pressed": "false", ...attrs });
 
+// pathCrumbs are the steps to a file, which open what lies beside each.
+const besides = { website: ["api", "website"], web: ["docs", "web"], "app.js": ["app.css", "app.js", "index.html"] };
+const pathCrumbs = () => crumbTrail(Object.entries(besides).map(([label, names]) => ({ label, href: "#", code: true,
+  beside: { name: (label === "website" ? "Repositories" : "Files") + " beside " + label, rows: () => names.map((name) => menuItem(name, { code: true, href: "#", "aria-current": name === label ? "true" : null })) } })));
+
 // boxed holds specimens in a box of class name, whose links lead nowhere.
 const boxed = (name, ...specimens) => h("div", { class: name, onclick: (e) => {
   if (!e.target.closest("a")) return;
@@ -143,9 +148,9 @@ export const shellSpecimens = () => [
   section("Island menu", "What a name on the island opens: a Menu, 12 under it. A place’s is centred on its name, 320 wide in every state, so that it stays where it is as it fills, and at most 480 high, where it scrolls. Its first row leads to the place. It shows its latest at once where it knows them, and says so while they load, when they fail and when there are none. The organization’s starts at its name, and the account’s ends at the avatar.",
     [["Island menu", "islandMenu() latestIssue() latestRepository() latestAgent() latestRows() organizationChoice() menuSetting()"]],
     () => states(["Organization", menusOf(menu("Acme", organizationRows()), menu("Acme, on a phone", organizationRows(true)), menu("Cobranch", newOrganization()))], everyState("Issues", issueRows), everyState("Repositories", repositoryRows), everyState("Agents", agentRows), everyState("Artifacts", artifactRows), ["Account", menusOf(menu("Your account", accountRows()))])),
-  section("Crumbs", "Where the page stands, at its head under the island: each step a link to its page, and the last the page itself, in code type where its name is code. What a person copies often has its button after it. One line, where the last step is cut and its Tooltip gives it whole.",
+  section("Crumbs", "Where the page stands, at its head under the island: each step a link to its page, and the last the page itself, in code type where its name is code. What a person copies often has its button after it. One line, where the last step is cut and its Tooltip gives it whole. A step of a path opens a Menu of what lies beside it, under the pointer too.",
     [["Crumbs", "crumbTrail()"]],
-    () => states(...[["Words", [{ label: "Settings", href: "#" }, { label: "Members" }]], ["Code", [{ label: "website", href: "#", code: true }, { label: "web/console/index.html", code: true }]], ["Code to copy", [{ label: "Issues", href: "#" }, { label: "ACME-42", code: true }], { copyButton: copyButton() }],
+    () => states(["A path", boxed("specimens-crumbs", pathCrumbs())], ...[["Words", [{ label: "Settings", href: "#" }, { label: "Members" }]], ["Code", [{ label: "website", href: "#", code: true }, { label: "web/console/index.html", code: true }]], ["Code to copy", [{ label: "Issues", href: "#" }, { label: "ACME-42", code: true }], { copyButton: copyButton() }],
       ["Cut", [{ label: "Artifacts", href: "#" }, { label: "How a delivery reaches production, from the push that starts it to the last environment" }]]].map(([name, steps, options]) => [name, boxed("specimens-crumbs", crumbTrail([{ label: "Acme", href: "#" }, ...steps], options))]))),
   section("Phone header and phone bar", "The island on a phone: its ends at the top, and its places over the window’s foot, an icon each, and the current one its name too. Inside a place the header has the way back, the name of what the page is in and what else can be done there. A first tap on a place opens its menu, over the bar, and the next leads there; Today has no menu.",
     [["Phone header", "phoneHeader()"], ["Phone bar", "phoneBar()"]],
