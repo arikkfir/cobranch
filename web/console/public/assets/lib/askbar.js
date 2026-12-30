@@ -93,7 +93,7 @@ function hide() {
 }
 
 // say shows over the bar, or in its place, that something failed for s's conversation, until the viewer writes on in the bar
-// that has the words (isHere), comes back to the one where they wait, or closes it.
+// that has the words (isHere), comes back to the one where they wait, or closes it. Writing in another's bar leaves it.
 function say(words, s, isHere) {
   const dismiss = () => {
     changed(() => { failed = null; });
@@ -128,7 +128,7 @@ function draw(s, drafts) {
         sentAt = moveCount;
         return api("POST", s.chat + "/threads", { body, ...asked });
       }, (err, isBack) => (isBack === undefined ? say(err.message, s, true) : unsent(s, err, isBack)));
-    for (const type of ["input", "submit"]) form.addEventListener(type, () => { if (failed) changed(() => { failed = null; }); });
+    for (const type of ["input", "submit"]) form.addEventListener(type, () => { if (failed?.key === s.key) changed(() => { failed = null; }); });
     drawn = { key: s.key, hint, bar: askBar(form, { readers: s.readers, isAsking, close, search: barSearchButton(), class: "app-ask-bar-composer" }), fill, text, stop: signal };
   });
 }

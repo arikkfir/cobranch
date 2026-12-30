@@ -325,6 +325,10 @@ test("what couldn't be sent", async (t) => {
     release.resolve();
     await settled();
     assert.deepEqual([notice(), text().value], ["What you wrote in Builder didn’t send: Refused. Your words wait there.", ""]);
+    text().value = "Another";
+    text().dispatchEvent(new Event("input", { bubbles: true }));
+    assert.equal(notice(), "What you wrote in Builder didn’t send: Refused. Your words wait there.", "to one who writes in another conversation's bar too");
+    text().value = "";
     await show(null);
     assert.deepEqual([bar().hidden, !!form(), notice()], [false, false, "What you wrote in Builder didn’t send: Refused. Your words wait there."], "on a page without a bar too");
     await show(subjects.agent(everything));
