@@ -242,21 +242,87 @@ a.part-name:hover { text-decoration: underline; }
 .history-step-took { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 
 /* Rail: a repository's open branches, each in the column of its stage, on a line that ends at main. What stands on the
-   line breaks it with a gap of the ground around it, the page's canvas. */
-.rail { position: relative; display: grid; grid-template-columns: repeat(var(--rail-column-count), minmax(0, 1fr)); align-items: center; height: var(--size-control-xs); }
+   line breaks it with a gap of the ground around it, the page's canvas unless what holds the rail says another. */
+.rail { --rail-dot-size: var(--space-14); position: relative; display: grid; grid-template-columns: repeat(var(--rail-column-count), minmax(0, 1fr)); align-items: center; height: var(--size-control-xs); }
+.rail-small { --rail-dot-size: var(--space-10); }
 .rail::before { content: ""; position: absolute; right: 0; left: 0; height: 2px; border-radius: var(--radius-full); background: var(--color-border-default); }
-.rail-stage { display: flex; margin: 0; padding: 0; list-style: none; }
-.rail-branch { position: relative; display: block; padding: var(--space-2); border-radius: var(--radius-full); background: var(--color-bg-canvas); }
-.rail-branch::before { content: ""; display: block; width: var(--space-14); height: var(--space-14); border-radius: var(--radius-full); background: var(--tone-solid); }
+.rail-small::before { background: var(--color-border-strong); }
+.rail-stage { display: flex; align-items: center; margin: 0; padding: 0; list-style: none; }
+.rail-small > .rail-stage { justify-content: center; }
+.rail-branch { position: relative; display: block; padding: var(--space-2); border-radius: var(--radius-full); background: var(--rail-ground, var(--color-bg-canvas)); }
+.rail-branch::before { content: ""; display: block; width: var(--rail-dot-size); height: var(--rail-dot-size); border-radius: var(--radius-full); background: var(--tone-solid); }
 .rail-branch-agent { border-radius: var(--radius-sm); }
 .rail-branch-agent::before { border-radius: var(--radius-xs); }
-.rail-branch:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
-.rail-main { position: relative; display: inline-flex; align-items: center; grid-column: -2 / -1; gap: var(--space-6); justify-self: end; padding: var(--space-4) 0 var(--space-4) var(--space-6); background: var(--color-bg-canvas); color: var(--tone-fg); font: var(--text-small-medium); white-space: nowrap; }
+.rail-branch:focus-visible, .rail-branch[data-held="focus"] { outline: none; box-shadow: var(--shadow-focus-ring); }
+.rail-more { position: relative; display: block; padding: 0 var(--space-4); border-radius: var(--radius-sm); background: var(--rail-ground, var(--color-bg-canvas)); color: var(--color-fg-muted); font: var(--text-caption-semibold); text-decoration: none; }
+.rail-more:hover { color: var(--color-fg-default); text-decoration: underline; }
+.rail-main { position: relative; display: inline-flex; align-items: center; grid-column: -2 / -1; gap: var(--space-6); justify-self: end; padding: var(--space-4) 0 var(--space-4) var(--space-6); background: var(--rail-ground, var(--color-bg-canvas)); color: var(--tone-fg); font: var(--text-small-medium); white-space: nowrap; }
 .rail-main > .icon svg { width: 15px; height: 15px; stroke-width: 1.25; }
 /* The card of the branch that is pointed at or focused, over it: its name, and why it stands there in its tone. */
-.rail-card { position: absolute; bottom: calc(100% + var(--space-6)); left: calc(-1 * var(--space-40)); z-index: var(--layer-part); display: none; gap: var(--space-2); width: max-content; max-width: 280px; padding: var(--space-10) var(--space-14); border-radius: var(--radius-xl); background: var(--color-bg-surface); box-shadow: var(--shadow-floating); color: var(--color-fg-default); font: var(--text-code-bold); }
-.rail-branch:is(:hover, :focus-visible) > .rail-card { display: grid; }
+.rail-card { position: absolute; bottom: calc(100% + var(--space-6)); left: calc(-1 * var(--space-40)); z-index: var(--layer-part); display: none; gap: var(--space-2); width: max-content; max-width: 280px; padding: var(--space-10) var(--space-14); border-radius: var(--radius-xl); background: var(--color-bg-surface); box-shadow: var(--shadow-floating); color: var(--color-fg-default); font: var(--text-code-bold); overflow-wrap: anywhere; }
+.rail-branch:is(:hover, :focus-visible, [data-held]) > .rail-card { display: grid; }
 .rail-reason { color: var(--tone-fg); font: var(--text-caption-regular); }
+
+/* Row of a rail: what a thing is, its rail, and how it stands, in columns that a list of them shares with the names over it.
+   The row pointed at rises off the page's ground; its title's link takes a press anywhere on it but on a dot, a face or what
+   holds it. Where the list is narrow the rail goes: how much moves stands under the title, and how it stands at the end. */
+.rail-rows { --rail-row-columns: minmax(0, 284fr) minmax(0, 556fr) minmax(0, 280fr); container-type: inline-size; }
+.rail-rows-small { --rail-row-columns: minmax(0, 498fr) minmax(0, 378fr) minmax(0, 190fr); }
+.rail-rows > ul { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.rail-rows-small > ul { gap: var(--space-6); }
+.rail-row, .rail-rows-names { display: grid; grid-template-columns: calc(var(--space-40) + var(--space-16)) var(--rail-row-columns); align-items: center; padding: var(--space-16) var(--space-20); }
+.rail-rows-names { padding-block: 0 var(--space-10); color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
+.rail-rows-names > div { display: flex; grid-column: 3; margin: 0 var(--space-10) 0 var(--space-8); }
+.rail-rows-names > div > span { flex: 1 1 0; }
+.rail-rows-names code { color: var(--color-fg-default); font: var(--text-code-small-bold); }
+.rail-rows-note { margin: var(--space-20) var(--space-20) 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
+.rail-rows-note code { color: var(--color-fg-default); font: var(--text-code-large-medium); }
+.rail-row { position: relative; grid-template-areas: "tile name rail end" "tile meta rail end"; border-radius: var(--radius-3xl); }
+.rail-row:is(:hover, [data-held="hover"]) { --rail-ground: var(--color-bg-surface); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.rail-row-tile { display: grid; grid-area: tile; place-items: center; width: 42px; height: 42px; border-radius: var(--radius-xl); }
+.rail-row-tile > .icon { color: inherit; }
+.rail-row-tile > .icon svg { width: 19px; height: 19px; stroke-width: 1.58; }
+.rail-row-tile-info { background: var(--color-status-info-bg); color: var(--color-status-info-fg); }
+.rail-row-tile-success { background: var(--color-status-success-bg); color: var(--color-status-success-fg); }
+.rail-row-tile-warning { background: var(--color-status-warning-bg); color: var(--color-status-warning-fg); }
+.rail-row-tile-ai { background: var(--color-status-ai-bg); color: var(--color-status-ai-fg); }
+.rail-row-name { grid-area: name; align-self: end; overflow: hidden; padding-right: var(--space-14); color: var(--color-fg-muted); font: var(--text-code-large-regular); text-overflow: ellipsis; white-space: nowrap; }
+.rail-row-name > .icon { margin-left: var(--space-8); color: var(--color-fg-subtle); vertical-align: middle; }
+.rail-row-name > .icon svg { width: var(--space-12); height: var(--space-12); stroke-width: 1; }
+.rail-row-owner { position: relative; z-index: var(--layer-part); color: inherit; text-decoration: none; }
+.rail-row-owner:hover { text-decoration: underline; }
+.rail-row-title { color: var(--color-fg-default); font: var(--text-code-large-bold); text-decoration: none; }
+.rail-row-title::after { position: absolute; inset: 0; border-radius: inherit; content: ""; }
+.rail-row-title:focus-visible { outline: none; box-shadow: none; }
+.rail-row:has(> * > .rail-row-title:focus-visible), .rail-row[data-held="focus"] { box-shadow: var(--shadow-focus-ring); }
+.rail-row-meta { grid-area: meta; align-self: start; overflow: hidden; padding-right: var(--space-14); color: var(--color-fg-subtle); font: var(--text-small-regular); text-overflow: ellipsis; white-space: nowrap; }
+.rail-row-name:not(:has(~ .rail-row-meta)) { grid-row: 1 / span 2; align-self: center; }
+.rail-row > .rail { grid-area: rail; margin: 0 var(--space-10) 0 var(--space-8); pointer-events: none; }
+.rail-row > .rail :is(.rail-branch, .rail-more) { pointer-events: auto; }
+.rail-row-end { display: flex; grid-area: end; align-items: center; justify-content: flex-end; gap: var(--space-14); min-width: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); text-align: right; }
+.rail-row-end > :is(.rail-row-faces, [title]) { position: relative; z-index: var(--layer-part); }
+.rail-row-state { display: none; align-items: center; gap: var(--space-6); color: var(--tone-fg); font: var(--text-small-medium); white-space: nowrap; }
+.rail-row-state > .icon svg { width: 15px; height: 15px; stroke-width: 1.25; }
+.rail-row-waits { color: var(--color-status-warning-fg); font: var(--text-small-medium); }
+.rail-row-note { font: var(--text-caption-regular); white-space: nowrap; }
+.rail-rows-small .rail-row { padding: var(--space-14) var(--space-16); }
+.rail-rows-small .rail-row-tile { width: var(--space-40); height: var(--space-40); }
+.rail-rows-small .rail-row-end { flex-direction: column; align-items: flex-end; gap: 0; }
+.rail-rows-small .rail-row-state { display: inline-flex; }
+.rail-rows-small .rail-row-moving { display: none; }
+@container (max-width: 960px) {
+  .rail-rows-names, .rail-rows-note, .rail-row > .rail, .rail-row-meta, .rail-row-faces, .rail-row-state > .icon, .rail-row-note { display: none; }
+  .rail-rows > ul { gap: 0; }
+  .rail-row, .rail-rows-small .rail-row { grid-template: "tile name state" "tile moving state" / calc(var(--space-40) + var(--space-12)) minmax(0, 1fr) auto; padding: var(--space-12) var(--space-2); }
+  .rail-row, .rail-row:hover { border-radius: 0; background: none; box-shadow: none; }
+  .rail-row:not(:last-child) { border-bottom: 1px solid var(--color-border-default); }
+  .rail-row-tile { width: var(--space-40); height: var(--space-40); }
+  .rail-row > .rail-row-name { grid-row: name; align-self: end; }
+  .rail-row > .rail-row-end { display: contents; }
+  .rail-row > .rail-row-end > .rail-row-state { display: block; grid-area: state; font: var(--text-caption-semibold); }
+  .rail-row > .rail-row-end > .rail-row-moving { display: block; grid-area: moving; align-self: start; overflow: hidden; padding-right: var(--space-14); color: var(--color-fg-subtle); font: var(--text-caption-regular); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+  .rail-row-waits { font: var(--text-caption-medium); }
+}
 
 /* Step: one of the numbered steps of an MDX page or description, an ordered list in .steps. Its number stands in a disc
    level with its first line, whatever the text style there, and a line leads down to the next one's. */

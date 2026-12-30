@@ -52,6 +52,7 @@ test("branchStanding", async (t) => {
     { name: "one that an agent reads, by its name", stops: { at: "review", review: { state: "running", by: builder } }, want: ["ai", "Review", "Builder is reading it"] },
     { name: "one with changes requested of it", checks: [reviewer], stops: { at: "review", review: { state: "failed" } }, want: ["danger", "Review", "changes requested"] },
     { name: "one that nobody merges yet", stops: { at: "queue", queue: { state: "waiting" } }, want: ["success", "Ready", "every requirement is met"] },
+    { name: "one at the queue, to a visitor, whom the API tells nothing of it", stops: { at: "queue" }, want: ["success", "Ready", "every requirement is met"] },
     { name: "the first in the queue", stops: { at: "queue", queue: { state: "running", position: 1 } }, want: ["info", "In queue", "first in the merge queue"] },
     { name: "one further back", stops: { at: "queue", queue: { state: "running", position: 3 } }, want: ["info", "In queue", "3rd in the merge queue"] },
     { name: "one that joins it", stops: { at: "queue", queue: { state: "running" } }, want: ["info", "In queue", "joining the merge queue"] },

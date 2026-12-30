@@ -6,8 +6,8 @@ import { test } from "node:test";
 import "./support/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { actionsCell, actionsColumn, amountCell, amountMeter, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays,
-  cellTags, codeCell, columnsOfStops, figure, groupRow, issueCard, limitTone, lineOfStops, lowBars, lowMeter, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps, objectChange, objectChanges, outcomes, rail,
-  rowOfCounts, shareMeter, statistic, statistics, table, tableBody, tableRow, tickCell, tickColumn, timeCell } from "../public/assets/lib/ui/data.js";
+  cellTags, codeCell, columnsOfStops, figure, groupRow, issueCard, limitTone, lineOfStops, lowBars, lowMeter, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps, objectChange, objectChanges, outcomes, rail, railRow,
+  railRows, rowOfCounts, shareMeter, statistic, statistics, table, tableBody, tableRow, tickCell, tickColumn, timeCell } from "../public/assets/lib/ui/data.js";
 
 const glyph = (name, label) => icon(name, label).outerHTML.replace(/ style="[^"]*"/, "");
 const markupOf = (el) => el.outerHTML.replace(/ style="--spin-phase[^"]*"/g, "");
@@ -15,7 +15,8 @@ const markupOf = (el) => el.outerHTML.replace(/ style="--spin-phase[^"]*"/g, "")
 // stopMarkup is a Line stop of size, in state, called word, whose icon says says; attrs are its link's.
 const stopMarkup = (size, state, glyphName, says, word, note = "", attrs = "") => `<${attrs.includes("href") ? "a" : "div"} class="line-stop line-stop-${size} line-stop-${state}"${attrs}>` +
   `<span class="line-stop-disc">${glyph(glyphName, says)}</span> <span class="line-stop-word">${word}</span>${note && ` <span class="line-stop-note">${note}</span>`}</${attrs.includes("href") ? "a" : "div"}>`;
-const branch = { name: "#412 feature/push-worker", reason: "Blocked: ci/test failed", state: "failed", href: "/412" };
+const branch = { name: "#412 feature/push-worker", reason: "Blocked: ci/test failed", tone: "danger", href: "/412" };
+const live = { tone: "success", glyph: "circle-check", words: "Live" };
 
 // trackMarkup is a Meter's track in tone, called label, which says percent, and of what, and is filled as far as width.
 const trackMarkup = (tone, label, percent, width, whole = "") => `<span class="meter-track tone-${tone}" role="meter" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, percent)}" aria-valuetext="${percent}%${whole}">` +
@@ -65,13 +66,22 @@ for (const { name, drawn, markup } of [
   ...["info", "neutral"].map((tone) => ({ name: "an Outcome in the tone " + tone, drawn: outcomes("Runs", [{ tone, says: "#8", href: "/8" }]), markup: `<ol class="outcomes" aria-label="Runs"><li><a class="outcome outcome-${tone}" aria-label="#8" title="#8" data-nav="" href="/8"></a></li></ol>` })),
   { name: "numbered steps, which their list counts", drawn: numberedSteps(["Push the branch.", "Turn on auto-merge."], { class: "setup" }),
     markup: `<div class="steps setup"><ol><li>Push the branch.</li><li>Turn on auto-merge.</li></ol></div>` },
-  { name: "a Rail, with a person's branch and an agent's", drawn: rail("Open branches of api", [{ name: "Checks", branches: [branch, { ...branch, state: "ready", reason: "Ready", agent: true }] }, { name: "Queue", branches: [] }], { state: "live", words: "Live 1 h ago" }),
+  { name: "a Rail, with a person's branch and an agent's", drawn: rail("Open branches of api", [{ name: "Checks", branches: [branch, { ...branch, tone: "success", reason: "Ready", agent: true }] }, { name: "Queue", branches: [] }], { tone: "success", glyph: "circle-check", words: "Live 1 h ago" }),
     markup: `<div class="rail" role="group" aria-label="Open branches of api" style="--rail-column-count: 3"><ul class="rail-stage" aria-label="Checks">` +
       `<li><a class="rail-branch tone-danger" aria-label="#412 feature/push-worker: Blocked: ci/test failed" href="/412"><span class="rail-card">#412 feature/push-worker<span class="rail-reason">Blocked: ci/test failed</span></span></a></li>` +
       `<li><a class="rail-branch rail-branch-agent tone-success" aria-label="#412 feature/push-worker: Ready" href="/412"><span class="rail-card">#412 feature/push-worker<span class="rail-reason">Ready</span></span></a></li></ul>` +
       `<ul class="rail-stage" aria-label="Queue"></ul><span class="rail-main tone-success">${glyph("circle-check")}Live 1 h ago</span></div>` },
-  ...[["delivering", "info", "loader-circle"], ["failed", "danger", "circle-x"]].map(([state, tone, icon]) => ({ name: "a Rail whose main is " + state, drawn: rail("Open branches", [], { state, words: "Now" }, { class: "repository-rail" }),
-    markup: `<div class="rail repository-rail" role="group" aria-label="Open branches" style="--rail-column-count: 1"><span class="rail-main tone-${tone}">${glyph(icon)}Now</span></div>` })),
+  { name: "a small Rail, whose stage has more than it shows, and whose row says how main stands", drawn: rail("Open branches", [{ name: "Checks", branches: [], more: { words: "+4", says: "4 more at Checks", href: "/branches" } }], null, { size: "small", class: "repository-rail" }),
+    markup: `<div class="rail rail-small repository-rail" role="group" aria-label="Open branches" style="--rail-column-count: 2"><ul class="rail-stage" aria-label="Checks">` +
+      `<li><a class="rail-more" href="/branches" data-nav="" aria-label="4 more at Checks" title="4 more at Checks">+4</a></li></ul></div>` },
+  { name: "Rows of a rail under the names of its stages, over what a dot is", drawn: railRows("Repositories", ["Checks", "main"], [railRow({ glyph: "box", tone: "info", title: "api", href: "/acme/api", meta: "Serves it", state: live, moving: "7 moving,", waits: "2 wait for you", movingTitle: "9 open branches", "data-key": "api" })], { note: "Each dot is a branch." }),
+    markup: `<div class="rail-rows"><div class="rail-rows-names" aria-hidden="true"><div><span>Checks</span><span>main</span></div></div><ul aria-label="Repositories"><li class="rail-row" data-key="api"><span class="rail-row-tile rail-row-tile-info">${glyph("box")}</span>` +
+      `<div class="rail-row-name"><a class="rail-row-title" href="/acme/api" data-nav="">api</a></div><span class="rail-row-meta" title="Serves it">Serves it</span><div class="rail-row-end"><span class="rail-row-state tone-success">${glyph("circle-check")}Live</span>` +
+      `<span class="rail-row-moving" title="9 open branches">7 moving, <strong class="rail-row-waits">2 wait for you</strong></span></div></li></ul><p class="rail-rows-note">Each dot is a branch.</p></div>` },
+  { name: "a small list of Rows of a rail, each after what holds it, with who works on it", drawn: railRows("Yours", null, [railRow({ glyph: "box", tone: "ai", owner: { words: "acme", href: "/acme", title: "Acme" }, title: "api", href: "/acme/api", mark: icon("lock", "Private"), state: live, moving: "1 moving", faces: "NL", note: "Pushed 4 min ago" })], { size: "small" }),
+    markup: `<div class="rail-rows rail-rows-small"><ul aria-label="Yours"><li class="rail-row"><span class="rail-row-tile rail-row-tile-ai">${glyph("box")}</span>` +
+      `<div class="rail-row-name"><a class="rail-row-owner" href="/acme" title="Acme" data-nav="">acme</a>/<a class="rail-row-title" href="/acme/api" data-nav="">api</a>${glyph("lock", "Private")}</div><div class="rail-row-end"><span class="rail-row-state tone-success">${glyph("circle-check")}Live</span>` +
+      `<span class="rail-row-moving">1 moving</span><span class="rail-row-note">Pushed 4 min ago</span><div class="rail-row-faces">NL</div></div></li></ul></div>` },
   ...[["inverse", 0.42, 42, "42.0"], ["warning", 0.8, 80, "80.0"], ["danger", 1.04, 104, "100.0"]].map(([tone, share, percent, width]) => ({ name: `a Meter of a limit at ${percent}%`, drawn: meter("Storage", "43", " of 50 GiB", share),
     markup: `<div class="meter">${headMarkup("Storage", "43", " of 50 GiB")}${trackMarkup(tone, "Storage", percent, width)}</div>` })),
   { name: "a Meter without a limit, which has no track", drawn: meter("Preview hours", "310", ", without a limit"), markup: `<div class="meter">${headMarkup("Preview hours", "310", ", without a limit")}</div>` },

@@ -14,6 +14,7 @@ for (const page of ["", "activity", "agents", "artifacts", "issues", "new", "rep
 tabPages.set("org/activity", new Map([["month", await import("../public/assets/pages/org/activity/month.js")]]));
 const { issuesView } = await import("../public/assets/lib/viewbar.js");
 const { default: showSettings } = await import("../public/assets/pages/settings.js");
+const { readOrganizations } = await import("../public/assets/lib/orgs.js");
 const { repoItem, standsTail } = await import("../public/assets/pages/org/repos.js");
 
 const everything = ["org.read", "issues.read", "repos.create"];
@@ -39,7 +40,7 @@ test("the places of whoever looks", async (t) => {
     { name: "a member", org: organization(), island: ["Overview", "Issues", "Repositories", "Agents", "Artifacts"], phone: ["Overview", "Issues", "Repositories", "Agents"] },
     { name: "a member who reads no issue", org: organization(["org.read"]), island: ["Overview", "Repositories", "Agents", "Artifacts"], phone: ["Overview", "Repositories", "Agents"] },
     { name: "a visitor", org: visitors, island: ["Repositories"], phone: ["Repositories"] },
-    { name: "someone in no organization", org: null, island: ["Home"], phone: ["Home"] },
+    { name: "someone in no organization", org: null, island: ["In the open"], phone: ["In the open"] },
   ];
   for (const { name, org, island, phone } of cases) {
     await t.test(name, () => {
@@ -47,6 +48,12 @@ test("the places of whoever looks", async (t) => {
       assert.deepEqual([names(held.island.places), names(held.phone.places)], [island, phone]);
     });
   }
+  await t.test("someone in no organization, where the installation shows nothing to anyone", async () => {
+    Object.assign(answers, { "/me/organizations": { organizations: [] }, "/installation": { publicAccess: "forbidden" } });
+    await readOrganizations();
+    assert.deepEqual(names(heldFor(null).island.places), ["Home"]);
+    state.setPublicAccess(true);
+  });
   await t.test("each leads to its page, a visitor's repositories to the organization's own address", () => {
     const org = organization();
     assert.deepEqual(heldFor(org).island.places.map(({ href }) => href), ["", "/issues", "/repos", "/agents", "/artifacts"].map((path) => "/" + org.slug + path));
@@ -74,7 +81,7 @@ test("the place that the address is in", async (t) => {
       assert.equal(currentHref(heldFor(org).island.places, org), null);
     }
   });
-  await t.test("Home, of whoever is in no organization", () => {
+  await t.test("the home, of whoever is in no organization", () => {
     for (const [path, want] of [["/", "/"], ["/help", null]]) {
       location.href = "https://cobranch.test" + path;
       assert.equal(currentHref(heldFor(null).island.places, null), want);
