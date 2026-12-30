@@ -6,15 +6,13 @@
    picture, its document or what its link leads to. */
 .file-card, .diff-card { min-width: 0; border-radius: var(--radius-4xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
 .file-card { overflow: hidden; }
-.file-card-header, .diff-card-header {
+.file-card-header {
   display: flex; align-items: center; gap: var(--space-8); min-width: 0; min-height: 52px; box-sizing: border-box;
-  padding: var(--space-8) var(--space-16); border-bottom: 1px solid var(--color-border-default);
+  flex-wrap: wrap; padding: var(--space-8) var(--space-16); border-bottom: 1px solid var(--color-border-default);
 }
-.file-card-header { flex-wrap: wrap; }
 /* An end with a button has less room, as the button's own ground takes some. */
 .file-card-header:has(> .file-card-actions > :is(.button, .icon-button)) { padding-right: var(--space-12); }
-.diff-card-header:has(> button:first-child) { padding-left: var(--space-12); }
-:is(.file-card-header, .diff-card-header) > .icon { color: var(--color-fg-subtle); }
+.file-card-header > .icon { color: var(--color-fg-subtle); }
 .file-card-name { min-width: 0; margin: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-bold); text-overflow: ellipsis; white-space: nowrap; }
 .file-card-name a { color: inherit; text-decoration: none; }
 .file-card-name a:hover { text-decoration: underline; }
@@ -130,22 +128,39 @@ a.commit-stop-title:hover { text-decoration: underline; }
   .tree-row-message { display: none; }
 }
 
+/* Thread count: how many threads of a file are open, or how many were resolved once none is. */
+.thread-count { display: inline-flex; flex: none; align-items: center; gap: var(--space-4); color: var(--color-fg-subtle); font: var(--text-caption-regular); font-variant-numeric: tabular-nums; }
+.thread-count-open { color: var(--color-status-warning-fg); }
+:is(.thread-count, .changed-file-drafts) > .icon svg { width: var(--space-14); height: var(--space-14); }
+
 /* Diff card: one file of a change. Its header stays at the top of the content while its lines scroll under it, so the card
-   clips what overflows it instead of hiding it, which would make the card what the header sticks to. State=Hover has the
-   header on the canvas; State=Folded, which a file its reader viewed has too, is the header alone. What the page pins
-   above it (--diff-pinned-height) stays above its header, and above the card brought into view. */
-.diff-card { overflow: clip; scroll-margin-top: var(--diff-pinned-height, var(--space-16)); }
-.diff-card-header { position: sticky; top: calc(var(--inset-top) + var(--diff-pinned-height, 0px)); z-index: var(--layer-part-header); border-radius: var(--radius-4xl) var(--radius-4xl) 0 0; background: var(--color-bg-surface); }
+   clips what overflows it instead of hiding it, which would make the card what the header sticks to. It says which file it
+   is, whose folder is cut before its name is, then holds its tools, after that or, as a card under review, in a line of
+   their own. State=Hover has the header on the canvas; State=Folded is the header alone. */
+.diff-card { --diff-card-header-height: calc(var(--size-control-xs) + 2 * var(--space-10)); overflow: clip; scroll-margin-top: var(--space-16); }
+.diff-card-tall { --diff-card-header-height: calc(2 * var(--size-control-xs) + var(--space-6) + 2 * var(--space-10)); }
+.diff-card-header { display: flex; align-items: center; gap: var(--space-6) var(--space-8); min-width: 0; padding: var(--space-10) var(--space-16); border-bottom: 1px solid var(--color-border-default); position: sticky; top: var(--inset-top); z-index: var(--layer-part-header); border-radius: var(--radius-4xl) var(--radius-4xl) 0 0; background: var(--color-bg-surface); }
 .diff-card:hover > .diff-card-header { background: var(--color-bg-canvas); }
+.diff-card-header:has(button:first-child) { padding-left: var(--space-12); }
 /* What takes the focus in a card comes into view under its header, not behind it. */
-.diff-card > :not(.diff-card-header) :is(a, button, input, summary, textarea) { scroll-margin-top: calc(var(--diff-pinned-height, 0px) + 52px + var(--space-8)); }
-.diff-card-path { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-bold); text-overflow: ellipsis; white-space: nowrap; }
-.diff-card-header > label { flex: none; font: var(--text-small-regular); }
-/* On a phone the header's controls go under the file's path, which they would push out. */
+.diff-card > :not(.diff-card-header) :is(a, button, input, summary, textarea) { scroll-margin-top: calc(var(--diff-card-header-height) + var(--space-8)); }
+.diff-card-file { display: flex; flex: 1 1 0; align-items: center; gap: var(--space-8); min-width: 0; min-height: var(--size-control-xs); }
+.diff-card-file > .icon { color: var(--color-fg-subtle); }
+.diff-card-path { display: flex; min-width: 0; color: var(--color-fg-default); font: var(--text-code-bold); text-decoration: none; white-space: nowrap; }
+a.diff-card-path:hover { text-decoration: underline; }
+.diff-card-path > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.diff-card-folder { flex-shrink: 1000; color: var(--color-fg-subtle); font: var(--text-code-regular); }
+.diff-card-tools { display: flex; flex: none; align-items: center; gap: var(--space-4); min-height: var(--size-control-xs); }
+.diff-card-actions { display: flex; flex: none; align-items: center; gap: inherit; margin-left: auto; }
+.diff-card-tall > .diff-card-header { flex-wrap: wrap; }
+.diff-card-tall > .diff-card-header > * { flex: 1 0 100%; }
+/* On a phone the file is its name alone, whose menu copies its path, over its tools, and Whole file is its icon alone. */
 @media screen and (max-width: 767px) {
-  .diff-card-header { flex-wrap: wrap; }
-  .diff-card-path { flex: 1 1 50%; }
-  .diff-card-spacer { display: none; }
+  .diff-card { --diff-card-header-height: calc(2 * var(--size-control-xs) + var(--space-6) + 2 * var(--space-10)); }
+  .diff-card-header, .diff-card-header:has(button:first-child) { flex-wrap: wrap; padding-inline: var(--space-14); }
+  .diff-card-header > * { flex: 1 0 100%; }
+  .diff-card-folder, .diff-card-path + .icon-button, .diff-card-whole > span:not(.icon) { display: none; }
+  .diff-card-tools { flex-wrap: wrap; }
 }
 .diff-card-folded > :not(.diff-card-header) { display: none; }
 .diff-card-folded > .diff-card-header { border-bottom-color: transparent; border-radius: var(--radius-4xl); }
@@ -163,16 +178,29 @@ a.commit-stop-title:hover { text-decoration: underline; }
 .diff-stat-added { color: var(--color-status-success-fg); }
 .diff-stat-removed { color: var(--color-status-danger-fg); }
 
-/* Changed file: a file of a change in the list that leads to each. Where its path doesn't fit, its end shows, which names
-   the file. State=Viewed is quiet, with a check. */
-.changed-files { margin: 0; padding: var(--space-8); list-style: none; }
-.changed-file { display: flex; align-items: center; gap: var(--space-12); min-width: 0; min-height: 32px; padding: 0 var(--space-8); border-radius: var(--radius-xl); }
-.changed-file:hover { background: var(--color-bg-sunken); }
-.changed-file > .icon, .changed-file-check { flex: none; color: var(--color-fg-subtle); }
-.changed-file-path { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-small-regular); text-align: left; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; direction: rtl; }
-.changed-file-path:hover { text-decoration: underline; }
-.changed-file-viewed > .changed-file-path { color: var(--color-fg-subtle); }
+/* Changed file: a file of a change in the list that leads to each: its number, its name, over its folder where no heading
+   says that, how many comments its reader drafted on it, its threads and how much it changes. State=Read is quiet, its number
+   a check, and State=Chosen, the one whose change shows, stands on the surface. The files stand under what they share, their
+   folder or their commit. */
+.changed-files { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.card > .changed-files { padding: var(--space-8); }
+.changed-files-heading { overflow: hidden; padding: var(--space-10) var(--space-10) var(--space-4); color: var(--color-fg-subtle); font: var(--text-code-small-regular); text-overflow: ellipsis; white-space: nowrap; }
+.changed-files-commit { display: flex; align-items: center; gap: var(--space-8); padding-top: var(--space-12); color: var(--color-fg-muted); font: var(--text-caption-medium); }
+.changed-files-commit > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.changed-file { display: flex; align-items: center; gap: var(--space-10); box-sizing: border-box; min-width: 0; min-height: var(--space-40); padding: var(--space-6) var(--space-10); border-radius: var(--radius-2xl); color: var(--color-fg-default); text-decoration: none; }
+.changed-file:hover { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
+.changed-file[aria-current] { background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.changed-file-mark { display: grid; flex: none; place-items: center; width: var(--space-24); height: var(--space-24); border-radius: var(--radius-full); background: var(--fill-bg, var(--color-bg-sunken)); color: var(--color-fg-muted); font: var(--text-caption-semibold); font-variant-numeric: tabular-nums; }
+.changed-file-mark > .icon svg { width: var(--space-14); height: var(--space-14); }
+.changed-file-words { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+:is(.changed-file-name, .changed-file-folder) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.changed-file-name { font: var(--text-code-medium); }
+.changed-file-folder { color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
+.changed-file-drafts { display: inline-flex; flex: none; align-items: center; gap: var(--space-4); color: var(--color-status-info-fg); font: var(--text-caption-regular); }
 .changed-file-binary { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.changed-file-read > .changed-file-mark { background: var(--color-bg-inverse); color: var(--color-fg-inverse); }
+.changed-file-read:not([aria-current]) .changed-file-name { color: var(--color-fg-subtle); }
+.changed-file[aria-current] .changed-file-name { font: var(--text-code-bold); }
 
 /* Diff line: a line of a change, its numbers before and after, its sign and its text, on the tint of what happened to it.
    A line's own words that changed are marked, 17px of its 22. Its text passes AA on the tint and on the mark. The lines
@@ -197,6 +225,8 @@ a.commit-stop-title:hover { text-decoration: underline; }
 :is(.diff-line-added, .diff-half-added) .diff-change { background: var(--color-status-success-mark); }
 :is(.diff-line-removed, .diff-half-removed) .diff-change { background: var(--color-status-danger-mark); }
 .diff-no-newline { padding-left: var(--space-16); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+/* On a phone a line has one number: the one after the change, or before it for a line that it removes. */
+@media screen and (max-width: 767px) { .diff-line > .diff-number:is(:empty, :has(+ .diff-number:not(:empty))) { display: none; } }
 /* The button that comments on the line under the pointer, over its first number. */
 .diff-comment {
   position: absolute; top: 1px; left: var(--space-4); z-index: var(--layer-part); display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; padding: 0;
@@ -224,6 +254,10 @@ a.commit-stop-title:hover { text-decoration: underline; }
 .diff-gap-half > .diff-gap-buttons { width: 62px; }
 .diff-gap-button { display: grid; flex: none; place-items: center; width: 44px; padding: 0; border: 0; background: none; color: var(--color-fg-subtle); cursor: pointer; }
 .diff-gap-half .diff-gap-button { width: 31px; }
+@media screen and (max-width: 767px) {
+  .diff-gap > .diff-gap-buttons { width: 66px; }
+  .diff-gap > .diff-gap-buttons > .diff-gap-button { width: 33px; }
+}
 .diff-gap-button:hover { background: var(--color-bg-sunken); color: var(--color-fg-default); }
 .diff-gap-button:disabled { background: none; color: var(--color-fg-disabled); cursor: default; }
 .diff-gap-text { min-width: 0; overflow: hidden; color: var(--color-fg-subtle); font: var(--text-code-small-regular); font-variant-ligatures: none; text-overflow: ellipsis; white-space: pre; }
@@ -234,13 +268,15 @@ a.commit-stop-title:hover { text-decoration: underline; }
 .diff-thread { position: sticky; left: 0; box-sizing: border-box; width: 100cqi; padding: var(--space-8) var(--space-20) var(--space-10) 110px; }
 .diff-lines-split .diff-thread { padding-left: 62px; }
 .diff-threads > .diff-thread { position: static; width: auto; padding-left: var(--space-16); }
-@container diff-lines (max-width: 640px) { .diff-thread, .diff-lines-split .diff-thread { padding-inline: var(--space-12); } }
+@container diff-lines (max-width: 560px) { .diff-thread, .diff-lines-split .diff-thread { padding-inline: var(--space-12); } }
 .diff-thread-box { display: grid; gap: var(--space-12); box-sizing: border-box; width: 580px; max-width: 100%; padding: var(--space-14) var(--space-16); border: 1px solid var(--color-border-default); border-radius: var(--radius-2xl); background: var(--color-bg-canvas); font: var(--text-small-regular); }
 .diff-thread > * + * { margin-top: var(--space-8); }
 .diff-thread-drafts { display: grid; gap: var(--space-8); }
 /* A drafted reply is as wide as the thread it stands in. */
 .diff-thread-drafts .diff-thread-box { width: auto; }
 :is(.diff-thread-writing, .diff-thread-draft) { background: var(--color-bg-surface); border-color: var(--color-border-strong); }
+.diff-thread-field { display: flex; align-items: flex-start; gap: var(--space-10); }
+.diff-thread-field > :last-child { flex: 1; min-width: 0; }
 .diff-thread-writing:focus-within { border-color: var(--color-border-focus); box-shadow: inset 0 0 0 1px var(--color-border-focus); }
 /* Its Text area has no ground, room or ring of its own: the box's are both's. */
 .diff-thread-writing textarea { min-height: 1lh; padding: 0; border-radius: 0; background-color: transparent; font: var(--text-small-regular); }

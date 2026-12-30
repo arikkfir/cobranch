@@ -10,13 +10,13 @@ import { h } from "./dom.js";
 import { icon } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
 import { section, states } from "./specimens.js";
-import { ghostButton, iconButton, link, primaryButton } from "./ui/actions.js";
-import { blameCell, changedFile, changedFiles, codeLines, commitStop, commitStops, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads,
+import { ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
+import { blameCell, changedFile, changedFiles, changedFilesHeading, codeLines, commitStop, commitStops, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads,
   fileCard, fileDocument, fileEditor, fileLink, filePicture, fileText, foldDiffCard, logBlock, logLine, logNote, logText, pickCommitStop, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid,
-  terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow } from "./ui/code.js";
+  terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow, wholeFileButton } from "./ui/code.js";
 import { card, cardBody, emptyState } from "./ui/containers.js";
-import { checkbox, option, textArea } from "./ui/forms.js";
-import { personAvatar } from "./ui/people.js";
+import { textArea } from "./ui/forms.js";
+import { agentAvatar, personAvatar } from "./ui/people.js";
 
 // ground is the raised surface that a part of a card stands on.
 const ground = (...parts) => card({}, parts);
@@ -84,25 +84,29 @@ const counted = (open, resolved) => {
   return threads.el;
 };
 
+const changedFileOf = (name, rest) => changedFile({ href: "#", number: 5, name, additions: 74, deletions: 12, ...rest });
 function changedFileRows() {
-  const row = (path, rest) => changedFile({ href: "#", path, additions: 74, deletions: 12, ...rest });
-  const viewed = row("docs/cobranch/designs/api-key-rotation.mdx");
-  viewed.view(true);
-  return changedFiles([row("internal/services/apikeys/rotate.go").el, row("internal/services/apikeys/rotate.go", { copy: iconButton("copy", "Copy path") }).el, row("api/openapi.yaml", { threads: counted(1, 2) }).el,
-    row("api/openapi.yaml", { threads: counted(0, 3) }).el, viewed.el, row("docs/cobranch/designs/api-key-rotation/after.webp", { binary: true }).el]);
+  const [chosen, read, drafted] = ["rotate.go", "api-key-rotation.mdx", "rotate.go"].map((name) => changedFileOf(name));
+  chosen.choose(true);
+  read.read(true);
+  drafted.draft(1);
+  return changedFiles([changedFilesHeading("internal/services/apikeys"), changedFileOf("rotate.go").el, chosen.el, changedFileOf("openapi.yaml", { threads: counted(1, 2) }).el, changedFileOf("openapi.yaml", { threads: counted(0, 3) }).el, drafted.el, read.el,
+    changedFileOf("after.webp", { binary: true }).el, changedFilesHeading("Rotate a key with a grace period", agentAvatar("Builder", { size: 20 })), changedFileOf("rotate.go", { under: "internal/services/apikeys" }).el]);
 }
 
 const changeRows = () => [gapRow("@@ -31,8 +31,8 @@ func (k *Key) matches", ["below", "above"]), diffLine(context(32, linesOfCode[0])), diffLine(lineBefore, words(lineBefore, "hash(secret) == k.hash")),
   diffLine(lineAfter, words(lineAfter, "subtle.ConstantTimeCompare(hash(secret), k.hash) == 1"))];
-// changeCard is a file's Diff card with the buttons a change's page puts in its header, folded once viewed.
-function changeCard(name, { folded = false, viewed = false } = {}, ...body) {
-  const hidden = folded || viewed, code = !name.endsWith(".webp");
-  const card = diffCard("specimen-" + name, name, name, iconButton("copy", "Copy path"), code ? diffStat(74, 12) : null, name === "rotate.go" ? counted(1, 2) : null);
-  card.header.prepend(iconButton(hidden ? "chevron-right" : "chevron-down", hidden ? "Expand" : "Collapse"));
-  card.header.append(iconButton("unfold-vertical", "Full file"), iconButton("ellipsis", "More"), option(checkbox({ checked: viewed }), "Viewed"));
-  foldDiffCard(card.el, hidden);
-  card.el.append(...body);
-  return card.el;
+// changeCard is a file's Diff card, folded, or as the page that reviews it has it, in two lines, and wholeFile the button in
+// it that shows all of the file.
+const wholeFile = () => wholeFileButton("rotate.go", () => {});
+function changeCard(name, { folded = false, reviewed = false } = {}, ...body) {
+  const code = !name.endsWith(".webp"), more = iconButton("ellipsis", "More");
+  const { el } = diffCard({ id: "specimen-" + name + (reviewed ? "-reviewed" : ""), path: "internal/services/apikeys/" + name, glyph: code ? "file-code" : "image", href: "#", copy: iconButton("copy", "Copy path", { size: 24 }),
+    lead: folded ? iconButton("chevron-right", "Expand") : null, threads: name === "rotate.go" ? counted(1, 2) : null, stat: code ? diffStat(74, 12) : null, tools: code ? [reviewed ? segmentedControl("Layout", [{ value: "unified", words: "Unified" }, { value: "split", words: "Split" }], "unified", () => {}, { size: "s" }) : null, wholeFile().el] : [],
+    actions: [more, reviewed ? secondaryButton("Mark read", { size: "xs", glyph: "check", "aria-pressed": "false" }) : null], inTwoLines: reviewed });
+  foldDiffCard(el, folded);
+  el.append(...body);
+  return el;
 }
 
 // thread is a thread on a line as a branch's conversation draws it, which nothing on this page sends: resolved, away
@@ -125,7 +129,8 @@ function thread({ resolved = false, away = false, reply = "" } = {}) {
   return diffThread(view.t.id, view.el);
 }
 
-const draft = (text) => threadDraft(personAvatar("You", { size: 24 }), text, [ghost("Edit"), ghost("Remove")]);
+const you = () => personAvatar("You", { size: 24 });
+const draft = (text) => threadDraft(you(), "Sent with your review", text, [ghost("Edit"), ghost("Remove")]);
 
 function awayThreads() {
   const threads = diffThreads();
@@ -135,7 +140,7 @@ function awayThreads() {
 
 function writtenThread() {
   const field = textArea({ value: "Say why an hour, where the grace is set.", rows: 1, "aria-label": "Draft" });
-  return diffDraft(threadForm(field, [ghost("Cancel"), primaryButton("Add comment", { size: "xs", type: "submit" })], (e) => e.preventDefault()));
+  return diffDraft(threadForm(you(), field, [ghost("Cancel"), primaryButton("Add to review", { size: "xs", type: "submit" })], (e) => e.preventDefault()));
 }
 
 // printed is a command and what it printed, after how long its task had run.
@@ -230,7 +235,7 @@ export const codeSpecimens = () => [
       ["Commit stop", card({ title: "Commits" }, cardBody(fileCommits()))], ["Commit stop, that leads to its commit", card({ title: "Commits" }, cardBody(commitStops("The commits that changed it", [commitStop({ face: personAvatar("Noa Levi", { size: 28 }), title: "Draw the logo again", href: "#", by: "Noa Levi · yesterday" })])))],
       ["Tree row", ground(treeRows())])),
   section("Changes", "What a change does to each of its files, in one column or two, with what its reviewers say under its lines. A reviewer's comment button shows on the line under the pointer, and on the focused one.",
-    [["Diff line", "diffLine()"], ["Diff split line", "diffSplitLine()"], ["Diff gap", "diffGap() diffGapButton()"], ["Diff stat", "diffStat()"], ["Changed file", "changedFiles() changedFile() threadCount()"], ["Diff card", "diffCard() foldDiffCard() diffNote()"],
+    [["Diff line", "diffLine()"], ["Diff split line", "diffSplitLine()"], ["Diff gap", "diffGap() diffGapButton()"], ["Diff stat", "diffStat()"], ["Changed file", "changedFiles() changedFilesHeading() changedFile() threadCount()"], ["Diff card", "diffCard() foldDiffCard() wholeFileButton() diffNote()"],
       ["Diff sides", "diffSides()"], ["Diff thread", "diffThread() diffThreads() diffDraft() threadForm() threadDraft() threadDrafts()"]],
     () => states(["Diff line", ground(diffLines([context(32, linesOfCode[0]), [lineBefore, "hash(secret) == k.hash"], [lineAfter, "subtle.ConstantTimeCompare(hash(secret), k.hash) == 1"], added(34, linesOfCode[2]), context(38, "}", true)]
       .map((line) => Array.isArray(line) ? diffLine(line[0], words(...line), comment) : diffLine(line, [], comment))))],
@@ -243,7 +248,7 @@ export const codeSpecimens = () => [
       ["In two columns", ground(diffLines([gapRow("@@ -31,8 +31,8 @@ func (k *Key) matches", ["below", "above"], { split: true })], true))],
       ["Diff stat", diffStat(74, 12)], ["Changed file", ground(changedFileRows())],
       ["Diff card", changeCard("rotate.go", {}, diffLines(changeRows()))], ["Folded", changeCard("rotate_test.go", { folded: true }, diffLines(changeRows()))],
-      ["Viewed", changeCard("openapi.yaml", { viewed: true }, diffLines(changeRows()))], ["Without lines", changeCard("after.webp", {}, diffNote("A binary file: its lines don’t show."))],
+      ["Under review", changeCard("rotate.go", { reviewed: true }, diffLines(changeRows()))], ["Without lines", changeCard("after.webp", {}, diffNote("A binary file: its lines don’t show."))],
       ["Diff sides", ground(diffSides([sideOf("old"), sideOf("new")]))], ["After only", ground(diffSides([null, sideOf("new", addedDocument)]))],
       ["Diff thread", h("div", { class: "diff-parts" }, ground(diffLines([thread()])))], ["Resolved", h("div", { class: "diff-parts" }, ground(diffLines([thread({ resolved: true })])))],
       ["Away", h("div", { class: "diff-parts" }, ground(awayThreads()))], ["Reply drafted", h("div", { class: "diff-parts" }, ground(diffLines([thread({ reply: "The test holds it for a hash of another length too." })])))],

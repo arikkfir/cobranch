@@ -276,19 +276,19 @@ In Cobranch a branch is the request to merge: there is no separate pull request.
 
 ### Repositories and code
 
-| Tool                                            | What it does                                                                                            | Needs                            |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `whoami`                                        | Who the credential acts as                                                                              | A live credential                |
-| `list_organizations`                            | The caller's organizations, each with what the caller may do there: a person's memberships, a key's own | `org.read`                       |
-| `list_repositories`, `get_repository`           | The organization's repositories; one, with what the caller may do there                                 | `org.view`, `repo.read`          |
-| `create_repository`                             | Creates an empty repository                                                                             | `repos.create`                   |
-| `create_git_credential`                         | A password for one repository's Git, for an hour at most ([Git for Git](#git-for-git))                  | `repo.read`; `repo.push` to push |
-| `list_files`                                    | A directory at a branch, tag or commit                                                                  | `repo.read`                      |
-| `find_files`                                    | The files whose path matches                                                                            | `repo.read`                      |
-| `read_file`                                     | A file's text, up to 1 MiB                                                                              | `repo.read`                      |
-| `blame_file`                                    | Who last changed each line, and in which commit                                                         | `repo.read`                      |
-| `list_commits`, `get_commit`, `get_commit_diff` | History of a ref or a path; one commit; its change, file by file                                        | `repo.read`                      |
-| `list_tags`                                     | The repository's tags                                                                                   | `repo.read`                      |
+| Tool                                            | What it does                                                                                                  | Needs                            |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `whoami`                                        | Who the credential acts as                                                                                    | A live credential                |
+| `list_organizations`                            | The caller's organizations, each with what the caller may do there: a person's memberships, a key's own       | `org.read`                       |
+| `list_repositories`, `get_repository`           | The organization's repositories; one, with what the caller may do there                                       | `org.view`, `repo.read`          |
+| `create_repository`                             | Creates an empty repository                                                                                   | `repos.create`                   |
+| `create_git_credential`                         | A password for one repository's Git, for an hour at most ([Git for Git](#git-for-git))                        | `repo.read`; `repo.push` to push |
+| `list_files`                                    | A directory at a branch, tag or commit                                                                        | `repo.read`                      |
+| `find_files`                                    | The files whose path matches                                                                                  | `repo.read`                      |
+| `read_file`                                     | A file's text, up to 1 MiB                                                                                    | `repo.read`                      |
+| `blame_file`                                    | Which commit last changed each line, and the branch, merge and issues behind it                               | `repo.read`                      |
+| `list_commits`, `get_commit`, `get_commit_diff` | History of a ref or a path; one commit, with the branch, merge and issues behind it; its change, file by file | `repo.read`                      |
+| `list_tags`                                     | The repository's tags                                                                                         | `repo.read`                      |
 
 ### Branches
 

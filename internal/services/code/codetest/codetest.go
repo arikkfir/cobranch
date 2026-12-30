@@ -34,14 +34,16 @@ type Store struct {
 	IssueBranches map[int64][]uuid.UUID
 	TagList       map[uuid.UUID][]code.Tag
 	Pushes        map[uuid.UUID]code.Push
-	SlugList      map[uuid.UUID][2]string
-	OrgIDs        map[uuid.UUID]uuid.UUID // repository → its organization, which Slugs answers with SlugList's
-	Notes         map[uuid.UUID]map[string][]code.Annotation
-	ReviewList    map[uuid.UUID][]code.Review
-	Submitted     map[uuid.UUID]code.ReviewInput
-	Names         map[uuid.UUID]string
-	Kinds         map[uuid.UUID]auth.Kind
-	RunList       map[uuid.UUID][]code.Run
+	// Landed are what pushes brought to the default branch, by push.
+	Landed     map[uuid.UUID]code.LandingFacts
+	SlugList   map[uuid.UUID][2]string
+	OrgIDs     map[uuid.UUID]uuid.UUID // repository → its organization, which Slugs answers with SlugList's
+	Notes      map[uuid.UUID]map[string][]code.Annotation
+	ReviewList map[uuid.UUID][]code.Review
+	Submitted  map[uuid.UUID]code.ReviewInput
+	Names      map[uuid.UUID]string
+	Kinds      map[uuid.UUID]auth.Kind
+	RunList    map[uuid.UUID][]code.Run
 	// IDTokens are the ID tokens each run or delivery was issued, by its ID, and Outside the runs whose ref's tip was pushed from
 	// outside their organization.
 	IDTokens map[uuid.UUID][]IssuedIDToken
@@ -137,7 +139,7 @@ func NewStore() *Store {
 	return &Store{Commits: map[uuid.UUID]map[string]code.Commit{}, BranchList: map[uuid.UUID][]code.Branch{},
 		Archived: map[uuid.UUID][]code.ArchivedBranch{}, TagList: map[uuid.UUID][]code.Tag{},
 		AtWork: map[uuid.UUID][]TaskAtWork{}, Deleted: map[uuid.UUID]uuid.UUID{},
-		Pushes: map[uuid.UUID]code.Push{}, SlugList: map[uuid.UUID][2]string{}, OrgIDs: map[uuid.UUID]uuid.UUID{}, Notes: map[uuid.UUID]map[string][]code.Annotation{},
+		Pushes: map[uuid.UUID]code.Push{}, Landed: map[uuid.UUID]code.LandingFacts{}, SlugList: map[uuid.UUID][2]string{}, OrgIDs: map[uuid.UUID]uuid.UUID{}, Notes: map[uuid.UUID]map[string][]code.Annotation{},
 		ReviewList: map[uuid.UUID][]code.Review{}, Submitted: map[uuid.UUID]code.ReviewInput{}, Names: map[uuid.UUID]string{},
 		Kinds: map[uuid.UUID]auth.Kind{}, RunList: map[uuid.UUID][]code.Run{}, Steps: map[uuid.UUID][]jobs.Step{}, EnvironmentList: map[uuid.UUID][]code.Environment{},
 		DeliveryList: map[uuid.UUID][]code.Delivery{}, Renders: map[uuid.UUID][]byte{}, RootNames: map[uuid.UUID][]string{}, RootRenders: map[uuid.UUID]map[string][]byte{},
@@ -586,6 +588,20 @@ func (s *Store) CommitsAt(_ context.Context, repoID uuid.UUID, shas []string) (m
 	for _, sha := range shas {
 		if c, ok := s.Commits[repoID][sha]; ok {
 			out[sha] = c
+		}
+	}
+	return out, nil
+}
+
+// Landings answers Landed's facts of those of the repository's pushes that pushIDs names, by push.
+func (s *Store) Landings(_ context.Context, _ uuid.UUID, pushIDs []uuid.UUID) (map[uuid.UUID]code.LandingFacts, error) {
+	if s.Fail != nil {
+		return nil, s.Fail
+	}
+	out := map[uuid.UUID]code.LandingFacts{}
+	for _, id := range pushIDs {
+		if f, ok := s.Landed[id]; ok {
+			out[id] = f
 		}
 	}
 	return out, nil

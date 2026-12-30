@@ -565,6 +565,19 @@ type BranchMerge struct {
 	At time.Time `json:"at"`
 }
 
+// How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the one they are told in.
+type BranchStops struct {
+	// The stop it stands at: the first with a requirement it doesn't meet, QUEUE once it is Ready, and LIVE once it merged.
+	At      BranchStop   `json:"at"`
+	Push    *PushStop    `json:"push"`
+	Checks  *ChecksStop  `json:"checks"`
+	Preview *PreviewStop `json:"preview"`
+	Review  *ReviewStop  `json:"review"`
+	// Null for a visitor until the branch merged, since they read neither auto-merges nor the merge queue.
+	Queue *QueueStop `json:"queue,omitempty"`
+	Live  *LiveStop  `json:"live"`
+}
+
 // The merge queue's candidate that a run or an environment on its hidden branch is of. Cobranch keeps it after the hidden branch is gone.
 type CandidateRef struct {
 	Number int `json:"number"`
@@ -724,6 +737,20 @@ type ChatUpdate struct {
 	Message *ChatMessage `json:"message,omitempty"`
 }
 
+// The annotations on a branch's head and those its base requires, the deliveries' left out. While its base requires any, they alone decide the state: a failed one it doesn't require is named, and holds nothing back.
+type ChecksStop struct {
+	State StopState `json:"state"`
+	// How many there are, a required one that hasn't reported included.
+	Count       int `json:"count"`
+	PassedCount int `json:"passedCount"`
+	// How many run, or wait to.
+	RunningCount        int `json:"runningCount"`
+	RequiredCount       int `json:"requiredCount"`
+	RequiredPassedCount int `json:"requiredPassedCount"`
+	// Which failed, such as ci/test, the required ones first, each by name.
+	FailedNames []string `json:"failedNames"`
+}
+
 // A commit a push brought, as the push recorded it.
 type Commit struct {
 	Sha  string `json:"sha"`
@@ -743,6 +770,14 @@ type Commit struct {
 	Push *Push `json:"push,omitempty"`
 	// The branch that brought it, live or archived; null when its first push moved no branch to it, as a tag's commits, or when the branch was deleted for good.
 	Branch *CommitBranch `json:"branch,omitempty"`
+	// How it came into main; null while main doesn't hold it, and for a branch's head and a directory's latest commits, which come without it.
+	Landing *CommitLanding `json:"landing,omitempty"`
+}
+
+// A review that approved a merge's head: whose, and when they submitted it.
+type CommitApproval struct {
+	By *Actor    `json:"by"`
+	At time.Time `json:"at"`
 }
 
 // Who wrote a period's commits.
@@ -750,16 +785,6 @@ type CommitAuthors struct {
 	Count int64 `json:"count"`
 	// Those of them who wrote last, latest first, at most 10; without those Cobranch doesn't know, or the viewer may not see.
 	Latest []*PrincipalRef `json:"latest"`
-}
-
-// The branch that brought a commit, live or archived: the one the push that first brought the commit brought it to, where the conversation and the reviews behind it are. A live one is read by its name (Repository.branch), an archived one by its ID (Repository.archivedBranch).
-type CommitBranch struct {
-	// The branch's ID, which outlives its name.
-	ID string `json:"id"`
-	// Its name, without refs/heads/; an archived branch's name may belong to a live one by now.
-	Name string `json:"name"`
-	// Whether it is archived.
-	Archived bool `json:"archived"`
 }
 
 // The commits made on one day and first pushed in the period, merges left out: those that a live branch or tag holds, a commit rebased or cherry-picked counted once.
@@ -772,6 +797,24 @@ type CommitDay struct {
 	AgentCommitCount int64 `json:"agentCommitCount"`
 	// Those of everything else, such as a job.
 	AutomationCommitCount int64 `json:"automationCommitCount"`
+}
+
+// How a commit came into main: with the push that moved main to commitSHA, as part of its branch's merge. Its branch needn't be the one that held the commit first.
+type CommitLanding struct {
+	// When main moved.
+	At time.Time `json:"at"`
+	// Who merged it, or pushed it to main; null once they are gone.
+	By *Actor `json:"by,omitempty"`
+	// The commit main came to: the merge commit, or the branch's head when it merged by a fast-forward.
+	CommitSha string `json:"commitSHA"`
+	// The branch whose merge brought it; null for a commit pushed to main itself, for one a push of several merges doesn't tell the branch of, and once the branch was deleted for good.
+	Branch *CommitBranch `json:"branch,omitempty"`
+	// How many of main's commits came with that push, the merge commits of the branches it merged left out.
+	CommitCount int `json:"commitCount"`
+	// The approvals that counted at the head merged, the oldest first; none when the push merged no branch, and for a visitor once main no longer holds that head.
+	Approvals []*CommitApproval `json:"approvals"`
+	// Since when every environment that follows main holds the merge; null until one does, for a merge nobody recorded the delivery of, and once the branch was deleted for good.
+	LiveSince *time.Time `json:"liveSince,omitempty"`
 }
 
 // A page of history, nearest first.
@@ -1465,6 +1508,8 @@ type IssueArtifact struct {
 
 // A branch linked to an issue: the commit it is at, its status as a request to merge, its stage, and its link. A deleted branch stays linked.
 type IssueBranch struct {
+	// Its running number in its repository, which it keeps for good, deleted too.
+	Number     int              `json:"number"`
 	Repository *IssueRepository `json:"repository"`
 	// Its name, without refs/heads/.
 	Name string `json:"name"`
@@ -1474,11 +1519,13 @@ type IssueBranch struct {
 	Status  *BranchStatus `json:"status,omitempty"`
 	Deleted bool          `json:"deleted"`
 	// How far it got, which moves the issue.
-	Stage      BranchStage `json:"stage"`
-	Verb       LinkVerb    `json:"verb"`
-	LinkOrigin LinkOrigin  `json:"linkOrigin"`
-	VerbOrigin VerbOrigin  `json:"verbOrigin"`
-	LinkedAt   time.Time   `json:"linkedAt"`
+	Stage BranchStage `json:"stage"`
+	// How far it got on its way to where its merge runs; null for main, and for a visitor while it is deleted and main doesn't hold its head.
+	Stops      *BranchStops `json:"stops,omitempty"`
+	Verb       LinkVerb     `json:"verb"`
+	LinkOrigin LinkOrigin   `json:"linkOrigin"`
+	VerbOrigin VerbOrigin   `json:"verbOrigin"`
+	LinkedAt   time.Time    `json:"linkedAt"`
 }
 
 // A field a change changed, with its values as people read them: a status's, a priority's and an estimate's names, an assignee's display name, a repository's slug, an epic's identifier, the labels' names by name, comma-separated. A description's change names no values, and a repository's and an epic's only those the viewer reads.
@@ -2002,6 +2049,16 @@ type License struct {
 	Path string `json:"path"`
 	// The license's SPDX identifier, such as MIT; null when Cobranch doesn't recognize the file's text.
 	SpdxID *string `json:"spdxID,omitempty"`
+}
+
+// The environments that follow a branch's base, where its merge runs. NOT_STARTED until it merges, it is then RUNNING until each of them held the merge, WAITING while a member paused one that doesn't, FAILED when a delivery to one gave up or its workloads fail, and DONE from then on. It is SKIPPED when no environment follows its base.
+type LiveStop struct {
+	State        StopState          `json:"state"`
+	Environments []*StopEnvironment `json:"environments"`
+	// Whether a member paused one of them before it held the merge.
+	Paused bool `json:"paused"`
+	// When each of them held its merge; null before, and for a branch that merged before Cobranch recorded it.
+	Since *time.Time `json:"since,omitempty"`
 }
 
 // What looks like a secret in the log kept of a run of a public repository, and where: never the value. Cobranch searches each run's logs as it keeps them, once the run ended.
@@ -2886,6 +2943,16 @@ type PreferencesPatch struct {
 	Theme *Theme `json:"theme,omitempty"`
 }
 
+// The environments a branch is delivered to before it merges. It is DONE once each of them is at its head, WAITING while a member paused one before it, and SKIPPED when it has none.
+type PreviewStop struct {
+	State        StopState          `json:"state"`
+	Environments []*StopEnvironment `json:"environments"`
+	// Whether a member paused one that isn't at the branch's head.
+	Paused bool `json:"paused"`
+	// Whether it had environments, and they are gone or going.
+	TornDown bool `json:"tornDown"`
+}
+
 // Who is behind a commit's author or committer, a push, an annotation or a merge: a user, perhaps one with no login whom a push made for an unknown email, or an API key.
 type PrincipalRef struct {
 	ID          string `json:"id"`
@@ -3057,6 +3124,17 @@ type Push struct {
 	Branches []string `json:"branches"`
 }
 
+// What a branch brings. It is DONE once the branch has a commit its base lacks, RUNNING until Cobranch works a push out, and WAITING while its base requires a linked issue it doesn't have.
+type PushStop struct {
+	State StopState `json:"state"`
+	// How many commits its base lacks, or lacked when it merged; null until a push works it out, and for a merge Cobranch recorded before it counted them.
+	CommitCount *int `json:"commitCount,omitempty"`
+	// When a push last moved it, which archiving or restoring it doesn't.
+	PushedAt time.Time `json:"pushedAt"`
+	// Whether its base requires a linked issue and it has none.
+	IssueMissing bool `json:"issueMissing"`
+}
+
 type Query struct {
 }
 
@@ -3088,6 +3166,24 @@ type QueuePlace struct {
 	Position int `json:"position"`
 	// The candidate the queue tests of its first branch; null for every other branch, and until it is built.
 	Candidate *QueuedCandidate `json:"candidate,omitempty"`
+}
+
+// A branch's way through its base's merge queue. It is RUNNING in the queue, WAITING while the branch is Ready and its auto-merge is off, FAILED when the queue took it out at the head it is at, DONE once it merged, and SKIPPED when it was archived without a merge.
+type QueueStop struct {
+	State       StopState `json:"state"`
+	AutoMergeOn bool      `json:"autoMergeOn"`
+	// Its place in the queue, from 1; null outside it.
+	Position *int `json:"position,omitempty"`
+	// When it entered the queue; null outside it.
+	Since *time.Time `json:"since,omitempty"`
+	// Whether the queue runs its jobs on main with it now.
+	Testing bool `json:"testing"`
+	// Why the queue took it out; null unless it FAILED.
+	Message *string `json:"message,omitempty"`
+	// Who merged it; null before, and once they are gone.
+	MergedBy *PrincipalRef `json:"mergedBy,omitempty"`
+	// When it merged; null before.
+	MergedAt *time.Time `json:"mergedAt,omitempty"`
 }
 
 // A branch in a merge queue, queued at its head for its auto-merge's holder.
@@ -3122,7 +3218,7 @@ type RefUpdate struct {
 	NewSha string `json:"newSHA"`
 }
 
-// The other issue of a relation.
+// An issue that something else names: the other issue of a relation, or one that the branch behind a commit works on.
 type RelatedIssue struct {
 	Number int `json:"number"`
 	// Its organization's issue key and its number, such as ACME-17.
@@ -3461,6 +3557,19 @@ type ReviewRequirements struct {
 	RequiresAIReview bool `json:"requiresAIReview"`
 }
 
+// What the reviews of a branch's head say. It is DONE once what its base requires of them is met, FAILED when someone asked for changes, RUNNING while an agent reads it, WAITING for a review or for its comments to be resolved, and SKIPPED when its base requires no review and nobody reviewed it.
+type ReviewStop struct {
+	State StopState `json:"state"`
+	// How many approvals count, its author's and its pusher's left out.
+	ApprovalCount int `json:"approvalCount"`
+	// How many its base requires.
+	RequiredCount int `json:"requiredCount"`
+	// How many of its review comments wait to be resolved; 0 while its base doesn't require it.
+	OpenThreadCount int `json:"openThreadCount"`
+	// Who its state is about, the latest of them: who approved it once it is DONE, who asked for changes once it FAILED, and the agent that reads it while it is RUNNING, which a visitor doesn't read. Null otherwise.
+	By *PrincipalRef `json:"by,omitempty"`
+}
+
 // An agent's latest review task for a branch's head, an agent task of kind review, queued as a reviewer taking the head names the agent, or as a member asked it for another review. Its review, once it submits one, is among the head's.
 type ReviewTask struct {
 	Agent *PrincipalRef `json:"agent"`
@@ -3748,6 +3857,14 @@ type StartProblem struct {
 	RetryAt time.Time `json:"retryAt"`
 	// Whether it has failed, or its pod has waited, for ten minutes, which is when event run.stalled, delivery.stalled or task.stalled says so, once, and when a list says it can't start.
 	Stalled bool `json:"stalled"`
+}
+
+// An environment a branch, or its merge, runs in.
+type StopEnvironment struct {
+	// The name of its target in /cobranch.yaml, such as production.
+	Name string `json:"name"`
+	// Where it answers; null when its target names no URL.
+	URL *string `json:"url,omitempty"`
 }
 
 type Subscription struct {
@@ -5257,6 +5374,70 @@ func (e *BranchStatus) UnmarshalJSON(b []byte) error {
 }
 
 func (e BranchStatus) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+// One of the six stops of a branch, in their order.
+type BranchStop string
+
+const (
+	BranchStopPush    BranchStop = "PUSH"
+	BranchStopChecks  BranchStop = "CHECKS"
+	BranchStopPreview BranchStop = "PREVIEW"
+	BranchStopReview  BranchStop = "REVIEW"
+	BranchStopQueue   BranchStop = "QUEUE"
+	BranchStopLive    BranchStop = "LIVE"
+)
+
+var AllBranchStop = []BranchStop{
+	BranchStopPush,
+	BranchStopChecks,
+	BranchStopPreview,
+	BranchStopReview,
+	BranchStopQueue,
+	BranchStopLive,
+}
+
+func (e BranchStop) IsValid() bool {
+	switch e {
+	case BranchStopPush, BranchStopChecks, BranchStopPreview, BranchStopReview, BranchStopQueue, BranchStopLive:
+		return true
+	}
+	return false
+}
+
+func (e BranchStop) String() string {
+	return string(e)
+}
+
+func (e *BranchStop) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = BranchStop(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid BranchStop", str)
+	}
+	return nil
+}
+
+func (e BranchStop) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *BranchStop) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e BranchStop) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil
@@ -9837,6 +10018,76 @@ func (e *StatusOrigin) UnmarshalJSON(b []byte) error {
 }
 
 func (e StatusOrigin) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+// How one of a branch's stops stands.
+type StopState string
+
+const (
+	// Nothing happened at it yet.
+	StopStateNotStarted StopState = "NOT_STARTED"
+	// A machine or an agent is at work on it.
+	StopStateRunning StopState = "RUNNING"
+	// It waits for a person.
+	StopStateWaiting StopState = "WAITING"
+	// It went wrong: a failed check, changes requested, a branch the merge queue took out.
+	StopStateFailed StopState = "FAILED"
+	// The branch passed it.
+	StopStateDone StopState = "DONE"
+	// The branch doesn't go through it, such as the preview of a branch with no environment.
+	StopStateSkipped StopState = "SKIPPED"
+)
+
+var AllStopState = []StopState{
+	StopStateNotStarted,
+	StopStateRunning,
+	StopStateWaiting,
+	StopStateFailed,
+	StopStateDone,
+	StopStateSkipped,
+}
+
+func (e StopState) IsValid() bool {
+	switch e {
+	case StopStateNotStarted, StopStateRunning, StopStateWaiting, StopStateFailed, StopStateDone, StopStateSkipped:
+		return true
+	}
+	return false
+}
+
+func (e StopState) String() string {
+	return string(e)
+}
+
+func (e *StopState) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = StopState(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid StopState", str)
+	}
+	return nil
+}
+
+func (e StopState) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *StopState) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e StopState) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

@@ -90,10 +90,10 @@ Every tool that works in an organization takes its slug as `org`, and one that w
 | `find_files` | The path of every file at a branch, a tag or a commit |
 | `read_file` | A file's text, up to 1 MiB |
 | `get_raw_file` | A file's bytes as they are: text as text, an image as an image, anything else in base64 |
-| `blame_file` | Which commit last changed each line of a file |
-| `list_commits`, `get_commit`, `get_commit_diff` | History of a branch or a path; one commit; its change |
+| `blame_file` | Which commit last changed each line of a file, with the branch, the merge and the issues behind it |
+| `list_commits`, `get_commit`, `get_commit_diff` | History of a branch or a path; one commit; its change. A commit says which branch brought it into `main`, for which issues, who approved it and since when it is live |
 | `list_tags` | A repository's tags |
-| `list_branches`, `get_branch` | A repository's live branches; one of them, Cobranch's pull request: its head, status, checks, what a merge still needs, description and issues |
+| `list_branches`, `get_branch` | A repository's live branches; one of them, Cobranch's pull request: its head, status, the stops it reached, checks, what a merge still needs, description and issues |
 | `get_branch_diff`, `count_branch_changes` | A branch's change against `main`, file by file; how many files and lines it changes |
 | `get_markdown_diff` | A Markdown file's change between two commits, rendered with what changed marked |
 | `set_branch_description` | Writes a branch's description, as a pull request's |

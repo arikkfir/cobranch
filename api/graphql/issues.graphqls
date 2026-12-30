@@ -360,7 +360,7 @@ type IssueRelation {
   createdAt: Time!
 }
 
-"The other issue of a relation."
+"An issue that something else names: the other issue of a relation, or one that the branch behind a commit works on."
 type RelatedIssue {
   number: Int!
   "Its organization's issue key and its number, such as ACME-17."
@@ -511,6 +511,8 @@ type IssueArtifact {
 
 "A branch linked to an issue: the commit it is at, its status as a request to merge, its stage, and its link. A deleted branch stays linked."
 type IssueBranch {
+  "Its running number in its repository, which it keeps for good, deleted too."
+  number: Int!
   repository: IssueRepository!
   "Its name, without refs/heads/."
   name: String!
@@ -521,6 +523,8 @@ type IssueBranch {
   deleted: Boolean!
   "How far it got, which moves the issue."
   stage: BranchStage!
+  "How far it got on its way to where its merge runs; null for main, and for a visitor while it is deleted and main doesn't hold its head."
+  stops: BranchStops
   verb: LinkVerb!
   linkOrigin: LinkOrigin!
   verbOrigin: VerbOrigin!

@@ -30,10 +30,10 @@ var codeTools = []Tool{
 		Description: "The file at a path of a commit: its text up to 1 MiB, or that it is binary. ref is a branch, a tag or a commit's full name; main when left out."},
 	{Name: "get_raw_file", Operation: "getRaw",
 		Description: "The bytes of the file at a path of a commit, as they are: text as text, an image as an image, anything else in base64, with their media type. ref is a branch, a tag or a commit's full name; main when left out."},
-	{Name: "blame_file", Operation: "getBlame", Description: "Which commit last changed each line of a text file at a path of a commit, as git blame tells it."},
+	{Name: "blame_file", Operation: "getBlame", Description: "Which commit last changed each line of a text file at a path of a commit, as git blame tells it. Each commit says why it is there: the branch that brought it into main, the issues that branch works on, who approved it and since when it is live."},
 	{Name: "list_commits", Operation: "listCommits",
 		Description: "A page of a branch's history, nearest first; of a path's history or of the commits whose messages hold a text when asked. A page with one after it answers nextCursor: pass it as cursor for the next."},
-	{Name: "get_commit", Operation: "getCommit", Description: "One of a repository's commits by its full name, with the push that first brought it."},
+	{Name: "get_commit", Operation: "getCommit", Description: "One of a repository's commits by its full name, with the push that first brought it and, once main holds it, how it came there: the branch merged, the issues it works on, who approved it and since when it is live."},
 	{Name: "get_commit_diff", Operation: "getCommitDiff", Description: "A commit's change against its first parent, file by file."},
 	{Name: "list_tags", Operation: "listTags", Description: "A repository's tags, by name, each with the object it names."},
 }

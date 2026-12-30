@@ -157,6 +157,7 @@ type Commit struct {
 	Signature      string
 	FirstPushID    uuid.UUID
 	FirstBranchID  *uuid.UUID
+	LandingPushID  *uuid.UUID
 }
 
 type Credential struct {

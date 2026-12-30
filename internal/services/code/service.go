@@ -61,6 +61,8 @@ type Store interface {
 	// CommitsAt finds those of the repository's commits that shas name, by name: none for a name no push recorded as
 	// a commit.
 	CommitsAt(ctx context.Context, repoID uuid.UUID, shas []string) (map[string]Commit, error)
+	// Landings reads what those of the repository's pushes that pushIDs names brought to its default branch, by push.
+	Landings(ctx context.Context, repoID uuid.UUID, pushIDs []uuid.UUID) (map[uuid.UUID]LandingFacts, error)
 	// Commit finds one of the repository's commits with the push that first brought it, or repos.ErrNotFound.
 	Commit(ctx context.Context, repoID uuid.UUID, sha string) (Commit, Push, error)
 	// Annotations lists the annotations on one of the repository's commits by name, or repos.ErrNotFound when the
@@ -314,8 +316,8 @@ func rank(b Branch) int {
 	return 1
 }
 
-// Commit finds one of the repository's commits by its full name, with the push that first brought it; it takes
-// repo.read, and a visitor reads only a commit a live branch or tag reaches.
+// Commit finds one of the repository's commits by its full name, with the push that first brought it and how it came into
+// the default branch; it takes repo.read, and a visitor reads only a commit a live branch or tag reaches.
 func (s *Service) Commit(ctx context.Context, v Viewer, repoID uuid.UUID, sha string) (Commit, Push, error) {
 	ctx, span := tracer.Start(ctx, "code.Service.Commit")
 	defer span.End()
@@ -325,13 +327,17 @@ func (s *Service) Commit(ctx context.Context, v Viewer, repoID uuid.UUID, sha st
 		return Commit{}, Push{}, recordFailure(span, "reading the commit", err)
 	}
 	commit, push, err := s.store.Commit(ctx, repoID, sha)
+	commits := []Commit{commit}
 	if err == nil {
-		err = s.readCommits(ctx, repoID, visiting, []Commit{commit})
+		err = s.readCommits(ctx, repoID, visiting, commits)
+	}
+	if err == nil {
+		err = s.readLandings(ctx, repoID, commits)
 	}
 	if err != nil {
 		return Commit{}, Push{}, recordFailure(span, "reading the commit", err)
 	}
-	return commit, push, nil
+	return commits[0], push, nil
 }
 
 // recordFailure records err on span and returns it with what's context, unless it is nil or one of the domain's own

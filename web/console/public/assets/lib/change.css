@@ -1,0 +1,88 @@
+/* The page that reviews a branch's change (lib/change.js): what it opens with, then the files, the one that shows and the
+   review beside each other where they fit. The files' rows, the card and the threads on its lines are ui/code.css's. */
+.change-top { display: grid; gap: var(--space-14); }
+.change-facts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-20); margin: 0; padding: 0; color: var(--color-fg-muted); font: var(--text-body-regular); list-style: none; }
+.change-facts > li { display: flex; align-items: center; gap: var(--space-6); min-width: 0; }
+.change-issue { display: flex; align-items: center; gap: var(--space-6); min-width: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
+.change-issue-key { flex: none; font: var(--text-code-regular); }
+.change-issue-title { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.change { container-type: inline-size; }
+.change-columns { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-20); }
+.change-file { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); min-width: 0; }
+.change-file-holder { border-radius: var(--radius-4xl); scroll-margin-top: var(--space-16); }
+.change-foot { display: flex; align-items: center; gap: var(--space-12); padding: 0 var(--space-4); }
+.change-foot-words { flex: 1; margin: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); }
+
+/* The files: in one column, a card that folds to how many are read. */
+.change-files { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; border-radius: var(--radius-3xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); --fill-bg: var(--color-bg-sunken); }
+.change-files-head { position: relative; display: flex; align-items: center; gap: var(--space-10); min-height: var(--space-48); padding: 0 var(--space-16); border-radius: inherit; }
+.change-files-toggle { padding: 0; border: 0; background: none; color: var(--color-fg-default); font: var(--text-body-semibold); cursor: pointer; }
+.change-files-toggle::after { position: absolute; inset: 0; border-radius: inherit; content: ""; } /* the whole line is what a finger presses */
+.change-files-toggle:focus-visible { box-shadow: none; }
+.change-files-toggle:focus-visible::after { box-shadow: var(--shadow-focus-ring); }
+.change-files-count { color: var(--color-fg-subtle); font: var(--text-small-regular); font-variant-numeric: tabular-nums; }
+.change-files-meter { flex: 1; min-width: 0; }
+.change-files-meter[hidden] + .icon { margin-left: auto; }
+.change-files-head > .icon { color: var(--color-fg-subtle); }
+.change-files-opened .change-files-head > .icon { transform: rotate(180deg); }
+.change-files-body { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); padding: 0 var(--space-6) var(--space-12); }
+.change-files-body, .change-files-hide, .change-files-bring, .change-files > .resize-handle { display: none; }
+.change-files-opened > .change-files-body { display: grid; }
+.change-files-orders { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8); padding: 0 var(--space-8); }
+.change-files-title { display: flex; align-items: center; gap: var(--space-4); margin: 0; padding: 0; border: 0; background: none; color: var(--color-fg-default); font: var(--text-body-semibold); cursor: pointer; }
+.change-files-title > .icon { color: var(--color-fg-subtle); }
+.change-files-list { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-10); min-width: 0; }
+.change-files-none { margin: 0; padding: var(--space-10); color: var(--color-fg-muted); font: var(--text-small-regular); }
+
+/* With room for two columns, the files stay in view at the left, on the page itself, and scroll by themselves. */
+@container (min-width: 840px) {
+  .change-columns { grid-template-columns: auto minmax(0, 1fr); gap: var(--space-24); }
+  .change-columns-without-files { grid-template-columns: minmax(0, 1fr) 264px; }
+  .change-files {
+    position: sticky; top: calc(var(--inset-top) + var(--app-content-padding)); box-sizing: border-box; width: clamp(200px, var(--change-files-width, 272px), 40cqi); max-height: calc(100dvh - var(--inset-top) - var(--inset-bottom) - 2 * var(--app-content-padding));
+    grid: "title count hide" auto "meter meter meter" auto "order order order" auto "list list list" minmax(0, 1fr) / minmax(0, 1fr) auto auto; align-items: center; column-gap: var(--space-4); border-radius: 0; background: none; box-shadow: none;
+  }
+  .change-files > :is(.change-files-head, .change-files-body), .change-files-orders { display: contents; }
+  .change-files-toggle, .change-files-head > .icon { display: none; }
+  .change-files-title { grid-area: title; justify-self: start; margin-left: var(--space-10); }
+  .change-files-count { grid-area: count; }
+  .change-files-hide { display: inline-flex; grid-area: hide; }
+  .change-files-meter { grid-area: meter; margin: var(--space-10) var(--space-10) 0; }
+  .change-files-order { grid-area: order; justify-self: start; margin: var(--space-12) var(--space-8) var(--space-10); }
+  /* What the chosen file's shadow and a row's ring need stays inside what scrolls. */
+  .change-files-list { grid-area: list; align-self: stretch; margin: calc(-1 * var(--space-4)); padding: var(--space-4) var(--space-4) var(--space-16); overflow-y: auto; }
+  .change-files > .resize-handle { display: block; position: absolute; inset: 0 calc(-1 * var(--space-24)) 0 auto; }
+  .change-files-hidden { display: block; width: auto; }
+  .change-files-hidden > :not(.change-files-bring) { display: none; }
+  .change-files-hidden > .change-files-bring { display: inline-flex; }
+  .change-columns:not(.change-columns-without-files) > .change-review { grid-column: 2; }
+}
+/* With room for three, the review stays in view at the right. */
+@container (min-width: 1100px) {
+  .change-columns:not(.change-columns-without-files) { grid-template-columns: auto minmax(0, 1fr) 264px; }
+  .change-columns:not(.change-columns-without-files) > .change-review { grid-column: 3; }
+  .change-columns > .change-review { position: sticky; top: calc(var(--inset-top) + var(--app-content-padding)); }
+}
+
+.change-review { display: flex; flex-direction: column; gap: var(--space-16); box-sizing: border-box; min-width: 0; padding: var(--space-20); }
+.change-review-title { margin: 0; font: var(--text-lead-semibold); }
+.change-needs { display: grid; gap: var(--space-8); margin: 0; padding: 0; font: var(--text-small-regular); list-style: none; }
+.change-needs > li { display: flex; align-items: flex-start; gap: var(--space-8); overflow-wrap: anywhere; }
+.change-needs > li > :first-child { margin-top: var(--space-2); }
+.change-review-note { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); overflow-wrap: anywhere; }
+.change-review-form, .change-review-said { display: flex; flex-direction: column; gap: var(--space-16); }
+.change-review-said { gap: var(--space-6); }
+.change-review-goes { margin: 0; padding: var(--space-8) var(--space-12); border-radius: var(--radius-xl); background: var(--color-status-info-bg); color: var(--color-status-info-fg); font: var(--text-small-medium); }
+.change-review-away { display: flex; flex-direction: column; gap: var(--space-12); }
+.change-review-away-draft { display: flex; flex-direction: column; gap: var(--space-6); }
+.change-review-on { margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
+.change-review-verdicts { display: grid; gap: var(--space-8); }
+.change-review-foot { margin: 0; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+
+@media screen and (max-width: 767px) {
+  .change-facts { gap: var(--space-4) var(--space-14); font: var(--text-small-regular); }
+  .change-foot { padding: 0; }
+  .change-foot-words { display: none; }
+  .change-go-on { flex: 1; min-height: var(--size-control-lg); }
+}
