@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -150,16 +149,12 @@ func taskOutcome(r AgentRun) (jobs.State, string) {
 	return "", ""
 }
 
-// summary is text as a job's annotation shows it, at most code.MaxAnnotationSummary characters, or otherwise when
-// text says nothing.
+// summary is text as a job's annotation shows it, or otherwise when text says nothing.
 func summary(text, otherwise string) string {
 	if text = strings.TrimSpace(text); text == "" {
 		return otherwise
 	}
-	if utf8.RuneCountInString(text) <= code.MaxAnnotationSummary {
-		return text
-	}
-	return string([]rune(text)[:code.MaxAnnotationSummary-1]) + "…"
+	return code.AnnotationSummary(text)
 }
 
 // short is a commit's name as a reader recognizes it: its first 12 characters.

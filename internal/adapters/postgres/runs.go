@@ -71,9 +71,9 @@ func supersede(ctx context.Context, q *queries.Queries, r newRun, jobID uuid.UUI
 }
 
 // setJobAnnotation sets the job's annotation of name on the commit to in, as the job, unless another principal holds
-// it there: then it changes nothing and names them.
+// it there: then it changes nothing and names them. It cuts a longer summary to what an annotation holds.
 func setJobAnnotation(ctx context.Context, q *queries.Queries, orgID, jobID, repoID uuid.UUID, sha, name string, in code.AnnotationInput) (string, error) {
-	in.Name, in.Version = name, 0
+	in.Name, in.Version, in.Summary = name, 0, code.AnnotationSummary(in.Summary)
 	row, created, err := lockAnnotation(ctx, q, jobID, orgID, repoID, sha, in)
 	switch {
 	case err != nil || created:
