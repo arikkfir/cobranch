@@ -305,7 +305,7 @@ test("the menu of the organization's name", async (t) => {
 test("the viewer's end", async (t) => {
   await t.test("the avatar's menu", () => {
     const { says, menu } = opened(heldFor(organization()).island.viewer);
-    assert.deepEqual(says(), ["Account", "Connected apps", "SSH keys and tokens", "Preferences", "Your page | @noa", "Sign out", "Cobranch is a Kfirs project"]);
+    assert.deepEqual(says(), ["Account", "Connected apps", "SSH keys", "Preferences", "Your page | @noa", "Sign out", "Cobranch is a Kfirs project"]);
     assert.equal(menu.querySelector(".menu-heading").textContent, "Noa Levi · noa@acme.test");
     assert.deepEqual(menu.querySelectorAll("[aria-pressed]").map((segment) => segment.title), ["Light", "Dark", "System"]);
   });

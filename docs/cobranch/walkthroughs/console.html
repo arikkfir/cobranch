@@ -50,7 +50,7 @@
     <tr><td class="p">/settings · /help · /connect</td><td><code>pages/settings.js</code> and its parts in <code>pages/settings/</code>, <code>pages/help.js</code>, <code>pages/connect.js</code></td><td>Modules of <code>pages/</code> with a default export draw inside the shell</td></tr>
     <tr><td class="p">/&lt;org&gt;[/&lt;page&gt;]</td><td><code>pages/org/&lt;page&gt;.js</code>, <code>index.js</code> for the root</td><td>issues, agents, tasks, artifacts, activity, conversation, repos, members, roles, secrets, api-keys, settings</td></tr>
     <tr><td class="p">/&lt;org&gt;/&lt;repo&gt;[/&lt;page&gt;/…]</td><td><code>pages/repo/&lt;page&gt;.js</code></td><td>branches, conversation, commits, commit, tree, blob, changes, runs, environments, issues, artifacts, access, secrets, settings</td></tr>
-    <tr><td class="p">…/settings/&lt;tab&gt;</td><td><code>pages/org/settings/*.js</code>, <code>pages/repo/settings/*.js</code></td><td>A page whose views are tabs: each tab a module in the page's directory (<code>lib/tabs.js</code>)</td></tr>
+    <tr><td class="p">…/settings/&lt;tab&gt;</td><td><code>pages/org/settings/*.js</code>, <code>pages/repo/settings/*.js</code>, <code>pages/settings/*.js</code></td><td>A page whose views are tabs: each tab a module in the page's directory (<code>lib/tabs.js</code>)</td></tr>
   </table></div>
   <p class="cap">An organization page's name is also a slug no repository may take, so a new one adds a line to <code>repos.ReservedSlugs</code> in Go and a migration that moves any repository off it.</p>
 </section>
