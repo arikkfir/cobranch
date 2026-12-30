@@ -229,7 +229,7 @@ const rowLink = (href, external, download) => external ? { target: "_blank", rel
 // others of its title, such as #1484, and stands after it, quieter. menu, the More button of a row with one end, such as a
 // time, stands in that end's place while the row is pointed at or holds the focus, and beside it where nothing points.
 export function listRow({ lead, glyph, picture, title, number, mark, href, external = false, whole = false, code = false, meta, words, note, face, wrapped = false, line = false, selected, menu, class: layoutClass, ...attrs }, ...ends) {
-  const classes = classed("list-row", [line ? "list-row-line" : null, menu ? "list-row-menued" : null, wrapped ? "list-row-wrapped" : null, layoutClass].filter(Boolean).join(" "));
+  const classes = classed("list-row", [line ? "list-row-line" : null, menu && ends.flat(3).some(Boolean) ? "list-row-menued" : null, wrapped ? "list-row-wrapped" : null, layoutClass].filter(Boolean).join(" "));
   const ofLine = wrapped ? {} : cutLine;
   const said = words ? h(face ? "span" : "div", { class: face || note ? "list-row-said" : "list-row-words" }, words) : null;
   const noted = note ? h("div", { class: "list-row-note" + (note.tone ? " list-row-note-" + note.tone : "") }, note.words) : null;
