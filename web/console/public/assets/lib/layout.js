@@ -144,8 +144,13 @@ function takeFocus() {
   movedFrom = null;
 }
 
-// trailOf draws crumbs, each { label, href, code }, the last with a copyButton when it has one (crumbTrail).
-const trailOf = (crumbs) => crumbTrail(crumbs, { copyButton: crumbs.at(-1)?.copyButton });
+// trailOf draws crumbs, each { label, href, code, beside }, the last with a copyButton when it has one (crumbTrail), and at
+// the end of their line the last one's tools, where it has any: what changes which page of its kind shows, such as the
+// branch whose files do. A phone shows the tools alone, since its header has the way back.
+function trailOf(crumbs) {
+  const { copyButton, tools } = crumbs.at(-1) ?? {};
+  return [crumbTrail(crumbs, { copyButton }), tools ? h("div", { class: "app-crumbs-tools" }, tools) : null].filter(Boolean);
+}
 
 // nameWindow names the browser's tab after the last of the latest page's crumbs.
 function nameWindow() {
@@ -153,14 +158,14 @@ function nameWindow() {
   document.title = (last ? (last.windowTitle || last.label) + " · " : "") + "Cobranch";
 }
 
-// recrumb draws the breadcrumbs of the page that draws into main again, each { label, href, code }, the last the page
+// recrumb draws the breadcrumbs of the page that draws into main again, each { label, href, code, beside }, the last the page
 // itself, and names the browser's tab after it, once the page has read what it shows. The crumb that has the focus keeps
-// it. The last may carry a copyButton, and a windowTitle that names the tab in its label's place. Nothing but this and
-// frame writes either, so a page the viewer left before its read answered renames neither.
+// it. The last may carry a copyButton, tools (trailOf), and a windowTitle that names the tab in its label's place. Nothing
+// but this and frame writes either, so a page the viewer left before its read answered renames neither.
 export function recrumb(main, crumbs) {
   if (main !== latest?.main || !main.isConnected) return;
   latest.crumbs = crumbs;
-  replaceKeeping(latest.trail, [trailOf(crumbs)]);
+  replaceKeeping(latest.trail, trailOf(crumbs));
   tellShell();
   nameWindow();
 }

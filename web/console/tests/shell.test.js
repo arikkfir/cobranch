@@ -287,6 +287,25 @@ test("the crumbs lead to each page above this one, which is the last", async (t)
   for (const { name, steps, options, markup } of cases) await t.test(name, () => assert.equal(crumbTrail(steps, options).outerHTML, `<nav class="crumbs" aria-label="Breadcrumb"><ol>${markup}</ol></nav>`));
 });
 
+test("a step of the crumbs opens what lies beside it, under its name", async (t) => {
+  const beside = (name) => ({ name: "Files beside " + name, rows: () => ["a.go", "b.go"].map((words) => menuItem(words, { code: true, "aria-current": words === name ? "true" : null })) });
+  const trail = crumbTrail([{ label: "web", href: "/web", beside: { ...beside("web"), name: "Repositories beside web" } }, { label: "a.go", beside: beside("a.go") }], { name: "Path" });
+  const [first, last] = trail.querySelectorAll(".crumbs-step");
+  assert.deepEqual([trail, last].map((el) => el.getAttribute("aria-label")), ["Path", "Files beside a.go"]);
+  assert.deepEqual([first, last].map((step) => [step.tagName, step.getAttribute("href")]), [["A", "/web"], ["BUTTON", null]]);
+  const cases = [
+    { name: "the last by a press, at the row that is the page itself", open: () => last.click(), opened: "Files beside a.go", focused: "a.go" },
+    { name: "one that leads on by an arrow", open: () => pressDown(first), opened: "Repositories beside web", focused: "a.go" },
+  ];
+  for (const { name, open, opened, focused } of cases) {
+    await t.test(name, () => {
+      body.replaceChildren(trail);
+      open();
+      assert.deepEqual([shown().getAttribute("aria-label"), document.activeElement.textContent], [opened, focused]);
+    });
+  }
+});
+
 test("the mark leads home, and says so", () => {
   const { el } = island(member({ homeHref: "/home" }));
   assert.equal(el.querySelector(".island-home").outerHTML, `<a class="island-home" href="/home" data-nav="" aria-label="Cobranch: home">${mark().outerHTML}</a>`);

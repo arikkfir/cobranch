@@ -64,14 +64,19 @@
 .island-menu-mark-current { background: var(--color-bg-inverse); color: var(--color-fg-inverse); }
 .island-menu-setting { display: flex; align-items: center; justify-content: space-between; gap: var(--space-10); min-height: var(--size-control-md); padding: 0 var(--space-10); font: var(--text-small-medium); }
 
-/* Crumbs: where the page stands, at its head under the island. One line, where the last step is cut. */
+/* Crumbs: where the page stands, at its head under the island. One line, where the last step is cut. The steps of a path
+   open what lies beside them, and are cut before the last, whose name says what the page is. */
 .crumbs ol { display: flex; gap: var(--space-8); margin: 0; padding: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); white-space: nowrap; list-style: none; }
 .crumbs li { display: flex; align-items: center; flex: none; gap: var(--space-8); }
 .crumbs li + li::before { content: "/"; content: "/" / ""; } /* which no screen reader says, where the browser knows how */
 .crumbs li[aria-current] { flex: 0 1 auto; min-width: 0; }
+.crumbs li:not([aria-current]):has(> .crumbs-step[aria-haspopup]) { flex: 0 8 auto; min-width: 0; }
 .crumbs li[aria-current] > .crumbs-step { color: var(--color-fg-default); }
-.crumbs-step { overflow: hidden; border-radius: var(--radius-xs); color: inherit; text-decoration: none; text-overflow: ellipsis; }
+.crumbs-step { overflow: hidden; padding: 0; border: 0; border-radius: var(--radius-xs); background: none; color: inherit; font: inherit; text-decoration: none; text-overflow: ellipsis; }
 a.crumbs-step:hover { text-decoration: underline; }
+button.crumbs-step { cursor: pointer; }
+.crumbs-step[aria-haspopup] { margin: calc(-1 * var(--space-4)) 0; padding: var(--space-4) 0; } /* a taller one to press, in the same line */
+.crumbs-step[aria-haspopup]:is(:hover, [aria-expanded="true"]) { color: var(--color-fg-default); }
 .crumbs-code { font: var(--text-code-regular); }
 .crumbs-copy { margin: calc(-1 * var(--space-2)) 0; }
 
