@@ -68,18 +68,24 @@ export function causeWords(c) {
   return what + " " + (branchEvents[c.event] || c.event);
 }
 
-// blockedByMark is the mark of an issue that open issues block: a Warning Pill that names the first and counts the
-// others, whose title names them all; null while none does. Its status says Blocked only once someone sets it.
-export function blockedByMark(issue) {
+// issueMark is a mark of an issue, a Pill whose words a narrow place leaves out for its icon.
+const issueMark = (words, attrs) => pill(h("span", { class: "issue-mark-words" }, words), { ...attrs, class: "issue-mark" });
+// blockedByMark is the mark of an issue that open issues block: it names the first and counts the others, or brief says
+// Blocked alone, and its title names them all; null while none does. Its status says Blocked only once someone sets it.
+export function blockedByMark(issue, { brief = false } = {}) {
   const [first, ...others] = issue.blockedBy || [];
   if (!first) return null;
-  return pill([h("span", { class: "issue-mark-words" }, "Blocked by "), h("span", {}, first + (others.length ? " +" + others.length : ""))],
-    { tone: "warning", glyph: "arrow-left", title: "Blocked by " + issue.blockedBy.join(", "), class: "issue-mark" });
+  const attrs = { tone: "danger", glyph: "octagon-alert", title: "Blocked by " + issue.blockedBy.join(", ") };
+  if (brief) return issueMark("Blocked", attrs);
+  return pill([h("span", { class: "issue-mark-words" }, "Blocked by "), h("span", {}, first + (others.length ? " +" + others.length : ""))], { ...attrs, class: "issue-mark" });
 }
 
-// needsYouMark is the mark of an issue whose agent waits for a person; null for any other issue, a paused agent's included.
-export const needsYouMark = (issue) => (agentStateOf(issue.drive) === "needs_you" ? pill(h("span", { class: "issue-mark-words" }, agentStates.needs_you.word),
-  { tone: agentStates.needs_you.tone, glyph: agentStates.needs_you.icon, title: "Its agent waits for a person", class: "issue-mark" }) : null);
+// agentMark is the mark of an issue that an agent works on: where it stands (agentStates), such as that it waits for a
+// person; null for an issue without one, and once its work ended.
+export function agentMark(issue) {
+  const state = agentStates[agentStateOf(issue.drive)];
+  return state ? issueMark(state.word, { tone: state.tone, glyph: state.icon, title: state.says }) : null;
+}
 // agentStateWord is where an issue's agent stands (agentStates), as a Status word.
 export const agentStateWord = (state) => statusWord(agentStates[state].tone, agentStates[state].icon, agentStates[state].word);
 
@@ -93,6 +99,9 @@ export function epicIcon(issue) {
 // epicMark is the mark of an issue in an epic: a Pill that names the epic and opens it; null in none.
 export const epicMark = (org, { epic }) => (epic ? pill(h("span", { class: "issue-mark-words" }, plainSubject(epic.title)),
   { glyph: issueKinds.epic.icon, href: base + issuePath(org, epic).slice(1), "data-nav": "", title: "In epic " + epic.identifier, class: "issue-mark" }) : null);
+// epicLink is that mark where there is room for its icon alone, which opens the epic; null in none.
+export const epicLink = (org, { epic }) => (epic ? h("a", { class: "issue-epic-link", href: base + issuePath(org, epic).slice(1), "data-nav": "", draggable: "false",
+  title: "In epic " + epic.identifier + " " + plainSubject(epic.title) }, icon(issueKinds.epic.icon, "In epic " + epic.identifier)) : null);
 // progressWords say how many of an epic's issues are delivered, and progressMeter shows it as a Meter, with words beside
 // it unless the page says them already; attrs are its attributes.
 export const progressWords = ({ deliveredCount, issueCount }) => deliveredCount + " of " + issueCount;
@@ -100,7 +109,8 @@ export const progressMeter = (progress, words = progressWords(progress), attrs =
   shareMeter("Issues delivered", progress.deliveredCount / progress.issueCount, words, { tone: "success", fill: true, ...attrs });
 
 // closedStatuses are the statuses that close an issue: Delivered, Canceled and Duplicate.
-const closedStatuses = ["delivered", "canceled", "duplicate"];
+export const closedStatuses = ["delivered", "canceled", "duplicate"];
+
 // openFilter is the API's filter of the issues still open: those in no status that closes one.
 export const openFilter = { conditions: [{ property: "status", operator: "none_of", values: closedStatuses }] };
 // doneStatuses are the statuses whose issues the island's Issues menu lists after the open ones. Merged is one of them
@@ -141,7 +151,10 @@ export function issuesPath(org, { filter, groups, ...query } = {}) {
 export function propertyIcon(property, value, size = 16) {
   switch (property) {
     case "status": return statusIcon(issueStatuses[value].tone, issueStatuses[value].icon, null, { size });
-    case "priority": return icon(issuePriorities[value]?.icon || "minus");
+    case "priority": {
+      const { icon: glyph, tone } = issuePriorities[value] ?? issuePriorities.none;
+      return tone ? statusIcon(tone, glyph, null, { size }) : icon(glyph);
+    }
     case "estimate": return icon("ruler");
     case "kind": return icon(issueKinds[value].icon);
     case "epic": return icon(issueKinds.epic.icon);

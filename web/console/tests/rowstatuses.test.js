@@ -28,7 +28,7 @@ const { taskWord } = await import("../public/assets/lib/agent.js");
 const { showAgent } = await import("../public/assets/lib/agentpage.js");
 const { threadBoard } = await import("../public/assets/lib/chat.js");
 const { h } = await import("../public/assets/lib/dom.js");
-const { issueCard } = await import("../public/assets/lib/issueboard.js");
+const { cardOf } = await import("../public/assets/lib/issueboard.js");
 const { commitReviews } = await import("../public/assets/lib/reviews.js");
 const { branchJobs, runsTable, runStatus } = await import("../public/assets/lib/runs.js");
 
@@ -141,7 +141,7 @@ test("a review draws its reviewer by what they are", async (t) => {
 });
 
 test("a card on the board names whom its issue is assigned to", () => {
-  const shown = { properties: ["identifier", "assignee"], sort: [] };
-  const card = issueCard({ org, shown, can: () => false }, { number: 42, identifier: "ACME-42", title: "Say why", status: "todo", assignee: noa, labels: [], branches: [] });
+  const shown = { properties: ["identifier", "assignee"], groupBy: ["status"], sort: [] };
+  const card = cardOf({ org, shown, can: () => false }, { number: 42, identifier: "ACME-42", title: "Say why", status: "todo", assignee: noa, labels: [], branches: [] });
   assert.deepEqual(faceOf(card.querySelector(".avatar")), ["person", "Noa Levi"]);
 });

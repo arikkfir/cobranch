@@ -115,12 +115,12 @@ test("the header names the open issues that block the issue", async (t) => {
     { name: "status Blocked, with no issue in the way", issue: { status: "blocked", blockedBy: [] }, want: [] },
     { name: "beside its agent, which waits for a person", issue: { blockedBy: ["ACME-5"], drive: { state: "needs_you", paused: false } },
       want: [["Blocked by ACME-5", "Blocked by ACME-5"], ["Needs you", "Its agent waits for a person"]] },
-    { name: "an agent that a person paused waits for nobody", issue: { drive: { state: "needs_you", paused: true } }, want: [] },
+    { name: "an agent that a person paused", issue: { drive: { state: "needs_you", paused: true } }, want: [["Paused", "Its agent is paused"]] },
   ];
   for (const c of cases) {
     await t.test(c.name, () => {
       const header = issueHeader(page(["issues.read", "issues.write"], c.issue));
-      assert.deepEqual(byClass(header, "pill-warning").map((x) => [x.textContent, x.getAttribute("title")]), c.want);
+      assert.deepEqual(byClass(header, "issue-mark").map((x) => [x.textContent, x.getAttribute("title")]), c.want);
     });
   }
 });

@@ -8,7 +8,7 @@ import { componentIndex } from "../lib/componentindex.js";
 import { conversationSpecimens } from "../lib/conversationspecimens.js";
 import { dataSpecimens } from "../lib/dataspecimens.js";
 import { icon } from "../lib/icons.js";
-import { agentStateWord, blockedByMark, progressMeter } from "../lib/issues.js";
+import { agentStateWord } from "../lib/issues.js";
 import { overlaySpecimens } from "../lib/overlayspecimens.js";
 import { paletteSpecimens } from "../lib/palettespecimens.js";
 import { answerLine, planAsks } from "../lib/plan.js";
@@ -20,14 +20,13 @@ import { branchStatusIcon, issueStatuses, issueStatusIcon } from "../lib/statusi
 import { statusSpecimens } from "../lib/statusspecimens.js";
 import { subjectLine } from "../lib/subjectline.js";
 import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
-import { aiButton, chooseSegment, chooseTile, dangerButton, destructiveButton, facet, facets, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
-  showBusy, softButton, tile, tiles, valueButton } from "../lib/ui/actions.js";
+import { aiButton, changeNote, chooseSegment, chooseTile, dangerButton, destructiveButton, facet, facets, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton,
+  segmentedControl, settingButton, showBusy, softButton, tile, tiles, titleMenu, valueButton } from "../lib/ui/actions.js";
 import { card, cardBody, emptyState, fact, factsOf, hero, notice, pageHeader, sectionTitle } from "../lib/ui/containers.js";
-import { dropLineClasses } from "../lib/ui/data.js";
 import { checkbox, clearSearch, copyField, dateField, editableWord, fieldRow, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, sentences, showError, showRefusal, switchControl, textArea,
   textField, wordPanel } from "../lib/ui/forms.js";
 import { popover } from "../lib/ui/overlay.js";
-import { agentAvatar, personAvatar } from "../lib/ui/people.js";
+import { agentAvatar } from "../lib/ui/people.js";
 import { pill } from "../lib/ui/status.js";
 
 // Help: the Console's reference pages, behind the sign-in. /help is the index of every component by its name in the Figma
@@ -144,12 +143,14 @@ function actions() {
   const button = (build, size) => (attrs) => build("Button", { size, glyph: "plus", ...attrs });
   const round = (type, size) => (attrs) => iconButton("ellipsis", "More actions", { type, size, ...attrs });
   const heldLink = (state) => [false, true].map((inSentence) => link("Link", "#", { inSentence, ...(state === "Default" ? {} : { "data-held": state.toLowerCase() }) }));
-  return section("Actions", "What a person can press. A view has one Primary at most, AI is only for work an agent does, Value is a value that opens what changes it, Danger ends what runs, such as a task, and Destructive takes away what can't be had back. A disabled button says why in its tooltip, but a Value that its reader can't change is the plain text; a busy one takes no press and keeps its colours, its width and its name: a loader takes its icon's place, or its words' where it has no icon. A Ghost that stays on is Soft while it's on. An Icon button always has a tooltip and an accessible name. A Link alone is underlined under the pointer, and in a sentence always.",
-    [["Button", "primaryButton() aiButton() inverseButton() secondaryButton() softButton() ghostButton() valueButton() dangerButton() destructiveButton() showBusy() showReady()"], ["Icon button", "iconButton()"], ["Link", "link()"]],
+  return section("Actions", "What a person can press. A view has one Primary at most, AI is only for work an agent does, Value is a value that opens what changes it, Danger ends what runs, such as a task, and Destructive takes away what can't be had back. A disabled button says why in its tooltip, but a Value that its reader can't change is the plain text; a busy one takes no press and keeps its colours, its width and its name: a loader takes its icon's place, or its words' where it has no icon. A Ghost that stays on is Soft while it's on. An Icon button always has a tooltip and an accessible name. A Title menu is the title of a page, or at M of a part of one, that shows one of several views, and opens the others. A Setting button says what is set, and in ink, to what. A Link alone is underlined under the pointer, and in a sentence always.",
+    [["Button", "primaryButton() aiButton() inverseButton() secondaryButton() softButton() ghostButton() valueButton() dangerButton() destructiveButton() showBusy() showReady()"], ["Icon button", "iconButton()"], ["Title menu", "titleMenu()"], ["Setting button", "settingButton() showSetting()"], ["Link", "link()"]],
     () => [grid(["Button", "L", "M", "S", "XS"], types.map(([name, build]) => [name, ...["l", "m", "s", "xs"].map((size) => button(build, size)({}))])),
     grid(["Button at M", "Hover", "Pressed", "Focus", "On", "Disabled", "Busy", "Busy without icon"], types.map(([name, build]) => [name, ...everyState(button(build, "m"), build === ghostButton), busy(build("Button", { size: "m" }))])),
     grid(["Icon button", "40", "36", "32", "28", "24", "Hover", "Pressed", "Focus", "On", "Disabled", "Busy"], ["ghost", "soft", "outlined", "inverse", "primary"].map((type) =>
       [type[0].toUpperCase() + type.slice(1), ...[40, 36, 32, 28, 24].map((size) => round(type, size)({})), ...everyState(round(type, 36), type === "ghost" || type === "outlined")])),
+    grid(["Title menu, Setting button", "Default", "Hover", "Pressed", "Focus"], [["Title menu at L", (attrs) => titleMenu("All issues", attrs)], ["Title menu at M", (attrs) => titleMenu("All issues", { size: "m", ...attrs })],
+      ["Setting button", (attrs) => settingButton("Sort", "Newest first", { glyph: "arrow-up-down", ...attrs })]].map(([name, build]) => [name, build({}), ...heldStates(build)])),
     grid(["Link", "Alone", "In a sentence"], ["Default", "Hover", "Pressed", "Focus"].map((state) => [state, ...heldLink(state)])),
     h("div", { class: "specimens-row" }, secondaryButton("Opens a menu", { menu: true }), primaryButton("A link", { href: "#" }))]);
 }
@@ -169,8 +170,8 @@ function choices() {
   const chips = [chip(["Status", "is", "Todo"], "neutral"), chip(["Agent", "is", "Needs you"], "warning")];
   const fileTiles = () => tiles("What to read of a file", [["File", "102 lines of Go"], ["Blame", "Who last changed each line"], ["Commits", "Each one that changed it"]]
     .map(([words, note], i) => ({ words, note, chosen: i === 0, onclick: (e) => chooseTile(e.currentTarget) })));
-  return section("Choices", "What a person picks from. A Segmented control holds two to five exclusive choices, one of them chosen, with a count after each where they count what they show. A Facet filters a line or a list, and Facets lead to the sections of a page, each at its address, by the arrow keys too. A Tile is a facet that also says how its part stands: the chosen one is inked. Tiles are the parts of one thing, on one surface. A Filter chip is a condition of a filter: its words open it and its x, or Delete, takes it away; Warning is a condition on what waits for a person.",
-    [["Segmented control", "segmentedControl() chooseSegment()"], ["Facet", "facet()"], ["Facets", "facets()"], ["Tile", "tile()"], ["Tiles", "tiles() chooseTile()"], ["Filter chip", "filterChip()"]],
+  return section("Choices", "What a person picks from. A Segmented control holds two to five exclusive choices, one of them chosen, with a count after each where they count what they show. A Facet filters a line or a list, and Facets lead to the sections of a page, each at its address, by the arrow keys too. A Tile is a facet that also says how its part stands: the chosen one is inked. Tiles are the parts of one thing, on one surface. A Filter chip is a condition of a filter: its words open it and its x, or Delete, takes it away; Warning is a condition on what waits for a person. A Change note says that someone changed what a page shows, which nobody keeps until they save it.",
+    [["Segmented control", "segmentedControl() chooseSegment()"], ["Facet", "facet()"], ["Facets", "facets()"], ["Tile", "tile()"], ["Tiles", "tiles() chooseTile()"], ["Filter chip", "filterChip()"], ["Change note", "changeNote()"]],
     () => [grid(["Segmented control", ""], [...["m", "s"].flatMap((size) => [[size.toUpperCase(), segmentedControl("States at " + size.toUpperCase(), segments, "On", () => {}, { size })],
       [size.toUpperCase() + ", on", segmentedControl("On at " + size.toUpperCase(), segmentsOn, null, () => {}, { size })]]),
       ["Counts", segmentedControl("Branches shown", [{ value: "active", words: "Active", count: 12 }, { value: "archived", words: "Archived", count: 48 }, { value: "deleted", words: "Deleted", count: 3, disabled: true }], "active", () => {})]]),
@@ -180,7 +181,8 @@ function choices() {
     }))),
     grid(["Facets"], [[facets("A repository's sections", [{ words: "Branches", count: 7, current: true }, { words: "Files" }, { words: "Jobs", count: 2 }, { words: "Delivery" }].map((section) => ({ ...section, href: "#", "data-nav": null })))]]),
     grid(["Tiles"], [[fileTiles()]]),
-    grid(["Filter chip", "Neutral", "Warning"], ["Default", "Hover", "Pressed", "Focus"].map((state) => [state, ...chips.map((build) => build(state))]))]);
+    grid(["Filter chip", "Neutral", "Warning"], ["Default", "Hover", "Pressed", "Focus"].map((state) => [state, ...chips.map((build) => build(state))])),
+    grid(["Change note"], [[changeNote("Changed", ghostButton("Save", { size: "xs" }), ghostButton("Save as new view", { size: "xs" }), ghostButton("Reset", { size: "xs" }))]])]);
 }
 
 function options() {
@@ -271,19 +273,6 @@ function sentenceSpecimens() {
     h("div", { class: "specimens-row" }, panel(), panel(null, true), panel("What is wrong, and what to do"))]);
 }
 
-// keyLink is an issue's key as the specimens show it, the link to the issue's page.
-const keyLink = (key) => h("a", { class: "issue-key-link", href: "#" }, h("code", {}, key));
-// issueCard is an Issue card specimen, with a property of each kind.
-const issueCard = (key, subject, state = "") => h("article", { class: "issue-card" + state }, h("div", { class: "issue-card-head" }, keyLink(key),
-  blockedByMark({ blockedBy: ["KF-57"] }), personAvatar("Noa Levi", { alone: true })), h("span", { class: "issue-card-title" }, subject),
-h("div", { class: "issue-card-properties" }, h("span", {}, icon("signal-high"), "High"), h("span", { title: "Estimate" }, icon("ruler"), "M"), h("span", {}, icon("folder-git-2"), h("code", {}, "cobranch"))),
-h("div", { class: "issue-card-labels" }, pill("security", { tone: "warning" }), pill("api", { tone: "info" })),
-h("div", { class: "issue-card-branch" }, icon("git-branch"), h("a", { href: "#" }, "feature/push-worker"), h("span", {}, "Reviewed")));
-// epicLine leads an epic's key with the icon that tells it from an issue.
-const epicLine = (key) => { const el = icon("boxes", "Epic"); el.className += " epic-icon"; return [el, keyLink(key)]; };
-// progress is how far an epic is, as a card shows it.
-const progress = progressMeter({ deliveredCount: 2, issueCount: 5 });
-
 // agentAtWork is the agent that works on an issue, whose plan waits for a yes.
 const agentAtWork = () => card({ lead: agentAvatar("Builder", { size: 24 }), title: "Builder", actions: ghostButton("Pause", { size: "xs", glyph: "pause" }), class: "agent-at-work" },
   factsOf(fact("State", agentStateWord("needs_you")), fact("Plan", h("span", {}, link("Version 1", "#", { inSentence: true }), ", waits for a yes")),
@@ -304,9 +293,6 @@ const planAnswers = () => {
 function patterns() {
   return section("Patterns", "What recurs across screens, composed from the components above.",
     [["Filters", ".filters .filters-count"], ["Resize handle", ".resize-handle .resize-handle-grip"],
-      ["Issue key", ".issue-key-link"], ["Epic icon", ".epic-icon"],
-      ["Board cell", ".board-cell .board-cell-over"], ["Issue card", ".issue-card .issue-card-head .issue-card-title .issue-card-epic .issue-card-properties .issue-card-labels .issue-card-branch .issue-card-selected .issue-card-dragging"],
-      ["Drop line", "dropLineClasses"],
       ["Swatch", ".swatches .swatch .is-chosen"], ["Row branch", ".row-branch"], ["Agent at work", ".agent-at-work"], ["Plan", ".plan-answer .plan-answer-line .plan-answer-actions .plan-answer-form"],
       ["Inline code", ".inline-code .code-marks-box .code-marks .code-marks-span"], ["Branch link", ".branch-link"], ["Subject line", ".subject-line"]],
     () => [h("div", { class: "specimens-fields" }, h("p", { class: "muted-paragraph" }, "Where does ", h("code", { class: "inline-code" }, "writeStatus"), " keep the branch status?"),
@@ -319,12 +305,6 @@ function patterns() {
     h("div", { class: "filters" }, searchField("Filter by name", () => {}, { class: "filters-search" }),
       h("span", { class: "filters-count" }, "5 keys · 1 revoked")),
     h("div", { class: "resize-handle", role: "separator", tabindex: "0", "aria-orientation": "vertical", "aria-label": "Resize handle" }, h("span", { class: "resize-handle-grip" })),
-    h("div", { class: "specimens-row" }, h("div", { class: "board-cell" }, issueCard("KF-61", "Rotate API keys without a sign-out", " issue-card-selected"), issueCard("KF-42", "Show pushes before the client returns")),
-      h("div", { class: "board-cell" }, h("article", { class: "issue-card" }, h("div", { class: "issue-card-head" }, epicLine("KF-70"), personAvatar("Noa Levi", { alone: true })), h("span", { class: "issue-card-title" }, "Sign in with a passkey"),
-        progress),
-      h("article", { class: "issue-card" }, h("div", { class: "issue-card-head" }, keyLink("KF-71")), h("span", { class: "issue-card-title" }, "Keep a passkey for each person"),
-        h("div", { class: "issue-card-epic" }, icon("boxes"), subjectLine("Sign in with a passkey")))),
-      h("div", { class: "board-cell board-cell-over" }, issueCard("KF-66", "Rotate a webhook's secret without losing an event", " issue-card-dragging"), issueCard("KF-67", "The card a dragged one would come after", " " + dropLineClasses.after))),
     h("div", { class: "swatches" }, ["info", "success", "warning", "danger"].map((tone, i) =>
       h("span", { class: "swatch" + (i === 0 ? " is-chosen" : "") }, pill("bug", { tone, glyph: "check" })))),
     agentAtWork(), card({}, cardBody(planAnswers()))]);
