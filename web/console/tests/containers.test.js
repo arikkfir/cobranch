@@ -105,6 +105,8 @@ for (const { name, drawn, markup } of [
   { name: "what a Fact's thing lacks", drawn: noValue("No size"), markup: `<span class="fact-none">No size</span>` },
   { name: "a Side section of a title alone", drawn: sideSection({ title: "What happened" }, h("i")),
     markup: `<section class="side-section"><header class="side-section-header"><h2 class="side-section-title">What happened</h2></header><i></i></section>` },
+  { name: "a Side section by its title, a part of it left out", drawn: sideSection("Now", null, h("i")),
+    markup: `<section class="side-section"><header class="side-section-header"><h2 class="side-section-title">Now</h2></header><i></i></section>` },
   { name: "a Side section with a count and an action", drawn: sideSection({ title: "Files", meta: "1 file", action: retry() }),
     markup: `<section class="side-section"><header class="side-section-header"><h2 class="side-section-title">Files</h2><span class="side-section-meta">1 file</span>${retry().outerHTML}</header></section>` },
   { name: "a Side section whose page draws the header", drawn: sideSection({}, sideHeader({ title: "Issues" })), markup: `<section class="side-section"><header class="side-section-header"><h2 class="side-section-title">Issues</h2></header></section>` },

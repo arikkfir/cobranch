@@ -21,7 +21,7 @@ const statisticsReads = readStore(60 * 1000);
 export function repositoryAside(ctx, shown, isAgain) {
   const period = h("div", { class: "repository-aside-period" });
   let rows = nowRows(ctx, shown);
-  const el = h("aside", { class: "repository-aside", "aria-label": "How " + ctx.repo.slug + " stands" }, sideSection({ title: "Now" }, rows), period);
+  const el = h("aside", { class: "repository-aside", "aria-label": "How " + ctx.repo.slug + " stands" }, sideSection("Now", null, rows), period);
   const showPeriod = () => {
     const { value, failed } = statisticsReads.entry(ctx.path) ?? {};
     if (value) period.replaceChildren(...periodSections(value));
@@ -62,11 +62,11 @@ function readStatistics(path) {
 function periodSections(figures) {
   const outcomes = outcomeFigures(figures), commits = commitBars(figures), authors = authorsCount(figures), data = gitData(figures);
   return [
-    sideSection({ title: "The last 30 days" }, outcomes.length ? statistics(...outcomes.map(([value, words]) => statistic(value, words))) : null,
+    sideSection("The last 30 days", null, outcomes.length ? statistics(...outcomes.map(([value, words]) => statistic(value, words))) : null,
       commits ? lowBars("Commits by day", commits.title, commits.days, { stack: commits.stack }) : null,
       outcomes.length || commits ? null : h("p", { class: "caption" }, quietPeriod)),
-    authors ? sideSection({ title: "Who works on it" }, avatarStack("Who works on it", facesOf(figures), { size: 28 }), h("p", { class: "caption repository-aside-authors" }, authors)) : null,
-    data ? sideSection({ title: "About" }, sideLines([sideLine("database", data)])) : null,
+    authors ? sideSection("Who works on it", null, avatarStack("Who works on it", facesOf(figures), { size: 28 }), h("p", { class: "caption repository-aside-authors" }, authors)) : null,
+    data ? sideSection("About", null, sideLines([sideLine("database", data)])) : null,
   ].filter(Boolean);
 }
 
@@ -80,5 +80,5 @@ function facesOf({ people, agents }) {
 }
 
 // unreadPeriod takes the figures' place where they couldn't be read.
-const unreadPeriod = (onRetry) => sideSection({ title: "The last 30 days" }, h("p", { class: "caption" }, "These figures couldn’t be read just now."),
+const unreadPeriod = (onRetry) => sideSection("The last 30 days", null, h("p", { class: "caption" }, "These figures couldn’t be read just now."),
   h("div", {}, secondaryButton("Try again", { size: "s", glyph: "refresh-cw", onclick: onRetry })));

@@ -250,9 +250,12 @@ export const rowAside = (content, { code = false, width, class: layoutClass, ...
   h("span", { class: classed(["list-row-aside", code ? "list-row-aside-code" : null, width ? "list-row-aside-" + width : null].filter(Boolean).join(" "), layoutClass), ...attrs }, content);
 
 // sideSection is a Side section, one of the things to know that stand beside what a page holds, on the page's own ground: its
-// rows, such as a flush list (listOf), Side lines or Events, under its header (sideHeader). One without a title holds a
-// header that its page draws by itself, or again.
-export const sideSection = ({ title, ...header }, ...content) => h("section", { class: "side-section" }, title ? sideHeader({ title, ...header }) : null, content);
+// rows, such as a flush list (listOf), Side lines or Events, under header, as sideHeader takes it, or its title alone. One
+// without a title holds a header that its page draws by itself, or again.
+export const sideSection = (header, ...content) => {
+  const named = typeof header === "string" ? { title: header } : header;
+  return h("section", { class: "side-section" }, named.title ? sideHeader(named) : null, content);
+};
 
 // sideHeader is a Side section's header: its small title, meta, a count or a few words on what it holds, and an action at
 // its end, a Ghost button of size xs.
