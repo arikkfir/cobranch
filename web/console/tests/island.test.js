@@ -13,7 +13,7 @@ const state = await import("../public/assets/lib/state.js");
 for (const page of ["", "activity", "agents", "artifacts", "issues", "new", "repos", "settings"]) orgPages.set(page, await import("../public/assets/pages/org/" + (page || "index") + ".js"));
 tabPages.set("org/activity", new Map([["month", await import("../public/assets/pages/org/activity/month.js")]]));
 const { issuesView } = await import("../public/assets/lib/viewbar.js");
-const { default: showSettings } = await import("../public/assets/pages/settings.js");
+const { readOrganizations } = await import("../public/assets/lib/orgs.js");
 const { repoItem, standsTail } = await import("../public/assets/pages/org/repos.js");
 
 const everything = ["org.read", "issues.read", "repos.create"];
@@ -39,7 +39,7 @@ test("the places of whoever looks", async (t) => {
     { name: "a member", org: organization(), island: ["Today", "Issues", "Repositories", "Agents", "Artifacts"], phone: ["Today", "Issues", "Repositories", "Agents"] },
     { name: "a member who reads no issue", org: organization(["org.read"]), island: ["Today", "Repositories", "Agents", "Artifacts"], phone: ["Today", "Repositories", "Agents"] },
     { name: "a visitor", org: visitors, island: ["Repositories"], phone: ["Repositories"] },
-    { name: "someone in no organization", org: null, island: ["Home"], phone: ["Home"] },
+    { name: "someone in no organization", org: null, island: ["In the open"], phone: ["In the open"] },
   ];
   for (const { name, org, island, phone } of cases) {
     await t.test(name, () => {
@@ -47,6 +47,12 @@ test("the places of whoever looks", async (t) => {
       assert.deepEqual([names(held.island.places), names(held.phone.places)], [island, phone]);
     });
   }
+  await t.test("someone in no organization, where the installation shows nothing to anyone", async () => {
+    Object.assign(answers, { "/me/organizations": { organizations: [] }, "/installation": { publicAccess: "forbidden" } });
+    await readOrganizations();
+    assert.deepEqual(names(heldFor(null).island.places), ["Home"]);
+    state.setPublicAccess(true);
+  });
   await t.test("each leads to its page, a visitor's repositories to the organization's own address", () => {
     const org = organization();
     assert.deepEqual(heldFor(org).island.places.map(({ href }) => href), ["", "/issues", "/repos", "/agents", "/artifacts"].map((path) => "/" + org.slug + path));
@@ -74,7 +80,7 @@ test("the place that the address is in", async (t) => {
       assert.equal(currentHref(heldFor(org).island.places, org), null);
     }
   });
-  await t.test("Home, of whoever is in no organization", () => {
+  await t.test("the home, of whoever is in no organization", () => {
     for (const [path, want] of [["/", "/"], ["/help", null]]) {
       location.href = "https://cobranch.test" + path;
       assert.equal(currentHref(heldFor(null).island.places, null), want);
@@ -306,17 +312,15 @@ test("the menu of the organization's name", async (t) => {
 test("the viewer's end", async (t) => {
   await t.test("the avatar's menu", () => {
     const { says, menu } = opened(heldFor(organization()).island.viewer);
-    assert.deepEqual(says(), ["Account", "Connected apps", "SSH keys and tokens", "Preferences", "Your page | @noa", "Sign out", "Cobranch is a Kfirs project"]);
+    assert.deepEqual(says(), ["Account", "Connected apps", "SSH keys", "Preferences", "Your page | @noa", "Sign out", "Cobranch is a Kfirs project"]);
     assert.equal(menu.querySelector(".menu-heading").textContent, "Noa Levi · noa@acme.test");
     assert.deepEqual(menu.querySelectorAll("[aria-pressed]").map((segment) => segment.title), ["Light", "Dark", "System"]);
   });
-  await t.test("each of its rows that leads to a part of Account names one", async () => {
-    Object.assign(answers, { "/me/tokens": { tokens: [] }, "/me/connected-apps": { connectedApps: [] }, "/me/ssh-keys": { sshKeys: [] }, "/me/artifact-access": { grants: [] } });
-    const main = h("main");
-    await showSettings({ main, rest: [] });
+  await t.test("each of its rows that leads to a part of the viewer's settings leads to one there", async () => {
     const { menu } = opened(heldFor(organization()).island.viewer);
-    const parts = menu.querySelectorAll("a").map((a) => a.getAttribute("href").split("#")).filter(([, id]) => id);
-    assert.deepEqual(parts.map(([path, id]) => [path, main.querySelector(`[id="${id}"] h2`)?.textContent]), [["/settings", "Connected apps"], ["/settings", "SSH keys"]]);
+    const parts = menu.querySelectorAll("a").map((a) => a.getAttribute("href").split("/")).filter(([, page, part]) => page === "settings" && part).map(([, , part]) => part);
+    assert.deepEqual(parts, ["connected-apps", "ssh-keys", "preferences"]);
+    for (const part of parts) assert.ok((await import(`../public/assets/pages/settings/${part}.js`)).tab, part);
   });
   await t.test("Sign in, which returns to the address shown as it is pressed", () => {
     state.setMe(null);

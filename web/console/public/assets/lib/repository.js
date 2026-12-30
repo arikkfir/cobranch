@@ -139,7 +139,7 @@ async function numberedPage(org, repo, number) {
 }
 
 // repoLinks makes the links of a repository's code: to the history of a ref, through every parent or along first
-// parents, or of a path in it, to a branch's page and to one of its tabs (lib/branches.js branchTabs), to an archived branch's page and to one of its tabs, to a commit, to the runs at a commit, to a run, to an
+// parents, or of a path in it, to a branch's page and to one of its stops (lib/branch.js), to an archived branch's page and to one of its tabs, to a commit, to the runs at a commit, to a run, to an
 // environment, to one of its deliveries, to a directory or a file at a ref, and to a file's bytes, which the REST API serves.
 // branchIcon is the live status icon that starts a link to one of its branches (lib/statusicons.js).
 export function repoLinks(org, repo) {

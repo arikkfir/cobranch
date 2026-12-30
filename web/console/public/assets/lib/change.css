@@ -65,7 +65,7 @@
   .change-columns > .change-review { position: sticky; top: calc(var(--inset-top) + var(--app-content-padding)); }
 }
 
-.change-review { display: flex; flex-direction: column; gap: var(--space-16); box-sizing: border-box; min-width: 0; padding: var(--space-20); }
+.change-review { display: flex; flex-direction: column; gap: var(--space-16); box-sizing: border-box; min-width: 0; padding: var(--space-20); container: change-review / inline-size; }
 .change-review-title { margin: 0; font: var(--text-lead-semibold); }
 .change-needs { display: grid; gap: var(--space-8); margin: 0; padding: 0; font: var(--text-small-regular); list-style: none; }
 .change-needs > li { display: flex; align-items: flex-start; gap: var(--space-8); overflow-wrap: anywhere; }
@@ -78,6 +78,7 @@
 .change-review-away-draft { display: flex; flex-direction: column; gap: var(--space-6); }
 .change-review-on { margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
 .change-review-verdicts { display: grid; gap: var(--space-8); }
+@container change-review (min-width: 480px) { .change-review-verdicts { display: flex; } } /* on a branch's own page */
 .change-review-foot { margin: 0; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 
 @media screen and (max-width: 767px) {

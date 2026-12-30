@@ -40,6 +40,8 @@ test("recrumb names a page in the breadcrumbs and the browser's tab", async (t) 
     { name: "a copy button follows the last", crumbs: [{ label: "main", code: true, copyButton }], title: "main · Cobranch", want: '<li aria-current="page"><span class="crumbs-step crumbs-code">main</span><span class="crumbs-copy"><button></button></span></li>' },
     { name: "a window's title of its own names the tab in the last's place", crumbs: [{ label: "#9", windowTitle: "#9 Fix the build" }], title: "#9 Fix the build · Cobranch",
       want: '<li aria-current="page"><span class="crumbs-step">#9</span></li>' },
+    { name: "the last, which the page's own title names, names the tab alone", crumbs: [{ label: "Acme", href: "/acme" }, { label: "fix/login", isTitled: true }], title: "fix/login · Cobranch",
+      want: '<li><a class="crumbs-step" href="/acme" data-nav="">Acme</a></li>' },
     { name: "none", crumbs: [], title: "Cobranch", want: "" },
   ];
   for (const { name, crumbs, title, want } of cases) {

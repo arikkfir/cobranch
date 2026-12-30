@@ -15487,7 +15487,8 @@ components:
       properties:
         archivePolicy:
           $ref: "#/components/schemas/ArchivePolicy"
-          description: When Cobranch archives its branches by itself; absent while main's /cobranch.yaml doesn't parse.
+          description: When Cobranch archives its branches by itself; absent before the first push to main, and while
+            main's /cobranch.yaml doesn't parse.
         access:
           $ref: "#/components/schemas/AccessSummary"
         secrets:

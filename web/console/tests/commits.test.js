@@ -172,13 +172,24 @@ test("older commits go under those shown, which the page then stops following", 
   assert.equal(page.querySelectorAll(".merge-stops").length, 1);
 });
 
-test("older commits that came with the last stop's push correct what it says", async () => {
-  const beside = (c, branch) => ({ ...c, landing: { ...landing, branch, commitCount: 5 } }), second = commit("m8", "Merge branch 'uses'", 1, { parents: ["m0", "u2"] });
-  const { all, words } = await pageOf({ "ref=main&parents=first": listed([beside(merged, keys)], { next: "cursor=2" }), "cursor=2": listed([beside(second, uses), pushed]) });
-  assert.match(words(".merge-stop-by")[0], / · 5 commits · /);
-  await pressed(all("button").find((el) => el.textContent === "Older merges"));
-  assert.deepEqual(words(".merge-stop-title"), ["Rotate API keys", "uses", "Start"]);
-  assert.deepEqual(words(".merge-stop-by").filter((by) => by.includes("5 commits")), []);
+test("older commits that came with the last stop's push correct what it says, open where it was", async (t) => {
+  const beside = (c, branch) => ({ ...c, landing: { ...landing, branch, commitCount: 5 } }), other = commit("m8", "Merge branch 'uses'", 1, { parents: ["m0", "u2"] });
+  const cases = [
+    { name: "of a branch, whose count was its push's", branch: keys, before: /^Builder · 5 commits · merged /, after: /^Builder · merged /, openCount: 1 },
+    { name: "of no branch, which can't tell its commits from theirs", before: /^Builder · merged /, after: /^Noa Levi · merged /, openCount: 0 },
+  ];
+  for (const { name, branch, before, after, openCount } of cases) {
+    await t.test(name, async () => {
+      const { all, words } = await pageOf({ "ref=main&parents=first": listed([beside(merged, branch)], { next: "cursor=2" }), "cursor=2": listed([beside(other, uses), pushed]), [`ref=${second.sha}&parents=first`]: listed([second, first]) }, { search: "?parents=first" });
+      assert.match(words(".merge-stop-by")[0], before);
+      await pressed(all(".merge-stop-name")[0]);
+      assert.equal(all(".merge-stop-brought").length, 1);
+      await pressed(all("button").find((el) => el.textContent === "Older merges"));
+      assert.equal(words(".merge-stop-title").length, 3);
+      assert.match(words(".merge-stop-by")[0], after);
+      assert.equal(all(".merge-stop-brought").length, openCount);
+    });
+  }
 });
 
 test("the line says that it moves only by merges where all of it is read", async () => {

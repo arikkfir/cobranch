@@ -188,6 +188,12 @@ export const settingsTiles = (name, parts) => h("nav", { class: "settings-tiles"
     h("span", { class: "settings-tile-text" }, h("span", { class: "settings-tile-words" }, words, waits ? h("span", { class: "settings-tile-dot", role: "img", "aria-label": "Needs a look" }) : null),
       note ? h("span", { class: "settings-tile-note" }, note) : null), icon("chevron-right"))));
 
+// linkCards are Link cards, what somebody who starts can do first: a link for each of cards, { glyph, title, text, href } and
+// its own attributes, text what comes of it. The first is the one that most do.
+export const linkCards = (name, cards) => h("nav", { class: "link-cards", "aria-label": name }, cards.map(({ glyph, title, text, ...attrs }, i) =>
+  h("a", { class: "link-card" + (i ? "" : " link-card-first"), "data-nav": "", ...attrs }, h("span", { class: "link-card-tile" }, icon(glyph)),
+    h("span", { class: "link-card-text" }, h("span", { class: "link-card-title" }, title), h("span", {}, text)), icon("arrow-right"))));
+
 // filterChip is a Filter chip, a condition of a filter: its property, its operator and its value, if it takes one. Its x,
 // or Delete, calls remove. Its words, when the condition can change, call open with their button, to open an editor
 // under it. tone is neutral, or warning on what waits for a person.

@@ -603,13 +603,13 @@ The page keeps no count of its rows, so that a branch that changes a row touches
 | ------- | ------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------ | ---------- | ------- | -------- | ----- |
 | Account | "signed in on 3 devices"; browser, system, last seen    | exists (`listMySessions`: userAgent, lastSeenAt), read by the client | `sessions`                     | self       | –       | load     | –     |
 | Account | "Tel Aviv"                                              | new capability: L34                                                  | –                              | –          | –       | –        | Later |
-| Account | "Your personal token ends in 12 days"                   | exists (`listMyTokens`)                                              | `credentials`                  | self       | –       | load     | –     |
+| Account | "Your token wait-for-events ends in 6 days"             | exists (`listMyTokens`)                                              | `credentials`                  | self       | –       | load     | –     |
 | Account | Name, username, theme                                   | exists (`getMe`, `getMyPreferences`)                                 | `principals`, `preferences`    | self       | –       | load     | –     |
 | Account | Time zone of one's own                                  | new capability: L37 (the browser's is used)                          | –                              | –          | –       | –        | Later |
 | Account | "tells you what waits for you, by email and in the app" | new capability: L2                                                   | –                              | –          | –       | –        | Later |
 | Account | SSH keys: name, kind, fingerprint, last used            | exists (`listMySSHKeys`)                                             | `credentials`                  | self       | –       | load     | –     |
 | Account | Tokens: name, may do, last used, ends                   | exists (`listMyTokens`)                                              | `credentials`                  | self       | –       | load     | –     |
-| Account | Connected apps: what, where, when, Disconnect           | exists (`listMyConnectedApps`)                                       | `oauth_grants`                 | self       | –       | load     | –     |
+| Account | Connected apps: what, where, when, End access           | exists (`listMyConnectedApps`)                                       | `oauth_grants`                 | self       | –       | load     | –     |
 | Account | Who sees all your artifacts                             | exists (`listMyArtifactAccess`)                                      | `grants`                       | self       | –       | load     | –     |
 | Account | Invitations and requests of one's own                   | exists (`listMyInvitations`, `listMyJoinRequests`), not drawn        | `invitations`, `join_requests` | self       | –       | load     | –     |
 

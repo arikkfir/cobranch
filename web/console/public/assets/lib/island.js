@@ -13,7 +13,7 @@ import { signOut, themeSwitch } from "./layout.js";
 import { monthOf, readMonth } from "./month.js";
 import { visiting } from "./organization.js";
 import { followSection, latestItems, sectionEntry } from "./sections.js";
-import { base, me, orgs, shownAddress } from "./state.js";
+import { base, me, orgs, publicAccess, shownAddress } from "./state.js";
 import { menuDivider, menuHeading, menuItem, menuNote } from "./ui/overlay.js";
 import { latestRows, menuSetting, organizationChoice } from "./ui/shell.js";
 
@@ -87,8 +87,8 @@ const newOrganization = () => menuItem("Create or join an organization", { glyph
 const viewerRows = () => [
   menuHeading([me.displayName, me.emails?.[0]?.email].filter(Boolean).join(" · ")),
   menuItem("Account", { glyph: "user", ...leadsTo(base + "settings", { exact: true }) }),
-  menuItem("Connected apps", { glyph: "plug", href: base + "settings#connected-apps", "data-nav": "" }),
-  menuItem("SSH keys and tokens", { glyph: "key-round", href: base + "settings#ssh-keys", "data-nav": "" }),
+  menuItem("Connected apps", { glyph: "plug", ...leadsTo(base + "settings/connected-apps") }),
+  menuItem("SSH keys", { glyph: "key-round", ...leadsTo(base + "settings/ssh-keys") }),
   menuItem("Preferences", { glyph: "settings", ...leadsTo(base + "settings/preferences") }),
   menuDivider(), menuSetting("Theme", themeSwitch({ size: "s", isNamed: false })), menuDivider(),
   menuItem("Your page", { glyph: "user", tail: "@" + me.username, ...leadsTo(base + "@" + me.username) }),
@@ -116,15 +116,16 @@ function placesOf(org, can) {
 // pagesUnder are the pages under those of an organization, by their addresses, such as activity/month.
 const pagesUnder = () => [...tabPages].filter(([dir]) => dir.startsWith("org/")).flatMap(([dir, tabs]) => [...tabs].map(([part, m]) => [dir.slice("org/".length) + "/" + part, m]));
 
-// home is the one place of whoever is in no organization, and visits none.
-const home = () => ({ part: null, name: "Home", glyph: "house", href: base });
+// openPlace is the one place of whoever is in no organization, and visits none: the home, by what is public there, or by its
+// own name where the installation shows nothing to anyone.
+const openPlace = () => ({ part: null, ...(publicAccess ? { name: "In the open", glyph: "globe" } : { name: "Home", glyph: "house" }), backTo: "the home", href: base });
 
 // shellOf is what the island and a phone's header and bar hold for org, where the viewer acts with can, or for no
 // organization: each its organization and its places, and the viewer.
 export function shellOf(org, can) {
   const shell = (organization, places) => ({ organization, places, viewer: viewer() });
   if (!org) {
-    const nowhere = shell({ name: "Cobranch", ...(me ? { rows: newOrganization } : {}) }, [home()]);
+    const nowhere = shell({ name: "Cobranch", ...(me ? { rows: newOrganization } : {}) }, [openPlace()]);
     return { island: nowhere, phone: nowhere };
   }
   const places = placesOf(org, can);

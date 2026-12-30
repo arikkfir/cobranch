@@ -1,20 +1,20 @@
 /* Actions: what a person presses, as Figma's Components page draws it. Each component is one class named after it: Button,
    Icon button, Title menu, Setting button, Link, Segmented control, Segment, Facet, Facets, Tile, Tiles, Settings tiles,
-   Filter chip and Change note. The builders of lib/ui/actions.js write these classes, and no page does. Heights, paddings and icons are each component's own measures, from Figma. */
+   Link cards, Filter chip and Change note. The builders of lib/ui/actions.js write these classes, and no page does. Heights, paddings and icons are each component's own measures, from Figma. */
 
 /* What they share. A type names its grounds: --action-ground at rest, --action-ground-hovered under the pointer, or
    --action-veil-hovered where bg/veil lies over the ground instead. A press lays one more veil. On a tinted ground,
    --fill-bg takes the place of bg/sunken, which wouldn't show there. A button whose menu or panel is open stays hovered,
    which weighs no more than a hover does, or no press would show. */
-.button, .icon-button, .title-menu, .segment, .facet, .tile, .settings-tile {
+.button, .icon-button, .title-menu, .segment, .facet, .tile, .settings-tile, .link-card {
   --action-ground: transparent; --action-veil: var(--color-bg-veil);
   display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; border: 0;
   background: var(--action-ground); color: var(--color-fg-default); text-decoration: none; white-space: nowrap; cursor: pointer;
 }
-:is(.button, .icon-button, .title-menu, .segment, .facet, .tile, .settings-tile):is(:hover, :where([aria-haspopup][aria-expanded="true"])):not(:disabled, [aria-busy="true"]) {
+:is(.button, .icon-button, .title-menu, .segment, .facet, .tile, .settings-tile, .link-card):is(:hover, :where([aria-haspopup][aria-expanded="true"])):not(:disabled, [aria-busy="true"]) {
   background: linear-gradient(var(--action-veil-hovered, transparent) 0 0) var(--action-ground-hovered, var(--action-ground));
 }
-:is(.button, .icon-button, .title-menu, .segment, .facet, .tile, .settings-tile):active:not(:disabled, [aria-busy="true"]) {
+:is(.button, .icon-button, .title-menu, .segment, .facet, .tile, .settings-tile, .link-card):active:not(:disabled, [aria-busy="true"]) {
   background: linear-gradient(var(--action-veil) 0 0), linear-gradient(var(--action-veil-hovered, transparent) 0 0) var(--action-ground-hovered, var(--action-ground));
 }
 /* An icon's lines are 1/12 of its size, as Figma scales them. */
@@ -182,6 +182,20 @@ a.segment > .segment-count { overflow: hidden; max-width: 160px; text-overflow: 
   .settings-tile-words { font: var(--text-body-medium); }
   .settings-tile-waits > .icon:first-child { background: var(--color-status-warning-bg); color: var(--color-status-warning-fg); }
   .settings-tile-waits .settings-tile-note { color: var(--color-status-warning-fg); }
+}
+
+/* Link cards: what somebody who starts can do first, a card each that is a link, beside each other where there is room. */
+.link-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: var(--space-16); }
+.link-card { --action-ground: var(--color-bg-surface); --action-veil-hovered: var(--color-bg-veil); justify-content: flex-start; gap: var(--space-16); min-width: 0; padding: var(--space-20) var(--space-24); border-radius: var(--radius-4xl); box-shadow: var(--shadow-raised); white-space: normal; }
+.link-card:focus-visible { box-shadow: var(--shadow-focus-ring); }
+.link-card-tile { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-xl); background: var(--color-bg-sunken); color: var(--color-fg-muted); }
+.link-card-first > .link-card-tile { background: var(--color-status-info-bg); color: var(--color-status-info-fg); }
+.link-card-tile > .icon { color: inherit; }
+.link-card-tile > .icon svg { width: 20px; height: 20px; }
+.link-card-text { display: grid; flex: 1; gap: var(--space-2); min-width: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); overflow-wrap: anywhere; }
+.link-card-title { color: var(--color-fg-default); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
+@media screen and (max-width: 767px) {
+  .link-card { gap: var(--space-12); padding: var(--space-16); }
 }
 
 /* Filter chip: a condition of a filter. Its words, which open it, fill it up to its x, so the whole chip shows their

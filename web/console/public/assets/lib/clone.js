@@ -6,12 +6,14 @@ import { card, cardBody, noticeWith, statusSentence, well } from "./ui/container
 import { lineOfStops } from "./ui/data.js";
 import { copyButton, copyField, groupField } from "./ui/forms.js";
 
+export { cloneURL };
+
 // How a repository's code reaches a machine and comes back from it: the addresses to clone it from, and its first push.
 
 // cloneURL is the repository's address at the Git server of serverURL, over HTTPS or over SSH.
 const cloneURL = (serverURL, org, repo) => serverURL + "/" + org.slug + "/" + repo.slug + ".git";
-// settingsLink is words that lead to the viewer's account, which holds their personal tokens and their SSH keys.
-const settingsLink = (words) => link(words, base + "settings", { inSentence: true, "data-nav": "" });
+// settingsLink is words that lead to a part of the viewer's own settings: their tokens, or their SSH keys.
+const settingsLink = (words, part) => link(words, base + "settings/" + part, { inSentence: true, "data-nav": "" });
 // What a viewer reads where the installation's Git server has no address, or where they may not push.
 const noAddress = "This installation's Git server has no address yet, so its repositories can't be cloned. Its operator gives it one.";
 const noPush = "You may read this repository, but not push to it.";
@@ -21,8 +23,8 @@ const noPush = "You may read this repository, but not push to it.";
 export function cloneWays(org, repo, push) {
   const way = (protocol, serverURL, help) => groupField("Clone over " + protocol, copyField(cloneURL(serverURL, org, repo), { size: "s" }), help);
   if (!config.gitURL && !config.gitSSHURL) return h("p", { class: "muted-paragraph" }, noAddress);
-  return [config.gitURL ? way("HTTPS", config.gitURL, ["Sign in with a ", settingsLink("personal token"), " as the password."]) : null,
-    config.gitSSHURL ? way("SSH", config.gitSSHURL, ["Sign in with the ", settingsLink("keys on your account"), "."]) : null,
+  return [config.gitURL ? way("HTTPS", config.gitURL, ["Sign in with a ", settingsLink("personal token", "tokens"), " as the password."]) : null,
+    config.gitSSHURL ? way("SSH", config.gitSSHURL, ["Sign in with the ", settingsLink("keys on your account", "ssh-keys"), "."]) : null,
     push ? null : h("p", { class: "caption" }, noPush)];
 }
 
@@ -48,8 +50,8 @@ export function firstPush(org, repo, push) {
     const lines = commands.join("\n"), shown = well(lines, { code: true });
     return card({ title }, cardBody([shown, h("div", {}, copyButton(lines, shown))]));
   };
-  const signsIn = !config.gitURL ? ["Git signs in with the ", settingsLink("keys on your account"), "."]
-    : ["Git asks for a password over HTTPS: a ", settingsLink("personal token"), ".", config.gitSSHURL ? [" Or add an SSH ", settingsLink("key to your account"), " once, and clone over SSH."] : null];
+  const signsIn = !config.gitURL ? ["Git signs in with the ", settingsLink("keys on your account", "ssh-keys"), "."]
+    : ["Git asks for a password over HTTPS: a ", settingsLink("personal token", "tokens"), ".", config.gitSSHURL ? [" Or add an SSH ", settingsLink("key to your account", "ssh-keys"), " once, and clone over SSH."] : null];
   return [...sentence, h("div", { class: "first-push-ways" },
     way("You have code already", "git remote add origin " + url, "git branch -M main", "git push -u origin main"),
     way("You start from nothing", "git clone " + url, `cd ${repo.slug} && git commit --allow-empty -m "chore: start"`, "git push -u origin main")),

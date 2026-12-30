@@ -45,8 +45,9 @@ export const pageTitle = (content, { code = false, large = false } = {}) => h("h
 // title, and mark what stands after it, such as a Pill. With cut, a description longer than its line is
 // cut. story, in place of a description, is for the page of one thing that happened, such as a task: a sentence or two on
 // how it came to be, under a larger title. large is for a place that holds pages of its own, as a repository does: its name leads them all, and standing, a
-// sentence on how it stands, takes the description's place on a phone.
-export const pageHeader = ({ lead, glyph, title, code, mark, description, cut = false, story, large = false, standing, actions }) => h("header", { class: "page-header" + (lead ? " page-header-led" : "") + (story ? " page-header-told" : "") + (large ? " page-header-large" : "") }, lead,
+// sentence on how it stands, takes the description's place on a phone. marksOver has what stands after the title stand over
+// it there, on a line of its own, for a title that takes more than one.
+export const pageHeader = ({ lead, glyph, title, code, mark, description, cut = false, story, large = false, standing, marksOver = false, actions }) => h("header", { class: "page-header" + (lead ? " page-header-led" : "") + (story ? " page-header-told" : "") + (large ? " page-header-large" : "") + (marksOver ? " page-header-marks-over" : "") }, lead,
   h("div", { class: "page-header-text" },
     h("div", { class: "page-header-line" }, glyph ? icon(glyph) : null, pageTitle(title, { code }), mark),
     description ? h("p", { class: "page-header-description" + (cut ? " page-header-cut" : ""), ...(cut ? cutLine : {}) }, description) : null, story ? h("p", { class: "page-header-story" }, story) : null, standing ? h("p", { class: "page-header-standing" }, standing) : null),
