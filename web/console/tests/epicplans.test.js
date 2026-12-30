@@ -65,6 +65,17 @@ test("a yes from the row is sent, and the row says that the plan is answered", a
   assert.deepEqual([wordsOf(app), buttonsOf(app)], ["Plan 1 is answered.", []]);
 });
 
+test("the first plan of the issue's next agent opens too, after the plan with its number was answered", async () => {
+  const t = tableFor(directs);
+  press(shown(t), "Read the plan");
+  await settled();
+  answers[place + "/drive/plans/1/approve"] = { ...drive, state: "working" };
+  press(app, "Approve");
+  await settled();
+  assert.equal(shown(t, { drive: { state: "working" } }), null);
+  assert.deepEqual(buttonsOf(shown(t)), ["Read the plan"]);
+});
+
 test("what the viewer wrote stays under the row once somebody else answered, until they are done with it", async () => {
   const t = { ...tableFor(directs), leaves: new Map(), root: document.createElement("div") }, moved = { drive: { state: "working" } };
   press(shown(t), "Read the plan");

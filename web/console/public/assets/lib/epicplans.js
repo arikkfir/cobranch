@@ -19,7 +19,10 @@ import { cell, tableRow } from "./ui/data.js";
 export function planRow(t, issue, columnCount) {
   t.plans ??= new Map();
   const number = issue.drive?.waitingPlan, shown = t.plans.get(issue.number), isKept = shown && (shown.number === number || holdsWords(shown.el));
-  if (!isKept && !number) return null;
+  if (!isKept && !number) {
+    t.plans.delete(issue.number); // the next agent numbers its plans from 1 again
+    return null;
+  }
   const el = isKept ? shown.el : planOf(t, issue, number);
   if (!isKept) t.plans.set(issue.number, { number, el });
   return tableRow([cell(el, { colspan: String(columnCount), class: "epic-plan-cell" })], { class: "epic-plan-row" });
