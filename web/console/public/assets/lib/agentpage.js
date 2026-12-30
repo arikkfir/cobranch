@@ -17,6 +17,7 @@ import { h } from "./dom.js";
 import { shownTask } from "./format.js";
 import { nameCrumb } from "./layout.js";
 import { drawAgain, followLists } from "./live.js";
+import { unlessLeft } from "./router.js";
 import { remember } from "./sections.js";
 import { agentMore, agentNow, issuesNote, nowNote, setupNote, tasksNote } from "./sentences/agent.js";
 import { aiButton, link, tiles } from "./ui/actions.js";
@@ -34,13 +35,13 @@ export const agentPartOf = ([part = "", ...more]) => (Object.hasOwn(parts, part)
 export async function showAgent(org, main, can, id, part, kept = {}) {
   let agent;
   try {
-    agent = await api("GET", "/orgs/" + org.slug + "/agents/" + encodeURIComponent(id));
+    agent = await unlessLeft(api("GET", "/orgs/" + org.slug + "/agents/" + encodeURIComponent(id)));
   } catch (err) {
     if (err.status !== 404 && err.status !== 400) throw err;
     return main.replaceChildren(emptyCard("bot", "No such agent", "There is no such agent in " + org.name + ", or you may not see it."));
   }
   const newest = "/orgs/" + org.slug + "/tasks?" + new URLSearchParams({ agent: agent.id, limit: "100" });
-  const [{ data, tag, next }, issues, spend] = await Promise.all([apiPage(newest), heldIssues(org, can, agent.id), spendReport(org).catch(() => null)]);
+  const [{ data, tag, next }, issues, spend] = await unlessLeft(Promise.all([apiPage(newest), heldIssues(org, can, agent.id), spendReport(org).catch(() => null)]));
   const tasks = data.tasks.map((t) => shownTask(t)), standing = standingOf(agent, { tasks, issues, spend }, startOfDay());
   const refresh = () => showAgent(org, main, can, id, part, kept), viewer = { directs: directsAgents(can), gives: can("agents.assign") && !agent.retiredAt };
   const page = { org, can, agent, tasks, next, issues, standing, viewer, kept, refresh };

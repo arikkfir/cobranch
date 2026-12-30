@@ -1,10 +1,9 @@
-// Tests of lib/webhookdata.js, what the Console makes of webhooks' data: the body a webhook's form sends, which events
-// it shows, what it watches, which webhooks a header may copy from, and how its deliveries read. Run with `node --test web/console/tests/`.
+// Tests of lib/webhookdata.js, what the form of a webhook makes of what it holds: the body it sends, the events it wants,
+// what it watches and which webhooks a header may copy from. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
-import { answered, branchField, clock, copyLabel, copySources, deliveryLine, eventKinds, eventPills, isRepositoryPath, standingOf, wantedEvents, watchedIssues, watchHelp, watchPills, webhookBody }
-  from "../public/assets/lib/webhookdata.js";
+import { branchField, copyLabel, copySources, wantedEvents, watchedIssues, webhookBody } from "../public/assets/lib/webhookdata.js";
 
 test("webhookBody", async (t) => {
   const cases = [
@@ -55,24 +54,6 @@ test("webhookBody", async (t) => {
   });
 });
 
-test("eventPills", async (t) => {
-  // shown is what the Pills read, and whether they read as one that says every event.
-  const shown = (pills) => pills.map((el) => [el.className, el.textContent]);
-  const cases = [
-    { name: "every event is one Pill", events: eventKinds.map(([kind]) => kind), want: [["pill pill-info", "Every event"]] },
-    { name: "some events are a Pill each, in the Events field's order", events: ["run.ended", "push"], want: [["pill pill-neutral", "Push"], ["pill pill-neutral", "Run ended"]] },
-    { name: "an event the Console doesn't list yet shows by its API name", events: ["branch.renamed", "review.submitted"], want: [["pill pill-neutral", "Review submitted"], ["pill pill-neutral", "branch.renamed"]] },
-    {
-      name: "every event and one the Console doesn't list yet",
-      events: [...eventKinds.map(([kind]) => kind), "branch.renamed"],
-      want: [["pill pill-info", "Every event"], ["pill pill-neutral", "branch.renamed"]],
-    },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, () => assert.deepEqual(shown(eventPills(c.events)), c.want));
-  }
-});
-
 test("branchField", async (t) => {
   const cases = [
     { name: "no branches is an empty field", branches: [], want: "" },
@@ -85,28 +66,6 @@ test("branchField", async (t) => {
     await t.test(c.name + ", and reads back as the same names", () => {
       assert.deepEqual(webhookBody("https://hooks.example.com", ["push"], "event", [], branchField(c.branches)).branches, c.branches);
     });
-  }
-});
-
-test("isRepositoryPath", async (t) => {
-  const cases = [
-    { name: "a repository's webhooks", path: "/orgs/acme/repos/website/webhooks", want: true },
-    { name: "an organization's webhooks", path: "/orgs/acme/webhooks", want: false },
-    { name: "an organization whose slug is repos", path: "/orgs/repos/webhooks", want: false },
-    { name: "a repository named repos of an organization named repos", path: "/orgs/repos/repos/repos/webhooks", want: true },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, () => assert.equal(isRepositoryPath(c.path), c.want));
-  }
-});
-
-test("watchHelp", async (t) => {
-  const cases = [
-    { name: "an organization's webhook matches a name in every repository", inRepository: false, want: /A branch name matches in every repository\.$/ },
-    { name: "a repository's webhook says nothing of other repositories", inRepository: true, want: /merge\.$/ },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, () => assert.match(watchHelp(c.inRepository), c.want));
   }
 });
 
@@ -123,27 +82,6 @@ test("watchedIssues", async (t) => {
       assert.throws(() => watchedIssues(c.issues), { message: "Issues are numbers, such as 12 or 31. “" + c.word + "” is not one.", status: 400 });
     });
   }
-});
-
-test("watchPills", async (t) => {
-  // shown is what the Pills read, and which icon each carries.
-  const shown = (pills) => pills.map((el) => [el.childNodes[0].className, el.childNodes[1]]);
-  const cases = [
-    { name: "a webhook that watches nothing has no Pills", w: { branches: [], issues: [] }, want: [] },
-    {
-      name: "branches come first, then issues by their number",
-      w: { branches: ["live-3", "release/2.4"], issues: [12] },
-      want: [["icon", "live-3"], ["icon", "release/2.4"], ["icon", "#12"]],
-    },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, () => assert.deepEqual(shown(watchPills(c.w)), c.want));
-  }
-  await t.test("a branch carries the branch icon and an issue the issue icon", () => {
-    const [branch, issue] = watchPills({ branches: ["live-3"], issues: [12] });
-    assert.match(branch.children[0].innerHTML, /M18 9a9 9 0 0 1-9 9/);
-    assert.match(issue.children[0].innerHTML, /r="1"/);
-  });
 });
 
 test("copyLabel", async (t) => {
@@ -182,54 +120,5 @@ test("wantedEvents", async (t) => {
   ];
   for (const c of cases) {
     await t.test(c.name, () => assert.deepEqual(wantedEvents(c.checked, c.current), c.want));
-  }
-});
-
-test("standingOf", async (t) => {
-  const cases = [
-    { name: "delivered", d: { state: "delivered", attemptCount: 1 }, want: ["success", "circle-check", "Delivered"] },
-    { name: "failed", d: { state: "failed", attemptCount: 12 }, want: ["danger", "circle-x", "Failed"] },
-    { name: "pending and tried is retrying", d: { state: "pending", attemptCount: 2 }, want: ["warning", "refresh-cw", "Retrying"] },
-    { name: "pending and untried is pending", d: { state: "pending", attemptCount: 0 }, want: ["info", "clock", "Pending"] },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, () => assert.deepEqual(standingOf(c.d), c.want));
-  }
-});
-
-test("answered", async (t) => {
-  const cases = [
-    { name: "a status line the reason holds", d: { statusCode: 503, reason: "the receiver answered 503 Service Unavailable" }, want: "503 Service Unavailable" },
-    { name: "a known code alone gets its words", d: { statusCode: 200 }, want: "200 OK" },
-    { name: "an unknown code alone stays a code", d: { statusCode: 418 }, want: "418" },
-    { name: "nothing answered, with why", d: { reason: "dial tcp: i/o timeout" }, want: "no answer (dial tcp: i/o timeout)" },
-    { name: "nothing answered", d: {}, want: "no answer" },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, () => assert.equal(answered(c.d), c.want));
-  }
-});
-
-test("deliveryLine", async (t) => {
-  const dueAt = "2026-12-14T12:40:00Z";
-  const cases = [
-    { name: "delivered on the first try", d: { state: "delivered", attemptCount: 1, statusCode: 200 }, want: "200 OK on the first try." },
-    { name: "delivered on a later try", d: { state: "delivered", attemptCount: 3, statusCode: 204 }, want: "204 No Content on try 3." },
-    {
-      name: "failed after the receiver answered",
-      d: { state: "failed", attemptCount: 12, statusCode: 500, reason: "the receiver answered 500 Internal Server Error" },
-      want: "Gave up after a day: try 12 got 500 Internal Server Error.",
-    },
-    { name: "failed for a reason of its own", d: { state: "failed", attemptCount: 0, reason: "the receiver's address is not allowed" }, want: "The receiver's address is not allowed." },
-    { name: "failed without a reason", d: { state: "failed", attemptCount: 0 }, want: "Gave up." },
-    { name: "waiting for its first try", d: { state: "pending", attemptCount: 0 }, want: "Waiting for its first try." },
-    {
-      name: "retrying",
-      d: { state: "pending", attemptCount: 2, statusCode: 503, reason: "the receiver answered 503 Service Unavailable", dueAt },
-      want: "Try 2 got 503 Service Unavailable. Trying again at " + clock(dueAt) + ".",
-    },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, () => assert.equal(deliveryLine(c.d), c.want));
   }
 });

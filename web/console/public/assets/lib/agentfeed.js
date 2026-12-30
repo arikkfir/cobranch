@@ -42,12 +42,12 @@ export async function recentTasks(org) {
   return { tasks: list.map((t) => shownTask(t)), follow: [newest, tag] };
 }
 
-// heldIssues are the organization's open issues and epics that agents hold, or the agent of ID agentID alone, for a viewer who
-// reads its issues.
-export async function heldIssues(org, can, agentID) {
+// heldIssues are the organization's open issues and epics that agents hold, or those of agentIDs alone, for a viewer who reads
+// its issues.
+export async function heldIssues(org, can, ...agentIDs) {
   if (!can("issues.read")) return [];
   const conditions = [{ property: "kind", operator: "any_of", values: ["issue", "epic"] }, { property: "agent", operator: "is_set" }];
-  if (agentID) conditions.push({ property: "assignee", operator: "any_of", values: [agentID] });
+  if (agentIDs.length) conditions.push({ property: "assignee", operator: "any_of", values: agentIDs });
   return (await readPages(issuesPath(org, { filter: { conditions }, sort: "-updated", limit: "100" }), "issues")).list;
 }
 

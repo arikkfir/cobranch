@@ -178,7 +178,7 @@ function drawnStatusAndPeople() {
     ...[16, 14].flatMap((size) => [...tones, "merged"].map((tone) => statusIcon(tone, "check", "Passed", { size }))), ...[24, 32, 40, 64].flatMap((size) => [...tones, "merged"].map((tone) => statusDisc(tone, "check", { size }))),
     codeChip("main"), key("⌘K"), ...["present", "working", "free", "retired"].map((state) => agentAvatar("Builder", { state })), machineAvatar("ci/test"), unclaimedAvatar(), ...[24, 28].map((size) => avatarStack("Who works on it", faces, { size })),
     principal(null, "Noa Levi"), principalFace(faces[0]), principalCard(faces[0], "Noa Levi", { username: "noa", words: "What it does." }),
-    agentCard({ name: "Builder", about: "Builds", now: { title: "KF-1", line: "for 6 min", working: true, ask: { words: "Answer it" } }, facts: [["Runs on", h("code", {}, "small")], ["Runs on", "No model yet", true]], actions: ["Open"] }),
+    agentCard({ name: "Builder", about: "Builds", now: { title: "KF-1", line: "for 6 min", working: true, ask: { words: "Answer it" } }, facts: [["Runs on", h("code", {}, "small")], ["Runs on", "No model yet", true], ["May", ["repo.read"]]], actions: ["Open"] }),
     smallAgentCard({ name: "Link checker", place: "docs", about: "Reads every page" }),
     agentChips("1 agent", [agentChip({ name: "Builder", words: "on KF-65" })]), agentGlance({ title: "Show what a run cost", spent: "$1.20 spent, with no cap", besides: "It holds one issue.", links: ["Watch it work"] })];
 }
@@ -232,7 +232,7 @@ function drawnData() {
     stopRows("Environments", ["Push", "Live"], [...["neutral", "info", "success", "warning", "danger"].map((tone) => stopRow({ glyph: "box", tone, title: "main", href: "/", meta: "main", stops: went, words: "Live" }))], { pickedOnPhone: true }),
     partsOf(part({ glyph: "box", name: "api", href: "/", kind: "Deployment", mark: actions.ghostButton("Notes", { size: "xs" }), why: "It can't start.", amount: "1 of 2", standing: "Unwell" })),
     historyOf("Deliveries", ["holds", "past", "now", "failed", "never"].map((state) => historyStep({ state, title: "Show pushes", href: "/", code: "9f3c2e1", words: "an hour ago", took: "22 s" }))),
-    meter("Storage", "43", " of 50 GiB", 0.86), shareMeter("Storage", 0.86, "86%", { fill: true }), amountMeter("Spend", "$4.10", 0.4), lowMeter("Go", 0.71, "71%"), rowOfCounts("Now", [{ glyph: "bot", amount: "6", words: "agents", href: "/agents" }]), figure("Open issues", "9", "2 blocked", { large: true }), statistics(statistic("31", "branches merged")), lowBars("Commits", "3 commits", [{ name: "Today", amount: 3, says: "3 commits" }]),
+    meter("Storage", "43", " of 50 GiB", 0.86), shareMeter("Storage", 0.86, "86%", { fill: true }), shareMeter("Storage", 0.86, "86%", { row: true }), amountMeter("Spend", "$4.10", 0.4), lowMeter("Go", 0.71, "71%"), rowOfCounts("Now", [{ glyph: "bot", amount: "6", words: "agents", href: "/agents" }]), figure("Open issues", "9", "2 blocked", { large: true }), statistics(statistic("31", "branches merged")), lowBars("Commits", "3 commits", [{ name: "Today", amount: 3, says: "3 commits" }]),
     ...[[1, 0, 2], [0, 0, 3]].map((amounts) => bars("Tasks", "3", "in 3 days", amounts.map((amount) => ({ name: "Today", amount, says: amount + " tasks" })))),
     bars("Commits", "3", "in 2 days", [[1, 0], [1, 1]].map((amounts) => ({ name: "Today", amounts, says: "Some" })), { stack: [{ tone: "inverse", words: "2 by people" }, { tone: "ai", words: "1 by agents", agent: true }] }),
     table("Runs", [{ name: "Spend", sorted: "descending", sort() {}, resize() {} }], tableBody([tableRow([], { selected: true }), tableRow([], { muted: true }), ...[draggedRowClass, ...Object.values(dropLineClasses)].map((state) => tableRow([], { class: state }))]), { fixed: true, cut: true }),
@@ -244,9 +244,13 @@ function drawnData() {
     table("Issues", [tickColumn, { name: "Updated", time: true, class: draggedColumnClass, draggable: "true", resize() {} }], tableBody([groupRow(null, "Noa", 1, 2, { open: false, toggle() {} }), tableRow([tickCell(checkbox({})), timeCell("Now"), menuCell(actions.valueButton("High", { size: "xs" })), cell(cellBranch("main", actions.iconButton("copy", "Copy"))), cell(cellLed(statusIcon("danger", "bot"), personAvatar("Noa Levi")))]), noteRow("bot", cellSays("danger", "Blocked"), 2, { failed: true })]), { onPage: true })];
 }
 function drawnOverlays() {
-  const { dialog, dialogNote, fileItem, filesMenu, fullSizeDialog, menu, menuDivider, menuGroup, menuItem, menuNote, popover, tooltip } = overlay;
+  const { dialog, dialogNote, draftAgentButton, draftFact, draftFacts, draftSubject, draftText, draftWords, fileItem, filesMenu, fullSizeDialog, menu, menuDivider, menuGroup, menuItem, menuNote, popover, searchMenu, showDraftFact, tooltip } = overlay;
+  const [status, labels] = [draftFact(), draftFact()];
+  showDraftFact(status, "Status", { shown: "Todo" });
+  showDraftFact(labels, "Labels", { shown: [] });
   return [menu("More", [menuGroup("Name", [menuItem("Rename", { glyph: "pencil", tail: "3" }), menuItem("Status", { checked: true }), menuItem("rotate.go", { code: true })]), menuDivider(), menuItem("Archive", { danger: true, why: "It is main." }), menuNote("It asks first.")]),
-    filesMenu(fileItem("web/app.js", [4])), popover("Clone", []), tooltip("Copy"), ...[false, true].map((wide) => dialog({ title: "Invite someone", body: dialogNote("By email."), action: "Invite", lead: "Skip", wide }).el), fullSizeDialog("Diagram", "")];
+    filesMenu(fileItem("web/app.js", [4])), searchMenu("Labels", "", []), popover("Clone", []), tooltip("Copy"), ...[false, true].map((wide) => dialog({ title: "Invite someone", body: dialogNote("By email."), action: "Invite", lead: "Skip", wide }).el), fullSizeDialog("Diagram", ""),
+    dialog({ draft: true, title: "A new issue", body: [draftWords(draftSubject({}), draftText({})), draftFacts("Properties", [status, labels])], action: "Create", other: draftAgentButton("Give it") }).el];
 }
 function drawnShell() {
   const { crumbTrail, island, islandMenu, islandSearch, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneBar, phoneHeader } = shell;

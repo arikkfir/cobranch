@@ -95,7 +95,7 @@ export function keptCurrent(say, live, attrs = {}) {
   if (!live) return span;
   if (!current || current.stop.signal.aborted) {
     const kept = current = { words: [], stop: new AbortController() };
-    follows(kept.stop, "own");
+    follows(kept.stop, "words");
     const ticks = setInterval(() => {
       kept.words = kept.words.filter((w) => {
         w.shown ||= w.span.isConnected;

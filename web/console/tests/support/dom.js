@@ -209,3 +209,4 @@ class Element extends Listening {
 globalThis.document = Object.assign(new Listening(), { head: new Element("head"), body: new Element("body"), documentElement: new Element("html"), styleSheets: [], createElement: (tagName) => new Element(tagName),
   createElementNS: (namespace, tagName) => new Element(tagName), getElementById: () => null, querySelector: (selector) => document.body.querySelector(selector), querySelectorAll: (selector) => document.body.querySelectorAll(selector), activeElement: null });
 globalThis.window = Object.assign(new Listening(), { innerHeight: 900 });
+globalThis.location = new URL("https://cobranch.test/acme");

@@ -1,6 +1,6 @@
 import { agentPage, micros, spendReport, usd } from "../../../lib/agent.js";
 import { directsAgents } from "../../../lib/agentatwork.js";
-import { cardOf, smallCardOf } from "../../../lib/agentcards.js";
+import { cardOf, smallCardOf, smallCardsUnder } from "../../../lib/agentcards.js";
 import { newAgent } from "../../../lib/agentdialogs.js";
 import { heldIssues, recentTasks, taskEvent, waitingEvent, whosePicker } from "../../../lib/agentfeed.js";
 import { readAgents } from "../../../lib/agents.js";
@@ -43,9 +43,6 @@ export default async function show({ org, main, can }, picked = { did: "", spent
   const drawn = main.firstElementChild, still = () => drawn.isConnected;
   followLists([follow, recent.follow], still, () => drawAgain(again, still));
 }
-
-// smallCardsUnder sets out the small cards of agents under what said and more say of them.
-const smallCardsUnder = (label, said, more, cards) => h("section", { class: "agents-declared", "aria-label": label }, h("p", { class: "agents-declared-head" }, h("strong", {}, said), " ", h("span", {}, more)), h("div", { class: "agents-declared-cards" }, cards));
 
 // listing sets out the agents' cards, the organization's own, the repositories' then the retired ones, with a field that
 // filters them all by name or by what they are for, once there are many, and what shows in place of them while none matches.

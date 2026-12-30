@@ -52,7 +52,7 @@ test("the agents: each on its card, the repositories' in a line, what they did a
   assert.deepEqual(textsOf(main, ".agent-card-name"), ["Builder", "Reader"]);
   assert.deepEqual(textsOf(main, ".agent-card-stands"), ["Working", "Free"]);
   assert.deepEqual(textsOf(main, ".agent-card-title"), ["Sort the week", "Nothing right now"]);
-  assert.deepEqual(textsOf(main, ".agent-card-more"), ["for 5 min", "Last: Compare <queues>"]);
+  assert.deepEqual(textsOf(main, ".agent-card-more"), ["For 5 min", "Last: Compare <queues>"]);
   assert.deepEqual(main.querySelectorAll(".agent-card-ask").map((ask) => [wordsOf(ask), ask.getAttribute("href")]), [["Read its plan for KF-61", "/acme/issues/KF-61"]]);
   assert.deepEqual(main.querySelectorAll(".agent-card-actions button").map((button) => [wordsOf(button), button.disabled]), [["Give it work", false], ["Give it work", true]]);
   assert.deepEqual(main.querySelectorAll(".agents-declared").map((section) => [wordsOf(section.querySelector(".agents-declared-head")), ...textsOf(section, ".agent-card-small-name")]),

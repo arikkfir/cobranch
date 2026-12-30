@@ -1,9 +1,9 @@
-import { webhooksSections } from "../../../lib/webhooks.js";
+// Settings · Webhooks of a repository (Figma "Settings", Webhooks): its own, which hear it alone (lib/webhooks.js).
+
+import { render } from "../../../lib/router.js";
+import { webhooksCard } from "../../../lib/webhooks.js";
 
 export const tab = { label: "Webhooks", order: 35 };
 export const allowed = (can) => can("webhooks.manage");
-
-// The repository's own webhooks, which hear its events alone, beside the organization's, which hear them too; Add
-// webhook sits beside the section's header. It follows them and their newest deliveries.
-export default ({ org, path, fail, follow }) => webhooksSections(org, path + "/webhooks", { fail, follow,
-  description: "Cobranch posts this repository’s events you choose, signed, to a receiver’s URL. The organization’s webhooks get them too." });
+export default async ({ org, path, can, fail, follow }) => [await webhooksCard(org, path + "/webhooks", { inRepository: true, about: "Addresses Cobranch calls for this repository only.",
+  foot: "The organization’s webhooks hear this repository too.", can, refresh: render, fail, follow })];

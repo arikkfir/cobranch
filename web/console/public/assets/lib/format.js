@@ -36,6 +36,8 @@ export const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
 // andList joins names as a sentence lists them: "A", "A and B", "A, B and C". Clauses take a comma before their
 // last too, with ", and " as last.
 export const andList = (names, last = " and ") => names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + last + names[names.length - 1];
+// andParts joins names as andList does, each a part of its own: a word, or a node such as a link.
+export const andParts = (names) => names.flatMap((name, i) => (i ? [i === names.length - 1 ? " and " : ", ", name] : [name]));
 // money is an amount of US dollars, as the API writes it, such as 1234.5, as a sum of money: $1,234.50.
 export const money = (amount) => Number(amount).toLocaleString("en", { style: "currency", currency: "USD" });
 // separated is parts that are there, each text or nodes (a Principal among words), with a dot between each two.
@@ -81,20 +83,22 @@ export function fromNow(at) {
   return minutes < 30 * 24 * 60 ? plural(Math.floor(minutes / (7 * 24 * 60)), "week") + " ago" : "on " + when(at);
 }
 
-// sinceWhen is a moment as a sentence says since when: 14:20 today, yesterday at 14:20, then Dec 26, and its year in
-// another one.
-export function sinceWhen(at, now = new Date()) {
-  const then = new Date(at), time = then.toLocaleTimeString(undefined, { timeStyle: "short" });
-  if (then.toDateString() === now.toDateString()) return time;
-  if (then.toDateString() === new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).toDateString()) return "yesterday at " + time;
-  return then.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(then.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
-}
+// isDay is whether a moment is on the day dayCount days from today, and monthDay is its date, such as Dec 26, with its year
+// in another one.
+const isDay = (at, dayCount, now) => new Date(at).toDateString() === new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayCount).toDateString();
+const monthDay = (at, now) => new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(new Date(at).getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
 
-// atWhen is the same moment as a sentence says when something happened: at 14:20 today, yesterday at 14:20, then on Dec 26.
-export function atWhen(at, now = new Date()) {
-  const said = sinceWhen(at, now);
-  return (new Date(at).toDateString() === now.toDateString() ? "at " : said.startsWith("yesterday") ? "" : "on ") + said;
-}
+// sinceWhen is a moment as a sentence says since when: 14:20 today, yesterday at 14:20, then Dec 26, and its year in
+// another one. sinceDay says yesterday alone, where the time says nothing more.
+export const sinceWhen = (at, now = new Date()) => (isDay(at, 0, now) ? clock(at) : isDay(at, -1, now) ? "yesterday at " + clock(at) : monthDay(at, now));
+export const sinceDay = (at, now = new Date()) => (isDay(at, -1, now) ? "yesterday" : sinceWhen(at, now));
+// atWhen is a moment as a sentence says when something happened: at 14:20 today, yesterday at 14:20, then on Dec 26. onDay
+// says yesterday alone, as sinceDay does. nextTime is when something to come is: now once its time came, at 17:10, or at
+// 03:10 tomorrow.
+const preposition = (at, now) => (isDay(at, 0, now) ? "at " : isDay(at, -1, now) ? "" : "on ");
+export const atWhen = (at, now = new Date()) => preposition(at, now) + sinceWhen(at, now);
+export const onDay = (at, now = new Date()) => preposition(at, now) + sinceDay(at, now);
+export const nextTime = (at, now = new Date()) => (new Date(at) <= now ? "now" : isDay(at, 1, now) ? "at " + clock(at) + " tomorrow" : onDay(at, now));
 
 // cantStart is whether what x names, a run, a delivery, a delivery's root or an agent's task, has failed to start for
 // ten minutes, or its pod has waited for the cluster that long: its start problem is stalled. Before that it says why it waits where

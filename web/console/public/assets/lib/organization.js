@@ -6,7 +6,7 @@ import { frame, frameAddress, showPanel } from "./layout.js";
 import { showNothing } from "./pagefailure.js";
 import { leavePreview, previewing } from "./preview.js";
 import { showRepository } from "./repository.js";
-import { redirect } from "./router.js";
+import { redirect, unlessLeft } from "./router.js";
 import { agentsOrg, base, me, orgs, roles, setAgents, setRoles } from "./state.js";
 import { showSignIn } from "../pages/sign-in.js";
 import { secondaryButton } from "./ui/actions.js";
@@ -107,13 +107,13 @@ const orgSubject = (org, can) => privateSubject("org:" + org.slug, org.name, fal
 export async function showOrganization(slug, page, sub, rest) {
   let org;
   try {
-    org = await api("GET", "/orgs/" + encodeURIComponent(slug));
+    org = await unlessLeft(api("GET", "/orgs/" + encodeURIComponent(slug)));
   } catch (err) {
     if (previewing() && err.code && err.code.startsWith("preview.")) return previewRefused(err);
     if (!me && (err.status === 401 || err.status === 404)) return showSignIn();
     if (err.status !== 404) throw err;
     // To a session that ended the API answers 404 too, as to anyone who may not read the organization, but 401 of its viewer.
-    await api("GET", "/me");
+    await unlessLeft(api("GET", "/me"));
     return showNowhere();
   }
   if (org.slug !== slug) return redirect("/" + [org.slug, page, sub, ...rest].filter(Boolean).map(encodeURIComponent).join("/"));
@@ -121,8 +121,8 @@ export async function showOrganization(slug, page, sub, rest) {
   // The Console's own pages draw under the island of the organization the viewer opened last: one of theirs, never one they visit.
   if (!visitor) try { localStorage.setItem("cobranch.org", org.slug); } catch { /* a convenience */ }
   // Its roles, and its agents, which every principal on its pages is told apart and described by (lib/principal.js).
-  const [roleList, agentList] = visitor ? [[], null] : await Promise.all([api("GET", "/orgs/" + org.slug + "/roles").then((d) => d.roles),
-    readAgents(org, true).then((r) => r.agents, () => null)]);
+  const [roleList, agentList] = visitor ? [[], null] : await unlessLeft(Promise.all([api("GET", "/orgs/" + org.slug + "/roles").then((d) => d.roles),
+    readAgents(org, true).then((r) => r.agents, () => null)]));
   setRoles(roleList);
   // While its pages show, readAgents keeps its agents, which may be newer by now than those this move read.
   if (!agentList || agentsOrg?.slug !== org.slug) setAgents(org, agentList || [], true);
@@ -156,7 +156,7 @@ const previewRefused = (err) => showPanel({ title: "No preview", text: err.messa
 export function lastOrganization() {
   const last = (() => { try { return localStorage.getItem("cobranch.org"); } catch { return null; } })();
   const lastOrg = orgs.find((o) => o.slug === last) || orgs[0];
-  return lastOrg ? api("GET", "/orgs/" + encodeURIComponent(lastOrg.slug)).catch((err) => { if (err.status < 500) return null; throw err; }) : null;
+  return unlessLeft(lastOrg ? api("GET", "/orgs/" + encodeURIComponent(lastOrg.slug)).catch((err) => { if (err.status < 500) return null; throw err; }) : null);
 }
 
 // showConsolePage draws one of the Console's own pages (consolePages, pages/<part>.js) in the app shell, with the

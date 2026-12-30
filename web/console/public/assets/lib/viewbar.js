@@ -18,7 +18,7 @@ import { changedParts, groupProperties, groupWords, issueNumber, laidOut, lanePr
   toggledProperty, viewAddress, viewWords } from "./issueviews.js";
 import { readTagged } from "./live.js";
 import { visiting } from "./organization.js";
-import { go } from "./router.js";
+import { go, unlessLeft } from "./router.js";
 import { base, me } from "./state.js";
 import { addressOf, change, editsView, keepAddress, listedDefinition, offeredProperties, viewHref, widen, withConditions } from "./viewchange.js";
 import { viewConditions } from "./viewconditions.js";
@@ -30,7 +30,8 @@ import { checkbox, clearSearch, formField, groupField, option, searchField, sele
 import { lockItem, menuButton, menuDivider, menuItem, menuNote, popoverButton, showChecked } from "./ui/overlay.js";
 
 // issuesView is a view of org's issues, of those about repository on its tab, or of those of epic on its page, by its ID:
-// its head, its bar and the issues, as the address changes the view. An epic's page shows view All issues
+// its head, its bar and the issues, as the address changes the view, which names itself there as it draws, from whatever
+// address it was drawn (issuePanel's onName). An epic's page shows view All issues
 // ungrouped, so its order shows whole. can is what the viewer may do at the organization. choicesRead are what the
 // issues' menus offer (issueChoices), read when not given.
 //
@@ -41,14 +42,14 @@ export async function issuesView({ org, can: orgCan, repository = null, epic = n
   let answer;
   const listed = api("GET", "/orgs/" + org.slug + "/issue-views").then((d) => d.views).catch(() => []);
   try {
-    answer = await readTagged(viewPath);
+    answer = await unlessLeft(readTagged(viewPath));
   } catch (err) {
     if (err.status === 404) return [noSuchView({ org, repository, epic, views: await listed })];
     throw err;
   }
-  const choices = await choicesRead;
+  const [choices, views] = await unlessLeft(Promise.all([choicesRead, listed]));
   const can = issueCan(orgCan, choices.repositories);
-  const v = { org, can, orgCan, repository, epic, view: answer.data, viewTag: answer.tag, views: await listed, choices, error: failure(), standing: null, mineCount: null, blockedKey: null };
+  const v = { org, can, orgCan, repository, epic, view: answer.data, viewTag: answer.tag, views, choices, error: failure(), standing: null, mineCount: null, blockedKey: null };
   v.path = viewHref(org, v, v.view.id);
   v.saved = savedDefinition(epic && v.view.id === "all" ? { definition: { ...v.view.definition, groupBy: [] } } : v.view);
   const params = new URLSearchParams(location.search);

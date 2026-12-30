@@ -8,6 +8,7 @@ import { h } from "./dom.js";
 import { plural } from "./format.js";
 import { changeIssue, createGroups, leafOf, placeLeaves, showGroups, stopGroups } from "./issuegroups.js";
 import { agentMark, exampleOf, holdsIssues, issuePath, issueStatusGlyph, otherNumber, progressMeter, progressWords } from "./issues.js";
+import { newIssueLink } from "./newissue.js";
 import { base } from "./state.js";
 import { subjectLine } from "./subjectline.js";
 import { ghostButton } from "./ui/actions.js";
@@ -68,7 +69,7 @@ export function epicIssues({ org, can, choices, issue: { number } }, scroller) {
 
 // addIssueButton is Add issue, which opens a menu: a new issue in the epic of page, or one that exists.
 const addIssueButton = (page) => menuButton(ghostButton("Add issue", { size: "xs", glyph: "plus" }), () => [
-  menuItem("New issue", { glyph: "plus", href: base + page.org.slug + "/issues/new?epic=" + page.issue.number, "data-nav": "" }),
+  menuItem("New issue", { glyph: "plus", ...newIssueLink(page, { epicNumber: page.issue.number }) }),
   menuItem("Existing issue", { glyph: "circle-dot", onclick: () => addIssueDialog(page) })], { align: "end" });
 
 // addIssueDialog puts an issue that exists in the epic of page, asking for it by its key and number, from the version

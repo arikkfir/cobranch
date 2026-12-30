@@ -227,7 +227,7 @@ What each user and organization may take of an installation ([ENG-238](https://l
 
 ## The Console
 
-- **An organization's settings show its usage:** repositories and Git data, each against the limit that applies, with a meter that turns to a warning at 90% and to danger at the limit, and each repository's own Git data beside it. Anyone with `org.read` there sees it.
+- **An organization's settings show its usage:** its repositories and what it stores, each against the limit that applies, with a meter that is amber from 80% and red at the limit, and under them each repository's own Git data, for those the viewer reads, and how many others count. Anyone with `org.read` there sees it.
 - **The APIs carry the same:** `GET /v1/orgs/{org}/usage` in REST and `Organization.usage` in GraphQL, `org.read`. A user's own count, which creating an organization shows, is `GET /v1/me/usage` and `User.usage`, which take no permission.
 - **Creating an organization** shows how many the user has created against their limit, and the button gives way to the reason once they reach it.
 

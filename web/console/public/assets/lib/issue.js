@@ -176,26 +176,41 @@ export const descriptionView = (org, issue, nothing, ground = {}) => issue.descr
 // noDescription is what an issue without a description says in its place, to a viewer who may do what can answers.
 export const noDescription = (can) => (can("issues.write") ? "No description yet. Edit adds one." : "No description.");
 
-// descriptionField is the Description field of an issue's editor: Write and Preview beside its label, then the text
-// box, or under Preview the draft as the issue's page will show it once saved, then help. The issue is identifier,
-// "new" for one not yet filed. Each Preview asks the API to render the draft, and shows the latest answer only.
-export function descriptionField(org, description, identifier, help) {
-  const box = markCode(mentionMenu(description));
-  const preview = h("div", { class: "issue-description", hidden: true });
+// descriptionPreview is a draft of an issue's description as the issue's page will show it once saved: el, and
+// show(draft), which has the API render draft, and shows the latest answer only. The issue is identifier, "new" for one not
+// yet filed.
+export function descriptionPreview(org, identifier) {
+  const el = h("div", { class: "issue-description" });
   let asked = 0;
-  const views = segmentedControl("View", [{ value: "write", words: "Write" }, { value: "preview", words: "Preview" }], "write", (view) => {
-    box.hidden = view === "preview";
-    preview.hidden = view !== "preview";
-    if (view === "write") return description.focus();
-    const draft = description.value, mine = ++asked;
-    preview.replaceChildren(h("p", { class: "caption" }, "Rendering…"));
-    // An answer to an earlier Preview draws nothing, so the browser doesn't render an MDX draft nobody will see.
-    const latest = (draw) => (answer) => { if (mine === asked) preview.replaceChildren(draw(answer)); };
+  const show = (draft) => {
+    const mine = ++asked;
+    el.replaceChildren(h("p", { class: "caption" }, "Rendering…"));
+    // An answer to an earlier draft draws nothing, so the browser doesn't render an MDX draft nobody will see.
+    const latest = (draw) => (answer) => { if (mine === asked) el.replaceChildren(draw(answer)); };
     api("POST", "/orgs/" + org.slug + "/issues/preview", { description: draft }).then(
       latest((rendered) => descriptionView(org, { ...rendered, description: draft, identifier }, "Nothing to preview yet.")),
       latest((err) => notice("danger", "This draft can't be previewed", err.message)));
-  }, { size: "s", repeatable: true, class: "issue-description-views" });
-  return h("div", { class: "issue-description-editor" }, views, formField("Description", [box, preview], help, { class: "issue-description-field" }));
+  };
+  return { el, show };
+}
+
+// writeOrPreview is the switch between what a draft is written in and how it will show, which tells show whether it is the
+// latter. A press of Preview while it shows renders the draft again.
+export const writeOrPreview = (show, attrs) => segmentedControl("View", [{ value: "write", words: "Write" }, { value: "preview", words: "Preview" }], "write",
+  (view) => show(view === "preview"), { size: "s", repeatable: true, ...attrs });
+
+// descriptionField is the Description field of an issue's editor: Write and Preview beside its label, then the text
+// box, or under Preview the draft as the issue's page will show it once saved (descriptionPreview), then help.
+export function descriptionField(org, description, identifier, help) {
+  const box = markCode(mentionMenu(description)), preview = descriptionPreview(org, identifier);
+  preview.el.hidden = true;
+  const views = writeOrPreview((isPreview) => {
+    box.hidden = isPreview;
+    preview.el.hidden = !isPreview;
+    if (isPreview) preview.show(description.value);
+    else description.focus();
+  }, { class: "issue-description-views" });
+  return h("div", { class: "issue-description-editor" }, views, formField("Description", [box, preview.el], help, { class: "issue-description-field" }));
 }
 
 // mdxDescription is an issue's MDX description, which the browser renders (lib/mdx.js renderDescription): Rendering…,

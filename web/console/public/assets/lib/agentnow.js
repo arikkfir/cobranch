@@ -15,6 +15,7 @@ import { ago, separated } from "./format.js";
 import { icon } from "./icons.js";
 import { agentStateOf } from "./issueviews.js";
 import { principalParts } from "./principal.js";
+import { unlessLeft } from "./router.js";
 import { driveStops, issueStory, spentFacts, taskGiven, taskStops, taskStory } from "./sentences/agent.js";
 import { askWords, keyedTitle, workTitle } from "./sentences/agents.js";
 import { follows, me } from "./state.js";
@@ -34,7 +35,7 @@ const inSentence = (org) => ({ who: (principal) => principalParts(principal).nam
 export async function nowPart(page) {
   const { org, agent, tasks, issues, standing, kept } = page, { task, state } = standing;
   const issue = task ? issues.find((held) => held.number === task.issue?.number && task.kind !== "issue_chat") ?? null : standing.issue;
-  const drive = issue && await api("GET", issuePathOf(org, issue) + "/drive").catch(() => null);
+  const drive = issue && await unlessLeft(api("GET", issuePathOf(org, issue) + "/drive").catch(() => null));
   const deeds = task && task.state !== "queued" && !hiddenTask(task) ? (kept.deeds?.number === task.number ? kept.deeds : deedsOfTask(org, task)) : null;
   if (!deeds) follows(null, "own");
   kept.deeds = deeds;

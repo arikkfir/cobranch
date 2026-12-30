@@ -1,6 +1,7 @@
 import { showArrival, startStep } from "../lib/arrival.js";
 import { keptText } from "../lib/choice.js";
 import { h } from "../lib/dom.js";
+import { unlessLeft } from "../lib/router.js";
 import { config, shownAddress } from "../lib/state.js";
 import { secondaryButton, showBusy } from "../lib/ui/actions.js";
 import { notice, panelButtons, panelNote, panelOr, wayIn, waysIn } from "../lib/ui/containers.js";
@@ -38,7 +39,7 @@ export async function showSignIn() {
   const error = params.get("error");
   const lastProvider = keptText("cobranch.sign-in-provider");
   if (error) lastProvider.set("");
-  const { providers, seeded, isDown } = await readWays();
+  const { providers, seeded, isDown } = await unlessLeft(readWays());
   const isLast = (p) => p.id === lastProvider.value();
   const says = providers.some(isLast) ? { title: "Welcome back", text: "Sign in the way you did last time." } : { title: "Sign in to Cobranch", text: "Where people and agents work on the same branches." };
   const through = (p) => wayIn({ lead: p.name, name: "Continue with " + p.name, end: isLast(p) ? pill("last time", { tone: "success" }) : null, href: signInHref({ provider: p.id }, back), onclick: () => lastProvider.set(p.id) });

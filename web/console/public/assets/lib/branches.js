@@ -114,12 +114,12 @@ const archiveWait = (seconds) => seconds % 86400 ? plural(seconds / 3600, "hour"
 
 // broughtByLink links b, the branch that brought a commit, as the Commit row and File · Blame draw it: its branch icon
 // in the colour of its status (lib/statusicons.js), which links its page, or its archived page for an archived
-// branch, then its name, unless named is false, where a blamed run of one line has room for the icon alone, which then
+// branch, then its name, or words in its stead: none where a blamed run of one line has room for the icon alone, which then
 // names it to assistive technology. It traces a line of code to the conversation and the reviews behind it.
-export function broughtByLink(at, b, named = true) {
+export function broughtByLink(at, b, words = b.name) {
   const said = "Came in with " + b.name + (b.archived ? ", since archived" : "");
-  return h("a", { class: "row-branch", href: b.archived ? at.archived(b.id) : at.branchPage(b.name), "data-nav": "", title: said, "aria-label": named ? null : said },
-    at.branchIcon(b), named ? b.name : null);
+  return h("a", { class: "row-branch", href: b.archived ? at.archived(b.id) : at.branchPage(b.name), "data-nav": "", title: said, "aria-label": words ? null : said },
+    at.branchIcon(b), words);
 }
 
 // descriptionCard is the Description card of a branch's overview: what b says of itself, as a pull request's
