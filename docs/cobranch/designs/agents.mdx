@@ -505,7 +505,7 @@ A task's page (`lib/task.js`, its words in `lib/sentences/task.js`) opens on wha
 - **Its facts and its spend stand beside the transcript,** in a card each. The meter turns amber from 80% of the cap, and red once it is reached. On a phone the spend comes first.
 - **Somebody else's private task isn't found.** The drawing has a page that says it is private. The API answers that there is no such task, so the page does too, and tells nobody that there is one.
 - **A task that started may wait for a pod again,** as when the cluster moved it. The sentence then ends with what the pod waits for, until the Notice says that it can't start.
-- **Answer it shows to whoever may answer:** who writes on issues and gives agents work (`issues.write` and `agents.assign`), as the links on agents' cards do. Anyone else reads where it asked.
+- **Answer it shows to whoever may answer:** who gives agents work (`agents.assign`) and writes where it asked, in its issue's chat (`issues.write`) or its branch's (`messages.post`). A role on the repository alone is enough for that. Anyone else reads where it asked.
 - **A question asked in a private conversation has no Answer it.** The person has one about the organization, one about each repository and one about each agent, and a task doesn't say which it talks in, so its Notice says only that it asked there ([KFIRS-1011](https://cobranch.app/kfirs/issues/KFIRS-1011)).
 - **A task that waits for an answer doesn't say how long it worked,** since nothing records when it began to wait.
 

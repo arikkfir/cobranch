@@ -17,15 +17,17 @@ const old = agentNamed("a3", "changelog", undefined, { retiredAt: ago(21 * 24 * 
 const others = [{ ...agentNamed("a4", "Builder"), repositoryID: undefined, repositorySlug: undefined }, agentNamed("a5", "links", 3, { repositoryID: "r2", repositorySlug: "docs" })];
 const task = ({ id, name }, number, state, title, more) => ({ id: "t" + number, number, agent: { id, kind: "agent", displayName: name }, kind: "job", title, state, reason: "", summary: "", spentUSD: "0", createdAt: ago(9), startedAt: ago(9), repositorySlug: "web", ...more });
 const running = task(checker, 31, "running", "Run 31 of ai/site at 4be1c2a", { inputTokens: 9 }), ended = task(notes, 30, "succeeded", "Notes of #421", { endedAt: ago(4) }), elsewhere = task(others[0], 32, "running", "Sort the week", { inputTokens: 9 });
-const everything = ["org.read", "issues.read", "issues.write", "agents.assign"];
+// A member who develops this repository, as most do: they hold the issues' permissions on it alone.
+const everything = ["org.read", "agents.assign"], developer = ["repo.read", "issues.read", "issues.write"];
 
-// drawn is the tab of a repository whose organization has agents, for a viewer who holds permissions, and what it follows, by path.
-async function drawn(agents, permissions = everything, tasks = [elsewhere, running, ended]) {
-  Object.assign(answers, { [prefix + "/agents"]: { agents: [...others, ...agents] }, [prefix + "/tasks"]: { tasks }, [prefix + "/issues"]: { issues: [] },
+// drawn is the tab of a repository whose organization has agents and issues, for a viewer who holds permissions at the
+// organization and held on the repository, and what it follows, by path.
+async function drawn(agents, permissions = everything, { issues = [], held = developer } = {}) {
+  Object.assign(answers, { [prefix + "/agents"]: { agents: [...others, ...agents] }, [prefix + "/tasks"]: { tasks: [elsewhere, running, ended] }, [prefix + "/issues"]: { issues },
     [prefix + "/spend"]: { agents: [{ agent: { id: "a1" }, tasks: 18, spentUSD: "3.10" }] } });
   const main = h("main"), follows = {};
   document.body.append(main);
-  main.replaceChildren(...await showAgents({ org, repo, orgCan: (p) => permissions.includes(p), again: true, follow: (path, tag, same) => { follows[path] = same; } }));
+  main.replaceChildren(...await showAgents({ org, repo, can: (p) => held.includes(p), orgCan: (p) => permissions.includes(p), again: true, follow: (path, tag, same) => { follows[path] = same; } }));
   await settled();
   return { main, follows };
 }
@@ -54,6 +56,22 @@ test("only a viewer who may give an agent work can give it some", async (t) => {
     await t.test(name, async () => {
       const { main } = await drawn([checker, notes], permissions);
       assert.deepEqual(main.querySelectorAll(".agent-card-actions .button").map((button) => [wordsOf(button), button.disabled === true]), want);
+    });
+  }
+});
+
+test("what an agent waits for is read as the viewer's permissions on the repository say", async (t) => {
+  const asks = { id: "i9", number: 421, identifier: "KF-421", kind: "issue", title: "Write the notes", status: "in_progress", assignee: { id: "a2", kind: "agent", displayName: "notes" }, repository: { id: "r1", slug: "web" },
+    updatedAt: ago(4), drive: { paused: false, state: "needs_you", needs: "answer" } };
+  const cases = [{ name: "who writes on its issues", held: developer, now: "It isn\u2019t working right now, and one asks a question. ", stands: "Needs you", title: "KF-421 Write the notes", answers: ["Answer it on KF-421"] },
+    { name: "who only reads them", held: ["repo.read", "issues.read"], now: "It isn\u2019t working right now. ", stands: "Waits", title: "KF-421 Write the notes", answers: [] },
+    { name: "who doesn't read them", held: ["repo.read"], now: "It isn\u2019t working right now. ", stands: "Free", title: "Nothing right now", answers: [] }];
+  for (const { name, held, now, stands, title, answers: replies } of cases) {
+    await t.test(name, async () => {
+      const { main } = await drawn([notes], everything, { issues: [asks], held }), card = main.querySelector(".agent-card");
+      assert.equal(wordsOf(main.querySelector("h2")), "One agent works for this repository alone. " + now + "It changes only when main\u2019s /cobranch.yaml does.");
+      assert.deepEqual(["stands", "title"].map((part) => wordsOf(card.querySelector(".agent-card-" + part))), [stands, title]);
+      assert.deepEqual(textsOf(card, "a").filter((words) => words.startsWith("Answer")), replies);
     });
   }
 });

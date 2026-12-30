@@ -25,18 +25,18 @@ export const told = (count) => ({ note: agentsCaption(count) });
 
 // The agents that main's /cobranch.yaml declares for the repository alone (Figma "Agents of a repository"): a sentence on how
 // they stand, a card for each in the file's order, what it is on and what the file gives it, then those it no longer declares.
-// Nothing here changes one: a push to main does. It follows the organization's agents and their newest tasks with
-// follow(path, tag, same).
-export default async function show({ org, repo, orgCan, follow, again }) {
+// Nothing here changes one: a push to main does. A viewer holds the issues' permissions on the repository, and what lets them
+// give an agent work at the organization. It follows the organization's agents and their newest tasks with follow(path, tag, same).
+export default async function show({ org, repo, can, orgCan, follow, again }) {
   const { agents, follow: agentsRead } = await readAgents(org, again);
   const own = agents.filter((a) => a.repositoryID === repo.id).sort((x, y) => (x.line ?? 0) - (y.line ?? 0) || x.name.localeCompare(y.name)), ownIDs = own.map((a) => a.id);
   follow(...agentsRead);
   const open = (size) => secondaryButton("Open /cobranch.yaml", { size, glyph: "file", href: base + org.slug + "/" + repo.slug + "/blob/main/cobranch.yaml", "data-nav": "" });
   if (!own.length) return [noneDeclared(false, open)];
-  const [recent, issues, spend] = await Promise.all([recentTasks(org), heldIssues(org, orgCan, ...ownIDs), spendReport(org).catch(() => null)]);
+  const [recent, issues, spend] = await Promise.all([recentTasks(org), heldIssues(org, can, ...ownIDs), spendReport(org).catch(() => null)]);
   const statesOf = (tasks) => tasks.filter((t) => ownIDs.includes(t.agent.id)).map((t) => t.number + shownTask(t).state), known = statesOf(recent.tasks);
   follow(...recent.follow, ({ tasks }) => statesOf(tasks).every((state) => known.includes(state)));
-  const viewer = { directs: directsAgents(orgCan), gives: orgCan("agents.assign") }, dayStart = startOfDay();
+  const viewer = { directs: directsAgents((p) => can(p) || orgCan(p)), gives: orgCan("agents.assign") }, dayStart = startOfDay();
   const standings = own.map((agent) => standingOf(agent, { tasks: recent.tasks, issues, spend }, dayStart));
   const retired = standings.filter(({ state }) => state === "retired"), declared = standings.filter(({ state }) => state !== "retired");
   const counts = { agentCount: declared.length, workingCount: declared.filter(({ state }) => state === "working").length };
