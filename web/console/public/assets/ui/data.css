@@ -354,10 +354,10 @@ a.count:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
   .table .cell-wide:has(.cell-lines) { min-width: 15rem; }
 }
 .cell-led { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
-.cell-led:has(> .cell-lines) { gap: var(--space-12); }
+.cell-led:has(> .cell-lines) { --cell-icon: var(--size-icon-md); --cell-icon-stroke: calc(var(--size-icon-md) / 12); gap: var(--space-12); }
 .cell-led > .icon { color: var(--color-fg-muted); }
 .cell-led:has(> .cell-lines) > .status-icon { --status-glyph: var(--size-icon-md); }
-.cell-led:has(> .cell-lines) > .icon svg { width: var(--size-icon-md); height: var(--size-icon-md); stroke-width: calc(var(--size-icon-md) / 12); }
+.cell-led > .icon svg { width: var(--cell-icon, var(--size-icon-sm)); height: var(--cell-icon, var(--size-icon-sm)); stroke-width: var(--cell-icon-stroke, 1.5); }
 .table td a:is(.meter, .cell-led:has(> .cell-lines)):hover { text-decoration: none; }
 a.cell-led:hover .cell-line { text-decoration: underline; }
 .cell-tags { display: flex; align-items: center; gap: var(--space-4); min-width: 0; overflow: hidden; }

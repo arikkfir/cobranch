@@ -83,10 +83,10 @@
 .button-value:disabled:not([aria-busy="true"]) { color: var(--color-fg-default); }
 
 /* Busy (showBusy in lib/ui/actions.js): disabled too, in the colours it had. Where it has no icon for the loader to stand
-   in for, the loader lies over its words, which go on holding its width and its name. */
+   in for, the loader lies over its words, which follow it and go on holding its width and its name. */
 :is(.button, .icon-button)[aria-busy="true"] { cursor: progress; }
 .button:has(> .button-loader) { position: relative; -webkit-text-fill-color: transparent; }
-.button:has(> .button-loader) > :not(.button-loader) { opacity: 0; }
+.button > .button-loader ~ * { opacity: 0; }
 .button-loader { position: absolute; }
 
 /* Link: alone, underlined under the pointer; in a sentence, always. It takes the text style of where it stands. */

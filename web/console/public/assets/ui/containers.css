@@ -253,7 +253,8 @@
 .settings-card > .status-sentence { padding: 0; }
 .settings-card .list-row-aside { color: var(--color-fg-muted); font: var(--text-small-medium); }
 /* The value that ends a row without a menu lines up with those before the menus of the others. */
-.settings-card .list:has(.list-row-ends > * + [aria-haspopup]) .list-row-ends > :only-child:not(.button-secondary, .status-word) { margin-right: calc(var(--size-control-xs) + var(--space-12)); }
+.settings-card .list:has(.list-row-ends > * + [aria-haspopup]) { --menu-width: calc(var(--size-control-xs) + var(--space-12)); }
+.settings-card .list-row-ends > :only-child:not(.button-secondary, .status-word) { margin-right: var(--menu-width, 0); }
 @media screen and (max-width: 767px) {
   .settings-card { padding: var(--space-20) var(--space-16); }
 }
