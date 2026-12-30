@@ -367,7 +367,7 @@ var organizationTools = []Tool{
 	// The installation.
 	{Name: "get_home", Operation: "getHome",
 		Description: "The installation's home as the caller sees it: the repositories they read through a grant of their own, and public ones, each group latest pushed first."},
-	{Name: "get_installation", Operation: "getInstallation", Description: "What the installation allows of public organizations and repositories, and where its Console and Git server answer."},
+	{Name: "get_installation", Operation: "getInstallation", Description: "What the installation allows of public organizations and repositories, where its Console and Git server answer, and what ends an agent's task that hasn't finished."},
 	{Name: "get_version", Operation: "getVersion", Description: "The version of Cobranch that serves the installation."},
 }
 
@@ -606,10 +606,10 @@ var agentTools = []Tool{
 		Description: "Names the secrets an agent's tasks receive, each an environment variable from one of the organization's secrets, in place of those it named; takes org.principals.manage, and a person. ifMatch is the agent's etag."},
 	// Tasks: work assigned to an agent, which the controller runs and whose transcript records what the agent did.
 	{Name: "list_tasks", Operation: "listTasks",
-		Description: "A page of an organization's agents' tasks, newest first; filter by agent, state, repository or branch."},
+		Description: "A page of an organization's agents' tasks, newest first; filter by agent, state, repository, branch or issue."},
 	{Name: "assign_task", Operation: "assignTask",
 		Description: "Assigns a task to one of the organization's agents, queued until it runs; what it does is capped by the caller's permissions. Takes agents.assign; an agent assigns no tasks."},
-	{Name: "get_task", Operation: "getTask", Description: "One of an organization's tasks by its number: its agent, state, what it was asked, what its pod waits for while the cluster hasn't started it, and its outcome."},
+	{Name: "get_task", Operation: "getTask", Description: "One of an organization's tasks by its number: its agent, state, what it was asked, the issue it is about, what its pod waits for while the cluster hasn't started it, and its outcome."},
 	{Name: "cancel_task", Operation: "cancelTask", Description: "Cancels a task that hasn't ended; takes being its assigner, or org.principals.manage."},
 	{Name: "list_task_transcript", Operation: "listTranscript",
 		Description: "The entries of a task's transcript in order, numbered above after: what its agent thought, as far as its model's provider tells, what it said, the tools it called and their results, and its moves between states."},

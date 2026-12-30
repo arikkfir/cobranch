@@ -25,6 +25,13 @@ func organizationOverview(o overview.Overview) *OrganizationOverview {
 		ByRepository: mapAll(o.ByRepository, func(r overview.RepositoryFigures) *OverviewRepository {
 			return &OverviewRepository{Repository: r.RepoSlug, Commits: r.CommitCount, Merged: r.MergedBranchCount, Tasks: r.TaskCount, SpentUsd: r.Spend.String(),
 				JobMinutes: r.JobMinutes, Jobs: r.JobRunCount}
+		}),
+		Outcomes: taskOutcomes(o.Outcomes),
+		ByAgent: mapAll(o.ByAgent, func(f overview.AgentFigures) *OverviewAgent {
+			return &OverviewAgent{Agent: agentPrincipal(&f.Agent), Tasks: f.TaskCount, SpentUsd: f.Spend.String()}
+		}),
+		ByJob: mapAll(o.ByJob, func(j overview.JobFigures) *OverviewJob {
+			return &OverviewJob{Repository: j.RepoSlug, Name: j.Name, JobMinutes: j.Minutes, Jobs: j.RunCount}
 		})}
 	if o.Issues != nil {
 		out.Issues = &OverviewIssues{OpenCount: o.Issues.OpenCount, OpenedCount: o.Issues.OpenedCount}
