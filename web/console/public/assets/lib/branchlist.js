@@ -20,16 +20,6 @@ import { pill, statusWord } from "./ui/status.js";
 
 // The repository's branches, which Branches lists (pages/repo/branches.js), each a request to merge into main.
 
-// listBranches reads the repository's branches at path, and their ETag, once for a page and Branches' count beside it: the
-// one that reads second within two seconds takes what the first read, and leaves nothing to take after it, so that a
-// page drawn again reads them afresh.
-let cachedBranches = null;
-export function listBranches(path) {
-  const cachedRead = cachedBranches && cachedBranches.path === path && Date.now() - cachedBranches.at <= 2000 ? cachedBranches.read : null;
-  cachedBranches = cachedRead ? null : { path, at: Date.now(), read: readTagged(path + "/branches").then(({ data, tag }) => ({ branches: data.branches, tag })) };
-  return cachedRead || cachedBranches.read;
-}
-
 // repositoryBranches is the repository's Branches page, as the Repository screen draws it: the switch between its active
 // branches and its archived ones, with how many each has; its branches, filtered by
 // name and by what they are, main above the rest, each but main with Archive for a viewer who may archive it, and beside
@@ -40,7 +30,7 @@ export function listBranches(path) {
 export async function repositoryBranches(ctx) {
   const { at, root, path, follow } = ctx;
   const archivedShown = new URLSearchParams(location.search).get("state") === "archived";
-  const [{ branches, tag }, environments, archived] = await Promise.all([listBranches(path),
+  const [{ data: { branches }, tag }, environments, archived] = await Promise.all([readTagged(path + "/branches"),
     api("GET", path + "/environments").then((d) => d.environments, () => []), archivedShown ? null : archivedCount(path)]);
   follow(path + "/branches", tag);
   if (archivedShown) {

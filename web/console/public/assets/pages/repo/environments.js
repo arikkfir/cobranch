@@ -6,10 +6,12 @@ import { environmentCard } from "../../lib/environment.js";
 import { environmentsCard, targetsCard } from "../../lib/environments.js";
 import { readTagged } from "../../lib/live.js";
 import { candidateFor } from "../../lib/mergequeue.js";
+import { deliveryCaption } from "../../lib/sentences/repository.js";
 import { ghostButton } from "../../lib/ui/actions.js";
 import { emptyCard } from "../../lib/ui/containers.js";
 
 export const nav = { label: "Delivery", order: 30 };
+export const told = (standing) => ({ note: deliveryCaption(standing) });
 export const accepts = (rest) => rest.length <= 2;
 export const heading = () => true;
 // crumbs name the Delivery tab, an environment under it, or one of its deliveries by its number.

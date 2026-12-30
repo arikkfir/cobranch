@@ -6,6 +6,7 @@ import { candidateFor } from "../../lib/mergequeue.js";
 import { repositoryRun } from "../../lib/run.js";
 import { go } from "../../lib/router.js";
 import { runsTable, runStatuses } from "../../lib/runs.js";
+import { runsCaption } from "../../lib/sentences/repository.js";
 import { base, follows } from "../../lib/state.js";
 import { secondaryButton } from "../../lib/ui/actions.js";
 import { emptyCard } from "../../lib/ui/containers.js";
@@ -13,6 +14,7 @@ import { searchField } from "../../lib/ui/forms.js";
 import { menuButton, menuDivider, menuItem } from "../../lib/ui/overlay.js";
 
 export const nav = { label: "Jobs", order: 20 };
+export const told = (standing) => ({ note: runsCaption(standing), count: standing.runningRunCount || null });
 export const accepts = (rest) => rest.length <= 1;
 // crumbs name the Jobs list, or a run by its number until its page reads its job's name.
 export const crumbs = ({ rest }) => [{ label: rest.length ? "#" + rest[0] : "Jobs" }];
