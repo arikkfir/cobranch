@@ -11,11 +11,11 @@ import { base } from "../../lib/state.js";
 // reviews the branch's change.
 const tabNamed = () => new URLSearchParams(location.search).get("tab");
 const reviews = () => tabNamed() === "changes";
-// views are the page views that the parts of a branch's page count as, by the stop each is of, and otherwise the branch's.
-const views = { checks: "repository.runs", preview: "repository.environments", live: "repository.environments" };
+// stopInAddress is the stop of a branch that the address names, if any.
+const stopInAddress = () => stopNamed({ base: "main" }, tabNamed() ?? "");
 // branches/ shows the repository's branches, and under a name that branch's page.
 export const nav = { label: "Branches", order: 5 };
-export const view = (rest) => !rest.length ? "repository.branches" : reviews() ? "repository.changes" : views[stopNamed({ base: "main" }, tabNamed() ?? "")] ?? "repository.branch";
+export const view = (rest) => !rest.length ? "repository.branches" : reviews() ? "repository.changes" : { checks: "repository.runs", preview: "repository.environments", live: "repository.environments" }[stopInAddress()] ?? "repository.branch";
 // told is what the tab says of the branches besides main, each a request to merge into it.
 export const told = (standing) => ({ note: branchesCaption(standing), count: standing.branches.movingCount || null });
 // A branch's page has a heading of its own, and its conversation beside it.
