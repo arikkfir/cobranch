@@ -90,6 +90,20 @@ test("a visitor who can't read its code finds what else it left", async () => {
   }
 });
 
+test("a visitor reads the code that a live branch still reaches, though main lacks it and its stops are withheld", async () => {
+  const reached = { ...hidden, commit }, answers = { "/commits": { commits: [commitOf("aaaaaaa", "Pack a note")] }, "/diff": { base: "b", head, additions: 1, deletions: 0, filesLeftOut: 0, files: [fileOf("a.go")] } };
+  const page = await archivedPageOf(reached, { viewer: visitor, answers });
+  assert.deepEqual([page.texts(".branch-stops"), page.texts(".branch-page h2"), page.failures], [[], ["Push", "Checks", "Preview"], []]);
+  assert.match(page.page.textContent, /Omer Katz wanted to merge .*Pack a note.*a\.go/);
+  const change = await archivedPageOf(reached, { viewer: visitor, search: "?tab=changes", answers });
+  assert.equal(change.texts("h1")[0], "Two commits change 1 file. It was archived without merging.");
+});
+
+test("one that works on no issue offers no link to one, which only a live branch takes", async () => {
+  const page = await archivedPageOf({ ...lost, issues: [] }, { viewer: { ...manager, issuePermissions: ["issues.write"] } });
+  assert.match(page.texts(".branch-facts")[0], /^Omer Katz wanted to merge 2 commits into main$/);
+});
+
 test("an address with no archived branch says so", async () => {
   const page = await archivedPageOf(null);
   assert.match(page.page.textContent, /No such archived branch.*This repository has no archived branch at this address\./);

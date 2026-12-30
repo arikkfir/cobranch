@@ -49,10 +49,13 @@ function readArchived(path, id) {
   return cachedRead || cachedBranch.read;
 }
 
+// isReadable is whether the viewer may read the code of b, an archived branch: the API leaves both its commit and its stops out for
+// a visitor while no live branch or tag reaches its head. It leaves out the stops alone while one does and main lacks the head.
+const isReadable = (b) => !!(b.commit || b.stops);
+
 // linksOf are the links at of what the page of b, an archived branch, shows: its stops and its change are at its own address, its
-// history starts at its head, and a viewer who can't read its code, whom the API tells none of its stops, isn't linked to its
-// commits, which the API answers 404 for.
-const linksOf = (at, b) => ({ ...at, commit: b.stops ? at.commit : null, branchPage: (_, tab) => at.archived(b.id, tab), changes: () => at.archived(b.id, "changes"), history: () => at.history(b.head) });
+// history starts at its head, and a viewer who can't read its code isn't linked to its commits, which the API answers 404 for.
+const linksOf = (at, b) => ({ ...at, commit: isReadable(b) ? at.commit : null, branchPage: (_, tab) => at.archived(b.id, tab), changes: () => at.archived(b.id, "changes"), history: () => at.history(b.head) });
 
 // asBranch is b, an archived branch, as the parts of a live branch's page take one: main is what it would have merged into,
 // though the API names the commit that main was at, and how it stood is told by whether it merged and what main lacked of it.
@@ -75,9 +78,10 @@ async function archivedBranch(ctx, id) {
   const b = asBranch(read), at = linksOf(ctx.at, b);
   ctx.nameCrumb({ label: b.name, code: true, isTitled: true });
   // A branch archived unmerged while the repository had no main has no change to show.
-  if (showsChange() && b.stops && b.status !== "empty") return changePage({ ...ctx, at }, b);
+  if (showsChange() && isReadable(b) && b.status !== "empty") return changePage({ ...ctx, at }, b);
   const past = { ...ctx, at, can: () => false }, stop = stopInAddress(b) ?? b.stops?.at;
-  const parts = b.stops ? [await partsOfStops[stop](past, b, branchReads(ctx, b))] : [codeNotPublic(), ...await Promise.all(["checks", "preview"].map((name) => partsOfStops[name](past, b)))];
+  const partsOf = (names) => Promise.all(names.map((name) => partsOfStops[name](past, b, branchReads(ctx, b))));
+  const parts = b.stops ? await partsOf([stop]) : isReadable(b) ? await partsOf(["push", "checks", "preview"]) : [codeNotPublic(), ...await partsOf(["checks", "preview"])];
   return [h("div", { class: "branch-page" }, branchTop(past, b, pill("Archived", { glyph: "archive" }), archivedTools(ctx, b)), wayOver(past, b, endedOf(b), stop), parts)];
 }
 

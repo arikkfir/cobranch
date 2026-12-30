@@ -200,7 +200,7 @@ export function purposeOf(b, now = new Date()) {
 
 // aheadWords is how far b is from its base: "37 commits ahead of main, 5 behind", or what it brought once it merged.
 export function aheadWords(b) {
-  if (b.status === "merged") return b.stops.push.commitCount ? inFigures(b.stops.push.commitCount, "commit") + " merged into main" : "Merged into main";
+  if (b.status === "merged") return b.stops?.push.commitCount ? inFigures(b.stops.push.commitCount, "commit") + " merged into main" : "Merged into main";
   if (b.ahead === undefined) return b.archivedAt ? "Its commits were never counted" : "Cobranch is counting what it brings";
   if (!b.ahead) return "Nothing ahead of main";
   return inFigures(b.ahead, "commit") + " ahead of main" + (b.behind ? ", " + b.behind + " behind" : "");
