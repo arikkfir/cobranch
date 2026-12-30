@@ -130,12 +130,12 @@ function descriptionOf(ctx, b) {
 }
 
 // branchFacts are who is behind b, what they want of it, or did, and the issues it works on, which a viewer who may link one
-// finds a way to where it works on none.
+// finds a way to where it works on none. A visitor who can't read its commit isn't told who wrote it.
 function branchFacts(ctx, b) {
   const { org } = ctx, { lead, principal: merger, words } = purposeOf(b), isMerged = b.status === "merged";
   const who = isMerged ? merger && principal(merger, { org }) : b.commit && author(b.commit.author, { org });
   const issues = b.issues?.length ? issueChips(org, b.issues) : b.issues && !isMerged && holdsIssues(org, "issues.write") ? sentenceAction("Link it to an issue", () => linkDialog(ctx, b)) : null;
-  return [h("span", { class: "branch-purpose", title: "Created " + whenExactly(b.createdAt) }, lead ? said(ctx, b, lead) : null, who || "Someone since gone", lead ? null : " ", said(ctx, b, words)), issues ? [h("span", { class: "branch-facts-dot", "aria-hidden": "true" }, "·"), issues] : null];
+  return [h("span", { class: "branch-purpose", title: "Created " + whenExactly(b.createdAt) }, lead ? said(ctx, b, lead) : null, who || (isMerged ? "Someone since gone" : "It"), lead ? null : " ", said(ctx, b, words)), issues ? [h("span", { class: "branch-facts-dot", "aria-hidden": "true" }, "·"), issues] : null];
 }
 
 // issueChips are the issues that a branch works on, each a link to its page after its live status icon: the only one with its

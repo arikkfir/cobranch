@@ -84,6 +84,7 @@ test("a visitor who can't read its code finds what else it left", async () => {
   for (const search of ["", "?tab=changes", "?tab=queue"]) {
     const page = await archivedPageOf(hidden, { viewer: visitor, search });
     assert.deepEqual([page.texts(".branch-stops"), page.texts(".branch-page h2"), page.failures], [[], ["Its changes aren’t public", "Checks", "Preview"], []]);
+    assert.match(page.texts(".branch-purpose")[0], /^It wanted to merge /);
     assert.match(page.says(), /^Never merged\./);
     assert.equal(page.page.querySelectorAll("a").some((a) => a.getAttribute("href")?.includes("/commit/")), false);
   }
