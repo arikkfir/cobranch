@@ -3,7 +3,7 @@
 // tests/deliverypagesentences.test.js, and what the card of a root says in tests/deliveryroots.test.js. Run with
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
-import { beforeEach, test } from "node:test";
+import { beforeEach, mock, test } from "node:test";
 import { answers, asked, settled, statuses } from "./support/shell.js";
 
 const { default: page, heading } = await import("../public/assets/pages/repo/environments.js");
@@ -13,7 +13,9 @@ setConfig({ restURL: "https://api.test" });
 const path = "/orgs/acme/repos/web", root = "/acme/web", sha = "e41b6a2".padEnd(40, "0"), envPath = path + "/environments/e1", deliveryPath = path + "/deliveries/18";
 const at = { runs: () => root + "/runs", run: (number) => root + "/runs/" + number, commit: (id) => root + "/commit/" + id, tree: (ref) => root + "/tree/" + ref, branchPage: (name) => root + "/branches/" + name, branchIcon: () => "git-branch",
   environment: (id) => root + "/environments/" + id, delivery: (id, number) => root + "/environments/" + id + "/" + number };
-const ago = (secondCount) => new Date(Date.now() - secondCount * 1000 - 200).toISOString();
+// The clock stands still, so that however slow the machine is, a time that is said in seconds is the one that a test names.
+mock.timers.enable({ apis: ["Date"], now: Date.now() });
+const ago = (secondCount) => new Date(Date.now() - secondCount * 1000).toISOString();
 const ended = ["succeeded", "failed", "cancelled"];
 const delivery = (state, more) => ({ number: 18, environmentID: "e1", target: "production", kind: "deliver", branch: "main", sha, subject: "Rotate the keys", state, reason: "", trigger: "push", startedBy: { displayName: "Noa Levi" }, queuedAt: ago(300),
   startedAt: ["waiting", "queued"].includes(state) ? undefined : ago(290), endedAt: ended.includes(state) ? ago(225) : undefined, performance: [], ...more });

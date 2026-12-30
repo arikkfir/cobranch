@@ -2,12 +2,14 @@
 // stop and over its log, how its job's last runs went, and what stands where there is no log. Run with
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import "./support/shell.js";
 
 const { attemptWords, idTokenWords, lastRunsTitle, lastRunsWords, noLog, nothingYet, outcomeWords, queuedStop, runLead, stepStop, stepWords } = await import("../public/assets/lib/sentences/run.js");
 
-const ago = (secondCount) => new Date(Date.now() - secondCount * 1000 - 200).toISOString();
+// The clock stands still, so that however slow the machine is, a time that is said in seconds is the one that a test names.
+mock.timers.enable({ apis: ["Date"], now: Date.now() });
+const ago = (secondCount) => new Date(Date.now() - secondCount * 1000).toISOString();
 const run = (state, more) => ({ number: 40, ref: "refs/heads/feature/a", state, reason: "", job: { displayName: "ci/test" }, definition: { kind: "pod" }, queuedAt: ago(300), startedAt: state === "waiting" || state === "queued" ? undefined : ago(290),
   stepsStartedAt: ["succeeded", "failed", "cancelled"].includes(state) ? ago(290) : undefined, endedAt: ["succeeded", "failed", "cancelled"].includes(state) ? ago(225) : undefined, ...more });
 const step = (name, state, more) => ({ name, state, exitCode: 0, reason: "", ...(state === "waiting" ? {} : { startedAt: ago(290) }), ...(state === "succeeded" || state === "failed" ? { endedAt: ago(225) } : {}), ...more });

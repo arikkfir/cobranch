@@ -2,7 +2,7 @@
 // do, and of how often they succeeded (lib/format.js, lib/runs.js, lib/deliveries.js). Run with
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 
 // Element is as much of a DOM element as lib/dom.js's h and lib/icons.js's icon use.
 class Element {
@@ -27,6 +27,8 @@ const { secondsLeft, successRates, timeLeft } = await import("../public/assets/l
 const { runLeft, waitedThenRan } = await import("../public/assets/lib/runs.js");
 const { deliveryLeft, deliveryWaitedThenRan } = await import("../public/assets/lib/deliveries.js");
 
+// The clock stands still, so that however slow the machine is, a time that is said in seconds is the one that a test names.
+mock.timers.enable({ apis: ["Date"], now: Date.now() });
 // ago is the moment s seconds before now.
 const ago = (s) => new Date(Date.now() - s * 1000).toISOString();
 

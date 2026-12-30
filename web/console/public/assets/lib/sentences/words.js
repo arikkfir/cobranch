@@ -14,6 +14,12 @@ export function sentence(text) {
 }
 export const sentences = (...parts) => parts.filter(Boolean).join(" ");
 
+// readyWords says how much of object o is there, for a kind that counts: "3 of 3 ready", or "1 of 1 done" for one that ends.
+export function readyWords(o) {
+  const [count, of] = (o.readiness || "").split("/");
+  return of ? count + " of " + of + (["Job", "CronJob"].includes(o.kind) ? " done" : " ready") : o.readiness || "";
+}
+
 const words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 
 // inWords is a count as a sentence says it: none as no, up to ten in words, and more in figures.

@@ -29,7 +29,7 @@ function avatar(classes, name, { glyph, size = 20, alone = false, class: layoutC
 }
 
 // personAvatar, agentAvatar, machineAvatar and unclaimedAvatar are the avatars of who name names. size is 20, 24, 28, 32,
-// 36, 40 or 64, and alone says that no name stands beside it. An agent's state is present, working, free or retired, and a
+// 36, 40, 64 or 88, and alone says that no name stands beside it. An agent's state is present, working, free or retired, and a
 // machine's kind job, api_key or app. The unclaimed is an author no account holds, or, without a name, nobody at all.
 export const personAvatar = (name, opts) => avatar("avatar-person", name, opts);
 export const agentAvatar = (name, { state = "present", ...opts } = {}) => avatar(`avatar-agent avatar-agent-${state}`, name, { glyph: "bot", ...opts });
