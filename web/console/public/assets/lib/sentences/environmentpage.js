@@ -26,7 +26,7 @@ const sentences = (...parts) => parts.filter(Boolean).join(" ");
 
 // why is why e is torn down: its branch is gone, or, while live says that the branch is not, main's targets no longer give it
 // one. An environment of tags is torn down when main drops it or its tags.
-const why = (e, live) => (!e.branch ? "main dropped it or its tags" : live ? "main stopped matching its branch" : "its branch was archived");
+export const why = (e, live) => (!e.branch ? "main dropped it or its tags" : live ? "main stopped matching its branch" : "its branch was archived");
 
 // environmentNotices are what e's page has to say first, a Notice each: what is wrong with it or what it waits for, then
 // that its deliveries are dry runs. list are its deliveries, newest first, and live is whether its branch still is. Each has
