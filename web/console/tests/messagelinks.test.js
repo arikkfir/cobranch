@@ -1,7 +1,7 @@
 // Tests of opening a message's link (#message-<id>), in the conversation pane (lib/chat.js conversation) and on the lines
-// of a branch's diff (lib/diff.js, lib/diffthreads.js): the thread that holds the message opens, resolved or outdated
-// too, the message comes into view, unfolded from a file Not viewed hides, and is marked; a message the conversation
-// doesn't hold says so. A link the address names after the pane drew moves the mark, or clears it and the notice once it
+// of an archived branch's diff (lib/diff.js, lib/diffthreads.js): the thread that holds the message opens, resolved or
+// outdated too, the message comes into view, in a file that With comments leaves out too, and is marked; a message the
+// conversation doesn't hold says so. The page that reviews a live branch's change has its own tests (change.test.js). A link the address names after the pane drew moves the mark, or clears it and the notice once it
 // names none, a Markdown file's thread shows its lines without changing the viewer's view, and a link to a branch only
 // archived opens it, on the tab and at the message the link names (lib/branch.js noLiveBranch). And Copy link,
 // which copies the link the API answers. And a link inside a message, which keeps its title,
@@ -117,7 +117,6 @@ const codeFiles = [{ path: "a.go", status: "modified", additions: 1, deletions: 
 
 let files = codeFiles; // the diff's files
 let pages = []; // the chat's pages of threads, newest first, as the API answers them
-let viewed = {}; // the viewer's Viewed marks
 let archivedBranches = []; // the repository's archived branches
 const answer = (body, link) => Promise.resolve({ status: 200, ok: true, headers: { get: (k) => k === "Link" ? link : null }, json: async () => body });
 globalThis.fetch = (url) => {
@@ -127,7 +126,6 @@ globalThis.fetch = (url) => {
     return answer({ threads: pages[n - 1], updatesCursor: "c1" }, n < pages.length ? `<${branch}/chat?page=${n + 1}>; rel="next"` : null);
   }
   if (u.pathname.endsWith("/diff")) return answer({ base: "b0", head: "h1", additions: 2, deletions: 2, filesLeftOut: 0, files });
-  if (u.pathname.endsWith("/viewed")) return answer({ files: viewed });
   if (u.pathname.endsWith("/archived-branches")) return answer({ branches: archivedBranches });
   return new Promise(() => {}); // the chat's updates, a Markdown file's preview and a page drawn after a redirect, which never come
 };
@@ -178,54 +176,34 @@ test("opening a message's link in the pane", async (t) => {
   }
 });
 
-test("opening a message's link on a branch's changes", async (t) => {
+test("opening a message's link on an archived branch's changes", async (t) => {
   const outdated = { outdated: true, position: undefined, anchor: { sha: "old", path: "a.go", startLine: 9, endLine: 9 } };
   const cases = [
-    { name: "a reply under its line comes into view, marked", threads: [thread("t1")], id: "t1m2", want: { marked: 1, open: true, inView: "About t1m2.", folded: false } },
-    { name: "a reply in a resolved thread opens it", threads: [thread("t1", resolved)], id: "t1m2", want: { marked: 1, open: true, inView: "About t1m2.", folded: false } },
+    { name: "a reply under its line comes into view, marked", threads: [thread("t1")], id: "t1m2", want: { marked: 1, open: true, inView: "About t1m2.", linked: true } },
+    { name: "a reply in a resolved thread opens it, in a file that With comments leaves out", threads: [thread("t1", resolved)], id: "t1m2", want: { marked: 1, open: true, inView: "About t1m2.", linked: true } },
     { name: "a reply in an outdated thread opens it at the top of its file", threads: [thread("t1", outdated)], id: "t1m2",
-      want: { marked: 1, open: true, inView: "About t1m2.", folded: false } },
-    { name: "a reply in a file Not viewed hides unfolds the file", threads: [thread("t1")], viewed: { "a.go": { object: "a1" } }, id: "t1m2",
-      want: { marked: 1, open: true, inView: "About t1m2.", folded: false } },
+      want: { marked: 1, open: true, inView: "About t1m2.", linked: true } },
     { name: "a deleted message comes into view as deleted, marked", threads: [thread("t1", {}, deleted)], id: "t1m2",
-      want: { marked: 1, open: true, inView: "Deleted", folded: false } },
-    { name: "a message no thread on the lines holds leaves the diff where it was", threads: [thread("t1")], viewed: { "a.go": { object: "a1" } }, id: "gone",
-      want: { marked: 0, open: false, inView: null, folded: true } },
+      want: { marked: 1, open: true, inView: "Deleted", linked: true } },
+    { name: "a message no thread on the lines holds leaves the diff where it was", threads: [thread("t1")], id: "gone",
+      want: { marked: 0, open: false, inView: null, linked: false } },
   ];
+  stored.set("cobranch.diff.shown", "with-comments");
+  t.after(() => stored.delete("cobranch.diff.shown"));
   for (const c of cases) {
     await t.test(c.name, async () => {
       pages = [c.threads];
-      viewed = c.viewed || {};
-      stored.set("cobranch.diff.shown", "not-viewed");
       scrolled.length = 0;
       opening(c.id);
-      const [parts] = await diffView(branch + "/diff", at, null, subject, branch + "/viewed", null, null);
-      assert.deepEqual({ hiding: find(parts, hasClass("diff-cards")).classList.contains("diff-hide-viewed"), viewed: find(parts, hasClass("diff-card")).classList.contains("diff-file-viewed") },
-        { hiding: true, viewed: !!c.viewed }, "before the page shows");
+      const [parts] = await diffView(branch + "/diff", at, { chat: subject }), isLinked = () => find(parts, hasClass("diff-card")).classList.contains("diff-file-linked");
+      assert.equal(isLinked(), false, "before the page shows");
       for (let i = 0; i < 3; i++) await tick();
       const { marked, open, inView } = shown(parts);
-      assert.deepEqual({ marked, open, inView, folded: find(parts, hasClass("diff-card")).classList.contains("diff-file-viewed") }, c.want);
-    });
-  }
-});
-
-test("the file a message's link showed stays shown in another layout", async (t) => {
-  const cases = [
-    { name: "a file Not viewed hides", shown: "not-viewed", viewed: { "a.go": { object: "a1" } } },
-    { name: "a file With comments leaves out", shown: "with-comments", viewed: {} },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, async () => {
-      pages = [[thread("t1", resolved)]];
-      viewed = c.viewed;
-      stored.set("cobranch.diff.shown", c.shown);
-      opening("t1m2");
-      const [parts] = await diffView(branch + "/diff", at, null, subject, branch + "/viewed", null, null);
-      for (let i = 0; i < 3; i++) await tick();
+      assert.deepEqual({ marked, open, inView, linked: isLinked() }, c.want);
+      if (!c.want.linked) return;
       for (const label of ["Split", "Unified"]) {
         find(parts, (b) => b.tagName === "button" && textOf(b) === label).click();
-        const card = find(parts, hasClass("diff-card"));
-        assert.deepEqual({ linked: card.classList.contains("diff-file-linked"), viewed: card.classList.contains("diff-file-viewed") }, { linked: true, viewed: false }, label);
+        assert.equal(isLinked(), true, "the file stays shown in another layout: " + label);
       }
     });
   }
@@ -239,10 +217,9 @@ test("a message's link brings it into view on the lines once each time the viewe
   for (const c of cases) {
     await t.test(c.name, async () => {
       pages = [[thread("t1")]];
-      viewed = {};
       scrolled.length = 0;
       const drawn = async () => {
-        await diffView(branch + "/diff", at, null, subject, branch + "/viewed", null, null);
+        await diffView(branch + "/diff", at, { chat: subject });
         for (let i = 0; i < 3; i++) await tick();
       };
       opening("t1m2");
@@ -313,11 +290,10 @@ test("opening a message's link on a Markdown file's lines", async (t) => {
     await t.test(c.name, async () => {
       files = [{ path: "a.md", status: "modified", additions: 1, deletions: 1, object: "m1", hunks: [hunk] }];
       pages = [[thread("t1", { anchor, position: { side: "head", ...anchor } })]];
-      viewed = {};
       stored.set("cobranch.diff.markdown", c.view);
       scrolled.length = 0;
       opening("t1m2");
-      const [parts] = await diffView(branch + "/diff", at, null, subject, branch + "/viewed", null, null);
+      const [parts] = await diffView(branch + "/diff", at, { chat: subject });
       for (let i = 0; i < 3; i++) await tick();
       assert.deepEqual({ inView: shown(parts).inView, source: !find(parts, hasClass("diff-source")).hidden, kept: stored.get("cobranch.diff.markdown") }, c.want);
     });
@@ -336,7 +312,7 @@ test("a message's link wins over the place its reader left the diff at", async (
       pages = [[thread("t1")]];
       history.state = { place: { scrollTop: 700, atEnd: false } };
       opening(c.id);
-      await diffView(branch + "/diff", at, null, subject, branch + "/viewed", null, null);
+      await diffView(branch + "/diff", at, { chat: subject });
       for (let i = 0; i < 3; i++) await tick();
       assert.equal(place.arrival.settled, c.settled);
     });

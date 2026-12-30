@@ -85,7 +85,7 @@ async function tabContent(ctx, b, tab) {
   if (tab === "changes") {
     // A visitor reads code only while a live branch reaches it: the API answers 404 for the diff of a head none does.
     const notPublic = visiting(org) ? () => [codeNotPublic()] : null;
-    return diffView(path + "/archived-branches/" + b.id + "/diff", at, null, archivedSubject(org, repo, path, codeAt, b, can), null, notPublic);
+    return diffView(path + "/archived-branches/" + b.id + "/diff", at, { chat: archivedSubject(org, repo, path, codeAt, b, can), missing: notPublic });
   }
   if (tab === "jobs") return branchJobs(path, codeAt, b, nobody, fail, ctx.follow);
   if (tab === "environment") return archivedDeliveries({ ...ctx, at: codeAt }, b);

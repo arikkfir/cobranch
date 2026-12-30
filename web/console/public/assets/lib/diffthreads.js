@@ -13,7 +13,7 @@ import { apiPage } from "./api.js";
 import { followChat, linkedMessage, threadBoard } from "./chat.js";
 import { openThread } from "./conversationhost.js";
 import { h } from "./dom.js";
-import { draftCard } from "./drafts.js";
+import { draftCard, finished } from "./drafts.js";
 import { commitLink } from "./format.js";
 import { ghostButton } from "./ui/actions.js";
 import { diffThread, diffThreads, threadDrafts } from "./ui/code.js";
@@ -23,10 +23,10 @@ import { failure } from "./ui/containers.js";
 const pages = 10;
 
 // linesOf says which lines an anchor is on, for a thread that shows away from them.
-const linesOf = (a) => a.endLine > a.startLine ? "Lines " + a.startLine + "–" + a.endLine : "Line " + a.startLine;
+export const linesOf = (a) => a.endLine > a.startLine ? "Lines " + a.startLine + "–" + a.endLine : "Line " + a.startLine;
 
 // lineKey names the line an anchor or a position ends on, which its thread shows under.
-const lineKey = (a) => a.sha + "\n" + a.path + "\n" + a.endLine;
+export const lineKey = (a) => a.sha + "\n" + a.path + "\n" + a.endLine;
 
 // fileOf is the path of the file a thread shows in: where its lines are now, or, once they are gone, where they were.
 const fileOf = (t) => (t.position || t.anchor).path;
@@ -49,13 +49,13 @@ export const changedLabel = (at, t) => t.position?.changed
 //     each drawn once and kept, so a view moves with its line as the diff's layout changes;
 //   - countAt(sha, path) is how many are now on lines of the file at path in the commit sha names, and
 //     draftsAt(sha, path) how many replies to them drafting holds;
-//   - tally(paths) is how many on the files at paths are open and how many resolved (threadCount), and
-//     listen(key, fn) calls fn after each change of a thread; key names what fn paints, so the same part drawn again
-//     replaces its fn;
+//   - tally(paths) is how many on the files at paths are open and how many resolved (threadCount), draftCount(paths)
+//     how many replies to them the viewer's review sends, and listen(key, fn) calls fn after each change of a thread;
+//     key names what fn paints, so the same part drawn again replaces its fn;
 //   - follow(el) applies the chat's updates as they come, until el, which shows the diff, has left the page, or
 //     never joined it;
 //   - linked() is the element of the message the page's address names (#message-), whose thread opens as it
-//     draws, or null when no thread here holds it.
+//     draws, and linkedPath() the path of the file that thread shows in, each null when no thread here holds it.
 // With drafting, a viewer reviewing the branch's head drafts replies to the threads into drafting's.
 export async function lineThreads(c, drafting) {
   const stop = new AbortController();
@@ -107,6 +107,7 @@ export async function lineThreads(c, drafting) {
       if (drafting && !v.drafts) drafted(v);
       listeners.forEach((fn) => fn());
     } });
+  const linkedView = () => [...held.values()].find((w) => w.v.messages.has(linkedMessage()));
   const at = (sha, path) => [...held.values()].filter((w) => w.v.t.position?.sha === sha && w.v.t.position.path === path);
   let page = await apiPage(c.chat + "?limit=100");
   const after = page.data.updatesCursor;
@@ -130,6 +131,7 @@ export async function lineThreads(c, drafting) {
     countAt: (sha, path) => at(sha, path).length,
     draftsAt: (sha, path) => drafting ? at(sha, path).reduce((n, w) => n + drafting.replies.filter((r) => r.threadID === w.v.t.id).length, 0) : 0,
     tally: (paths) => on(paths).reduce((counts, w) => { counts[w.v.t.resolvedAt ? "resolved" : "open"]++; return counts; }, { open: 0, resolved: 0 }),
+    draftCount: (paths) => finished(drafting.replies).filter((r) => paths.includes(held.has(r.threadID) ? fileOf(held.get(r.threadID).v.t) : null)).length,
     listen: (key, fn) => listeners.set(key, fn),
     follow: (el) => {
       followChat(c.chat, after, board.apply, h("div", {}, h("p", {})), stop.signal);
@@ -141,6 +143,7 @@ export async function lineThreads(c, drafting) {
         clearInterval(timer);
       }, 5000);
     },
-    linked: () => [...held.values()].map((w) => w.v.messages.get(linkedMessage())).find(Boolean)?.el || null,
+    linked: () => linkedView()?.v.messages.get(linkedMessage()).el || null,
+    linkedPath: () => { const w = linkedView(); return w ? fileOf(w.v.t) : null; },
   };
 }

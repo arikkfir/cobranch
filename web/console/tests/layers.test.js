@@ -13,7 +13,7 @@ const layerIndex = Object.fromEntries(ladder.map(([name, index]) => [`var(${name
 const layered = sheets.flatMap((path) => rulesOf(sourceOf(path)).filter(({ declarations }) => declarations["z-index"]).map(({ selectorText, declarations }) => ({ path, selectorText, layer: declarations["z-index"] })));
 
 test("the ladder of layers rises one step at a time, and each step holds something", () => {
-  assert.deepEqual(ladder, ["part", "part-header", "page-header", "panel", "ask-bar", "conversation", "island", "popover", "progress"].map((name, i) => ["--layer-" + name, String(i + 1)]));
+  assert.deepEqual(ladder, ["part", "part-header", "panel", "ask-bar", "conversation", "island", "popover", "progress"].map((name, i) => ["--layer-" + name, String(i + 1)]));
   assert.deepEqual(Object.keys(layerIndex).filter((layer) => !layered.some((rule) => rule.layer === layer)), []);
 });
 
@@ -38,7 +38,7 @@ test("what lies over what", async (t) => {
     { name: "the conversation over the ask bar", over: ".app-conversation", under: ".app-ask-bar" },
     { name: "the palette over the conversation", over: ".app-palette", under: ".app-conversation" },
     ...[".island, .phone-header", ".app-phone-foot"].flatMap((bars) => [
-      { name: bars + " over what a page pins under them", over: bars, under: ".diff-stats-pinned" },
+      { name: bars + " over the header that a file's change pins under them", over: bars, under: ".diff-card-header" },
       { name: bars + " over the conversation", over: bars, under: ".app-conversation" },
       { name: "the palette over " + bars, over: ".app-palette", under: bars },
       { name: "a menu over " + bars, over: ".app-popover", under: bars },

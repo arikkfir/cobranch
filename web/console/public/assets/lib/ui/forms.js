@@ -182,10 +182,11 @@ function drawnField(name, content, help, { role, class: layoutClass }) {
 }
 
 // formField is a Form field for one control: label, which a press on takes to it, control, and help. A control may bring
-// others that name themselves, such as the date that a select asks for: a list, the one that label names first.
+// others that name themselves, such as the date that a select asks for: a list, the one that label names first. One that
+// stands under what it is for, with no label over it, names itself.
 export function formField(label, control, help, { class: layoutClass } = {}) {
   const named = identified(controlIn([control].flat()[0]));
-  const el = drawnField(h("label", { class: "form-field-label", for: named.getAttribute("id") }, label), control, help, { class: layoutClass });
+  const el = drawnField(label ? h("label", { class: "form-field-label", for: named.getAttribute("id") }, label) : null, control, help, { class: layoutClass });
   names(named, "aria-describedby", said.get(el).line);
   return el;
 }
