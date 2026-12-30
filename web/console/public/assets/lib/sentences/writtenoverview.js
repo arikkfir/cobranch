@@ -28,7 +28,7 @@ const missingWords = {
 export function overviewNotice(overview, { orgName, main, manages }) {
   const { state, text, commit, writtenAt, failure } = overview;
   if (text !== undefined) {
-    const rest = failure ? "A newer one failed " + failed(failure) : "It follows the code, until a README.md takes its place.";
+    const rest = failure ? "A newer one failed " + failed(failure) : state === "failed" ? "A newer one failed, and Cobranch tries again by itself." : "It follows the code, until a README.md takes its place.";
     return { title: "Cobranch wrote this overview", text: "From the code at " + shortSHA(commit) + ", " + fromNow(writtenAt) + ". " + rest, byCobranch: true, toModels: failure ? "Open Models" : null };
   }
   if (state === "writing") {
