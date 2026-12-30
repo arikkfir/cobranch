@@ -2,7 +2,7 @@
 // which step's log it opens, what stands beside it, and how it follows a run that hasn't ended. What it says is in
 // tests/runpagesentences.test.js. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
-import { beforeEach, test } from "node:test";
+import { beforeEach, mock, test } from "node:test";
 import { answers, asked, settled, statuses } from "./support/shell.js";
 
 const { default: page, heading, hint } = await import("../public/assets/pages/repo/runs.js");
@@ -12,7 +12,9 @@ setConfig({ restURL: "https://api.test" });
 
 const path = "/orgs/acme/repos/web", root = "/acme/web", sha = "e41b6a2".padEnd(40, "0");
 const at = { runs: () => root + "/runs", run: (number) => root + "/runs/" + number, commit: (id) => root + "/commit/" + id, tree: (ref) => root + "/tree/" + ref, branchPage: (name) => root + "/branches/" + name, branchIcon: () => "git-branch" };
-const ago = (secondCount) => new Date(Date.now() - secondCount * 1000 - 200).toISOString();
+// The clock stands still, so that however slow the machine is, a time that is said in seconds is the one that a test names.
+mock.timers.enable({ apis: ["Date"], now: Date.now() });
+const ago = (secondCount) => new Date(Date.now() - secondCount * 1000).toISOString();
 const ended = ["succeeded", "failed", "cancelled"];
 const pod = { name: "ci/test", kind: "pod", on: { push: {} }, permissions: ["repo.read"], checkout: true, pod: { containers: [{ name: "test", image: "golang:1.27", resources: { requests: { cpu: "2" } } }] } };
 const run = (state, more) => ({ number: 40, ref: "refs/heads/feature/a", sha, state, reason: "", trigger: { kind: "push" }, causedBy: { displayName: "Noa Levi" }, attempt: 1, job: { displayName: "ci/test" }, definition: pod, queuedAt: ago(300), startedAt: state === "waiting" || state === "queued" ? undefined : ago(290),

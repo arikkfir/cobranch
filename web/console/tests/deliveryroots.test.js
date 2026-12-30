@@ -1,13 +1,15 @@
 // Tests of lib/deliveryroots.js and lib/sentences/deliveryroots.js: what the card of a delivery's root says of it, for each
 // kind of root and each way that one goes. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import "./support/shell.js";
 
 const { rootCard } = await import("../public/assets/lib/deliveryroots.js");
 
 const digest = "sha256:" + "9c1f4e2a7b3d".padEnd(64, "0"), otherDigest = "sha256:" + "e41b90aa3c77".padEnd(64, "1");
-const ago = (secondCount) => new Date(Date.now() - secondCount * 1000 - 200).toISOString();
+// The clock stands still, so that however slow the machine is, a time that is said in seconds is the one that a test names.
+mock.timers.enable({ apis: ["Date"], now: Date.now() });
+const ago = (secondCount) => new Date(Date.now() - secondCount * 1000).toISOString();
 const over = { state: "succeeded", startedAt: ago(100), endedAt: ago(60) }, failed = { ...over, state: "failed" }, running = { state: "running", get startedAt() { return ago(40); }, endedAt: undefined };
 const image = (state, destinations) => ({ image: [{ name: "site", state, source: "artifact image of run #412", sourceDigest: digest, destinations }] });
 const bucket = (state, counts, objects, more) => ({ bucket: [{ name: "pages", state, source: "artifact pages of run #42", destination: "gs://example-docs/", counts, objects, ...more }] });

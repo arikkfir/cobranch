@@ -32,6 +32,9 @@ const textOf = (el) => (typeof el === "string" ? el : el.children.map(textOf).jo
 
 // ago is the moment s seconds before now.
 const ago = (s) => new Date(Date.now() - s * 1000).toISOString();
+// holdClock has the clock stand still for test t, so that however slow the machine is, a time that is said in seconds is
+// the one that the test names.
+const holdClock = (t) => t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
 
 const queuedAt = "2026-12-25T12:03:33Z";
 const startedAt = "2026-12-25T12:03:38Z";
@@ -54,6 +57,7 @@ test("began", async (t) => {
 });
 
 test("waited", async (t) => {
+  holdClock(t);
   const cases = [
     { name: "a run that waits in its queue", r: { definition: pod, queuedAt: ago(40) }, want: "40s" },
     { name: "a run whose pod waits", r: { definition: pod, queuedAt: ago(75), startedAt: ago(70) }, want: "1m 15s" },
@@ -66,6 +70,7 @@ test("waited", async (t) => {
 });
 
 test("ran", async (t) => {
+  holdClock(t);
   const cases = [
     { name: "a run that hasn't begun", r: { definition: pod, queuedAt, startedAt }, want: "—" },
     { name: "a run that ran", r: { definition: pod, queuedAt, startedAt, stepsStartedAt, endedAt }, want: "2m 50s" },
@@ -77,6 +82,7 @@ test("ran", async (t) => {
 });
 
 test("waitedThenRan", async (t) => {
+  holdClock(t);
   const cases = [
     { name: "a run that ran", r: { definition: pod, queuedAt, startedAt, stepsStartedAt, endedAt }, want: "waited 32s · ran 2m 50s" },
     { name: "a run that hasn't begun", r: { definition: pod, queuedAt: ago(40), startedAt: ago(35) }, want: "waited 40s" },
@@ -195,6 +201,7 @@ test("pushRuns keeps a push's runs to its commit and its branch", async (t) => {
 const delivery = { queuedAt: "2026-12-25T12:06:33Z", startedAt: "2026-12-25T12:07:36Z", endedAt: "2026-12-25T12:08:07Z" };
 
 test("deliveryWaitedThenRan", async (t) => {
+  holdClock(t);
   const cases = [
     { name: "a delivery that ran", d: delivery, want: "waited 1 min · ran 31 s" },
     { name: "a delivery that waits", d: { queuedAt: ago(48) }, want: "waited 48 s" },
