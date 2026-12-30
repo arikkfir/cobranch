@@ -1,8 +1,8 @@
-// Tests of the budgets of held requests that the check of every page reads from the design (tools/shots/budget.js). Run
-// with `node --test web/console/tests/`.
+// Tests of the budgets of held requests that the check of every page reads from the design, and of how it tells whose a
+// request is (tools/shots/budget.js). Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { budgetOf, exceptions, patternOf } from "../tools/shots/budget.js";
+import { budgetOf, exceptions, pathsBesides, patternOf } from "../tools/shots/budget.js";
 
 test("patternOf matches the pages at an address of the table, letter for letter outside its parts", () => {
   const cases = [
@@ -37,5 +37,29 @@ test("every budget of the table is over three, and its address is one that a pag
   for (const { address, limit, pattern } of exceptions) {
     assert.ok(Number.isInteger(limit) && limit > 3, `${address} holds ${limit}`);
     assert.ok(pattern instanceof RegExp, address);
+  }
+});
+
+test("pathsBesides leaves what a page doesn't hold by itself, whichever groups of a list it follows by now", async (t) => {
+  const counts = "/orgs/orchard/issues/groups?groupBy=status", chat = "/orgs/orchard/issues/1/chat/updates?updatesCursor=0", drive = "/orgs/orchard/issues/1/drive";
+  const group = (name) => `/orgs/orchard/issues?groupBy=status&group=${name}&limit=50`;
+  const cases = [
+    { name: "the same requests, each once", paths: [counts, group("todo"), chat], otherPaths: [counts, group("todo")], want: [chat] },
+    { name: "one that both hold", paths: [group("todo"), group("todo")], otherPaths: [group("todo")], want: [group("todo")] },
+    { name: "one that is held no more, and was twice", paths: [chat], otherPaths: [drive, drive], want: [chat] },
+    { name: "a list that moved on to another group", paths: [group("in_review"), chat], otherPaths: [group("blocked")], want: [chat] },
+    { name: "a list that moved on to two others", paths: [counts, group("blocked"), group("in_review"), chat, drive], otherPaths: [counts, group("todo"), group("in_progress")], want: [chat, drive] },
+    { name: "a list that moved on by one, the group that stays listed after the new one", paths: [group("in_review"), group("blocked"), chat], otherPaths: [group("todo"), group("in_review")], want: [chat] },
+    { name: "a request at another address, however alike", paths: [chat], otherPaths: [group("blocked")], want: [chat] },
+    // It goes by how many there are at an address, so one more than the page held by itself is the conversation's, whoever asked for it.
+    { name: "one more group than the page held by itself", paths: [group("blocked"), group("in_review"), chat], otherPaths: [group("todo")], want: [group("in_review"), chat] },
+    { name: "none held", paths: [], otherPaths: [counts], want: [] },
+  ];
+  for (const { name, paths, otherPaths, want } of cases) {
+    await t.test(name, () => {
+      const pathsBefore = [...paths];
+      assert.deepEqual(pathsBesides(paths, otherPaths), want);
+      assert.deepEqual(paths, pathsBefore, "the paths that it is given stay as they are");
+    });
   }
 });
