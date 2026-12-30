@@ -62,7 +62,7 @@ function followed() {
 // converse gives the page's conversation subject, the issue of number's, or its own again for null.
 function converse(p, number, subject = null, ask) {
   p.conversationNumber = number;
-  converseOn(subject, ask);
+  converseOn(subject, ask, p.selection.numbers.size > 0);
 }
 
 async function show(p) {

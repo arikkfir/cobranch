@@ -140,6 +140,7 @@ test("beside the side panel the table leaves out the last columns, those it has 
   const all = ["Issue", "Status", "Priority", "Updated"], names = () => body.querySelectorAll("th").map((el) => el.textContent).filter(Boolean);
   const cases = [
     { name: "room for them all", width: 1000, want: all },
+    { name: "room for the subject lines first", width: 900, properties: ["identifier", "status", "branches", "priority", "updated"], want: ["Issue", "Status", "Branches", "Priority"], closed: ["Issue", "Status", "Branches", "Priority", "Updated"] },
     { name: "room for two", width: 640, want: all.slice(0, 3) },
     { name: "room for none", width: 400, want: all.slice(0, 1) },
     { name: "no panel, so the table scrolls sideways", width: 400, isPanelShown: false, want: all },
@@ -147,7 +148,7 @@ test("beside the side panel the table leaves out the last columns, those it has 
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
-      await show({ groupBy: [], properties: ["identifier", "status", "priority", "updated"] });
+      await show({ groupBy: [], properties: c.properties ?? ["identifier", "status", "priority", "updated"] });
       isPanelShown = c.isPanelShown ?? true;
       beside.matches = c.beside ?? true;
       table.el.clientWidth = c.width;
@@ -155,7 +156,7 @@ test("beside the side panel the table leaves out the last columns, those it has 
       assert.deepEqual([names(), numbers()], [c.want, ["1", "2", "3"]]);
       isPanelShown = false;
       observers.get(table.el)();
-      assert.deepEqual(names(), all, "they come back as the panel closes");
+      assert.deepEqual(names(), c.closed ?? all, "they come back as the panel closes");
     });
   }
 });

@@ -17,7 +17,7 @@
 .agent-work-words > h2 code { font: var(--text-code-medium); }
 .agent-work-words > p { margin: var(--space-2) 0 0; color: var(--color-fg-muted); font: var(--text-small-regular); text-wrap: pretty; }
 .agent-work-actions { display: flex; flex-wrap: wrap; gap: var(--space-12); }
-.agent-work-facts { display: flex; flex-wrap: wrap; gap: var(--space-10) var(--space-28); margin: 0; padding-top: var(--space-16); border-top: 1px solid var(--color-border-default); color: var(--color-fg-muted); font: var(--text-small-regular); }
+.agent-work-facts { display: flex; max-width: none; flex-wrap: wrap; gap: var(--space-10) var(--space-28); margin: 0; padding-top: var(--space-16); border-top: 1px solid var(--color-border-default); color: var(--color-fg-muted); font: var(--text-small-regular); }
 .agent-work-facts strong { color: var(--color-fg-default); font: var(--text-small-semibold); }
 .agent-work-facts code { color: var(--color-fg-default); font: var(--text-code-small-regular); }
 
@@ -43,7 +43,7 @@
    written. */
 .agent-setup-rule { color: var(--color-fg-muted); }
 .agent-setup-broken { color: var(--color-status-danger-fg); }
-.agent-instructions { color: var(--color-fg-default); font: var(--text-small-regular); overflow-wrap: anywhere; white-space: pre-wrap; }
+.agent-instructions { max-width: var(--text-width); color: var(--color-fg-default); font: var(--text-small-regular); overflow-wrap: anywhere; white-space: pre-wrap; }
 
 /* The agents: their cards, the repositories' in a line each, then what they did today beside what the month came to. */
 .agents { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-32); min-width: 0; }

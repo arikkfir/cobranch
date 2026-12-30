@@ -96,12 +96,12 @@ function drawAnew(t) {
 function fitColumns(t) {
   const { clientWidth } = t.root, before = shownColumns(t).join();
   if (!clientWidth) return; // it isn't on the page
-  t.room = besideWidth.matches && t.isPanelShown() ? clientWidth - besidePanelWidth : null;
+  t.room = besideWidth.matches && t.isPanelShown() ? clientWidth - besidePanelWidth(clientWidth) : null;
   if (shownColumns(t).join() !== before) drawAnew(t);
 }
 // besidePanelWidth is what a table beside the panel keeps for the box that picks a row, the Issue column, whose subject
-// lines are read there, and the end of the row, in pixels.
-const besidePanelWidth = 44 + 296 + 16;
+// lines are read there and which has two fifths of a wide table, and the end of the row, in pixels.
+const besidePanelWidth = (tableWidth) => 44 + Math.max(296, tableWidth * 2 / 5) + 16;
 
 // sync draws the table's groups as its counts say, keeping each group it already shows with its rows, and gives the
 // focus back to what held it: a group's row is drawn again, so its button by the group's key. With first, it answers

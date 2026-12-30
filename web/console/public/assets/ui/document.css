@@ -23,6 +23,8 @@
 :where(.document) :is(h4, h5, h6) { font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
 :where(.document) :is(b, strong) { font-weight: 600; }
 :where(.document) a { color: var(--color-fg-link); }
+/* Text keeps to a width that reads well; what holds a picture, a table or code is as wide as the document. */
+:where(.document :is(p, ul, ol, dl, blockquote, .document-box-content, .document-tab-panel):not(:has(img, pre, .document-table, .diagram, .document-cards))) { max-width: var(--text-width); }
 :where(.document) img { max-width: 100%; }
 /* An anchor brought into view shows 16px under the top of what scrolls. */
 :where(.document) [id] { scroll-margin-top: var(--space-16); }

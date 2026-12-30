@@ -20,6 +20,7 @@
 :where(.message-body) a { color: var(--color-fg-link); }
 .message-body-small .mention { font: var(--text-small-medium); }
 .message-body :is(ul, ol) { padding-left: var(--space-24); }
+.message-body :is(ul, ol, blockquote) { max-width: var(--text-width); }
 .message-body ul { padding-left: var(--space-20); }
 .message-body :is(li + li, li > :is(ul, ol)) { margin-top: var(--space-2); }
 .message-body li::marker { color: var(--color-fg-muted); }
@@ -156,7 +157,8 @@ a.message-agent:hover { text-decoration: underline; }
 .composer-asked-agent > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .composer-asked-agent > button { color: inherit; }
 .composer-asked-agent > .icon svg { width: var(--space-12); height: var(--space-12); }
-.composer-note { display: flex; align-items: center; gap: var(--space-8); margin: 0; padding: var(--space-14) var(--space-16); border-radius: var(--radius-4xl); background: var(--color-bg-canvas); color: var(--color-fg-muted); font: var(--text-small-regular); }
+.composer-note { display: flex; max-width: none; align-items: center; gap: var(--space-8); margin: 0; padding: var(--space-14) var(--space-16); border-radius: var(--radius-4xl); background: var(--color-bg-canvas); color: var(--color-fg-muted); font: var(--text-small-regular); }
+.composer-note > span { max-width: var(--text-width); }
 .composer-note > .icon svg { width: var(--space-14); height: var(--space-14); }
 
 /* Ask menu: over the composer and as wide. The row that Enter picks is marked, in an @ menu while the text keeps the

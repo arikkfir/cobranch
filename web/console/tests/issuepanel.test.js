@@ -54,7 +54,7 @@ globalThis.fetch = async (url, { method = "GET", headers = {}, body: sent } = {}
   return found({ issues: issues.filter((i) => filter.conditions?.[0].values.includes(String(i.number))) });
 };
 const { changeIssues, issuePanel, labelsPatch } = await import("../public/assets/lib/issuepanel.js");
-const { converse, conversationElement, setOpen } = await import("../public/assets/lib/conversationhost.js");
+const { closeOverPage, converse, conversationElement, setOpen } = await import("../public/assets/lib/conversationhost.js");
 const { closeSidePanel } = await import("../public/assets/lib/layout.js");
 const { setMe, unfollow } = await import("../public/assets/lib/state.js");
 setMe({ id: "u1" });
@@ -200,6 +200,22 @@ test("Comments opens the conversation on the issue the panel shows", async (t) =
   el.querySelector('[aria-label="Comments"]').click();
   assert.equal(conversationElement().hidden, false);
   assert.equal(conversationTitle(), "ACME-2");
+});
+
+test("the page's conversation, beside it, gives its place to the panel, over which it opens", async () => {
+  issues = [issueOf(2), issueOf(3)];
+  closeOverPage();
+  converse({ key: "page", title: "Page", placement: "beside" });
+  const isShown = () => [conversationElement().hidden, conversationElement().className.split("-").at(-1)];
+  assert.deepEqual(isShown(), [false, "beside"]);
+  const { panel, selection } = await shown([2, 3]);
+  assert.equal(conversationElement().hidden, true);
+  setOpen(true);
+  assert.deepEqual([...isShown(), conversationTitle()], [false, "over", "Page"]);
+  setOpen(false);
+  selection.numbers = new Set();
+  await panel.show();
+  assert.deepEqual(isShown(), [false, "beside"]);
 });
 
 test("a part of the panel whose issue changed elsewhere stays in place", async () => {

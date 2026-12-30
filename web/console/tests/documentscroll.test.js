@@ -24,11 +24,12 @@ test("the shell says once what it covers of the window, on its own pages alone",
   assert.deepEqual([...new Set(measuring)], [shellPages, signedOut, phone, asked, ".app-ask-bar", ".app-palette", ".app-phone-foot"], "whoever else needs a bar's height goes by what it covers");
 });
 
-test("the shell says once how wide a page is, and no page goes past it", () => {
-  assert.deepEqual(setters("--page-width"), [":root"]);
-  const wide = rules.filter(({ declarations }) => declarations["max-width"] === "var(--page-width)").map(({ selectorText, declarations }) => [selectorText, declarations["margin-inline"]]);
-  assert.deepEqual(wide, [[".app-content", "auto"], [".app-conversation-page", "auto"]], "a Conversation page's threads are as wide as its heading");
-  assert.equal(rules.filter(({ selectorText, declarations }) => /\.app-content$/.test(selectorText) && "max-width" in declarations).length, 1);
+test("every page is as wide as the window, and its running text has one width", () => {
+  const pages = rules.filter(({ selectorText }) => /\.app-(content|conversation-page)$/.test(selectorText));
+  assert.ok(pages.length > 0);
+  assert.deepEqual(pages.filter(({ declarations }) => "max-width" in declarations || (declarations.width ?? "100%") !== "100%"), []);
+  assert.deepEqual(setters("--text-width"), [":root"]);
+  assert.deepEqual(rules.filter(({ selectorText }) => /^:where\(\.app-content.*\) :where\(p, dd\)$/.test(selectorText)).map(({ declarations }) => declarations["max-width"]), ["var(--text-width)"]);
 });
 
 test("what stays in the window as the page scrolls goes by what the shell covers", () => {

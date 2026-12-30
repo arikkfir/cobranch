@@ -124,7 +124,7 @@
 .status-sentence-danger { --status-sentence-fg: var(--color-status-danger-fg); }
 .status-sentence-ai { --status-sentence-fg: var(--color-status-ai-fg); }
 .status-sentence { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); }
-.status-sentence-words { flex: 1 1 200px; min-width: 0; margin: 0; color: var(--color-fg-muted); font: var(--text-lead-medium); letter-spacing: var(--text-lead-medium-tracking); overflow-wrap: anywhere; }
+.status-sentence-words { flex: 1 1 200px; min-width: 0; margin: 0 auto 0 0; color: var(--color-fg-muted); font: var(--text-lead-medium); letter-spacing: var(--text-lead-medium-tracking); overflow-wrap: anywhere; }
 .status-sentence-standing { color: var(--status-sentence-fg); font: var(--text-lead-semibold); letter-spacing: var(--text-lead-semibold-tracking); }
 .status-sentence-words code { font: var(--text-code-large-medium); letter-spacing: var(--text-code-large-medium-tracking); }
 .card > .status-sentence { padding: var(--space-16) var(--space-16) var(--space-12); }
@@ -259,7 +259,7 @@
 .card-note { margin: 0; padding: var(--space-16); color: var(--color-fg-muted); font: var(--text-small-regular); }
 .card-header + .card-body, .card-header + .card-note, .card-section + .card-body, .card-section + .card-note { padding-top: var(--space-8); }
 .card-footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-8); padding: var(--space-12) var(--space-16); border-top: 1px solid var(--color-border-default); }
-.card-footnote { flex: 1; margin: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); }
+.card-footnote { flex: 1; margin: 0 auto 0 0; color: var(--color-fg-subtle); font: var(--text-small-regular); }
 /* A large card is one of the few that a page of figures is made of. The line over its foot starts and ends with its words,
    unless it goes on from a table's, and the foot takes the height that the cards beside it leave. */
 .card-large { display: flex; flex-direction: column; }
@@ -283,7 +283,7 @@
 .settings-card-about { max-width: 680px; margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
 .settings-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
 .settings-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12) var(--space-16); padding-top: var(--space-16); border-top: 1px solid var(--color-border-default); color: var(--color-fg-subtle); font: var(--text-small-regular); }
-.settings-card-foot > p { flex: 1 1 min(280px, 100%); margin: 0; }
+.settings-card-foot > p { flex: 1 1 min(280px, 100%); margin: 0 auto 0 0; }
 .settings-card-foot code { color: inherit; font: var(--text-code-small-regular); }
 .settings-card > .status-sentence { padding: 0; }
 .settings-card .list-row-aside { color: var(--color-fg-muted); font: var(--text-small-medium); }
@@ -328,8 +328,9 @@
 .notice .well-code { font: var(--text-code-small-regular); }
 
 /* Hint: words on the page itself that help whoever looks for what isn't there. */
-.hint { display: flex; align-items: center; gap: var(--space-10); margin: 0; padding: var(--space-14) var(--space-20); border-radius: var(--radius-2xl); background: var(--color-bg-sunken); color: var(--color-fg-muted); font: var(--text-body-regular); overflow-wrap: anywhere; }
+.hint { display: flex; max-width: none; align-items: center; gap: var(--space-10); margin: 0; padding: var(--space-14) var(--space-20); border-radius: var(--radius-2xl); background: var(--color-bg-sunken); color: var(--color-fg-muted); font: var(--text-body-regular); overflow-wrap: anywhere; }
 .hint > .icon { flex: none; }
+.hint > span { max-width: var(--text-width); }
 .hint strong { color: var(--color-fg-default); font: var(--text-body-semibold); }
 
 /* List and List row: rows without lines between them, each one thing: what it is over what more there is to say, and at
@@ -640,7 +641,7 @@ a.event-subject:hover { text-decoration: underline; }
 .notice-neutral { color: var(--color-fg-muted); }
 .notice > .icon { margin-top: var(--space-2); color: var(--notice-glyph); vertical-align: 0; }
 .notice-text { display: flex; flex: 1 1 200px; flex-direction: column; gap: var(--space-2); min-width: 0; }
-.notice-title { color: var(--notice-title, var(--notice-glyph)); font: var(--text-body-semibold); }
+.notice-title { max-width: var(--text-width); color: var(--notice-title, var(--notice-glyph)); font: var(--text-body-semibold); }
 .notice-title .principal { color: inherit; font: inherit; }
 /* Only its own paragraphs: an aside of an MDX document is a Notice too (frames/starlight.js), and keeps its text's margins. */
 .notice-text > p { margin: 0; }
