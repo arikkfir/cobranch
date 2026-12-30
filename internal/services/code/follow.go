@@ -159,7 +159,7 @@ func (s *Service) FollowReviews(ctx context.Context, v Viewer, repoID uuid.UUID,
 // FollowEnvironments sends the repository's live environments, those of branch alone when it is given, as
 // Environments lists them, at once, then again each time they change (one made or torn down, a delivery that moves,
 // its health, a pause), until ctx ends or a read fails, and then closes the channel. The Delivery page and a branch's
-// Environment tab follow them.
+// stop Preview, or main's Live, follow them.
 func (s *Service) FollowEnvironments(ctx context.Context, v Viewer, repoID uuid.UUID, branch string) (<-chan []Environment, error) {
 	ctx, span := tracer.Start(ctx, "code.Service.FollowEnvironments")
 	defer span.End()
