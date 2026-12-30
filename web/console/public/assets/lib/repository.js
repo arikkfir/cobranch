@@ -104,7 +104,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
     // A repository's first page keeps its heading hidden until all it says was read, so it draws once, with it.
     if (!again && heading) busyUntil(head, heading.settled && heading.mirrors.settled, [...heading.reads, mirrorsRead].filter(Boolean));
     if (again) standing.forget();
-    const sections = await pageModule.default({ ...ctx, fail, follow, again, sayStanding: (data) => heading?.say(data), nameCrumb: (crumb) => nameCrumb(main, crumb), recrumb: (crumbs) => recrumb(main, [orgCrumb, ...crumbs]) });
+    const sections = await pageModule.default({ ...ctx, fail, follow, again, nameCrumb: (crumb) => nameCrumb(main, crumb), recrumb: (crumbs) => recrumb(main, [orgCrumb, ...crumbs]) });
     if (!still() || generation !== drawing) return;
     main.replaceChildren(error, ...sections.filter(Boolean));
     if (again) heading?.readAgain();

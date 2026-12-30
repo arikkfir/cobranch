@@ -1,7 +1,7 @@
 // Tests of how a repository's pages show what changes elsewhere: the shell (lib/repository.js) follows what a page
-// read, and draws again once it changes, together with the mirrors its heading counts, whose count alone changes; and
-// of how a number alone opens the page of the branch that has it. Run with
-// `node --test web/console/tests/`.
+// read, and draws again once it changes, together with the mirrors its heading counts, whose count alone changes, and how
+// the repository stands, which changes the heading in place; and of how a number alone opens the page of the branch that
+// has it. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
@@ -24,7 +24,8 @@ globalThis.setInterval = () => 0;
 
 const org = { id: "o1", slug: "acme", name: "Acme", visibility: "private", viewerPermissions: ["org.read"] };
 const repo = { id: "r1", slug: "web", name: "Website", description: "", visibility: "private", viewerPermissions: ["repo.read", "repo.manage", "issues.read"] };
-const answers = { "/orgs/acme/repos/web": repo, "/orgs/acme/repos/web/mirrors": { mirrors: [] }, "/orgs/acme/agents": { agents: [] },
+const standing = { main: { state: "undelivered", environments: [] }, branches: { openCount: 3, movingCount: 2 }, runningRunCount: 1, issues: { openCount: 4 } };
+const answers = { "/orgs/acme/repos/web": repo, "/orgs/acme/repos/web/standing": standing, "/orgs/acme/repos/web/mirrors": { mirrors: [] }, "/orgs/acme/agents": { agents: [] },
   "/orgs/acme/spend": { agents: [] }, "/installation": { publicAccess: "allowed" } };
 let reads = []; // the API paths read outright, in order
 let waits = []; // the reads that wait for a change, each { path, change } until the page abandons it
@@ -53,6 +54,12 @@ const within = async (holds) => {
   for (let i = 0; i < 100 && !holds(); i++) await new Promise((resolve) => setTimeout(resolve, 10));
   return holds();
 };
+
+// headingShown is the heading of the page shown last: the pages before it are still there, since nothing here observes a
+// page drawing.
+const headingShown = () => app.querySelector(".app-content").children.findLast((el) => el.classList.contains("app-page-heading"));
+// saidByTiles is what each of its Tiles says, by the Tile's words.
+const saidByTiles = () => Object.fromEntries(headingShown().querySelector(".tiles").children.map((tile) => [tile.firstChild.textContent, tile.querySelector(".tile-note").textContent]));
 
 test("a repository's page draws again once what it shows changes elsewhere", async (t) => {
   const root = "/orgs/acme/repos/web";
@@ -85,9 +92,7 @@ test("the mirrors a repository's heading counts change the count, and draw nothi
   location.pathname = "/acme/web/read";
   await showRepository(org, (p) => org.viewerPermissions.includes(p), { label: "Acme" }, {}, "web", "read", []);
   const follower = () => waits.find((w) => w.path === list);
-  // The last heading is this page's: the pages shown before it are still there, since nothing here observes a page drawing.
-  const count = app.querySelector(".app-content").children.findLast((el) => el.classList.contains("app-page-heading")).querySelector(".page-header-line")
-    .children.find((el) => el.getAttribute("href")?.endsWith("/settings/mirrors"));
+  const count = headingShown().querySelector(".page-header-line").children.find((el) => el.getAttribute("href")?.endsWith("/settings/mirrors"));
   assert.ok(await within(follower), "the page doesn't follow the mirrors");
   assert.equal(count.hidden, true);
   answers[list] = { mirrors: [{ id: "m1" }] };
@@ -100,6 +105,33 @@ test("the mirrors a repository's heading counts change the count, and draw nothi
   await new Promise((resolve) => setTimeout(resolve, 400)); // longer than a page waits before it draws again
   assert.equal(draws, 1);
   answers[list] = { mirrors: [] };
+  unfollow();
+});
+
+// A page that shows how its repository stands changes what it shows in place, and the shell tells the heading the same.
+test("how a repository stands changes its heading in place, and draws nothing again", async () => {
+  const path = "/orgs/acme/repos/web/standing";
+  let draws = 0;
+  repoPages.set("issues", await import("../public/assets/pages/repo/issues.js"));
+  repoPages.set("read", { under: "issues", default: async ({ follow, standing: { path, read } }) => {
+    draws++;
+    follow(path, (await read()).tag, () => true);
+    return [document.createElement("p")];
+  } });
+  location.pathname = "/acme/web/read";
+  await showRepository(org, (p) => ["org.read", "issues.read"].includes(p), { label: "Acme" }, {}, "web", "read", []);
+  const heading = headingShown(), follower = () => waits.find((w) => w.path === path);
+  assert.ok(await within(follower), "the page doesn't follow how the repository stands");
+  assert.equal(heading.hasAttribute("aria-busy"), false, "the heading is still hidden");
+  assert.equal(saidByTiles().Issues, "4 open");
+  answers[path] = { ...standing, issues: { openCount: 5 } };
+  reads = [];
+  follower().change();
+  assert.ok(await within(() => saidByTiles().Issues === "5 open"), "the heading still says " + saidByTiles().Issues);
+  assert.equal(headingShown(), heading);
+  assert.equal(draws, 1);
+  assert.ok(!reads.includes(path), "the heading read again what the page had just learnt");
+  answers[path] = standing;
   unfollow();
 });
 
