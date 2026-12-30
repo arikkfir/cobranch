@@ -50,13 +50,13 @@ They are two because they differ in four ways:
 <Flow
   id="fig-page"
   title="What each read fills"
-  label="The home of a repository, on a wide window. At the top is the large heading: name, who reads it, Clone and Settings. Under it are eight big tabs, each with a caption. Under them the README takes most of the width, and a column of 296 pixels stands beside it. The standing fills the captions of the tabs and the column's first part, Now. The statistics fill the rest of the column: the last 30 days, who works on it, what it is written in, and About."
+  label="The home of a repository, on a wide window. At the top is the large heading: name, who reads it, Clone and Settings. Under it are eight big tabs, each with a caption. Under them the README, or the overview that Cobranch wrote, takes most of the width, and a column of 296 pixels stands beside it. The standing fills the captions of the tabs and the column's first part, Now. The statistics fill the rest of the column: the last 30 days, who works on it, what it is written in, and About."
   width={924}
   groups={[{ x: 8, y: 8, w: 620, h: 404, label: 'The home, at 1440' }]}
   nodes={[
       { id: 'head', x: 24, y: 40, w: 588, h: 44, title: 'The heading', lines: ['name, who reads it, mirrors, Clone, Settings'] },
       { id: 'tabs', x: 24, y: 96, w: 588, h: 44, title: 'Eight big tabs', lines: ['Overview, Branches, Files, Jobs, Delivery, …'], tone: 'accent' },
-      { id: 'readme', x: 24, y: 152, w: 380, h: 244, title: 'The README', lines: ['or a line that there is none,', 'over the files'] },
+      { id: 'readme', x: 24, y: 152, w: 380, h: 244, title: 'The README', lines: ['or the overview that', 'Cobranch wrote'] },
       { id: 'now', x: 416, y: 152, w: 196, h: 68, title: 'Now', lines: ['main, branches, issues'], tone: 'accent' },
       { id: 'days', x: 416, y: 232, w: 196, h: 164, title: 'The last 30 days', lines: ['four numbers, commits a day,', 'who works on it, what it', 'is written in, its license'], tone: 'success' },
       { id: 'standing', x: 724, y: 128, w: 184, h: 68, title: 'The standing', lines: ['followed'], tone: 'accent' },
@@ -76,7 +76,8 @@ They are two because they differ in four ways:
 - **The README never waits for the figures.** The statistics come in after it, at once where the viewer saw them in the last minute. If they can't be read, a line says so in their place, with Try again.
 - **Nothing moves under the reader.** A new standing changes the captions and Now in place. Only a push to `main` draws the page again, since the README may have changed.
 - **Under 1024 the column goes under the README,** with Now on the left and the other parts on the right, and on a phone one under another. A phone keeps every figure. There the tabs are small, with a count where one is worth it, and the heading says how `main` stands in place of the description.
-- **Without a README,** the home says so over `main`'s files, until [the written overview](./written-overviews.mdx) takes that place. Without a first commit it says how to push one, or leads to the branches when an import left some.
+- **Without a README,** the home opens on [the written overview](./written-overviews.mdx#on-the-page), which it reads and follows then alone.
+- **Without a first commit** it says how to push one, or leads to the branches when an import left some.
 
 Figma draws [the page](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=62-4649), [the column's states](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=369-30857) and [the phone](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=342-8808).
 
