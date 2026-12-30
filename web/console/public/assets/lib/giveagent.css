@@ -1,0 +1,21 @@
+/* Giving an issue to an agent (lib/giveagent.js): the agents that may take it, three a row, the one picked in violet, and what
+   happens once it has it. */
+.give-agent-picking { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-14); }
+.give-agent-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-self: stretch; gap: var(--space-8); }
+.give-agent-choice { position: relative; display: flex; align-items: center; gap: var(--space-12); box-sizing: border-box; min-height: 72px; padding: var(--space-10) var(--space-14); border: 2px solid transparent; border-radius: var(--radius-2xl); background: var(--color-bg-sunken); cursor: pointer; }
+.give-agent-choice-radio { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: inherit; }
+.give-agent-choice:hover { background: var(--color-bg-canvas); }
+.give-agent-choice:has(:checked) { border-color: var(--color-status-ai-solid); background: var(--color-status-ai-bg); }
+.give-agent-choice:has(:focus-visible) { box-shadow: var(--shadow-focus-ring); }
+.give-agent-choice-name { display: block; color: var(--color-fg-default); font: var(--text-body-semibold); }
+.give-agent-choice-note { display: -webkit-box; overflow: hidden; color: var(--color-fg-muted); font: var(--text-small-regular); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.give-agent-then { display: flex; flex-direction: column; align-self: stretch; gap: var(--space-8); }
+.give-agent-then:empty { display: none; }
+.give-agent-then-title { margin: 0; color: var(--color-fg-muted); font: var(--text-small-semibold); }
+.give-agent-then-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-8); }
+.give-agent-then-fact { display: flex; align-items: flex-start; gap: var(--space-10); margin: 0; padding: var(--space-12) var(--space-14); border-radius: var(--radius-xl); background: var(--color-bg-sunken); color: var(--color-fg-muted); font: var(--text-small-regular); }
+.give-agent-then-fact > .icon { flex: none; width: var(--space-16); height: var(--space-16); color: var(--color-status-ai-fg); }
+.give-agent-then-fact strong { color: var(--color-fg-default); font: var(--text-small-semibold); }
+.give-agent-picking-foot { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-10); padding-top: var(--space-16); }
+.give-agent-picking-foot[hidden] { display: none; }
+@media screen and (max-width: 767px) { .give-agent-choices { grid-template-columns: minmax(0, 1fr); } }

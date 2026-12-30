@@ -291,7 +291,7 @@ export function threadBoard(s, o) {
 
   // planAnswer is what goes under a message of an issue's agent, for the plan it may hold: the viewer answers one when they
   // may post here and ask the organization's agents.
-  const planAnswer = s.drive ? planAnswers(s.drive, { answers: post && s.ask, takeFiles: s.takeFiles, signal, fail, atBottom, keepDown }) : () => null;
+  const planAnswer = s.drive ? planAnswers(s.drive, { answers: post && s.ask, takeFiles: s.takeFiles, signal, fail, atBottom, keepDown, keepWords: (words, v) => keepReply(v, words) }) : () => null;
 
   const artifacts = new Map(); // the artifacts the thread's cards name, by ID, read once each
 
@@ -565,6 +565,11 @@ export function threadBoard(s, o) {
     if (!v.reply) openReply(v);
     v.reply.text.focus();
   };
+  // keepReply puts words in v's reply, after those that its viewer wrote, for them to finish.
+  const keepReply = (v, words) => {
+    if (!writers.get(drafts)?.get(v.t.id)?.isWriting()) openReply(v);
+    writers.get(drafts).get(v.t.id).fill(words);
+  };
   const openReply = (v) => {
     const close = () => { v.reply.form.remove(); v.reply = null; refocus(v.replyButton); };
     const addToReview = o.draftReply && ((text) => secondaryButton("Add to review", { size: "xs", title: "Send it with your review, its comments and verdict", onclick: () => { if (text.value.trim()) { o.draftReply(v, text.value); close(); } } }));
@@ -650,6 +655,7 @@ export function threadBoard(s, o) {
       text.focus();
       text.setSelectionRange(text.value.length, text.value.length);
     };
+    writer.fill = fill;
     return { form, text, ask, fill };
   };
   // place draws a thread, or draws it again as it is now, with the messages it comes with: one of an older page at the

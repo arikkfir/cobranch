@@ -1,14 +1,16 @@
 // The agent an issue is assigned to, while it works on the issue (Figma "Agent on an issue", docs/cobranch/designs/issues.mdx,
-// "Agents"), as the issue's page and the side panel say it. The API calls its work on the issue the issue's drive. Its
-// plan is answered in the conversation (lib/plan.js).
+// "Agents"), as the side panel says it, and what a person who directs it does, here and on the issue's page (lib/journey.js). The
+// API calls its work on the issue the issue's drive. Its plan is answered in the conversation (lib/plan.js) and on the page.
 
 import { taskPage } from "./agent.js";
 import { api } from "./api.js";
 import { openMessage, openThread } from "./conversationhost.js";
+import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { since, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
 import { agentStateOf, agentStates } from "./issueviews.js";
+import { me } from "./state.js";
 import { ghostButton, link, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { noticeWith } from "./ui/containers.js";
 
@@ -18,21 +20,36 @@ export const directsAgents = (can) => can("issues.write") && can("agents.assign"
 
 // waitsForResume is whether the work of drive starts again only once a person says so: it is paused, or its task stopped
 // before it was done.
-const waitsForResume = (drive) => Boolean(drive.pausedAt) || drive.needs === "resume";
+export const waitsForResume = (drive) => Boolean(drive.pausedAt) || drive.needs === "resume";
 
 // messageLink is a link in a sentence to a message of the page's conversation, which opens it there.
-const messageLink = (id, words) => link(words, "#message-" + id, { inSentence: true, onclick: (e) => { e.preventDefault(); openMessage(id); } });
+export const messageLink = (id, words) => link(words, "#message-" + id, { inSentence: true, onclick: (e) => { e.preventDefault(); openMessage(id); } });
 
 // pauseButton pauses the agent whose work on the issue is drive, or lets it go on, for a viewer who directs agents, and is
-// null for anyone else.
-function pauseButton({ can, path, refresh, fail }, drive) {
+// null for anyone else. buildOf, size and glyphs, whether it
+// has an icon, draw it where it isn't the panel's.
+export function pauseButton({ can, path, refresh, fail }, drive, { buildOf = waitsForResume(drive) ? secondaryButton : ghostButton, size = "xs", glyphs } = {}) {
   if (!directsAgents(can)) return null;
-  const [act, word, build] = waitsForResume(drive) ? ["resume", "Resume", secondaryButton] : ["pause", "Pause", ghostButton];
-  const button = build(word, { size: "xs", onclick: () => {
+  const [act, word] = waitsForResume(drive) ? ["resume", "Resume"] : ["pause", "Pause"];
+  const button = buildOf(word, { size, glyph: glyphs && (act === "resume" ? "play" : "circle-pause"), onclick: () => {
     showBusy(button);
     api("POST", path + "/drive/" + act).then(() => refresh()).catch((err) => { showReady(button); fail(err); });
   } });
   return button;
+}
+
+// takeButton is Assign to me, for a viewer who may assign issue: it asks first, since the work of the agent called name ends with
+// it, and refresh then draws the page again.
+export const takeButton = (org, issue, name, refresh, { buildOf = secondaryButton, size = "m" } = {}) => buildOf("Assign to me", { size, onclick: () => openDialog({ title: "Take " + issue.identifier + " from " + name + "?", action: "Assign to me",
+  body: h("p", {}, name + "\u2019s work on it ends, and so does the task it is on. What it pushed stays on its branches."),
+  submit: async () => { await api("PATCH", "/orgs/" + org.slug + "/issues/" + issue.number, { assigneeID: me.id }, { "If-Match": `"${issue.version}"` }); refresh(); } }) });
+
+// readNotes reads what drive's agent last wrote of its work: the artifact and its newest version, null without any or for a viewer
+// who may not read them.
+export async function readNotes(org, drive) {
+  if (!drive?.notes) return null;
+  const path = "/orgs/" + org.slug + "/artifacts/" + drive.notes.artifactID;
+  return api("GET", path).then(async (artifact) => ({ artifact, version: await api("GET", path + "/versions/" + artifact.head) })).catch(() => null);
 }
 
 // needOf is what the agent of drive, which needs a person, waits for, in a sentence, and a button that leads there:

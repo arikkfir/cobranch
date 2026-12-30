@@ -3,13 +3,13 @@
 // last few tasks. Its words are lib/sentences/agent.js's.
 
 import { activeTask, agentPage, eventGlyphs, hiddenTask, mayCancel, taskPage } from "./agent.js";
+import { readNotes, takeButton } from "./agentatwork.js";
 import { endTask } from "./agentdialogs.js";
 import { issueHref } from "./agentfeed.js";
 import { api } from "./api.js";
 import { artifactHref } from "./artifacts.js";
 import { messageNodes } from "./chat.js";
 import { deedsOfTask } from "./deeds.js";
-import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { ago, separated } from "./format.js";
 import { icon } from "./icons.js";
@@ -18,7 +18,7 @@ import { principalParts } from "./principal.js";
 import { unlessLeft } from "./router.js";
 import { driveStops, issueStory, spentFacts, taskGiven, taskStops, taskStory } from "./sentences/agent.js";
 import { askWords, keyedTitle, workTitle } from "./sentences/agents.js";
-import { follows, me } from "./state.js";
+import { follows } from "./state.js";
 import { subjectLine } from "./subjectline.js";
 import { dangerButton, link, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { card, cardBody, cardFootnote, emptyCard, failure, listOf, listRow, noticeWith } from "./ui/containers.js";
@@ -76,10 +76,7 @@ function issueActions({ org, agent, viewer, refresh }, issue, drive, fail) {
     showBusy(button);
     api("POST", issuePathOf(org, issue) + "/drive/" + (isHeld ? "resume" : "pause")).then(refresh).catch((err) => { showReady(button); fail(err); });
   } });
-  const take = secondaryButton("Assign to me", { size: "m", onclick: () => openDialog({ title: "Take " + issue.identifier + " from " + agent.name + "?", action: "Assign to me",
-    body: h("p", {}, agent.name + "\u2019s work on it ends, and so does the task it is on. What it pushed stays on its branches."),
-    submit: async () => { await api("PATCH", issuePathOf(org, issue), { assigneeID: me.id }, { "If-Match": `"${issue.version}"` }); refresh(); } }) });
-  return [button, take];
+  return [button, takeButton(org, issue, agent.name, refresh)];
 }
 
 // endAction ends the task that an agent is on, once asked, for whoever gave it and whoever manages the agents.
@@ -87,9 +84,7 @@ const endAction = ({ org, can, refresh }, task) => (task && !hiddenTask(task) &&
 
 // notesCard is the newest of the notes that the agent keeps on the issue, for a viewer who reads them.
 async function notesCard(org, issue, drive) {
-  if (!drive?.notes) return null;
-  const path = "/orgs/" + org.slug + "/artifacts/" + drive.notes.artifactID;
-  const notes = await api("GET", path).then(async (artifact) => ({ artifact, version: await api("GET", path + "/versions/" + artifact.head) })).catch(() => null);
+  const notes = await readNotes(org, drive);
   if (!notes) return null;
   return card({ title: link("Its notes on " + issue.identifier, artifactHref(org, notes.artifact), { "data-nav": "" }), meta: ago(notes.version.createdAt) },
     cardBody(messageBody(messageNodes(notes.version.html), { small: true })), cardFootnote("It rewrites this page before a task of the issue ends, and its next one starts from it."));

@@ -11,7 +11,7 @@ const { setMe } = await import("../public/assets/lib/state.js");
 setMe({ id: "u9" });
 
 const issue = { id: "i2", identifier: "ACME-2", number: 2, kind: "issue", title: "Fix the footer" };
-const dana = { id: "u1", displayName: "Dana" }, builder = { id: "a1", displayName: "Builder", isAgent: true };
+const dana = { id: "u1", displayName: "Dana" }, builder = { id: "a1", displayName: "Builder" };
 const year = new Date().getFullYear() - 1; // whose dates say their year
 const at = (day) => new Date(year, 11, day, 12).toISOString();
 // said is what e says after who did it: `code` between backticks, and a subject line between asterisks.

@@ -22,13 +22,14 @@ const countOfBranches = ({ length }) => length + (length === 1 ? " branch" : " b
 const branchesDo = (branches) => (branches.length && branches.every((b) => b.verb !== "fixes") ? "Worked on by" : "Fixed by");
 
 // branchesOnPage are the branches linked to page's issue, under how many there are, or how to link one. Whoever has
-// issues.write links another here, where they read a repository to link one of.
-export function branchesOnPage(page, branches) {
+// issues.write links another here, where they read a repository to link one of. none is what stands there without any
+// while an agent has the issue.
+export function branchesOnPage(page, branches, none = null) {
   const isLinker = page.can("issues.write") && page.choices.repositories.length > 0;
   return h("section", { class: "issue-branches" },
     h("header", { class: "issue-branches-head" }, h("h2", { class: "issue-branches-title" }, branchesDo(branches) + (branches.length ? " " + countOfBranches(branches) : "")),
       isLinker ? ghostButton("Link a branch", { size: "xs", glyph: "plus", onclick: () => linkBranch(page, branches) }) : null),
-    branches.length ? h("ul", { class: "issue-branch-rows" }, branches.map((b) => branchRow(page, b))) : h("p", { class: "issue-branches-none" }, noBranch(page, isLinker)));
+    branches.length ? h("ul", { class: "issue-branch-rows" }, branches.map((b) => branchRow(page, b))) : h("p", { class: "issue-branches-none" }, none ?? noBranch(page, isLinker)));
 }
 
 // noBranch says that no branch works on page's issue, and, while it is open and to a member, how one is linked to it.

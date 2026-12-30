@@ -7,7 +7,7 @@ import { answers, sent, settled, statuses } from "./support/shell.js";
 globalThis.IntersectionObserver = class { observe() {} disconnect() {} };
 const { agentNotice } = await import("../public/assets/lib/agentatwork.js");
 
-const agent = { id: "a1", displayName: "Builder", isAgent: true }, dana = { id: "u1", displayName: "Dana" };
+const agent = { id: "a1", displayName: "Builder" }, dana = { id: "u1", displayName: "Dana" };
 const at = "2026-12-27T10:00:00Z";
 const waiting = { number: 2, state: "waiting", messageID: "m2" };
 const driveOf = (more) => ({ id: "d1", agent, assignedBy: dana, state: "planning", task: { number: 4, state: "running" }, threadID: "t1", plans: [], createdAt: at, version: 1, ...more });
