@@ -3,8 +3,9 @@
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { answers, problemCodes, sent, settled, statuses } from "./support/shell.js";
+import { answers, hold, problemCodes, sent, settled, statuses } from "./support/shell.js";
 
+globalThis.IntersectionObserver = class { observe() {} disconnect() {} };
 const { labelsLink, openLabels } = await import("../public/assets/lib/labels.js");
 const { closeMenu } = await import("../public/assets/lib/menu.js");
 
@@ -74,6 +75,45 @@ test("a link to the labels opens them over the page, and shows those it knows un
   assert.deepEqual(listed(el).map(([name]) => name), ["docs"]);
   await until();
   assert.deepEqual([listed(el).map(([name]) => name), page.choices.labels], [["bug", "docs"], [bug, docs]]);
+});
+
+test("what has the focus keeps it as the labels are read, also where one was added over it", async () => {
+  const el = openLabels(pageOf([docs], "issues.manage"));
+  rowsOf(el)[0].querySelector("button").focus();
+  await until();
+  assert.deepEqual([listed(el).map(([name]) => name), document.activeElement === rowsOf(el)[1].querySelector("button")], [["bug", "docs"], true]);
+});
+
+test("a slow read's answer never takes the place of a later one's, in the dialog that asked or in the next", async () => {
+  const page = pageOf([bug, docs], "issues.manage"), release = hold(path, 1), el = openLabels(page), form = el.querySelector(".dialog-add");
+  await settled();
+  form.querySelector(".dialog-add-name").value = "gifts";
+  answers[path] = { labels: [bug, docs, gifts], id: "l3" };
+  await submit(form);
+  el.close();
+  const next = await opened(page);
+  release();
+  await until();
+  assert.deepEqual([listed(el).length, listed(next).length, page.choices.labels], [3, 3, [bug, docs, gifts]]);
+});
+
+test("the labels' address opens them over the view All issues, which then has its own", async (t) => {
+  const { allowed, crumbs, default: draw } = await import("../public/assets/pages/org/issues.js");
+  const member = { ...org, viewerPermissions: ["org.read"], viewerIssuePermissions: ["issues.read"] }, main = document.createElement("main"), from = location.href;
+  const all = { id: "all", name: "All issues", builtIn: true, shared: true, definition: { layout: "table", filter: { match: "all", conditions: [] }, groupBy: [], sort: [], properties: ["status"], groupLayout: "grids", emptyGroupsShown: false } };
+  Object.assign(answers, { "/orgs/acme/members": { members: [] }, "/orgs/acme/agents": { agents: [] }, "/orgs/acme/repos": { repositories: [] }, "/orgs/acme/issues": { issues: [] }, "/orgs/acme/issues/groups": { count: 0, groups: [] },
+    "/orgs/acme/issue-views": { views: [all] }, "/orgs/acme/issue-views/all": all });
+  t.mock.method(history, "replaceState", (state, title, address) => { location.href = new URL(address, location.href).href; }); // the view names itself
+  body.append(main);
+  t.after(() => { main.remove(); location.href = from; });
+
+  location.href = "https://cobranch.test/acme/issues/labels";
+  await draw({ org: member, main, can: () => false, sub: "labels", rest: [], head: null });
+  await until();
+  const el = body.querySelector("dialog");
+  assert.deepEqual([location.pathname + location.search, wordsOf(el.querySelector(".dialog-title")), listed(el).length], ["/acme/issues", "Labels of Acme", 2]);
+  assert.deepEqual(crumbs({ org: member, sub: "labels" }), crumbs({ org: member, sub: "new" }));
+  assert.deepEqual([member, { ...member, viewerIssuePermissions: [] }].map((who) => allowed(() => false, "labels", who)), [true, false]);
 });
 
 test("a label opens its issues, and the dialog is over", async () => {

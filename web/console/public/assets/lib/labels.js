@@ -9,6 +9,7 @@ import { h } from "./dom.js";
 import { plural } from "./format.js";
 import { labelPill, labelTones } from "./issues.js";
 import { conditionOf, filterParams } from "./issueviews.js";
+import { replaceKeeping } from "./keepstate.js";
 import { opening } from "./sentences/words.js";
 import { base } from "./state.js";
 import { primaryButton, showBusy, showReady } from "./ui/actions.js";
@@ -28,6 +29,10 @@ const colorSwatches = (color, attrs) => swatches("color", Object.entries(colorWo
 // that the viewer makes there, which choices then has.
 export const labelsLink = (page, changed) => dialogLink(base + page.org.slug + "/issues/labels", () => openLabels(page, changed));
 
+// readCount numbers the reads of an organization's labels as they begin, and shownRead is the last of them to be shown:
+// the answer of one that began before it is older, and shows no more.
+let readCount = 0, shownRead = 0;
+
 // openLabels opens the dialog over page (labelsLink), with the labels that its choices hold, then as they are now.
 export function openLabels({ org, can, choices }, changed = () => {}) {
   const path = "/orgs/" + org.slug + "/labels", isManager = can("issues.manage", null), { labels } = choices; // of the organization, not of an issue
@@ -35,10 +40,13 @@ export function openLabels({ org, can, choices }, changed = () => {}) {
   const draw = () => {
     words.replaceChildren(labelsSaid(labels.length, isManager));
     rows.hidden = !labels.length;
-    rows.replaceChildren(...labels.map(rowOf));
+    replaceKeeping(rows, labels.map(rowOf));
   };
   const read = async () => {
-    labels.splice(0, labels.length, ...(await api("GET", path)).labels);
+    const n = ++readCount, now = await api("GET", path);
+    if (n < shownRead) return;
+    shownRead = n;
+    labels.splice(0, labels.length, ...now.labels);
     draw();
   };
   const change = async (method, l, body) => {
@@ -55,7 +63,7 @@ export function openLabels({ org, can, choices }, changed = () => {}) {
   // returnTo gives the focus to the More button of l, or of the label that took its place, once a dialog over this one
   // closes: the rows were drawn again meanwhile.
   const returnTo = (l, at) => (rows.children[labels.findIndex(({ id }) => id === l.id)] ?? rows.children[Math.min(at, labels.length - 1)] ?? adding).querySelector("button, input").focus();
-  const rowOf = (l, at) => dialogRow({ tag: labelPill(l), words: l.description, aside: plural(l.issues ?? 0, "issue"),
+  const rowOf = (l, at) => dialogRow({ key: l.id, tag: labelPill(l), words: l.description, aside: plural(l.issues ?? 0, "issue"),
     href: base + viewHref(org, {}, "all").slice(1) + "?" + filterParams([conditionOf("labels", "is", [l.id])]), onclick: (e) => { if (!e.metaKey && !e.ctrlKey) el.close(); },
     more: isManager ? moreButton("More for " + l.name, () => [
       menuItem("Edit", { glyph: "pencil", onclick: () => editLabel(l, (body) => change("PATCH", l, body)).addEventListener("close", () => returnTo(l, at)) }), menuDivider(),

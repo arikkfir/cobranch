@@ -209,9 +209,9 @@ export const dialogNote = (words) => h("p", { class: "dialog-note" }, words);
 // dialogRows are the things that a Dialog lists, which scroll between its words and its foot where they don't all fit, and
 // name names them. dialogRow is one: tag, a Pill that names it, in a column of its own, words on it, which a phone puts
 // under it, and at its end aside, a few words such as a count, and more, its More button. The whole row goes to href, and
-// onclick hears it.
+// onclick hears it. key tells it from the others once they are drawn again (lib/keepstate.js).
 export const dialogRows = (name, rows) => h("ul", { class: "dialog-rows", "aria-label": name }, rows);
-export const dialogRow = ({ tag, words, aside, more, ...attrs }) => h("li", { class: "dialog-row" }, h("a", { class: "dialog-row-tag", "data-nav": "", ...attrs }, tag),
+export const dialogRow = ({ key, tag, words, aside, more, ...attrs }) => h("li", { class: "dialog-row", "data-key": key }, h("a", { class: "dialog-row-tag", "data-nav": "", ...attrs }, tag),
   h("span", { class: "dialog-row-words" }, words), h("span", { class: "dialog-row-aside" }, aside), more);
 
 // dialogAdd is the row at the foot of a Dialog that lists things, which adds one: name, a dialogAddName, in which its name
