@@ -307,7 +307,7 @@ var organizationTools = []Tool{
 		Description: "Gives a member one of the organization's roles, by its ID from list_roles; takes org.grants.manage and every permission of the role."},
 	{Name: "revoke_member_role", Operation: "revokeRole",
 		Description: "Takes a role from a member; takes org.grants.manage and every permission of the role. The last Owner keeps Owner."},
-	{Name: "list_roles", Operation: "listRoles", Description: "The roles an organization grants, the built-in ones first and then its own, each with its permissions."},
+	{Name: "list_roles", Operation: "listRoles", Description: "The roles an organization grants, the built-in ones first and then its own, each with its permissions and how many members, agents and API keys hold it."},
 	{Name: "create_role", Operation: "createRole",
 		Description: "Defines a custom role of an organization from permissions list_permissions names at scope organization; takes org.grants.manage and every permission it lists."},
 	{Name: "update_role", Operation: "updateRole",

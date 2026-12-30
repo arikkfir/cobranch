@@ -307,11 +307,20 @@ func TestWebhookStoreListsLastDeliveries(t *testing.T) {
 			want: &webhooks.LastDelivery{State: webhooks.DeliveryDelivered, AttemptedAt: minute(7), StatusCode: 204}},
 		{name: "the latest is refused", queued: 8, state: "pending", attempts: 2, status: 500, reason: "broken", wantFailingSince: minute(8),
 			want: &webhooks.LastDelivery{State: webhooks.DeliveryPending, DueAt: minute(18), AttemptedAt: minute(9), StatusCode: 500, Reason: "broken"}},
+		{name: "a transaction queued two, and the first was delivered", queued: 10, state: "delivered", attempts: 1, status: 204,
+			want: &webhooks.LastDelivery{State: webhooks.DeliveryDelivered, AttemptedAt: minute(11), StatusCode: 204}},
+		{name: "its second was refused", queued: 10, state: "pending", attempts: 1, status: 502, reason: "down", wantFailingSince: minute(10),
+			want: &webhooks.LastDelivery{State: webhooks.DeliveryPending, DueAt: minute(20), AttemptedAt: minute(11), StatusCode: 502, Reason: "down"}},
 	} {
-		exec(ctx, t, f.pool, `INSERT INTO webhook_deliveries (org_id, webhook_id, event_id, event_kind, event, state, attempt_count, status_code, reason, queued_at, due_at, attempted_at, ended_at)
+		// In the order of the steps, since the IDs tell apart what was queued at the same time.
+		id, err := uuid.NewV7()
+		if err != nil {
+			t.Fatal(err)
+		}
+		exec(ctx, t, f.pool, `INSERT INTO webhook_deliveries (org_id, webhook_id, event_id, event_kind, event, state, attempt_count, status_code, reason, queued_at, due_at, attempted_at, ended_at, id)
 			VALUES ($1, $2, $3, 'push', '{}', $4::text, $5::int, nullif($6::int, 0), $7, $8::timestamptz, $8::timestamptz + interval '10 minutes',
-				CASE WHEN $5::int > 0 THEN $8::timestamptz + interval '1 minute' END, CASE WHEN $4::text <> 'pending' THEN $8::timestamptz + interval '1 minute' END)`,
-			f.acme.ID, hook.ID, uuid.New(), step.state, step.attempts, step.status, step.reason, minute(step.queued))
+				CASE WHEN $5::int > 0 THEN $8::timestamptz + interval '1 minute' END, CASE WHEN $4::text <> 'pending' THEN $8::timestamptz + interval '1 minute' END, $9)`,
+			f.acme.ID, hook.ID, uuid.New(), step.state, step.attempts, step.status, step.reason, minute(step.queued), id)
 		list, err := store.List(ctx, f.acme.ID, uuid.Nil)
 		if err != nil || len(list) != 2 {
 			t.Fatalf("%s: List() = %+v, %v", step.name, list, err)

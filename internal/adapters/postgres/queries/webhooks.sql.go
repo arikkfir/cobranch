@@ -519,10 +519,14 @@ JOIN webhook_deliveries last ON last.id = (
     SELECT d.id FROM webhook_deliveries d
     WHERE d.webhook_id = w.id AND (d.state <> 'pending' OR d.attempt_count > 0)
     ORDER BY d.queued_at DESC, d.id DESC LIMIT 1)
+LEFT JOIN webhook_deliveries delivered ON delivered.id = (
+    SELECT d.id FROM webhook_deliveries d
+    WHERE d.webhook_id = w.id AND d.state = 'delivered'
+    ORDER BY d.queued_at DESC, d.id DESC LIMIT 1)
 LEFT JOIN webhook_deliveries failing ON last.state <> 'delivered' AND failing.id = (
     SELECT d.id FROM webhook_deliveries d
     WHERE d.webhook_id = w.id AND (d.state = 'failed' OR d.state = 'pending' AND d.attempt_count > 0)
-      AND d.queued_at > coalesce((SELECT max(e.queued_at) FROM webhook_deliveries e WHERE e.webhook_id = w.id AND e.state = 'delivered'), '-infinity')
+      AND (d.queued_at, d.id) > (coalesce(delivered.queued_at, '-infinity'), coalesce(delivered.id, '00000000-0000-0000-0000-000000000000'))
     ORDER BY d.queued_at, d.id LIMIT 1)
 `
 
@@ -539,6 +543,7 @@ type WebhookLastDeliveriesRow struct {
 // WebhookLastDeliveries reads how the last call went of each of the webhooks that was called: the delivery of its newest
 // event that was tried, and when the oldest event tried since the newest delivered one was queued, NULL unless that last
 // call failed.
+// One transaction queues several deliveries at the same time, which only their ids tell apart.
 func (q *Queries) WebhookLastDeliveries(ctx context.Context, webhookIds []uuid.UUID) ([]WebhookLastDeliveriesRow, error) {
 	rows, err := q.db.Query(ctx, webhookLastDeliveries, webhookIds)
 	if err != nil {

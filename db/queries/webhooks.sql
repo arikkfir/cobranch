@@ -69,10 +69,15 @@ JOIN webhook_deliveries last ON last.id = (
     SELECT d.id FROM webhook_deliveries d
     WHERE d.webhook_id = w.id AND (d.state <> 'pending' OR d.attempt_count > 0)
     ORDER BY d.queued_at DESC, d.id DESC LIMIT 1)
+LEFT JOIN webhook_deliveries delivered ON delivered.id = (
+    SELECT d.id FROM webhook_deliveries d
+    WHERE d.webhook_id = w.id AND d.state = 'delivered'
+    ORDER BY d.queued_at DESC, d.id DESC LIMIT 1)
+-- One transaction queues several deliveries at the same time, which only their ids tell apart.
 LEFT JOIN webhook_deliveries failing ON last.state <> 'delivered' AND failing.id = (
     SELECT d.id FROM webhook_deliveries d
     WHERE d.webhook_id = w.id AND (d.state = 'failed' OR d.state = 'pending' AND d.attempt_count > 0)
-      AND d.queued_at > coalesce((SELECT max(e.queued_at) FROM webhook_deliveries e WHERE e.webhook_id = w.id AND e.state = 'delivered'), '-infinity')
+      AND (d.queued_at, d.id) > (coalesce(delivered.queued_at, '-infinity'), coalesce(delivered.id, '00000000-0000-0000-0000-000000000000'))
     ORDER BY d.queued_at, d.id LIMIT 1);
 
 -- ClaimWebhookDelivery claims the pending delivery due first, whichever webhook's, that no replica holds: it holds it
