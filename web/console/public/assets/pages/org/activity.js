@@ -26,6 +26,7 @@ export const allowed = (can) => can("org.read");
 const pageUnder = (part) => tabPages.get("org/activity")?.get(part);
 export const crumbs = ({ sub }) => pageUnder(sub)?.crumbs ?? [{ label: "Activity" }];
 export const view = ([part]) => pageUnder(part)?.view ?? "organization.activity";
+export const hint = ({ sub }) => pageUnder(sub)?.hint;
 
 export const heading = ({ sub }) => pageUnder(sub) ? null : pageHeading({ title: "Activity", description: "What needs you, what the agents are doing, and what happened" });
 
