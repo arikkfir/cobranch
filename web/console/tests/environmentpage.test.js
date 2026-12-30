@@ -6,6 +6,7 @@ import { beforeEach, test } from "node:test";
 import { answers, asked, sent, settled, statuses } from "./support/shell.js";
 
 const { default: page, heading } = await import("../public/assets/pages/repo/environments.js");
+const { environmentsOf } = await import("../public/assets/lib/environment.js");
 const { follows, setConfig } = await import("../public/assets/lib/state.js");
 setConfig({ restURL: "https://api.test" });
 
@@ -79,6 +80,39 @@ test("an environment's page says what it runs, how, and since when", async (t) =
       assert.equal(el.querySelector(".environment-about").textContent.replace(/\s+/g, " ").includes("Every push to main is delivered here, 1 minute after it on average."), true);
       assert.deepEqual(followed, ["/environments", "/environments/production/objects", "/environments/production/deliveries?kind=deliver&kind=teardown"]);
       assert.deepEqual(["releases", "roots"].filter((name) => asked.some((one) => one.endsWith("/" + name))), c.reads);
+    });
+  }
+});
+
+test("an environment with nothing in a cluster says what it delivers, and no cluster or namespace", async (t) => {
+  const roots = [{ name: "api", kind: "image", state: "succeeded" }, { name: "web", kind: "image", state: "succeeded" }, { name: "pages", kind: "bucket", state: "succeeded" }];
+  const cases = [
+    { name: "a member", permissions: ["org.read"], parts: ["api", "web", "pages"], delivers: "Two images and the files of one bucket" },
+    { name: "a visitor", permissions: [], parts: [], delivers: "Nothing that runs in a cluster" },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      answer([environment("production", "main", { namespace: "", renders: [], health: "unknown" })], { roots });
+      const { el } = await shown("production", c.permissions);
+      assert.deepEqual(words(el, ".card-part-title"), ["What it delivered", "What it ran before", "How it is delivered"]);
+      assert.deepEqual(words(el, ".part-name"), c.parts);
+      assert.deepEqual(words(el, ".fact-label"), ["Branch", "Delivers", "Torn down"]);
+      assert.equal(words(el, ".fact-value")[1], c.delivers);
+    });
+  }
+});
+
+test("the card on a branch's tab names a cluster and a namespace where the environment has one", async (t) => {
+  const cases = [
+    { name: "with a namespace", more: {}, facts: ["Cluster", "Namespace", "Renders", "Torn down"] },
+    { name: "without one", more: { namespace: "", renders: [] }, facts: ["Renders", "Torn down"] },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      const e = environment("a", "feature/a", c.more), may = () => true;
+      answer([e]);
+      const [card] = await environmentsOf({ path, root, at: links, orgCan: may, can: may, fail: assert.fail, follow() {} }, { name: "feature/a", head: sha }, [e]);
+      assert.deepEqual(words(card, ".fact-label"), c.facts);
     });
   }
 });

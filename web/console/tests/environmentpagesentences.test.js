@@ -9,7 +9,7 @@ globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.addEventListener = () => {};
 // lib/router.js reports page views every 30 seconds. This test shows no pages, and the timer would keep it running.
 globalThis.setInterval = () => 0;
-const { deliveryStep, environmentAbout, environmentNotices, firstWords, objectAmount, releaseAmount, replaces, standingWords, tornDownWhen } = await import("../public/assets/lib/sentences/environmentpage.js");
+const { deliveryStep, environmentAbout, environmentNotices, firstWords, objectAmount, releaseAmount, replaces, rootCounts, standingWords, tornDownWhen } = await import("../public/assets/lib/sentences/environmentpage.js");
 const { environmentLead } = await import("../public/assets/lib/sentences/environments.js");
 
 const sha = "e41b6a2".padEnd(40, "0"), next = "0d4e7b1".padEnd(40, "0");
@@ -96,6 +96,17 @@ test("environmentAbout and tornDownWhen", async (t) => {
     { name: "a candidate's", e: candidate, about: "The merge queue tests candidate #17 here, and tears it down after that.", when: "When its branch is archived, or main stops matching it" },
   ];
   for (const c of cases) await t.test(c.name, () => assert.deepEqual([environmentAbout({ ...production, ...c.e }, c.performance), tornDownWhen({ ...production, ...c.e })], [c.about, c.when]));
+});
+
+test("rootCounts", async (t) => {
+  const roots = (...kinds) => kinds.map((kind) => ({ kind }));
+  const cases = [
+    { name: "images and a bucket's files", roots: roots("image", "bucket", "image", "image", "image"), want: "Four images and the files of one bucket" },
+    { name: "one of each", roots: roots("terraform", "image", "bucket"), want: "One image, the files of one bucket and one Terraform root" },
+    { name: "Terraform roots alone", roots: roots("terraform", "terraform"), want: "Two Terraform roots" },
+    { name: "none that its viewer may read", roots: [], want: "Nothing that runs in a cluster" },
+  ];
+  for (const c of cases) await t.test(c.name, () => assert.equal(rootCounts(c.roots), c.want));
 });
 
 test("deliveryStep", async (t) => {

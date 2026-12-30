@@ -4,11 +4,11 @@
 import { plainText } from "../ansi.js";
 import { deliveryLeft, ended, isTornDown, running, tries, wouldChange } from "../deliveries.js";
 import { waitReason } from "../deliverywaits.js";
-import { age, cantStart, capitalized, doingOrState, fromNow, plural, shortSHA, sinceWhen } from "../format.js";
+import { age, andList, cantStart, capitalized, doingOrState, fromNow, plural, shortSHA, sinceWhen } from "../format.js";
 import { candidateFor, candidateWords } from "../mergequeue.js";
 import { chartOf } from "../releases.js";
 import { environmentName, environmentStanding, liveSince, standingName } from "./environments.js";
-import { sentence, sentences, unstopped } from "./words.js";
+import { countOf, sentence, sentences, unstopped } from "./words.js";
 
 // standingWords is how e stands, as its row ends: what its delivery does while one runs, since when it is live, for one of
 // main or of tags, or that it published its tag, when it holds nothing whose health is known, else its standing.
@@ -61,6 +61,14 @@ export function environmentAbout(e, performance) {
 
 // tornDownWhen says when e is torn down.
 export const tornDownWhen = (e) => (!e.branch ? "When main drops it or its tags" : e.branch === "main" ? "When main stops matching it" : "When its branch is archived, or main stops matching it");
+
+// rootCounts is what an environment with nothing in a cluster delivers: how many images, buckets and Terraform roots, of those of
+// the delivery it holds. Without any, as for a visitor, who may not read them, it says only that nothing runs in a cluster.
+export function rootCounts(roots) {
+  const countsOf = { image: (count) => countOf(count, "image"), bucket: (count) => "the files of " + countOf(count, "bucket"), terraform: (count) => countOf(count, "Terraform root") };
+  const said = Object.entries(countsOf).map(([kind, words]) => [roots.filter((r) => r.kind === kind).length, words]).filter(([count]) => count).map(([count, words]) => words(count));
+  return said.length ? capitalized(andList(said)) : "Nothing that runs in a cluster";
+}
 
 // deliveryStep is how delivery d went, as a History step says it: its state, its title and its words, which are how it went,
 // its number and why. next is the delivery that ended what d held, by bringing another commit; without one, d is what its
