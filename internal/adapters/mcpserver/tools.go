@@ -514,6 +514,8 @@ var repositoryTools = []Tool{
 		Description: "Deletes a repository with everything it holds, for everyone, at once; nothing brings it back, and its issues stay in the organization. Takes repo.manage; ifMatch is the etag get_repository answered."},
 	{Name: "set_repository_visibility", Operation: "setRepositoryVisibility",
 		Description: "Turns a repository public or private; takes repo.manage. Public needs an installation that allows it, a public organization and a clean, current publication check. ifMatch is the etag get_repository answered."},
+	{Name: "get_repository_settings_summary", Operation: "getRepositorySettingsSummary",
+		Description: "How each part of a repository's settings stands, in a few counts: who reaches it, its secrets, mirrors that wait or fail, failing webhooks, reviewers, publication check. A part the caller may not open is absent."},
 	{Name: "get_repository_standing", Operation: "getRepositoryStanding",
 		Description: "How a repository stands now: the commit main is at and how far each environment that follows it got with it, its open branches with those that wait for the caller, its running runs and its open issues."},
 	{Name: "get_repository_statistics", Operation: "getRepositoryStatistics",

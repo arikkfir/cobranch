@@ -143,3 +143,23 @@ SELECT
     (SELECT count(*) FROM model_providers p WHERE p.org_id = @org_id)::bigint AS model_provider_count,
     (SELECT count(*) FROM model_providers p WHERE p.org_id = @org_id AND p.secret_id IS NULL)::bigint AS broken_model_provider_count,
     (SELECT count(DISTINCT (a.provider, a.model)) FROM agents a WHERE a.org_id = @org_id AND a.retired_at IS NULL AND a.model IS NOT NULL)::bigint AS used_model_count;
+
+-- RepositorySettingsCounts counts what the parts of the repository's settings hold of its own: its secrets, its mirrors but
+-- those being deleted, those waiting for someone to confirm their first sync and the active ones that failed or whose
+-- remote takes others' writes among them, and its webhooks, those whose newest event that was tried wasn't delivered
+-- among them.
+-- name: RepositorySettingsCounts :one
+SELECT
+    (SELECT count(*) FROM secrets s WHERE s.repo_id = @repo_id::uuid)::bigint AS secret_count,
+    (SELECT count(*) FROM mirrors m WHERE m.repo_id = @repo_id::uuid AND m.state <> 'deleting')::bigint AS mirror_count,
+    (SELECT count(*) FROM mirrors m WHERE m.repo_id = @repo_id::uuid AND m.state = 'waiting')::bigint AS waiting_mirror_count,
+    (SELECT count(*) FROM mirrors m
+     WHERE m.repo_id = @repo_id::uuid AND m.state = 'active' AND (m.sync = 'failed' OR m.protection = 'broken'))::bigint AS failing_mirror_count,
+    (SELECT count(*) FROM webhooks w WHERE w.repo_id = @repo_id::uuid)::bigint AS webhook_count,
+    (SELECT count(*) FROM webhooks w
+     CROSS JOIN LATERAL (
+         SELECT d.state FROM webhook_deliveries d
+         WHERE d.webhook_id = w.id AND (d.state <> 'pending' OR d.attempt_count > 0)
+         ORDER BY d.queued_at DESC, d.id DESC LIMIT 1
+     ) newest
+     WHERE w.repo_id = @repo_id::uuid AND newest.state <> 'delivered')::bigint AS failing_webhook_count;

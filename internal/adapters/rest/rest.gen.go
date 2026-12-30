@@ -3548,6 +3548,13 @@ type APIKeysSummary struct {
 	UnusedAPIKeyCount int64 `json:"unusedAPIKeyCount"`
 }
 
+// AccessSummary Who holds a role that reaches a repository, there or at its organization, counted by kind.
+type AccessSummary struct {
+	AgentCount  int64 `json:"agentCount"`
+	ApiKeyCount int64 `json:"apiKeyCount"`
+	MemberCount int64 `json:"memberCount"`
+}
+
 // Activity One thing that happened in one of an organization's repositories: who did it, the app they did it through if they let one act as them, when and what. A push names the refs it moved and how many commits it brought; a merge the branches whose heads it brought into main; a review its commit, verdict and the live branch at it; an archived branch deleted for good the name and head it had; a delivery its commit and itself; a mirror that drifted or began to fail its mirror, which is also who did it. A push that restored an archived branch names it.
 type Activity struct {
 	// Actor Who did something, by its principal; a principal deleted since keeps only its ID.
@@ -7256,6 +7263,18 @@ type MirrorSyncRequest struct {
 	PlanID *string `json:"planID,omitempty"`
 }
 
+// MirrorsSummary A repository's mirrors, but those being deleted.
+type MirrorsSummary struct {
+	// FailingMirrorCount The active ones whose last sync failed, or whose remote takes others' writes.
+	FailingMirrorCount int64 `json:"failingMirrorCount"`
+
+	// MirrorCount Its mirrors.
+	MirrorCount int64 `json:"mirrorCount"`
+
+	// WaitingMirrorCount Those that wait for someone to confirm what their first sync would overwrite.
+	WaitingMirrorCount int64 `json:"waitingMirrorCount"`
+}
+
 // Model One of an organization's models: a model of the installation's catalog, of a provider the organization connected, which its agents may run on while the catalog lists it. Its prices, which the catalog keeps from LiteLLM's, are what a million tokens of each kind cost in a call short of its long-call tiers, outside its provider's off-peak hours; Cobranch prices each call of it by kind of token, those tiers and hours included. What a task may spend is its agent's to cap. Amounts are US dollars, as decimals with at most six digits after the point, such as 3.00.
 type Model struct {
 	// Agents The organization's agents that run on it, by name.
@@ -8562,6 +8581,27 @@ type RepositorySettings struct {
 
 	// Slug Its new slug, unique in the organization; the old one keeps leading to it.
 	Slug *string `json:"slug,omitempty"`
+}
+
+// RepositorySettingsSummary How each part of a repository's settings stands, in a few counts each. A part that takes a permission of its own is absent for a viewer without it.
+type RepositorySettingsSummary struct {
+	// Access Who holds a role that reaches a repository, there or at its organization, counted by kind.
+	Access AccessSummary `json:"access"`
+
+	// Mirrors A repository's mirrors, but those being deleted.
+	Mirrors MirrorsSummary `json:"mirrors"`
+
+	// Publication Absent without repo.manage.
+	Publication *PublicationSummary `json:"publication,omitempty"`
+
+	// Reviewers Its own and its organization's that take it.
+	Reviewers ReviewersSummary `json:"reviewers"`
+
+	// Secrets Its own alone; absent without secrets.manage on the repository.
+	Secrets *SecretsSummary `json:"secrets,omitempty"`
+
+	// Webhooks Its own alone; absent without webhooks.manage on the repository.
+	Webhooks *WebhooksSummary `json:"webhooks,omitempty"`
 }
 
 // RepositoryStanding How a repository stands now, as the viewer sees it.
@@ -11728,6 +11768,15 @@ type ListRepositorySecretsParams struct {
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
+// GetRepositorySettingsSummaryParams defines parameters for GetRepositorySettingsSummary.
+type GetRepositorySettingsSummaryParams struct {
+	// WaitSeconds How many seconds to wait for the list to change while it is still the one If-None-Match names; at most 15, so a server that stops lets every wait end first.
+	WaitSeconds *WaitForChange `form:"waitSeconds,omitempty" json:"waitSeconds,omitempty"`
+
+	// IfNoneMatch The ETag of the answer the caller holds; while it is still theirs, the answer is 304.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
 // GetRepositoryStandingParams defines parameters for GetRepositoryStanding.
 type GetRepositoryStandingParams struct {
 	// WaitSeconds How many seconds to wait for the list to change while it is still the one If-None-Match names; at most 15, so a server that stops lets every wait end first.
@@ -13320,6 +13369,9 @@ type ServerInterface interface {
 	// CreateRepositorySecret Adds a secret to the repository's settings, sealed with the installation's secrets key; takes secrets.manage on the repository. Without a secrets key, the answer is 409.
 	// (POST /orgs/{org}/repos/{repo}/secrets)
 	CreateRepositorySecret(w http.ResponseWriter, r *http.Request, org Org, repo Repo)
+	// GetRepositorySettingsSummary How each part of the repository's settings stands, in a few counts each: who reaches it, its secrets, mirrors, webhooks, reviewers and publication check. Takes repo.read, held rather than anyone's. A part that takes a permission of its own is absent for a viewer without it, never zero. With If-None-Match and wait, it waits up to wait seconds for the summary to change before it answers 304, so a client follows the summary by asking again with the answer's ETag.
+	// (GET /orgs/{org}/repos/{repo}/settings-summary)
+	GetRepositorySettingsSummary(w http.ResponseWriter, r *http.Request, org Org, repo Repo, params GetRepositorySettingsSummaryParams)
 	// GetRepositoryStanding How the repository stands now: main's commit and how far each environment that follows it got with it, how many branches are open and which of them moved in the last week, how many job runs are running, and its open issues. Takes repo.read. The issues are absent for a viewer who doesn't read them, and to a visitor so are the merge queue's length and how many branches need the viewer. With If-None-Match and wait, it waits up to wait seconds for the standing to change before it answers 304, so a client follows the standing by asking again with the answer's ETag.
 	// (GET /orgs/{org}/repos/{repo}/standing)
 	GetRepositoryStanding(w http.ResponseWriter, r *http.Request, org Org, repo Repo, params GetRepositoryStandingParams)
@@ -30956,6 +31008,78 @@ func (siw *ServerInterfaceWrapper) CreateRepositorySecret(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// GetRepositorySettingsSummary operation middleware
+func (siw *ServerInterfaceWrapper) GetRepositorySettingsSummary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repo" -------------
+	var repo Repo
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repo", r.PathValue("repo"), &repo, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repo", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetRepositorySettingsSummaryParams
+
+	// ------------- Optional query parameter "waitSeconds" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "waitSeconds", r.URL.Query(), &params.WaitSeconds, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "waitSeconds"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "waitSeconds", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRepositorySettingsSummary(w, r, org, repo, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetRepositoryStanding operation middleware
 func (siw *ServerInterfaceWrapper) GetRepositoryStanding(w http.ResponseWriter, r *http.Request) {
 
@@ -34325,6 +34449,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/artifacts", wrapper.ListArtifacts)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/artifacts", wrapper.CreateArtifact)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/jobs", wrapper.ListRepositoryJobs)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/settings-summary", wrapper.GetRepositorySettingsSummary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/standing", wrapper.GetRepositoryStanding)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/statistics", wrapper.GetRepositoryStatistics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/branches", wrapper.ListBranches)
@@ -67423,6 +67548,127 @@ func (response CreateRepositorySecretdefaultApplicationProblemPlusJSONResponse) 
 	return err
 }
 
+type GetRepositorySettingsSummaryRequestObject struct {
+	Org    Org  `json:"org"`
+	Repo   Repo `json:"repo"`
+	Params GetRepositorySettingsSummaryParams
+}
+
+type GetRepositorySettingsSummaryResponseObject interface {
+	VisitGetRepositorySettingsSummaryResponse(w http.ResponseWriter) error
+}
+
+type GetRepositorySettingsSummary200ResponseHeaders struct {
+	ETag string
+}
+
+type GetRepositorySettingsSummary200JSONResponse struct {
+	Body    RepositorySettingsSummary
+	Headers GetRepositorySettingsSummary200ResponseHeaders
+}
+
+func (response GetRepositorySettingsSummary200JSONResponse) VisitGetRepositorySettingsSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRepositorySettingsSummary304ResponseHeaders struct {
+	ETag string
+}
+
+type GetRepositorySettingsSummary304Response struct {
+	Headers GetRepositorySettingsSummary304ResponseHeaders
+}
+
+func (response GetRepositorySettingsSummary304Response) VisitGetRepositorySettingsSummaryResponse(w http.ResponseWriter) error {
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(304)
+	return nil
+}
+
+type GetRepositorySettingsSummary400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetRepositorySettingsSummary400ApplicationProblemPlusJSONResponse) VisitGetRepositorySettingsSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRepositorySettingsSummary401ApplicationProblemPlusJSONResponse Problem
+
+func (response GetRepositorySettingsSummary401ApplicationProblemPlusJSONResponse) VisitGetRepositorySettingsSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRepositorySettingsSummary403ApplicationProblemPlusJSONResponse Problem
+
+func (response GetRepositorySettingsSummary403ApplicationProblemPlusJSONResponse) VisitGetRepositorySettingsSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRepositorySettingsSummary404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetRepositorySettingsSummary404ApplicationProblemPlusJSONResponse) VisitGetRepositorySettingsSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRepositorySettingsSummarydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetRepositorySettingsSummarydefaultApplicationProblemPlusJSONResponse) VisitGetRepositorySettingsSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetRepositoryStandingRequestObject struct {
 	Org    Org  `json:"org"`
 	Repo   Repo `json:"repo"`
@@ -74111,6 +74357,9 @@ type StrictServerInterface interface {
 	// CreateRepositorySecret Adds a secret to the repository's settings, sealed with the installation's secrets key; takes secrets.manage on the repository. Without a secrets key, the answer is 409.
 	// (POST /orgs/{org}/repos/{repo}/secrets)
 	CreateRepositorySecret(ctx context.Context, request CreateRepositorySecretRequestObject) (CreateRepositorySecretResponseObject, error)
+	// GetRepositorySettingsSummary How each part of the repository's settings stands, in a few counts each: who reaches it, its secrets, mirrors, webhooks, reviewers and publication check. Takes repo.read, held rather than anyone's. A part that takes a permission of its own is absent for a viewer without it, never zero. With If-None-Match and wait, it waits up to wait seconds for the summary to change before it answers 304, so a client follows the summary by asking again with the answer's ETag.
+	// (GET /orgs/{org}/repos/{repo}/settings-summary)
+	GetRepositorySettingsSummary(ctx context.Context, request GetRepositorySettingsSummaryRequestObject) (GetRepositorySettingsSummaryResponseObject, error)
 	// GetRepositoryStanding How the repository stands now: main's commit and how far each environment that follows it got with it, how many branches are open and which of them moved in the last week, how many job runs are running, and its open issues. Takes repo.read. The issues are absent for a viewer who doesn't read them, and to a visitor so are the merge queue's length and how many branches need the viewer. With If-None-Match and wait, it waits up to wait seconds for the standing to change before it answers 304, so a client follows the standing by asking again with the answer's ETag.
 	// (GET /orgs/{org}/repos/{repo}/standing)
 	GetRepositoryStanding(ctx context.Context, request GetRepositoryStandingRequestObject) (GetRepositoryStandingResponseObject, error)
@@ -83363,6 +83612,34 @@ func (sh *strictHandler) CreateRepositorySecret(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateRepositorySecretResponseObject); ok {
 		if err := validResponse.VisitCreateRepositorySecretResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRepositorySettingsSummary operation middleware
+func (sh *strictHandler) GetRepositorySettingsSummary(w http.ResponseWriter, r *http.Request, org Org, repo Repo, params GetRepositorySettingsSummaryParams) {
+	var request GetRepositorySettingsSummaryRequestObject
+
+	request.Org = org
+	request.Repo = repo
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetRepositorySettingsSummary(ctx, request.(GetRepositorySettingsSummaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRepositorySettingsSummary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRepositorySettingsSummaryResponseObject); ok {
+		if err := validResponse.VisitGetRepositorySettingsSummaryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
