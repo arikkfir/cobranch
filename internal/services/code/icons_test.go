@@ -15,7 +15,6 @@ import (
 
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/code"
-	"cobranch.dev/internal/services/code/codetest"
 )
 
 // keys is a fake SecretOpener: it opens the secrets it holds, and fails with fail when set.
@@ -75,7 +74,7 @@ func TestRefreshIcons(t *testing.T) {
 			orgID := f.orgs.Repos[f.repo]
 			f.store.Mains = []code.IconDue{{OrgID: orgID, RepoID: f.repo, Head: sha(5)}}
 			if tt.model != nil {
-				f.store.IconModels = map[uuid.UUID]code.IconModel{orgID: *tt.model}
+				f.store.DefaultModels = map[uuid.UUID]code.DefaultModel{orgID: *tt.model}
 			}
 			if tt.recorded != nil {
 				f.store.Icons = map[uuid.UUID]code.IconFound{f.repo: *tt.recorded}
@@ -92,7 +91,7 @@ func TestRefreshIcons(t *testing.T) {
 			if failed := f.store.IconsFailed[f.repo]; failed != tt.wantErr {
 				t.Errorf("marked failed: %v, want %v", failed, tt.wantErr)
 			}
-			checkAsked(t, tt, a, f.store.IconSpends, orgID, f.repo)
+			checkAsked(t, tt, a, f.store.Spends, orgID, f.repo)
 		})
 	}
 }
@@ -100,7 +99,7 @@ func TestRefreshIcons(t *testing.T) {
 // refreshIconsCases are TestRefreshIcons' cases, where the provider's key is the secret secretID.
 func refreshIconsCases(secretID uuid.UUID) []refreshIconsCase {
 	const readme = "# Rocket launcher\n\nLaunches rockets.\n"
-	flash := code.IconModel{Provider: "deepseek", Model: "flash", SecretID: secretID,
+	flash := code.DefaultModel{Provider: "deepseek", Model: "flash", SecretID: secretID,
 		Prices: []byte(`{"input_cost_per_token": 3e-06, "output_cost_per_token": 1.5e-05}`)}
 	long := "# Big\n\n" + strings.Repeat("word ", code.MaxIconREADME)
 	return []refreshIconsCase{
@@ -111,7 +110,7 @@ func refreshIconsCases(secretID uuid.UUID) []refreshIconsCase {
 		{name: "an answer that is no icon keeps the folder", files: map[string]string{"README.md": readme}, model: &flash, answer: "spaceship",
 			want: &code.IconFound{Commit: sha(5), README: blobID(readme), PickedBy: "deepseek/flash"}, wantAsks: 1, wantCost: 3150},
 		{name: "a model the catalog doesn't price costs nothing", files: map[string]string{"README.md": readme},
-			model: &code.IconModel{Provider: "deepseek", Model: "flash", SecretID: secretID}, answer: "rocket",
+			model: &code.DefaultModel{Provider: "deepseek", Model: "flash", SecretID: secretID}, answer: "rocket",
 			want: &code.IconFound{Commit: sha(5), README: blobID(readme), Icon: "rocket", PickedBy: "deepseek/flash"}, wantAsks: 1},
 		{name: "a README of another name and case", files: map[string]string{"readme.txt": readme}, model: &flash, answer: "rocket",
 			want: &code.IconFound{Commit: sha(5), README: blobID(readme), Icon: "rocket", PickedBy: "deepseek/flash"}, wantAsks: 1, wantCost: 3150},
@@ -140,7 +139,7 @@ func refreshIconsCases(secretID uuid.UUID) []refreshIconsCase {
 		{name: "the model's failure waits", files: map[string]string{"README.md": readme}, model: &flash, askErr: errors.New("rate limited"),
 			wantAsks: 1, wantErr: true},
 		{name: "a provider without its key's secret waits", files: map[string]string{"README.md": readme},
-			model: &code.IconModel{Provider: "deepseek", Model: "flash"}, wantErr: true},
+			model: &code.DefaultModel{Provider: "deepseek", Model: "flash"}, wantErr: true},
 		{name: "a key that doesn't open waits", files: map[string]string{"README.md": readme}, model: &flash, keyErr: errors.New("sealed"),
 			wantErr: true},
 		{name: "the Git server's failure waits", files: map[string]string{"README.md": readme}, model: &flash, objectErr: errors.New("down"),
@@ -152,8 +151,8 @@ func refreshIconsCases(secretID uuid.UUID) []refreshIconsCase {
 type refreshIconsCase struct {
 	name      string
 	files     map[string]string
-	model     *code.IconModel // the organization's default model; nil for none
-	recorded  *code.IconFound // what the store held before
+	model     *code.DefaultModel // the organization's default model; nil for none
+	recorded  *code.IconFound    // what the store held before
 	answer    string
 	askErr    error
 	keyErr    error
@@ -179,7 +178,7 @@ func checkRecordedIcon(t *testing.T, tt refreshIconsCase, got code.IconFound) {
 
 // checkAsked fails t unless the model was asked as tt wants, with the provider's key and the icons, and its call's
 // spend was recorded against the repository.
-func checkAsked(t *testing.T, tt refreshIconsCase, a *asker, spends []codetest.IconSpend, orgID, repoID uuid.UUID) {
+func checkAsked(t *testing.T, tt refreshIconsCase, a *asker, spends []code.RepositorySpend, orgID, repoID uuid.UUID) {
 	t.Helper()
 	if len(a.asked) != tt.wantAsks {
 		t.Fatalf("asked the model %d times, want %d", len(a.asked), tt.wantAsks)
@@ -196,7 +195,7 @@ func checkAsked(t *testing.T, tt refreshIconsCase, a *asker, spends []codetest.I
 	if tt.askErr != nil {
 		return
 	}
-	want := codetest.IconSpend{OrgID: orgID, RepoID: repoID, Model: *tt.model, Cost: tt.wantCost,
+	want := code.RepositorySpend{OrgID: orgID, RepoID: repoID, Purpose: code.SpendOnIcon, Model: *tt.model, Cost: tt.wantCost,
 		Usage: agents.Usage{Model: "flash", InputTokens: 1000, OutputTokens: 10}}
 	if len(spends) != 1 || spends[0].Cost != want.Cost || spends[0].Usage != want.Usage || spends[0].RepoID != repoID {
 		t.Errorf("recorded spend %+v, want %+v", spends, want)

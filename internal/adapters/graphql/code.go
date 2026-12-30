@@ -19,6 +19,7 @@ import (
 // Code is what the API needs of the code's service.
 type Code interface {
 	Branches(ctx context.Context, v code.Viewer, repoID uuid.UUID) ([]code.Branch, error)
+	WrittenOverview(ctx context.Context, v code.Viewer, repoID uuid.UUID) (code.WrittenOverview, error)
 	MergeQueue(ctx context.Context, v code.Viewer, repoID uuid.UUID) (code.MergeQueue, error)
 	Branch(ctx context.Context, v code.Viewer, repoID uuid.UUID, name string) (code.Branch, error)
 	History(ctx context.Context, v code.Viewer, repoID uuid.UUID, q code.HistoryQuery) (code.Page, error)
@@ -182,6 +183,18 @@ var (
 	}
 	lineKinds = map[code.LineKind]LineKind{code.LineContext: LineKindContext, code.LineAdded: LineKindAdded, code.LineRemoved: LineKindRemoved}
 )
+
+// writtenOverview is o as the API shows it.
+func writtenOverview(o code.WrittenOverview) *WrittenOverview {
+	out := &WrittenOverview{State: WrittenOverviewState(strings.ToUpper(string(o.State)))}
+	if o.Text != "" {
+		out.Text, out.HTML, out.Commit, out.WrittenAt = &o.Text, &o.HTML, &o.Commit, utc(&o.WrittenAt)
+	}
+	if f := o.Failure; f != nil {
+		out.Failure = &WrittenOverviewFailure{FailedAt: f.FailedAt.UTC(), Reason: WrittenOverviewFailureReason(strings.ToUpper(string(f.Reason))), Provider: f.Provider}
+	}
+	return out
+}
 
 // diff is d as the API shows it.
 func diff(d code.Diff) *Diff {

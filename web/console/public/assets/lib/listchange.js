@@ -114,6 +114,9 @@ export function takingTurns(read, heldCount, turnMillis) {
   };
 }
 
+// turnMillis is how long, in milliseconds, a list is asked about while others wait for their turn.
+export const turnMillis = 2000;
+
 // burstMillis is how long, in milliseconds, a page waits after a list it follows changed before it draws again: a
 // push changes a repository's lists several times within a moment, and the one draw after it reads them all.
 export const burstMillis = 250;

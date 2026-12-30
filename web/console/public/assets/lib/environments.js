@@ -37,7 +37,7 @@ export const addressLink = (e) => (e.url && !isTornDown(e.latestDelivery)
 // their clusters, and without how to change them. Each says the branches it delivers, or its tags and the branch that
 // must reach their commits.
 export function targetsCard(at, targets, visitor) {
-  const row = (t) => tableRow([cell(cellLines(t.name)), codeCell(targetDelivers(t)), visitor ? null : cell(clusterName(t)), codeCell(t.namespace), codeCell(t.url || cellNothing(), { title: t.url || null })]);
+  const row = (t) => tableRow([cell(cellLines(t.name)), codeCell(targetDelivers(t)), visitor ? null : cell(clusterName(t)), codeCell(t.namespace || cellNothing()), codeCell(t.url || cellNothing(), { title: t.url || null })]);
   return card({ title: "Targets", class: "targets-card" },
     table("Targets", ["Target", "Delivers", visitor ? null : "Cluster", "Namespace", "Address"], tableBody(targets.map(row)), { fixed: true, cut: true, class: "targets-table" + (visitor ? " targets-table-public" : "") }),
     cardFootnote(["Declared under ", h("code", {}, "delivery"), " in ", link(h("code", {}, "/cobranch.yaml"), at.blob("main", "cobranch.yaml"), { inSentence: true, "data-nav": "" }), " on main." + (visitor ? "" : " Change the file on main to add, rename or drop a target; a branch’s own targets count for nothing.")]));

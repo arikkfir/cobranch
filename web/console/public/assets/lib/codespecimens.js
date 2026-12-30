@@ -11,14 +11,14 @@ import { icon } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
 import { section, states } from "./specimens.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
-import { blameCell, changedFile, changedFiles, changedFilesHeading, codeLines, commitStop, commitStops, deed, deedsOf, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine,
-  diffStat, diffThread, diffThreads, fileCard, fileDocument, fileEditor, fileLink, filePicture, fileText, findLine, foldDiffCard, logBlock, logCard, logFind, logFold, logLine, logNote, logText, pickCommitStop, terminal,
-  terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow,
-  wholeFileButton } from "./ui/code.js";
+import { blameCell, broughtCommit, broughtCommits, broughtNote, changedFile, changedFiles, changedFilesHeading, codeLines, commitDay, commitDays, commitGraph, commitRow, commitRows, commitStop, commitStops, deed, deedsOf,
+  diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads, fileCard, fileDocument, fileEditor, fileLink, filePicture, fileText, findLine,
+  foldDiffCard, logBlock, logCard, logFind, logFold, logLine, logNote, logText, markInside, mergeStop, mergeStops, openMergeStop, pickCommitStop, roomForLanes, terminal, terminalAnswer, terminalCall, terminalChange,
+  terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent, terminalThought, terminalWords, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow, wholeFileButton } from "./ui/code.js";
 import { card, cardBody, emptyState, well } from "./ui/containers.js";
 import { textArea } from "./ui/forms.js";
-import { markInside } from "./ui/code.js";
-import { agentAvatar, personAvatar } from "./ui/people.js";
+import { agentAvatar, personAvatar, principal } from "./ui/people.js";
+import { pill, statusIcon, statusWord } from "./ui/status.js";
 
 // ground is the raised surface that a part of a card stands on.
 const ground = (...parts) => card({}, parts);
@@ -52,6 +52,50 @@ function fileCommits() {
     ["c2", "Maya Peretz", "Keep the old key alive until its grace ends", "3 days ago", "Its lines were replaced since"], ["c3", "Noa Levi", "Add API keys", "last month", "Where the file began"]]
     .map(([value, name, title, when, note], i) => commitStop({ face: personAvatar(name, { size: 28 }), title, by: [name, " · ", when, " · ", h("code", {}, "9f3c2e" + i)], note, value, isPicked: !i, pick: () => pickCommitStop(stops, value) })));
   return stops;
+}
+
+// checkIcons are how the checks of a commit stand, each passed or not, and copySHA the button that copies its SHA.
+const checkIcons = (...outcomes) => h("span", { class: "icons" }, outcomes.map((passed) => (passed ? statusIcon("success", "circle-check", "Passed") : statusIcon("danger", "circle-x", "Failed"))));
+const copySHA = () => iconButton("copy", "Copy the commit’s SHA");
+const shaLink = (sha) => h("a", { href: "#" }, sha);
+
+// landed are the stops of main's line, each open, as its content says, or not, which a press changes.
+function landed() {
+  const came = () => broughtCommits([["docs(apikeys): design the key rotation", "0c2d7e1"], ["feat(apikeys): rotate a key with a grace period", "3f09c12", checkIcons(false)]]
+    .map(([title, sha, marks]) => broughtCommit({ title, href: "#", marks, by: principal(agentAvatar("Builder", { size: 20 }), "Builder"), sha: shaLink(sha) })));
+  const contents = [null, came(), [came(), broughtNote("The last 2 of its 212 commits.", link("See them all", "#"))], broughtNote(statusWord("neutral", "loader-circle", "Reading its commits")),
+    broughtNote("Its commits couldn’t be read.", secondaryButton("Try again", { size: "s" }), "triangle-alert")];
+  const branch = (words) => h("a", { href: "#" }, words), chip = (words, tone) => pill(words, { tone, glyph: "rocket" });
+  const drawn = [{ title: "agent/kf-68-quieter-logs", isCode: true, branch: branch("#424"), by: "Builder · 1 commit · merged today 17:02", marks: checkIcons(true), chip: chip("Not live yet"), sha: "7d10c3b" },
+    { title: "Rotate API keys without a sign-out", branch: branch("#419 agent/kf-61-rotate-api-keys"), by: "Builder, approved by Reviewer and Arik Kfir · 5 commits · merged today 16:44", marks: checkIcons(true, true), chip: chip("Live since 16:52", "success"), sha: "b82f0e6" },
+    { title: "Move the Console to its new look", branch: branch("#420 agent/kf-60-new-look"), by: "Builder, approved by Reviewer · 212 commits · merged today 14:20", chip: chip("Went live with #419"), sha: "0b6fa71" },
+    { title: "CLI login", branch: branch("#415 agent/kf-55-cli-login"), by: "Builder, approved by Noa Levi · 3 commits · merged today 12:20", chip: chip("Was live 14:28 to 16:52"), sha: "e41b6a2" },
+    { title: "Show a run’s steps while it runs", branch: branch("#409 noa/run-steps"), by: "Noa Levi, approved by Reviewer · 8 commits · merged yesterday 18:03", chip: chip("Was live"), sha: "4d2a9f0" },
+    { title: "Turn the canary off", isMerge: false, href: "#", by: "Arik Kfir pushed it to main yesterday 16:58", marks: checkIcons(false), sha: "c51e8f9" }];
+  const stops = drawn.map((stop, i) => {
+    let isOpen = Boolean(contents[i]);
+    const el = mergeStop({ ...stop, key: stop.sha, sha: shaLink(stop.sha), copy: copySHA(), toggle: stop.href ? undefined : () => { isOpen = !isOpen; openMergeStop(el, isOpen ? contents[i] ?? came() : null); } });
+    if (isOpen) openMergeStop(el, contents[i]);
+    return el;
+  });
+  stops[0].setAttribute("data-held", "hover");
+  const line = mergeStops({ "aria-label": "What landed on main" });
+  line.append(...stops);
+  return line;
+}
+
+// committed are the commits of two days, isGraphed beside the lines they are on, four of them, one of each colour.
+function committed(isGraphed) {
+  const el = commitDays(), graph = (lanes) => (isGraphed ? commitGraph(lanes) : null), came = (number) => [h("a", { class: "row-branch", href: "#" }, icon("git-branch"), number), iconButton("copy", "Copy branch name")];
+  const row = (title, by, sha, lanes, { name = "Builder", ...rest } = {}) => commitRow({ graph: graph(lanes), face: name === "Builder" ? agentAvatar(name) : personAvatar(name), title, href: "#", by: name + " " + by, sha: shaLink(sha), copy: copySHA(), ...rest });
+  const days = [["Today", {}, [row("Rotate API keys without a sign-out", "merged #419 today 16:44", "b82f0e6", { at: 0, leaves: [0, 1] }, { branch: came("#419"), marks: checkIcons(true, true) }),
+    row("Compare hashes in constant time", "committed 2 hours ago", "a7c41d0", { at: 1, through: [0], comes: [1], leaves: [1] }, { branch: came("#419"), marks: checkIcons(true) }),
+    row("agent/kf-68-quieter-logs", "merged #424 today 14:20", "e41b6a2", { at: 0, through: [1], comes: [0], leaves: [0, 2, 3] }, { isCode: true })]],
+  ["Yesterday", { through: [0, 1, 2, 3] }, [row("Show a run’s steps while it runs", "committed yesterday 18:03", "4d2a9f0", { at: 0, comes: [0, 1, 2, 3], leaves: [0] }, { name: "Noa Levi", marks: checkIcons(false) })]]];
+  el.append(...days.map(([name, lanes, rows]) => { const list = commitRows(); list.append(...rows); return commitDay(name, list, graph(lanes)); }));
+  el.querySelectorAll("li")[1].setAttribute("data-held", "hover");
+  if (isGraphed) roomForLanes(el, 4);
+  return el;
 }
 
 function blamedLines() {
@@ -181,7 +225,9 @@ function thought(at, text, after) {
 // agentSteps are an agent's work on its task, each Terminal step in the order Figma lists them.
 function agentSteps() {
   const at = (words, inner) => ({ words, inner }), more = (words) => terminalMore(words, () => {});
-  const tool = { name: "get_branch_thread", asked: "number: 419", went: "12 lines" }, answer = { texts: ['{\n  "resolved": false,\n  "messages": 2\n}'], toggle() {} };
+  const tool = { glyph: "file-text", name: "get_branch_thread", asked: "number: 419", went: "12 lines" }, answer = { content: terminalAnswer('{\n  "resolved": false,\n  "messages": 2\n}'), toggle() {} };
+  const changed = [{ kind: "place", text: "Update File: internal/services/apikeys/hash.go" }, { kind: "context", text: "func same(a, b []byte) bool {" }, { kind: "removed", text: "\treturn bytes.Equal(a, b)" }, { kind: "added", text: "\treturn subtle.ConstantTimeCompare(a, b) == 1" }, { kind: "context", text: "}" }];
+  const notes = [[h("strong", {}, "Did."), " The hashes compare in constant time."], [h("strong", {}, "Next."), " Wait for the review."]];
   const list = terminal();
   list.append(printed(at("0:14"), "go test ./internal/services/apikeys", more("Show 86 earlier lines"), logText([{ text: "ok   cobranch.dev/internal/services/apikeys  1.204s" }])),
     printed(at("0:31"), "go vet ./..."), printed(at("0:40"), "golangci-lint run", terminalNote("Exit code 1", true)), printed(at("0:52"), "go build ./cmd/cobranch", terminalNote("No answer")),
@@ -190,6 +236,8 @@ function agentSteps() {
     terminalSaid(at("1:08"), { glyph: "message-square", tone: "neutral" }, { name: "Its thread", note: "answered" }, "Then rotate the old keys too."),
     terminalSaid(at("1:30"), { glyph: "circle-check", tone: "success" }, null, "Finished: the hashes compare in constant time."),
     terminalCall(at("1:10"), tool, answer), terminalCall(at("1:12"), tool, { ...answer, open: true }), terminalCall(at("1:15"), { ...tool, asked: "number: 420", went: "failed", failed: true }),
+    terminalCall(at("1:16"), { glyph: "pencil", name: "edit", asked: "internal/services/apikeys/hash.go", went: "+1 \u22121" }, { content: terminalChange(changed), open: true, toggle() {} }),
+    terminalCall(at("1:18"), { glyph: "pencil", name: "write_issue_notes", asked: "number: 65", went: "2 lines" }, { content: terminalWords(notes), open: true, toggle() {} }),
     terminalSubagent(at("1:20"), "Find who writes a status"), printed(at("1:21", true), "grep -rn RecordStatus internal", terminalNote("No answer")));
   return list;
 }
@@ -256,6 +304,9 @@ export const codeSpecimens = () => [
       ["Coloured, and Brought", ground(broughtLines())], ["Blame", ground(blamedLines())],
       ["Commit stop", card({ title: "Commits" }, cardBody(fileCommits()))], ["Commit stop, that leads to its commit", card({ title: "Commits" }, cardBody(commitStops("The commits that changed it", [commitStop({ face: personAvatar("Noa Levi", { size: 28 }), title: "Draw the logo again", href: "#", by: "Noa Levi · yesterday" })])))],
       ["Tree row", ground(treeRows())])),
+  section("Commits", "What landed on main, a stop for each, which opens to the commits it brought, and every commit of a history by its day, beside the lines that they are on.",
+    [["Merge stop", "mergeStops() mergeStop() openMergeStop() broughtCommits() broughtCommit() broughtNote()"], ["Commit row", "commitDays() commitDay() commitRows() commitRow() commitGraph() roomForLanes()"]],
+    () => [["Merge stop", landed()], ["Commit row, beside its lines", committed(true)], ["Commit row", committed(false)]].flatMap(([name, drawn]) => [h("span", { class: "specimens-head" }, name), h("div", { class: "specimens-scrolled" }, h("div", { class: "specimens-page" }, drawn))])),
   section("Changes", "What a change does to each of its files, in one column or two, with what its reviewers say under its lines. A reviewer's comment button shows on the line under the pointer, and on the focused one.",
     [["Diff line", "diffLine() markInside()"], ["Diff split line", "diffSplitLine()"], ["Diff gap", "diffGap() diffGapButton()"], ["Diff stat", "diffStat()"], ["Changed file", "changedFiles() changedFilesHeading() changedFile() threadCount()"], ["Diff card", "diffCard() foldDiffCard() wholeFileButton() diffNote()"],
       ["Diff sides", "diffSides()"], ["Diff thread", "diffThread() diffThreads() diffDraft() threadForm() threadDraft() threadDrafts()"]],
@@ -277,7 +328,7 @@ export const codeSpecimens = () => [
       ["Away", h("div", { class: "diff-parts" }, ground(awayThreads()))], ["Reply drafted", h("div", { class: "diff-parts" }, ground(diffLines([thread({ reply: "The test holds it for a hash of another length too." })])))],
       ["At rest", ground(diffLines([writtenThread()]))], ["Draft", ground(diffLines([diffDraft(draft("Say why an hour, where the grace is set."))]))])),
   section("Logs and terminals", "A log's line starts with how long its step had run, or with its number, and keeps the colours of its own codes: red for danger, green for success, yellow for warning, and blue, cyan and magenta for info, since violet means an agent. What an agent did in its task shows as in a terminal: its commands with what they printed, and anything else between them.",
-    [["Log line", "logBlock() logLine() logNote() findLine()"], ["Log fold", "logFold()"], ["Log card", "logCard() logFind()"], ["Terminal step", "terminal() terminalCommand() terminalThought() terminalSaid() terminalCall() terminalSubagent()"], ["Deed", "deedsOf() deed()"]],
+    [["Log line", "logBlock() logLine() logNote() findLine()"], ["Log fold", "logFold()"], ["Log card", "logCard() logFind()"], ["Terminal step", "terminal() terminalCommand() terminalThought() terminalSaid() terminalCall() terminalAnswer() terminalChange() terminalWords() terminalSubagent()"], ["Deed", "deedsOf() deed()"]],
     () => states(["Log line", ground(logBlock(logLine("0:14", [{ text: "go test -race ./..." }]),
       logLine("0:27", [{ text: "ok", style: { tone: "success" } }, { text: "   cobranch.dev/internal/services/auth  1.204s" }, { text: "   (cached)", style: { tone: "muted" } }]),
       logLine("0:29", [{ text: "warn", style: { tone: "warning" } }, { text: "   no answer yet, trying again", style: { italic: true } }, { text: "   " }, { text: "https://status.example", style: { tone: "info", underline: true } }]),

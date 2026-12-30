@@ -40,6 +40,31 @@ func TestReadListFollowerStops(t *testing.T) {
 	}
 }
 
+// TestReadListSlow checks that a read whose wait passes before its follower sent a list answers what a read answers now.
+func TestReadListSlow(t *testing.T) {
+	t.Parallel()
+	for name, follow := range map[string]func(context.Context) (<-chan int, error){
+		"a follower that sends nothing in time": func(ctx context.Context) (<-chan int, error) {
+			ch := make(chan int)
+			context.AfterFunc(ctx, func() { close(ch) })
+			return ch, nil
+		},
+		"a first read that takes longer": func(ctx context.Context) (<-chan int, error) {
+			<-ctx.Done()
+			return nil, ctx.Err()
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			read := func(ctx context.Context) (int, error) { return 1, ctx.Err() }
+			answer := func(list int) (int, bool, error) { return list, true, nil }
+			if got, err := readList(t.Context(), time.Millisecond, read, follow, answer); got != 1 || err != nil {
+				t.Errorf("readList = %d, %v; want 1", got, err)
+			}
+		})
+	}
+}
+
 func TestPaired(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

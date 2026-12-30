@@ -68,12 +68,25 @@ export function openDialog({ submit, question, ...drawn }) {
   return showDialog(el, () => isBusy);
 }
 
-// showOnce shows a secret that Cobranch never shows again: value, which name says what it is, to copy, over note. It stays
-// until its reader says that they copied it, so nothing else closes it, and opens on Copy rather than on that.
+// showOnce shows a secret that Cobranch never shows again: value, which name says what it is, to copy, under text, and over
+// note where there is more to say. It stays until its reader says that they copied it, so nothing else closes it, and opens
+// on Copy rather than on that.
 export function showOnce({ title, text, value, name, note }) {
   const field = copyField(value, { name });
   field.querySelector("button").setAttribute("autofocus", "");
-  return showDialog(dialog({ title, body: [h("p", {}, text), field, dialogNote(note)], done: "I copied it" }).el);
+  return showDialog(dialog({ title, body: [h("p", {}, text), field, note ? dialogNote(note) : null], done: "I copied it" }).el);
+}
+
+// giveSecret opens a dialog of the rest, as openDialog takes it, whose action has give ask the API for something with a new
+// secret. Then it shows that secret, as shownOf draws the API's answer for showOnce, over the page drawn again by refresh:
+// also when the dialog was closed before the API answered, since nobody else ever sees it.
+export function giveSecret({ give, shownOf, refresh, ...drawn }) {
+  const asking = openDialog({ ...drawn, submit: async () => {
+    const given = await give();
+    asking.close();
+    showOnce(shownOf(given));
+    refresh().catch(() => {}); // the page follows what it lists, so a draw that fails here comes once the secret is copied
+  } });
 }
 
 // ask asks title before a step that can't be undone, says in text what goes, and takes the step (act) once its button,

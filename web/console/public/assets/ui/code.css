@@ -110,6 +110,116 @@ a.commit-stop-title:hover { text-decoration: underline; }
 .commit-stop-by a:hover { text-decoration: underline; }
 .commit-stop-by code { color: inherit; font: var(--text-code-small-regular); }
 
+/* Commit row: a commit of a history, under its day, on the canvas, and raised under the pointer, whose press on what isn't
+   another link opens it. Lines=Yes has beside it the row's part of the lines that the commits are on, each a lane of 16px in
+   its colour, never agents'; the lanes of all days take the same room. */
+.commit-days { display: grid; grid-template-columns: minmax(0, 1fr); }
+.commit-day { min-width: 0; }
+.commit-day-title { display: flex; align-items: flex-end; gap: var(--space-12); height: var(--space-40); box-sizing: border-box; margin: 0; padding-bottom: var(--space-6); color: var(--color-fg-muted); font: var(--text-small-semibold); }
+.commit-day-title > .commit-graph { margin-bottom: calc(-1 * var(--space-6)); }
+.commit-rows { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+.commit-row { position: relative; display: flex; align-items: center; gap: var(--space-12); height: var(--space-56); padding-right: var(--space-8); border-radius: var(--radius-2xl); }
+.commit-row:hover, .commit-row[data-held="hover"] { background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.commit-row > :first-child:not(.commit-graph) { margin-left: var(--space-8); }
+.commit-day-title:not(:has(> .commit-graph)) { padding-left: var(--space-8); }
+.commit-row-words { flex: 1; min-width: 0; }
+.commit-row-title { display: block; overflow: hidden; color: var(--color-fg-default); font: var(--text-body-medium); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.commit-row-code { font: var(--text-code-medium); }
+.commit-row-title::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.commit-row-by { margin: 0; overflow: hidden; color: var(--color-fg-subtle); font: var(--text-small-regular); text-overflow: ellipsis; white-space: nowrap; }
+.commit-row :is(.commit-row-by, .commit-row-branch, .commit-row-sha) :is(a, [title], [tabindex]), .commit-row > :is(.principal-face, .commit-row-marks, .icon-button) { position: relative; z-index: var(--layer-part); }
+.commit-row-by :is(a, .principal) { color: inherit; font: inherit; }
+.commit-row-branch { display: flex; flex: none; align-items: center; gap: var(--space-4); max-width: 280px; }
+.commit-row-branch > a { min-width: 0; }
+.commit-row-marks, .merge-stop-marks { display: flex; margin-right: calc(-1 * var(--space-8)); } /* over the room that the icons leave after them */
+@media (hover: hover) { .commit-row:not(:hover, :focus-within, [data-held="hover"]) > .commit-row-branch > .icon-button { display: none; } }
+.commit-row-sha { flex: none; color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
+.commit-row-sha a, .merge-stop-sha a, .brought-commit-sha a { color: inherit; font: inherit; text-decoration: none; }
+:is(.commit-row-sha, .merge-stop-sha, .brought-commit-sha) a:hover { text-decoration: underline; }
+.commit-graph { position: relative; flex: none; align-self: stretch; width: var(--commit-lanes-width, 28px); }
+.commit-graph > svg { position: absolute; inset: 0 auto; display: block; }
+.commit-graph path { fill: none; stroke: var(--commit-lane); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.commit-dot { position: absolute; top: 50%; width: var(--space-10); height: var(--space-10); border-radius: var(--radius-full); background: var(--commit-lane); translate: -50% -50%; }
+.commit-lane-0 { --commit-lane: var(--color-fg-default); }
+.commit-lane-1 { --commit-lane: var(--color-status-success-solid); }
+.commit-lane-2 { --commit-lane: var(--color-status-warning-solid); }
+.commit-lane-3 { --commit-lane: var(--color-status-info-solid); }
+@media screen and (max-width: 767px) {
+  .commit-row { gap: var(--space-10); height: 64px; padding-right: 0; }
+  .commit-row > :first-child:not(.commit-graph) { margin-left: 0; }
+  .commit-day-title:not(:has(> .commit-graph)) { padding-left: 0; }
+  .commit-row > :is(.commit-row-branch, .icon-button) { display: none; } /* the commit's page has them */
+  .commit-graph { max-width: 92px; overflow: hidden; } /* five lanes */
+}
+
+/* Merge stop: a branch that landed on main, or a commit pushed straight to it, on main's line, whose press anywhere but on
+   a link shows what it brought. State=Open does, and Hover is raised. The line runs through a stop and the gap under it. */
+.merge-stops { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.merge-stop { position: relative; isolation: isolate; min-width: 0; }
+.merge-stop::before { content: ""; position: absolute; top: 0; bottom: calc(-1 * var(--space-4)); left: 36px; z-index: var(--layer-part); width: 3px; background: var(--color-fg-default); }
+.merge-stop:first-child::before { top: 36px; }
+.merge-stop:last-child::before { bottom: auto; height: 36px; }
+.merge-stop:only-child::before { content: none; }
+.merge-stop-head { position: relative; display: flex; align-items: center; gap: var(--space-16); min-height: var(--space-72); box-sizing: border-box; padding: var(--space-12) var(--space-20); border-radius: var(--radius-3xl); }
+.merge-stop-head:hover, .merge-stop[data-held="hover"] > .merge-stop-head { background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.merge-stop-head:not(:has(> .icon)) { padding-right: 52px; } /* where a chevron would stand */
+.merge-stop-head > .icon { color: var(--color-fg-subtle); }
+.merge-stop-open > .merge-stop-head > .icon { rotate: 90deg; }
+.merge-stop-disc { position: relative; z-index: var(--layer-part); display: grid; flex: none; place-items: center; width: var(--size-control-md); height: var(--size-control-md); border-radius: var(--radius-full); background: var(--color-bg-inverse); }
+.merge-stop-disc > .icon { color: var(--color-fg-inverse); }
+.merge-stop-words { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); min-width: 0; }
+.merge-stop-line { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
+.merge-stop-title { flex: none; max-width: 100%; margin: 0; font: var(--text-body-large-semibold); }
+.merge-stop-name { display: block; max-width: 100%; padding: 0; overflow: hidden; border: 0; background: none; color: var(--color-fg-default); font: inherit; text-align: left; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.merge-stop-code { font: var(--text-code-large-bold); }
+button.merge-stop-name { cursor: pointer; }
+.merge-stop-name:focus-visible { box-shadow: none; }
+.merge-stop-name::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-3xl); }
+.merge-stop-name:focus-visible::after { box-shadow: var(--shadow-focus-ring); }
+.merge-stop-branch { min-width: 0; overflow: hidden; color: var(--color-fg-subtle); font: var(--text-code-small-regular); text-overflow: ellipsis; white-space: nowrap; }
+.merge-stop-branch > a { color: inherit; font: inherit; text-decoration: none; }
+.merge-stop-branch > a:hover { text-decoration: underline; }
+.merge-stop-by { margin: 0; overflow: hidden; color: var(--color-fg-subtle); font: var(--text-small-regular); text-overflow: ellipsis; white-space: nowrap; }
+.merge-stop-end { display: flex; flex: none; align-items: center; gap: var(--space-16); }
+.merge-stop-sha { color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
+.merge-stop-head :is(.merge-stop-branch > a, .merge-stop-sha > a, .merge-stop-end > :is(.merge-stop-marks, .pill, .icon-button)) { position: relative; z-index: var(--layer-part); }
+.merge-stop-brought { padding: 0 var(--space-20) var(--space-14) var(--space-72); }
+
+/* Brought commit: a commit that came with the stop it is under. */
+.brought-commits { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+.brought-commit { display: flex; align-items: center; gap: var(--space-12); min-height: var(--space-40); padding: 0 var(--space-10); }
+.brought-commit > .icon { color: var(--color-fg-subtle); }
+.brought-commit-title { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-regular); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.brought-commit-title:hover { text-decoration: underline; }
+.brought-commit-by { flex: none; color: var(--color-fg-muted); font: var(--text-small-regular); }
+.brought-commit-by .principal { color: inherit; font: inherit; }
+.brought-commit-sha { flex: none; color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
+.brought-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); min-height: var(--space-40); margin: 0; padding: 0 var(--space-10); color: var(--color-fg-subtle); font: var(--text-small-regular); }
+.brought-note-failed { gap: var(--space-4) var(--space-12); color: var(--color-fg-muted); }
+.brought-note-failed > .icon { color: var(--color-status-warning-fg); }
+
+/* On a phone a stop's words wrap under its title, its end under them, and what it brought says no author. */
+@media screen and (max-width: 767px) {
+  .merge-stop::before { left: 14px; }
+  .merge-stop:first-child::before { top: var(--space-24); }
+  .merge-stop:last-child::before { height: var(--space-24); }
+  .merge-stop-head { flex-wrap: wrap; gap: var(--space-4) var(--space-12); min-height: 0; padding: var(--space-8) 0 var(--space-12) 44px; border-radius: 0; }
+  .merge-stop-head:hover, .merge-stop[data-held="hover"] > .merge-stop-head { background: none; box-shadow: none; }
+  .merge-stop-head:not(:has(> .icon)) { padding-right: 0; }
+  .merge-stop-disc { position: absolute; top: var(--space-8); left: 0; width: var(--size-control-sm); height: var(--size-control-sm); }
+  .merge-stop-words { flex-basis: 100%; gap: var(--space-4); }
+  .merge-stop-line { flex-wrap: wrap; gap: var(--space-4); }
+  .merge-stop-title { flex: 1 1 100%; box-sizing: border-box; padding-right: var(--space-24); }
+  .merge-stop-name { white-space: normal; overflow-wrap: anywhere; }
+  .merge-stop-by { white-space: normal; }
+  .merge-stop-head > .icon { position: absolute; top: 11px; right: 0; }
+  .merge-stop-end { flex-wrap: wrap; gap: var(--space-4) var(--space-10); }
+  .merge-stop-end > :is(.merge-stop-marks, .icon-button), .brought-commit-by { display: none; }
+  .merge-stop-brought { padding: 0 0 var(--space-12) 44px; }
+  .brought-commit, .brought-note { min-height: 44px; padding: 0; }
+  .brought-commit { gap: var(--space-8); }
+}
+
 /* Tree row: a folder or a file of a directory, with the commit that last changed it and when. The rows share their
    columns: the names' is 200px, and as wide as its longest name needs up to two fifths of the row. */
 .tree { display: grid; grid-template-columns: auto fit-content(40%) minmax(0, 1fr) auto; column-gap: var(--space-12); margin: 0; padding: var(--space-8); list-style: none; }
@@ -325,16 +435,15 @@ a.diff-card-path:hover { text-decoration: underline; }
 .log-note { margin: 0; padding: var(--space-4) var(--space-16); color: var(--color-fg-muted); font: var(--text-small-regular); }
 
 /* Terminal step: what an agent did in its task, after how long the task had run: a command, or anything else between
-   them. A subagent's steps stand further in, along a line. */
-.terminal { margin: 0; padding: var(--space-10) 0; list-style: none; }
-.terminal-step { padding: var(--space-4) var(--space-16); }
-.terminal-inner { margin-left: var(--space-16); padding-left: var(--space-20); border-left: 2px solid var(--color-status-ai-bg); }
+   them. A subagent's steps stand further in, along a line. What stands without a box lines up with what a box holds. */
+.terminal { margin: 0; padding: calc(var(--space-14) / 2) 0; list-style: none; }
+.terminal-step { padding: calc(var(--space-14) / 2) 0; }
+.terminal-step > .terminal-row { padding: 0 var(--space-16); }
+.terminal-inner { margin-left: var(--space-24); padding-block: calc(var(--space-10) / 2); border-left: 2px solid var(--color-status-ai-bg); }
 .terminal-row { display: flex; align-items: flex-start; gap: var(--space-12); min-height: 18px; }
 .terminal-time { flex: none; min-width: 40px; color: var(--color-fg-subtle); font: var(--text-code-small-regular); line-height: 20px; font-variant-numeric: tabular-nums; user-select: none; }
-/* In step with the first line of what it came with. */
-:is(.terminal-said, .terminal-call) .terminal-time { margin-top: var(--space-12); }
 .terminal-icon { flex: none; display: flex; align-items: center; height: 20px; color: var(--tone-fg, var(--color-fg-subtle)); }
-:is(.terminal-thought, .terminal-subagent) .terminal-icon svg { width: var(--space-14); height: var(--space-14); }
+.terminal-thought .terminal-icon svg { width: var(--space-14); height: var(--space-14); }
 /* Kind=Command, Running, Failed and No answer: the prompt, then what the command printed. */
 .terminal-prompt { flex: 1; min-width: 0; color: var(--color-fg-default); font: var(--text-code-bold); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
 .terminal-sign { color: var(--color-status-ai-fg); user-select: none; }
@@ -344,26 +453,23 @@ a.diff-card-path:hover { text-decoration: underline; }
 .terminal-command .log-text { color: var(--color-fg-muted); font: var(--text-code-small-regular); }
 .terminal-note { color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
 .terminal-note-failed { color: var(--color-status-danger-fg); }
-.terminal-more { padding: 0; border: 0; background: none; color: var(--color-status-info-fg); font: var(--text-code-small-regular); text-align: left; cursor: pointer; }
+.terminal-more { padding: 0; border: 0; background: none; color: var(--color-status-info-fg); font: var(--text-caption-medium); text-align: left; cursor: pointer; }
 .terminal-more:hover { text-decoration: underline; }
 .terminal-more:focus-visible { border-radius: var(--radius-2xs); }
 /* Kind=Thought and Kind=Subagent. */
 .terminal-thoughts { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: var(--space-2); min-width: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
 .terminal-thoughts-text { white-space: pre-wrap; overflow-wrap: anywhere; }
-.terminal-thoughts > .terminal-more { font: var(--text-caption-medium); }
 .terminal-thoughts > .terminal-note { font: var(--text-caption-regular); }
 .terminal-subagent-name { min-width: 0; color: var(--color-fg-default); font: var(--text-small-semibold); overflow-wrap: anywhere; }
 .terminal-subagent-name > span { margin-left: var(--space-6); color: var(--color-fg-subtle); font: var(--text-small-regular); }
 /* Kind=Said, Tool and Opened: a box between the commands. */
-.terminal-box { flex: 1; box-sizing: border-box; min-width: 0; padding: var(--space-12) var(--space-16); border-radius: var(--radius-2xl); background: var(--color-bg-canvas); }
-.terminal-box[open] { padding-bottom: var(--space-16); }
-.terminal-said > .terminal-row > .terminal-box { display: flex; gap: var(--space-10); }
+.terminal-box { padding: var(--space-12) var(--space-16); border-radius: var(--radius-2xl); background: var(--color-bg-canvas); }
 .terminal-said-text { flex: 1; min-width: 0; color: var(--color-fg-default); font: var(--text-body-regular); white-space: pre-wrap; overflow-wrap: anywhere; }
 .terminal-said-text > div:not(.terminal-said-who) { font: inherit; white-space: normal; }
 .terminal-said-text ul { list-style-type: disc; }
 .terminal-said-who { display: flex; align-items: center; gap: var(--space-6); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 .terminal-said-who > strong { color: var(--color-fg-default); font: var(--text-small-semibold); }
-.terminal-call-line { display: flex; align-items: center; gap: var(--space-10); list-style: none; }
+.terminal-call-line { align-items: center; list-style: none; }
 summary.terminal-call-line { cursor: pointer; }
 summary.terminal-call-line::-webkit-details-marker { display: none; }
 summary.terminal-call-line:focus-visible { border-radius: var(--radius-sm); }
@@ -371,12 +477,25 @@ summary.terminal-call-line:focus-visible { border-radius: var(--radius-sm); }
 .terminal-call-line > .icon svg { width: var(--space-14); height: var(--space-14); }
 .terminal-box[open] > .terminal-call-line > .icon { rotate: 90deg; }
 .terminal-call-name { flex: none; color: var(--color-fg-default); font: var(--text-code-bold); }
-.terminal-call-asked { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-muted); font: var(--text-code-small-regular); text-overflow: ellipsis; white-space: nowrap; }
+.terminal-call-asked { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-muted); font: var(--text-small-regular); text-overflow: ellipsis; white-space: nowrap; }
 .terminal-call-went { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 .terminal-call-failed { color: var(--color-status-danger-fg); }
-.terminal-answer { max-height: 480px; margin: var(--space-10) 0 0; padding: var(--space-8) var(--space-14); overflow: auto; border-radius: var(--radius-xl); background: var(--color-bg-surface); color: var(--color-fg-default); font: var(--text-code-small-regular); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+/* What a box opens to, under the tool's name: what it asked or answered as it was written, the words it writes, or the lines
+   that it changes. */
+.terminal-came { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-10); padding: var(--space-10) 0 0 52px; }
+.terminal-answer { max-height: 480px; margin: 0; padding: var(--space-8) var(--space-14); overflow: auto; border-radius: var(--radius-xl); background: var(--color-bg-surface); color: var(--color-fg-default); font: var(--text-code-small-regular); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
 @media print { .terminal-answer { max-height: none; overflow: visible; } }
-.terminal-answer + .terminal-note { display: block; margin-top: var(--space-8); font: var(--text-caption-regular); }
+.terminal-came > .terminal-note { font: var(--text-caption-regular); }
+.terminal-words { padding-block: var(--space-10); font: var(--text-small-regular); }
+.terminal-words > p { margin: 0; }
+.terminal-words > p + p { margin-top: var(--space-4); }
+.terminal-change { padding-inline: 0; }
+.terminal-change > .terminal-change-context { color: var(--color-fg-muted); }
+.terminal-change > div { padding: 0 var(--space-14); }
+.terminal-change > .terminal-change-added { background: var(--color-status-success-bg); color: var(--color-status-success-fg); }
+.terminal-change > .terminal-change-removed { background: var(--color-status-danger-bg); color: var(--color-status-danger-fg); }
+.terminal-change > .terminal-change-place { color: var(--color-fg-subtle); }
+@media screen and (max-width: 767px) { .terminal-came { padding-left: 0; } }
 /* Deed: a thing an agent did, in words, in a list of its latest. Its face is the icon of what it did, on an agent's ground,
    and filled while it is doing it. One that opens shows what came of it, under its words. */
 .deeds { margin: 0; padding: var(--space-8) 0; list-style: none; }

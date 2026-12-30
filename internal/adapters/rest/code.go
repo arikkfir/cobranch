@@ -31,6 +31,8 @@ type Code interface {
 	FollowBranches(ctx context.Context, v code.Viewer, repoID uuid.UUID) (<-chan []code.Branch, error)
 	Branch(ctx context.Context, v code.Viewer, repoID uuid.UUID, name string) (code.Branch, error)
 	FollowBranch(ctx context.Context, v code.Viewer, repoID uuid.UUID, name string) (<-chan code.Branch, error)
+	WrittenOverview(ctx context.Context, v code.Viewer, repoID uuid.UUID) (code.WrittenOverview, error)
+	FollowWrittenOverview(ctx context.Context, v code.Viewer, orgID, repoID uuid.UUID) (<-chan code.WrittenOverview, error)
 	MergeQueue(ctx context.Context, v code.Viewer, repoID uuid.UUID) (code.MergeQueue, error)
 	FollowMergeQueue(ctx context.Context, v code.Viewer, repoID uuid.UUID) (<-chan code.MergeQueue, error)
 	History(ctx context.Context, v code.Viewer, repoID uuid.UUID, q code.HistoryQuery) (code.Page, error)

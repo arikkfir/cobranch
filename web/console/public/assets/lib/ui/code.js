@@ -112,6 +112,74 @@ export const commitStop = ({ face, title, href, by, note, value, isPicked = fals
   h("p", { class: "commit-stop-by" }, by), note ? h("p", { class: "commit-stop-by" }, note) : null));
 export const pickCommitStop = (stops, value) => stops.querySelectorAll("button.commit-stop-title").forEach((title) => title.setAttribute("aria-pressed", String(title.getAttribute("value") === value)));
 
+// commitGraph is a row's part of the lines that a history's commits are on: at, the lane of the row's own commit, whose dot
+// it draws, through, the lanes that pass the row, comes, those that lead down to the dot, and leaves, those that lead on from
+// it. Without at, as over a day's commits, the lanes pass alone. It is as wide as the lanes it holds, and stretches to the
+// height of its row, in a hundredth of which it is drawn, but for its strokes.
+const laneStep = 16, laneStart = 12; // pixels
+const laneAt = (lane) => laneStart + laneStep * lane;
+export function commitGraph({ at, through = [], comes = [], leaves = [] }) {
+  const width = laneAt(Math.max(0, at ?? 0, ...through, ...comes, ...leaves)) + laneStep, ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+  for (const [name, value] of Object.entries({ width, height: "100%", viewBox: "0 0 " + width + " 100", preserveAspectRatio: "none" })) svg.setAttribute(name, String(value));
+  const line = (lane, d) => {
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("class", laneClass(lane));
+    path.setAttribute("d", d);
+    svg.append(path);
+  };
+  const x = laneAt(at);
+  through.forEach((lane) => line(lane, "M" + laneAt(lane) + " 0V100"));
+  comes.forEach((lane) => line(lane, "M" + laneAt(lane) + (lane === at ? " 0V50" : " 0V22L" + x + " 50")));
+  leaves.forEach((lane) => line(lane, "M" + x + (lane === at ? " 50V100" : " 50L" + laneAt(lane) + " 78V100")));
+  return h("span", { class: "commit-graph", "aria-hidden": "true" }, svg, at === undefined ? null : h("span", { class: "commit-dot " + laneClass(at), style: "left:" + x + "px" }));
+}
+// laneClass has the colour of a lane: the first is main's ink, and the others have three colours in turn.
+const laneClass = (lane) => "commit-lane-" + (lane ? 1 + ((lane - 1) % 3) : 0);
+
+// commitDays are the commits of a history by day, with name, and commitDay one of them: its rows under its title, with graph,
+// the lanes that pass between the commits of the day before and its own. roomForLanes makes room for as many lanes beside
+// each of days.
+export const commitDays = (attrs) => h("div", { class: "commit-days", ...attrs });
+export const commitDay = (title, rows, graph) => h("section", { class: "commit-day" }, h("h3", { class: "commit-day-title" }, graph, title), rows);
+export const commitRows = () => h("ol", { class: "commit-rows" });
+export const roomForLanes = (days, laneCount) => days.style.setProperty("--commit-lanes-width", laneAt(laneCount) + "px");
+
+// commitRow is a Commit row: a commit of a history, beside graph, its part of the lines. face is its author's, title leads to
+// href, whole says the title as it was written, and by says who did what, and when. branch, what the commit came in with,
+// marks, how its checks stand, sha, a link, and copy, a button, are the row's end.
+export const commitRow = ({ graph, face, title, isCode = false, whole, href, by, branch, marks, sha, copy }) => h("li", { class: "commit-row" }, graph, face,
+  h("div", { class: "commit-row-words" }, nameLink("commit-row-title" + (isCode ? " commit-row-code" : ""), href, title, whole), h("p", { class: "commit-row-by" }, by)),
+  branch ? h("span", { class: "commit-row-branch" }, branch) : null, marks ? h("div", { class: "commit-row-marks" }, marks) : null, h("code", { class: "commit-row-sha" }, sha), copy);
+
+// mergeStops are the stops of a line of merges, with name, the newest first, and mergeStop one of them, whose title, a
+// heading, is a branch's that landed, or, not isMerge, a commit's that was pushed there. branch leads to that branch, by says who
+// landed it, with what, and when; marks, chip, sha and copy are its end. A stop with toggle opens to what came with it: a press
+// anywhere on it calls toggle. One without has a title that leads to href. openMergeStop shows content under stop, or with
+// none closes it, and openStopKeys are the keys of the stops in el that are open.
+export function mergeStop({ isMerge = true, key, title, isCode = false, href, branch, by, marks, chip, sha, copy, toggle }) {
+  const words = "merge-stop-name" + (isCode ? " merge-stop-code" : "");
+  return h("li", { class: "merge-stop", "data-key": key }, h("div", { class: "merge-stop-head" }, h("span", { class: "merge-stop-disc" }, icon(isMerge ? "git-merge" : "git-commit-horizontal")),
+    h("div", { class: "merge-stop-words" }, h("div", { class: "merge-stop-line" },
+      h("h3", { class: "merge-stop-title" }, toggle ? h("button", { class: words, type: "button", "aria-expanded": "false", onclick: toggle }, title) : nameLink(words, href, title)),
+      branch ? h("span", { class: "merge-stop-branch" }, branch) : null), h("p", { class: "merge-stop-by" }, by)),
+    h("div", { class: "merge-stop-end" }, marks ? h("div", { class: "merge-stop-marks" }, marks) : null, chip, h("code", { class: "merge-stop-sha" }, sha), copy), toggle ? icon("chevron-right") : null));
+}
+export const mergeStops = (attrs) => h("ol", { class: "merge-stops", ...attrs });
+export function openMergeStop(stop, content) {
+  stop.querySelector(".merge-stop-name").setAttribute("aria-expanded", String(Boolean(content)));
+  stop.classList.toggle("merge-stop-open", Boolean(content));
+  stop.replaceChildren(stop.firstChild, ...(content ? [h("div", { class: "merge-stop-brought" }, content)] : []));
+}
+export const openStopKeys = (el) => [...el.querySelectorAll(".merge-stop-open")].map((stop) => stop.getAttribute("data-key"));
+
+// broughtCommits are what a stop of a line of merges opens to, each a Brought commit: its title, as it was written, which leads
+// to href, marks, how its checks stand, by, its author, and sha, a link. broughtNote says what else there is to say under
+// them, or in their place, with the icon glyph names, for a failure.
+export const broughtCommits = (rows) => h("ol", { class: "brought-commits" }, rows);
+export const broughtCommit = ({ title, href, marks, by, sha }) => h("li", { class: "brought-commit" }, icon("git-commit-horizontal"), nameLink("brought-commit-title", href, title, title), marks,
+  h("span", { class: "brought-commit-by" }, by), h("code", { class: "brought-commit-sha" }, sha));
+export const broughtNote = (words, action, glyph) => h("p", { class: "brought-note" + (glyph ? " brought-note-failed" : "") }, glyph ? icon(glyph) : null, h("span", {}, words), action);
+
 // tree is the list that holds a directory's rows.
 export const tree = (rows) => h("ul", { class: "tree" }, rows);
 
@@ -327,10 +395,13 @@ export const logText = (runs) => h("span", { class: "log-text" }, runs.map(({ te
 }));
 
 // terminal is the list of what an agent did in its task, and each function after it a Terminal step. at says when the
-// step came, { words, exactly }, and inner whether a subagent took it.
-export const terminal = () => h("ol", { class: "terminal" });
-const terminalStep = (kind, at, ...parts) => h("li", { class: "terminal-step terminal-" + kind + (at.inner ? " terminal-inner" : "") }, terminalRow(at, parts));
-const terminalRow = (at, ...parts) => h("div", { class: "terminal-row" }, h("span", { class: "terminal-time", title: at?.exactly }, at?.words), parts);
+// step came, { words, exactly }, and inner whether a subagent took it. layoutClass is the class that a page sets the list's
+// layout by.
+export const terminal = (layoutClass) => h("ol", { class: "terminal" + (layoutClass ? " " + layoutClass : "") });
+const terminalItem = (kind, at, content) => h("li", { class: "terminal-step terminal-" + kind + (at.inner ? " terminal-inner" : "") }, content);
+const terminalRow = (at, ...parts) => h("div", { class: "terminal-row" }, terminalTime(at), parts);
+const terminalTime = (at) => h("span", { class: "terminal-time", title: at?.exactly }, at?.words);
+const terminalStep = (kind, at, ...parts) => terminalItem(kind, at, terminalRow(at, parts));
 // terminalIcon is a step's icon in its tone: a neutral one takes no tone, and is as quiet as the step's time.
 const terminalIcon = (glyph, tone, label) => h("span", { class: tone === "neutral" ? "terminal-icon" : "terminal-icon tone-" + tone }, icon(glyph, label));
 
@@ -353,19 +424,34 @@ export function terminalThought(at) {
 // terminalSubagent names the subagent whose steps follow.
 export const terminalSubagent = (at, name) => terminalStep("subagent", at, terminalIcon("bot", "ai"), h("span", { class: "terminal-subagent-name" }, name, h("span", {}, "subagent")));
 
-// terminalSaid is what someone said, in a box: said is its text and elements, after an icon, { glyph, tone, label }. With
-// who, { name, note }, the box starts with who said it, for anyone but the task's agent.
-export const terminalSaid = (at, { glyph, tone, label }, who, ...said) => terminalStep("said", at, h("div", { class: "terminal-box" }, terminalIcon(glyph, tone, label),
-  h("div", { class: "terminal-said-text" }, who ? h("div", { class: "terminal-said-who" }, h("strong", {}, who.name), who.note) : null, said)));
+// terminalSaid is what someone said, in a box with its time: said is its text and elements, after an icon, { glyph, tone,
+// label }. With who, { name, note }, the box starts with who said it, for anyone but the task's agent.
+export const terminalSaid = (at, { glyph, tone, label }, who, ...said) => terminalItem("said", at, h("div", { class: "terminal-box" }, terminalRow(at, terminalIcon(glyph, tone, label),
+  h("div", { class: "terminal-said-text" }, who ? h("div", { class: "terminal-said-who" }, h("strong", {}, who.name), who.note) : null, said))));
 
-// terminalCall is a call of another tool than the shell: its name, what it asked in one line, and how it went. With
-// answer, { texts, note, open, toggle }, the box opens to texts, with note after them, and tells toggle whether it is open.
-export function terminalCall(at, { name, asked, went, failed }, answer) {
-  const line = [terminalIcon("command", "neutral"), h("span", { class: "terminal-call-name" }, name), h("span", { class: "terminal-call-asked" }, asked),
+// terminalCall is a call of another tool than the shell, in a box with its time: the tool's icon, glyph, and its name, what
+// it asked in one line, and how it went. With answer, { content, note, open, toggle }, the box opens to content, each part
+// a terminalAnswer, a terminalChange or a terminalWords, with note after it, and tells toggle whether it is open.
+export function terminalCall(at, { glyph, name, asked, went, failed }, answer) {
+  const line = [terminalTime(at), terminalIcon(glyph, "neutral"), h("span", { class: "terminal-call-name" }, name), h("span", { class: "terminal-call-asked" }, asked),
     h("span", { class: failed ? "terminal-call-went terminal-call-failed" : "terminal-call-went" }, went)];
-  if (!answer) return terminalStep("call", at, h("div", { class: "terminal-box" }, h("div", { class: "terminal-call-line" }, line)));
-  return terminalStep("call", at, h("details", { class: "terminal-box", open: answer.open || null, ontoggle: (e) => answer.toggle(e.currentTarget.open) },
-    h("summary", { class: "terminal-call-line" }, line, icon("chevron-right")), answer.texts.map((text) => h("pre", { class: "terminal-answer" }, text)), answer.note ? terminalNote(answer.note) : null));
+  if (!answer) return terminalItem("call", at, h("div", { class: "terminal-box" }, h("div", { class: "terminal-row terminal-call-line" }, line)));
+  return terminalItem("call", at, h("details", { class: "terminal-box", open: answer.open || null, ontoggle: (e) => answer.toggle(e.currentTarget.open) },
+    h("summary", { class: "terminal-row terminal-call-line" }, line, icon("chevron-right")), h("div", { class: "terminal-came" }, answer.content, answer.note ? terminalNote(answer.note) : null)));
+}
+
+// terminalAnswer is a text that a call asked or answered, as it was written. terminalWords is one that a person reads, such
+// as an agent's notes, a line of it each. terminalChange is what a call changes in a file: its lines, each { kind, text },
+// kind one of context, added, removed and place, which says where the lines after it are.
+export const terminalAnswer = (text) => h("pre", { class: "terminal-answer" }, text);
+export const terminalWords = (lines) => h("div", { class: "terminal-answer terminal-words" }, lines.map((line) => h("p", {}, line)));
+export function terminalChange(lines) {
+  const runs = [];
+  for (const { kind, text } of lines) {
+    const line = (signs[kind] ? signs[kind] + " " : "") + text, last = runs.at(-1);
+    if (last?.kind === kind) last.lines.push(line); else runs.push({ kind, lines: [line] });
+  }
+  return h("div", { class: "terminal-answer terminal-change" }, runs.map(({ kind, lines }) => h("div", { class: "terminal-change-" + kind }, lines.join("\n"))));
 }
 
 // deedsOf is a list of the latest things an agent did, each a Deed (deed), in words where the terminal has them as they were.

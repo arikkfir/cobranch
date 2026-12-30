@@ -81,6 +81,8 @@
     "/orchard/activity/month?period=last-month",
     "/orchard/activity/month?period=last-30-days",
     "/@builder",
+    "/@ines",
+    "/@rosa",
     "/orchard/agents/*/issues",
     "/orchard/agents/*/tasks",
     "/orchard/agents/*/setup",

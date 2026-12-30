@@ -12,9 +12,9 @@ import { logo, mark } from "../public/assets/lib/brand.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { ghostButton } from "../public/assets/lib/ui/actions.js";
-import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, cover, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, eventSubject, fact, factsOf,
+import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, cover, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, eventSubject, fact, factsOf, figuresOf,
   failure, hero, hint, inkTile, invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, noValue, pageHeader, pageTitle, panel, panelButtons, panelForm, panelNote, panelOr, panelSection,
-  panelViewer, reportCard, rowAside, sectionHeader, sectionTitle, settingsCard, showLead, sideAside, sideFacts, sideHeader, sideLine, sideLines, sideNote, sideSection, standing, standings, statusSentence, wayIn, waysForward,
+  panelViewer, reportCard, rowAside, sectionHeader, sectionTitle, settingsCard, showLead, sideAside, sideCard, sideFacts, sideHeader, sideLine, sideLines, sideNote, sideSection, standing, standings, statusSentence, wayIn, waysForward,
   waysIn, well } from "../public/assets/lib/ui/containers.js";
 import { statusDisc } from "../public/assets/lib/ui/status.js";
 
@@ -45,6 +45,8 @@ for (const { name, drawn, markup } of [
   { name: "an Empty state of a failure, for a whole page, with an action", drawn: emptyState("bot", "No such agent", ["It is ", h("i"), "."], retry(), { tone: "danger", titleTag: "h1" }),
     markup: `<div class="empty-state">${statusDisc("danger", "bot", { size: 40 }).outerHTML}<div class="empty-state-text"><h1 class="empty-state-title">No such agent</h1><p class="empty-state-description">It is <i></i>.</p></div>` +
       `<div class="empty-state-action">${retry().outerHTML}</div></div>` },
+  { name: "a large Empty state", drawn: emptyState("bot", "No agents yet", "Make one.", null, { large: true }),
+    markup: `<div class="empty-state empty-state-large">${statusDisc("neutral", "bot", { size: 64 }).outerHTML}<div class="empty-state-text"><h2 class="empty-state-title">No agents yet</h2><p class="empty-state-description">Make one.</p></div></div>` },
   { name: "an Empty state alone in a card", drawn: emptyCard("bot", "No agents yet", "Make one."), markup: `<section class="card">${emptyState("bot", "No agents yet", "Make one.").outerHTML}</section>` },
   { name: "Ways forward", drawn: waysForward(h("i"), h("b")), markup: `<div class="ways-forward"><section class="card"><i></i></section><section class="card"><b></b></section></div>` },
   { name: "a Settings card", drawn: settingsCard({ title: "Models" }, h("i"), null), markup: `<section class="card settings-card"><header class="settings-card-header"><div class="settings-card-text"><h2 class="settings-card-title">Models</h2></div></header><i></i></section>` },
@@ -76,6 +78,7 @@ for (const { name, drawn, markup } of [
   { name: "a List row on its page, with words between its title and its end", drawn: listRow({ title: "Load test", href: "/a", words: "By the hour" }, rowAside("now", { width: "time" })),
     markup: `<li class="list-row"><div class="list-row-text"><div class="list-row-title"><a class="list-row-name" href="/a" data-nav="">Load test</a></div></div><div class="list-row-words">By the hour</div><div class="list-row-ends"><span class="list-row-aside list-row-aside-time">now</span></div></li>` },
   { name: "a List that stacks where it is narrow", drawn: listOf(h("li"), { onPage: true, stacks: true }), markup: `<ul class="list list-on-page list-stacks"><li></li></ul>` },
+  { name: "a List row on its page, with dots in its middle", drawn: listRow({ title: "main", dots: h("i") }), markup: '<li class="list-row"><div class="list-row-text"><div class="list-row-title"><span class="list-row-name">main</span></div></div><div class="list-row-dots"><i></i></div></li>' },
   { name: "a List row whose words someone is behind, and its thing's number", drawn: listRow({ title: "ci/test", number: "#7", href: "/7", face: h("i"), words: "Noa pushed" }, rowAside([h("span", {}, "41s"), h("span", {}, "waited 9s")], { width: "times" })),
     markup: `<li class="list-row"><div class="list-row-text"><div class="list-row-title"><a class="list-row-name" href="/7" data-nav="">ci/test <span class="list-row-number">#7</span></a></div></div><div class="list-row-words list-row-words-led"><i></i><span class="list-row-said">Noa pushed</span></div><div class="list-row-ends"><span class="list-row-aside list-row-aside-times"><span>41s</span><span>waited 9s</span></span></div></li>` },
   { name: "a List row that has more to say under its words, where something is wrong", drawn: listRow({ title: "Preview", href: "/p", words: "example.com", note: { words: "No room", tone: "danger" } }),
@@ -138,8 +141,14 @@ for (const { name, drawn, markup } of [
     markup: `<header class="page-header"><div class="page-header-text"><div class="page-header-line"><h1 class="page-header-title">Agents</h1></div><p class="page-header-description">Actors like <b>people</b></p></div><div class="page-header-actions">${retry().outerHTML}</div></header>` },
   { name: "a Page header led by whom it is about, whose line is cut", drawn: pageHeader({ lead: h("i"), glyph: "eye", title: "Builder", mark: [h("s"), null], description: ["Anthropic", " · no tasks"], cut: true }),
     markup: `<header class="page-header page-header-led"><i></i><div class="page-header-text"><div class="page-header-line">${glyph("eye")}<h1 class="page-header-title">Builder</h1><s></s></div><p class="page-header-description page-header-cut">Anthropic · no tasks</p></div></header>` },
-  { name: "a Page header of a task, by its number, whose line would be cut if it had one", drawn: pageHeader({ number: 9, title: "Speed up checkout", cut: true }),
-    markup: `<header class="page-header"><div class="page-header-text"><div class="page-header-line"><span class="page-header-number">#9</span><h1 class="page-header-title">Speed up checkout</h1></div></div></header>` },
+  { name: "a Page header whose line would be cut if it had one", drawn: pageHeader({ title: "Speed up checkout", cut: true }),
+    markup: `<header class="page-header"><div class="page-header-text"><div class="page-header-line"><h1 class="page-header-title">Speed up checkout</h1></div></div></header>` },
+  { name: "a Page header that tells how its thing came to be", drawn: pageHeader({ title: "Speed up checkout", story: ["A review of ", h("a", { href: "/7" }, "#7"), "."] }),
+    markup: `<header class="page-header page-header-told"><div class="page-header-text"><div class="page-header-line"><h1 class="page-header-title">Speed up checkout</h1></div><p class="page-header-story">A review of <a href="/7">#7</a>.</p></div></header>` },
+  { name: "a Side card of facts", drawn: sideCard("Task #231", null, factsOf(fact("Kind", "Review"))),
+    markup: `<section class="card side-card"><header class="side-card-header"><h2 class="side-card-title">Task #231</h2></header><dl class="facts"><div class="fact"><dt class="fact-label">Kind</dt><dd class="fact-value">Review</dd></div></dl></section>` },
+  { name: "a Side card of figures, with an amount", drawn: sideCard("Spend", [h("strong", {}, "$1"), " of $8"], figuresOf(fact("Turns", "9"))),
+    markup: `<section class="card side-card"><header class="side-card-header"><h2 class="side-card-title">Spend</h2><span class="side-card-amount"><strong>$1</strong> of $8</span></header><dl class="facts facts-figures"><div class="fact"><dt class="fact-label">Turns</dt><dd class="fact-value">9</dd></div></dl></section>` },
   { name: "a page's title in code type", drawn: pageTitle("feature/push-worker", { code: true }), markup: `<h1 class="page-header-title page-header-code">feature/push-worker</h1>` },
   { name: "a large Page header, which says on a phone how its place stands", drawn: pageHeader({ title: "website", code: true, large: true, description: "The shop", standing: [h("b", {}, "main is live"), "."] }),
     markup: `<header class="page-header page-header-large"><div class="page-header-text"><div class="page-header-line"><h1 class="page-header-title page-header-code">website</h1></div><p class="page-header-description">The shop</p>` +
@@ -161,6 +170,8 @@ for (const { name, drawn, markup } of [
   { name: "a Hero of one thing among others, with nothing more to say", drawn: hero("rotate.go changed today.", null, { size: "m" }), markup: '<header class="hero hero-m"><h1 class="hero-title">rotate.go changed today.</h1></header>' },
   { name: "a Hero whose first words say how its one thing went, in a tone", drawn: hero("test failed.", "Exited 1.", { size: "m", leadTone: "danger" }),
     markup: `<header class="hero hero-m"><h1 class="hero-title"><span class="hero-lead-toned tone-danger">test failed.</span> <span class="hero-rest">Exited 1.</span></h1></header>` },
+  { name: "a Hero of a person, some of whose work waits for the viewer", drawn: hero("Noa Levi", h("code", {}, "@noa"), { lead: h("i"), under: "A Developer.", underWaits: "One branch waits." }),
+    markup: '<header class="hero hero-led"><div class="hero-line"><i></i><div class="hero-text"><h1 class="hero-title">Noa Levi <span class="hero-rest"><code>@noa</code></span></h1><p class="hero-under">A Developer. <strong class="hero-under-waits">One branch waits.</strong></p></div></div></header>' },
   { name: "a Hero whose rest waits for the viewer, under a line, with actions", drawn: hero("Production runs.", "Its next delivery waits.", { over: "storefront", waits: true, actions: [retry(), null] }),
     markup: `<header class="hero"><p class="hero-over">storefront</p><h1 class="hero-title">Production runs. <span class="hero-rest hero-rest-waits">Its next delivery waits.</span></h1><div class="hero-actions">${retry().outerHTML}</div></header>` },
   { name: "a Cover of what its viewer can't open", drawn: cover("listed"), markup: `<div class="cover cover-listed" aria-hidden="true"><span class="cover-lock">${glyph("lock")}</span></div>` },
@@ -213,6 +224,7 @@ for (const { name, drawn, markup } of [
   { name: "Ways in, by a letter and by an avatar", drawn: waysIn([wayIn({ lead: "Google", name: "Continue with Google", href: "/g" }), wayIn({ lead: h("i"), name: "Noa Levi", end: h("s"), href: "/n" })]),
     markup: `<ul class="ways-in"><li><a class="way-in" href="/g"><span class="way-in-letter" aria-hidden="true">G</span><span class="way-in-name">Continue with Google</span></a></li>` +
       `<li><a class="way-in" href="/n"><i></i><span class="way-in-name">Noa Levi</span><s></s></a></li></ul>` },
+  { name: "a small Ink tile, of a name", drawn: inkTile({ name: "Acme", small: true }), markup: '<span class="ink-tile ink-tile-small" aria-hidden="true">A</span>' },
   { name: "an Ink tile of an icon", drawn: inkTile({ glyph: "eye" }), markup: `<span class="ink-tile" aria-hidden="true">${glyph("eye")}</span>` },
   { name: "an App and person", drawn: appAndPerson(h("i")),
     markup: `<div class="app-and-person" aria-hidden="true">${inkTile({ glyph: "square-terminal" }).outerHTML}<span class="app-and-person-line"></span><span class="app-and-person-stop"></span><span class="app-and-person-line app-and-person-next"></span><i></i></div>` },

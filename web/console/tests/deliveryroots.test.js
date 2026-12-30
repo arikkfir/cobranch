@@ -1,13 +1,15 @@
 // Tests of lib/deliveryroots.js and lib/sentences/deliveryroots.js: what the card of a delivery's root says of it, for each
 // kind of root and each way that one goes. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import "./support/shell.js";
 
 const { rootCard } = await import("../public/assets/lib/deliveryroots.js");
 
 const digest = "sha256:" + "9c1f4e2a7b3d".padEnd(64, "0"), otherDigest = "sha256:" + "e41b90aa3c77".padEnd(64, "1");
-const ago = (secondCount) => new Date(Date.now() - secondCount * 1000 - 200).toISOString();
+// The clock stands still, so that however slow the machine is, a time that is said in seconds is the one that a test names.
+mock.timers.enable({ apis: ["Date"], now: Date.now() });
+const ago = (secondCount) => new Date(Date.now() - secondCount * 1000).toISOString();
 const over = { state: "succeeded", startedAt: ago(100), endedAt: ago(60) }, failed = { ...over, state: "failed" }, running = { state: "running", get startedAt() { return ago(40); }, endedAt: undefined };
 const image = (state, destinations) => ({ image: [{ name: "site", state, source: "artifact image of run #412", sourceDigest: digest, destinations }] });
 const bucket = (state, counts, objects, more) => ({ bucket: [{ name: "pages", state, source: "artifact pages of run #42", destination: "gs://example-docs/", counts, objects, ...more }] });
@@ -124,6 +126,8 @@ test("the card of a Terraform root", (t) => tested(t, "terraform", [
     want: { title: "storage destroyed one resource.", mark: "Destroyed", changes: ["danger | Destroyed | google_iam.writer"] } },
   { name: "in a state that the Console doesn't list yet, as is what its plan does to a resource", reports: terraform({ state: "imported", resources: [{ address: "google_iam.writer", actions: ["import"] }] }),
     want: { title: "storage is imported.", mark: "Imported", changes: ["neutral | To import | google_iam.writer"] } },
+  { name: "whose report names no action for a resource", reports: terraform({ state: "applied", changeCount: 1, resources: [{ address: "google_iam.writer", actions: null, result: "applied" }] }),
+    want: { title: "storage changed one resource.", mark: "Applied", changes: ["warning | Changed | google_iam.writer"] } },
 ]));
 
 test("the card of a Kubernetes root", (t) => tested(t, "kubernetes", [
@@ -145,10 +149,16 @@ test("the card of a Kubernetes root", (t) => tested(t, "kubernetes", [
     want: { title: "app changed its one object.", about: "Its object is healthy.", mark: "Applied", changes: ["success | Added | Service/api"] } },
   { name: "whose objects a later delivery has applied since", root: { objects: [touched("Service", "api", "created"), touched("Service", "web", "created")] }, reports: { objects: [object("Service", "api", "degraded", { delivery: 19 })] },
     want: { title: "app changed both of its objects.", about: "A later delivery has applied them since: the environment\u2019s page says how they are now.", mark: "Applied", changes: ["success | Added | Service/api", "success | Added | Service/web"] } },
+  { name: "that changed one more than a card lists at first, and left one as it was", root: { objects: [...Array.from({ length: 9 }, (_, i) => touched("Service", "s" + i, "created")), touched("Service", "same", "unchanged")] },
+    want: { title: "app changed nine of its ten objects.", mark: "Applied", changes: [...Array.from({ length: 9 }, (_, i) => "success | Added | Service/s" + i), "neutral | No change | Service/same"] } },
   { name: "that changed nothing", unfolded: ["app/same"], root: { objects: [touched("Service", "api", "unchanged"), touched("Service", "web", "unchanged")] }, reports: { objects: [object("Service", "api", "healthy"), object("Service", "web", "healthy")] },
     want: { title: "app changed none of its two objects.", about: "All of its objects are healthy.", mark: "No change", changes: ["neutral | No change | Service/api", "neutral | No change | Service/web"] } },
   { name: "alone in its delivery, before roots had names", root: { name: "*" }, reports: { objects: [object("Service", "api", "healthy", { root: undefined, delivery: undefined })] },
-    want: { title: "All roots runs one object.", about: "Its object is healthy.", mark: "Applied", changes: ["neutral | No change | Service/api"] } },
+    want: { title: "The delivery runs one object.", about: "Its object is healthy.", mark: "Applied", changes: ["neutral | No change | Service/api"] } },
+  { name: "that stands for all that its target lists none of, which the delivery applied together", root: { name: "*", objects: [touched("Service", "api", "configured"), touched("Service", "web", "unchanged")] }, unfolded: ["*/same"],
+    want: { title: "The delivery changed one of its two objects.", mark: "Applied", changes: ["warning | Changed | Service/api", "neutral | No change | Service/web"] } },
+  { name: "that stands for all, at work", d: { state: "applying" }, root: { ...running, name: "*" }, want: { title: "The delivery runs now, for 40 s.", about: "Cobranch is at work on it. What it changed shows here once it is done.", mark: "Running" } },
+  { name: "that stands for all, and failed", d: { state: "failed" }, root: { ...failed, name: "*", reason: "kustomize build exited 1" }, want: { title: "The delivery failed after 40 s.", about: "Kustomize build exited 1.", mark: "Failed" } },
   { name: "that its commit dropped", e: { namespace: "shop" }, root: { startedAt: undefined, endedAt: undefined, objects: [touched("Service", "worker", "pruned"), touched("Deployment", "worker", "pruned")] },
     want: { title: "app is gone from cobranch.yaml.", about: "This delivery didn\u2019t run it, and deleted two objects it had applied.", mark: "Pruned", facts: ["Namespace: shop"], changes: ["danger | Pruned | Service/worker", "danger | Pruned | Deployment/worker"] } },
   { name: "of a teardown, its environment's last objects those that it deleted", d: { kind: "teardown" }, root: { objects: [touched("Deployment", "api", "pruned"), touched("Service", "api", "pruned")] },

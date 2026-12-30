@@ -57,7 +57,7 @@ sequenceDiagram
     Git->>DB: the default model, its provider's key secret and its prices
     Git->>Model: system message, icon names and README text
     Model-->>Git: one icon name
-    Git->>DB: icon_spend row, then the icon
+    Git->>DB: repository_spend row, then the icon
     DB-->>Console: the row's change notifies the repository's followers
 ```
 
@@ -68,11 +68,11 @@ sequenceDiagram
 
 ## What it costs
 
-Each call's tokens and cost go to table `icon_spend`. The cost comes from the model catalog's prices, and is zero when the catalog has no prices for the model. The organization's spend counts these calls under their model, with no task, beside its agents' calls. The overview counts them on their day and against their repository. The Quotas page's "Spent this month" counts them too. A README is sent only when it changes or the default model changes, so each README costs one short call.
+Each call's tokens and cost go to table `repository_spend`, whose `purpose` tells them from those of [written overviews](./written-overviews.mdx). The cost comes from the model catalog's prices, and is zero when the catalog has no prices for the model. The organization's spend counts these calls under their model, with no task, beside its agents' calls. The overview counts them on their day and against their repository. The Quotas page's "Spent this month" counts them too. A README is sent only when it changes or the default model changes, so each README costs one short call.
 
 ## The API and the Console
 
-`RepositorySummary.icon` (REST and GraphQL) is the icon's name. It is absent for the folder glyph. Visitors read the table as they read the repository: only a public repository's row. `icon_spend` is closed to visitors, like all spend.
+`RepositorySummary.icon` (REST and GraphQL) is the icon's name. It is absent for the folder glyph. Visitors read the table as they read the repository: only a public repository's row. `repository_spend` is closed to visitors, like all spend.
 
 A repository's row in the island's menu draws the named icon at the glyph's size, 16 px, in the glyph's colour, and the visibility icon after the name. Figma: [Nav/Sub item with picked icons](https://www.figma.com/design/ZJVoycorwQStSjh89hnSrK/Cobranch?node-id=612-159424), [Dark](https://www.figma.com/design/ZJVoycorwQStSjh89hnSrK/Cobranch?node-id=613-161159).
 

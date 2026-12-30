@@ -5,20 +5,11 @@ import (
 
 	"github.com/google/uuid"
 
-	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/code"
 )
 
-// IconSpend is a call of an organization's model that picked a repository's icon, as a Store recorded it.
-type IconSpend struct {
-	OrgID, RepoID uuid.UUID
-	Model         code.IconModel
-	Usage         agents.Usage
-	Cost          agents.USD
-}
-
 // IconsDue lists at most limit of Mains, each repository with main's head, what Icons holds for it and its
-// organization's default model in IconModels, whose icon is due: Icons holds none at that head, or its README was read
+// organization's default model in DefaultModels, whose icon is due: Icons holds none at that head, or its README was read
 // but that model didn't pick it. A repository in IconsFailed isn't due.
 func (s *Store) IconsDue(_ context.Context, limit int) ([]code.IconDue, error) {
 	if s.Fail != nil {
@@ -28,7 +19,7 @@ func (s *Store) IconsDue(_ context.Context, limit int) ([]code.IconDue, error) {
 	for _, d := range s.Mains {
 		found, ok := s.Icons[d.RepoID]
 		d.Found, d.DefaultModel = found, ""
-		if m, has := s.IconModels[d.OrgID]; has {
+		if m, has := s.DefaultModels[d.OrgID]; has {
 			d.DefaultModel = m.String()
 		}
 		due := !ok || found.Commit != d.Head || (found.README != "" && found.PickedBy != d.DefaultModel)
@@ -64,20 +55,20 @@ func (s *Store) MarkIconFailed(_ context.Context, _, repoID uuid.UUID) error {
 	return nil
 }
 
-// IconModel finds the organization's default model in IconModels.
-func (s *Store) IconModel(_ context.Context, orgID uuid.UUID) (code.IconModel, bool, error) {
+// DefaultModel finds the organization's default model in DefaultModels.
+func (s *Store) DefaultModel(_ context.Context, orgID uuid.UUID) (code.DefaultModel, bool, error) {
 	if s.Fail != nil {
-		return code.IconModel{}, false, s.Fail
+		return code.DefaultModel{}, false, s.Fail
 	}
-	m, ok := s.IconModels[orgID]
+	m, ok := s.DefaultModels[orgID]
 	return m, ok, nil
 }
 
-// RecordIconSpend records the call in IconSpends.
-func (s *Store) RecordIconSpend(_ context.Context, orgID, repoID uuid.UUID, m code.IconModel, u agents.Usage, cost agents.USD) error {
+// RecordRepositorySpend records the call in Spends.
+func (s *Store) RecordRepositorySpend(_ context.Context, spend code.RepositorySpend) error {
 	if s.Fail != nil {
 		return s.Fail
 	}
-	s.IconSpends = append(s.IconSpends, IconSpend{OrgID: orgID, RepoID: repoID, Model: m, Usage: u, Cost: cost})
+	s.Spends = append(s.Spends, spend)
 	return nil
 }

@@ -38,3 +38,5 @@ async function readPage(pathOrURL, signal) {
   const next = /<([^>]*)>\s*;\s*rel="next"/.exec(r.headers.get("Link") || "");
   return { data, next: next ? new URL(next[1], url).href : null, tag: r.headers.get("ETag") };
 }
+// apiPathOf is the API's path of a page that apiPage reads, by which a page that follows it waits on it.
+export const apiPathOf = (pathOrURL) => (pathOrURL.startsWith("/") ? pathOrURL : pathOrURL.slice(new URL(config.restURL + "/v1", location.href).href.length));

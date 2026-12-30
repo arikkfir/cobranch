@@ -5,7 +5,7 @@
 import { h } from "./dom.js";
 import { whenExactly } from "./format.js";
 import { chartOf, notesLines } from "./releases.js";
-import { rootName } from "./sentences/delivery.js";
+import { rootName, rootSubject } from "./sentences/delivery.js";
 import { bucketReport, helmReport, imageReport, kubernetesReport, otherReport, shortDigest, stoppedReport, terraformReport } from "./sentences/deliveryroots.js";
 import { ghostButton } from "./ui/actions.js";
 import { cardPart, fact, factsOf, reportCard, well } from "./ui/containers.js";
@@ -42,7 +42,7 @@ export function rootCard(d, r, roots, { e, reports, unfolded }) {
   const given = { e, image: reported(reports.image), bucket: reported(reports.bucket), terraform: reported(reports.terraform), objects: (reports.objects || []).filter((o) => (o.root || "*") === r.name) };
   const { report, facts } = kinds[r.kind] || otherKind, { says, about, mark: [tone, word], rows = [], quiet = [], outputs = [], notes } = { ...report(d, r, roots, given), ...stoppedReport(r) };
   const reportedAt = given[r.kind]?.reportedAt;
-  return reportCard({ glyph: glyphs[r.kind] || "circle-dashed", name: rootName(r), says, about, mark: pill(word, { tone, title: reportedAt ? "Reported " + whenExactly(reportedAt) : null }),
+  return reportCard({ glyph: glyphs[r.kind] || "circle-dashed", name: rootSubject(r), says, about, mark: pill(word, { tone, title: reportedAt ? "Reported " + whenExactly(reportedAt) : null }),
     facts: [facts(r, given), r.dependsOn?.length ? fact("Depends on", r.dependsOn.join(", "), { code: true }) : null].flat().filter(Boolean) },
   changesPart(r, rows, quiet, unfolded), outputs.length ? cardPart("Outputs", outputsOf(outputs)) : null,
   notes ? cardPart("What the chart says, from its NOTES.txt", well(notesLines(notes).join("\n"), { code: true })) : null);

@@ -20,6 +20,8 @@ var repositoryListings = []listedTool{
 		wantAnswered: "runningRunCount"},
 	{tool: "get_repository_statistics", wantRequired: []string{"org", "repo"}, wantOptional: []string{"from", "ifNoneMatch", "to", "zone"}, wantReadOnly: true,
 		wantAnswered: "mergedBranchCount"},
+	{tool: "get_written_overview", wantRequired: []string{"org", "repo"}, wantOptional: []string{"ifNoneMatch", "waitSeconds"}, wantReadOnly: true,
+		wantAnswered: "state"},
 	{tool: "get_directory_history", wantRequired: []string{"org", "repo"}, wantOptional: []string{"ifNoneMatch", "path", "ref"}, wantReadOnly: true,
 		wantAnswered: "latestSHA"},
 	{tool: "list_repository_access", wantRequired: []string{"org", "repo"}, wantOptional: []string{"ifNoneMatch", "waitSeconds"}, wantReadOnly: true,
