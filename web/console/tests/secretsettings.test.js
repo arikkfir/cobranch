@@ -51,7 +51,13 @@ async function secretsOfWebsite(followed = []) {
 const says = (row) => [row.querySelector(".list-row-title").textContent, row.querySelector(".list-row-meta")?.textContent ?? null, ...row.querySelector(".list-row-ends").children.slice(0, -1).map((el) => el.textContent)];
 const opened = () => document.querySelector("dialog");
 const drawnAgain = async () => { for (let i = 0; i < 8; i++) await settled(); };
-const confirm = () => { opened().querySelector("form").dispatchEvent({ type: "submit" }); return drawnAgain(); };
+// confirm submits the open dialog as a browser does, which refuses to while a field that is required is empty.
+const isRequired = (field) => field.required ?? field.hasAttribute("required");
+const confirm = () => {
+  for (const field of opened().querySelectorAll("input, textarea")) assert.ok(field.value || !isRequired(field), field.getAttribute("name") + " is required");
+  opened().querySelector("form").dispatchEvent({ type: "submit" });
+  return drawnAgain();
+};
 const changes = () => sent.map(([method, sentPath, body]) => [method, sentPath.replace(path, ""), body]);
 const pickItem = (words) => document.body.querySelectorAll(".menu-item").find((item) => item.querySelector(".menu-item-words").textContent === words).click();
 async function open(page, name, item) {
@@ -134,7 +140,7 @@ test("changing a secret sends what changed", async (t) => {
       await open(page, "More for npm-token", "Change it");
       assert.deepEqual([wordsOf().at(0), wordsOf().at(-1)], ["Change npm-token", "Last changed Dec 2, 2026, 12:00 PM by Rosa."]);
       const [nameInput, value] = [opened().querySelector("input[name=name]"), opened().querySelector("textarea")];
-      assert.deepEqual([nameInput.value, !!value.required, field().textContent], ["npm-token", false, "Job release of website · Pip"]);
+      assert.deepEqual([nameInput.value, isRequired(value), field().textContent], ["npm-token", false, "Job release of website · Pip"]);
       [nameInput.value, value.value] = type;
       if (picked.length) assert.deepEqual(readers(...picked)[0], ["Jobs of website", "build", "✓ release"]);
       await confirm();
@@ -162,9 +168,9 @@ test("a refused step says why, and trying again goes on from what is kept", asyn
   answers[path + "/made"] = secret("made", undefined);
   await confirm();
   assert.match(opened().querySelector(".notice").textContent, /Refused/);
+  assert.equal(opened().querySelector("textarea").value, "");
   delete statuses[path + "/made/access"];
   sent.length = 0;
-  opened().querySelector("textarea").value = "";
   await confirm();
   assert.deepEqual([changes(), opened()], [[["POST", "/made/access", { principalID: "job-build" }], ["POST", "/made/access", { principalID: "agent-Pip" }]], null]);
 });

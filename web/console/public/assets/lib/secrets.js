@@ -71,16 +71,24 @@ async function peopleOf({ org, repository }, can) {
     ...members.map((m) => ({ principalID: m.userID, kind: "user", displayName: m.displayName })), ...keys.map((k) => ({ principalID: k.id, kind: "api_key", displayName: k.name }))];
 }
 
+// unchanged is what the field of a secret's value says while leaving it empty keeps the value that the secret has.
+const unchanged = "Leave it empty to keep the value it has";
+
 // editSecret opens the dialog that adds a secret at path, or changes secret: its name, its value and, where the viewer picks
 // them, which of people read it. Whatever is refused, the dialog says why, and its next try goes on from what is kept.
 function editSecret(place, { path, secret, people, picks, refresh }) {
   const name = textField({ name: "name", size: "l", code: true, required: true, maxlength: 100, value: secret?.name, placeholder: "NPM_TOKEN" });
-  const value = textArea({ name: "value", size: "l", code: true, required: !secret, placeholder: secret ? "Leave it empty to keep the value it has" : null });
+  const value = textArea({ name: "value", size: "l", code: true, required: secret ? null : true, placeholder: secret ? unchanged : null });
   const readers = picks ? readersField(place, people, secret?.access ?? []) : null, editor = people.find((p) => p.principalID === secret?.updatedBy);
   let kept = secret;
+  // keep sends what is typed, by request, and leaves the value's field empty and optional: the secret has that value now.
+  const keep = async (...request) => {
+    kept = await api(...request);
+    Object.assign(value, { value: "", required: false, placeholder: unchanged });
+  };
   const save = async () => {
-    if (!kept) kept = await api("POST", path, { name: name.value, value: value.value });
-    else if (name.value !== kept.name || value.value) kept = await api("PUT", pathOf(place.org, kept), { name: name.value, value: value.value || undefined }, ifMatch(kept));
+    if (!kept) await keep("POST", path, { name: name.value, value: value.value });
+    else if (name.value !== kept.name || value.value) await keep("PUT", pathOf(place.org, kept), { name: name.value, value: value.value || undefined }, ifMatch(kept));
     await readers?.save(pathOf(place.org, kept) + "/access");
     await refresh();
   };
