@@ -1101,7 +1101,7 @@ type CommitLanding {
   branch: CommitBranch
   "How many of main's commits came with that push, the merge commits of the branches it merged left out."
   commitCount: Int!
-  "The approvals that counted at the head merged, the oldest first; none without a branch, and for a visitor once main no longer holds that head."
+  "The approvals that counted at the head merged, the oldest first; none when the push merged no branch, and for a visitor once main no longer holds that head."
   approvals: [CommitApproval!]!
   "Since when every environment that follows main holds the merge; null until one does, for a merge nobody recorded the delivery of, and once the branch was deleted for good."
   liveSince: Time

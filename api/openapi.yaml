@@ -15679,7 +15679,7 @@ components:
           description: How many of main's commits came with that push, the merge commits of the branches it merged left out.
         approvals:
           type: array
-          description: The approvals that counted at the head merged, the oldest first; none without a branch, and for a visitor once main no longer holds that head.
+          description: The approvals that counted at the head merged, the oldest first; none when the push merged no branch, and for a visitor once main no longer holds that head.
           items:
             $ref: "#/components/schemas/CommitApproval"
         liveSince:

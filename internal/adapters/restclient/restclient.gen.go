@@ -1866,7 +1866,7 @@ type CommitBranch struct {
 
 // CommitLanding How a commit came into main: with the push that moved main to commitSHA, as part of its branch's merge. Its branch needn't be the one that held the commit first. A commit read by itself, in a history or in a blame has it, while main holds the commit.
 type CommitLanding struct {
-	// Approvals The approvals that counted at the head merged, the oldest first; none without a branch, and for a visitor once main no longer holds that head.
+	// Approvals The approvals that counted at the head merged, the oldest first; none when the push merged no branch, and for a visitor once main no longer holds that head.
 	Approvals []CommitApproval `json:"approvals"`
 
 	// At When main moved.

@@ -758,7 +758,7 @@ type CommitLanding struct {
 	Branch *CommitBranch `json:"branch,omitempty"`
 	// How many of main's commits came with that push, the merge commits of the branches it merged left out.
 	CommitCount int `json:"commitCount"`
-	// The approvals that counted at the head merged, the oldest first; none without a branch, and for a visitor once main no longer holds that head.
+	// The approvals that counted at the head merged, the oldest first; none when the push merged no branch, and for a visitor once main no longer holds that head.
 	Approvals []*CommitApproval `json:"approvals"`
 	// Since when every environment that follows main holds the merge; null until one does, for a merge nobody recorded the delivery of, and once the branch was deleted for good.
 	LiveSince *time.Time `json:"liveSince,omitempty"`

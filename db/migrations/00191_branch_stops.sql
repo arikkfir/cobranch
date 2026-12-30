@@ -22,7 +22,8 @@ $$;
 CREATE TRIGGER date_push BEFORE INSERT OR UPDATE OF head ON branches FOR EACH ROW EXECUTE FUNCTION date_branch_push();
 
 -- The branches so far take it from the last push that moved their name to their head while they lived. The push that
--- restored a branch creates its ref again, later than the branch was created, and moved nothing.
+-- restored a branch creates its ref again, later than the branch was created, and moved nothing. One restored under
+-- another name has no such push, and takes the one that first held its head.
 WITH moves AS (
     SELECT p.repo_id, substr(u.u ->> 'name', length('refs/heads/') + 1) AS name, u.u ->> 'new' AS head,
         u.u ->> 'old' = repeat('0', 40) AS created, p.committed_at
@@ -34,8 +35,10 @@ WITH moves AS (
     WHERE (b.archived_at IS NULL OR m.committed_at < b.archived_at) AND NOT (m.created AND m.committed_at > b.created_at)
     GROUP BY b.id
 )
-UPDATE branches b SET pushed_at = coalesce(pushed.last_at, b.created_at)
-FROM branches o LEFT JOIN pushed ON pushed.id = o.id WHERE o.id = b.id;
+UPDATE branches b SET pushed_at = coalesce(pushed.last_at, p.committed_at, b.created_at)
+FROM branches o LEFT JOIN pushed ON pushed.id = o.id LEFT JOIN commits c ON c.repo_id = o.repo_id AND c.sha = o.head
+    LEFT JOIN pushes p ON p.id = c.first_push_id
+WHERE o.id = b.id;
 
 -- A branch's stops also read its environments that ended, and those main had when a merge went live.
 DROP INDEX environments_repo;

@@ -376,7 +376,8 @@ func TestBranchStopsPushedAt(t *testing.T) {
 }
 
 // TestBranchPushTimesMigrationBackfills checks that migration 00191 finds when a push last moved each branch of before
-// it: not when the branch was archived or restored, nor when another branch of its name was pushed.
+// it: not when the branch was archived or restored, nor when another branch of its name was pushed, and when its head
+// first was for one that has another name since.
 func TestBranchPushTimesMigrationBackfills(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -396,6 +397,8 @@ func TestBranchPushTimesMigrationBackfills(t *testing.T) {
 	f.push(4, [][3]string{{"refs/heads/archived", "", "0"}, {"refs/heads/restored", "", "0"}}, nil)
 	want := map[uuid.UUID]int{f.branch("archived", 0, 3): 0, f.branch("moved", 0, -1): 2, f.branch("restored", 0, -1): 0}
 	want[f.branch("archived", 4, -1)] = 4
+	f.push(5, [][3]string{{"refs/heads/renamed-since", "", "0"}}, map[string][]string{"0": nil})
+	want[f.branch("renamed", 1, -1)] = 5
 	if err := newSchema(t, pool, migrations.FS, migrations.Go...).Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
