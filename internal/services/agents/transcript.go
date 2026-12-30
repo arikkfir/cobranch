@@ -193,7 +193,7 @@ func (w Work) Branch() string {
 
 // OwnBranch is the branch of the task's own, so that its work lands on no other: one for all the tasks of a drive, named
 // after the first of them that pushes. An issue's task's names the issue, such as acme-42-task-7, so that its first push
-// links it to the issue (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issues.mdx, "By name");
+// links it to the issue (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issues.mdx, "By name");
 // any other's is tasks/7, which names no issue.
 func (w Work) OwnBranch() string {
 	taskNumber := w.Task.Number

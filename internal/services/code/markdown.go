@@ -22,7 +22,7 @@ import (
 // organization whose members and agents a text someone wrote in Cobranch (a message, a review, a description) names
 // by its @usernames, and whose branches it cites by their numbers; uuid.Nil for a file of a repository, or an
 // artifact, which mention nobody and cite no branch
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/mentions.mdx).
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/mentions.mdx).
 type Document struct {
 	Org          string
 	Repo         string

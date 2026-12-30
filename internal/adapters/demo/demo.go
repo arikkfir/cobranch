@@ -2,7 +2,7 @@
 // whose people and agents spent three weeks on a small shop. It is no part of the seeds the tests assert (db/seeds): it
 // tells a story through the product's own services, in one transaction and dated back from the moment it is told, so what
 // it leaves is what the product would have, and no worker ever sees a run, a task or a delivery that hasn't ended
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/helm-chart.mdx).
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/helm-chart.mdx).
 package demo
 
 import (

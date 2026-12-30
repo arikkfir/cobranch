@@ -1,5 +1,5 @@
 -- Branches drive the status: each branch linked to an issue has a stage, and the issue is as far as its least advanced
--- branch (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issue-management.mdx, "Branches
+-- branch (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issue-management.mdx, "Branches
 -- drive the status"). A branch keeps the facts its stage follows from: when its first review since its last merge came,
 -- and when every environment that follows main held its last merge. It also keeps the stage its issues last saw, so
 -- Cobranch can tell when the stage changes. An issue keeps who set its status last: a person, or its branches.

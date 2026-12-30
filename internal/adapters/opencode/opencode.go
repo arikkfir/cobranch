@@ -1,5 +1,5 @@
 // Package opencode runs OpenCode, the coding agent's program that takes every task's turns
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "OpenCode"). It implements
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "OpenCode"). It implements
 // the harness's Coder port: it starts OpenCode's server in the task's pod with a configuration of Cobranch's alone,
 // serves it the task's tools over MCP, sends it the harness's messages and reads its events, every conversation's, a
 // subagent's too, into the steps the harness records.

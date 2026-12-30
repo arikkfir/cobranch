@@ -11,7 +11,7 @@ import (
 )
 
 // PerformanceDays are how many of their last days Cobranch counts a job's runs and a target's deliveries over,
-// fewest first (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/performance.mdx).
+// fewest first (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/performance.mdx).
 var PerformanceDays = []int{7, 30, 90}
 
 // EstimateSuccessCount is how many of a job's runs, or of a target's deliveries, must have succeeded over some days

@@ -88,7 +88,7 @@ func TestRootStartRetries(t *testing.T) {
 
 // TestLease keeps a controller's lease on a delivery while a pass that renders its roots, or applies it, works past
 // it, and stops a pass whose lease another controller holds, so that two controllers never work one delivery
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/root-causes/2026-12-15-vanished-root-pods.md).
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/root-causes/2026-12-15-vanished-root-pods.md).
 func TestLease(t *testing.T) {
 	short := settings
 	short.Lease = 40 * time.Millisecond
