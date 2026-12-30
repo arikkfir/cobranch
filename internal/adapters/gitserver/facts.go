@@ -422,38 +422,48 @@ func (s *Server) fileAt(ctx context.Context, dir string, env []string, commit, f
 	return blob, []byte(content), nil
 }
 
-// changes lists the paths that each of updates that moves a branch but the default or a hidden one to a commit changes
-// against the default branch's tip once the push applies, from their merge base, which the reviewers that take the
-// branch's new head read by. Without a default branch, or past git.MaxChangedPaths, a change lists none.
+// changes lists the paths that each of updates that moves a branch to a commit changes against the default branch's tip
+// once the push applies, from their merge base, which the jobs of the push and the reviewers that take the branch's new
+// head read by. A merge queue's candidate merges the default branch's tip, so its paths are those the merge brings. The
+// default branch's own are those that the push changes, from the tip it moves on or back. Without a default branch
+// before, or past git.MaxChangedPaths, a change lists none.
 func (s *Server) changes(ctx context.Context, dir string, env []string, tips map[string]string, updates []git.RefUpdate) ([]git.Change, error) {
 	main, hasDefault := tips[git.DefaultBranch]
 	var out []git.Change
 	for _, u := range updates {
 		name, ok := git.Branch(u.Name)
-		if !ok || u.New == git.ZeroSHA || name == git.DefaultBranch || git.Hidden(name) {
+		if !ok || u.New == git.ZeroSHA {
 			continue
 		}
 		c := git.Change{Branch: name}
-		if hasDefault {
-			paths, err := s.changedPaths(ctx, dir, env, main, u.New)
-			if err != nil {
-				return nil, err
-			}
-			c.Paths = paths
+		var err error
+		switch {
+		case name != git.DefaultBranch && hasDefault:
+			c.Paths, err = s.branchPaths(ctx, dir, env, main, u.New)
+		case name == git.DefaultBranch && u.Old != git.ZeroSHA:
+			c.Paths, err = s.changedPaths(ctx, dir, env, u.Old, u.New)
+		}
+		if err != nil {
+			return nil, err
 		}
 		out = append(out, c)
 	}
 	return out, nil
 }
 
-// changedPaths lists the paths that head changes from its merge base with main, a rename as both its paths, and every
-// path at head when they share no history, as a branch's diff then starts from nothing; nil for more than
-// git.MaxChangedPaths.
-func (s *Server) changedPaths(ctx context.Context, dir string, env []string, main, head string) ([]string, error) {
+// branchPaths lists the paths that head changes from its merge base with main, and every path at head when they share
+// no history, as a branch's diff then starts from nothing; nil for more than git.MaxChangedPaths.
+func (s *Server) branchPaths(ctx context.Context, dir string, env []string, main, head string) ([]string, error) {
 	base, err := mergeBaseOf(s.git(ctx, env, "--git-dir="+dir, "merge-base", main, head))
 	if err != nil {
 		return nil, err
 	}
+	return s.changedPaths(ctx, dir, env, base, head)
+}
+
+// changedPaths lists the paths that differ between commits base and head, a rename as both its paths, and every path
+// at head without a base; nil for more than git.MaxChangedPaths.
+func (s *Server) changedPaths(ctx context.Context, dir string, env []string, base, head string) ([]string, error) {
 	args := []string{"--git-dir=" + dir, "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", base, head}
 	if base == "" {
 		args = []string{"--git-dir=" + dir, "ls-tree", "-r", "-z", "--name-only", "--full-tree", head}
