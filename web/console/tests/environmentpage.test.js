@@ -6,7 +6,7 @@ import { beforeEach, test } from "node:test";
 import { answers, asked, sent, settled, statuses } from "./support/shell.js";
 
 const { default: page, heading } = await import("../public/assets/pages/repo/environments.js");
-const { setConfig } = await import("../public/assets/lib/state.js");
+const { follows, setConfig } = await import("../public/assets/lib/state.js");
 setConfig({ restURL: "https://api.test" });
 
 const path = "/orgs/acme/repos/web", root = "/acme/web";
@@ -36,10 +36,10 @@ beforeEach(() => {
 });
 
 // shown is the page of environment id, for a member who may deliver, unless permissions says otherwise, with what it follows
-// and how it names itself.
-async function shown(id, permissions = ["org.read", "delivery.run"], at = links) {
+// and how it names itself. fail hears of what its viewer asks for and it can't do.
+async function shown(id, permissions = ["org.read", "delivery.run"], at = links, fail = assert.fail) {
   const followed = [], named = [], may = (permission) => permissions.includes(permission);
-  const [el] = await page({ path, root, at, rest: [id], orgCan: may, can: may, fail: assert.fail, follow: (followedPath) => followed.push(followedPath.replace(path, "")), nameCrumb: ({ label }) => named.push(label) });
+  const [el] = await page({ path, root, at, rest: [id], orgCan: may, can: may, fail, follow: (followedPath) => followed.push(followedPath.replace(path, "")), nameCrumb: ({ label }) => named.push(label) });
   document.body.replaceChildren(el);
   return { el, followed, named };
 }
@@ -202,6 +202,38 @@ test("its parts and its deliveries are short until its viewer asks for more", as
   // Drawn again, as a change that the page follows does, it keeps what was asked for.
   const again = await shown("many");
   assert.deepEqual([again.el.querySelectorAll(".part").length, again.el.querySelectorAll(".history-step").length], [12, 7]);
+});
+
+test("its viewer reads on past the first page of its deliveries", async (t) => {
+  const older = path + "/older-deliveries", read = globalThis.fetch;
+  t.after(() => { globalThis.fetch = read; });
+  const cases = [
+    { name: "to the last of them", steps: 4, offers: false, failed: [] },
+    { name: "with more before those", before: true, steps: 4, offers: true, failed: [] },
+    { name: "and may try again when they can't be read", refused: true, steps: 2, offers: true, failed: ["Refused"] },
+  ];
+  for (const [i, c] of cases.entries()) {
+    await t.test(c.name, async () => {
+      const id = "paged-" + i, failed = [], pagesBefore = { [path + "/environments/" + id + "/deliveries"]: older, ...(c.before ? { [older]: older } : {}) };
+      globalThis.fetch = (url, options) => read(url, options).then((answered) => {
+        const before = pagesBefore[new URL(url).pathname.replace("/v1", "")];
+        return { ...answered, headers: { get: (name) => (name === "Link" && before ? `<https://api.test/v1${before}>; rel="next"` : answered.headers.get(name)) } };
+      });
+      answer([environment(id, "main", { latestDelivery: delivery(4) })], { deliveries: [delivery(4), delivery(3)] });
+      answers[older] = { deliveries: [delivery(2), delivery(1)] };
+      refuse(c.refused && "/older-deliveries");
+      const { el } = await shown(id, undefined, links, (err) => failed.push(err.message));
+      let following = true;
+      follows({ abort: () => { following = false; } });
+      const steps = () => el.querySelectorAll(".history-step").length;
+      assert.equal(steps(), 2);
+      button(el, "Older deliveries").dispatchEvent({ type: "click" });
+      await settled();
+      await settled();
+      assert.deepEqual([steps(), !button(el, "Older deliveries").hidden, failed, following], [c.steps, c.offers, c.failed, false]);
+      assert.equal(button(el, "Older deliveries").getAttribute("aria-busy"), null);
+    });
+  }
 });
 
 test("its deliveries link their commits for those who may read them", async (t) => {
