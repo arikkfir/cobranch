@@ -6,10 +6,12 @@ import { card, cardBody, noticeWith, statusSentence, well } from "./ui/container
 import { lineOfStops } from "./ui/data.js";
 import { copyButton, copyField, groupField } from "./ui/forms.js";
 
+export { cloneURL };
+
 // How a repository's code reaches a machine and comes back from it: the addresses to clone it from, and its first push.
 
 // cloneURL is the repository's address at the Git server of serverURL, over HTTPS or over SSH.
-export const cloneURL = (serverURL, org, repo) => serverURL + "/" + org.slug + "/" + repo.slug + ".git";
+const cloneURL = (serverURL, org, repo) => serverURL + "/" + org.slug + "/" + repo.slug + ".git";
 // settingsLink is words that lead to the viewer's account, which holds their personal tokens and their SSH keys.
 const settingsLink = (words) => link(words, base + "settings", { inSentence: true, "data-nav": "" });
 // What a viewer reads where the installation's Git server has no address, or where they may not push.
