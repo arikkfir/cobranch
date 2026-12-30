@@ -209,14 +209,14 @@ func (s *Server) runSSHCommand(ctx context.Context, viewer auth.Authentication, 
 // refs reach (checkedWants).
 func (s *Server) uploadSSH(ctx context.Context, ch ssh.Channel, protocol string, visiting bool, dir string) uint32 {
 	if !visiting {
-		env := slices.Clone(fetchConfig)
+		env := fetchEnv()
 		if protocol != "" {
-			env = append(env, "GIT_PROTOCOL="+protocol)
+			env = fetchEnv("GIT_PROTOCOL=" + protocol)
 		}
 		return s.runSSH(ctx, ch, ch, env, "upload-pack", dir)
 	}
 	wants := &checkedWants{ctx: ctx, s: s, dir: dir, client: ch, ch: ch}
-	status := s.runSSH(ctx, wants, ch, fetchConfig, "upload-pack", dir)
+	status := s.runSSH(ctx, wants, ch, fetchEnv(), "upload-pack", dir)
 	if wants.refused.Load() {
 		return 1
 	}
