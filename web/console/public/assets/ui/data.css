@@ -10,6 +10,7 @@
 .line-stop-now { --stop-ground: var(--color-status-info-solid); --stop-word: var(--color-status-info-fg); }
 .line-stop-agent { --stop-ground: var(--color-status-ai-solid); --stop-word: var(--color-status-ai-fg); }
 .line-stop-needs-you { --stop-ground: var(--color-status-warning-solid); --stop-word: var(--color-status-warning-fg); }
+.line-stop-ready { --stop-ground: var(--color-status-success-solid); --stop-word: var(--color-status-success-fg); }
 .line-stop-failed { --stop-ground: var(--color-status-danger-solid); --stop-word: var(--color-status-danger-fg); }
 .line-stop-dry { --stop-glyph: var(--color-fg-muted); --stop-line: var(--color-bg-inverse); }
 .line-stop-next { --stop-glyph: var(--color-fg-subtle); --stop-word: var(--color-fg-subtle); }
@@ -45,6 +46,15 @@ li:last-child > .line-stop::after { content: none; }
 .line-stop-numbered > .line-stop-word { margin-top: var(--space-8); font: var(--text-small-semibold); }
 .line-stop-numbered > .line-stop-note { font: var(--text-caption-regular); }
 .line-stop-numbered::after { top: 21px; right: var(--space-8); left: 46px; height: 2px; }
+/* Slim, in a card that tells of more than how far its thing is: small discs, and a larger one where it stands. */
+.line-stop-slim { --stop-size: var(--space-24); }
+:is(.line-stop-slim.line-stop-done, .line-stop-slim.line-stop-next) { --stop-size: var(--space-16); }
+.line-stop-slim > .line-stop-disc { margin-block: calc((var(--space-28) - var(--stop-size)) / 2); }
+.line-stop-slim > .line-stop-disc > .icon svg { width: calc(var(--stop-size) / 2 + 2px); height: calc(var(--stop-size) / 2 + 2px); stroke-width: calc((var(--stop-size) / 2 + 2px) / 12); }
+.line-stop-slim > :is(.line-stop-word, .line-stop-note) { padding-right: var(--space-8); }
+.line-stop-slim > .line-stop-word { margin-top: var(--space-8); font: var(--text-caption-semibold); }
+.line-stop-slim > .line-stop-note { font: var(--text-caption-regular); overflow-wrap: anywhere; white-space: normal; }
+.line-stop-slim::after { top: 13px; right: var(--space-8); left: calc(var(--stop-size) + var(--space-8)); height: 2px; }
 .line-stop-vertical { --stop-size: 32px; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-12); padding: var(--space-6) var(--space-8); border-radius: var(--radius-2xl); }
 .line-stop-vertical:has(> .line-stop-note) > .line-stop-disc { grid-row: span 2; }
 .line-stop-vertical > .line-stop-word { padding-top: var(--space-6); }
@@ -77,7 +87,7 @@ li:last-child > .line-stop::after { content: none; }
 .line-stop-small::after { top: 7px; right: var(--space-6); left: 22px; height: 2px; }
 /* Row, in a Row of stops: its disc, and a line up to the next one's. */
 .line-stop-row { --stop-size: 24px; flex: 1 1 0; flex-direction: row; align-items: center; height: auto; }
-.line-stop-row.line-stop-next > .line-stop-disc { border-style: solid; }
+:is(.line-stop-row, .line-stop-slim).line-stop-next > .line-stop-disc { border-style: solid; }
 :is(.line-stop-compact, .line-stop-row) > .line-stop-disc > .icon svg { width: var(--space-14); height: var(--space-14); stroke-width: calc(var(--space-14) / 12); }
 .line-stop-row::after { position: static; flex: 1; height: 2px; margin: 0 var(--space-6); }
 :is(.line-stop-mini, .line-stop-wide, .line-stop-small, .line-stop-row):last-child::after { content: none; }
@@ -85,8 +95,9 @@ li:last-child > .line-stop::after { content: none; }
 /* Line of stops. */
 .line-of-stops > ol { display: flex; margin: 0; padding: 0; list-style: none; }
 .line-of-stops > ol > li { min-width: 0; }
-.line-of-stops-large > ol > li, .line-of-stops-medium > ol > li, .line-of-stops-numbered > ol > li { flex: 1 1 0; }
+.line-of-stops-large > ol > li, .line-of-stops-medium > ol > li, .line-of-stops-numbered > ol > li, .line-of-stops-slim > ol > li { flex: 1 1 0; }
 .line-of-stops-numbered > ol > li:last-child { flex: 0 0 220px; }
+.line-of-stops-slim > ol > li:last-child { flex: 0 0 120px; }
 .line-of-stops-vertical > ol { flex-direction: column; gap: var(--space-8); }
 .line-of-stops-mini, .line-of-stops-wide { display: inline-flex; align-items: center; vertical-align: middle; }
 .line-of-stops-small { display: flex; }
@@ -106,6 +117,14 @@ li:last-child > .line-stop::after { content: none; }
   .line-stop-large > .line-stop-disc { grid-row: span 2; margin-left: 0; }
   .line-stop-large > .line-stop-word { justify-self: start; margin-top: 0; }
   .line-stop-large::after { top: 36px; right: auto; bottom: calc(-1 * var(--space-4)); left: 15px; width: 2px; height: auto; }
+  /* A slim one stays across, as dots alone. */
+  .line-of-stops-slim > ol > li:last-child { flex: none; }
+  .line-stop-slim { --stop-size: 13px; flex-direction: row; align-items: center; height: 13px; }
+  :is(.line-stop-slim.line-stop-done, .line-stop-slim.line-stop-next) { --stop-size: var(--space-8); }
+  .line-stop-slim > .line-stop-disc { margin: 0; }
+  .line-stop-slim > .line-stop-disc > .icon svg { display: none; }
+  .line-stop-slim > :is(.line-stop-word, .line-stop-note) { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; clip-path: inset(50%); }
+  .line-stop-slim::after { position: static; flex: 1; height: 2px; margin: 0 3px; }
 }
 
 .line-of-stops-row { display: flex; align-items: center; min-width: 0; }

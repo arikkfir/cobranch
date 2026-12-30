@@ -13,14 +13,13 @@ test("agentsNow", (t) => cases(t, (agentCount, workingCount, waits, retiredCount
   ["no agent", [0, 0, needs()], ["No agents yet.", "An agent is a member that works. It gets a role like anyone, and its work is reviewed like anyone\u2019s.", false]],
   ["none but a retired one", [0, 0, needs(), 1], ["No agent works here now.", "An agent is a member that works. It gets a role like anyone, and its work is reviewed like anyone\u2019s.", false]],
   ["one at work", [1, 1, needs()], ["One agent. It is working.", "", false]],
-  ["one at rest", [1, 0, null], ["One agent. It isn\u2019t working right now.", "", false]],
+  ["one at rest", [1, 0, needs()], ["One agent. It isn\u2019t working right now.", "", false]],
   ["some at work, and one plan", [4, 2, needs(1)], ["Four agents. Two are working,", "and one plan waits for a yes.", true]],
   ["one of some at work, and of each need more", [12, 1, needs(2, 2, 2)], ["12 agents. One is working,", "two plans wait for a yes, two ask a question, and two stopped and wait to go on.", true]],
   ["none at work, and two needs", [3, 0, needs(0, 1, 1)], ["Three agents. None is working right now,", "one asks a question, and one stopped and waits to go on.", true]],
-  ["what waits isn't said to who can't answer it", [4, 2, null], ["Four agents. Two are working.", "", false]],
 ]));
 
-test("lastDay", (t) => cases(t, (eventCount, endedCount, failedCount, spentUSD, waits = null) => lastDay({ eventCount, endedCount, failedCount, spentUSD }, waits), [
+test("lastDay", (t) => cases(t, (eventCount, endedCount, failedCount, spentUSD, waits = needs()) => lastDay({ eventCount, endedCount, failedCount, spentUSD }, waits), [
   ["nothing", [0, 0, 0, 0, needs(1)], ["Nothing in the last 24 hours.", "A task shows here when it is given, starts or ends.", false]],
   ["some ended", [9, 3, 0, 15.584], ["Three tasks ended in 24 hours, for $15.58.", "", false]],
   ["one failed", [9, 3, 1, 2], ["Three tasks ended in 24 hours, for $2.00.", "One of them failed.", false]],
@@ -28,7 +27,7 @@ test("lastDay", (t) => cases(t, (eventCount, endedCount, failedCount, spentUSD, 
   ["none ended yet", [2, 0, 0, 0, needs()], ["No tasks ended in 24 hours.", "", false]],
 ]));
 
-test("declaredNow", (t) => cases(t, (agentCount, workingCount, waits = null) => {
+test("declaredNow", (t) => cases(t, (agentCount, workingCount, waits = needs()) => {
   const [lead, parts] = declaredNow({ agentCount, workingCount }, waits, "FILE");
   return [lead, parts.map((part) => part.words ?? part).join(""), parts.filter((part) => part.waits).map((part) => part.words)];
 }, [

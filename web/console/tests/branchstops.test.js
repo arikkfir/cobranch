@@ -5,7 +5,7 @@ import { test } from "node:test";
 import "./support/dom.js";
 import { when } from "../public/assets/lib/format.js";
 import { stopNotes, stopsLine } from "../public/assets/lib/sentences/stops.js";
-import { branchStops } from "../public/assets/lib/stops.js";
+import { branchStops, issueStops } from "../public/assets/lib/stops.js";
 
 const now = new Date(2026, 11, 29, 16, 0), today = new Date(2026, 11, 29, 14, 20).toISOString(), earlier = new Date(2026, 11, 9, 14, 20).toISOString();
 const clock = new Date(today).toLocaleTimeString(undefined, { timeStyle: "short" });
@@ -79,7 +79,7 @@ test("what a branch's stops say", async (t) => {
 test("branchStops", async (t) => {
   const dots = (stops) => [...branchStops("#412", stops).querySelectorAll(".line-stop")].map((dot) => dot.className.replace(/.*line-stop-/, "")).join(" ");
   const shown = [
-    { name: "Ready", stops: ready, want: "done done done done needs-you next" },
+    { name: "Ready", stops: ready, want: "done done done done ready next" },
     { name: "at work", stops: changed({ checks: { state: "running" }, review: { state: "running" }, preview: { state: "failed" }, queue: { state: "running" } }), want: "done now failed agent now next" },
     { name: "live", stops: merged({ state: "done" }, { preview: { state: "skipped" } }), want: "done done next done done live" },
     { name: "a visitor's", stops: { ...ready, queue: undefined }, want: "done done done done next next" },
@@ -94,5 +94,22 @@ test("branchStops", async (t) => {
     assert.deepEqual(stops.map((stop) => stop.querySelector(".line-stop-note").textContent), ["4 commits", "3 of 3 passed", "Delivered", "Approved by Dana", "Ready to merge", "After the merge"]);
     assert.deepEqual(stops.filter((stop) => stop.getAttribute("aria-current")).map((stop) => stop.getAttribute("href")), ["/review"]);
   });
+  await t.test("slim, it says more of the stop it stands at alone", () => assert.deepEqual([...branchStops("#412", ready, { size: "slim" }).querySelectorAll(".line-stop-note")].map((note) => note.textContent), ["Ready to merge"]));
   await t.test("none for a branch without stops", () => assert.equal(branchStops("main", undefined), null));
+});
+
+test("issueStops", async (t) => {
+  const said = (issue) => [...issueStops({ identifier: "KF-61", ...issue }).querySelectorAll(".line-stop")].map((stop) => [stop.className.replace(/.*line-stop-/, ""), stop.querySelector(".line-stop-note")?.textContent].filter(Boolean).join(": "));
+  const shown = [
+    { name: "not begun", issue: { status: "backlog" }, want: ["now", "next", "next", "next", "next", "next"] },
+    { name: "in review", issue: { status: "in_review" }, want: ["done", "done", "done", "now", "next", "next"] },
+    { name: "blocked, where its work stands", issue: { status: "blocked" }, want: ["done", "done", "now", "next", "next", "next"] },
+    { name: "delivered", issue: { status: "delivered" }, want: ["done", "done", "done", "done", "done", "live"] },
+    { name: "a plan that waits", issue: { status: "todo", drive: { needs: "approval" } }, want: ["done", "agent: The plan waits for you", "next", "next", "next", "next"] },
+    { name: "a question", issue: { status: "in_progress", drive: { needs: "answer" } }, want: ["done", "done", "agent: Its question waits for you", "next", "next", "next"] },
+    { name: "an agent that stopped", issue: { status: "in_progress", drive: { needs: "resume" } }, want: ["done", "done", "agent: It waits for you to go on", "next", "next", "next"] },
+    { name: "an agent at work", issue: { status: "in_progress", drive: { state: "working" } }, want: ["done", "done", "now", "next", "next", "next"] },
+  ];
+  for (const { name, issue, want } of shown) await t.test(name, () => assert.deepEqual(said(issue), want));
+  await t.test("none for one that went another way", () => assert.equal(issueStops({ identifier: "KF-61", status: "duplicate" }), null));
 });

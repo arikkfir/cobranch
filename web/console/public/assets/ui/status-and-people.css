@@ -14,7 +14,7 @@
 .pill-danger, .status-word-danger, .status-icon-danger, .status-disc-danger { --status-fg: var(--color-status-danger-fg); --status-bg: var(--color-status-danger-bg); --status-solid: var(--color-status-danger-solid); }
 .pill-ai, .status-word-ai, .status-icon-ai, .status-disc-ai { --status-fg: var(--color-status-ai-fg); --status-bg: var(--color-status-ai-bg); --status-solid: var(--color-status-ai-solid); }
 .pill-quiet { --status-fg: var(--color-fg-muted); --status-bg: var(--color-bg-canvas); }
-.pill-merged { --status-fg: var(--color-fg-inverse); --status-bg: var(--color-bg-inverse); }
+.pill-merged, .status-disc-merged { --status-fg: var(--color-fg-inverse); --status-bg: var(--color-bg-inverse); }
 .status-word-merged, .status-icon-merged { --status-fg: var(--color-status-merged-fg); --status-solid: var(--color-status-merged-fg); }
 
 /* Pill: a status or a label. One that leads somewhere underlines its word under the pointer. */
@@ -155,3 +155,16 @@ button.status-word { padding: 0; border: 0; background: none; cursor: pointer; }
 .agent-card-small-name { font: var(--text-small-semibold); }
 .agent-card-small-name > code { color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
 .agent-card-small-about { color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+
+/* Agent chip: an agent and what it is on, in a few words, which opens the rest of it (Agent glance, in a Popover). */
+.agent-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-10); }
+.agent-chip { display: inline-flex; align-items: center; gap: var(--space-10); box-sizing: border-box; min-width: 0; max-width: 100%; height: var(--size-control-lg); padding: var(--space-6) var(--space-16) var(--space-6) var(--space-6); border: 0; border-radius: var(--radius-full); background: var(--color-bg-surface); color: var(--color-fg-default); font: var(--text-small-regular); box-shadow: var(--shadow-raised); white-space: nowrap; cursor: pointer; }
+.agent-chip:is(:hover, [aria-expanded="true"]) { background: linear-gradient(var(--color-bg-veil) 0 0) var(--color-bg-surface); }
+.agent-chip-name { flex: none; font: var(--text-small-semibold); }
+.agent-chip-words { min-width: 0; overflow: hidden; color: var(--color-fg-muted); text-overflow: ellipsis; }
+.agent-glance { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-10); }
+.agent-glance > p { margin: 0; overflow-wrap: anywhere; }
+.agent-glance-title { color: var(--color-fg-default); font: var(--text-body-semibold); }
+.agent-glance-spent { color: var(--color-fg-muted); font: var(--text-small-regular); }
+.agent-glance-besides { color: var(--color-fg-muted); font: var(--text-caption-regular); }
+.agent-glance-links { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-16); font: var(--text-small-medium); }
