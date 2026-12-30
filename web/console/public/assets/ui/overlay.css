@@ -24,6 +24,7 @@
   border: 1px solid var(--color-border-default); border-radius: var(--radius-2xl); background: var(--color-bg-surface); color: var(--color-fg-default); box-shadow: var(--shadow-floating);
 }
 .menu:focus { outline: none; }
+.menu-search { margin-bottom: var(--space-2); }
 
 /* Menu item: a row of a menu. Its icon and its mark are in the colour of its words. One whose page shows has a ground of
    its own. */
@@ -99,6 +100,30 @@ html:has(dialog:modal) { overflow: hidden; }
 .dialog-body > .dialog-note { color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-8); flex: none; padding: var(--space-20) var(--space-28) var(--space-24); }
 .dialog-lead { margin-right: auto; }
+/* One that is written in rather than filled in, such as a new issue: its title is a small line beside what its words show
+   as, its words have no box, and a line stands over its actions. */
+.dialog-draft > .dialog-header { align-items: center; gap: var(--space-10); padding-bottom: var(--space-12); }
+.dialog-draft .dialog-title { padding-top: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); letter-spacing: normal; }
+.dialog-draft > .dialog-body { background: var(--cover) top / 100% 1px no-repeat local, var(--line) top / 100% 1px no-repeat; }
+.dialog-draft > .dialog-actions { gap: var(--space-8) var(--space-10); margin: var(--space-12) var(--space-28) 0; padding: var(--space-16) 0 var(--space-20); border-top: 1px solid var(--color-border-default); }
+.draft-words { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); }
+.draft-subject, .draft-text { display: block; box-sizing: border-box; width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--color-fg-default); overflow-wrap: anywhere; field-sizing: content; resize: none; }
+.draft-subject { font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); }
+.draft-text { min-height: 88px; font: var(--text-body-large-regular); letter-spacing: var(--text-body-large-regular-tracking); }
+:is(.draft-subject, .draft-text)::placeholder { color: var(--color-fg-subtle); opacity: 1; }
+:is(.draft-subject, .draft-text):focus-visible { outline: none; box-shadow: none; }
+.draft-facts { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.draft-fact { max-width: 100%; }
+.draft-fact[data-empty="true"] { color: var(--color-fg-muted); }
+.draft-fact-words { max-width: 180px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.draft-fact-pills { display: flex; gap: var(--space-4); }
+.draft-agent { color: var(--color-status-ai-fg); }
+@media screen and (max-width: 767px) {
+  .dialog-draft > .dialog-header { padding-inline: var(--space-20); }
+  .dialog-draft > .dialog-body { padding-inline: var(--space-20); }
+  .dialog-draft > .dialog-actions { margin-inline: var(--space-20); }
+  .draft-subject { font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); }
+}
 .dialog-full-size { width: fit-content; max-width: calc(100% - 2 * var(--space-16)); }
 .dialog-drawing { min-height: 0; padding: var(--space-32); overflow: auto; }
 .dialog-drawing > * { max-width: none; }

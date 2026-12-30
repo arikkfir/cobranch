@@ -8,11 +8,17 @@ import { copyField } from "./ui/forms.js";
 import { dialog, dialogNote } from "./ui/overlay.js";
 
 // showDialog shows el, a dialog, over the page, with the focus on what asks for it, else on its first field, or on the
-// first of its actions, which does nothing yet. What is open over the page closes. It answers el, which fires close as it
-// goes, and then leaves the page.
+// first of its actions, which does nothing yet. What is open over the page closes, and the dialog does as Back or Forward
+// takes its viewer to another page, unless only its button closes it. It answers el, which fires close as it goes, and then
+// leaves the page.
 export function showDialog(el) {
   closeMenu();
-  el.addEventListener("close", () => el.remove());
+  const shown = new AbortController();
+  if (el.getAttribute("closedby") !== "none") window.addEventListener("popstate", () => el.close(), { signal: shown.signal });
+  el.addEventListener("close", () => {
+    shown.abort();
+    el.remove();
+  });
   document.body.append(el);
   el.showModal();
   if (!el.querySelector("[autofocus]")) (el.querySelector(".dialog-body :is(input, select, textarea):enabled") ?? el.querySelector(".dialog-actions > button"))?.focus();
@@ -21,9 +27,18 @@ export function showDialog(el) {
 
 // openDialog opens a dialog of the rest, as dialog takes it (lib/ui/overlay.js), whose action calls submit once its
 // fields are valid. It closes once submit's promise is kept. When that fails it stays, to try again, and says why over
-// its body, unless the error is marked shown: a field then says what is wrong with it.
-export function openDialog({ submit, ...drawn }) {
-  const { el, form, button, refusal } = dialog(drawn);
+// its body, unless the error is marked shown: a field then says what is wrong with it. question, where given, answers what
+// the x, Escape and a press on the scrim ask before what was written goes, the title, the text and the button that ask
+// takes, or nothing while there is nothing to lose. They do nothing while the action runs.
+export function openDialog({ submit, question, ...drawn }) {
+  const leave = async () => {
+    if (button.disabled) return;
+    const asked = question();
+    let isLeft = !asked;
+    if (asked) await ask(...asked, async () => { isLeft = true; });
+    if (isLeft) el.close();
+  };
+  const { el, form, button, refusal } = dialog({ ...drawn, ...(question ? { leave } : {}) });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     showBusy(button);

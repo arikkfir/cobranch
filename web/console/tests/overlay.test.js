@@ -10,7 +10,7 @@ import { icon } from "../public/assets/lib/icons.js";
 import { closeMenu } from "../public/assets/lib/menu.js";
 import { ghostButton, secondaryButton } from "../public/assets/lib/ui/actions.js";
 import { failure } from "../public/assets/lib/ui/containers.js";
-import { choicesButton, choicesValue, dialog, dialogNote, fullSizeDialog, lockItem, menu, menuButton, menuDivider, menuGroup, menuHeading, menuItem, menuNote, moreButton, popover, popoverButton, showChecked, showSaving,
+import { choicesButton, choicesValue, dialog, dialogNote, draftAgentButton, draftFact, draftFacts, draftSubject, draftSubjectShown, draftText, draftWords, fullSizeDialog, lockItem, menu, menuButton, menuDivider, menuGroup, menuHeading, menuItem, menuNote, moreButton, popover, popoverButton, showDraftFact, showChecked, showSaving,
   tooltip } from "../public/assets/lib/ui/overlay.js";
 
 const { body } = document;
@@ -67,6 +67,11 @@ for (const { name, drawn, markup } of [
   { name: "a Dialog that only its button closes, with a word on what it shows", drawn: dialog({ title: "web is ready", body: dialogNote("It never ends."), done: "I copied it" }).el,
     markup: `<dialog class="dialog" aria-labelledby="dialog-N-title" closedby="none">${header("web is ready", "")}<form class="dialog-body" id="dialog-N-form">${refusal}<p class="dialog-note">It never ends.</p></form>` +
       `<footer class="dialog-actions"><button class="button button-secondary button-l" type="button">I copied it</button></footer></dialog>` },
+  { name: "a Dialog of a draft, with another way to send it", drawn: dialog({ title: "A new issue in Acme", tools: "Write", body: draftWords(draftSubject({ name: "title" }), draftText({ name: "description" })), other: draftAgentButton("Give it"), action: "Create", draft: true }).el,
+    markup: `<dialog class="dialog dialog-wide dialog-draft" aria-labelledby="dialog-N-title">${header("A new issue in Acme", "Write" + closeCross)}<form class="dialog-body" id="dialog-N-form">${refusal}<div class="draft-words">` +
+      `<textarea class="draft-subject" rows="1" name="title"></textarea><textarea class="draft-text" name="description"></textarea></div></form><footer class="dialog-actions">` +
+      `<button class="button button-secondary button-l draft-agent" type="button">${glyph("sparkles")}Give it</button><button class="button button-primary button-l" type="submit" form="dialog-N-form">Create</button></footer></dialog>` },
+  { name: "a draft's words as they will show", drawn: draftWords(draftSubjectShown("Links open"), "At once."), markup: `<div class="draft-words"><p class="draft-subject">Links open</p>At once.</div>` },
   { name: "a Dialog of a drawing at its full size", drawn: fullSizeDialog("Diagram", h("img", { src: "/a.png" })),
     markup: `<dialog class="dialog dialog-full-size" aria-label="Diagram"><div class="dialog-drawing" tabindex="-1" autofocus=""><img src="/a.png"></img></div></dialog>` },
 ]) {
@@ -216,4 +221,33 @@ test("a saving button that its page drew again meanwhile is left alone", async (
   saving.resolve();
   await new Promise(setImmediate);
   assert.equal(button.textContent, "In review");
+});
+
+test("a draft's button says what it sets and to what, and reads as less until it is set", () => {
+  const button = draftFact();
+  const cases = [
+    { value: { lead: icon("user"), shown: "Nobody yet", isSet: false }, want: { name: "Assignee: Nobody yet", isEmpty: "true", markup: glyph("user") + `<span class="draft-fact-words">Nobody yet</span>` } },
+    { value: { shown: "Size S", says: "S" }, want: { name: "Assignee: S", isEmpty: "false", markup: `<span class="draft-fact-words">Size S</span>` } },
+    { value: { shown: [h("b", {}, "bug"), h("b", {}, "ci")], says: "bug, ci" }, want: { name: "Assignee: bug, ci", isEmpty: "false", markup: `<span class="draft-fact-pills"><b>bug</b><b>ci</b></span>` } },
+  ];
+  for (const { value, want } of cases) {
+    showDraftFact(button, "Assignee", value);
+    assert.deepEqual({ name: button.getAttribute("aria-label"), isEmpty: button.getAttribute("data-empty"), markup: button.innerHTML }, want);
+  }
+  const row = draftFacts("Properties", [button]);
+  assert.deepEqual([row.getAttribute("role"), row.getAttribute("aria-label")], ["group", "Properties"]);
+});
+
+test("Enter in a draft's subject line goes on to its text, and a line break pasted there is a space", () => {
+  let nextCount = 0;
+  const subject = draftSubject({ next: () => nextCount++ });
+  const enter = (keys = {}) => {
+    const e = { type: "keydown", key: "Enter", isPrevented: false, preventDefault() { this.isPrevented = true; }, ...keys };
+    subject.dispatchEvent(e);
+    return e.isPrevented;
+  };
+  assert.deepEqual([enter(), enter({ isComposing: true }), enter({ metaKey: true }), enter({ key: "a" }), nextCount], [true, false, false, false, 1]);
+  subject.value = "Links open \n at once\r\nin a tab";
+  subject.dispatchEvent({ type: "input" });
+  assert.equal(subject.value, "Links open at once in a tab");
 });

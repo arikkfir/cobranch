@@ -60,6 +60,43 @@ test("a dialog leaves the page as it closes, however that is, and closes what wa
   }
 });
 
+test("a dialog that holds what was written asks before it closes, and not while its action runs", async () => {
+  const done = Promise.withResolvers(), written = h("textarea", {});
+  const el = openDialog({ title: "A new issue", body: written, action: "Create", submit: () => done.promise, question: () => (written.value ? ["Discard it?", "What you wrote goes with it.", "Discard"] : null) });
+  const escape = () => { const e = { type: "keydown", key: "Escape", isPrevented: false, preventDefault() { this.isPrevented = true; } }; el.dispatchEvent(e); return e.isPrevented; };
+  const asked = () => body.querySelectorAll("dialog").at(-1);
+  written.value = "Links open";
+  for (const leave of [() => assert.equal(escape(), true, "the browser closes nothing"), () => press(el), () => buttonIn(el, "Close").click(), () => el.dispatchEvent({ type: "cancel", preventDefault() {} })]) {
+    leave();
+    assert.equal(asked().querySelector(".dialog-title").textContent, "Discard it?");
+    buttonIn(asked(), "Cancel").click();
+    await settled();
+    assert.equal(asked(), el, "it stays, with what was written");
+  }
+  submit(el);
+  escape();
+  press(el);
+  assert.equal(asked(), el, "nothing closes it, or asks, while its action runs");
+  done.reject(new Error("No network."));
+  await settled();
+  escape();
+  await submit(asked());
+  await settled();
+  assert.equal(asked(), undefined, "Discard closes both");
+});
+
+test("a dialog that holds nothing yet closes unasked", () => {
+  const el = openDialog({ title: "A new issue", body: h("textarea", {}), action: "Create", question: () => null });
+  press(el);
+  assert.equal(body.contains(el), false);
+});
+
+test("a dialog closes as its viewer goes Back or Forward, but for one that only its button closes", () => {
+  const el = openDialog({ title: "Rename web", body: h("input", {}), action: "Rename" }), secret = showOnce({ title: "web is ready", text: "Copy it now.", value: "cbk_1", name: "Secret" });
+  window.dispatchEvent({ type: "popstate" });
+  assert.deepEqual([body.contains(el), body.contains(secret)], [false, true]);
+});
+
 test("what shows a secret once opens on Copy, and only its own button closes it", () => {
   const el = showOnce({ title: "web is ready", text: "Copy it now.", value: "cbk_1", name: "Secret", note: "It never ends." }), escape = { type: "cancel", isPrevented: false, preventDefault() { this.isPrevented = true; } };
   assert.equal(focused(), "Copy");

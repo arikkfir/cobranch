@@ -7,22 +7,22 @@ import { h } from "./dom.js";
 import { optionsOf } from "./issuegroups.js";
 import { holdsIssues } from "./issues.js";
 import { conditionWords, epicsAsked, groupsPath, listedKind } from "./issueviews.js";
+import { newIssueLink } from "./newissue.js";
 import { countOf } from "./sentences/words.js";
-import { base, me } from "./state.js";
+import { me } from "./state.js";
 import { issueStatuses } from "./statusicons.js";
 import { phoneWidth, pickedChoice, withConditions } from "./viewchange.js";
 import { iconButton, primaryButton } from "./ui/actions.js";
 import { card, emptyState, hero, hint, waysForward } from "./ui/containers.js";
 import { lineOfStops } from "./ui/data.js";
 
-// newIssue is New issue, or New epic over a list of epics, on the page or the tab of v: its words and its link; null for a
+// newIssue is New issue, or New epic over a list of epics, on the page or the tab of v: its words and its link, which opens it over v; null for a
 // viewer who may write none there, and on an epic's page, which has Add issue in its place. A repository's tab makes one
 // about it.
 function newIssue(v) {
   const kind = listedKind(v.shown.filter);
   if (v.epic || !(v.repository ? v.can("issues.write", { repository: v.repository }) : holdsIssues(v.org, "issues.write"))) return null;
-  const params = new URLSearchParams({ ...(kind === "epic" ? { kind } : {}), ...(v.repository ? { repository: v.repository.id } : {}) });
-  return { words: "New " + kind, link: { href: base + v.org.slug + "/issues/new" + (params.size ? "?" + params : ""), "data-nav": "" } };
+  return { words: "New " + kind, link: newIssueLink(v, { kind, repositoryID: v.repository?.id }) };
 }
 
 // newIssueButton is newIssue in the head of v: a button of size and, on a phone, its icon alone.

@@ -5,12 +5,14 @@
 import { repositories } from "./dataspecimens.js";
 import { ask, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
+import { icon } from "./icons.js";
 import { grid, section, states } from "./specimens.js";
 import { issueStatuses } from "./statusicons.js";
-import { iconButton, secondaryButton, showBusy, valueButton } from "./ui/actions.js";
+import { iconButton, secondaryButton, segmentedControl, showBusy, valueButton } from "./ui/actions.js";
 import { card } from "./ui/containers.js";
-import { checkbox, copyField, formField, groupField, option, optionsField, select, textField } from "./ui/forms.js";
-import { choicesButton, choicesValue, dialog, dialogNote, fileItem, filesMenu, fullSizeDialog, menu, menuButton, menuDivider, menuGroup, menuItem, menuNote, moreButton, popover, popoverButton, showSaving, tooltip } from "./ui/overlay.js";
+import { checkbox, copyField, formField, groupField, option, optionsField, searchField, select, textField } from "./ui/forms.js";
+import { choicesButton, choicesValue, dialog, dialogNote, draftAgentButton, draftFact, draftFacts, draftSubject, draftText, draftWords, fileItem, filesMenu, fullSizeDialog, menu, menuButton, menuDivider, menuGroup, menuItem, menuNote,
+  moreButton, popover, popoverButton, searchMenu, showDraftFact, showSaving, tooltip } from "./ui/overlay.js";
 import { agentAvatar, personAvatar, unclaimedAvatar } from "./ui/people.js";
 import { pill, statusIcon } from "./ui/status.js";
 
@@ -74,6 +76,20 @@ const unnamed = () => {
 };
 const month = () => ({ title: "This month in numbers", wide: true, body: [h("p", {}, "What ran in each repository since December 1."),
   card({ title: "By repository", meta: "this month" }, repositories("By repository"))] });
+// draft is a Dialog of something written in it, as it opens or with words and values in it.
+const draft = (isWritten) => {
+  const factOf = (name, value) => {
+    const el = draftFact();
+    showDraftFact(el, name, value);
+    return el;
+  };
+  const values = isWritten ? [["Status", { lead: statusIcon(issueStatuses.todo.tone, issueStatuses.todo.icon), shown: "Todo" }], ["Size", { shown: "Size S" }], ["Assignee", { lead: agentAvatar("Builder"), shown: "Builder" }], ["Labels", { lead: icon("tag"), shown: [pill("bug", { tone: "danger" })] }]]
+    : [["Status", { lead: statusIcon(issueStatuses.backlog.tone, issueStatuses.backlog.icon), shown: "Backlog" }], ["Size", { shown: "No size", isSet: false }], ["Assignee", { lead: icon("user"), shown: "Nobody yet", isSet: false }], ["Labels", { lead: icon("tag"), shown: "Labels", isSet: false }]];
+  const subject = draftSubject({ name: "title", placeholder: "Subject line", "aria-label": "Subject line", next() {} }), text = draftText({ name: "description", placeholder: "Why it matters and to whom, and what shows that it is done.", "aria-label": "Description" });
+  if (isWritten) [subject.value, text.value] = ["An archived branch is found by its number", "A link to a branch that was archived answers `not found`. Anyone following an old link from an issue hits it."];
+  return drawn(dialog({ draft: true, title: "A new issue in Acme", tools: segmentedControl("View", [{ value: "write", words: "Write" }, { value: "preview", words: "Preview" }], "write", () => {}, { size: "s" }),
+    body: [draftWords(subject, text), draftFacts("Properties", values.map(([name, value]) => factOf(name, value)))], other: isWritten ? null : draftAgentButton("Create and give to an agent"), action: "Create issue" }).el);
+};
 const rotation = () => h("p", { class: "specimens-drawing" }, "Key secret A → Rotate → Successor secret B, while A works for an hour");
 
 // Some to open: what they do is only to wait, or to be refused once.
@@ -86,8 +102,8 @@ const invites = () => {
 
 // overlaySpecimens are the family's sections on the page.
 export const overlaySpecimens = () => [
-  section("Menus", "A Menu is rows to do, to go to or to choose from, under the button that opens it: 260 wide at least and 320 at most, where a longer row is cut and says the whole in its tooltip. A Menu item is an action, a way to another page, or a choice, which its mark says is made. An icon leads it, in the tone of the status it names, or the avatar of whom it names, and a label’s Pill stands for its words; its tail says a count, a state or a shortcut. What can’t be undone is in danger and stands last, and one that can’t be taken now stays, and says why. The one whose page shows has a ground of its own. A click opens a menu, and so do Enter, Space, a touch and the arrows, which then move in it, as Home and End do; Escape closes it, and hands the focus back. A choice of one closes it. Choices of several keep it open and are saved as it closes, but for Escape, which saves nothing. The list that Go to file opens holds paths, and is 480 wide. While a choice saves by itself, its button says what the value will be, with a loader in the chevron’s place, and doesn’t open.",
-    [["Menu item", "menuItem() showChecked() lockItem()"], ["Menu heading", "menuGroup() menuHeading()"], ["Menu divider", "menuDivider()"], ["Menu note", "menuNote()"], ["Menu", "menu() filesMenu() fileItem()"], ["Menu button", "menuButton() moreButton() choicesButton() choicesValue() showSaving()"]],
+  section("Menus", "A Menu is rows to do, to go to or to choose from, under the button that opens it: 260 wide at least and 320 at most, where a longer row is cut and says the whole in its tooltip. A Menu item is an action, a way to another page, or a choice, which its mark says is made. An icon leads it, in the tone of the status it names, or the avatar of whom it names, and a label’s Pill stands for its words; its tail says a count, a state or a shortcut. What can’t be undone is in danger and stands last, and one that can’t be taken now stays, and says why. The one whose page shows has a ground of its own. A click opens a menu, and so do Enter, Space, a touch and the arrows, which then move in it, as Home and End do; Escape closes it, and hands the focus back. A choice of one closes it. Choices of several keep it open and are saved as it closes, but for Escape, which saves nothing. The list that Go to file opens holds paths, and is 480 wide. A menu of many choices, such as an organization’s labels, is found in: its Search field has the focus, and the arrow down goes on to its rows. While a choice saves by itself, its button says what the value will be, with a loader in the chevron’s place, and doesn’t open.",
+    [["Menu item", "menuItem() showChecked() lockItem()"], ["Menu heading", "menuGroup() menuHeading()"], ["Menu divider", "menuDivider()"], ["Menu note", "menuNote()"], ["Menu", "menu() searchMenu() filesMenu() fileItem()"], ["Menu button", "menuButton() moreButton() choicesButton() choicesValue() showSaving()"]],
     () => [grid(["Menu item", "Default", "Hover", "Pressed", "Focus", "Disabled"], [["Default", {}, true], ["Checked", { checked: true }, true], ["Mixed", { checked: "mixed", several: true }, false], ["Danger", { danger: true }, false]].map(([name, attrs, isLocked]) =>
       [name, ...[{}, held("hover"), held("pressed"), held("focus")].map((state) => item({ ...attrs, ...state })), isLocked ? item({ ...attrs, why }) : null])),
     states(["Actions", menu("ACME-2", branchRows(held("hover")))],
@@ -97,6 +113,7 @@ export const overlaySpecimens = () => [
       ["Someone", menu("Assignee", assigneeRows())],
       ["Several choices", menu("Labels", labels.map(([name, tone, checked]) => menuItem(pill(name, { tone }), { checked, several: true })).concat(menuNote("A line marks what only some of the 3 issues have. They are saved as the menu closes.")))],
       ["Last choice", menu("Roles", [menuItem("Owner", { checked: true, several: true, why: "A member keeps at least one role" }), menuItem("Release manager", { checked: false, several: true })])],
+      ["Found by name", searchMenu("Labels", searchField("Find a label", () => {}, { value: "doc" }), [menuItem(pill("docs"), { role: "checkbox", checked: true }), menuDivider(), menuItem("New label “doc”", { glyph: "plus" })])],
       ["Nothing", menu("Agents", menuNote("No agent works here yet."))],
       ["Go to file", filesMenu([[["docs/brand.mdx", [5, 6, 7, 8, 9]], ["web/brand/tokens.css", [4, 5, 6, 7, 8]], ["docs/cobranch/designs/branch-numbers.mdx", [7, 8, 9, 10, 14]]]
         .map(([path, positions], i) => fileItem(path, positions, { "aria-selected": String(i === 0) })), menuDivider(), menuNote("3 of 214 files · ↑↓ move · ↵ open · esc close")])],
@@ -108,8 +125,8 @@ export const overlaySpecimens = () => [
     () => [states(["Popover, fields", popover("Group", grouping())], ["Popover, a value", popover("Clone website", address())],
       ["Tooltip, short", tooltip("Tooltip")], ["Tooltip, long", tooltip("What a number means, or why a thing stands as it does, on as many lines as it takes: at most 320 wide.")]),
     h("div", { class: "specimens-row" }, popoverButton(secondaryButton("Open a popover", { menu: true }), grouping, { name: "Group" }), iconButton("copy", "Copy the SHA", { type: "outlined", size: 32 }), h("span", { class: "specimens-head" }, "Rest on the button, or reach it with Tab"))]),
-  section("Dialogs", "A Dialog is a question or a few fields over the page, on the scrim: 520 wide, or 720 with a table or a log. Its title says what it does, and its button says it again, Cancel first and the action last. Its first field has the focus, or Cancel. Escape, the x and a press on the scrim close it. A refusal says why at its head, and everything typed stays. While its action runs, its button is busy. What puts an agent to work is in its violet. What can’t be undone is in danger, and asks for a name typed where much would go. One that only answers has a single button. One that shows a secret once closes by its button alone. One that is taller than the window scrolls between its title and its buttons, and a drawing opened at its full size stands alone.",
-    [["Dialog", "dialog() dialogNote() openDialog() showOnce() ask() fullSizeDialog()"]],
+  section("Dialogs", "A Dialog is a question or a few fields over the page, on the scrim: 520 wide, or 720 with a table or a log. Its title says what it does, and its button says it again, Cancel first and the action last. Its first field has the focus, or Cancel. Escape, the x and a press on the scrim close it. A refusal says why at its head, and everything typed stays. While its action runs, its button is busy. What puts an agent to work is in its violet. What can’t be undone is in danger, and asks for a name typed where much would go. One that only answers has a single button. One that shows a secret once closes by its button alone. One that is taller than the window scrolls between its title and its buttons, and a drawing opened at its full size stands alone. A draft is one that is written in rather than filled in, such as a new issue: its title is a small line, its words have no box, a press on a button under them sets one thing about it, what isn’t set reads as less, and closing it asks before what was written goes.",
+    [["Dialog", "dialog() dialogNote() openDialog() showOnce() ask() fullSizeDialog()"], ["Draft", "draftWords() draftSubject() draftText() draftSubjectShown() draftFacts() draftFact() showDraftFact() draftAgentButton()"]],
     () => [states(["Form", drawn(dialog(invitation()).el)], ["Form, refused", refused()], ["Form, busy", busy()], ["Form, long", long()],
       ["Question", drawn(dialog({ title: "Archive feature/search?", body: h("p", {}, "Its commits and its conversation stay, and it can be restored at any time."), action: "Archive" }).el)],
       ["Can’t be undone", drawn(dialog({ title: "Delete ACME-2?", body: h("p", {}, "It goes with its activity and comments. An issue that won’t be done is Canceled instead."), action: "Delete", danger: true }).el)],
@@ -119,6 +136,7 @@ export const overlaySpecimens = () => [
       ["Shown once", drawn(dialog({ title: "deploy-bot is ready", done: "I copied it", body: [h("p", {}, "Copy its secret now. Cobranch keeps only a hash of it, so nobody sees it again."), copyField("cbk_live_example", { name: "Secret" }),
         dialogNote("Role: Release manager. Ends Dec 28, 2027.")] }).el)],
       ["With another action", drawn(dialog({ title: "Edit the webhook", action: "Save", body: formField("Address", textField({ size: "l", type: "url", value: "https://hooks.example.com/cobranch" })), lead: secondaryButton("New signing secret", { size: "l" }) }).el)],
+      ["Draft, just opened", draft(false)], ["Draft, written", draft(true)],
       ["Wide", drawn(dialog(month()).el)], ["Full size", drawn(fullSizeDialog("Diagram at full size", rotation()))]),
     h("div", { class: "specimens-row" }, secondaryButton("Open a form", { onclick: invites }),
       secondaryButton("Open a question", { onclick: () => ask("Delete ACME-2?", "It goes with its activity and comments. An issue that won’t be done is Canceled instead.", "Delete", waited) }),
