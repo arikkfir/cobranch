@@ -151,16 +151,37 @@ function leadHero(at, { r, steps, pass }, mayStart, actions) {
 
 const showsDefinition = () => new URLSearchParams(location.search).has("definition");
 
-// stepsOf are the steps of view's run as its page shows them: its own; those that its job declares, while none started; or
-// the containers of its logs, for one that ended before runs kept their steps.
+// restoreStep and saveStep are the containers that Cobranch adds to a run's pod for its artifacts, and cloudStep the one that
+// keeps the run signed in to its clouds, beside its job's own.
+const restoreStep = "cobranch-artifacts-restore", saveStep = "cobranch-artifacts", cloudStep = "cobranch-cloud";
+
+// stepsOf are the steps of view's run as its page shows them: those that its job declares, and restoring and saving
+// artifacts, which can take a while. Of the other containers that Cobranch adds, it shows only the one that failed the run.
+// A run that ended before runs kept their steps has the containers of its logs.
 export function stepsOf({ r, steps, logs }) {
-  if (steps.length) return steps;
-  if (Array.isArray(logs) && logs.length) return logs.map((l) => ({ name: l.container, state: "unknown", exitCode: 0, reason: "" }));
-  return r.startedAt && !active.includes(r.state) ? [] : definedContainers(r.definition).map(({ name }) => ({ name, state: "waiting", exitCode: 0, reason: "" }));
+  const containers = definedContainers(r.definition), declared = containers.map(({ name }) => name), isShown = ({ name }) => declared.includes(name) || name === restoreStep;
+  if (steps.length) {
+    const save = steps.find(({ name }) => name === saveStep);
+    // The run's end can stop cloudStep, which counts as a failure of its own, but never fails the run.
+    const shown = steps.filter((s) => isShown(s) || (r.state === "failed" && s.state === "failed" && s.name !== saveStep && s.name !== cloudStep));
+    // The cluster stops the job's own sidecars after saveStep, so saving doesn't wait for them.
+    const own = containers.filter((c) => c.restartPolicy !== "Always").map(({ name }) => name);
+    return save ? [...shown, savingOf(r, save, steps.filter(({ name }) => own.includes(name)))] : shown;
+  }
+  if (Array.isArray(logs) && logs.length) return logs.map((l) => ({ name: l.container, state: "unknown", exitCode: 0, reason: "" })).filter((s) => isShown(s) || s.name === saveStep);
+  return r.startedAt && !active.includes(r.state) ? [] : declared.map((name) => ({ name, state: "waiting", exitCode: 0, reason: "" }));
+}
+
+// savingOf is saveStep of r as its page shows it. Its container starts before own, the job's steps but its sidecars, and
+// saves only once they ended: until then it waits, and its time counts from there.
+function savingOf(r, save, own) {
+  const ends = own.map(({ endedAt }) => endedAt);
+  if (ends.every(Boolean)) return save.startedAt ? { ...save, startedAt: ends.toSorted().at(-1) } : save;
+  return r.state === "failed" && save.state === "failed" ? save : { ...save, state: "waiting", startedAt: undefined, endedAt: undefined };
 }
 
 // pick is the step whose log view's page shows unless the address names one: the first that failed, else the one running,
-// else the last that started of those that the job declares, or of those that Cobranch adds, else the first.
+// else the last that started of those that the job declares, or of those for its artifacts, else the first.
 function pick(r, steps) {
   const own = definedContainers(r.definition).map(({ name }) => name), started = steps.filter((s) => s.startedAt);
   return steps.find((s) => s.state === "failed") || steps.find((s) => s.state === "running") || started.findLast((s) => own.includes(s.name)) || started.at(-1) || steps[0];
@@ -169,7 +190,7 @@ function pick(r, steps) {
 // shownStep is the step whose log view's page shows: the one that the address names, or pick's; and none while the page shows the
 // definition, or before a step of the run is known.
 function shownStep({ r, steps, logs }) {
-  const known = steps.length ? steps : Array.isArray(logs) && logs.length ? stepsOf({ r, steps, logs }) : [];
+  const known = steps.length || logs.length ? stepsOf({ r, steps, logs }) : [];
   return showsDefinition() || !known.length ? null : known.find((s) => s.name === new URLSearchParams(location.search).get("step")) || pick(r, known);
 }
 
@@ -280,7 +301,7 @@ function liveLog(live, container) {
 
 // addLines adds the new lines of a container's log, as the stream sends them, to the log that view keeps of it.
 export function addLines(view, lines) {
-  const step = view.steps.find((s) => s.name === lines.container);
+  const step = stepsOf(view).find((s) => s.name === lines.container);
   addLogLines(liveLog(view.live, lines.container), lines, step && step.startedAt);
 }
 

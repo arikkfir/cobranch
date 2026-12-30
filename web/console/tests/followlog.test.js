@@ -38,7 +38,7 @@ const { arrive } = await import("../public/assets/lib/place.js");
 
 // pages are the pages that follow a log: what adds lines from fromLine on to the log that live keeps at key.
 const pages = [
-  { name: "a run's", key: "main", add: (live, fromLine, lines) => addLines({ live, steps: [] }, { container: "main", fromLine, lines, times: lines.map(() => "2026-12-28T10:00:00Z") }) },
+  { name: "a run's", key: "main", add: (live, fromLine, lines) => addLines({ r: { state: "running", definition: { kind: "script" } }, live, steps: [] }, { container: "main", fromLine, lines, times: lines.map(() => "2026-12-28T10:00:00Z") }) },
   { name: "a delivery's", key: "network/apply", add: (live, fromLine, lines) => addRootLines(live, { root: "network", container: "apply", fromLine, lines }) },
 ];
 
