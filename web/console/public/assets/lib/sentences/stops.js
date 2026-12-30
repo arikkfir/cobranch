@@ -16,7 +16,8 @@ const failedChecks = ([name, ...others]) => (others.length ? plural(others.lengt
 // environmentsOf names the one environment there is, or counts them.
 const environmentsOf = ([first, ...others]) => (others.length ? plural(others.length + 1, "environment") : capitalized(first.name));
 
-const pushNote = ({ state, commitCount, issueMissing }) => {
+const pushNote = ({ state, commitCount, issueMissing, conflicting }) => {
+  if (conflicting) return "Conflicts with main";
   if (issueMissing) return "No linked issue";
   if (state === "running") return "Processing";
   if (state === "not_started") return "Nothing pushed";
@@ -68,7 +69,7 @@ export const stopNotes = ({ at, push, checks, preview, review, queue, live }, no
 
 // lines are what a branch waits for at each stop, by how the stop stands.
 const lines = {
-  push: ({ push }) => (push.issueMissing ? "Needs a linked issue" : push.state === "running" ? "Processing" : "No commits ahead of main"),
+  push: ({ push }) => (push.conflicting ? "Conflicts with main" : push.issueMissing ? "Needs a linked issue" : push.state === "running" ? "Processing" : "No commits ahead of main"),
   checks: ({ checks }) => ({ failed: () => failedChecks(checks.failedNames), running: () => "Checks running, " + checks.requiredPassedCount + " of " + checks.requiredCount }[checks.state] ?? (() => "Waits for its checks"))(),
   preview: ({ preview }) => ({ running: "Its preview is on its way", waiting: "Its preview is paused", failed: "Its preview failed" }[preview.state] ?? "Waits for its preview"),
   review: ({ review }) => reviewNote(review) + (review.state === "running" ? " it" : ""),

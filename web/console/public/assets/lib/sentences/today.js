@@ -69,8 +69,9 @@ const failedWords = (names) => (names.length === 1 ? "Its check " + names[0] : o
 
 // blockedWords say what holds back a branch that the viewer wrote, by the stop it stands at, and what to do about it.
 function blockedWords(b) {
-  const { at, push, checks, review } = b.stops, comments = b.checks.find((check) => check.kind === "threads" && !check.met);
+  const { at, push, checks, review } = b.stops, comments = b.checks.find((check) => check.kind === "threads" && !check.met), conflict = b.checks.find((check) => check.kind === "conflict");
   const missingCount = review.requiredCount - review.approvalCount;
+  if (at === "push" && push.conflicting) return ["It conflicts with main.", "Merge main into it, resolve " + (conflict?.paths.length === 1 ? conflict.paths[0] : countOf(conflict?.paths.length ?? 2, "file")) + ", and push."];
   if (at === "push" && push.issueMissing) return ["It has no linked issue.", "Main takes no branch without one."];
   if (at === "checks" && checks.state === "failed") return [failedWords(checks.failedNames) + " failed.", "The fix is yours."];
   if (at === "checks") return ["A check that main asks for has not reported."];

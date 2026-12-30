@@ -645,7 +645,7 @@ var branchStatuses = map[code.BranchStatus]BranchStatus{
 // checkKinds maps the domain's kinds of checks to the schema's.
 var checkKinds = map[code.CheckKind]BranchCheckKind{
 	code.CheckAnnotation: BranchCheckKindAnnotation, code.CheckApprovals: BranchCheckKindApprovals, code.CheckReviewer: BranchCheckKindReviewer,
-	code.CheckThreads: BranchCheckKindThreads, code.CheckIssue: BranchCheckKindIssue,
+	code.CheckThreads: BranchCheckKindThreads, code.CheckIssue: BranchCheckKindIssue, code.CheckConflict: BranchCheckKindConflict,
 	// The kinds Cobranch works out no more, which a branch's stored checks hold until its status is worked out again.
 	"changes_requested": BranchCheckKindChangesRequested, "ai": BranchCheckKindAi,
 }
@@ -664,6 +664,8 @@ func check(c code.Check) *BranchCheck {
 		out.Name = &c.Name
 	case code.CheckThreads:
 		out.Count = &c.Count
+	case code.CheckConflict:
+		out.Paths = c.Paths
 	case code.CheckApprovals:
 		out.Count, out.Required = &c.Count, &c.Required
 		if c.Reviewer != "" {

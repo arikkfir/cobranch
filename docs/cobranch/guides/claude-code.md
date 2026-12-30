@@ -159,17 +159,18 @@ sequenceDiagram
 
 - **Claude says what it waits for.** The skill `working-in-cobranch` teaches it: the script is `scripts/wait-for-events.sh` beside that skill, and takes the repository, the branch, where to read from and the names of what ends the wait.
 
-  | Name | Ends the wait when |
-  | --- | --- |
-  | `failed` | A job's run on the branch failed |
-  | `review` | A review of the branch was submitted |
-  | `message` | A person posted in the branch's chat |
-  | `merged` | The branch merged |
-  | `unqueued` | The branch left the merge queue without merging |
+  | Name       | Ends the wait when                                                                            |
+  | ---------- | --------------------------------------------------------------------------------------------- |
+  | `failed`   | A job's run on the branch failed                                                              |
+  | `review`   | A review of the branch was submitted                                                          |
+  | `message`  | A person posted in the branch's chat                                                          |
+  | `merged`   | The branch merged                                                                             |
+  | `unqueued` | The branch left the merge queue without merging                                               |
+  | `conflict` | A push to `main` or to the branch left the two in conflict                                    |
   | `delivery` | A delivery of the branch, or of `main` with the branch's merge, failed, or delivered a commit |
-  | `stalled` | Cobranch has failed to start a run, a delivery or an agent's task for ten minutes |
-  | `push` | Someone pushed to the branch, or deleted it. Only when named |
-  | `ready` | The branch met everything `main` requires. Only when named |
+  | `stalled`  | Cobranch has failed to start a run, a delivery or an agent's task for ten minutes             |
+  | `push`     | Someone pushed to the branch, or deleted it. Only when named                                  |
+  | `ready`    | The branch met everything `main` requires. Only when named                                    |
 
   Everything else passes in silence: a run that passes, an agent's messages, a delivery that was cancelled, and a dry run or a teardown that succeeded.
 - **Nothing is posted outside the session.** No webhook, no scheduled task, no line in a project's chat. The script's lines go to the session that started it, and what Claude tells you of them stays in that session, or in its thread.

@@ -50,6 +50,7 @@ var eventDescriptions = map[string]string{
 	"push":                  "A push to one of a repository's refs: how many commits it brought and the refs it moved.",
 	"branch.merged":         "A branch whose commits main took, and who merged it.",
 	"branch.status_changed": "A branch whose status Cobranch worked out anew: blocked, empty, merged or ready, and the one before.",
+	"branch.conflicted":     "A branch that came to conflict with main, by a push to either, with the paths in conflict: merge main into it, resolve them and push. Told once, until the conflict is solved.",
 	"review.submitted":      "A review submitted on a commit, with its state and the live branches whose head the commit is.",
 	"message.posted":        "A message posted in a branch's chat or an issue's, a thread's first among them; never a private conversation's.",
 	"issue.changed":         "An issue created, imported, changed, deleted, linked to a branch or unlinked from one, related to another issue or unrelated from it, or whose agent came to wait for a person, got an answer to its plan, or was paused or resumed, by its action.",

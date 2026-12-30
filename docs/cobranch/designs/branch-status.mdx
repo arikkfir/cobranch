@@ -176,13 +176,13 @@ Every live branch other than `main` is a request to merge into its base, `main` 
 <Flow
   id="fig-status"
   title="A branch’s status is the first rule that matches"
-  label="Processing while the push worker hasn’t processed its latest push or a required annotation runs; Blocked when it has commits to merge and a required annotation is missing or failed, a required review is missing, a review comment is open, or a required issue isn’t linked; Empty when nothing is left to merge and no merge took it there; Merged when a recorded merge took its head into main; otherwise Ready"
+  label="Processing while the push worker hasn’t processed its latest push or a required annotation runs; Blocked when it has commits to merge and a required annotation is missing or failed, a required review is missing, a review comment is open, a required issue isn’t linked, or it conflicts with main; Empty when nothing is left to merge and no merge took it there; Merged when a recorded merge took its head into main; otherwise Ready"
   nodes={[
       { id: 'in', kind: 'pill', x: 220, y: 14, w: 220, h: 34, title: 'A branch other than `main`' },
       { id: 'd1', kind: 'decision', x: 160, y: 72, w: 340, h: 76, title: 'Waiting for the push worker, or', lines: ['a required annotation running?'] },
       { id: 'proc', x: 540, y: 88, w: 204, h: 44, title: 'Processing', tone: 'accent' },
       { id: 'd2', kind: 'decision', x: 160, y: 176, w: 340, h: 76, title: 'Commits to merge, and', lines: ['a requirement unmet?'] },
-      { id: 'blocked', x: 520, y: 164, w: 224, h: 100, title: 'Blocked', lines: ['an annotation missing or Failed,', 'a required review missing,', 'a review comment open,', 'or no issue linked'], tone: 'danger' },
+      { id: 'blocked', x: 520, y: 156, w: 224, h: 116, title: 'Blocked', lines: ['an annotation missing or Failed,', 'a required review missing,', 'a review comment open,', 'no issue linked,', 'or a conflict with `main`'], tone: 'danger' },
       { id: 'd3', kind: 'decision', x: 160, y: 280, w: 340, h: 76, title: 'Nothing to merge, and', lines: ['no merge took it there?'] },
       { id: 'empty', x: 540, y: 296, w: 204, h: 44, title: 'Empty', tone: 'muted' },
       { id: 'd4', kind: 'decision', x: 160, y: 384, w: 340, h: 76, title: 'Its head taken into `main`', lines: ['by a recorded merge?'] },
@@ -204,15 +204,15 @@ Every live branch other than `main` is a request to merge into its base, `main` 
   The order is the [product design’s](./product.mdx#branches). Reviews join Blocked’s requirements with [ENG-216](https://linear.app/arikkfir/issue/ENG-216), and jobs join Processing with [ENG-214](https://linear.app/arikkfir/issue/ENG-214).
 </Flow>
 
-| Status     | When                                                                                                                                                                           |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Processing | The push worker hasn't processed the push that last changed the branch, or a required annotation on its head is Pending or In progress                                         |
-| Blocked    | It has commits to merge, and a required annotation on its head is missing or Failed, a required review is, a review comment's thread is open, or a required issue isn't linked |
-| Empty      | Nothing to merge: its head is in `main`, and no merge took it there                                                                                                            |
-| Merged     | Its head is in `main`, and a merge took it there, by the principal it names                                                                                                    |
-| Ready      | Anything else: it has commits to merge and nothing blocks them                                                                                                                 |
+| Status     | When                                                                                                                                                                                                                              |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Processing | The push worker hasn't processed the push that last changed the branch, or a required annotation on its head is Pending or In progress                                                                                            |
+| Blocked    | It has commits to merge, and a required annotation on its head is missing or Failed, a required review is, a review comment's thread is open, a required issue isn't linked, or it [conflicts with `main`](#a-conflict-with-main) |
+| Empty      | Nothing to merge: its head is in `main`, and no merge took it there                                                                                                                                                               |
+| Merged     | Its head is in `main`, and a merge took it there, by the principal it names                                                                                                                                                       |
+| Ready      | Anything else: it has commits to merge and nothing blocks them                                                                                                                                                                    |
 
-- **Blocked says why.** A Blocked branch's page says in a sentence what holds it, and opens at the stop that does, which lists what `main` requires there and how it stands ([a branch's page](#a-branchs-page)). Being behind `main` blocks nothing: the merge queue brings `main` in.
+- **Blocked says why.** A Blocked branch's page says in a sentence what holds it, and opens at the stop that does, which lists what `main` requires there and how it stands ([a branch's page](#a-branchs-page)). Being behind `main` blocks nothing, since the merge queue brings `main` in, unless the two [conflict](#a-conflict-with-main).
 - **Merged is recorded, not inferred.** Git can't tell a branch merged by a fast-forward, `main` having moved on since, from a branch created at an old commit of `main` with nothing of its own; both are in `main`. So a branch is Merged only when a merge was recorded for its head; the other is Empty. A new commit on a Merged branch makes it a request again.
 - **A merge keeps the tip it was made onto.** The merge recorded holds `main`'s tip before the push that made it, so a Merged branch's diff still shows what it merged ([diffs](./reviews.mdx#diffs)), where the merge base with `main`'s tip, now its own head, would show nothing.
 
@@ -246,6 +246,25 @@ The status needs facts only Git's objects hold: how many commits a branch has th
 - **Counted from the push's snapshot, checked as it records.** Another push may record first, between this one's snapshot and its record. The push's transaction keeps only the facts of branches still where they were counted, since the other push stored its own against the same `main`. A `main` another push moved, or any branch that moved under a push into `main`, would leave facts nobody counted: the push is refused with `refs/heads/<branch> moved while Cobranch took your push; nothing changed, so push again`.
 - **Merged by this push.** When a push moves `main`, `git for-each-ref --merged=<new> --no-merged=<old>` lists the branches whose heads it brings into `main`; the push keeps them for the push worker, which records the merges.
 - **A branch whose facts change turns Processing** in the push's transaction, and names the push. The rest keep their status.
+
+### A conflict with main
+
+A branch that Git can't merge with `main` is Blocked from the moment the two conflict, rather than Ready until the [merge queue](./merge-queue.mdx) takes it out ([KFIRS-972](https://cobranch.app/kfirs/issues/KFIRS-972)).
+
+```mermaid
+flowchart LR
+  P["A push to main,<br/>or to the branch"] --> G["The Git server merges the two<br/>in memory: git merge-tree"]
+  G -- "no conflict" --> N["Its status goes by<br/>what main requires"]
+  G -- "conflict" --> B["Blocked, at its push,<br/>naming the files"]
+  B --> E["Event branch.conflicted,<br/>once"]
+  B -- "main merged into it,<br/>and pushed" --> P
+```
+
+- **It is a graph fact,** worked out inside the push as the others are. A push to `main` works it out for every live branch, any other push for the branches it moves alone, since no other's can have changed. So a branch that nobody pushes to comes to conflict, and stops conflicting, with `main`'s own pushes. Only a branch both ahead and behind is merged, at 5 to 46 ms each, measured on this repository's 11 branches.
+- **It is a check of its own kind,** `conflict`, with the `paths` in conflict, at most 100. No `/cobranch.yaml` asks for it, only a branch in conflict has it, and it is never met. The branch stands at its push, which failed (`push.conflicting`), whatever else holds it, since only another push helps.
+- **Auto-merge stays on.** The branch leaves the merge queue, or doesn't enter it, and is queued again by itself once a push solves the conflict and it is Ready.
+- **Event `branch.conflicted` says it once,** with `branch.conflictPaths`, as the branch comes to conflict, and not again on each push that leaves it so. Webhooks deliver it, and the Claude Code plugin's [waiting script](./claude-code-events.mdx) ends a wait on it, so its author merges `main` in before the branch is queued.
+- **Branches of before the upgrade** get theirs from the next push to `main`.
 
 ### When it changes
 
@@ -307,7 +326,7 @@ Checks, the preview and the review run side by side; the order is the one they a
 
 | Stop    | `done`                                                                            | `running`                                                                | `waiting`, for a person                                          | `failed`                                                                  | `skipped`                                                  |
 | ------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Push    | It brings a commit                                                                | Its last push isn't worked out yet                                       | `main` requires a linked issue, and it has none                  | –                                                                         | –                                                          |
+| Push    | It brings a commit                                                                | Its last push isn't worked out yet                                       | `main` requires a linked issue, and it has none                  | It [conflicts with `main`](#a-conflict-with-main)                         | –                                                          |
 | Checks  | Every required annotation passed; where none is, every annotation                 | One of those runs                                                        | –                                                                | One of those failed                                                       | Its head has no annotation, and none is required           |
 | Preview | Its environments hold its head, or were torn down                                 | One takes its head, or its delivery hasn't started yet                   | A member paused one that doesn't hold its head                   | A delivery gave up, or what runs is degraded                              | It has no environment                                      |
 | Review  | Its base's review requirements are met; where there are none, someone reviewed it | An agent's review of its head is queued or runs                          | It waits for a review, or a comment is open                      | Changes were requested                                                    | Nobody reviewed it, and no review is required              |
@@ -316,7 +335,7 @@ Checks, the preview and the review run side by side; the order is the one they a
 
 A stop nothing has happened at yet is `not_started`. Where several environments make one stop, the one that needs someone most tells its state: failed, then waiting, then running.
 
-- **`at` is the stop it stands at, and it never contradicts the status.** It is the first stop with a requirement of `main` that isn't met: a missing issue is Push's, an annotation Checks', a delivery's annotation Preview's, and approvals, reviewers and open comments Review's. A Ready branch stands at the queue, a merged one at live, an Empty one at its push. A check that `main` doesn't require is named when it fails, and holds nothing back.
+- **`at` is the stop it stands at, and it never contradicts the status.** It is the first stop with a requirement of `main` that isn't met: a conflict with `main` and a missing issue are Push's, an annotation Checks', a delivery's annotation Preview's, and approvals, reviewers and open comments Review's. A Ready branch stands at the queue, a merged one at live, an Empty one at its push. A check that `main` doesn't require is named when it fails, and holds nothing back.
 - **A push that isn't worked out yet stands at Push,** whatever the branch's checks say, which are those of before it until then ([KFIRS-999](https://cobranch.app/kfirs/issues/KFIRS-999)). The other stops follow from what its new head already holds: its annotations, its reviews and its environments.
 - **The Console draws them in one place,** `branchStops` (`lib/stops.js`): six dots in a row of a list, six stops with words under them on a page. `lib/sentences/stops.js` words each stop, and the whole in one line for a list.
 - **An approval counts as it does for the requirement**, by who neither wrote nor pushed the head. `by` is who the state is about: who approved it last, who asked for changes, or the agent that reads it now.
@@ -726,6 +745,7 @@ A name or a branch with a `/` travels escaped in a path, as `ci%2Fbuild`. A bran
 | A branch's six [stops](#the-six-stops) are one schema, `BranchStops`, on a branch, an archived branch and an issue's branches                                                                                   | Lists, issues and pages told a branch's way each from reads of their own, and could contradict each other and its status                                                              | Proposed 2026-12-29 |
 | The stops are worked out on each read, never stored                                                                                                                                                             | Annotations, reviews, agents' tasks, environments, the merge queue and auto-merges each change them in a transaction of their own, and a copy would need every one of them to keep it | Proposed 2026-12-29 |
 | A review that asked for changes is a failed stop, one that waits for a review or an answer is waiting, and a stop a branch doesn't go through is skipped, never done                                            | Whoever reads a line of stops looks for the one that needs them, so what needs a person must look unlike what runs by itself and what is over                                         | Proposed 2026-12-29 |
+| A branch in conflict with `main` is Blocked by a check that no file asks for, worked out by each push that moves either side                                                                                    | The queue can't merge it, and nobody heard of it before its turn there. Working it out as the branch is read would need Git's objects outside the Git server                          | Agreed 2026-12-30   |
 
 ## Open questions
 

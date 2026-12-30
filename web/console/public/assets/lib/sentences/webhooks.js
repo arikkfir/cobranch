@@ -10,6 +10,7 @@ export const kinds = [
   { kind: "push", option: "Pushes", heard: "pushes", happened: "A push" },
   { kind: "branch.merged", option: "Merges", heard: "merges", happened: "A branch merged" },
   { kind: "branch.status_changed", option: "A branch’s status", heard: "branches’ status", happened: "A branch’s status changed" },
+  { kind: "branch.conflicted", option: "A conflict with main", heard: "conflicts with main", happened: "A branch came to conflict with main" },
   { kind: "auto_merge.changed", option: "Auto-merge", heard: "auto-merge", happened: "Auto-merge changed" },
   { kind: "review.submitted", option: "Reviews", heard: "reviews", happened: "A review was submitted" },
   { kind: "message.posted", option: "Messages", heard: "messages", happened: "A message was posted" },

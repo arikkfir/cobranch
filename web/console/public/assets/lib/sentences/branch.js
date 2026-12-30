@@ -47,8 +47,12 @@ const byItself = (b) => (b.autoMerge && !b.autoMerge.queue ? ["It merges by itse
 // spaced are sentences, each parts, one after another.
 const spaced = (...sentences) => sentences.filter((parts) => parts.length).flatMap((parts, i) => (i ? [" ", ...parts] : parts));
 
+// inFiles names the files of paths, or the first four of six or more and how many more there are.
+const inFiles = (paths) => (paths.length > 5 ? [...paths.slice(0, 4).flatMap((path) => [{ code: path }, ", "]).slice(0, -1), " and " + (paths.length - 4) + " more"] : listed(paths));
+
 function pushWay(b, { mayLink }) {
-  const { push } = b.stops;
+  const { push } = b.stops, paths = checksOf(b, "conflict")[0]?.paths ?? [];
+  if (push.conflicting) return { tone: "danger", lead: "It conflicts with main.", rest: spaced(["The two change ", ...inFiles(paths), ". Merge main into it, resolve " + (paths.length === 1 ? "it" : "them") + ", and push."], byItself(b)) };
   if (push.issueMissing) return { tone: "danger", lead: "Blocked at its push.", rest: spaced(mayLink ? ["main asks for a linked issue. Name one in the description, or ", { words: "link one", opens: "issue" }, "."] : ["main asks for a linked issue, and it has none."], byItself(b)) };
   if (push.state === "running" || b.status !== "empty") return { tone: "info", lead: "Processing.", rest: spaced(["Cobranch is working out what the push of ", commit(b.head), " brings."], byItself(b)) };
   return { tone: null, lead: "Nothing to merge.", rest: ["main has every commit of it already."] };

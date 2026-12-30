@@ -188,6 +188,7 @@ const (
 	BranchCheckKindAnnotation       BranchCheckKind = "annotation"
 	BranchCheckKindApprovals        BranchCheckKind = "approvals"
 	BranchCheckKindChangesRequested BranchCheckKind = "changes_requested"
+	BranchCheckKindConflict         BranchCheckKind = "conflict"
 	BranchCheckKindIssue            BranchCheckKind = "issue"
 	BranchCheckKindLinearHistory    BranchCheckKind = "linear_history"
 	BranchCheckKindReviewer         BranchCheckKind = "reviewer"
@@ -205,6 +206,8 @@ func (e BranchCheckKind) Valid() bool {
 	case BranchCheckKindApprovals:
 		return true
 	case BranchCheckKindChangesRequested:
+		return true
+	case BranchCheckKindConflict:
 		return true
 	case BranchCheckKindIssue:
 		return true
@@ -1393,7 +1396,7 @@ type Branch struct {
 	// SettingsError Why the /cobranch.yaml at its head doesn't parse, with the line at fault: its jobs run nothing until it does. Left out when it parses, or there is none.
 	SettingsError *string `json:"settingsError,omitempty"`
 
-	// Status Where a branch stands as a request to merge into its base, the first that holds: processing while the push worker hasn't worked out its last push, a required annotation on its head is pending or in progress, a required agent's review task for its head is open, or any review task for its head is while its approvals fall short; blocked when it has commits to merge and a requirement holds them back, a required person's approval among them; empty when it has none; merged when a merge took its head into its base; ready otherwise.
+	// Status Where a branch stands as a request to merge into its base, the first that holds: processing while the push worker hasn't worked out its last push, a required annotation on its head is pending or in progress, a required agent's review task for its head is open, or any review task for its head is while its approvals fall short; blocked when it has commits to merge and a requirement holds them back, a required person's approval among them, or it conflicts with its base; empty when it has none; merged when a merge took its head into its base; ready otherwise.
 	Status *BranchStatus `json:"status,omitempty"`
 
 	// Stops How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the one they are told in. main has none, and a visitor reads none of an archived branch whose head main doesn't hold.
@@ -1415,12 +1418,15 @@ type BranchCheck struct {
 	// Count For approvals, the approvals that count; for threads, the review comments' threads that are open.
 	Count *int `json:"count,omitempty"`
 
-	// Kind annotation, an annotation its head must carry, Successful; approvals, approvals of its head, people's, agents' and API keys' besides its author's and its pusher's; reviewer, a person or an agent whose own approval of its head is required, as the base names their username under reviews.reviewers or as a required reviewer of the organization's takes the head; threads, every thread that a review's comment started in its chat resolved, which the base requires unless its requires.resolvedThreads is false; issue, an issue linked to it, with either verb, which the base requires when its requires.linkedIssue is true: it says whether one is linked, never which; linear_history, up_to_date, changes_requested and ai are deprecated: Cobranch works out none of them any more, since every merge goes through main's merge queue, which brings main in and lands merge commits, and a branch shows them only until its status is worked out again.
+	// Kind annotation, an annotation its head must carry, Successful; approvals, approvals of its head, people's, agents' and API keys' besides its author's and its pusher's; reviewer, a person or an agent whose own approval of its head is required, as the base names their username under reviews.reviewers or as a required reviewer of the organization's takes the head; threads, every thread that a review's comment started in its chat resolved, which the base requires unless its requires.resolvedThreads is false; issue, an issue linked to it, with either verb, which the base requires when its requires.linkedIssue is true: it says whether one is linked, never which; conflict, a conflict with its base, on paths, which merging the base into it and pushing solves: only a branch that conflicts has it, and it is never met; linear_history, up_to_date, changes_requested and ai are deprecated: Cobranch works out none of them any more, since every merge goes through main's merge queue, which brings main in and lands merge commits, and a branch shows them only until its status is worked out again.
 	Kind BranchCheckKind `json:"kind"`
 	Met  bool            `json:"met"`
 
 	// Name The required annotation's name, for annotation; the username, as required, for reviewer.
 	Name *string `json:"name,omitempty"`
+
+	// Paths For conflict, the paths on which it conflicts with its base, at most 100.
+	Paths *[]string `json:"paths,omitempty"`
 
 	// PrincipalID For reviewer, the person or agent who holds the username; left out when nobody does, or when an agent of another organization does.
 	PrincipalID *openapi_types.UUID `json:"principalID,omitempty"`
@@ -1441,7 +1447,7 @@ type BranchCheck struct {
 	Status *AnnotationStatus `json:"status,omitempty"`
 }
 
-// BranchCheckKind annotation, an annotation its head must carry, Successful; approvals, approvals of its head, people's, agents' and API keys' besides its author's and its pusher's; reviewer, a person or an agent whose own approval of its head is required, as the base names their username under reviews.reviewers or as a required reviewer of the organization's takes the head; threads, every thread that a review's comment started in its chat resolved, which the base requires unless its requires.resolvedThreads is false; issue, an issue linked to it, with either verb, which the base requires when its requires.linkedIssue is true: it says whether one is linked, never which; linear_history, up_to_date, changes_requested and ai are deprecated: Cobranch works out none of them any more, since every merge goes through main's merge queue, which brings main in and lands merge commits, and a branch shows them only until its status is worked out again.
+// BranchCheckKind annotation, an annotation its head must carry, Successful; approvals, approvals of its head, people's, agents' and API keys' besides its author's and its pusher's; reviewer, a person or an agent whose own approval of its head is required, as the base names their username under reviews.reviewers or as a required reviewer of the organization's takes the head; threads, every thread that a review's comment started in its chat resolved, which the base requires unless its requires.resolvedThreads is false; issue, an issue linked to it, with either verb, which the base requires when its requires.linkedIssue is true: it says whether one is linked, never which; conflict, a conflict with its base, on paths, which merging the base into it and pushing solves: only a branch that conflicts has it, and it is never met; linear_history, up_to_date, changes_requested and ai are deprecated: Cobranch works out none of them any more, since every merge goes through main's merge queue, which brings main in and lands merge commits, and a branch shows them only until its status is worked out again.
 type BranchCheckKind string
 
 // BranchCheckReviewerKind For reviewer, whether principalID is a person (user) or an agent; left out with it.
@@ -1499,7 +1505,7 @@ type BranchMerge struct {
 // BranchStage How far a branch linked to an issue got, which moves the issue: the issue is as far as its least advanced branch. active is live and not merged. reviewed got a review since its last merge, from someone other than its head's author or pusher; a job's review doesn't count. merged was merged into main. delivered was merged, and every environment that follows main is Healthy at a commit that holds the merge, or none follows main. abandoned was archived without a merge. A merged branch with new commits is active until they get a review, and archived it is merged or delivered again.
 type BranchStage string
 
-// BranchStatus Where a branch stands as a request to merge into its base, the first that holds: processing while the push worker hasn't worked out its last push, a required annotation on its head is pending or in progress, a required agent's review task for its head is open, or any review task for its head is while its approvals fall short; blocked when it has commits to merge and a requirement holds them back, a required person's approval among them; empty when it has none; merged when a merge took its head into its base; ready otherwise.
+// BranchStatus Where a branch stands as a request to merge into its base, the first that holds: processing while the push worker hasn't worked out its last push, a required annotation on its head is pending or in progress, a required agent's review task for its head is open, or any review task for its head is while its approvals fall short; blocked when it has commits to merge and a requirement holds them back, a required person's approval among them, or it conflicts with its base; empty when it has none; merged when a merge took its head into its base; ready otherwise.
 type BranchStatus string
 
 // BranchStops How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the one they are told in. main has none, and a visitor reads none of an archived branch whose head main doesn't hold.
@@ -1516,7 +1522,7 @@ type BranchStops struct {
 	// Preview The environments a branch is delivered to before it merges. It is done once each of them is at its head, waiting while a member paused one before it, and skipped when it has none.
 	Preview PreviewStop `json:"preview"`
 
-	// Push What a branch brings. It is done once the branch has a commit its base lacks, running until Cobranch works a push out, and waiting while its base requires a linked issue it doesn't have.
+	// Push What a branch brings. It is done once the branch has a commit its base lacks, running until Cobranch works a push out, failed while it conflicts with its base, and waiting while its base requires a linked issue it doesn't have.
 	Push PushStop `json:"push"`
 
 	// Queue A branch's way through its base's merge queue. It is running in the queue, waiting while the branch is Ready and its auto-merge is off, failed when the queue took it out at the head it is at, done once it merged, and skipped when it was archived without a merge. Left out for a visitor until the branch merged.
@@ -1544,7 +1550,7 @@ type BranchSummary struct {
 	// Repository The slug of the repository it is of.
 	Repository string `json:"repository"`
 
-	// Status Where a branch stands as a request to merge into its base, the first that holds: processing while the push worker hasn't worked out its last push, a required annotation on its head is pending or in progress, a required agent's review task for its head is open, or any review task for its head is while its approvals fall short; blocked when it has commits to merge and a requirement holds them back, a required person's approval among them; empty when it has none; merged when a merge took its head into its base; ready otherwise.
+	// Status Where a branch stands as a request to merge into its base, the first that holds: processing while the push worker hasn't worked out its last push, a required annotation on its head is pending or in progress, a required agent's review task for its head is open, or any review task for its head is while its approvals fall short; blocked when it has commits to merge and a requirement holds them back, a required person's approval among them, or it conflicts with its base; empty when it has none; merged when a merge took its head into its base; ready otherwise.
 	Status BranchStatus `json:"status"`
 
 	// Stops How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the one they are told in. main has none, and a visitor reads none of an archived branch whose head main doesn't hold.
@@ -1867,7 +1873,7 @@ type IssueBranchSummary struct {
 	// Stage How far a branch linked to an issue got, which moves the issue: the issue is as far as its least advanced branch. active is live and not merged. reviewed got a review since its last merge, from someone other than its head's author or pusher; a job's review doesn't count. merged was merged into main. delivered was merged, and every environment that follows main is Healthy at a commit that holds the merge, or none follows main. abandoned was archived without a merge. A merged branch with new commits is active until they get a review, and archived it is merged or delivered again.
 	Stage BranchStage `json:"stage"`
 
-	// Status Where a branch stands as a request to merge into its base, the first that holds: processing while the push worker hasn't worked out its last push, a required annotation on its head is pending or in progress, a required agent's review task for its head is open, or any review task for its head is while its approvals fall short; blocked when it has commits to merge and a requirement holds them back, a required person's approval among them; empty when it has none; merged when a merge took its head into its base; ready otherwise.
+	// Status Where a branch stands as a request to merge into its base, the first that holds: processing while the push worker hasn't worked out its last push, a required annotation on its head is pending or in progress, a required agent's review task for its head is open, or any review task for its head is while its approvals fall short; blocked when it has commits to merge and a requirement holds them back, a required person's approval among them, or it conflicts with its base; empty when it has none; merged when a merge took its head into its base; ready otherwise.
 	Status *BranchStatus `json:"status,omitempty"`
 
 	// Stops How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the one they are told in. main has none, and a visitor reads none of an archived branch whose head main doesn't hold.
@@ -2483,10 +2489,13 @@ type Push struct {
 // PushTransport How the push came; api for a merge or a branch deletion asked of Cobranch.
 type PushTransport string
 
-// PushStop What a branch brings. It is done once the branch has a commit its base lacks, running until Cobranch works a push out, and waiting while its base requires a linked issue it doesn't have.
+// PushStop What a branch brings. It is done once the branch has a commit its base lacks, running until Cobranch works a push out, failed while it conflicts with its base, and waiting while its base requires a linked issue it doesn't have.
 type PushStop struct {
 	// CommitCount How many commits its base lacks, or lacked when it merged; left out until a push works it out, and for a merge Cobranch recorded before it counted them.
 	CommitCount *int `json:"commitCount,omitempty"`
+
+	// Conflicting Whether it conflicts with its base, which only another push solves; its check of kind conflict names the paths.
+	Conflicting bool `json:"conflicting"`
 
 	// IssueMissing Whether its base requires a linked issue and it has none.
 	IssueMissing bool `json:"issueMissing"`

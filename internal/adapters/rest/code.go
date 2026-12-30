@@ -284,6 +284,8 @@ func check(c code.Check) commonapi.BranchCheck {
 		}
 	case code.CheckThreads:
 		out.Count = &c.Count
+	case code.CheckConflict:
+		out.Paths = &c.Paths
 	case checkRetired:
 		out.Name = &c.Name
 	}

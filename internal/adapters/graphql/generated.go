@@ -396,6 +396,7 @@ type ComplexityRoot struct {
 		Kind          func(childComplexity int) int
 		Met           func(childComplexity int) int
 		Name          func(childComplexity int) int
+		Paths         func(childComplexity int) int
 		PrincipalID   func(childComplexity int) int
 		Reason        func(childComplexity int) int
 		Required      func(childComplexity int) int
@@ -2034,6 +2035,7 @@ type ComplexityRoot struct {
 
 	PushStop struct {
 		CommitCount  func(childComplexity int) int
+		Conflicting  func(childComplexity int) int
 		IssueMissing func(childComplexity int) int
 		PushedAt     func(childComplexity int) int
 		State        func(childComplexity int) int
@@ -4580,6 +4582,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.BranchCheck.Name(childComplexity), true
+	case "BranchCheck.paths":
+		if e.ComplexityRoot.BranchCheck.Paths == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BranchCheck.Paths(childComplexity), true
 	case "BranchCheck.principalID":
 		if e.ComplexityRoot.BranchCheck.PrincipalID == nil {
 			break
@@ -12491,6 +12499,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.PushStop.CommitCount(childComplexity), true
+	case "PushStop.conflicting":
+		if e.ComplexityRoot.PushStop.Conflicting == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PushStop.Conflicting(childComplexity), true
 	case "PushStop.issueMissing":
 		if e.ComplexityRoot.PushStop.IssueMissing == nil {
 			break
@@ -17627,6 +17641,8 @@ type PushStop {
   pushedAt: Time!
   "Whether its base requires a linked issue and it has none."
   issueMissing: Boolean!
+  "Whether it conflicts with its base, which only another push solves: its check of kind CONFLICT names the paths."
+  conflicting: Boolean!
 }
 
 "The annotations on a branch's head and those its base requires, the deliveries' left out. While its base requires any, they alone decide the state: a failed one it doesn't require is named, and holds nothing back."
@@ -17863,6 +17879,8 @@ enum BranchCheckKind {
   THREADS
   "An issue linked to it, with either verb, which the base requires when its requires.linkedIssue is true. It says whether one is linked, never which."
   ISSUE
+  "A conflict with its base, on paths, which merging the base into it and pushing solves. Only a branch that conflicts has it, and it is never met."
+  CONFLICT
   "A reviewer whose latest review of its head requested changes; a branch shows it only until its status is worked out again."
   CHANGES_REQUESTED @deprecated(reason: "Changes requested hold a branch back only from a required agent, which REVIEWER checks.")
   "The built-in reviewer's approval of its head; a branch shows it only until its status is worked out again."
@@ -17952,6 +17970,8 @@ type BranchCheck {
   aiState: AICheckState @deprecated(reason: "Cobranch has no built-in reviewer: reviewerState says how a required agent's approval stands.")
   "For REVIEWER, why they can't approve the head (CANNOT_APPROVE), or why the agent's review task for the head failed or was cancelled; null otherwise."
   reason: String
+  "For CONFLICT, the paths on which it conflicts with its base, at most 100; null otherwise."
+  paths: [String!]
   met: Boolean!
 }
 
@@ -22167,6 +22187,8 @@ enum WebhookEventKind {
   BRANCH_MERGED
   "A branch's status worked out anew, such as Ready or Blocked; never Processing, which says Cobranch is working it out."
   BRANCH_STATUS_CHANGED
+  "A branch that came to conflict with main, by a push to either; told once, until the conflict is solved."
+  BRANCH_CONFLICTED
   "A review submitted on a branch."
   REVIEW_SUBMITTED
   "A message posted in a branch's or an issue's chat; never one of a private conversation."
@@ -22975,6 +22997,8 @@ func (ec *executionContext) childFields_BranchCheck(ctx context.Context, field g
 		return ec.fieldContext_BranchCheck_aiState(ctx, field)
 	case "reason":
 		return ec.fieldContext_BranchCheck_reason(ctx, field)
+	case "paths":
+		return ec.fieldContext_BranchCheck_paths(ctx, field)
 	case "met":
 		return ec.fieldContext_BranchCheck_met(ctx, field)
 	}
@@ -25957,6 +25981,8 @@ func (ec *executionContext) childFields_PushStop(ctx context.Context, field grap
 		return ec.fieldContext_PushStop_pushedAt(ctx, field)
 	case "issueMissing":
 		return ec.fieldContext_PushStop_issueMissing(ctx, field)
+	case "conflicting":
+		return ec.fieldContext_PushStop_conflicting(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type PushStop", field.Name)
 }
@@ -39834,6 +39860,29 @@ func (ec *executionContext) _BranchCheck_reason(ctx context.Context, field graph
 	)
 }
 func (ec *executionContext) fieldContext_BranchCheck_reason(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BranchCheck", field, false, false, "String")
+}
+
+func (ec *executionContext) _BranchCheck_paths(ctx context.Context, field graphql.CollectedField, obj *BranchCheck) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BranchCheck_paths(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Paths, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalOString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_BranchCheck_paths(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("BranchCheck", field, false, false, "String")
 }
 
@@ -71642,6 +71691,29 @@ func (ec *executionContext) fieldContext_PushStop_issueMissing(_ context.Context
 	return graphql.NewScalarFieldContext("PushStop", field, false, false, "Boolean")
 }
 
+func (ec *executionContext) _PushStop_conflicting(ctx context.Context, field graphql.CollectedField, obj *PushStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PushStop_conflicting(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Conflicting, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PushStop_conflicting(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PushStop", field, false, false, "Boolean")
+}
+
 func (ec *executionContext) _Query_version(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -91524,6 +91596,11 @@ func (ec *executionContext) _BranchCheck(ctx context.Context, sel ast.SelectionS
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
+		case "paths":
+			out.Values[i] = ec._BranchCheck_paths(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
 		case "met":
 			out.Values[i] = ec._BranchCheck_met(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -102140,6 +102217,11 @@ func (ec *executionContext) _PushStop(ctx context.Context, sel ast.SelectionSet,
 			}
 		case "issueMissing":
 			out.Values[i] = ec._PushStop_issueMissing(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "conflicting":
+			out.Values[i] = ec._PushStop_conflicting(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

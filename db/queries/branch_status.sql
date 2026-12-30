@@ -17,9 +17,11 @@ VALUES (@repo_id, @branch, @org_id, @annotations, @linear_history, sqlc.narg(app
 SELECT annotations, linear_history, approvals, reviewers, merge_queue_timeout_seconds, resolved_threads, linked_issue FROM merge_requirements WHERE repo_id = $1 AND branch = $2;
 
 -- SetBranchFacts stores what a push's objects say of a live branch against its base, and has it wait for the push,
--- when the push moved it or its base (force), or the facts changed, or none were stored before.
+-- when the push moved it or its base (force), or the facts changed, or none were stored before. Null
+-- conflict_paths leaves them as they are: a push that moved neither the branch nor its base can't change them.
 -- name: SetBranchFacts :batchexec
 UPDATE branches SET base = @base::text, ahead = @ahead::integer, behind = @behind::integer, merges = sqlc.narg(merges)::integer,
+    conflict_paths = coalesce(sqlc.narg(conflict_paths)::text[], conflict_paths),
     status = 'processing', pending_push_id = @push_id::uuid
 WHERE repo_id = @repo_id AND name = @name AND archived_at IS NULL
   AND (@force::boolean OR status IS NULL OR ahead IS DISTINCT FROM @ahead::integer OR behind IS DISTINCT FROM @behind::integer
@@ -27,7 +29,7 @@ WHERE repo_id = @repo_id AND name = @name AND archived_at IS NULL
 
 -- BranchesWaitingFor lists the live branches that wait for a push, by ID, locked until the transaction ends.
 -- name: BranchesWaitingFor :many
-SELECT id, repo_id, name, head, base, ahead, behind, merges, pending_push_id, merged_head, changed_paths FROM branches
+SELECT id, repo_id, name, head, base, ahead, behind, merges, pending_push_id, merged_head, changed_paths, conflict_paths FROM branches
 WHERE pending_push_id = $1 AND archived_at IS NULL
 ORDER BY id
 FOR UPDATE;
@@ -35,7 +37,7 @@ FOR UPDATE;
 -- BranchesAt lists a repository's live branches whose head is a commit and that have a base, by ID, locked until the
 -- transaction ends.
 -- name: BranchesAt :many
-SELECT id, repo_id, name, head, base, ahead, behind, merges, pending_push_id, merged_head, changed_paths FROM branches
+SELECT id, repo_id, name, head, base, ahead, behind, merges, pending_push_id, merged_head, changed_paths, conflict_paths FROM branches
 WHERE repo_id = $1 AND head = $2 AND archived_at IS NULL AND base IS NOT NULL
 ORDER BY id
 FOR UPDATE;
@@ -44,7 +46,7 @@ FOR UPDATE;
 -- have a base, but those that wait for the push worker, by ID, locked until the transaction ends: those whose status
 -- a change to the branch's review comments works out again, with a review of the commit when it brought them.
 -- name: BranchesCommentedOn :many
-SELECT id, repo_id, name, head, base, ahead, behind, merges, pending_push_id, merged_head, changed_paths FROM branches
+SELECT id, repo_id, name, head, base, ahead, behind, merges, pending_push_id, merged_head, changed_paths, conflict_paths FROM branches
 WHERE (id = @id OR (repo_id = @repo_id AND head = sqlc.narg(sha)::text))
   AND archived_at IS NULL AND base IS NOT NULL AND pending_push_id IS NULL
 ORDER BY id
@@ -64,7 +66,7 @@ SELECT DISTINCT branch_id FROM branch_issues WHERE branch_id = ANY (@branch_ids:
 -- wait for the push worker, by ID, locked until the transaction ends: those whose status a change of their links to
 -- issues works out again.
 -- name: BranchesRequiringIssue :many
-SELECT b.id, b.repo_id, b.name, b.head, b.base, b.ahead, b.behind, b.merges, b.pending_push_id, b.merged_head, b.changed_paths FROM branches b
+SELECT b.id, b.repo_id, b.name, b.head, b.base, b.ahead, b.behind, b.merges, b.pending_push_id, b.merged_head, b.changed_paths, b.conflict_paths FROM branches b
 WHERE b.id = ANY (@branch_ids::uuid[]) AND b.archived_at IS NULL AND b.pending_push_id IS NULL
   AND EXISTS (SELECT 1 FROM merge_requirements r WHERE r.repo_id = b.repo_id AND r.branch = b.base AND r.linked_issue)
 ORDER BY b.id
@@ -73,7 +75,7 @@ FOR UPDATE;
 -- OrgBranches lists an organization's live branches that have a base, but those that wait for the push worker, by ID,
 -- locked until the transaction ends: those whose status a change of the organization's reviewers works out again.
 -- name: OrgBranches :many
-SELECT b.id, b.repo_id, b.name, b.head, b.base, b.ahead, b.behind, b.merges, b.pending_push_id, b.merged_head, b.changed_paths FROM branches b
+SELECT b.id, b.repo_id, b.name, b.head, b.base, b.ahead, b.behind, b.merges, b.pending_push_id, b.merged_head, b.changed_paths, b.conflict_paths FROM branches b
 WHERE b.org_id = $1 AND b.archived_at IS NULL AND b.base IS NOT NULL AND b.pending_push_id IS NULL
 ORDER BY b.id
 FOR UPDATE;
@@ -82,7 +84,7 @@ FOR UPDATE;
 -- requires the review of a username of usernames (lower case), in every organization the scope sees, by ID, locked
 -- until the transaction ends: those whose status a username's change works out again.
 -- name: BranchesNaming :many
-SELECT b.id, b.repo_id, b.name, b.head, b.base, b.ahead, b.behind, b.merges, b.pending_push_id, b.merged_head, b.changed_paths FROM branches b
+SELECT b.id, b.repo_id, b.name, b.head, b.base, b.ahead, b.behind, b.merges, b.pending_push_id, b.merged_head, b.changed_paths, b.conflict_paths FROM branches b
 WHERE b.archived_at IS NULL AND b.base IS NOT NULL AND b.pending_push_id IS NULL
   AND EXISTS (SELECT 1 FROM jsonb_array_elements(CASE jsonb_typeof(b.checks) WHEN 'array' THEN b.checks ELSE '[]' END) c
     WHERE c->>'kind' = 'reviewer' AND lower(c->>'name') = ANY(@usernames::text[]))

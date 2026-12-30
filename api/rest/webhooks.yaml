@@ -552,7 +552,8 @@ components:
       description: >-
         A kind of event a webhook may want: push, a push to one of a repository's refs; branch.merged, a branch whose
         commits main took; branch.status_changed, a branch whose status Cobranch worked out anew, never as Processing, which
-        says it is working it out; review.submitted, a review submitted on
+        says it is working it out; branch.conflicted, a branch that came to conflict with main, by a push to either, told
+        once, until the conflict is solved; review.submitted, a review submitted on
         a commit; message.posted, a message posted in a branch's chat or an issue's, a thread's first among them, never a
         private conversation's; issue.changed, an issue created, imported, changed, deleted, linked to a branch or
         unlinked from one, or whose relations or artifacts changed; run.ended, a run of a job that ended; delivery.ended, a delivery into an environment that ended, a resync
@@ -562,7 +563,7 @@ components:
         after that; delivery.stalled, the same of a queued delivery or a root of one, a resync none; task.stalled, the
         same of an agent's task whose pod the cluster hasn't started, of a task that works in a repository and isn't
         private.
-      enum: [push, branch.merged, branch.status_changed, review.submitted, message.posted, issue.changed, run.ended, delivery.ended,
+      enum: [push, branch.merged, branch.status_changed, branch.conflicted, review.submitted, message.posted, issue.changed, run.ended, delivery.ended,
         auto_merge.changed, run.stalled, delivery.stalled, task.stalled]
     WebhookBodyFormat:
       type: string
@@ -852,8 +853,8 @@ components:
       description: >-
         What a webhook's post carries, as its body or wrapped as text: an event's id, which a receiver ignores a repeat
         by, its kind and time, who did it, and the IDs, names and REST URLs of what it happened to, which the receiver
-        reads through the API with its own credential. Each kind names its own: push a push; branch.merged and
-        branch.status_changed a branch; review.submitted a review, with the live branches at its commit; message.posted a
+        reads through the API with its own credential. Each kind names its own: push a push; branch.merged,
+        branch.status_changed and branch.conflicted a branch; review.submitted a review, with the live branches at its commit; message.posted a
         thread and a message, and the branch or the issue whose chat they are in; issue.changed an issue, with its status
         and who set it, and the action;
         run.ended a run; delivery.ended a delivery; auto_merge.changed a branch, its auto-merge and the action; run.stalled
@@ -1144,7 +1145,9 @@ components:
           type: string
     WebhookEventBranch:
       type: object
-      description: A branch an event names, with its head, and for a change of its status the status and the one before.
+      description: >-
+        A branch an event names, with its head, for a change of its status the status and the one before, and for a
+        conflict with main the paths in conflict, at most 100.
       required: [id, name]
       properties:
         id:
@@ -1158,6 +1161,10 @@ components:
           type: string
         previousStatus:
           type: string
+        conflictPaths:
+          type: array
+          items:
+            type: string
         url:
           type: string
     WebhookEventItem:

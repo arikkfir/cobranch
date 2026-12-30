@@ -70,6 +70,10 @@ test("an event the wait names ends it with a line that says what happened, and e
     { name: "the branch out of the queue, its auto-merge still on", events: [autoMerge("unqueued", {})], want: ["It left the merge queue: it is no longer Ready. Its auto-merge is still on."] },
     { name: "the queue ejecting the branch", events: [autoMerge("off", { reason: "ejected", message: "job lint failed on the candidate" })],
       want: ["It left the merge queue without merging, and its auto-merge is off (ejected): job lint failed on the candidate."] },
+    { name: "a conflict with main", events: [event("branch.conflicted", { branch: { name: branch, conflictPaths: ["cart.js", "go.mod"] } })],
+      want: ["It conflicts with main in cart.js, go.mod. Merge main into it, resolve them and push."] },
+    { name: "a conflict with main in many files", events: [event("branch.conflicted", { branch: { name: branch, conflictPaths: ["a", "b", "c", "d", "e", "f"] } })],
+      want: ["It conflicts with main in a, b, c, d, e and more. Merge main into it, resolve them and push."] },
     { name: "a holder who may no longer merge", events: [autoMerge("off", { reason: "holder_cannot_merge" })],
       want: ["It left the merge queue without merging, and its auto-merge is off (holder cannot merge)."] },
     { name: "an auto-merge someone turned on, queued or turned off", events: [autoMerge("on", {}), autoMerge("queued", {}), autoMerge("off", { reason: "disabled" })], want: [] },
@@ -108,7 +112,7 @@ test("an event the wait names ends it with a line that says what happened, and e
 });
 
 test("a wait asks for its branch's events of the kinds it names, from a time or a cursor, and reads on from each answer's cursor", async () => {
-  const defaults = ["run.ended", "review.submitted", "message.posted", "branch.merged", "auto_merge.changed", "delivery.ended", "run.stalled", "delivery.stalled", "task.stalled"];
+  const defaults = ["run.ended", "review.submitted", "message.posted", "branch.merged", "auto_merge.changed", "branch.conflicted", "delivery.ended", "run.stalled", "delivery.stalled", "task.stalled"];
   const cases = [
     { name: "from a time", args: ["--from", "2026-12-24T14:00:00Z"], start: { since: "2026-12-24T14:00:00Z", cursor: null }, kinds: defaults },
     { name: "from a cursor", args: ["--from", "349053.00000000-0000-0000-0000-000000000000.17"], start: { since: null, cursor: "349053.00000000-0000-0000-0000-000000000000.17" }, kinds: defaults },

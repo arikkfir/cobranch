@@ -11,8 +11,8 @@ usage: wait-for-events.sh <org>/<repo> <branch> [--from <time or cursor>] [--on 
 
   --from  Where the wait starts: a time, as date -u +%Y-%m-%dT%H:%M:%SZ prints it, or the cursor an earlier wait
           printed. Now when left out.
-  --on    What ends the wait, of: failed review message merged unqueued delivery stalled push ready.
-          The first seven when left out.
+  --on    What ends the wait, of: failed review message merged unqueued conflict delivery stalled push ready.
+          The first eight when left out.
   --skip  What you know of already: the IDs of the messages and reviews you posted or read, and the
           commits you pushed, since --from.
 
@@ -25,7 +25,7 @@ EOF
 test "$#" -ge 2 || usage
 repoPath="$1" branch="$2"
 shift 2
-from="" wakeNames="failed review message merged unqueued delivery stalled" skippedIDs=""
+from="" wakeNames="failed review message merged unqueued conflict delivery stalled" skippedIDs=""
 while test "$#" -gt 0; do
   test "$#" -ge 2 || usage
   case "$1" in
@@ -58,11 +58,12 @@ for name in $wakeNames; do
     message) kindsQuery="$kindsQuery&kind=message.posted" ;;
     merged) kindsQuery="$kindsQuery&kind=branch.merged" ;;
     unqueued) kindsQuery="$kindsQuery&kind=auto_merge.changed" ;;
+    conflict) kindsQuery="$kindsQuery&kind=branch.conflicted" ;;
     delivery) kindsQuery="$kindsQuery&kind=delivery.ended" ;;
     stalled) kindsQuery="$kindsQuery&kind=run.stalled&kind=delivery.stalled&kind=task.stalled" ;;
     push) kindsQuery="$kindsQuery&kind=push" ;;
     ready) kindsQuery="$kindsQuery&kind=branch.status_changed" ;;
-    *) echo "--on: $name is none of failed review message merged unqueued delivery stalled push ready" >&2; exit 2 ;;
+    *) echo "--on: $name is none of failed review message merged unqueued conflict delivery stalled push ready" >&2; exit 2 ;;
   esac
 done
 test -n "$kindsQuery" || usage
@@ -183,6 +184,8 @@ while true; do
             | ["message", "\($who) posted message \(.message.id) in thread \(.thread.id)."]
           elif .kind == "branch.merged" then ["merged", "\($who) merged it at \(.branch.head | short)."]
           elif .kind == "branch.status_changed" then select(.branch.status == "ready") | ["ready", "It is Ready to merge."]
+          elif .kind == "branch.conflicted" then
+            ["conflict", "It conflicts with main in \(.branch.conflictPaths // [] | .[:5] | join(", "))\(if (.branch.conflictPaths // [] | length) > 5 then " and more" else "" end). Merge main into it, resolve them and push."]
           elif .kind == "auto_merge.changed" then
             if .action == "unqueued" then ["unqueued", "It left the merge queue: it is no longer Ready. Its auto-merge is still on."]
             elif .action == "off" and (.autoMerge.reason | IN("ejected", "refused", "holder_cannot_merge")) then

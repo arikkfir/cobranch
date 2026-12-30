@@ -83,6 +83,7 @@ type Branch struct {
 	Head           string    `json:"head,omitempty"`
 	Status         string    `json:"status,omitempty"`
 	PreviousStatus string    `json:"previousStatus,omitempty"`
+	ConflictPaths  []string  `json:"conflictPaths,omitempty"`
 	URL            string    `json:"url,omitempty"`
 }
 

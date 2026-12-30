@@ -47,6 +47,7 @@ type checkJSON struct {
 	Required     int                   `json:"required,omitempty"`
 	Reviewer     code.ReviewerState    `json:"reviewer,omitempty"`
 	Reason       string                `json:"reason,omitempty"`
+	Paths        []string              `json:"paths,omitempty"`
 	Met          bool                  `json:"met"`
 }
 
@@ -76,7 +77,7 @@ func recordFacts(ctx context.Context, q *queries.Queries, orgID uuid.UUID, push 
 	rows := make([]queries.SetBranchFactsParams, 0, len(push.Facts))
 	for _, f := range push.Facts {
 		rows = append(rows, queries.SetBranchFactsParams{Base: git.DefaultBranch, Ahead: int32(f.Ahead), Behind: int32(f.Behind),
-			Merges: int32Of(f.Merges), PushID: push.ID, RepoID: push.RepoID, Name: f.Branch, Force: movesDefault || moved[f.Branch]})
+			Merges: int32Of(f.Merges), ConflictPaths: f.ConflictPaths, PushID: push.ID, RepoID: push.RepoID, Name: f.Branch, Force: movesDefault || moved[f.Branch]})
 	}
 	var firstErr error
 	q.SetBranchFacts(ctx, rows).Exec(func(i int, err error) {
@@ -169,6 +170,7 @@ func restatusAt(ctx context.Context, q *queries.Queries, repoID uuid.UUID, sha s
 // branchOf is a branch's row as restatus takes it.
 func branchOf(r queries.BranchesWaitingForRow) statusBranch {
 	b := statusBranch{ID: r.ID, Name: r.Name, Head: r.Head, WaitsFor: r.PendingPushID, MergedHead: r.MergedHead, ChangedPaths: r.ChangedPaths}
+	b.Facts.ConflictPaths = r.ConflictPaths
 	if r.Base != nil {
 		b.Base = *r.Base
 	}
@@ -483,7 +485,7 @@ func checksJSON(checks []code.Check) []checkJSON {
 	out := make([]checkJSON, 0, len(checks))
 	for _, c := range checks {
 		out = append(out, checkJSON{Kind: c.Kind, Name: c.Name, PrincipalID: c.PrincipalID, ReviewerKind: c.ReviewerKind, Status: c.Status,
-			Count: c.Count, Required: c.Required, Reviewer: c.Reviewer, Reason: c.Reason, Met: c.Met})
+			Count: c.Count, Required: c.Required, Reviewer: c.Reviewer, Reason: c.Reason, Paths: c.Paths, Met: c.Met})
 	}
 	return out
 }
@@ -500,7 +502,7 @@ func checksOf(encoded []byte) ([]code.Check, error) {
 	out := make([]code.Check, 0, len(rows))
 	for _, c := range rows {
 		check := code.Check{Kind: c.Kind, Name: c.Name, PrincipalID: c.PrincipalID, ReviewerKind: c.ReviewerKind, Status: c.Status,
-			Count: c.Count, Required: c.Required, Reviewer: c.Reviewer, Reason: c.Reason, Met: c.Met}
+			Count: c.Count, Required: c.Required, Reviewer: c.Reviewer, Reason: c.Reason, Paths: c.Paths, Met: c.Met}
 		if c.PrincipalID == uuid.Nil && c.AgentID != uuid.Nil {
 			check.PrincipalID, check.ReviewerKind = c.AgentID, auth.KindAgent
 		}

@@ -364,9 +364,10 @@ func (b *RecordMergeBatchResults) Close() error {
 
 const setBranchFacts = `-- name: SetBranchFacts :batchexec
 UPDATE branches SET base = $1::text, ahead = $2::integer, behind = $3::integer, merges = $4::integer,
-    status = 'processing', pending_push_id = $5::uuid
-WHERE repo_id = $6 AND name = $7 AND archived_at IS NULL
-  AND ($8::boolean OR status IS NULL OR ahead IS DISTINCT FROM $2::integer OR behind IS DISTINCT FROM $3::integer
+    conflict_paths = coalesce($5::text[], conflict_paths),
+    status = 'processing', pending_push_id = $6::uuid
+WHERE repo_id = $7 AND name = $8 AND archived_at IS NULL
+  AND ($9::boolean OR status IS NULL OR ahead IS DISTINCT FROM $2::integer OR behind IS DISTINCT FROM $3::integer
        OR merges IS DISTINCT FROM $4::integer)
 `
 
@@ -377,18 +378,20 @@ type SetBranchFactsBatchResults struct {
 }
 
 type SetBranchFactsParams struct {
-	Base   string
-	Ahead  int32
-	Behind int32
-	Merges *int32
-	PushID uuid.UUID
-	RepoID uuid.UUID
-	Name   string
-	Force  bool
+	Base          string
+	Ahead         int32
+	Behind        int32
+	Merges        *int32
+	ConflictPaths []string
+	PushID        uuid.UUID
+	RepoID        uuid.UUID
+	Name          string
+	Force         bool
 }
 
 // SetBranchFacts stores what a push's objects say of a live branch against its base, and has it wait for the push,
-// when the push moved it or its base (force), or the facts changed, or none were stored before.
+// when the push moved it or its base (force), or the facts changed, or none were stored before. Null
+// conflict_paths leaves them as they are: a push that moved neither the branch nor its base can't change them.
 func (q *Queries) SetBranchFacts(ctx context.Context, arg []SetBranchFactsParams) *SetBranchFactsBatchResults {
 	batch := &pgx.Batch{}
 	for _, a := range arg {
@@ -397,6 +400,7 @@ func (q *Queries) SetBranchFacts(ctx context.Context, arg []SetBranchFactsParams
 			a.Ahead,
 			a.Behind,
 			a.Merges,
+			a.ConflictPaths,
 			a.PushID,
 			a.RepoID,
 			a.Name,

@@ -12,7 +12,8 @@ func branchStops(s *code.BranchStops) *BranchStops {
 		return nil
 	}
 	return &BranchStops{At: BranchStop(strings.ToUpper(string(s.At))),
-		Push: &PushStop{State: stopState(s.Push.State), CommitCount: s.Push.CommitCount, PushedAt: s.Push.PushedAt.UTC(), IssueMissing: s.Push.IssueMissing},
+		Push: &PushStop{State: stopState(s.Push.State), CommitCount: s.Push.CommitCount, PushedAt: s.Push.PushedAt.UTC(), IssueMissing: s.Push.IssueMissing,
+			Conflicting: s.Push.Conflicting},
 		Checks: &ChecksStop{State: stopState(s.Checks.State), Count: s.Checks.Count, PassedCount: s.Checks.PassedCount, RunningCount: s.Checks.RunningCount,
 			RequiredCount: s.Checks.RequiredCount, RequiredPassedCount: s.Checks.RequiredPassedCount, FailedNames: append([]string{}, s.Checks.FailedNames...)},
 		Preview: &PreviewStop{State: stopState(s.Preview.State), Environments: mapAll(s.Preview.Environments, stopEnvironment), Paused: s.Preview.Paused, TornDown: s.Preview.TornDown},
