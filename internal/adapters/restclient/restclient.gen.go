@@ -3169,7 +3169,7 @@ type ListTasksParams struct {
 	// BranchID Only the tasks that work on this branch, live or archived, by its ID: with states queued, running and waiting, those that archiving it cancels. Like repositoryID, it leaves out the private tasks of others.
 	BranchID *openapi_types.UUID `form:"branchID,omitempty" json:"branchID,omitempty"`
 
-	// IssueID Only the tasks about this issue, by its ID, whether they work on it or talk in its chat; none for an issue the viewer doesn't read.
+	// IssueID Only the tasks about this issue, by its ID, whether they work on it or talk in its chat; none for an issue the viewer doesn't read. Like repositoryID, it leaves out the private tasks of others.
 	IssueID *openapi_types.UUID `form:"issueID,omitempty" json:"issueID,omitempty"`
 
 	// Cursor Where the page starts, as the previous page's Link names it; the newest task when left out. Opaque.

@@ -25,11 +25,11 @@ func WithGitSSHURL(gitSSHURL string) Option {
 }
 
 // WithTaskLimits answers getInstallation with what ends an agent's task: turnCount turns of its model, or timeout. It
-// answers none unless both are there.
+// answers none unless both are there, and rounds the timeout up to a whole second, so that none reads as 0.
 func WithTaskLimits(turnCount int, timeout time.Duration) Option {
 	return func(o *options) {
 		if turnCount > 0 && timeout > 0 {
-			o.taskLimits = &TaskLimits{TurnCount: turnCount, TimeoutSeconds: int64(timeout / time.Second)}
+			o.taskLimits = &TaskLimits{TurnCount: turnCount, TimeoutSeconds: int64((timeout + time.Second - 1) / time.Second)}
 		}
 	}
 }

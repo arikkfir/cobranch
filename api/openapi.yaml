@@ -4676,7 +4676,7 @@ paths:
           in: query
           description: >-
             Only the tasks about this issue, by its ID, whether they work on it or talk in its chat; none for an issue
-            the viewer doesn't read.
+            the viewer doesn't read. Like repositoryID, it leaves out the private tasks of others.
           x-go-name: IssueID
           schema:
             type: string
