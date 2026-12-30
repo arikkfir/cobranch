@@ -115,7 +115,7 @@ test("a commit nothing checked says so", async (t) => {
   const cases = [
     { name: "no job ran", answers: {}, want: "No job ran on it, and nobody set an annotation." },
     { name: "a job ran, whose annotation is gone", answers: { "/runs": { runs: [], total: 1 } }, want: "Nobody set an annotation on it." },
-    { name: "its runs can't be read", answers: { "/runs": refused(503) }, want: "No job ran on it, and nobody set an annotation." },
+    { name: "its runs can't be read", answers: { "/runs": refused(503) }, want: "Nobody set an annotation on it." },
   ];
   for (const { name, answers, want } of cases) await t.test(name, async () => assert.equal((await pageOf(commitOf(), { answers })).section("Its checks").querySelector("p").textContent, want));
 });

@@ -66,18 +66,19 @@ function noCommit({ org, at }, sha) {
     me ? null : secondaryButton("Sign in", { href: base + "sign-in?" + new URLSearchParams({ return: shownAddress() }), "data-nav": "" }), { titleTag: "h1" });
 }
 
-// readAround reads what the page says of commit c beside itself: its parents, each its SHA, with its message where it can be
-// read; the runs on it, and how many there are; the environments of the branch that it is on, where an annotation may be
-// one of theirs; and whether its branch, archived without it, merged. What fails to arrive leaves the page without it.
+// readAround reads what the page says of commit c beside itself: its parents, each its SHA, with its message where it can
+// be read; the runs on it, and how many there are, undefined where that can't be read; the environments of the branch that
+// it is on, where an annotation may be one of theirs; and whether its branch, archived without it, merged. What fails to
+// arrive leaves the page without it.
 async function readAround({ path }, c) {
   const read = (rest, then, otherwise) => api("GET", path + rest).then(then, () => otherwise), b = branchOf(c), isLost = !c.landing && b?.archived;
   const onBranch = c.landing ? "main" : b && !b.archived ? b.name : null;
   const [parents, { runs, total }, environments, isBranchMerged] = await Promise.all([
     Promise.all(c.parents.map((sha) => read("/commits/" + sha, ({ message }) => ({ sha, message }), { sha }))),
-    read("/runs?" + new URLSearchParams({ sha: c.sha, limit: "100" }), (page) => page, { runs: [], total: 0 }),
+    read("/runs?" + new URLSearchParams({ sha: c.sha, limit: "100" }), (page) => ({ runs: page.runs, total: page.total ?? page.runs.length }), { runs: [] }),
     onBranch && c.annotations.length ? read("/environments?" + new URLSearchParams({ branch: onBranch }), (list) => list.environments, []) : [],
     isLost ? read("/archived-branches/" + b.id, (archived) => archived.merged) : undefined]);
-  return { parents, runs, total: total ?? runs.length, environments, isBranchMerged };
+  return { parents, runs, total, environments, isBranchMerged };
 }
 
 // commitHero is what the page opens with, beside what leads to the code as commit c left it, and its SHA.
@@ -123,7 +124,7 @@ function itsChecks({ path, at, can }, c, { runs, total, environments }) {
       rowAside(annotationTook(a), { title: "Set by " + by + " · started " + whenExactly(a.startedAt) }));
   };
   return sideSection("Its checks", total ? link(plural(total, "job"), at.runs(c.sha), { "data-nav": "" }) : null, c.annotations.length ? listOf(c.annotations.map(row), { flush: true })
-    : h("p", { class: "commit-note" }, total ? "Nobody set an annotation on it." : "No job ran on it, and nobody set an annotation."));
+    : h("p", { class: "commit-note" }, total === 0 ? "No job ran on it, and nobody set an annotation." : "Nobody set an annotation on it."));
 }
 
 // aroundIt is what stands around commit c, a line each: the commits before it, of which parents are what can be read, the
