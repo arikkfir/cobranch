@@ -29,6 +29,18 @@ export function togglePane(e, toggle, pane, setOpen, onMac = mac()) {
   if (within) toggle.focus();
 }
 
+// focusField answers key event e when its key is a letter that a field of the page shown names as the way to it, in its
+// aria-keyshortcuts (lib/ui/forms.js searchField): it puts the focus there. A letter that somebody types, or presses in a
+// menu or a dialog, and one with a modifier stays what it is.
+export function focusField(e) {
+  if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !/^[a-z]$/i.test(e.key || "")) return;
+  if (e.target.closest?.("input, select, textarea, [contenteditable], [role=menu], [role=dialog], dialog")) return;
+  const field = [...document.querySelectorAll("input[aria-keyshortcuts]")].find((el) => el.getAttribute("aria-keyshortcuts") === e.key.toUpperCase() && el.getClientRects().length);
+  if (!field) return;
+  e.preventDefault(); // or the field would hold the letter
+  field.focus();
+}
+
 // sendKey is whether key event e is the shortcut that sends a text area's form: ⌘Enter on a Mac, Ctrl+Enter elsewhere,
 // and no other modifier. sendKeyName is it as a title says it, and sendKeyARIA as aria-keyshortcuts names it.
 export const sendKey = (e, onMac = mac()) => e.key === "Enter" && e.metaKey === onMac && e.ctrlKey === !onMac && !e.altKey && !e.shiftKey;

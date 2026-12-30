@@ -101,6 +101,7 @@
 /* A notice at the head of a card is as wide as it. */
 .card > .notice:first-child { border-radius: 0; }
 .card-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-10); box-sizing: border-box; min-height: var(--space-48); padding: var(--space-12) var(--space-16) var(--space-4); color: var(--color-fg-muted); }
+.card-header:not(:has(~ :not([hidden]))) { padding-bottom: var(--space-12); } /* one with nothing under it */
 .card-title { min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); overflow-wrap: anywhere; }
 .card-meta { color: var(--color-fg-subtle); font: var(--text-small-regular); }
 .card-actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--space-8); margin-left: auto; font: var(--text-small-regular); }

@@ -9,7 +9,7 @@ import { test } from "node:test";
 // The browser renders an MDX page in a renderer frame of its own (lib/mdx.js), which a test run has none of. This
 // stand-in renders a page as a paragraph of its source, and says it can't be shown when its source says so. A change
 // compares the two pages' HTML, and one whose source says "restyled" changed its stylesheets.
-registerHooks({ resolve: (specifier, context, next) => specifier === "./mdx.js" && /\/lib\/(code|diff)\.js$/.test(context.parentURL)
+registerHooks({ resolve: (specifier, context, next) => specifier === "./mdx.js" && /\/lib\/(mdxpage|diff)\.js$/.test(context.parentURL)
   ? { url: "data:text/javascript," + encodeURIComponent('export const sentence = (r) => r + ".";' +
     'export const renderMDX = async (source) => source.startsWith("broken") ? { error: "it is broken" } : { html: "<p>" + source + "</p>" };' +
     'export const documentOf = async (page) => ({ html: page.html, style: "" });' +

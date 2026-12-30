@@ -60,7 +60,7 @@ export const sectionHeader = (title, description, ...actions) => h("header", { c
 // it, muted, or with waits in the warning's ink, where the rest waits for the viewer, or in tone, where it says how the
 // thing that the page is about stands. over is the line over it, when and where, under a line on what else there is, and
 // actions are what can be done about it. One with nothing more to say has no rest. size is l, or m for the page of one thing
-// among others, such as an environment.
+// among others, such as an environment or a file.
 export const hero = (now, rest, { over, under, waits = false, tone, actions, size = "l" } = {}) => h("header", { class: size === "m" ? "hero hero-m" : "hero" }, over ? h("p", { class: "hero-over" }, over) : null,
   h("h1", { class: "hero-title" }, now, rest ? [" ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") + (tone ? " hero-rest-toned tone-" + tone : "") }, rest)] : null),
   under ? h("p", { class: "hero-under" }, under) : null, actions ? h("div", { class: "hero-actions" }, actions) : null);

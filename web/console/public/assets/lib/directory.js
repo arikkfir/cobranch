@@ -23,13 +23,14 @@ export async function readDirectory(path, ref, dir) {
 // commitOf is the commit that last changed the entry of a name in what readDirectory read, undefined when it isn't known.
 const commitOf = ({ last, commits }, name) => last ? commits.get(last.entries[name]) : undefined;
 
-// entryRows are the Tree rows of what readDirectory read at ref: directories first, then files, each group by name as
-// people sort them, whatever their case.
-export function entryRows(at, ref, read) {
-  const group = (e) => (e.kind === "tree" || e.kind === "submodule" ? 0 : 1);
-  return read.directory.entries.slice().sort((a, b) => group(a) - group(b) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }))
-    .map((e) => entryRow(at, ref, e, commitOf(read, e.name)));
+// inOrder are a directory's entries as people look for them: directories first, each kind by name, whatever its case.
+export function inOrder(entries) {
+  const place = (e) => (e.kind === "tree" || e.kind === "submodule" ? 0 : 1);
+  return entries.toSorted((a, b) => place(a) - place(b) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
 }
+
+// entryRows are the Tree rows of what readDirectory read at ref, in that order.
+export const entryRows = (at, ref, read) => inOrder(read.directory.entries).map((e) => entryRow(at, ref, e, commitOf(read, e.name)));
 
 // entryRow is one of a directory's entries: a directory, which links to its listing, a file or a symlink, which
 // links to its page, or a submodule, which pins a commit of another repository; beside it the commit that last
@@ -51,16 +52,22 @@ export function readmeCard(at, ref, read, { leading = false } = {}) {
     link("Open the file", at.blob(ref, path), { "data-nav": "" }), html !== undefined ? fileDocument(renderedFrame(html), { leading }) : fileText(text));
 }
 
-// unreadable is the Empty state a page shows when the API couldn't read a directory or a file: what a ref or a path
-// found nothing at, an installation without a Git server, or, for any other failure, the Unreadable screens' "Can't
-// read", which tries again; repo names the repository its text shows the path in.
-export function unreadable(err, repo, ref, path, isFile) {
-  const what = { "ref.not_found": ["git-branch", "No such branch, tag or commit", ["This repository has nothing named ", h("code", {}, ref), "."]],
-    "path.not_found": ["file", "Nothing here", ["There is nothing at ", h("code", {}, path), " in ", h("code", {}, ref), "."]],
-    "path.submodule": ["folder-git-2", "A submodule", [h("code", {}, path), " is a submodule, whose files are another repository's."]],
-    "git.unavailable": ["server", "No Git server", "This installation runs no Git server, so its files can't be shown."] }[err.code];
-  if (what) return emptyState(...what);
-  const again = secondaryButton("Try again", { size: "m", glyph: "refresh-cw", onclick: () => show("route") });
-  return isFile ? emptyState("triangle-alert", "Can't read this file", path.split("/").pop() + " couldn't be read from the repository just now. Try again, or clone the repository and open it there.", again, { tone: "danger" })
-    : emptyState("triangle-alert", "Can't read this directory", [repo.slug, path].filter(Boolean).join("/") + " couldn't be read from the repository just now. Try again, or clone the repository and read it there.", again, { tone: "danger" });
+// unreadable is the Empty state a page shows when the API couldn't read a directory or a file, and what to do about it:
+// what a ref or a path found nothing at, an installation without a Git server, or, for any other failure, the Unreadable
+// screens' "Can't read", which tries again; repo names the repository its text shows the path in. A file's stands for its
+// whole page.
+export function unreadable(err, repo, at, ref, path, isFile) {
+  const opening = (words, options) => secondaryButton(words, { "data-nav": "", ...options }), titleTag = isFile ? "h1" : "h2";
+  const what = {
+    "ref.not_found": ["git-branch", "No such branch, tag or commit", ["This repository has nothing named ", h("code", {}, ref), ". It may have been archived when it merged."], opening("Open main", { href: at.tree("main", "") })],
+    "path.not_found": ["file", "Nothing here", ["There is nothing at ", h("code", {}, path), " in ", h("code", {}, ref), ". It may have moved, or it is on another branch."],
+      opening("See what changed there", { glyph: "history", href: at.history(ref, false, path) })],
+    "path.submodule": ["folder-git-2", "A submodule", [h("code", {}, path), " is a submodule, whose files are another repository’s."]],
+    "git.unavailable": ["server", "No Git server", "This installation runs no Git server, so its files can’t be shown."],
+  }[err.code];
+  if (what) return emptyState(what[0], what[1], what[2], what[3], { titleTag });
+  const again = secondaryButton("Try again", { glyph: "refresh-cw", onclick: () => show("route") });
+  const [title, words] = isFile ? ["Can’t read this file", path.split("/").pop() + " couldn’t be read from the repository just now. Try again, or clone the repository and open it there."]
+    : ["Can’t read this directory", [repo.slug, path].filter(Boolean).join("/") + " couldn’t be read from the repository just now. Try again, or clone the repository and read it there."];
+  return emptyState("triangle-alert", title, words, again, { tone: "danger", titleTag });
 }
