@@ -1,6 +1,6 @@
 // The side panel beside a view of issues (Figma "Issue panel", and "What the side panel shows"), whichever layout draws
-// the view. With one issue selected it shows the issue in full, as its page does (lib/issue.js), in sections of its own
-// (lib/issuesections.js), and the page's conversation its comments. With several, it shows the properties they share,
+// the view. With one issue selected it shows the issue in full, as its page does (lib/issue.js), in sections of its
+// own, and the page's conversation its comments. With several, it shows the properties they share,
 // Mixed where they differ, and changes one on all of them: each issue changes on its own, from the version read, and the
 // panel says which didn't and why. It asks before an agent starts on several. It follows what it shows, live, and draws
 // again only the parts that changed, so a description stays as it is while its issue's status moves.
@@ -14,12 +14,16 @@ import { h } from "./dom.js";
 import { epicIssues, issueLine } from "./epic.js";
 import { andList, plural } from "./format.js";
 import { icon } from "./icons.js";
-import { agentsMenu, assigneeItems, choiceItems, descriptionView, editButton, factMenu, giveToAgent, issueContext, issueFacts, issueMore, labelChoices, labelsMenu, labelsValue, noDescription, propertyChoices,
-  propertyValue, readIssue, taskAtWork } from "./issue.js";
-import { filesSection } from "./issuefiles.js";
+import { descriptionView, issueContext, noDescription, readIssue } from "./issue.js";
+import { branchesInPanel } from "./issuebranches.js";
+import { editButton } from "./issuedraft.js";
+import { happenedInPanel } from "./issueevents.js";
+import { assigneeItems, choiceItems, issueFacts, labelChoices, labelsMenu, labelsValue, propertyChoices, propertyValue, taskAtWork, valueMenu } from "./issuefacts.js";
+import { filesInPanel } from "./issuefiles.js";
 import { changeIssue, settled } from "./issuegroups.js";
+import { agentsMenu, giveToAgent, issueMore } from "./issuehead.js";
+import { relationsInPanel } from "./issuerelations.js";
 import { blockedByMark, closedStatuses, epicIcon, epicItems, issuePath, issuesPath } from "./issues.js";
-import { fixedBySection, happenedSection, relationsSection } from "./issuesections.js";
 import { pause, readTagged, watchLists } from "./live.js";
 import { readOnly, visiting } from "./organization.js";
 import { base, follows } from "./state.js";
@@ -177,10 +181,10 @@ async function drawIssue(p, number, signal, said) {
     ["give", issue, () => giveToAgent(page)],
     ["epic issues", isEpic, () => p.epicIssues?.el],
     ["description", [issue.description, issue.descriptionHTML], () => descriptionView(org, issue, noDescription(page.can), { compact: true })],
-    ["branches", [issue.identifier, issue.repository, read.branches], () => (isEpic ? null : fixedBySection(page, read.branches))],
-    ["relations", [issue.identifier, read.relations], () => relationsSection(page, read.relations)],
-    ["files", [issue.identifier, issue.repository, read.files], () => filesSection(page, read.files)],
-    ["events", read.events, () => happenedSection(issue, read.events)],
+    ["branches", [issue.identifier, issue.repository, read.branches], () => (isEpic ? null : branchesInPanel(page, read.branches))],
+    ["relations", [issue.identifier, read.relations], () => relationsInPanel(page, read.relations)],
+    ["files", [issue.identifier, issue.repository, read.files], () => filesInPanel(page, read.files)],
+    ["events", read.events, () => happenedInPanel(issue, read.events)],
   ]);
   p.onName(issue.identifier);
   const subject = issueSubject(org, issue.number, issue.identifier, page.can);
@@ -256,8 +260,8 @@ function sharedFacts(p, issues) {
   const row = (label, property, field, items, patchOf = (i, patch) => (patch[field] === propertyOf(i, field) ? null : patch)) => {
     const shared = issues.every((i) => propertyOf(i, field) === propertyOf(issues[0], field));
     const value = shared ? propertyValue(property, issues[0]) : [mixedValue()];
-    return write ? factMenu(label, value, (choose) => items(shared ? propertyOf(issues[0], field) : undefined, choose),
-      (patch) => changeAll(p, issues, (i) => patchOf(i, patch))) : fact(label, value);
+    return fact(label, write ? valueMenu(label, value, (choose) => items(shared ? propertyOf(issues[0], field) : undefined, choose),
+      (patch) => changeAll(p, issues, (i) => patchOf(i, patch))) : value);
   };
   const listRow = (label, property, offered = propertyChoices[property]) => row(label, property, property, (value, choose) => choiceItems(property, offered, value, choose));
   const agents = choices.agents.filter((a) => issues.every((i) => (can("agents.assign") && worksIn(a, i.repository?.id)) || a.id === i.assignee?.id));
@@ -279,8 +283,8 @@ function labelsRow(p, issues) {
   const shared = issues.every((i) => labelIDs(i).every((id) => carried(id) === issues.length));
   const value = shared ? labelsValue(issues[0].labels) : [mixedValue()];
   if (!issues.every((i) => p.can("issues.write", i)) || !p.choices.labels.length) return fact("Labels", value);
-  return labelsMenu(value, labelChoices(p.choices.labels, ({ id }) => ({ checked: carried(id) === issues.length, mixed: carried(id) > 0 && carried(id) < issues.length })),
-    (added, removed) => changeAll(p, issues, (i) => labelsPatch(labelIDs(i), added, removed)), () => value);
+  return fact("Labels", labelsMenu(value, labelChoices(p.choices.labels, ({ id }) => ({ checked: carried(id) === issues.length, mixed: carried(id) > 0 && carried(id) < issues.length })),
+    (added, removed) => changeAll(p, issues, (i) => labelsPatch(labelIDs(i), added, removed)), () => value));
 }
 
 // giveThemToAgent is Give them to an agent, which opens a menu of the agents who work on what every one of issues is about

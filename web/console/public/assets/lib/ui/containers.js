@@ -36,16 +36,18 @@ export const cutLine = {
   onfocusout: ({ currentTarget: line }) => { line.scrollLeft = 0; },
 };
 
-// pageTitle is the title of a page, its one h1; code sets a branch's name in code type.
-export const pageTitle = (content, { code = false } = {}) => h("h1", { class: "page-header-title" + (code ? " page-header-code" : "") }, content);
+// pageTitle is the title of a page, its one h1; code sets a branch's name in code type, and large is for the page of one thing to
+// read, such as an issue.
+export const pageTitle = (content, { code = false, large = false } = {}) => h("h1", { class: "page-header-title" + (code ? " page-header-code" : "") + (large ? " page-header-title-large" : "") }, content);
 
 // pageHeader is a Page header, the top of a page's content: its title, a line on what the page holds, and its actions at
 // the end, Buttons of size m, or l beside a story, primary last. lead is the avatar of whom the page is about, glyph an icon ahead of the
 // title, and mark what stands after it, such as a Pill. With cut, a description longer than its line is
 // cut. story, in place of a description, is for the page of one thing that happened, such as a task: a sentence or two on
 // how it came to be, under a larger title. large is for a place that holds pages of its own, as a repository does: its name leads them all, and standing, a
-// sentence on how it stands, takes the description's place on a phone.
-export const pageHeader = ({ lead, glyph, title, code, mark, description, cut = false, story, large = false, standing, actions }) => h("header", { class: "page-header" + (lead ? " page-header-led" : "") + (story ? " page-header-told" : "") + (large ? " page-header-large" : "") }, lead,
+// sentence on how it stands, takes the description's place on a phone. marksOver has what stands after the title stand over
+// it there, on a line of its own, for a title that takes more than one.
+export const pageHeader = ({ lead, glyph, title, code, mark, description, cut = false, story, large = false, standing, marksOver = false, actions }) => h("header", { class: "page-header" + (lead ? " page-header-led" : "") + (story ? " page-header-told" : "") + (large ? " page-header-large" : "") + (marksOver ? " page-header-marks-over" : "") }, lead,
   h("div", { class: "page-header-text" },
     h("div", { class: "page-header-line" }, glyph ? icon(glyph) : null, pageTitle(title, { code }), mark),
     description ? h("p", { class: "page-header-description" + (cut ? " page-header-cut" : ""), ...(cut ? cutLine : {}) }, description) : null, story ? h("p", { class: "page-header-story" }, story) : null, standing ? h("p", { class: "page-header-standing" }, standing) : null),
@@ -55,7 +57,7 @@ export const pageHeader = ({ lead, glyph, title, code, mark, description, cut = 
 // marks, which tell at a glance what it is, such as its kind, and facts, what is true of it, each a few words, with what can
 // be done with it at the end, as pageHeader has it. On a phone the marks stand over the title.
 export const factsHeader = ({ title, marks = [], facts = [], actions = [] }) => h("header", { class: "page-header page-header-facts" },
-  h("div", { class: "page-header-text" }, pageTitle(title), marks.filter(Boolean).map((mark) => h("span", { class: "page-header-mark" }, mark)),
+  h("div", { class: "page-header-text" }, pageTitle(title, { large: true }), marks.filter(Boolean).map((mark) => h("span", { class: "page-header-mark" }, mark)),
     facts.filter(Boolean).map((words) => h("span", { class: "page-header-fact" }, words))),
   actions.some(Boolean) ? h("div", { class: "page-header-actions" }, actions) : null);
 
@@ -90,8 +92,8 @@ export const pageHero = (now, rest, actions, note) => h("div", { class: "page-he
   h("div", { class: "page-hero-actions" }, actions, note ? h("p", { class: "page-hero-note" }, note) : null));
 
 // statusSentence is a Status sentence: how the thing that a page or a card is about stands, in its tone, then why, muted,
-// and at its end what to do about it. The icon glyph names leads it in a disc, which says nothing by itself.
-export const statusSentence = (tone, glyph, standing, why, ...actions) => h("div", { class: "status-sentence status-sentence-" + tone }, statusDisc(tone, glyph),
+// and at its end what to do about it. The icon glyph names, if any, leads it in a disc, which says nothing by itself.
+export const statusSentence = (tone, glyph, standing, why, ...actions) => h("div", { class: "status-sentence status-sentence-" + tone }, glyph ? statusDisc(tone, glyph) : null,
   h("p", { class: "status-sentence-words" }, h("strong", { class: "status-sentence-standing" }, standing), why ? [" ", why] : null), actions);
 
 // leadSentence is a Lead sentence, how what a page lists stands, under its title: lead, what is true first, then rest, the

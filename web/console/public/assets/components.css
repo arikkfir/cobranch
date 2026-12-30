@@ -45,10 +45,11 @@
 .branch-link > .status-icon { align-self: center; }
 
 /* Subject line: an issue's subject line, one line of inline Markdown, at the size of wherever it shows (lib/subjectline.js).
-   Its code is in the Code style of its Size, on bg/sunken, as Inline code is: Code/Regular, Code heading/Medium in .subject-line-large
-   (an issue's header) and Code small/Regular in .subject-line-small (the activity, a branch's issue). Bold is a
+   Its code is in the Code style of its Size, on bg/sunken, as Inline code is: Code/Regular, Code title/Bold in .subject-line-title
+   (an issue's page), Code heading/Medium in .subject-line-large (the side panel) and Code small/Regular in .subject-line-small (the activity, a branch's issue). Bold is a
    weight heavier. */
 .subject-line code { padding: 0 var(--space-4); border-radius: var(--radius-md); background: var(--fill-bg, var(--color-bg-sunken)); font: var(--text-code-regular); }
+.subject-line-title code { padding: 0 var(--space-8); font: var(--text-code-title-bold); }
 .subject-line-large code { font: var(--text-code-heading-medium); }
 .subject-line-small code { font: var(--text-code-small-regular); }
 .subject-line strong { font-weight: bolder; }
@@ -111,10 +112,6 @@
 .row-branch .icon svg { width: var(--space-12); height: var(--space-12); }
 a.row-branch { text-decoration: none; }
 a.row-branch:hover { text-decoration: underline; }
-
-/* Pattern/Agent at work: the agent that works on an issue, as a Card of Facts beside it and in the side panel: its
-   24px avatar and its name in the header, with Pause or Resume (lib/agentatwork.js). */
-.agent-at-work .card-title > * { color: inherit; font: inherit; }
 
 /* Pattern/Plan: what became of an agent's plan, under the message that holds it: a line after its icon, then, while it
    waits, Approve and Ask for changes for whoever may answer it, or what they ask for (lib/plan.js). */

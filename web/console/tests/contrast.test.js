@@ -125,7 +125,7 @@ test("a change's text passes AA on its line and on its mark", async (t) => {
 });
 
 test("a file's text passes AA on a line that was picked or brought, and a commit's on its stop, pointed at and picked", async (t) => {
-  const lineGrounds = [null, ".code-line-picked", ".code-line-brought"], stopGrounds = [null, ".commit-stop:has(> * > button:hover)", '.commit-stop:has(> * > button[aria-pressed="true"])'];
+  const lineGrounds = [null, ".code-line-picked", ".code-line-brought", ".code-line-commented"], stopGrounds = [null, ".commit-stop:has(> * > button:hover)", '.commit-stop:has(> * > button[aria-pressed="true"])'];
   const cases = [
     ...["comment", "string", "keyword"].map((kind) => ({ name: "a " + kind, text: ".code-" + kind, on: lineGrounds, grounds: ["surface"] })),
     ...["title", "by"].map((part) => ({ name: "a commit's " + part, text: ".commit-stop-" + part, on: stopGrounds, grounds: ["canvas"] })),
@@ -201,7 +201,7 @@ test("the text of what opens over a page passes AA, on a row pointed at or press
 });
 
 test("what is written on glass passes AA whatever scrolls under it, and so does an icon", async (t) => {
-  const glass = [".island, .phone-header, .phone-bar", "background"];
+  const glass = [".island, .phone-header, .phone-bar, .phone-actions", "background"];
   const cases = [
     { name: "an organization's name", text: ["shell", ".island-start > .island-name", "color"] },
     { name: "the button of an organization's name, a place pointed at and an icon button", text: ["actions", ".button, .icon-button, .title-menu, .segment, .facet, .tile, .settings-tile", "color"] },

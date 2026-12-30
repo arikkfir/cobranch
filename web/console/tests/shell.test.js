@@ -10,7 +10,7 @@ import { icon } from "../public/assets/lib/icons.js";
 import { closeMenu } from "../public/assets/lib/menu.js";
 import { iconButton } from "../public/assets/lib/ui/actions.js";
 import { menuItem } from "../public/assets/lib/ui/overlay.js";
-import { crumbTrail, island, islandMenu, islandSearch, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneBar, phoneHeader } from "../public/assets/lib/ui/shell.js";
+import { crumbTrail, island, islandMenu, islandSearch, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneActions, phoneBar, phoneHeader } from "../public/assets/lib/ui/shell.js";
 
 const { body } = document;
 const shown = () => body.querySelector(".app-popover");
@@ -124,9 +124,24 @@ test("show draws again only what changed", async (t) => {
     const start = el.firstElementChild;
     show(member({ parent: { name: "Issues", href: "/acme/issues" } }));
     assert.equal(el.querySelector(".phone-header-parent").textContent, "Issues");
+    show(member({ parent: { name: "Issues", child: "ACME-2", href: "/acme/issues" } }));
+    assert.equal(el.querySelector(".phone-header-parent").textContent, "Issues / ACME-2");
     show(member());
     assert.deepEqual([el.firstElementChild === start, el.querySelector(".phone-header-parent")], [true, null]);
   });
+});
+
+test("a phone's actions stand there while a page has some, and keep the one that has the focus", () => {
+  const { el, show } = phoneActions(), action = (name) => h("button", { "data-key": name }, name);
+  document.body.append(el);
+  assert.equal(el.hidden, true);
+  show([action("Give it to an agent"), action("Edit")]);
+  el.lastElementChild.focus();
+  show([action("Edit")]);
+  assert.deepEqual([el.hidden, el.textContent, document.activeElement === el.lastElementChild], [false, "Edit", true]);
+  show([]);
+  assert.equal(el.hidden, true);
+  el.remove();
 });
 
 test("the focus stays where it was as what holds changes", async (t) => {
@@ -283,6 +298,8 @@ test("the crumbs lead to each page above this one, which is the last", async (t)
     { name: "a step whose name is code, and one with no page of its own", steps: [{ label: "api", href: "/acme/api", code: true }, { label: "Branches" }, { label: "main", code: true }],
       markup: '<li><a class="crumbs-step crumbs-code" href="/acme/api" data-nav="">api</a></li><li><span class="crumbs-step">Branches</span></li><li aria-current="page"><span class="crumbs-step crumbs-code">main</span></li>' },
     { name: "with a button that copies the last", steps: [{ label: "KF-42", code: true }], options: { copyButton: "Copy" }, markup: '<li aria-current="page"><span class="crumbs-step crumbs-code">KF-42</span><span class="crumbs-copy">Copy</span></li>' },
+    { name: "above a page whose title names it", steps: [{ label: "Acme", href: "/acme" }, { label: "api", href: "/acme/api", code: true }], options: { endsAtPage: false },
+      markup: '<li><a class="crumbs-step" href="/acme" data-nav="">Acme</a></li><li><a class="crumbs-step crumbs-code" href="/acme/api" data-nav="">api</a></li>' },
   ];
   for (const { name, steps, options, markup } of cases) await t.test(name, () => assert.equal(crumbTrail(steps, options).outerHTML, `<nav class="crumbs" aria-label="Breadcrumb"><ol>${markup}</ol></nav>`));
 });

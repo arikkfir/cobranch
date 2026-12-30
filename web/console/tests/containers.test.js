@@ -162,6 +162,7 @@ for (const { name, drawn, markup } of [
   { name: "a Side card of figures, with an amount", drawn: sideCard("Spend", [h("strong", {}, "$1"), " of $8"], figuresOf(fact("Turns", "9"))),
     markup: `<section class="card side-card"><header class="side-card-header"><h2 class="side-card-title">Spend</h2><span class="side-card-amount"><strong>$1</strong> of $8</span></header><dl class="facts facts-figures"><div class="fact"><dt class="fact-label">Turns</dt><dd class="fact-value">9</dd></div></dl></section>` },
   { name: "a page's title in code type", drawn: pageTitle("feature/push-worker", { code: true }), markup: `<h1 class="page-header-title page-header-code">feature/push-worker</h1>` },
+  { name: "a large title, of one thing that has its page to itself", drawn: pageTitle("Fix the footer", { large: true }), markup: `<h1 class="page-header-title page-header-title-large">Fix the footer</h1>` },
   { name: "a large Page header, which says on a phone how its place stands", drawn: pageHeader({ title: "website", code: true, large: true, description: "The shop", standing: [h("b", {}, "main is live"), "."] }),
     markup: `<header class="page-header page-header-large"><div class="page-header-text"><div class="page-header-line"><h1 class="page-header-title page-header-code">website</h1></div><p class="page-header-description">The shop</p>` +
       `<p class="page-header-standing"><b>main is live</b>.</p></div></header>` },

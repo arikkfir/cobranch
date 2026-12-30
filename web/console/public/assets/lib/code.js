@@ -78,12 +78,13 @@ export function refPicker(branches, tags, ref, link, { align } = {}) {
   ], { name: "Branches and tags", maxHeight: 480, align });
 }
 
-// copyIcon copies text from a ghost icon button, as a Commit row's, and shows a check for two seconds once it has.
-export function copyIcon(text, label) {
-  const button = iconButton("copy", label);
+// copyIcon copies text from a ghost icon button, as a Commit row's, and shows a check for two seconds once it has. glyph is
+// its icon where it copies something else than what stands beside it.
+export function copyIcon(text, label, glyph = "copy") {
+  const button = iconButton(glyph, label);
   button.onclick = () => navigator.clipboard.writeText(text).then(() => {
     setIcon(button, "check", label);
-    setTimeout(() => setIcon(button, "copy", label), 2000);
+    setTimeout(() => setIcon(button, glyph, label), 2000);
   }, () => {});
   return button;
 }
@@ -93,9 +94,6 @@ export const copyBranchName = (name) => copyIcon(name, "Copy branch name " + nam
 
 // copyTagName is Copy tag name: the same button beside a tag's name.
 export const copyTagName = (name) => copyIcon(name, "Copy tag name " + name);
-
-// copyIssueKey is Copy issue key: the same button beside an issue's key.
-export const copyIssueKey = (key) => copyIcon(key, "Copy issue key " + key);
 
 // repositoryTree is the page of the directory at dir of ref: a bar with its way, the latest commit that changed it and how
 // many did, which leads to their history; then its entries, directories first, each with the commit that last changed it,

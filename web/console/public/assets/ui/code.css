@@ -56,6 +56,8 @@ button.code-line-number { cursor: pointer; }
 .code-line-picked { background: var(--color-status-info-bg); }
 .code-line-picked > .code-line-text { padding-right: var(--space-8); }
 /* State=Brought is a line that the commit picked beside the file brought. */
+/* The lines that a comment is on, where a page quotes them under it. */
+.code-line-commented { background: var(--color-status-warning-bg); }
 .code-line-brought { background: var(--color-status-info-bg); box-shadow: inset 3px 0 0 var(--color-status-info-solid); }
 /* What a part of the line is in its language. A keyword is as wide in Medium as in Regular. */
 .code-comment { color: var(--color-fg-subtle); }

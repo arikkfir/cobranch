@@ -7,10 +7,11 @@ import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
 import { andList, capitalized, plural } from "../../../lib/format.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
+import { permissionPicks } from "../../../lib/permissionpicks.js";
 import { setRoles } from "../../../lib/state.js";
 import { primaryButton } from "../../../lib/ui/actions.js";
 import { listOf, listRow, rowAside, settingsCard } from "../../../lib/ui/containers.js";
-import { checkbox, fieldRow, formField, groupField, option, optionsField, textField } from "../../../lib/ui/forms.js";
+import { fieldRow, formField, groupField, textField } from "../../../lib/ui/forms.js";
 import { menuItem, moreButton } from "../../../lib/ui/overlay.js";
 
 export const tab = { label: "Roles", order: 20, glyph: "shield-check" };
@@ -71,16 +72,16 @@ function define(path, labels, refresh, role = null) {
   const was = role ? { name: role.name, description: role.description, permissions: labels.filter((p) => role.permissions.includes(p.id)).map((p) => p.id) } : {};
   const name = textField({ name: "name", size: "l", required: true, maxlength: 50, placeholder: "Release manager", value: was.name ?? "" });
   const description = textField({ name: "description", size: "l", maxlength: 500, placeholder: "Merges and delivers", value: was.description ?? "" });
-  const boxes = new Map(labels.map((p) => [p.id, checkbox({ value: p.id, checked: !!was.permissions?.includes(p.id) })]));
+  const picks = permissionPicks(labels, was.permissions);
   const send = () => {
-    const now = { name: name.value, description: description.value, permissions: labels.filter((p) => boxes.get(p.id).checked).map((p) => p.id) };
+    const now = { name: name.value, description: description.value, permissions: picks.picked() };
     const changes = Object.fromEntries(Object.entries(now).filter(([field, value]) => JSON.stringify(value) !== JSON.stringify(was[field])));
     return role ? api("PATCH", path + "/" + role.id, changes) : api("POST", path, changes);
   };
   openDialog({ title: role ? "Change " + role.name : "New role", action: role ? "Save" : "Create role", wide: true, submit: () => send().then(refresh),
     body: [fieldRow([formField("Name", name), formField("Description", description)], "Give it only what you hold here yourself. " +
       (role?.holderCount ? "It changes at once for the " + (role.holderCount === 1 ? "one who holds it." : role.holderCount + " who hold it.") : "Changing it later changes it for everyone who holds it.")),
-    h("div", { class: "role-permissions" }, byArea(labels).map(([area, permissions]) => optionsField(area, permissions.map((p) => option(boxes.get(p.id), p.label)))))] });
+    picks.el] });
 }
 
 // remove asks before it deletes one of the organization's own roles.

@@ -105,7 +105,7 @@ test("a run says how it stands, in a repository's Jobs and as a check of a push"
     { name: "failed, with all that Kubernetes says of an exit code", run: runOf("failed", { endedAt: moment, reason: "container test exited 1: Error" }), want: ["danger", "Failed"], wantAsCheck: ["danger", "Failed: Container test exited 1"], title: "Failed: Container test exited 1", meta: "Container test exited 1" },
     { name: "cancelled", run: runOf("cancelled", { endedAt: moment, reason: "superseded by #10" }), want: ["danger", "Failed"], wantAsCheck: ["danger", "Cancelled: superseded by #10"], title: "Cancelled: superseded by #10", meta: "Superseded by #10" },
     { name: "cancelled by someone", run: runOf("cancelled", { endedAt: moment, reason: "cancelled by Noa Levi" }), want: ["danger", "Failed"], wantAsCheck: ["danger", "Cancelled by Noa Levi"], title: "Cancelled by Noa Levi", meta: "Cancelled by Noa Levi" },
-    { name: "one that can't start", run: runOf("queued", { startProblem }), want: ["warning", "Can't start"], wantAsCheck: ["neutral", "Queued"], title: "Queued: No node has room", meta: "Can't start yet: No node has room" },
+    { name: "one that can't start", run: runOf("queued", { startProblem }), want: ["warning", "Can't start"], wantAsCheck: ["neutral", "Queued"], title: "Queued: No node has room", meta: "Can’t start yet: No node has room" },
   ];
   for (const { name, run, want, wantAsCheck, title, meta } of cases) {
     await t.test(name, async (t) => {
@@ -113,7 +113,7 @@ test("a run says how it stands, in a repository's Jobs and as a check of a push"
       assert.deepEqual([standingOf(word), word.getAttribute("title"), row.querySelector(".status-disc").className.includes("status-disc-" + want[0])], [want, title, true]);
       t.mock.timers.enable({ apis: ["setTimeout"] }); // a run's times are kept current every second
       Object.assign(answers, { "/commits/9f3c2e1": { annotations: [] } });
-      const [card] = await branchJobs("/orgs/acme/repos/web", at, { name: "fix", head: "9f3c2e1" }, () => false, assert.fail, () => {});
+      const [card] = await branchJobs("/orgs/acme/repos/web", at, { id: "b1", name: "fix", head: "9f3c2e1", archivedAt: moment }, assert.fail, () => {});
       const check = card.querySelector(".list-row");
       assert.deepEqual([standingOf(check.querySelector(".status-icon")), check.querySelector(".list-row-meta")?.textContent ?? null], [wantAsCheck, meta]);
     });

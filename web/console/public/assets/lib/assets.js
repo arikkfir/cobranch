@@ -13,7 +13,7 @@ const assets = new URL("../", import.meta.url);
 // orgPages and repoPages are the pages' modules by the part of the route that opens them: "" for index.js; consolePages
 // are those of pages/ that draw in the app shell, which a default export says, by the Console path they take; tabPages
 // are the tabs of a page whose views are tabs, each a module of the page's own directory (pages/org/settings/), by the
-// directory under pages/ ("org/settings") and then by the tab's part, "" for its index.js (lib/tabs.js).
+// directory under pages/ ("org/settings", or "settings" for the viewer's own) and then by the tab's part, "" for its index.js (lib/tabs.js).
 export const orgPages = new Map();
 export const repoPages = new Map();
 export const consolePages = new Map();
@@ -24,8 +24,9 @@ const stylesheet = (path) => new Promise((resolve, reject) => {
   document.head.append(h("link", { rel: "stylesheet", href: new URL(path, assets).href, onload: resolve, onerror: () => reject(new Error("The Console couldn't load " + path)) }));
 });
 
-// tabsDir is a directory of a page's tabs, as the Console's page names it: pages/org/<page>/ or pages/repo/<page>/.
-const tabsDir = /^pages\/(?:org|repo)\/[a-z0-9-]+\/$/;
+// tabsDir is a directory of a page's tabs, as the Console's page names it: pages/<page>/, pages/org/<page>/ or
+// pages/repo/<page>/, but not those two directories' own.
+const tabsDir = /^pages\/(?!(?:org|repo)\/$)(?:(?:org|repo)\/)?[a-z0-9-]+\/$/;
 
 // load links the Console's stylesheets, fonts.css, tokens.css, console.css and components.css first, then the
 // components' (ui/), and then each directory's in turn, so the order of their rules is the same on every load and a

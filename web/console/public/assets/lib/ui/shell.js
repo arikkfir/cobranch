@@ -1,5 +1,5 @@
 // Getting around, as Figma's Components page draws it (ui/shell.css): the Island with its menus, the Crumbs, and on a phone
-// the Phone header and the Phone bar. The shell draws them here, so a change to their markup is one change. They draw what
+// the Phone header, the Phone bar and the Phone actions. The shell draws them here, so a change to their markup is one change. They draw what
 // they are given and know no page: lib/menu.js says how a menu opens, and the shell what its rows are.
 //
 // The island and the phone's bars stand as the page changes. Each builder answers el, and show, which is told each time all
@@ -12,6 +12,7 @@
 import { mark } from "../brand.js";
 import { h, putChildren } from "../dom.js";
 import { icon } from "../icons.js";
+import { replaceKeeping } from "../keepstate.js";
 import { closeMenuIn } from "../menu.js";
 import { ghostButton, iconButton, primaryButton, valueButton } from "./actions.js";
 import { cutWords } from "./containers.js";
@@ -113,8 +114,9 @@ export function island({ homeHref, search, conversation, ...held }) {
   return { el, show };
 }
 
-// phoneHeader is the Phone header: the island's ends, or, on a page inside a place, the way back to parent, { name, href },
-// and what else can be done on the page, which more answers the rows of. Whoever is signed out keeps Sign in there, which
+// phoneHeader is the Phone header: the island's ends, or, on a page inside a place, the way back to parent, { name, href,
+// child }, whose child is the page's own name where nothing under the header says it, and what else can be done on the page,
+// which more answers the rows of. Whoever is signed out keeps Sign in there, which
 // returns to the page. search is the Icon button of 36 that does what the island's does. conversation and homeHref are as
 // the island's.
 export function phoneHeader({ homeHref, search, conversation, ...held }) {
@@ -126,7 +128,7 @@ export function phoneHeader({ homeHref, search, conversation, ...held }) {
     showEnd([viewerPart(viewer, { avatarSize: 36, signInSize: "m" })]);
     showParts(parent ? [
       ["back", parent, ({ name, href }) => iconButton("arrow-left", "Back to " + name, { type: "outlined", size: 36, href, "data-nav": "" })],
-      ["parent", parent.name, (name) => h("span", { class: "phone-header-parent" }, name)], searchPart, roomPart, viewer.signInHref && ["end", null, () => end],
+      ["parent", parent, ({ name, child }) => h("span", { class: "phone-header-parent" }, name + (child ? " / " + child : ""))], searchPart, roomPart, viewer.signInHref && ["end", null, () => end],
       more && ["more", more, (_, latest) => moreButton("More", (redraw) => latest()(redraw), { type: "soft", size: 36 })],
     ] : [["start", null, () => start], searchPart, roomPart, ["end", null, () => end]]);
   };
@@ -139,6 +141,17 @@ export function phoneBar(held) {
   const el = h("nav", { class: "phone-bar", "aria-label": "Places" });
   const show = placesIn(el, ({ name, glyph }, attrs) => ghostButton(h("span", { class: "phone-bar-name" }, name), { size: "l", glyph, class: "phone-bar-place", title: name, ...attrs }));
   show(held);
+  return { el, show };
+}
+
+// phoneActions are the Phone actions, what a page is there to do, in the Phone bar's place: Buttons of size l, the first over
+// all the room that the others leave. show(actions) shows those, or none of it for a page without.
+export function phoneActions() {
+  const el = h("div", { class: "phone-actions", role: "group", "aria-label": "What to do here", hidden: true });
+  const show = (actions) => {
+    el.hidden = !actions.length;
+    replaceKeeping(el, actions);
+  };
   return { el, show };
 }
 
@@ -173,15 +186,16 @@ export const menuSetting = (name, control) => h("div", { class: "island-menu-set
 // code says that a step's name is code, and copyButton, an Icon button of 24, follows the last one's name. beside, { name,
 // rows }, is what lies beside a step, such as a directory's other files: a Menu, called name, of what rows answers as it
 // opens (lib/ui/overlay.js menuButton), under the step's name, which leads on to its page as before. name says what the
-// steps lead through, where that is less than the way from the organization.
-export function crumbTrail(steps, { copyButton, name = "Breadcrumb" } = {}) {
+// steps lead through, where that is less than the way from the organization. Without endsAtPage the steps end above the
+// page, whose own title names it, so the last leads on as the others do.
+export function crumbTrail(steps, { copyButton, name = "Breadcrumb", endsAtPage = true } = {}) {
   const stepOf = ({ label, href, code, beside }, isLast) => {
     const isLink = href && !isLast, className = "crumbs-step" + (code ? " crumbs-code" : "");
     const el = h(isLink ? "a" : beside ? "button" : "span", { class: className, ...(isLink ? { href, "data-nav": "" } : beside ? { type: "button", "aria-label": beside.name } : {}) }, label);
     return beside ? menuButton(el, beside.rows, { name: beside.name, hover: true, maxHeight: menuMaxHeight }) : el;
   };
   return h("nav", { class: "crumbs", "aria-label": name }, h("ol", {}, steps.map((held, i) => {
-    const isLast = i === steps.length - 1, step = stepOf(held, isLast);
+    const isLast = endsAtPage && i === steps.length - 1, step = stepOf(held, isLast);
     return h("li", { "aria-current": isLast ? "page" : null, ...(isLast && !held.beside ? cutWords(step) : {}) }, step, isLast && copyButton ? h("span", { class: "crumbs-copy" }, copyButton) : null);
   })));
 }

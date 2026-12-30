@@ -1,7 +1,7 @@
 // A branch's six stops, from its push to where its merge runs, as a Line of stops: BranchStops, which a branch carries
 // wherever the API answers it (docs/cobranch/designs/branch-status.mdx, "The six stops").
 
-import { issueStopNotes, stopNotes } from "./sentences/stops.js";
+import { issueStopNotes, stopNotes, stopsLine } from "./sentences/stops.js";
 import { lineOfStops } from "./ui/data.js";
 
 const stopWords = { push: "Push", checks: "Checks", preview: "Preview", review: "Review", queue: "Queue", live: "Live" };
@@ -39,4 +39,15 @@ export function issueStops(issue, { class: layoutClass } = {}) {
   const waits = issueStopNotes[issue.drive?.needs];
   return lineOfStops(issue.identifier, names.map((name, i) => ({ word: issueStopWords[name], ...(i < at ? { state: "done" } : i > at ? { state: "next" }
     : waits ? { state: "agent", glyph: "message-square", says: "Its agent waits for a person", note: waits } : { state: name === "delivered" ? "live" : "now" }) })), { size: "slim", class: layoutClass });
+}
+
+// standings are the tone and the icon of a branch by the state of the stop it stands at.
+const standings = { running: ["info", "loader-circle"], waiting: ["warning", "user"], failed: ["danger", "octagon-alert"], done: ["success", "circle-check"] };
+
+// branchStanding is how far a branch got, in words: its tone and its icon, those of the stop it stands at, and stopsLine. One
+// that merged where nothing follows main is as far as it goes.
+export function branchStanding(stops, now) {
+  const { at } = stops, state = stops[at]?.state;
+  const [tone, glyph] = at === "review" && state === "running" ? ["ai", "bot"] : standings[state] ?? (at === "live" ? standings.done : ["neutral", "circle"]);
+  return { tone, glyph, words: stopsLine(stops, now) };
 }

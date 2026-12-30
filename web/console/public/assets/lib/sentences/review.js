@@ -6,11 +6,12 @@ import { andList, capitalized, plural, shortSHA } from "../format.js";
 import { adviceFrom, isReviewable, latestReviews, requiredReviewers, reviewerState } from "../reviewerdata.js";
 import { countOf, inWords, opening } from "./words.js";
 
-const checksOf = (b, kind) => (b.checks || []).filter((c) => c.kind === kind);
+// checksOf are the checks of branch b, of kind.
+export const checksOf = (b, kind) => (b.checks || []).filter((c) => c.kind === kind);
 const hasEnded = (c) => c.status === "successful" || c.status === "failed";
 
 // missingApprovals is how many more approvals the base of branch b asks of its head.
-const missingApprovals = (b) => checksOf(b, "approvals").reduce((n, c) => n + Math.max(0, c.required - c.count), 0);
+export const missingApprovals = (b) => checksOf(b, "approvals").reduce((n, c) => n + Math.max(0, c.required - c.count), 0);
 
 // joined is parts, each the words of one thing, as a sentence lists them: "one, two and three".
 const joined = (parts) => parts.flatMap((part, i) => [i === 0 ? "" : i === parts.length - 1 ? (parts.length > 2 ? ", and " : " and ") : ", ", ...part]).filter(Boolean);
@@ -40,7 +41,7 @@ export function changeStanding(b, { verdict, viewerID, mayApprove = false } = {}
 
 // reviewerName is what the page calls the reviewer whose approval check c asks for: their name, where b's reviews or its
 // review tasks say it, or their username.
-function reviewerName(b, c) {
+export function reviewerName(b, c) {
   const known = [...(b.reviewTasks || []).map((t) => t.agent), ...((b.commit && b.commit.reviews) || []).map((r) => r.reviewer)];
   return known.find((p) => p && p.id === c.principalID)?.displayName ?? c.name;
 }

@@ -118,7 +118,7 @@ code.app-conversation-subject { font: var(--text-code-small-regular); color: var
 @media screen and (max-width: 767px) {
   .app-body { --app-content-padding: var(--space-16); }
   .app-content { padding-top: calc(var(--space-14) - var(--space-4)); }
-  .app-crumbs > nav, .app-crumbs:not(:has(> .app-crumbs-tools)) { display: none; } /* the header has the way back in their stead */
+  .app-crumbs > nav, .app-crumbs:not(:has(> .app-crumbs-tools)), .app-crumbs:has(> .app-crumbs-tools-wide) { display: none; } /* the header has the way back in their stead */
   .app-crumbs-tools { flex: 1; justify-content: space-between; margin-block: 0; }
   .app-conversation:not(.app-conversation-page) { inset: 0; width: auto; max-height: none; padding-block: var(--inset-top) var(--inset-bottom); border: 0; border-radius: 0; }
 }

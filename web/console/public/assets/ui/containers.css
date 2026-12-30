@@ -16,6 +16,7 @@
 .page-header-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); min-width: 0; color: var(--color-fg-muted); }
 .page-header-title, .section-header-title { min-width: 0; margin: 0; color: var(--color-fg-default); overflow-wrap: anywhere; }
 .page-header-title { font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); }
+@media not screen, (min-width: 768px) { .page-header-title-large { font: var(--text-title-large-semibold); letter-spacing: var(--text-title-large-semibold-tracking); } }
 .page-header-code { overflow: hidden; font: var(--text-code-heading-medium); letter-spacing: var(--text-code-heading-medium-tracking); text-overflow: ellipsis; white-space: nowrap; }
 .section-header-title { font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); }
 .section-header-title code { color: inherit; font: var(--text-code-heading-bold); letter-spacing: var(--text-code-heading-bold-tracking); }
@@ -27,12 +28,11 @@
    words do. On a phone what tells what it is stands over the title, and what can be done with it under them all. */
 .page-header-facts { align-items: flex-end; gap: var(--space-16) var(--space-8); }
 .page-header-facts > .page-header-text { flex-flow: row wrap; align-items: center; gap: var(--space-8) var(--space-16); }
-.page-header-facts > .page-header-text > .page-header-title { flex: 1 0 100%; font: var(--text-title-large-semibold); letter-spacing: var(--text-title-large-semibold-tracking); }
+.page-header-facts > .page-header-text > .page-header-title { flex: 1 0 100%; }
 .page-header-mark { display: flex; }
 .page-header-fact { min-width: 0; color: var(--color-fg-muted); font: var(--text-body-regular); overflow-wrap: anywhere; }
 @media screen and (max-width: 767px) {
   .page-header-facts > .page-header-text { gap: var(--space-8); }
-  .page-header-facts > .page-header-text > .page-header-title { font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); }
   .page-header-mark { order: -1; }
   .page-header-fact { flex: 1 0 100%; font: var(--text-small-regular); }
 }
@@ -49,6 +49,8 @@
   .page-header-large .page-header-title { font: var(--text-code-title-bold); }
   .page-header-large .page-header-description:has(+ .page-header-standing:not(:empty)) { display: none; }
   .page-header-standing:not(:empty) { display: block; }
+  .page-header-marks-over .page-header-line { gap: var(--space-6) var(--space-10); }
+  .page-header-marks-over .page-header-title { flex: 1 0 100%; order: 1; font: var(--text-code-heading-bold); }
 }
 
 /* The page of one thing that happened, such as a task: its title, over the sentence of how it came to be. */

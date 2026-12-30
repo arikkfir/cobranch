@@ -5,9 +5,9 @@
 import { h } from "./dom.js";
 import { section, states } from "./specimens.js";
 import { issueStatuses } from "./statusicons.js";
-import { iconButton, secondaryButton, segmentedControl } from "./ui/actions.js";
+import { aiButton, iconButton, secondaryButton, segmentedControl } from "./ui/actions.js";
 import { choicesButton, menu, menuDivider, menuGroup, menuHeading, menuItem, menuNote } from "./ui/overlay.js";
-import { crumbTrail, island, islandMenu, islandSearch, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneBar, phoneHeader } from "./ui/shell.js";
+import { crumbTrail, island, islandMenu, islandSearch, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneActions, phoneBar, phoneHeader } from "./ui/shell.js";
 import { statusIcon, statusWord } from "./ui/status.js";
 
 // latest is what a menu holds of its latest of kind: rows, filled, or what stands in their place while they are "loading",
@@ -41,7 +41,7 @@ const newOrganization = () => menuItem("Create or join an organization", { glyph
 const organizationRows = (isPhone) => [organizationChoice("Acme", { current: true }), organizationChoice("Globex Labs"), menuDivider(), isPhone === true ? menuItem("Artifacts", { glyph: "file" }) : null, menuItem("The month in numbers", { glyph: "activity" }),
   menuItem("Activity", { glyph: "history" }), menuItem("Conversation", { glyph: "message-square" }), menuItem("Settings", { glyph: "settings" }), menuItem("Members", { glyph: "users", tail: "6" }), menuDivider(), newOrganization()];
 const themes = [["light", "sun", "Light"], ["dark", "moon", "Dark"], ["system", "monitor", "System"]].map(([value, glyph, name]) => ({ value, glyph, title: name, "aria-label": name }));
-const accountRows = () => [menuHeading("Olivia Owner · olivia@example.com"), menuItem("Account", { glyph: "user" }), menuItem("Connected apps", { glyph: "plug" }), menuItem("SSH keys and tokens", { glyph: "key-round" }), menuItem("Preferences", { glyph: "settings" }),
+const accountRows = () => [menuHeading("Olivia Owner · olivia@example.com"), menuItem("Account", { glyph: "user" }), menuItem("Connected apps", { glyph: "plug" }), menuItem("SSH keys", { glyph: "key-round" }), menuItem("Preferences", { glyph: "settings" }),
   menuDivider(), menuSetting("Theme", segmentedControl("Theme, a specimen", themes, "system", () => {}, { size: "s" })), menuDivider(), menuItem("Your page", { glyph: "user", tail: "@olivia" }), menuItem("Sign out", { glyph: "log-out" }), menuDivider(), menuNote("Cobranch is a Kfirs project")];
 
 // The island's parts: who sees it, and its places, whose menus hold what they do when filled.
@@ -91,6 +91,13 @@ const phonePlaces = without("Artifacts");
 function bar(currentHref, place) {
   const { el } = phoneBar({ places: phonePlaces, currentHref });
   if (place) el.querySelector(`[href="${place}"]`).setAttribute("aria-expanded", "true");
+  return over(h("div", { class: "app-phone-foot" }, el), { class: "specimens-phone specimens-phone-foot" });
+}
+
+// actions are the Phone actions that words name, the first what a page is there for.
+function actions(...words) {
+  const { el, show } = phoneActions();
+  show(words.map((name, i) => (i ? secondaryButton : aiButton)(name, { size: "l" })));
   return over(h("div", { class: "app-phone-foot" }, el), { class: "specimens-phone specimens-phone-foot" });
 }
 
@@ -153,10 +160,10 @@ export const shellSpecimens = () => [
     [["Crumbs", "crumbTrail()"]],
     () => states(["A path", boxed("specimens-crumbs", pathCrumbs())], ...[["Words", [{ label: "Settings", href: "#" }, { label: "Members" }]], ["Code", [{ label: "website", href: "#", code: true }, { label: "web/console/index.html", code: true }]], ["Code to copy", [{ label: "Issues", href: "#" }, { label: "ACME-42", code: true }], { copyButton: copyButton() }],
       ["Cut", [{ label: "Artifacts", href: "#" }, { label: "How a delivery reaches production, from the push that starts it to the last environment" }]]].map(([name, steps, options]) => [name, boxed("specimens-crumbs", crumbTrail([{ label: "Acme", href: "#" }, ...steps], options))]))),
-  section("Phone header and phone bar", "The island on a phone: its ends at the top, and its places over the window’s foot, an icon each, and the current one its name too. Inside a place the header has the way back, the name of what the page is in and what else can be done there. A first tap on a place opens its menu, over the bar, and the next leads there; Today has no menu.",
-    [["Phone header", "phoneHeader()"], ["Phone bar", "phoneBar()"]],
-    () => states(["At a place", header()], ["Inside one", header({ parent: { name: "Issues / ACME-61", href: "#issues" }, more: () => menuItem("Copy link", { glyph: "link" }) })], ["A long name", header({ organization: { name: longName, rows: organizationRows } })], ["In no organization", header({ organization: { name: "Cobranch", rows: newOrganization } })],
+  section("Phone header, phone bar and phone actions", "The island on a phone: its ends at the top, and its places over the window’s foot, an icon each, and the current one its name too. Inside a place the header has the way back, the name of what the page is in and what else can be done there. A first tap on a place opens its menu, over the bar, and the next leads there; Today has no menu. A page that is there to do something has that at its foot, in the bar’s place.",
+    [["Phone header", "phoneHeader()"], ["Phone bar", "phoneBar()"], ["Phone actions", "phoneActions()"]],
+    () => states(["At a place", header()], ["Inside one", header({ parent: { name: "Issues", child: "ACME-61", href: "#issues" }, more: () => menuItem("Copy link", { glyph: "link" }) })], ["A long name", header({ organization: { name: longName, rows: organizationRows } })], ["In no organization", header({ organization: { name: "Cobranch", rows: newOrganization } })],
       ["A visitor", header(visitor)], ["A visitor, inside one", header({ ...visitor, parent: { name: "website", href: "#repositories" } })],
-      ...phonePlaces.map(({ name, href }) => ["Bar, " + name, bar(href)]), ["Bar, no place", bar(null)], ["Bar, a place’s menu open", bar("#today", "#issues")],
+      ...phonePlaces.map(({ name, href }) => ["Bar, " + name, bar(href)]), ["Bar, no place", bar(null)], ["Bar, a place’s menu open", bar("#today", "#issues")], ["Actions", actions("Give it to an agent", "Edit")], ["One action", actions("Answer")],
       ["To use", over(phoneInUse(), { class: "specimens-phone", page: page() })])),
 ];

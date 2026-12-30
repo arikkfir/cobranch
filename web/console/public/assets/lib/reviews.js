@@ -58,7 +58,7 @@ export function commitReviews(path, c, can, fail, { drafting = null, at = null, 
 }
 
 // notPersonTitles say whether the approvals of a reviewer that is not a person count, by its kind.
-const notPersonTitles = {
+export const notPersonTitles = {
   api_key: "An API key's approval counts towards required approvals, as a person's does",
   job: "A job's approval doesn't count towards required approvals",
 };

@@ -8,6 +8,7 @@ import { keepInAddress, listPath } from "./listpath.js";
 import { go } from "./router.js";
 import { archiveKeeps, archivedWords, archivesWhen, daysChosen, noArchivedMatch, olderOnes } from "./sentences/branches.js";
 import { base, follows, me } from "./state.js";
+import { sectionFacets } from "./tabs.js";
 import { ghostButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
 import { emptyCard, listOf, listRow, rowAside } from "./ui/containers.js";
 import { dateField, formField, searchField, showError, textField } from "./ui/forms.js";
@@ -16,6 +17,33 @@ import { statusDisc } from "./ui/status.js";
 
 // archivedCount reads how many archived branches the repository at path has, undefined when it can't.
 export const archivedCount = (path) => api("GET", path + "/archived-branches?limit=1").then((page) => page.archivedCount, () => undefined);
+
+// branchTabs are the tabs of an archived branch's page, by the name its address's tab= names: what it was, then its changes,
+// the runs it had and what its environments took; each counts as the page view it names.
+export const branchTabs = {
+  "": { label: "Overview", view: "repository.branch" },
+  changes: { label: "Files changed", view: "repository.changes" },
+  jobs: { label: "Jobs", view: "repository.runs" },
+  environment: { label: "Environment", view: "repository.environments" },
+};
+
+// tabShown is the tab that the page's address names, the overview when it names none it has.
+export const tabShown = () => {
+  const tab = new URLSearchParams(location.search).get("tab") || "";
+  return Object.hasOwn(branchTabs, tab) ? tab : "";
+};
+
+// branchFacets are the Facets of an archived branch's tabs, which name says whose they are, each a link to its page at hrefOf(tab),
+// the shown one current: Files changed, which a branch with changes to show has (hasChanges), with the files that the diff
+// at branchPath changes, and Jobs with the runs that runFilter finds.
+export const branchFacets = ({ path }, { name, shown, hasChanges, hrefOf, branchPath, runFilter }) => {
+  const counts = {
+    changes: () => api("GET", branchPath + "/diff-counts").then((c) => c.fileCount || null),
+    jobs: () => api("GET", path + "/runs?" + new URLSearchParams({ ...runFilter, limit: "1" })).then((page) => page.total || null),
+  };
+  return sectionFacets(name, Object.entries(branchTabs).filter(([t]) => hasChanges || t !== "changes")
+    .map(([t, { label }]) => ({ words: label, href: hrefOf(t), current: t === shown, count: counts[t] }))).el;
+};
 
 // archivedNamed finds the repository's branch of name archived last, among those whose names hold it, or null.
 export async function archivedNamed(path, name) {

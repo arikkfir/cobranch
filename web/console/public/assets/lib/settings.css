@@ -1,4 +1,4 @@
-/* What the settings of an organization and of a repository open with (lib/settings.js), and what a phone, which has no room
+/* What the settings of an organization, a repository and an account open with (lib/settings.js), and what a phone, which has no room
    for the parts beside the one that shows, shows of it: the parts alone at Settings' own address, and a part alone at its
    own, under the header's way back. The sentence stays there for whoever hears the page, as its title. */
 .settings-standing { display: grid; gap: var(--space-28); }

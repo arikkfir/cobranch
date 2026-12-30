@@ -20,8 +20,6 @@
   .branches-archive-about { padding: 0; }
 }
 
-/* A merge queue candidate's annotations, a row each under the row that names the candidate, indented to its words. */
-.merge-status-candidate { padding-left: calc(var(--space-8) + var(--space-16) + var(--space-12)); }
 /* Branch · Link to an issue: the issues the branch works on, a row each, then, under a line, the fields that link
    another issue, its Issue beside its Verb. */
 /* The dialog's body is a grid, whose items grow to their content: a long subject line shrinks to its ellipsis instead. */

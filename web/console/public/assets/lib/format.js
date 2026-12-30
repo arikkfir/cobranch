@@ -58,18 +58,19 @@ export function since(at) {
   return days < 60 ? Math.floor(days / 7) + " weeks ago" : when(at);
 }
 
-// age is how old something is, as an Age column says it: just now, 14 min, 2 h, yesterday, then its date.
-export function age(at) {
+// age is how old something is, as an Age column says it: just now, 14 min, 2 h, yesterday, then its date, as
+// dated writes it.
+export function age(at, dated = when) {
   const minutes = Math.floor((Date.now() - new Date(at).getTime()) / 60000);
   if (minutes < 1) return "just now";
   if (minutes < 60) return minutes + " min";
   if (minutes < 24 * 60) return Math.floor(minutes / 60) + " h";
-  return minutes < 48 * 60 ? "yesterday" : when(at);
+  return minutes < 48 * 60 ? "yesterday" : dated(at);
 }
 
 // ago is how long ago a moment was, as a conversation says it: just now, 14 min ago, 2 h ago, yesterday, then its
-// date.
-export const ago = (at) => { const a = age(at); return /\d (min|h)$/.test(a) ? a + " ago" : a; };
+// date, as dated writes it.
+export const ago = (at, dated = when) => { const a = age(at, dated); return /\d (min|h)$/.test(a) ? a + " ago" : a; };
 
 // fromNow is how long ago a moment was, as a sentence says it: just now, 14 minutes ago, 2 hours ago, yesterday, 3
 // days ago, 2 weeks ago, then on its date.

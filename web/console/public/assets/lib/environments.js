@@ -1,27 +1,13 @@
-import { dryRunWord, isTornDown } from "./deliveries.js";
+import { isTornDown } from "./deliveries.js";
 import { h } from "./dom.js";
-import { cantStart } from "./format.js";
 import { icon } from "./icons.js";
 import { targetDelivers } from "./sentences/environments.js";
 import { link } from "./ui/actions.js";
 import { card, cardFootnote } from "./ui/containers.js";
 import { cell, cellLines, cellNothing, codeCell, table, tableBody, tableRow } from "./ui/data.js";
-import { statusWord } from "./ui/status.js";
 
-// The targets that a repository's main declares, and what the Console shows of an environment wherever it shows one: how it
-// stands, its cluster, its branch or tag, and its address.
-
-// states are each reconciliation state's Status word: Synced, Drift while the controller applies or waits to try
-// again, Error once it gave up, and Paused.
-const states = {
-  sync: ["neutral", "circle-check", "Synced"],
-  drift: ["warning", "triangle-alert", "Drift"],
-  error: ["danger", "circle-x", "Error"],
-  paused: ["warning", "circle-pause", "Paused"],
-};
-// environmentStatusWords are how e stands, as Status words; Can't start in its place while d, its delivery that hasn't
-// ended, has failed to start for ten minutes.
-export const environmentStatusWords = (e, d) => [cantStart(d) ? statusWord("warning", "triangle-alert", "Can't start") : statusWord(...(states[e.state] || states.drift)), e.dryRun ? dryRunWord() : null];
+// The targets that a repository's main declares, and what the Console shows of an environment wherever it shows one: its
+// cluster, its branch or tag, and its address.
 
 // clusterName says which cluster a target delivers to: its secret's name, for a viewer who may see it, else that a
 // secret holds it, or this installation's own.

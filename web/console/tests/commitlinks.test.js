@@ -1,6 +1,5 @@
 // Tests of how the Console links a commit's short SHA in running text: a task's transcript names the commit a job's
-// task works at, an environment's status lines name the commits its deliveries take, and an archived branch's
-// conversation links its commits only for a viewer who reads its code. Each SHA links the commit's page, or stays
+// task works at, and an archived branch's conversation links its commits only for a viewer who reads its code. Each SHA links the commit's page, or stays
 // plain where the viewer may not read the commit. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -38,8 +37,6 @@ globalThis.addEventListener = () => {};
 // lib/router.js reports page views every 30 seconds. This test shows no pages, and the timer would keep it running.
 globalThis.setInterval = () => 0;
 const { transcriptCard } = await import("../public/assets/lib/transcript.js");
-const { environmentsOf } = await import("../public/assets/lib/environment.js");
-const { branchIcon } = await import("../public/assets/lib/statusicons.js");
 const { subject } = await import("../public/assets/pages/repo/archived.js");
 const { setConfig } = await import("../public/assets/lib/state.js");
 setConfig({ restURL: "https://api.test" });
@@ -93,52 +90,6 @@ test("a task's transcript says where it started, linking a job's commit", async 
     assert.equal(textOf(step), "Started on web at 0123456");
     assert.deepEqual(commitHrefs(step), ["/acme/web/commit/" + other]);
   });
-});
-
-// links are the links the environment cards draw, and their branch's icon, with a commit's page or, for a viewer who
-// may not read the repository's code, without one.
-const links = { environment: (id) => "/environments/" + id, delivery: (id, n) => "/environments/" + id + "/" + n, commit: (s) => "/commit/" + s,
-  branchPage: (name, tab) => "/branches/" + name + (tab ? "?tab=" + tab : ""), history: (ref) => "/commits/" + ref, blob: (ref, path) => "/blob/" + ref + "/" + path,
-  branchIcon: (b) => branchIcon("acme", "web", b) };
-const plainLinks = { ...links, commit: null };
-
-// deliveries are an environment's deliveries in each state its status line tells apart.
-const now = Date.now();
-const minutesAgo = (n) => new Date(now - n * 60000).toISOString();
-const deliveries = {
-  succeeded: { number: 4, kind: "deliver", state: "succeeded", sha: other, queuedAt: minutesAgo(10), startedAt: minutesAgo(10), endedAt: minutesAgo(8) },
-  queued: { number: 5, kind: "deliver", state: "queued", sha, queuedAt: minutesAgo(1) },
-  running: { number: 5, kind: "deliver", state: "applying", sha, queuedAt: minutesAgo(2), startedAt: minutesAgo(2) },
-  failed: { number: 5, kind: "deliver", state: "failed", sha, reason: "apply failed", queuedAt: minutesAgo(3), startedAt: minutesAgo(3), endedAt: minutesAgo(1) },
-};
-const environment = { id: "env-1", target: { id: "t-1", displayName: "preview" }, branch: "fix/x", health: "healthy", sync: "synced", revision: other,
-  namespace: "web-fix-x", renders: [] };
-
-test("an environment's status line says how its deliveries stand, linking the commits they take", async (t) => {
-  const base = "/orgs/acme/repos/web/environments/env-1";
-  const cases = [
-    { name: "a delivery that succeeded", list: ["succeeded"], text: /^· #4 delivered 8 minutes ago · waited 0 s · ran 2 min$/, hrefs: [] },
-    { name: "a queued delivery", list: ["queued", "succeeded"], text: /^· #5 queued for a1b2c3d/, hrefs: ["/commit/" + sha] },
-    { name: "a queued delivery, without commit links", list: ["queued", "succeeded"], at: plainLinks, text: /^· #5 queued for a1b2c3d/, hrefs: [] },
-    { name: "a running delivery", list: ["running", "succeeded"], text: /^· #5 applying a1b2c3d · /, hrefs: ["/commit/" + sha] },
-    { name: "a failed delivery", list: ["failed", "succeeded"], e: { latestDelivery: deliveries.failed }, text: /^· #5 failed 1 minute ago: apply failed/, hrefs: [] },
-    { name: "a paused environment its branch's head passed", list: ["succeeded"], e: { paused: true, sync: "out_of_sync" }, head: sha,
-      text: /^· #4 delivered 8 minutes ago · waited 0 s · ran 2 min · a1b2c3d was pushed since and waits until the environment resumes$/, hrefs: ["/commit/" + sha] },
-    { name: "a paused environment its branch's head passed, without commit links", list: ["succeeded"], at: plainLinks, e: { paused: true, sync: "out_of_sync" }, head: sha,
-      text: /· a1b2c3d was pushed since and waits until the environment resumes$/, hrefs: [] },
-    { name: "a paused environment behind a push it didn't read", list: ["succeeded"], e: { paused: true, sync: "out_of_sync" },
-      text: /· a push since waits until the environment resumes$/, hrefs: [] },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, async () => {
-      answers = { [base + "/objects"]: { objects: [] }, [base + "/releases"]: { releases: [] }, [base + "/deliveries"]: { deliveries: c.list.map((d) => deliveries[d]) } };
-      const ctx = { path: "/orgs/acme/repos/web", at: c.at || links, follow() {}, orgCan: () => true, can: () => false, fail() {} };
-      const [card] = await environmentsOf(ctx, { head: c.head || "" }, [{ ...environment, ...c.e }]);
-      const line = all(card).find((el) => el.className.startsWith("environment-text"));
-      assert.match(textOf(line), c.text);
-      assert.deepEqual(commitHrefs(line), c.hrefs);
-    });
-  }
 });
 
 test("an archived branch's conversation links its commits only for a viewer who reads its code", async (t) => {

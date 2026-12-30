@@ -3,12 +3,13 @@ import { plainText } from "./ansi.js";
 import { api, apiPage } from "./api.js";
 import { ask } from "./dialog.js";
 import { h } from "./dom.js";
-import { cantStart, capitalized, commitLink, plural, shortSHA, since, timeLeft, whenExactly } from "./format.js";
-import { icon } from "./icons.js";
+import { cantStart, capitalized, commitLink, plural, since, timeLeft, whenExactly } from "./format.js";
 import { go, render } from "./router.js";
+import { newestRuns } from "./mergequeue.js";
 import { reasonOf, runWords } from "./sentences/runs.js";
+import { inFigures } from "./sentences/words.js";
 import { follows } from "./state.js";
-import { dangerButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
+import { dangerButton, ghostButton, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { card, cardNote, emptyCard, listOf, listRow, rowAside } from "./ui/containers.js";
 import { statusIcon } from "./ui/status.js";
 
@@ -111,10 +112,6 @@ export function keptCurrent(say, live, attrs = {}) {
   return span;
 }
 
-// timesKept says how long each of runs waited and ran, as waitedThenRan does, in a span each, in their order. The words
-// of a run that hasn't ended stay current (keptCurrent).
-export const timesKept = (runs) => runs.map((r) => keptCurrent(() => waitedThenRan(r), !r.endedAt));
-
 // tookInAll says how long runs took in all, from when the first of them was queued until the last ended: "took 4m 49s".
 // While one of them hasn't ended, it says how long they have taken: "12m 04s so far". It is null without runs.
 export function tookInAll(runs) {
@@ -137,51 +134,68 @@ export const pushRuns = (path, b, sha) => path + "/runs?" + new URLSearchParams(
 export const tookInAllKept = (runs) =>
   (runs.length && runs.length < pushRunCount ? keptCurrent(() => tookInAll(runs), runs.some((r) => !r.endedAt)) : null);
 
-// branchJobs is b's Jobs tab: its pushes, newest first by when their first run was queued, each a card of the runs
-// of its jobs at that commit as Annotation rows, the latest attempt of each, with what its annotation found. The head's
-// card leads even before any job ran there, with the jobs it starts by hand and, once each of its runs ended, Re-run
-// all; the two newest pushes show, N earlier pushes opens the rest of those the branch's latest hundred runs name, and
-// Older pushes those the hundred before name, as long as there are more. A request that fails says so and draws none.
-// It follows the runs it read with follow(path, tag), until the viewer opens earlier pushes, which a page drawn again
-// would close. An archived branch shows the runs it had, by its ID, which tells them from those of a later branch of
-// its name.
-export async function branchJobs(path, at, b, can, fail, follow) {
+// branchJobs is the Jobs tab of an archived branch b: its pushes, newest first by when their first run was queued (pushOf), of
+// which the two newest show, and a line opens the rest, a hundred runs at a time. A request that fails says so and draws none.
+// It follows the runs it read with follow(path, tag), until the viewer opens earlier pushes, which a page drawn again would
+// close.
+export async function branchJobs(path, at, b, fail, follow) {
   try {
-    const runs = path + "/runs?" + new URLSearchParams({ ...runsOf(b), limit: "100" });
-    const page = await apiPage(runs);
-    follow(runs, page.tag);
-    if (!page.data.runs.length && !(b.manualJobs || []).length) {
-      return [emptyCard("play", "No runs on this branch", b.archivedAt ? "No job ran on it while it lived."
-        : ["Jobs run when a push to this branch matches what they name under ", h("code", {}, "on"), ". Manual jobs appear here with a Run button."])];
-    }
-    const pushes = [b.head, ...pushesIn(page.data.runs, new Set([b.head]))];
-    const seen = new Set(pushes);
-    const cards = (shas) => Promise.all(shas.map((sha) => pushCard(path, at, b, sha, can, fail)));
-    const looking = (open) => () => { follows(null); return open(); };
-    // older answers the cards of the pushes the runs from next on name first, and the line that opens those before.
-    const older = async (next) => {
-      for (let from = next; from;) {
-        const p = await apiPage(from);
-        const shas = pushesIn(p.data.runs, seen);
-        if (shas.length || !p.next) {
-          const pushCards = await cards(shas);
-          // Only pushes shown are seen, so that a card that fails to load is read again when the line is retried.
-          for (const sha of shas) seen.add(sha);
-          return [...pushCards, ...(p.next ? [earlierLine("Older pushes", looking(() => older(p.next)), fail)] : [])];
-        }
-        from = p.next;
-      }
-      return [];
-    };
-    const earlier = pushes.slice(2);
-    const line = earlier.length ? earlierLine(earlier.length + " earlier push" + (earlier.length === 1 ? "" : "es"),
-      looking(async () => [...await cards(earlier), ...(page.next ? [earlierLine("Older pushes", () => older(page.next), fail)] : [])]), fail)
-      : page.next ? earlierLine("Older pushes", looking(() => older(page.next)), fail) : null;
-    return [...await cards(pushes.slice(0, 2)), line].filter(Boolean);
+    const page = await branchRuns(path, b);
+    follow(page.path, page.tag);
+    if (!page.runs.length) return [emptyCard("play", "No runs on this branch", "No job ran on it while it lived.")];
+    const shown = [b.head, ...pushesIn(page.runs, new Set([b.head]))].slice(0, 2), seen = new Set(shown), draw = (sha) => pushOf(path, at, b, sha);
+    const earlier = pushesIn(page.runs, seen);
+    const rest = earlier.length ? openedLine(earlierWords(earlier.length), async () => [...await pushesOf(earlier, seen, draw), olderPushes(page.next, seen, draw, fail)], fail) : olderPushes(page.next, seen, draw, fail);
+    return [...await pushesOf(shown, seen, draw), rest].filter(Boolean);
   } catch (err) {
     fail(err);
     return [];
   }
+}
+
+// branchRuns reads the hundred latest runs of b: them, the path that a page follows them at, with its tag, and next, the path
+// of the hundred before, if any.
+export async function branchRuns(path, b) {
+  const runsPath = path + "/runs?" + new URLSearchParams({ ...runsOf(b), limit: "100" }), page = await apiPage(runsPath);
+  return { path: runsPath, tag: page.tag, runs: page.data.runs, next: page.next };
+}
+
+// earlierWords call what opens count pushes of a branch.
+export const earlierWords = (count) => inFigures(count, "earlier push", "earlier pushes");
+
+// pushesOf draws the pushes of shas, each with draw, and once all are drawn has seen name them: one that can't be read is so
+// read again when its line is tried again.
+export async function pushesOf(shas, seen, draw) {
+  const drawn = await Promise.all(shas.map(draw));
+  for (const sha of shas) seen.add(sha);
+  return drawn;
+}
+
+// olderPushes is the line that opens the pushes that the runs from next on name and seen lacks, each drawn with draw, and
+// stands again under them as long as there are more; null without a next.
+export const olderPushes = (next, seen, draw, fail) => (!next ? null : openedLine("Older pushes", async () => {
+  for (let from = next; from;) {
+    const page = await apiPage(from), shas = pushesIn(page.data.runs, seen);
+    if (shas.length || !page.next) return [...await pushesOf(shas, seen, draw), olderPushes(page.next, seen, draw, fail)];
+    from = page.next;
+  }
+}, fail));
+
+// openedLine is a button, called words, whose place what load answers takes. The page then follows nothing any more: drawn
+// again, it would close what its viewer opened.
+function openedLine(words, load, fail) {
+  const button = ghostButton(words, { glyph: "chevron-down", onclick: async () => {
+    follows(null);
+    showBusy(button);
+    try {
+      line.replaceWith(...(await load()).filter(Boolean));
+    } catch (err) {
+      showReady(button);
+      fail(err);
+    }
+  } });
+  const line = h("div", {}, button);
+  return line;
 }
 
 // runsOf is the query that keeps b's runs: a live branch's by its name, an archived one's by its ID.
@@ -189,85 +203,36 @@ const runsOf = (b) => (b.archivedAt ? { branchID: b.id } : { branch: b.name });
 
 // pushesIn are the commits runs ran at that seen lacks, newest push first: by when their first run of those was
 // queued.
-function pushesIn(runs, seen) {
+export function pushesIn(runs, seen) {
   const first = new Map();
   for (const r of runs) if (!seen.has(r.sha) && (!first.has(r.sha) || r.queuedAt < first.get(r.sha))) first.set(r.sha, r.queuedAt);
   return [...first].sort(([, x], [, y]) => y.localeCompare(x)).map(([sha]) => sha);
 }
 
-// earlierLine is the link under a branch's push cards that opens more of them: what load answers takes its place.
-function earlierLine(label, load, fail) {
-  const open = link(label, "#", { class: "earlier-pushes", role: "button" });
-  const line = h("p", { class: "muted-paragraph" }, open);
-  open.addEventListener("click", async (e) => {
-    e.preventDefault();
-    try {
-      line.replaceWith(...await load());
-    } catch (err) {
-      fail(err);
-    }
-  });
-  return line;
-}
-
-// pushCard is one push's card on a branch's Jobs tab: when it was pushed (b's last move for its head, else when its
-// first run was queued), how long its runs took in all (tookInAll), the latest run of each job at sha on b, by their
-// jobs' names, each with its job's annotation there, and, at b's head, the jobs it starts by hand that haven't run
-// there, and Re-run all.
-async function pushCard(path, at, b, sha, can, fail) {
-  const head = sha === b.head;
+// pushOf is one push of b, the one of commit sha: when its first run was queued, how long its runs took in all (tookInAll),
+// and a card of the latest run of each of its jobs, by name, each with what its job's annotation found there.
+export async function pushOf(path, at, b, sha) {
   // A commit that can't be read leaves its rows without what their annotations found.
   const [list, found] = await Promise.all([api("GET", pushRuns(path, b, sha)),
     api("GET", path + "/commits/" + sha).then((c) => new Map(c.annotations.map((a) => [a.name, plainText(a.summary)])), () => new Map())]);
-  const runs = [];
-  for (const r of list.runs) if (!runs.some((o) => o.job.id === r.job.id)) runs.push(r);
-  const queuedAt = list.runs.reduce((first, r) => (!first || r.queuedAt < first ? r.queuedAt : first), null);
-  runs.sort((x, y) => x.job.displayName.localeCompare(y.job.displayName));
-  const manual = head ? (b.manualJobs || []).filter((job) => !runs.some((r) => r.job.displayName === job)) : [];
-  const ended = runs.length && runs.every((r) => !["waiting", "queued", "running"].includes(r.state));
-  const rerun = head && ended && can("jobs.run") ? secondaryButton("Re-run all", { size: "xs", title: "Run each job again at " + shortSHA(sha) }) : null;
-  rerun?.addEventListener("click", async () => {
-    showBusy(rerun);
-    try {
-      for (const r of runs) await api("POST", path + "/runs/" + r.number + "/rerun");
-      render();
-    } catch (err) {
-      showReady(rerun);
-      fail(err);
-    }
-  });
-  const rows = [...runs.map((r) => checkRow(at, r, found.get(r.job.displayName))), ...manual.map((job) => manualRow(path, at, b, job, can, fail))];
-  // An archived branch keeps no time of its last move: its head's card says when its first run was queued, as the others.
-  const when = (head && b.updatedAt) || queuedAt || b.archivedAt;
-  const countLabel = [runs.length ? plural(runs.length, "job") : "no jobs", manual.length ? manual.length + " manual" : null].filter(Boolean).join(" · ");
-  const meta = [since(when), tookInAllKept(list.runs), countLabel].filter(Boolean);
-  return card({ title: ["On ", commitLink(at, sha)], meta: h("span", { title: whenExactly(when) }, meta.flatMap((part, i) => (i ? [" · ", part] : [part]))), actions: rerun },
-    rows.length ? listOf(rows)
-      : cardNote(h("span", {}, "No jobs ran on this push: nothing in ", h("code", {}, "/cobranch.yaml"), " names it.")));
+  const runs = [...newestRuns(list.runs).values()].sort((x, y) => x.job.displayName.localeCompare(y.job.displayName));
+  // The head of an archived branch may have none, and says when the branch was archived.
+  const when = list.runs.reduce((first, r) => (!first || r.queuedAt < first ? r.queuedAt : first), null) || b.archivedAt;
+  const notes = [when ? h("span", { title: whenExactly(when) }, since(when)) : null, tookInAllKept(list.runs), runs.length ? plural(runs.length, "job") : "no jobs"].filter(Boolean);
+  return h("section", { class: "push" }, h("header", { class: "push-head" }, h("h3", { class: "push-title" }, commitLink(at, sha)), h("p", { class: "push-note" }, notes.flatMap((part, i) => (i ? [" · ", part] : [part])))),
+    card({}, runs.length ? listOf(runs.map((r) => checkRow(at, r, found.get(r.job.displayName)))) : cardNote(h("span", {}, "No jobs ran on this push: nothing in ", h("code", {}, "/cobranch.yaml"), " names it."))));
 }
 
 // checkRow is a run as a check of a commit, a row of a card's list: its status, its job's name, linking to its page, what
 // it waits for, or found, the words of its job's annotation, or its own reason; and how long it ran and has left, or how
-// long it waits until it begins, kept current until it ends.
-export function checkRow(at, r, found) {
+// long it waits until it begins, kept current until it ends. isRequired says that a merge asks for it.
+export function checkRow(at, r, found, { isRequired = false } = {}) {
   const s = annotationStatusOf(r);
   const said = [found, reasonOf(r)].find((words) => words && words !== runStates[r.state].word);
-  const why = r.state === "waiting" ? "Waits for a member to start it" : cantStart(r) ? "Can't start yet: " + r.startProblem.reason : said ? capitalized(said) : null;
+  const why = r.state === "waiting" ? "Waits for a member to start it" : cantStart(r) ? "Can’t start yet: " + r.startProblem.reason : said ? capitalized(said) : null;
   const times = () => (began(r) ? [ran(r), runLeft(r)] : [waitsOrWaited(r), runLeft(r)]).filter(Boolean).join(" \u00b7 ");
-  return listRow({ lead: statusIcon(s.tone, s.icon, stateWords(r)), line: true, code: true, meta: why, title: h("span", { title: r.job.displayName + " #" + r.number }, r.job.displayName), href: at.run(r.number) },
+  return listRow({ lead: statusIcon(s.tone, s.icon, stateWords(r)), line: true, wrapped: true, code: true, meta: [isRequired ? "Required" : null, why].filter(Boolean).join(" · ") || null, title: h("span", { title: r.job.displayName + " #" + r.number }, r.job.displayName), href: at.run(r.number) },
     rowAside(keptCurrent(times, !r.endedAt), { title: timesTitle(r) }));
-}
-
-// manualRow is a job b's head starts by hand, in its card: its name, and, for a viewer holding jobs.run, Run, which
-// starts it at the head and opens its run.
-function manualRow(path, at, b, job, can, fail) {
-  const run = can("jobs.run") ? secondaryButton("Run", { size: "xs", glyph: "play", title: "Run " + job + " at " + shortSHA(b.head) }) : null;
-  run?.addEventListener("click", () => {
-    showBusy(run);
-    api("POST", path + "/branches/" + encodeURIComponent(b.name) + "/jobs/" + encodeURIComponent(job) + "/runs")
-      .then((r) => go(at.run(r.number))).catch((err) => { showReady(run); fail(err); });
-  });
-  return listRow({ lead: icon("play", "Manual"), title: job, line: true, meta: "Manual · runs when a member starts it" }, run);
 }
 
 // runActions are, for a viewer holding jobs.run, Start it for a waiting run, Cancel for one that hasn't ended, which

@@ -23,7 +23,7 @@ globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.addEventListener = () => {};
 // lib/router.js reports page views every 30 seconds. This test shows no pages, and the timer would keep it running.
 globalThis.setInterval = () => 0;
-const { began, pushRuns, ran, timesKept, tookInAll, tookInAllKept, waited, waitedThenRan } = await import("../public/assets/lib/runs.js");
+const { began, keptCurrent, pushRuns, ran, tookInAll, tookInAllKept, waited, waitedThenRan } = await import("../public/assets/lib/runs.js");
 const { unfollow } = await import("../public/assets/lib/state.js");
 const { deliveryWaitedThenRan } = await import("../public/assets/lib/deliveries.js");
 
@@ -91,10 +91,12 @@ test("waitedThenRan", async (t) => {
   for (const c of cases) await t.test(c.name, () => assert.equal(waitedThenRan(c.r, c.steps), c.want));
 });
 
-// A merge card's candidate rows say each run's times with timesKept, which says them again every five seconds while
-// the run hasn't ended, until its words were on the page and left it, or never came onto it in a minute. Each case
+// timesKept says each of runs' times as a page does, in a span that keptCurrent keeps current while the run hasn't ended.
+const timesKept = (runs) => runs.map((r) => keptCurrent(() => waitedThenRan(r), !r.endedAt));
+
+// keptCurrent says a run's times again every five seconds while the run hasn't ended, until its words were on the page and left it, or never came onto it in a minute. Each case
 // says, tick by tick, whether the words are on the page then, and what they say after it.
-test("timesKept keeps a run's times current while it hasn't ended", async (t) => {
+test("keptCurrent keeps a run's times current while it hasn't ended", async (t) => {
   const now = Date.parse("2026-12-25T12:10:00Z");
   const before = (s) => new Date(now - s * 1000).toISOString();
   const running = { definition: pod, queuedAt: before(60), stepsStartedAt: before(40) };

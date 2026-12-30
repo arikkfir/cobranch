@@ -62,6 +62,8 @@ for (const { name, drawn, markup } of [
   { name: "a mini Line of stops, one picture that says them all", drawn: lineOfStops("#412", [{ state: "done", word: "Push" }, { state: "failed", says: "ci/test failed", word: "Checks" }, { state: "next", word: "Live" }], { size: "mini" }),
     markup: `<span class="line-of-stops line-of-stops-mini" role="img" aria-label="#412: Push, Done; Checks, ci/test failed; Live, Not started"><span class="line-stop line-stop-mini line-stop-done"></span>` +
       `<span class="line-stop line-stop-mini line-stop-failed"></span><span class="line-stop line-stop-mini line-stop-next"></span></span>` },
+  { name: "a wide Line of stops, the same picture larger", drawn: lineOfStops("#412", [{ state: "done", word: "Push" }, { state: "now", word: "Checks" }], { size: "wide" }),
+    markup: `<span class="line-of-stops line-of-stops-wide" role="img" aria-label="#412: Push, Done; Checks, Under way"><span class="line-stop line-stop-wide line-stop-done"></span><span class="line-stop line-stop-wide line-stop-now"></span></span>` },
   { name: "how the last of something went, one of them the page's own", drawn: outcomes("The last runs of test", [{ tone: "success", says: "#6 passed", href: "/6" }, { tone: "danger", says: "#7 failed", selected: true, href: "/7" }], { class: "strip" }),
     markup: `<ol class="outcomes strip" aria-label="The last runs of test"><li><a class="outcome outcome-success" aria-label="#6 passed" title="#6 passed" data-nav="" href="/6"></a></li>` +
       `<li><a class="outcome outcome-danger" aria-label="#7 failed" title="#7 failed" aria-current="true" data-nav="" href="/7"></a></li></ol>` },
