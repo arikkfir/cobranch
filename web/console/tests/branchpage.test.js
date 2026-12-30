@@ -218,6 +218,7 @@ test("the part Queue", async (t) => {
       { answers: { "/merge-queue": { branches: [{ name: "feature/x" }], candidate }, "/branches/main": mainOf(), "/runs": { runs: [runOf(32, "build", "running", merge)] } } });
     assert.deepEqual(page.rows().map((words) => /ci\/test|build/.exec(words)[0]), ["ci/test", "build"]);
     assert.match(page.rows()[0], /hasn’t started/);
+    assert.match(page.page.querySelector(".branch-part-heading, .branch-part").textContent, /Candidate #17 · 0 of 2 checks passed/);
   });
 });
 

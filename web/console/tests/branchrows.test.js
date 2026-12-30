@@ -69,6 +69,7 @@ test("the checks of a commit, in their order", () => {
 test("how many checks passed on a commit without stops", () => {
   const checks = checksIn({ runs: [run("a", "succeeded"), run("b", "running")], annotations: [annotation("c"), annotation("d", "failed")], manualJobs: ["e"] });
   assert.deepEqual(passedOf(checks), { count: 4, passedCount: 2, requiredCount: 0, requiredPassedCount: 0 });
+  assert.deepEqual(passedOf(checksIn({ runs: [run("a", "succeeded")], annotations: [], requiredNames: ["a", "b"] })), { count: 2, passedCount: 1, requiredCount: 0, requiredPassedCount: 0 }, "with one that hasn’t started");
 });
 
 const reviewer = { id: "a1", displayName: "Reviewer", username: "reviewer" }, noa = { id: "p2", displayName: "Noa Levi", username: "noa" };
@@ -100,6 +101,11 @@ test("how each reviewer stands", async (t) => {
 test("a reviewer's earlier reviews, the newest first", () => {
   const [only] = reviewersIn(branch({ reviews: [review("r1", noa, "approved"), review("r2", reviewer, "approved"), review("r3", noa, "neutral"), review("r4", noa, "approved")] }));
   assert.deepEqual([only.review.id, only.earlier.map((r) => r.id)], ["r4", ["r3", "r1"]]);
+});
+
+test("a username nobody has takes no review of someone since gone", () => {
+  const b = branch({ reviews: [review("r1", undefined, "approved")], checks: [{ kind: "reviewer", name: "ghost", reviewerState: "missing", met: false }] });
+  assert.deepEqual(reviewersIn(b).map((r) => [r.reviewer?.displayName ?? null, r.pill.word, r.review?.id ?? null]), [[null, "Approved", "r1"], ["ghost", "Missing", null]]);
 });
 
 test("the review that holds a merge", () => {

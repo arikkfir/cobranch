@@ -74,11 +74,11 @@ export function checksIn({ runs, annotations, requiredNames = [], manualJobs = [
   return [...byName.values()].filter(({ name }) => withDeliveries || !isDelivery(name)).sort((x, y) => rank(x) - rank(y) || x.name.localeCompare(y.name));
 }
 
-// passedOf counts the checks of checks that say how they went, for checksNote (lib/sentences/branch.js), as a branch's stop
-// Checks does, for a commit that has no stops: main's.
+// passedOf counts checks, one that hasn't started too, but not the jobs that start by hand, for checksNote
+// (lib/sentences/branch.js), as a branch's stop Checks does, for a commit that has no stops: main's, or a candidate's.
 export function passedOf(checks) {
-  const reported = checks.filter(({ run, annotation }) => run || annotation), passed = reported.filter(({ run, annotation }) => (run ? run.state === "succeeded" : annotation.status === "successful"));
-  return { count: reported.length, passedCount: passed.length, requiredCount: 0, requiredPassedCount: 0 };
+  const own = checks.filter((c) => !c.isManual), passed = own.filter(({ run, annotation }) => (run ? run.state === "succeeded" : annotation?.status === "successful"));
+  return { count: own.length, passedCount: passed.length, requiredCount: 0, requiredPassedCount: 0 };
 }
 
 // taskIn names the review task of an agent, which the page links.
@@ -120,7 +120,8 @@ export function reviewersIn(b) {
   for (const c of checks) if (!isListed(c.principalID, c.name)) items.push({ reviewer: { id: c.principalID, displayName: c.name }, agent: c.reviewerKind === "agent", username: c.name, task: null, check: c });
   for (const r of latestReviews(reviews)) if (!r.reviewer || !isListed(r.reviewer.id)) items.push({ reviewer: r.reviewer ?? null, agent: r.reviewerKind === "agent", username: r.reviewer?.username ?? "", task: null, check: null, review: r });
   return items.map((item) => {
-    const own = item.reviewer ? reviews.filter((r) => r.reviewer?.id === item.reviewer.id) : [item.review], review = own.at(-1) ?? null;
+    // Neither someone since gone nor a username nobody has says an ID: the first has the review that listed them, the other none.
+    const own = item.reviewer?.id ? reviews.filter((r) => r.reviewer?.id === item.reviewer.id) : item.review ? [item.review] : [], review = own.at(-1) ?? null;
     // A check names whom it asks for by their username alone, and their review knows their name.
     return { ...item, reviewer: review?.reviewer ?? item.reviewer, isRequired: !!item.check, review, earlier: own.slice(0, -1).reverse(), ...standsOf(item, review, b.head) };
   }).sort((x, y) => (x.reviewer?.displayName ?? "").localeCompare(y.reviewer?.displayName ?? ""));
