@@ -1,10 +1,10 @@
 // A page whose views are tabs, as an organization's Settings is: each tab a module of the page's own directory,
 // pages/<org|repo>/<page>/<tab>.js, which the shell names (index.html), its index.js the first tab, at the page's own
 // path, and the others at <page>/<tab>. The page's module (pages/org/settings.js) picks the tab its route names and
-// draws it under the tabs' Facets; no list names the tabs, so a new tab is a new file. A tab's module exports tab, { label, order }, which places
-// it among them; allowed(can), when it has one, which says whether the viewer may open it; count(ctx), when it has
-// one, the promise of a number its Facet shows; view, the name the API records its page views under; and a default that
-// draws it.
+// draws it under the tabs' Facets, or their Settings tiles; no list names the tabs, so a new tab is a new file. A tab's
+// module exports tab, { label, order, glyph }, which places it among them, glyph being its icon where they have one;
+// allowed(can), when it has one, which says whether the viewer may open it; count(ctx), when it has one, the promise of a
+// number its Facet shows; view, the name the API records its page views under; and a default that draws it.
 
 import { tabPages } from "./assets.js";
 import { busyUntil, readStore } from "./reads.js";

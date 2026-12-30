@@ -1,29 +1,46 @@
 import { tabPages } from "../../lib/assets.js";
-import { pageHeading } from "../../lib/layout.js";
+import { h } from "../../lib/dom.js";
+import { busyUntil } from "../../lib/reads.js";
 import { redirect } from "../../lib/router.js";
-import { tabFacets, tabsOf } from "../../lib/tabs.js";
+import { organizationSettings } from "../../lib/sentences/settings.js";
+import { scopeSwitch, settingsStanding } from "../../lib/settings.js";
+import { base } from "../../lib/state.js";
+import { tabsOf } from "../../lib/tabs.js";
 
-// Settings: one page with tabs, always about the organization shown, each tab a module of pages/org/settings/
-// (lib/tabs.js) at /<organization>/settings/<tab>, General (its index.js) at /<organization>/settings. The menu of the
-// organization's name leads here.
+// Settings: always about the organization shown. It opens with how its parts stand, a sentence and a tile for each part
+// (lib/settings.js), over the part shown, a tab whose module of pages/org/settings/ (lib/tabs.js) is at
+// /<organization>/settings/<part>. General, its index.js, is at /<organization>/settings/general, and at
+// /<organization>/settings too, where a phone, which shows either the parts or one of them, shows the parts (settings.css).
+// The menu of the organization's name leads there.
 export const nav = { label: "Settings", order: 90, icon: "settings", inMenu: "always" };
 // allowed keeps Settings to members: no Settings page is ever a visitor's.
 export const allowed = (can) => can("org.read");
 
-// tabOf is the tab module at a part of the route after settings/, whether or not the viewer may open it.
-const tabOf = (part) => (tabPages.get("org/settings") || new Map()).get(part || "");
+// partOf is the part that the route names after settings/, "" for General, and tabOf its tab's module, whether or not the
+// viewer may open it.
+const partOf = (sub) => (sub === "general" ? "" : sub || "");
+const tabOf = (sub) => (tabPages.get("org/settings") || new Map()).get(partOf(sub));
 
-export const crumbs = ({ root, sub }) => [{ label: "Settings", href: root + "/settings" }, ...(tabOf(sub)?.tab ? [{ label: tabOf(sub).tab.label }] : [])];
+export const crumbs = ({ root, sub }) => [{ label: "Settings", href: root + "/settings" }, ...(sub && tabOf(sub)?.tab ? [{ label: tabOf(sub).tab.label }] : [])];
 export const view = (after) => tabOf(after[0])?.view || "organization.settings";
 
-// heading is Settings' title, what it holds, the slot a tab puts its actions in, and the tabs the viewer may open.
-export const heading = ({ org, can, sub, root }) => pageHeading({ title: "Settings", actions: [], description: org.name + " · organization settings",
-  facets: tabFacets(tabsOf("org/settings", can), sub || "", (p) => root + "/settings" + (p ? "/" + p : ""), { org, can }, "Settings") });
+// heading holds what Settings open with, which show draws.
+export const heading = ({ org, sub }) => h("div", { class: "app-page-heading " + (sub ? "settings-part" : "settings-parts") }, scopeSwitch({ org, scope: "organization" }));
 
-// The tab the route names draws under the heading, given its actions' slot; a tab the viewer may not open, or none,
-// opens General.
-export default function show({ org, main, can, sub, rest, head }) {
-  const tab = tabsOf("org/settings", can).find(([p]) => p === (sub || ""));
-  if (!tab) return redirect("/" + org.slug + "/settings");
-  return tab[1].default({ org, main, can, rest, actions: head.querySelector(".page-header-actions") });
+// The part that the route names draws under what Settings open with, given the slot over it that takes its actions, where
+// its own card doesn't hold them; one that the viewer may not open, or none, opens General. Whatever has a part draw
+// itself again may have changed how it stands, which is read again then.
+export default async function show({ org, main, can, sub, rest, head }) {
+  const part = partOf(sub), root = "/" + org.slug + "/settings", tabs = tabsOf("org/settings", can);
+  const shown = tabs.find(([p]) => p === part)?.[1];
+  if (!shown) return redirect(root);
+  const standing = settingsStanding("/orgs/" + org.slug + "/settings-summary", tabs.map(([p, { tab }]) =>
+    ({ part: p, words: tab.label, glyph: tab.glyph, href: base + root.slice(1) + "/" + (p || "general"), current: p === part })), (summary, failed) => organizationSettings(org, summary, can, failed));
+  const actions = h("div", { class: "settings-actions" });
+  head.append(standing.el, actions);
+  await busyUntil(head, standing.settled, [standing.read()]);
+  if (!main.isConnected) return undefined;
+  const drawn = await shown.default({ org, main, can, rest, actions });
+  new MutationObserver(() => standing.read()).observe(main, { childList: true });
+  return drawn;
 }

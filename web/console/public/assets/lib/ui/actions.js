@@ -1,7 +1,7 @@
 // What a person presses, as Figma's Components page draws it (ui/actions.css): a Button of each type, an Icon button, a
-// Title menu, a Setting button, a Link, a Segmented control, a Facet, Facets, a Tile, Tiles, a Filter chip and a Change note.
-// Every page draws them here, so a change to their markup is one change. The attributes a builder takes are its
-// element's own, such as onclick, title or disabled, and class for what its page's layout says of it.
+// Title menu, a Setting button, a Link, a Segmented control, a Facet, Facets, a Tile, Tiles, Settings tiles, a Filter chip
+// and a Change note. Every page draws them here, so a change to their markup is one change. The attributes a builder takes
+// are its element's own, such as onclick, title or disabled, and class for what its page's layout says of it.
 
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
@@ -179,6 +179,14 @@ export const tiles = (name, parts) => h(parts.every(({ href }) => href) ? "nav" 
 export function chooseTile(el) {
   for (const other of el.parentElement.children) if (other.hasAttribute("aria-pressed")) other.setAttribute("aria-pressed", String(other === el));
 }
+
+// settingsTiles are Settings tiles, the parts of some settings, which name says whose they are: a link for each of parts, {
+// words, glyph, href, current } and its own attributes, current the one that shows, with note, how the part stands, if known,
+// and waits, whether something in it waits for the viewer. On a phone they are the rows of a list.
+export const settingsTiles = (name, parts) => h("nav", { class: "settings-tiles", "aria-label": name }, parts.map(({ words, glyph, note, waits = false, current, ...attrs }) =>
+  h("a", { class: "settings-tile" + (waits ? " settings-tile-waits" : ""), "data-nav": "", "aria-current": current ? "page" : null, ...attrs }, icon(glyph),
+    h("span", { class: "settings-tile-text" }, h("span", { class: "settings-tile-words" }, words, waits ? h("span", { class: "settings-tile-dot", role: "img", "aria-label": "Needs a look" }) : null),
+      note ? h("span", { class: "settings-tile-note" }, note) : null), icon("chevron-right"))));
 
 // filterChip is a Filter chip, a condition of a filter: its property, its operator and its value, if it takes one. Its x,
 // or Delete, calls remove. Its words, when the condition can change, call open with their button, to open an editor

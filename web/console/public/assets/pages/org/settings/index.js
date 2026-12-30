@@ -16,7 +16,7 @@ import { settingsCard } from "../../../lib/ui/containers.js";
 import { editableWord, formField, sentence, sentences, textField } from "../../../lib/ui/forms.js";
 import { changeVisibility, copiedText, makePrivate, makePublic, pausedPill } from "../../../lib/visibility.js";
 
-export const tab = { label: "General", order: 0 };
+export const tab = { label: "General", order: 0, glyph: "settings" };
 export const view = "organization.settings";
 export default ({ org, main, can }) => showGeneral(org, main, can);
 

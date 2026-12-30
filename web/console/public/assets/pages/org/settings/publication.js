@@ -2,7 +2,7 @@ import { drawAgain, followLists } from "../../../lib/live.js";
 import { publicationReport } from "../../../lib/publication.js";
 import { failure } from "../../../lib/ui/containers.js";
 
-export const tab = { label: "Publication", order: 55 };
+export const tab = { label: "Publication", order: 65, glyph: "globe" };
 // A report says where secrets sit in what the organization would publish, so only those who may publish it read it.
 export const allowed = (can) => can("org.manage");
 export const view = "organization.publication";

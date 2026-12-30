@@ -13,7 +13,7 @@ import { listOf, listRow, rowAside, settingsCard } from "../../../lib/ui/contain
 import { checkbox, fieldRow, formField, groupField, option, optionsField, textField } from "../../../lib/ui/forms.js";
 import { menuItem, moreButton } from "../../../lib/ui/overlay.js";
 
-export const tab = { label: "Roles", order: 20 };
+export const tab = { label: "Roles", order: 20, glyph: "shield-check" };
 export const view = "organization.roles";
 export default ({ org, main, can }) => showRoles(org, main, can);
 

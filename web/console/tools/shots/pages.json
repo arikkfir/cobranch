@@ -104,6 +104,7 @@
   ] },
   "organization-settings": { "user": "owner", "paths": [
     "/acme/settings",
+    "/acme/settings/general",
     "/acme/settings/members",
     "/acme/settings/roles",
     "/acme/settings/api-keys",

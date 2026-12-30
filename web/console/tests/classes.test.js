@@ -150,7 +150,7 @@ const classesOf = (el) => [...el.outerHTML.matchAll(/ class="([^"]*)"/g)].flatMa
 // drawnActions, drawnForms, drawnStatusAndPeople, drawnContainers, drawnConversation, drawnData, drawnOverlays, drawnShell, drawnAskBar and drawnPalette are what the builders
 // of a family draw, in every type, size, tone and state that changes a class.
 function drawnActions() {
-  const { iconButton, link, segmentedControl, segmentedLinks, facet, facets, tile, tiles, filterChip, changeNote, showBusy, titleMenu } = actions;
+  const { iconButton, link, segmentedControl, segmentedLinks, facet, facets, tile, tiles, settingsTiles, filterChip, changeNote, showBusy, titleMenu } = actions;
   const buttons = Object.entries(actions).filter(([name]) => name.endsWith("Button") && name !== "iconButton").map(([, build]) => build);
   const busy = buttons[0]("Save");
   showBusy(busy);
@@ -160,6 +160,7 @@ function drawnActions() {
     ...["m", "s"].map((size) => segmentedControl("State", [{ value: "active", words: "Active", count: 1 }], "active", () => {}, { size })),
     segmentedLinks("Whose conversation", [{ words: "Agent", note: "Builder", glyph: "bot", href: "/a" }]),
     ...["l", "m"].map((size) => titleMenu("All issues", { size })), changeNote("Changed"), facet("Ready", { count: 1 }), facets("Settings", [{ words: "General", href: "/" }]), tile("Changes", "6 files", { count: 6 }), tiles("The file", [{ words: "Blame", note: "Who last changed each line" }]),
+    settingsTiles("Settings", [{ words: "Webhooks", glyph: "webhook", note: "1 failing", waits: true, href: "/" }]),
     ...["neutral", "warning"].map((tone) => filterChip(["Status", "is", "Todo"], { tone, open() {}, remove() {} }))];
 }
 function drawnForms() {

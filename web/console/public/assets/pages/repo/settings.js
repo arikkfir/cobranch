@@ -1,5 +1,6 @@
 import { tabPages } from "../../lib/assets.js";
 import { redirect } from "../../lib/router.js";
+import { scopeSwitch } from "../../lib/settings.js";
 import { tabFacets, tabsOf } from "../../lib/tabs.js";
 
 // Settings: a page of the repository that the gear of its heading opens, whose views are tabs, each a module of
@@ -16,7 +17,8 @@ export const view = (rest) => ({ access: "repository.access", secrets: "reposito
 export const allowed = (can, orgCan) => orgCan("org.read") && tabsOf("repo/settings", can).length > 0;
 export const accepts = (rest) => rest.length === 0 || (rest.length === 1 && !!tabOf(rest[0])?.tab);
 
-// The tab the route names draws under the Facets of Settings' tabs; one the viewer may not open opens the first they may.
+// The tab the route names draws under the switch between whose settings show (lib/settings.js) and the Facets of Settings'
+// tabs; one the viewer may not open opens the first they may.
 export default async (ctx) => {
   const { org, repo, root, rest, can } = ctx;
   const tabs = tabsOf("repo/settings", can);
@@ -26,5 +28,5 @@ export default async (ctx) => {
     redirect("/" + org.slug + "/" + repo.slug + "/settings" + (tabs[0][0] ? "/" + tabs[0][0] : ""));
     return [];
   }
-  return [tabFacets(tabs, part, (p) => root + "/settings" + (p ? "/" + p : ""), ctx, "Settings"), ...await tab[1].default(ctx)];
+  return [scopeSwitch({ org, repositorySlug: repo.slug, scope: "repository" }), tabFacets(tabs, part, (p) => root + "/settings" + (p ? "/" + p : ""), ctx, "Settings"), ...await tab[1].default(ctx)];
 };
