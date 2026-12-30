@@ -83,7 +83,7 @@ const draft = (isWritten) => {
     showDraftFact(el, name, value);
     return el;
   };
-  const values = isWritten ? [["Status", { lead: statusIcon(issueStatuses.todo.tone, issueStatuses.todo.icon), shown: "Todo" }], ["Size", { shown: "Size S" }], ["Assignee", { lead: agentAvatar("Builder"), shown: "Builder" }], ["Labels", { lead: icon("tag"), shown: [pill("bug", { tone: "danger" })] }]]
+  const values = isWritten ? [["Status", { lead: statusIcon(issueStatuses.todo.tone, issueStatuses.todo.icon), shown: "Todo" }], ["Size", { shown: "Size S" }], ["Assignee", { lead: agentAvatar("Builder"), shown: "Builder" }], ["Labels", { lead: icon("tag"), shown: [pill("bug", { tone: "danger" })], says: "bug" }]]
     : [["Status", { lead: statusIcon(issueStatuses.backlog.tone, issueStatuses.backlog.icon), shown: "Backlog" }], ["Size", { shown: "No size", isSet: false }], ["Assignee", { lead: icon("user"), shown: "Nobody yet", isSet: false }], ["Labels", { lead: icon("tag"), shown: "Labels", isSet: false }]];
   const subject = draftSubject({ name: "title", placeholder: "Subject line", "aria-label": "Subject line", next() {} }), text = draftText({ name: "description", placeholder: "Why it matters and to whom, and what shows that it is done.", "aria-label": "Description" });
   if (isWritten) [subject.value, text.value] = ["An archived branch is found by its number", "A link to a branch that was archived answers `not found`. Anyone following an old link from an issue hits it."];

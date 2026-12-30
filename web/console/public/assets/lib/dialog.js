@@ -9,12 +9,13 @@ import { dialog, dialogNote } from "./ui/overlay.js";
 
 // showDialog shows el, a dialog, over the page, with the focus on what asks for it, else on its first field, or on the
 // first of its actions, which does nothing yet. What is open over the page closes, and the dialog does as Back or Forward
-// takes its viewer to another page, unless only its button closes it. It answers el, which fires close as it goes, and then
-// leaves the page.
-export function showDialog(el) {
+// takes its viewer to another page, unless only its button closes it, or isBusy answers that its action runs. It answers el,
+// which fires close as it goes, and then leaves the page.
+export function showDialog(el, isBusy = () => false) {
   closeMenu();
-  const shown = new AbortController();
-  if (el.getAttribute("closedby") !== "none") window.addEventListener("popstate", () => el.close(), { signal: shown.signal });
+  const shown = new AbortController(), address = pageAddress();
+  // A link to a fragment of the page fires popstate too, and leaves its reader where they are.
+  if (el.getAttribute("closedby") !== "none") window.addEventListener("popstate", () => { if (pageAddress() !== address && !isBusy()) el.close(); }, { signal: shown.signal });
   el.addEventListener("close", () => {
     shown.abort();
     el.remove();
@@ -25,14 +26,17 @@ export function showDialog(el) {
   return el;
 }
 
+const pageAddress = () => location.pathname + location.search;
+
 // openDialog opens a dialog of the rest, as dialog takes it (lib/ui/overlay.js), whose action calls submit once its
 // fields are valid. It closes once submit's promise is kept. When that fails it stays, to try again, and says why over
 // its body, unless the error is marked shown: a field then says what is wrong with it. question, where given, answers what
 // the x, Escape and a press on the scrim ask before what was written goes, the title, the text and the button that ask
-// takes, or nothing while there is nothing to lose. They do nothing while the action runs.
+// takes, or nothing while there is nothing to lose. They do nothing while the action runs, and neither does Back.
 export function openDialog({ submit, question, ...drawn }) {
+  let isBusy = false;
   const leave = async () => {
-    if (button.disabled) return;
+    if (isBusy) return;
     const asked = question();
     let isLeft = !asked;
     if (asked) await ask(...asked, async () => { isLeft = true; });
@@ -41,6 +45,7 @@ export function openDialog({ submit, question, ...drawn }) {
   const { el, form, button, refusal } = dialog({ ...drawn, ...(question ? { leave } : {}) });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    isBusy = true;
     showBusy(button);
     refusal.el.hidden = true;
     try {
@@ -49,9 +54,10 @@ export function openDialog({ submit, question, ...drawn }) {
     } catch (err) {
       if (!err.shown) refusal.fail(err);
       showReady(button);
+      isBusy = false;
     }
   });
-  return showDialog(el);
+  return showDialog(el, () => isBusy);
 }
 
 // showOnce shows a secret that Cobranch never shows again: value, which name says what it is, to copy, over note. It stays

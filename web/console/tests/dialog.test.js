@@ -91,10 +91,27 @@ test("a dialog that holds nothing yet closes unasked", () => {
   assert.equal(body.contains(el), false);
 });
 
+// goBack takes the viewer to address, as Back or Forward does.
+const goBack = (address) => { location.href = new URL(address, location.href).href; window.dispatchEvent({ type: "popstate" }); };
+
 test("a dialog closes as its viewer goes Back or Forward, but for one that only its button closes", () => {
+  goBack("/acme/issues");
   const el = openDialog({ title: "Rename web", body: h("input", {}), action: "Rename" }), secret = showOnce({ title: "web is ready", text: "Copy it now.", value: "cbk_1", name: "Secret" });
-  window.dispatchEvent({ type: "popstate" });
+  goBack("/acme/issues#comments");
+  assert.equal(body.contains(el), true, "a fragment is of the same page");
+  goBack("/acme");
   assert.deepEqual([body.contains(el), body.contains(secret)], [false, true]);
+});
+
+test("a dialog whose action runs stays as its viewer goes Back, and closes once it is done", async () => {
+  goBack("/acme/issues");
+  const done = Promise.withResolvers(), el = openDialog({ title: "Rename web", body: h("input", {}), action: "Rename", submit: () => done.promise });
+  await submit(el);
+  goBack("/acme");
+  assert.equal(body.contains(el), true);
+  done.resolve();
+  await settled();
+  assert.equal(body.contains(el), false);
 });
 
 test("what shows a secret once opens on Copy, and only its own button closes it", () => {

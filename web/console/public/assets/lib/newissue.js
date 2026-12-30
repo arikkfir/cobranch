@@ -180,7 +180,8 @@ function assigneeValue({ page: { choices }, assigneeID }) {
 }
 
 // labelsFact is the button that sets draft's labels, whose menu finds the organization's by name and checks any of them.
-// Whoever may manage issues is offered one of the name typed that no label has, which is made as the issue is created.
+// Whoever may manage issues is offered one of the name typed that no label has, in lower case as labels are (lib/labels.js),
+// which is made as the issue is created.
 function labelsFact(draft) {
   const { choices } = draft.page;
   const show = () => showDraftFact(button, "Labels", { lead: icon("tag"), ...(draft.labels.length ? { shown: draft.labels.map(labelPill), says: draft.labels.map((l) => l.name).join(", ") } : { shown: "Labels", says: "None", isSet: false }) });
@@ -203,7 +204,7 @@ function labelsFact(draft) {
       clearSearch(search);
       search.querySelector("input").focus();
     } }));
-    const search = searchField("Find a label", draw, { onkeydown: (e) => {
+    const search = searchField("Find a label", draw, { maxlength: 50, onkeydown: (e) => {
       const [first] = rows.querySelectorAll(".menu-item");
       if (!first || e.isComposing || (e.key !== "Enter" && e.key !== "ArrowDown")) return;
       e.preventDefault();
@@ -224,6 +225,6 @@ function labelsFound({ page: { can, choices }, labels }, typed, { labelRow, make
   const found = known.filter((l) => l.name.toLowerCase().includes(name)).map(labelRow);
   if (!known.length && !typed) return [menuNote("No labels yet." + (mayMake ? " Type a name to make the first." : " Whoever manages issues makes them."))];
   if (!typed || known.some((l) => l.name.toLowerCase() === name)) return found;
-  if (mayMake) return [...found, ...(found.length ? [menuDivider()] : []), menuItem("New label “" + typed + "”", { glyph: "plus", keepsOpen: true, onclick: () => make(typed) })];
+  if (mayMake) return [...found, ...(found.length ? [menuDivider()] : []), menuItem("New label “" + name + "”", { glyph: "plus", keepsOpen: true, onclick: () => make(name) })];
   return found.length ? found : [menuNote("No label is named “" + typed + "”. Whoever manages issues makes new ones.")];
 }

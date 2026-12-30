@@ -135,6 +135,11 @@ test("a part of the sentence narrows the list, and the focus goes on to its cond
   assert.equal(sentence(), "Two issues are open. Both are being built, and one waits for a person.");
 });
 
+test("a view names itself in the address as it draws, whatever address it is drawn from", async () => {
+  await show({ address: "/acme/issues/new" });
+  assert.equal(location.pathname + location.search, "/acme/issues/views/v1");
+});
+
 test("the sentence follows its list, once a burst of changes is over", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const turns = async () => { for (let n = 0; n < 20; n++) await Promise.resolve(); };

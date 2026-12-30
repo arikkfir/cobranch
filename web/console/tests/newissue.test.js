@@ -121,6 +121,42 @@ test("a draft says what it lacks, one thing at a time, and creates nothing", asy
   assert.deepEqual([refusalOf(el), document.activeElement, sent], ["Choose the repository that the issue belongs to.", factOf(el, "Repository"), []]);
 });
 
+test("a label is made in lower case, as the Labels dialog makes it, and is no longer than one may be", async () => {
+  const el = openNewIssue(pageOf("issues.manage"), { repositoryID: "r1" });
+  factOf(el, "Labels").click();
+  const search = body.querySelector(".menu input[type=search]");
+  assert.equal(search.getAttribute("maxlength"), "50");
+  search.value = "Gifts";
+  search.dispatchEvent({ type: "input", bubbles: true });
+  assert.deepEqual(rows().map(wordsOf), ["New label “gifts”"]);
+  rows()[0].click();
+  closeMenu();
+  write(el, "Links open");
+  await submit(el);
+  assert.deepEqual(sent.find(([, path]) => path === labels), ["POST", labels, { name: "gifts", color: "gray", description: "" }]);
+});
+
+test("Preview shows a draft as its page will, and Write goes back to the first box that is empty", async (t) => {
+  const cases = [
+    { name: "written in full", subject: "Links **open**", text: "At once.", shows: "Links open", focused: ".draft-text" },
+    { name: "without a subject line", subject: "", text: "At once.", shows: "No subject line yet", focused: ".draft-subject" },
+  ];
+  for (const { name, subject, text, shows, focused } of cases) {
+    await t.test(name, async () => {
+      sent.length = 0;
+      answers["/orgs/acme/issues/preview"] = { descriptionHTML: "<p>At once.</p>" };
+      const el = openNewIssue(pageOf()), [written, shown] = el.querySelectorAll(".draft-words");
+      write(el, subject, text);
+      buttonIn(el, "Preview").click();
+      await settled();
+      assert.deepEqual([written.hidden, shown.hidden, wordsOf(shown.querySelector(".draft-subject"))], [true, false, shows]);
+      assert.deepEqual(sent, [["POST", "/orgs/acme/issues/preview", { description: text }]]);
+      buttonIn(el, "Write").click();
+      assert.deepEqual([written.hidden, shown.hidden, document.activeElement === el.querySelector(focused)], [false, true, true]);
+    });
+  }
+});
+
 test("Create and give to an agent assigns the issue to the agent picked as it is created", async () => {
   const el = openNewIssue(pageOf("agents.assign"), { repositoryID: "r1" });
   write(el, "Links open");

@@ -83,7 +83,7 @@ async function showIssues(org, main, can, sub, rest, head) {
 }
 
 // showNew opens New issue, with what its address fills in, over the view All issues, or New epic over Epics. The view
-// names itself in the address as it draws, so closed, New issue leaves it at its own.
+// names itself in the address as it draws (issuesView), so closed, New issue leaves it at its own.
 async function showNew(org, main, can) {
   const asked = askedOf(new URLSearchParams(location.search)), choicesRead = issueChoices(org);
   main.replaceChildren(...await issuesView({ org, can, viewID: asked.kind === "epic" ? "epics" : "all", choicesRead }));
