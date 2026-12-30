@@ -379,3 +379,86 @@ func (q *Queries) OverviewRepositories(ctx context.Context, arg OverviewReposito
 	}
 	return items, nil
 }
+
+const settingsCounts = `-- name: SettingsCounts :one
+SELECT
+    (SELECT count(*) FROM memberships m WHERE m.org_id = $1)::bigint AS member_count,
+    (SELECT count(*) FROM invitations i WHERE i.org_id = $1 AND i.state = 'pending' AND i.expires_at > $2::timestamptz)::bigint AS invitation_count,
+    (SELECT count(*) FROM join_requests j WHERE j.org_id = $1 AND j.state = 'pending' AND j.expires_at > $2::timestamptz)::bigint AS join_request_count,
+    (SELECT count(*) FROM roles r
+     WHERE r.scope = 'organization' AND (r.org_id IS NULL OR r.org_id = $1) AND NOT r.id = ANY ($3::uuid[]))::bigint AS role_count,
+    (SELECT count(*) FROM roles r WHERE r.scope = 'organization' AND r.org_id = $1)::bigint AS own_role_count,
+    (SELECT count(*) FROM principals p WHERE p.kind = 'api_key' AND p.org_id = $1)::bigint AS api_key_count,
+    (SELECT count(*) FROM principals p
+     WHERE p.kind = 'api_key' AND p.org_id = $1
+       AND EXISTS (SELECT FROM credentials c WHERE c.principal_id = p.id AND c.revoked_at IS NULL AND (c.expires_at IS NULL OR c.expires_at > $2::timestamptz))
+       AND NOT EXISTS (SELECT FROM credentials c WHERE c.principal_id = p.id AND c.last_used_at IS NOT NULL))::bigint AS unused_api_key_count,
+    (SELECT count(DISTINCT g.client_id) FROM oauth_grants g JOIN memberships m ON m.user_id = g.principal_id AND m.org_id = $1
+     WHERE g.org_ids IS NULL OR $1 = ANY (g.org_ids))::bigint AS connected_app_count,
+    (SELECT count(*) FROM secrets s WHERE s.org_id = $1 AND s.repo_id IS NULL)::bigint AS secret_count,
+    (SELECT count(*) FROM webhooks w WHERE w.org_id = $1 AND w.repo_id IS NULL)::bigint AS webhook_count,
+    (SELECT count(*) FROM webhooks w
+     CROSS JOIN LATERAL (
+         SELECT d.state FROM webhook_deliveries d
+         WHERE d.webhook_id = w.id AND (d.state <> 'pending' OR d.attempt_count > 0)
+         ORDER BY d.queued_at DESC, d.id DESC LIMIT 1
+     ) newest
+     WHERE w.org_id = $1 AND w.repo_id IS NULL AND newest.state <> 'delivered')::bigint AS failing_webhook_count,
+    (SELECT count(*) FROM agents a WHERE a.org_id = $1 AND a.retired_at IS NULL)::bigint AS agent_count,
+    (SELECT count(*) FROM org_reviewers r WHERE r.org_id = $1)::bigint AS reviewer_count,
+    (SELECT count(*) FROM org_reviewers r WHERE r.org_id = $1 AND r.required)::bigint AS required_reviewer_count,
+    (SELECT count(*) FROM model_providers p WHERE p.org_id = $1)::bigint AS model_provider_count,
+    (SELECT count(*) FROM model_providers p WHERE p.org_id = $1 AND p.secret_id IS NULL)::bigint AS broken_model_provider_count,
+    (SELECT count(DISTINCT (a.provider, a.model)) FROM agents a WHERE a.org_id = $1 AND a.retired_at IS NULL AND a.model IS NOT NULL)::bigint AS used_model_count
+`
+
+type SettingsCountsRow struct {
+	MemberCount              int64
+	InvitationCount          int64
+	JoinRequestCount         int64
+	RoleCount                int64
+	OwnRoleCount             int64
+	ApiKeyCount              int64
+	UnusedApiKeyCount        int64
+	ConnectedAppCount        int64
+	SecretCount              int64
+	WebhookCount             int64
+	FailingWebhookCount      int64
+	AgentCount               int64
+	ReviewerCount            int64
+	RequiredReviewerCount    int64
+	ModelProviderCount       int64
+	BrokenModelProviderCount int64
+	UsedModelCount           int64
+}
+
+// SettingsCounts counts what each part of the organization's settings holds as it stands at now: its members, its
+// invitations and requests to join that wait, the roles it grants but those Anonymous alone holds, its own among them,
+// its API keys, those with a secret that works and none that was used among them, the apps its members let act in it,
+// its own secrets and webhooks, the webhooks whose newest event that was tried wasn't delivered among them, its agents
+// but the retired, its reviewers, the required among them, its model providers, those without a secret among them, and
+// the models its agents run on.
+func (q *Queries) SettingsCounts(ctx context.Context, orgID uuid.UUID, now time.Time, anonymousRoleIds []uuid.UUID) (SettingsCountsRow, error) {
+	row := q.db.QueryRow(ctx, settingsCounts, orgID, now, anonymousRoleIds)
+	var i SettingsCountsRow
+	err := row.Scan(
+		&i.MemberCount,
+		&i.InvitationCount,
+		&i.JoinRequestCount,
+		&i.RoleCount,
+		&i.OwnRoleCount,
+		&i.ApiKeyCount,
+		&i.UnusedApiKeyCount,
+		&i.ConnectedAppCount,
+		&i.SecretCount,
+		&i.WebhookCount,
+		&i.FailingWebhookCount,
+		&i.AgentCount,
+		&i.ReviewerCount,
+		&i.RequiredReviewerCount,
+		&i.ModelProviderCount,
+		&i.BrokenModelProviderCount,
+		&i.UsedModelCount,
+	)
+	return i, err
+}
