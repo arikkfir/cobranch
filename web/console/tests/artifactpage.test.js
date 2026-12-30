@@ -283,6 +283,23 @@ test("Share offers the audiences it can have, and sends what changed", async (t)
     await send();
     assert.deepEqual([changes(), el.open], [[], false]);
   });
+  await t.test("again after a failure, without the audience that the last one saved", async () => {
+    sent.length = matched.length = 0;
+    const { page, change, send, refused, el } = await share();
+    const header = page.main.querySelector(".page-header");
+    change("organizationAccess", "view", "change");
+    change("principalID", "dana", "change");
+    answers[path] = { ...design, version: 8 };
+    refusal = 500;
+    refusedAt = "/access";
+    await send();
+    assert.ok(refused());
+    assert.notEqual(page.main.querySelector(".page-header"), header, "the page under the dialog shows the audience");
+    change("repositoryAccess", "edit", "change");
+    await send();
+    const shared = ["POST", "/access", { principalID: "dana", role: "viewer" }, null];
+    assert.deepEqual([changes(), el.open], [[["PATCH", "", { organizationAccess: "view" }, '"7"'], shared, ["PATCH", "", { repositoryAccess: "edit" }, '"8"'], shared], false]);
+  });
   await t.test("when someone changed it meanwhile", async () => {
     const { page, change, send, refused, el } = await share();
     change("organizationAccess", "view", "change");
