@@ -50,7 +50,7 @@ test("every name of the index leads to a section of the components page", () => 
 test("the search finds a component by its name or its code", async (t) => {
   const cases = [
     { name: "its name, in either case", words: "HERO", want: { Containers: ["Hero"] } },
-    { name: "a part of the names of several families", words: "segm", want: { "Choices and fields": ["Segmented control"] } },
+    { name: "a part of the names of several families", words: "segm", want: { "Choices and fields": ["Segmented control"], Conversation: ["Segmented links"] } },
     { name: "its builder", words: "statusWord", want: { "Status and people": ["Status word"] } },
     { name: "a class that no builder writes", words: ".branch-link", want: { Patterns: ["Branch link"] } },
   ];

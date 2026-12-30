@@ -23,8 +23,8 @@ html:has(> body.app-body-shell .app-signed-out) { --inset-top: var(--island-inse
    the room of a conversation beside it included, or in the middle of what the pane leaves it. Under the page is the
    credit, on a public one. */
 body.app-body-shell { min-height: 0; }
-.app-body { display: flex; flex-direction: column; min-height: 100dvh; padding-block: var(--inset-top) var(--inset-bottom); }
-.app-content { --app-content-padding: var(--space-32); flex: 1 0 auto; width: 100%; max-width: var(--page-width); margin-inline: auto; padding: calc(var(--space-56) - var(--space-4)) var(--app-content-padding) var(--app-content-padding); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-24); }
+.app-body { --app-content-padding: var(--space-32); display: flex; flex-direction: column; min-height: 100dvh; padding-block: var(--inset-top) var(--inset-bottom); }
+.app-content { flex: 1 0 auto; width: 100%; max-width: var(--page-width); margin-inline: auto; padding: calc(var(--space-56) - var(--space-4)) var(--app-content-padding) var(--app-content-padding); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-24); }
 .app-credit { flex: none; padding: 0 var(--space-16) var(--space-24); color: var(--color-fg-muted); font: var(--text-caption-regular); text-align: center; }
 .app-crumbs { margin-bottom: calc(var(--space-14) - var(--space-24)); }
 .app-content > main.page { width: auto; margin: 0; padding: 0; grid-template-columns: minmax(0, 1fr); }
@@ -68,14 +68,18 @@ body.app-body-shell { min-height: 0; }
 .app-conversation-beside { top: calc(var(--inset-top) + var(--space-56) - var(--space-4)); right: calc(max(0px, (100% - var(--page-width)) / 2) + var(--space-32)); max-height: calc(100dvh - var(--inset-top) - var(--space-56) + var(--space-4) - var(--space-32)); box-shadow: var(--shadow-raised); }
 .app-conversation-over { top: calc(var(--inset-top) + var(--space-8)); right: var(--space-16); max-height: calc(100dvh - var(--inset-top) - var(--space-8) - var(--space-16)); box-shadow: var(--shadow-floating); }
 .app-conversation[aria-busy="true"]:not(.app-conversation-pane) { visibility: hidden; }
+/* As the page itself, it is what the document scrolls, under the heading that the page draws. */
+.app-conversation-page { position: static; display: block; width: 100%; max-width: var(--page-width); margin-inline: auto; padding: var(--space-24) var(--app-content-padding) var(--app-content-padding); background: none; }
+.app-body:has(> .app-conversation-page:not([hidden])) > .app-content { flex: none; padding-bottom: 0; }
 @media screen { .app-body:has(> .app-conversation-beside:not([hidden])) > .app-content { padding-right: calc(var(--app-content-padding) + var(--conversation-width) + var(--space-40)); } }
-.app-conversation-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-10); flex: none; padding: var(--space-16) var(--space-20) var(--space-14); }
+.app-conversation-header { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: var(--space-10); flex: none; padding: var(--space-16) var(--space-20) var(--space-14); }
 .app-conversation-title { display: flex; align-items: baseline; gap: var(--space-8); min-width: 0; }
 .app-conversation-title strong { flex: none; color: var(--color-fg-default); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
 .app-conversation-subject { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-fg-muted); font: var(--text-caption-regular); }
 code.app-conversation-subject { font: var(--text-code-small-regular); color: var(--color-fg-muted); }
 .app-conversation-scope { grid-column: 1; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
-.app-conversation-close { grid-area: 1 / 2 / span 2; }
+.app-conversation-page-link { grid-area: 1 / 2 / span 2; }
+.app-conversation-close { grid-area: 1 / 3 / span 2; }
 
 /* App/Conversation pane (lib/pane.js), as high as what shows of the window: on a screen the body keeps its width free
    while it is open beside the page, and below 1100px it lies over the page, with its close button. */
@@ -85,7 +89,8 @@ code.app-conversation-subject { font: var(--text-code-small-regular); color: var
 .app-conversation-pane .app-conversation-title { align-items: center; gap: var(--space-6); }
 .app-conversation-pane .app-conversation-title strong { font: var(--text-small-medium); letter-spacing: normal; }
 .app-conversation-pane .app-conversation-scope { grid-column: 1 / -1; }
-.app-conversation-pane .app-conversation-close { display: none; grid-area: 1 / 2; }
+.app-conversation-pane .app-conversation-page-link { grid-area: 1 / 2; }
+.app-conversation-pane .app-conversation-close { display: none; grid-area: 1 / 3; }
 .app-pane-mode { display: inline-flex; align-items: center; gap: var(--space-2); flex: none; margin-left: auto; padding: var(--space-2) var(--space-4) var(--space-2) var(--space-6);
   border: 0; border-radius: var(--radius-full); background: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); cursor: pointer; }
 .app-pane-mode:hover, .app-pane-mode[aria-expanded="true"] { background: var(--color-bg-sunken); color: var(--color-fg-default); }
@@ -95,9 +100,9 @@ code.app-conversation-subject { font: var(--text-code-small-regular); color: var
    kept for one, and its width, a phone's or not, never lays a page out as a phone does. It has margins of its own, and
    nothing on it scrolls: what is wider than it is shows whole, and the browser shrinks the page to fit, by a third at most. */
 @media print {
-  .app-conversation, .app-popover { display: none; }
-  .app-body { padding-block: 0; }
-  .app-content { --app-content-padding: 0px; padding-top: 0; }
+  .app-conversation:not(.app-conversation-page), .app-popover { display: none; }
+  .app-body { --app-content-padding: 0px; padding-block: 0; }
+  .app-content { padding-top: 0; }
   .app-content > main.page { display: flex; flex-direction: column; } /* in a grid, what a browser moves whole to the next sheet lies over what follows it */
   .app-content > main.page > * { flex: none; }
 }
@@ -108,7 +113,8 @@ code.app-conversation-subject { font: var(--text-code-small-regular); color: var
   .app-conversation-pane .app-conversation-close { display: inline-flex; }
 }
 @media screen and (max-width: 767px) {
-  .app-content { --app-content-padding: var(--space-16); padding-top: calc(var(--space-14) - var(--space-4)); }
+  .app-body { --app-content-padding: var(--space-16); }
+  .app-content { padding-top: calc(var(--space-14) - var(--space-4)); }
   .app-crumbs { display: none; } /* the header has the way back in their stead */
-  .app-conversation { inset: 0; width: auto; max-height: none; padding-block: var(--inset-top) var(--inset-bottom); border: 0; border-radius: 0; }
+  .app-conversation:not(.app-conversation-page) { inset: 0; width: auto; max-height: none; padding-block: var(--inset-top) var(--inset-bottom); border: 0; border-radius: 0; }
 }

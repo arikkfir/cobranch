@@ -7,8 +7,9 @@ import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { aiButton, ghostButton, iconButton, primaryButton, secondaryButton } from "../public/assets/lib/ui/actions.js";
-import { answering, artifactCard, asMention, askMenu, askMenuNote, askMenuRow, composer, composerAsk, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages,
-  conversationThreads, markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, showAsked, statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines, threadMessages } from "../public/assets/lib/ui/conversation.js";
+import { answering, artifactCard, asMention, askMenu, askMenuNote, askMenuRow, composer, composerAsk, composerNote, composerSend, composerText, conversationColumns, conversationEmpty, conversationFrame, conversationHeading,
+  conversationMessages, conversationThreads, markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, openThread, openThreadFoot, openThreadHeader, showAsked, showOnPhone, statusReply, thread, threadAnchor, threadCount,
+  threadEnd, threadFold, threadFoot, threadLines, threadList, threadMessages, threadRow, threadRows } from "../public/assets/lib/ui/conversation.js";
 import { statusWord } from "../public/assets/lib/ui/status.js";
 
 const glyph = (name) => icon(name).outerHTML;
@@ -62,6 +63,9 @@ for (const { name, drawn, markup } of [
     markup: `<div class="artifact-card">${glyph("file")}<div class="artifact-card-words"><span class="artifact-card-title" title="Notes">Notes</span><span class="artifact-card-note">Document</span></div></div>` },
   { name: "Answering, whose dots say nothing", drawn: answering(h("i", {}, "B"), "Builder is answering you"),
     markup: `<div class="answering"><span class="answering-face"><i>B</i></span><span class="answering-dots" aria-hidden="true"><span></span><span></span><span></span></span><span class="answering-words">Builder is answering you</span></div>` },
+  { name: "Answering, whose task a link opens", drawn: answering(h("i", {}, "B"), "Builder is answering you", { href: "/tasks/7", title: "Task #7" }),
+    markup: `<div class="answering"><span class="answering-face"><i>B</i></span><span class="answering-dots" aria-hidden="true"><span></span><span></span><span></span></span><span class="answering-words">Builder is answering you</span>` +
+      `<a class="answering-task" href="/tasks/7" title="Task #7">Watch it work</a></div>` },
   { name: "a Status reply where nobody was asked", drawn: statusReply("unasked", "Nobody will answer this."),
     markup: `<div class="status-reply">${glyph("info")}<p class="status-reply-words">Nobody will answer this.</p></div>` },
   { name: "a Status reply on a task that failed, and when", drawn: statusReply("failed", ["Task ", h("a", { href: "/7" }, "#7"), " failed."], h("time", {}, "2 minutes ago")),
@@ -109,9 +113,33 @@ for (const { name, drawn, markup } of [
       `<div class="conversation-foot">${composerNote("Members write here.").outerHTML}</div></div>` },
   { name: "a Conversation without threads, where nobody writes", drawn: conversationFrame([], conversationMessages(conversationEmpty("Nothing yet.")), null),
     markup: `<div class="conversation"><div class="conversation-notices"></div><div class="conversation-messages"><div class="conversation-empty">Nothing yet.</div></div></div>` },
+  { name: "a Thread row, of the thread that shows", drawn: threadRow({ title: "Two secrets", words: "They share a limit.", people: "You and Builder", when: h("time", {}, "yesterday"), isCurrent: true, href: "#thread-t1" }),
+    markup: `<a class="thread-row" aria-current="true" href="#thread-t1"><span class="thread-row-title">Two secrets</span><span class="thread-row-words">They share a limit.</span>` +
+      `<span class="thread-row-foot"><span class="thread-row-people">You and Builder</span><time>yesterday</time></span></a>` },
+  { name: "a Thread row of a resolved thread, whose title says all of it", drawn: threadRow({ title: "Two secrets", isResolved: true, people: "You", when: h("time", {}, "yesterday"), href: "#thread-t1" }),
+    markup: `<a class="thread-row" href="#thread-t1"><span class="thread-row-title">Two secrets</span>` +
+      `<span class="thread-row-foot">${statusWord("success", "circle-check", "Resolved", { size: "s" }).outerHTML}<span class="thread-row-people">You</span><time>yesterday</time></span></a>` },
+  { name: "a Thread list", drawn: threadList(threadCount(), ghostButton("New thread"), threadRows(), ghostButton("Older threads")),
+    markup: `<nav class="thread-list" aria-label="Threads"><div class="thread-list-head"><p class="thread-list-count"></p>${ghostButton("New thread").outerHTML}</div><ul class="thread-list-rows"></ul>${ghostButton("Older threads").outerHTML}</nav>` },
+  { name: "an Open thread, resolved", drawn: openThread(openThreadHeader({ back: ghostButton("Threads"), title: "Two secrets", people: "You and Builder", resolved: "Resolved by you", action: secondaryButton("Reopen") }), "Words.", openThreadFoot()),
+    markup: `<section class="open-thread"><header class="open-thread-header">${ghostButton("Threads").outerHTML}<h2 class="open-thread-title" tabindex="-1">Two secrets</h2>` +
+      `${statusWord("success", "circle-check", "Resolved", { size: "s", title: "Resolved by you" }).outerHTML}<span class="open-thread-people">You and Builder</span>${secondaryButton("Reopen").outerHTML}</header>` +
+      `<div class="open-thread-body">Words.</div><div class="open-thread-foot"></div></section>` },
+  { name: "an Open thread that is still to start, where nobody writes", drawn: openThread(openThreadHeader({ title: "New thread" }), "Nothing yet.", null),
+    markup: `<section class="open-thread"><header class="open-thread-header"><h2 class="open-thread-title" tabindex="-1">New thread</h2></header><div class="open-thread-body">Nothing yet.</div></section>` },
+  { name: "a Conversation page's heading and its columns", drawn: h("div", {}, conversationHeading("Places", "Line"), conversationColumns("Reconnecting…", "List", "Card")),
+    markup: `<div><div class="conversation-heading">PlacesLine</div><div class="conversation-columns"><div class="conversation-columns-notices">Reconnecting…</div>ListCard</div></div>` },
 ]) {
   test(name, () => assert.equal(drawn.outerHTML, markup));
 }
+
+test("a Conversation page says which of its two parts a phone shows", () => {
+  const columns = conversationColumns(null, "List", "Card");
+  showOnPhone(columns, true);
+  assert.equal(columns.className, "conversation-columns conversation-columns-thread");
+  showOnPhone(columns, false);
+  assert.equal(columns.className, "conversation-columns");
+});
 
 test("a Message loses its mark once no link names it", () => {
   const el = linkedMessage();
