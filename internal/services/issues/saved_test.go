@@ -101,6 +101,30 @@ func TestCreateView(t *testing.T) {
 	}
 }
 
+// TestBuiltInViews pins what each built-in view shows of an issue: the tables of issues say what holds each one.
+func TestBuiltInViews(t *testing.T) {
+	list := []issues.Property{issues.PropertyIdentifier, issues.PropertyStatus, issues.PropertyBranches, issues.PropertyPriority, issues.PropertyEstimate,
+		issues.PropertyAssignee, issues.PropertyLabels, issues.PropertyBlockedBy, issues.PropertyUpdated}
+	want := map[string][]issues.Property{
+		"all":   list,
+		"mine":  list,
+		"board": {issues.PropertyIdentifier, issues.PropertyPriority, issues.PropertyAssignee, issues.PropertyEstimate, issues.PropertyLabels},
+		"epics": {issues.PropertyIdentifier, issues.PropertyStatus, issues.PropertyProgress, issues.PropertyPriority, issues.PropertyAssignee,
+			issues.PropertyLabels, issues.PropertyUpdated},
+	}
+	views := issues.BuiltInViews()
+	if len(views) != len(want) {
+		t.Fatalf("%d built-in views, want %d", len(views), len(want))
+	}
+	for _, view := range views {
+		t.Run(view.BuiltIn, func(t *testing.T) {
+			if got := view.Definition.Properties; !slices.Equal(got, want[view.BuiltIn]) {
+				t.Errorf("shows %v, want %v", got, want[view.BuiltIn])
+			}
+		})
+	}
+}
+
 func TestViewsRead(t *testing.T) {
 	f, lee := viewsFixture(t)
 	ctx := context.Background()
