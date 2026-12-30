@@ -214,7 +214,7 @@ Every live branch other than `main` is a request to merge into its base, `main` 
 
 - **Blocked says why.** A Blocked branch lists each requirement and how it stands, as the [design system's branch screen](./design-system.mdx#screens) draws it: each required annotation on the head. Being behind `main` blocks nothing: the merge queue brings `main` in. Reviews join the list with [ENG-216](https://linear.app/arikkfir/issue/ENG-216).
 - **Merged is recorded, not inferred.** Git can't tell a branch merged by a fast-forward, `main` having moved on since, from a branch created at an old commit of `main` with nothing of its own; both are in `main`. So a branch is Merged only when a merge was recorded for its head; the other is Empty. A new commit on a Merged branch makes it a request again.
-- **A merge keeps the tip it was made onto.** The merge recorded holds `main`'s tip before the push that made it, so a Merged branch's Files changed still shows what it merged ([diffs](./reviews.mdx#diffs)), where the merge base with `main`'s tip, now its own head, would show nothing.
+- **A merge keeps the tip it was made onto.** The merge recorded holds `main`'s tip before the push that made it, so a Merged branch's diff still shows what it merged ([diffs](./reviews.mdx#diffs)), where the merge base with `main`'s tip, now its own head, would show nothing.
 
 ### Graph facts
 
@@ -520,7 +520,7 @@ A merged branch has done its job, and left on the list it crowds the branches st
 
 - **A branch's page** offers Archive it, in its menu and, once it merged, beside its tools, to a viewer who may archive it: a plain confirmation on a Merged or Empty branch, and on any other one that names how many commits `main` lacks. It archives at the head the page shows.
 - **A repository's Branches tab** offers the same on each branch's row, main's excepted, to a viewer who may archive that branch: an archive icon at the row's end, so cleaning up merged branches needs no visit to each one ([ENG-314](https://linear.app/arikkfir/issue/ENG-314)). It asks with the same confirmation, archives at the head the list shows, and draws the list again without the branch.
-- **Merging says what the repository's archive policy does with the branch** ([branch archiving](./branch-archiving.mdx#in-the-console)): under the default, `merged: 0d`, that merging archives it, with nothing to choose. Under a wait or `never` it offers Archive it once merged, unchecked, next to the Merge button. The Console then merges, and archives the branch at the head it merged; a branch that moved in between is kept, and the merge stands.
+- **Merging says what the repository's archive policy does with the branch** ([branch archiving](./branch-archiving.mdx#in-the-console)): under the default, `merged: 0d`, that merging archives it, with nothing to choose. Under a wait or `never` it offers Archive it once merged, unchecked, in the dialog of Merge now. The Console then merges, and archives the branch at the head it merged; a branch that moved in between is kept, and the merge stands.
 - **The branch's address then opens the archived branch's page,** `…/archived/<id>`, since `GET …/branches/{branch}` answers only for a live one: the latest branch archived under that name, which [the archived branch's page](./branch-archiving.mdx#in-the-console) describes.
 - **Later:** archiving merged branches automatically, a setting in `/cobranch.yaml`, and restoring an archived branch ([the plan](./branch-archiving.mdx#rollout)).
 

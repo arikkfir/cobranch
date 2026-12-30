@@ -116,7 +116,7 @@ func (s *Service) FollowHistory(ctx context.Context, v Viewer, repoID uuid.UUID,
 
 // FollowRuns sends the page of the repository's runs q asks for, as Runs lists them, at once, then again each time it
 // changes (a run queued, started, ended or cancelled), until ctx ends or a read fails, and then closes the channel. The
-// Jobs tab and a branch's Jobs tab follow their first page.
+// Jobs tab and a branch's stop Checks follow their first page.
 func (s *Service) FollowRuns(ctx context.Context, v Viewer, repoID uuid.UUID, q RunsQuery) (<-chan RunPage, error) {
 	ctx, span := tracer.Start(ctx, "code.Service.FollowRuns")
 	defer span.End()

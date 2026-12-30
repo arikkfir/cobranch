@@ -121,7 +121,7 @@ export function reviewersOf(b) {
 export const requiredReviewers = (b) => new Set((b.checks || []).filter((c) => c.kind === "reviewer" && c.principalID).map((c) => c.principalID));
 
 // adviceFrom are the reviewers whose latest review of the head requests changes while no check of b requires their
-// approval: their change requests hold nothing back, and the merge card shows them as advice. reviews are the head's.
+// approval: their change requests hold nothing back, and whoever reviewed it reads them as advice. reviews are the head's.
 export const adviceFrom = (b, reviews) => {
   const required = requiredReviewers(b);
   return latestReviews(reviews).filter((r) => r.state === "changes_requested" && r.reviewer && !required.has(r.reviewer.id)).map((r) => r.reviewer);
