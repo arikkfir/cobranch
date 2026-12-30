@@ -10,13 +10,15 @@ import (
 	"errors"
 	"time"
 
+	"cobranch.dev/internal/adapters/graphql/executor"
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/orgs"
 	"github.com/google/uuid"
 )
 
 // CreateAgent is the resolver for the createAgent field.
-func (r *mutationResolver) CreateAgent(ctx context.Context, organizationID string, input AgentInput) (*Agent, error) {
+func (r *mutationResolver) CreateAgent(ctx context.Context, organizationID string, input models.AgentInput) (*models.Agent, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -37,7 +39,7 @@ func (r *mutationResolver) CreateAgent(ctx context.Context, organizationID strin
 }
 
 // UpdateAgent is the resolver for the updateAgent field.
-func (r *mutationResolver) UpdateAgent(ctx context.Context, organizationID string, id string, input AgentPatch, expectedVersion *int) (*Agent, error) {
+func (r *mutationResolver) UpdateAgent(ctx context.Context, organizationID string, id string, input models.AgentPatch, expectedVersion *int) (*models.Agent, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -91,7 +93,7 @@ func (r *mutationResolver) RevokeAgentRole(ctx context.Context, organizationID s
 }
 
 // SetAgentModel is the resolver for the setAgentModel field.
-func (r *mutationResolver) SetAgentModel(ctx context.Context, organizationID string, id string, provider *string, model *string, expectedVersion *int) (*Agent, error) {
+func (r *mutationResolver) SetAgentModel(ctx context.Context, organizationID string, id string, provider *string, model *string, expectedVersion *int) (*models.Agent, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -112,7 +114,7 @@ func (r *mutationResolver) SetAgentModel(ctx context.Context, organizationID str
 }
 
 // SetAgentSecrets is the resolver for the setAgentSecrets field.
-func (r *mutationResolver) SetAgentSecrets(ctx context.Context, organizationID string, id string, secrets []*AgentSecretInput, expectedVersion *int) (*Agent, error) {
+func (r *mutationResolver) SetAgentSecrets(ctx context.Context, organizationID string, id string, secrets []*models.AgentSecretInput, expectedVersion *int) (*models.Agent, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -137,7 +139,7 @@ func (r *mutationResolver) SetAgentSecrets(ctx context.Context, organizationID s
 }
 
 // SetAgentImage is the resolver for the setAgentImage field.
-func (r *mutationResolver) SetAgentImage(ctx context.Context, organizationID string, id string, image string, expectedVersion *int) (*Agent, error) {
+func (r *mutationResolver) SetAgentImage(ctx context.Context, organizationID string, id string, image string, expectedVersion *int) (*models.Agent, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -158,7 +160,7 @@ func (r *mutationResolver) SetAgentImage(ctx context.Context, organizationID str
 }
 
 // SetModelProvider is the resolver for the setModelProvider field.
-func (r *mutationResolver) SetModelProvider(ctx context.Context, organizationID string, provider string, secretID string, expectedVersion *int) (*ModelProvider, error) {
+func (r *mutationResolver) SetModelProvider(ctx context.Context, organizationID string, provider string, secretID string, expectedVersion *int) (*models.ModelProvider, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -203,7 +205,7 @@ func (r *mutationResolver) RemoveModelProvider(ctx context.Context, organization
 }
 
 // SetModel is the resolver for the setModel field.
-func (r *mutationResolver) SetModel(ctx context.Context, organizationID string, provider string, model string, input ModelInput, expectedVersion *int) (*Model, error) {
+func (r *mutationResolver) SetModel(ctx context.Context, organizationID string, provider string, model string, input models.ModelInput, expectedVersion *int) (*models.Model, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -245,7 +247,7 @@ func (r *mutationResolver) RemoveModel(ctx context.Context, organizationID strin
 }
 
 // RecordTaskSpend is the resolver for the recordTaskSpend field.
-func (r *mutationResolver) RecordTaskSpend(ctx context.Context, input TaskUsageInput) (*TaskSpend, error) {
+func (r *mutationResolver) RecordTaskSpend(ctx context.Context, input models.TaskUsageInput) (*models.TaskSpend, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -258,13 +260,13 @@ func (r *mutationResolver) RecordTaskSpend(ctx context.Context, input TaskUsageI
 	if err != nil {
 		return nil, fail(ctx, err, "task", "recording the task's spend")
 	}
-	return &TaskSpend{SpentUsd: spend.Spent.String(), InputTokens: spend.InputTokens, CacheReadTokens: spend.CacheReadTokens,
+	return &models.TaskSpend{SpentUsd: spend.Spent.String(), InputTokens: spend.InputTokens, CacheReadTokens: spend.CacheReadTokens,
 		CacheWriteTokens: spend.CacheWriteTokens, OutputTokens: spend.OutputTokens, Cap: optionalUSD(spend.Cap),
 		Ended: spend.Ended}, nil
 }
 
 // AssignTask is the resolver for the assignTask field.
-func (r *mutationResolver) AssignTask(ctx context.Context, organizationID string, input TaskInput) (*Task, error) {
+func (r *mutationResolver) AssignTask(ctx context.Context, organizationID string, input models.TaskInput) (*models.Task, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -285,7 +287,7 @@ func (r *mutationResolver) AssignTask(ctx context.Context, organizationID string
 }
 
 // CancelTask is the resolver for the cancelTask field.
-func (r *mutationResolver) CancelTask(ctx context.Context, organizationID string, number int, expectedVersion *int) (*Task, error) {
+func (r *mutationResolver) CancelTask(ctx context.Context, organizationID string, number int, expectedVersion *int) (*models.Task, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -306,7 +308,7 @@ func (r *mutationResolver) CancelTask(ctx context.Context, organizationID string
 }
 
 // AppendTranscriptEntry is the resolver for the appendTranscriptEntry field.
-func (r *mutationResolver) AppendTranscriptEntry(ctx context.Context, organizationID string, number int, input TranscriptEntryInput) (*TranscriptEntry, error) {
+func (r *mutationResolver) AppendTranscriptEntry(ctx context.Context, organizationID string, number int, input models.TranscriptEntryInput) (*models.TranscriptEntry, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -327,7 +329,7 @@ func (r *mutationResolver) AppendTranscriptEntry(ctx context.Context, organizati
 }
 
 // Agents is the resolver for the agents field.
-func (r *organizationResolver) Agents(ctx context.Context, obj *Organization) ([]*Agent, error) {
+func (r *organizationResolver) Agents(ctx context.Context, obj *models.Organization) ([]*models.Agent, error) {
 	list, err := resolveOrg(ctx, obj, r.Resolver.Agents.Agents, "listing the agents")
 	if err != nil {
 		return nil, err
@@ -336,7 +338,7 @@ func (r *organizationResolver) Agents(ctx context.Context, obj *Organization) ([
 }
 
 // Agent is the resolver for the agent field.
-func (r *organizationResolver) Agent(ctx context.Context, obj *Organization, id string) (*Agent, error) {
+func (r *organizationResolver) Agent(ctx context.Context, obj *models.Organization, id string) (*models.Agent, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -360,7 +362,7 @@ func (r *organizationResolver) Agent(ctx context.Context, obj *Organization, id 
 }
 
 // Tasks is the resolver for the tasks field.
-func (r *organizationResolver) Tasks(ctx context.Context, obj *Organization, agent *string, states []TaskState, repositoryID *string, branchID *string, issueID *string, first int, after *string) (*TaskPage, error) {
+func (r *organizationResolver) Tasks(ctx context.Context, obj *models.Organization, agent *string, states []models.TaskState, repositoryID *string, branchID *string, issueID *string, first int, after *string) (*models.TaskPage, error) {
 	f, err := taskFilter(ctx, agent, states, repositoryID, branchID, issueID, after)
 	if err != nil {
 		return nil, err
@@ -375,7 +377,7 @@ func (r *organizationResolver) Tasks(ctx context.Context, obj *Organization, age
 }
 
 // Task is the resolver for the task field.
-func (r *organizationResolver) Task(ctx context.Context, obj *Organization, number int) (*Task, error) {
+func (r *organizationResolver) Task(ctx context.Context, obj *models.Organization, number int) (*models.Task, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -395,7 +397,7 @@ func (r *organizationResolver) Task(ctx context.Context, obj *Organization, numb
 }
 
 // ModelProviders is the resolver for the modelProviders field.
-func (r *organizationResolver) ModelProviders(ctx context.Context, obj *Organization) ([]*ModelProvider, error) {
+func (r *organizationResolver) ModelProviders(ctx context.Context, obj *models.Organization) ([]*models.ModelProvider, error) {
 	list, err := resolveOrg(ctx, obj, r.Resolver.Agents.ModelProviders, "listing the model providers")
 	if err != nil {
 		return nil, err
@@ -404,12 +406,12 @@ func (r *organizationResolver) ModelProviders(ctx context.Context, obj *Organiza
 }
 
 // AvailableModelProviders is the resolver for the availableModelProviders field.
-func (r *organizationResolver) AvailableModelProviders(ctx context.Context, obj *Organization) ([]string, error) {
+func (r *organizationResolver) AvailableModelProviders(ctx context.Context, obj *models.Organization) ([]string, error) {
 	return nonNil(r.Resolver.Agents.ProviderNames()), nil
 }
 
 // Models is the resolver for the models field.
-func (r *organizationResolver) Models(ctx context.Context, obj *Organization) ([]*Model, error) {
+func (r *organizationResolver) Models(ctx context.Context, obj *models.Organization) ([]*models.Model, error) {
 	list, err := resolveOrg(ctx, obj, r.Resolver.Agents.Models, "listing the models")
 	if err != nil {
 		return nil, err
@@ -418,7 +420,7 @@ func (r *organizationResolver) Models(ctx context.Context, obj *Organization) ([
 }
 
 // Spend is the resolver for the spend field.
-func (r *organizationResolver) Spend(ctx context.Context, obj *Organization, month *string, zone *string) (*OrganizationSpend, error) {
+func (r *organizationResolver) Spend(ctx context.Context, obj *models.Organization, month *string, zone *string) (*models.OrganizationSpend, error) {
 	in, err := agents.MonthIn(orEmpty(month), orEmpty(zone), time.Now())
 	if err != nil {
 		return nil, fail(ctx, err, "organization", "reading the month")
@@ -433,7 +435,7 @@ func (r *organizationResolver) Spend(ctx context.Context, obj *Organization, mon
 }
 
 // MyTask is the resolver for the myTask field.
-func (r *queryResolver) MyTask(ctx context.Context) (*MyTask, error) {
+func (r *queryResolver) MyTask(ctx context.Context) (*models.MyTask, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -442,19 +444,19 @@ func (r *queryResolver) MyTask(ctx context.Context) (*MyTask, error) {
 	if err != nil {
 		return nil, fail(ctx, err, "task", "finding the task")
 	}
-	my := &MyTask{OrganizationSlug: w.OrgSlug, Task: task(w.Task), AgentInstructions: w.AgentInstructions, AgentEmail: w.AgentEmail}
+	my := &models.MyTask{OrganizationSlug: w.OrgSlug, Task: task(w.Task), AgentInstructions: w.AgentInstructions, AgentEmail: w.AgentEmail}
 	if w.IssueNumber != 0 {
 		number := int(w.IssueNumber)
 		my.IssueNumber, my.IssueKey = &number, &w.IssueKey
 	}
 	if c := w.Conversation; c != nil {
-		my.Conversation = &MyTaskConversation{RepositorySlug: text(c.RepoSlug), AgentID: idOf(c.AgentID)}
+		my.Conversation = &models.MyTaskConversation{RepositorySlug: text(c.RepoSlug), AgentID: idOf(c.AgentID)}
 	}
 	return my, nil
 }
 
 // TaskTranscript is the resolver for the taskTranscript field.
-func (r *subscriptionResolver) TaskTranscript(ctx context.Context, organizationID string, number int, after *int) (<-chan *TaskTranscriptEvent, error) {
+func (r *subscriptionResolver) TaskTranscript(ctx context.Context, organizationID string, number int, after *int) (<-chan *models.TaskTranscriptEvent, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -480,7 +482,7 @@ func (r *subscriptionResolver) TaskTranscript(ctx context.Context, organizationI
 }
 
 // Transcript is the resolver for the transcript field.
-func (r *taskResolver) Transcript(ctx context.Context, obj *Task, after *int, first *int) ([]*TranscriptEntry, error) {
+func (r *taskResolver) Transcript(ctx context.Context, obj *models.Task, after *int, first *int) ([]*models.TranscriptEntry, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -500,7 +502,7 @@ func (r *taskResolver) Transcript(ctx context.Context, obj *Task, after *int, fi
 	if err != nil {
 		return nil, fail(ctx, err, "task", "reading the transcript")
 	}
-	out := make([]*TranscriptEntry, 0, len(entries))
+	out := make([]*models.TranscriptEntry, 0, len(entries))
 	for _, e := range entries {
 		apiTranscriptEntry, err := transcriptEntry(e)
 		if err != nil {
@@ -511,11 +513,11 @@ func (r *taskResolver) Transcript(ctx context.Context, obj *Task, after *int, fi
 	return out, nil
 }
 
-// Agent returns AgentResolver implementation.
-func (r *Resolver) Agent() AgentResolver { return &agentResolver{r} }
+// Agent returns executor.AgentResolver implementation.
+func (r *Resolver) Agent() executor.AgentResolver { return &agentResolver{r} }
 
-// Task returns TaskResolver implementation.
-func (r *Resolver) Task() TaskResolver { return &taskResolver{r} }
+// Task returns executor.TaskResolver implementation.
+func (r *Resolver) Task() executor.TaskResolver { return &taskResolver{r} }
 
 type (
 	agentResolver struct{ *Resolver }

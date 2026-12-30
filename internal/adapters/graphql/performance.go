@@ -1,10 +1,13 @@
 package graphql
 
-import "cobranch.dev/internal/services/code"
+import (
+	"cobranch.dev/internal/adapters/graphql/models"
+	"cobranch.dev/internal/services/code"
+)
 
 // performance is p as the API shows it: the averages only when a run or a delivery succeeded.
-func performance(p code.Performance) *Performance {
-	out := &Performance{Days: p.Days, SuccessCount: p.SuccessCount, FailureCount: p.FailureCount}
+func performance(p code.Performance) *models.Performance {
+	out := &models.Performance{Days: p.Days, SuccessCount: p.SuccessCount, FailureCount: p.FailureCount}
 	if p.SuccessCount > 0 {
 		waitSeconds, runSeconds := p.Wait.Seconds(), p.Run.Seconds()
 		out.WaitSeconds, out.RunSeconds = &waitSeconds, &runSeconds
@@ -13,7 +16,7 @@ func performance(p code.Performance) *Performance {
 }
 
 // estimate is p as the API shows it, nil for none.
-func estimate(p *code.Performance) *Performance {
+func estimate(p *code.Performance) *models.Performance {
 	if p == nil {
 		return nil
 	}
@@ -21,7 +24,7 @@ func estimate(p *code.Performance) *Performance {
 }
 
 // performances are spans as the API shows them, nil for none.
-func performances(spans []code.Performance) []*Performance {
+func performances(spans []code.Performance) []*models.Performance {
 	if len(spans) == 0 {
 		return nil
 	}

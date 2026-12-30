@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/webhooks"
 )
 
@@ -29,24 +30,24 @@ func WithWebhooks(service Webhooks) Option {
 }
 
 // eventKinds are the API's names of the kinds of event a webhook gets, by the service's.
-var eventKinds = map[webhooks.Kind]WebhookEventKind{
-	webhooks.KindPush:                WebhookEventKindPush,
-	webhooks.KindBranchMerged:        WebhookEventKindBranchMerged,
-	webhooks.KindBranchStatusChanged: WebhookEventKindBranchStatusChanged,
-	webhooks.KindReviewSubmitted:     WebhookEventKindReviewSubmitted,
-	webhooks.KindMessagePosted:       WebhookEventKindMessagePosted,
-	webhooks.KindIssueChanged:        WebhookEventKindIssueChanged,
-	webhooks.KindRunEnded:            WebhookEventKindRunEnded,
-	webhooks.KindDeliveryEnded:       WebhookEventKindDeliveryEnded,
-	webhooks.KindBranchConflicted:    WebhookEventKindBranchConflicted,
-	webhooks.KindAutoMergeChanged:    WebhookEventKindAutoMergeChanged,
-	webhooks.KindRunStalled:          WebhookEventKindRunStalled,
-	webhooks.KindDeliveryStalled:     WebhookEventKindDeliveryStalled,
-	webhooks.KindTaskStalled:         WebhookEventKindTaskStalled,
+var eventKinds = map[webhooks.Kind]models.WebhookEventKind{
+	webhooks.KindPush:                models.WebhookEventKindPush,
+	webhooks.KindBranchMerged:        models.WebhookEventKindBranchMerged,
+	webhooks.KindBranchStatusChanged: models.WebhookEventKindBranchStatusChanged,
+	webhooks.KindReviewSubmitted:     models.WebhookEventKindReviewSubmitted,
+	webhooks.KindMessagePosted:       models.WebhookEventKindMessagePosted,
+	webhooks.KindIssueChanged:        models.WebhookEventKindIssueChanged,
+	webhooks.KindRunEnded:            models.WebhookEventKindRunEnded,
+	webhooks.KindDeliveryEnded:       models.WebhookEventKindDeliveryEnded,
+	webhooks.KindBranchConflicted:    models.WebhookEventKindBranchConflicted,
+	webhooks.KindAutoMergeChanged:    models.WebhookEventKindAutoMergeChanged,
+	webhooks.KindRunStalled:          models.WebhookEventKindRunStalled,
+	webhooks.KindDeliveryStalled:     models.WebhookEventKindDeliveryStalled,
+	webhooks.KindTaskStalled:         models.WebhookEventKindTaskStalled,
 }
 
 // eventKind is the service's name of k; an unknown one passes on as it is, for the service to refuse.
-func eventKind(k WebhookEventKind) webhooks.Kind {
+func eventKind(k models.WebhookEventKind) webhooks.Kind {
 	for kind, name := range eventKinds {
 		if name == k {
 			return kind
@@ -57,25 +58,25 @@ func eventKind(k WebhookEventKind) webhooks.Kind {
 
 // webhook is w as the API shows it, never with its headers' values or its signing secret; its deliveries resolve on
 // their own.
-func webhook(w webhooks.Webhook) *Webhook {
-	return &Webhook{ID: w.ID.String(), OrganizationID: w.OrgID.String(), RepositoryID: idOrNil(w.RepoID), URL: w.URL,
-		Events:   mapAll(w.Events, func(k webhooks.Kind) WebhookEventKind { return eventKinds[k] }),
-		Branches: nonNil(w.Branches), Issues: nonNil(w.Issues), BodyFormat: WebhookBodyFormat(upper(w.BodyFormat)), HeaderNames: nonNil(w.HeaderNames), SigningSecretHint: w.SigningSecretHint,
+func webhook(w webhooks.Webhook) *models.Webhook {
+	return &models.Webhook{ID: w.ID.String(), OrganizationID: w.OrgID.String(), RepositoryID: idOrNil(w.RepoID), URL: w.URL,
+		Events:   mapAll(w.Events, func(k webhooks.Kind) models.WebhookEventKind { return eventKinds[k] }),
+		Branches: nonNil(w.Branches), Issues: nonNil(w.Issues), BodyFormat: models.WebhookBodyFormat(upper(w.BodyFormat)), HeaderNames: nonNil(w.HeaderNames), SigningSecretHint: w.SigningSecretHint,
 		Version: int(w.Version), CreatedByID: idOrNil(w.CreatedBy), CreatedAt: w.CreatedAt.UTC(), UpdatedByID: idOrNil(w.UpdatedBy), UpdatedAt: w.UpdatedAt.UTC()}
 }
 
-func signedWebhook(s webhooks.Signed) *SignedWebhook {
-	return &SignedWebhook{Webhook: webhook(s.Webhook), SigningSecret: s.SigningSecret}
+func signedWebhook(s webhooks.Signed) *models.SignedWebhook {
+	return &models.SignedWebhook{Webhook: webhook(s.Webhook), SigningSecret: s.SigningSecret}
 }
 
 // webhookDelivery is d as the API shows it, with only the times and answer it has.
-func webhookDelivery(d webhooks.Delivery) (*WebhookDelivery, error) {
+func webhookDelivery(d webhooks.Delivery) (*models.WebhookDelivery, error) {
 	var event map[string]any
 	if err := json.Unmarshal(d.Event, &event); err != nil {
 		return nil, fmt.Errorf("reading the event of webhook delivery %s: %w", d.ID, err)
 	}
-	out := &WebhookDelivery{ID: d.ID.String(), EventID: d.EventID.String(), EventKind: eventKinds[d.EventKind], Event: event,
-		State: WebhookDeliveryState(upper(d.State)), QueuedAt: d.QueuedAt.UTC(), AttemptCount: d.AttemptCount,
+	out := &models.WebhookDelivery{ID: d.ID.String(), EventID: d.EventID.String(), EventKind: eventKinds[d.EventKind], Event: event,
+		State: models.WebhookDeliveryState(upper(d.State)), QueuedAt: d.QueuedAt.UTC(), AttemptCount: d.AttemptCount,
 		DueAt: timeOrNil(d.DueAt.UTC()), AttemptedAt: timeOrNil(d.AttemptedAt.UTC()), EndedAt: timeOrNil(d.EndedAt.UTC())}
 	if d.StatusCode != 0 {
 		out.StatusCode = &d.StatusCode
@@ -89,7 +90,7 @@ func webhookDelivery(d webhooks.Delivery) (*WebhookDelivery, error) {
 // webhookInput is what in asks of the service: bodyFormat in the service's words, and a header without a value as an
 // empty one, which a change reads as keep. A header's webhook to copy from that isn't an ID is refused as the service
 // refuses one the caller can't see.
-func webhookInput(ctx context.Context, in WebhookChange) (webhooks.Input, error) {
+func webhookInput(ctx context.Context, in models.WebhookChange) (webhooks.Input, error) {
 	out := webhooks.Input{URL: in.URL, Events: mapAll(in.Events, eventKind), Branches: in.Branches, Issues: in.Issues,
 		BodyFormat: webhooks.BodyFormat(lower(in.BodyFormat))}
 	for _, h := range in.Headers {
@@ -111,8 +112,8 @@ func webhookInput(ctx context.Context, in WebhookChange) (webhooks.Input, error)
 }
 
 // newWebhookInput is in as a change: a body format of "" leaves the service to choose its default.
-func newWebhookInput(ctx context.Context, in NewWebhook) (webhooks.Input, error) {
-	change := WebhookChange{URL: in.URL, Events: in.Events, Branches: in.Branches, Issues: in.Issues, Headers: in.Headers}
+func newWebhookInput(ctx context.Context, in models.NewWebhook) (webhooks.Input, error) {
+	change := models.WebhookChange{URL: in.URL, Events: in.Events, Branches: in.Branches, Issues: in.Issues, Headers: in.Headers}
 	if in.BodyFormat != nil {
 		change.BodyFormat = *in.BodyFormat
 	}

@@ -8,12 +8,14 @@ package graphql
 import (
 	"context"
 
+	"cobranch.dev/internal/adapters/graphql/executor"
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/webhooks"
 	"github.com/google/uuid"
 )
 
 // CreateWebhook is the resolver for the createWebhook field.
-func (r *mutationResolver) CreateWebhook(ctx context.Context, organizationID string, repositoryID *string, input NewWebhook) (*SignedWebhook, error) {
+func (r *mutationResolver) CreateWebhook(ctx context.Context, organizationID string, repositoryID *string, input models.NewWebhook) (*models.SignedWebhook, error) {
 	service, err := r.webhooksOf(ctx)
 	if err != nil {
 		return nil, err
@@ -45,7 +47,7 @@ func (r *mutationResolver) CreateWebhook(ctx context.Context, organizationID str
 }
 
 // UpdateWebhook is the resolver for the updateWebhook field.
-func (r *mutationResolver) UpdateWebhook(ctx context.Context, organizationID string, id string, input WebhookChange, expectedVersion *int) (*Webhook, error) {
+func (r *mutationResolver) UpdateWebhook(ctx context.Context, organizationID string, id string, input models.WebhookChange, expectedVersion *int) (*models.Webhook, error) {
 	v, service, orgID, webhookID, err := r.webhookTarget(ctx, organizationID, id)
 	if err != nil {
 		return nil, err
@@ -82,7 +84,7 @@ func (r *mutationResolver) DeleteWebhook(ctx context.Context, organizationID str
 }
 
 // ReplaceWebhookSigningSecret is the resolver for the replaceWebhookSigningSecret field.
-func (r *mutationResolver) ReplaceWebhookSigningSecret(ctx context.Context, organizationID string, id string) (*SignedWebhook, error) {
+func (r *mutationResolver) ReplaceWebhookSigningSecret(ctx context.Context, organizationID string, id string) (*models.SignedWebhook, error) {
 	v, service, orgID, webhookID, err := r.webhookTarget(ctx, organizationID, id)
 	if err != nil {
 		return nil, err
@@ -95,7 +97,7 @@ func (r *mutationResolver) ReplaceWebhookSigningSecret(ctx context.Context, orga
 }
 
 // Webhooks is the resolver for the webhooks field.
-func (r *organizationResolver) Webhooks(ctx context.Context, obj *Organization) ([]*Webhook, error) {
+func (r *organizationResolver) Webhooks(ctx context.Context, obj *models.Organization) ([]*models.Webhook, error) {
 	service, err := r.webhooksOf(ctx)
 	if err != nil {
 		return nil, err
@@ -116,7 +118,7 @@ func (r *organizationResolver) Webhooks(ctx context.Context, obj *Organization) 
 }
 
 // Webhooks is the resolver for the webhooks field.
-func (r *repositoryResolver) Webhooks(ctx context.Context, obj *Repository) ([]*Webhook, error) {
+func (r *repositoryResolver) Webhooks(ctx context.Context, obj *models.Repository) ([]*models.Webhook, error) {
 	service, err := r.webhooksOf(ctx)
 	if err != nil {
 		return nil, err
@@ -137,7 +139,7 @@ func (r *repositoryResolver) Webhooks(ctx context.Context, obj *Repository) ([]*
 }
 
 // Deliveries is the resolver for the deliveries field.
-func (r *webhookResolver) Deliveries(ctx context.Context, obj *Webhook, first int, after *string) (*WebhookDeliveryPage, error) {
+func (r *webhookResolver) Deliveries(ctx context.Context, obj *models.Webhook, first int, after *string) (*models.WebhookDeliveryPage, error) {
 	v, service, orgID, webhookID, err := r.webhookTarget(ctx, obj.OrganizationID, obj.ID)
 	if err != nil {
 		return nil, err
@@ -153,7 +155,7 @@ func (r *webhookResolver) Deliveries(ctx context.Context, obj *Webhook, first in
 	if err != nil {
 		return nil, webhookFail(ctx, err, "webhook", "listing the webhook's deliveries")
 	}
-	out := &WebhookDeliveryPage{Deliveries: make([]*WebhookDelivery, 0, len(page.Deliveries))}
+	out := &models.WebhookDeliveryPage{Deliveries: make([]*models.WebhookDelivery, 0, len(page.Deliveries))}
 	for _, d := range page.Deliveries {
 		delivery, err := webhookDelivery(d)
 		if err != nil {
@@ -167,7 +169,7 @@ func (r *webhookResolver) Deliveries(ctx context.Context, obj *Webhook, first in
 	return out, nil
 }
 
-// Webhook returns WebhookResolver implementation.
-func (r *Resolver) Webhook() WebhookResolver { return &webhookResolver{r} }
+// Webhook returns executor.WebhookResolver implementation.
+func (r *Resolver) Webhook() executor.WebhookResolver { return &webhookResolver{r} }
 
 type webhookResolver struct{ *Resolver }

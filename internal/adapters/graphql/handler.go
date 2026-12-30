@@ -12,6 +12,7 @@ import (
 	"github.com/99designs/gqlgen/graphql/handler/transport"
 	"github.com/coder/websocket"
 
+	"cobranch.dev/internal/adapters/graphql/executor"
 	"cobranch.dev/internal/adapters/server"
 )
 
@@ -39,7 +40,7 @@ func NewHandler(version, pages string, sessions Sessions, organizations Organiza
 	resolver := &Resolver{Version: version, Sessions: sessions, Orgs: organizations, Repos: repositories,
 		Code: code, IssueService: issues, Chats: chats, Agents: agents, Secrets: secrets, Mirrors: mirrors, Publication: publication, Artifacts: artifacts, Overview: overview, Webhooks: o.webhooks,
 		Reviewers: o.reviewers}
-	srv := handler.New(NewExecutableSchema(Config{Resolvers: resolver}))
+	srv := handler.New(executor.NewExecutableSchema(executor.Config{Resolvers: resolver}))
 	srv.AddTransport(transport.GET{})
 	srv.AddTransport(transport.POST{})
 	var origins []string

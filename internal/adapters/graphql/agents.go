@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/orgs"
 )
@@ -47,11 +48,11 @@ type Agents interface {
 	Spend(ctx context.Context, v agents.Viewer, orgID uuid.UUID, since, until time.Time) (agents.Report, error)
 }
 
-func agentPrincipal(p *agents.Principal) *PrincipalRef {
+func agentPrincipal(p *agents.Principal) *models.PrincipalRef {
 	if p == nil {
 		return nil
 	}
-	return &PrincipalRef{ID: p.ID.String(), DisplayName: p.DisplayName, Username: optional(p.Username)}
+	return &models.PrincipalRef{ID: p.ID.String(), DisplayName: p.DisplayName, Username: optional(p.Username)}
 }
 
 // text is a pointer to s, or nil for empty.
@@ -70,21 +71,21 @@ func orEmpty(s *string) string {
 	return *s
 }
 
-func agent(a agents.Agent) *Agent {
-	out := &Agent{ID: a.ID.String(), OrganizationID: a.OrgID.String(), Name: a.Name, Username: text(a.Username), Description: a.Description, Instructions: a.Instructions, BuiltIn: a.BuiltIn,
+func agent(a agents.Agent) *models.Agent {
+	out := &models.Agent{ID: a.ID.String(), OrganizationID: a.OrgID.String(), Name: a.Name, Username: text(a.Username), Description: a.Description, Instructions: a.Instructions, BuiltIn: a.BuiltIn,
 		CreatedBy: agentPrincipal(a.CreatedBy), CreatedAt: a.CreatedAt.UTC(), UpdatedAt: a.UpdatedAt.UTC(), Version: int(a.Version),
-		Grants: make([]*AgentGrant, 0, len(a.Grants))}
+		Grants: make([]*models.AgentGrant, 0, len(a.Grants))}
 	for _, g := range a.Grants {
-		out.Grants = append(out.Grants, &AgentGrant{RoleID: g.RoleID.String(), RoleName: g.RoleName, RepositoryID: idOf(g.RepoID), RepositorySlug: text(g.RepoSlug)})
+		out.Grants = append(out.Grants, &models.AgentGrant{RoleID: g.RoleID.String(), RoleName: g.RoleName, RepositoryID: idOf(g.RepoID), RepositorySlug: text(g.RepoSlug)})
 	}
 	if a.Provider != "" {
 		out.Provider, out.Model = &a.Provider, &a.Model
 	}
 	out.Image = text(a.Image)
 	out.Cap = optionalUSD(a.Cap)
-	out.Secrets = make([]*AgentSecret, 0, len(a.Secrets))
+	out.Secrets = make([]*models.AgentSecret, 0, len(a.Secrets))
 	for _, name := range slices.Sorted(maps.Keys(a.Secrets)) {
-		out.Secrets = append(out.Secrets, &AgentSecret{Name: name, SecretID: a.Secrets[name].String()})
+		out.Secrets = append(out.Secrets, &models.AgentSecret{Name: name, SecretID: a.Secrets[name].String()})
 	}
 	if a.Declared() {
 		line := a.Line
@@ -97,14 +98,14 @@ func agent(a agents.Agent) *Agent {
 	return out
 }
 
-func modelProvider(p agents.ModelProvider) *ModelProvider {
-	return &ModelProvider{Name: p.Name, SecretID: idOf(p.SecretID), SecretName: text(p.SecretName), Broken: p.Broken(), CreatedBy: agentPrincipal(p.CreatedBy),
+func modelProvider(p agents.ModelProvider) *models.ModelProvider {
+	return &models.ModelProvider{Name: p.Name, SecretID: idOf(p.SecretID), SecretName: text(p.SecretName), Broken: p.Broken(), CreatedBy: agentPrincipal(p.CreatedBy),
 		CreatedAt: p.CreatedAt.UTC(), UpdatedAt: p.UpdatedAt.UTC(), Version: int(p.Version)}
 }
 
 // agentSecrets is the secrets an input names, by the environment variables they go in, or a BAD_USER_INPUT error for
 // an ID that names nothing, or a variable named twice.
-func agentSecrets(ctx context.Context, in []*AgentSecretInput) (map[string]uuid.UUID, error) {
+func agentSecrets(ctx context.Context, in []*models.AgentSecretInput) (map[string]uuid.UUID, error) {
 	out := make(map[string]uuid.UUID, len(in))
 	for _, s := range in {
 		id, err := inputID(ctx, &s.SecretID, "agent.secrets_invalid")
@@ -137,10 +138,10 @@ func providerVersion(ctx context.Context, expectedVersion *int) (int64, error) {
 	return agentVersion(ctx, expectedVersion)
 }
 
-func task(t agents.Task) *Task {
-	out := &Task{ID: t.ID.String(), OrganizationID: t.OrgID.String(), Number: int(t.Number), Agent: agentPrincipal(&t.Agent), Kind: t.Kind, AssignedBy: agentPrincipal(t.AssignedBy),
+func task(t agents.Task) *models.Task {
+	out := &models.Task{ID: t.ID.String(), OrganizationID: t.OrgID.String(), Number: int(t.Number), Agent: agentPrincipal(&t.Agent), Kind: t.Kind, AssignedBy: agentPrincipal(t.AssignedBy),
 		Title: t.Title, Instructions: t.Instructions, RepositoryID: idOf(t.RepoID), RepositorySlug: text(t.RepoSlug), BranchID: idOf(t.BranchID),
-		Branch: text(t.Branch), ThreadID: idOf(t.ThreadID), Sha: text(t.SHA), State: TaskState(strings.ToUpper(string(t.State))), Reason: t.Reason, Summary: t.Summary, SummaryHTML: text(t.SummaryHTML),
+		Branch: text(t.Branch), ThreadID: idOf(t.ThreadID), Sha: text(t.SHA), State: models.TaskState(strings.ToUpper(string(t.State))), Reason: t.Reason, Summary: t.Summary, SummaryHTML: text(t.SummaryHTML),
 		CancelledBy: agentPrincipal(t.CancelledBy), CreatedAt: t.CreatedAt.UTC(), Version: int(t.Version), SpentUsd: t.Spent.String(),
 		InputTokens: t.InputTokens, CacheReadTokens: t.CacheReadTokens, CacheWriteTokens: t.CacheWriteTokens, OutputTokens: t.OutputTokens,
 		Cap: optionalUSD(t.Cap), Private: t.Private, BranchNumber: unlessZero(int(t.BranchNumber)), CapReached: t.CapReached, StartProblem: startProblem(t.StartProblem)}
@@ -149,7 +150,7 @@ func task(t agents.Task) *Task {
 		out.Run = &run
 	}
 	if i := t.Issue; i != nil {
-		out.Issue = &TaskIssue{Number: i.Number, Identifier: i.Identifier, Title: i.Title, TaskIndex: int(i.TaskIndex)}
+		out.Issue = &models.TaskIssue{Number: i.Number, Identifier: i.Identifier, Title: i.Title, TaskIndex: int(i.TaskIndex)}
 	}
 	if !t.StartedAt.IsZero() {
 		at := t.StartedAt.UTC()
@@ -187,7 +188,7 @@ func agentVersion(ctx context.Context, expectedVersion *int) (int64, error) {
 }
 
 // agentInput is in as the domain takes it.
-func agentInput(ctx context.Context, in AgentInput) (agents.Input, error) {
+func agentInput(ctx context.Context, in models.AgentInput) (agents.Input, error) {
 	out := agents.Input{Name: in.Name, Username: orEmpty(in.Username), Description: orEmpty(in.Description), Instructions: orEmpty(in.Instructions)}
 	for _, g := range in.Grants {
 		role, err := inputID(ctx, &g.RoleID, "role.invalid")
@@ -204,7 +205,7 @@ func agentInput(ctx context.Context, in AgentInput) (agents.Input, error) {
 }
 
 // taskInput is in as the domain takes it, with the agent it names.
-func taskInput(ctx context.Context, in TaskInput) (uuid.UUID, agents.TaskInput, error) {
+func taskInput(ctx context.Context, in models.TaskInput) (uuid.UUID, agents.TaskInput, error) {
 	out := agents.TaskInput{Title: in.Title, Instructions: orEmpty(in.Instructions), Branch: orEmpty(in.Branch)}
 	agentID, err := inputID(ctx, &in.AgentID, "agent.invalid")
 	if err != nil {
@@ -223,7 +224,7 @@ func taskInput(ctx context.Context, in TaskInput) (uuid.UUID, agents.TaskInput, 
 }
 
 // taskFilter is the filter of a list of tasks.
-func taskFilter(ctx context.Context, agent *string, states []TaskState, repositoryID, branchID, issueID, after *string) (agents.TaskFilter, error) {
+func taskFilter(ctx context.Context, agent *string, states []models.TaskState, repositoryID, branchID, issueID, after *string) (agents.TaskFilter, error) {
 	var f agents.TaskFilter
 	var err error
 	if f.AgentID, err = inputID(ctx, agent, "agent.invalid"); err != nil {
@@ -246,8 +247,8 @@ func taskFilter(ctx context.Context, agent *string, states []TaskState, reposito
 }
 
 // taskPage is page as the API shows it.
-func taskPage(page agents.TaskPage) *TaskPage {
-	out := &TaskPage{Tasks: mapAll(page.Tasks, task)}
+func taskPage(page agents.TaskPage) *models.TaskPage {
+	out := &models.TaskPage{Tasks: mapAll(page.Tasks, task)}
 	if page.Next != 0 {
 		next := strconv.FormatInt(page.Next, 10)
 		out.NextCursor = &next

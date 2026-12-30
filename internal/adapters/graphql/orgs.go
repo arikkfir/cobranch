@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/vektah/gqlparser/v2/gqlerror"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/artifacts"
 	"cobranch.dev/internal/services/auth"
@@ -188,11 +189,11 @@ func parseID(ctx context.Context, id, kind string) (uuid.UUID, error) {
 
 // organization is o as the API shows it, its settings null where the service withheld them; its lazy fields resolve on
 // their own.
-func organization(o orgs.Organization) *Organization {
-	out := &Organization{ID: o.ID.String(), Slug: o.Slug, Name: o.Name, CreatedAt: o.CreatedAt, Visibility: OrganizationVisibilityPrivate,
+func organization(o orgs.Organization) *models.Organization {
+	out := &models.Organization{ID: o.ID.String(), Slug: o.Slug, Name: o.Name, CreatedAt: o.CreatedAt, Visibility: models.OrganizationVisibilityPrivate,
 		Version: int(o.Version)}
 	if o.Visibility == orgs.VisibilityPublic {
-		out.Visibility = OrganizationVisibilityPublic
+		out.Visibility = models.OrganizationVisibilityPublic
 	}
 	if !o.SettingsWithheld {
 		roleID := o.MembershipRoleID.String()
@@ -202,7 +203,7 @@ func organization(o orgs.Organization) *Organization {
 }
 
 // membership is the organization of m as the API shows it; its viewerPermissions field reads the viewer's own.
-func membership(m orgs.Membership) *Organization {
+func membership(m orgs.Membership) *models.Organization {
 	return organization(m.Organization)
 }
 
@@ -217,8 +218,8 @@ func organizationVersion(ctx context.Context, expectedVersion *int) (int64, erro
 	return int64(*expectedVersion), nil
 }
 
-func role(r orgs.Role) *Role {
-	out := &Role{ID: r.ID.String(), Name: r.Name, Description: r.Description, Permissions: nonNil(r.Permissions), BuiltIn: r.BuiltIn}
+func role(r orgs.Role) *models.Role {
+	out := &models.Role{ID: r.ID.String(), Name: r.Name, Description: r.Description, Permissions: nonNil(r.Permissions), BuiltIn: r.BuiltIn}
 	if r.OrgID != uuid.Nil {
 		id := r.OrgID.String()
 		out.OrganizationID = &id
@@ -227,7 +228,7 @@ func role(r orgs.Role) *Role {
 }
 
 // roleInput is input as the domain takes it.
-func roleInput(input RoleInput) orgs.RoleInput {
+func roleInput(input models.RoleInput) orgs.RoleInput {
 	in := orgs.RoleInput{Name: input.Name, Permissions: input.Permissions}
 	if input.Description != nil {
 		in.Description = *input.Description
@@ -252,21 +253,21 @@ func (r *mutationResolver) changeGrant(ctx context.Context, organizationID, prin
 	}, what)
 }
 
-func member(m orgs.Member) *Member {
-	return &Member{UserID: m.UserID.String(), DisplayName: m.DisplayName, Username: optional(m.Username), JoinedAt: m.JoinedAt, Roles: mapAll(m.Roles, role)}
+func member(m orgs.Member) *models.Member {
+	return &models.Member{UserID: m.UserID.String(), DisplayName: m.DisplayName, Username: optional(m.Username), JoinedAt: m.JoinedAt, Roles: mapAll(m.Roles, role)}
 }
 
-func invitation(i orgs.Invitation) *Invitation {
-	out := &Invitation{ID: i.ID.String(), OrganizationID: i.OrgID.String(), OrganizationSlug: i.OrgSlug, OrganizationName: i.OrgName,
+func invitation(i orgs.Invitation) *models.Invitation {
+	out := &models.Invitation{ID: i.ID.String(), OrganizationID: i.OrgID.String(), OrganizationSlug: i.OrgSlug, OrganizationName: i.OrgName,
 		Email: i.Email, RoleID: i.RoleID.String(), RoleName: i.RoleName, CreatedAt: i.CreatedAt, ExpiresAt: i.ExpiresAt}
 	if i.InvitedBy != uuid.Nil {
-		out.InvitedBy = &PrincipalRef{ID: i.InvitedBy.String(), DisplayName: i.InviterName, Username: optional(i.InviterUsername)}
+		out.InvitedBy = &models.PrincipalRef{ID: i.InvitedBy.String(), DisplayName: i.InviterName, Username: optional(i.InviterUsername)}
 	}
 	return out
 }
 
-func joinRequest(r orgs.JoinRequest) *JoinRequest {
-	return &JoinRequest{ID: r.ID.String(), OrganizationID: r.OrgID.String(), OrganizationSlug: r.OrgSlug, OrganizationName: r.OrgName,
+func joinRequest(r orgs.JoinRequest) *models.JoinRequest {
+	return &models.JoinRequest{ID: r.ID.String(), OrganizationID: r.OrgID.String(), OrganizationSlug: r.OrgSlug, OrganizationName: r.OrgName,
 		UserID: r.UserID.String(), UserName: r.UserName, UserUsername: optional(r.UserUsername), Note: r.Note, CreatedAt: r.CreatedAt, ExpiresAt: r.ExpiresAt}
 }
 
@@ -288,7 +289,7 @@ func mapAll[In, Out any](in []In, f func(In) Out) []Out {
 }
 
 // settings is input as the domain takes it, or a NOT_FOUND error for a membership role no role has.
-func settings(ctx context.Context, input OrganizationSettings) (orgs.Settings, error) {
+func settings(ctx context.Context, input models.OrganizationSettings) (orgs.Settings, error) {
 	roleID, err := parseID(ctx, input.MembershipRoleID, "role")
 	if err != nil {
 		return orgs.Settings{}, err
@@ -332,7 +333,7 @@ func resolveUser[T any](ctx context.Context, read func(context.Context, orgs.Vie
 }
 
 // resolveOrg answers an organization's field through read, for the viewer.
-func resolveOrg[T any](ctx context.Context, obj *Organization, read func(context.Context, orgs.Viewer, uuid.UUID) (T, error), what string) (T, error) {
+func resolveOrg[T any](ctx context.Context, obj *models.Organization, read func(context.Context, orgs.Viewer, uuid.UUID) (T, error), what string) (T, error) {
 	var zero T
 	v, err := viewer(ctx)
 	if err != nil {
@@ -351,8 +352,8 @@ func resolveOrg[T any](ctx context.Context, obj *Organization, read func(context
 
 // followOrganizations sends each list of the viewer's organizations that lists sends, as the API shows it, until
 // lists closes or ctx ends.
-func followOrganizations(ctx context.Context, lists <-chan []orgs.Membership) <-chan []*Organization {
-	out := make(chan []*Organization)
+func followOrganizations(ctx context.Context, lists <-chan []orgs.Membership) <-chan []*models.Organization {
+	out := make(chan []*models.Organization)
 	go func() {
 		defer close(out)
 		for list := range lists {

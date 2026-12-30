@@ -132,7 +132,7 @@ A job that names `cloud.google` is [signed in to Google](./job-cloud-access.mdx)
 
 ### The REST contract
 
-The REST API is one API under `/v1`, written as a document for each domain: `api/rest/issues.yaml`, `code.yaml`, `webhooks.yaml` and so on, 16 of them. Each holds its domain's operations and the schemas that they alone use. What two domains use is in `common.yaml`, the only document that the others refer to. So a change to one domain opens, generates and compiles that domain alone ([KFIRS-1063](https://cobranch.app/kfirs/issues/KFIRS-1063)).
+The REST API is one API under `/v1`, written as a document for each domain: `api/rest/issues.yaml`, `code.yaml`, `webhooks.yaml` and so on, 16 of them. Each holds its domain's operations and the schemas that they alone use. What two domains use is in `common.yaml`, the only document that the others refer to. So a change to one domain opens and generates that domain alone, and compiles its package and the handlers' package `rest`: 3 seconds, where the whole contract took 8 ([KFIRS-1063](https://cobranch.app/kfirs/issues/KFIRS-1063)).
 
 <Flow
   id="fig-rest-contract"
@@ -183,6 +183,38 @@ The REST API is one API under `/v1`, written as a document for each domain: `api
 - **It compares with where the branch left `main`,** not with `main`'s tip, or a branch that is behind would fail for lacking what `main` gained since. In the merge queue the two are the same commit.
 - **A break has no way around the check.** It ships as a new version of its operation, beside the old one, which goes only once it was `deprecated` and its `x-sunset` date passed. That is the date of its answers' `Sunset` header, and an operation can't be deprecated without one.
 - **Why not oasdiff as a tool of `go.mod`:** its dependencies would join the module's, for a program that no code uses.
+
+### The GraphQL contract
+
+The GraphQL API is one schema, written as a file for each domain in `api/graphql/`. gqlgen generates 110,000 lines from it, into two packages apart from the resolvers that we write. Go compiles a package whole, so a change to a resolver used to compile them all again, for 13 seconds. Now it compiles the resolvers alone, in 2 ([KFIRS-1079](https://cobranch.app/kfirs/issues/KFIRS-1079)).
+
+<Flow
+  id="fig-graphql-contract"
+  title="What gqlgen writes has two packages, and what we write has its own"
+  label="gqlgen reads the schema files of api/graphql. It writes the schema's types into package models and what runs a query into package executor, a file for each schema file. Package graphql holds the resolvers that we write, and imports both. Package executor imports models"
+  groups={[
+      { x: 244, y: 8, w: 200, h: 188, label: 'Generated' },
+    ]}
+  nodes={[
+      { id: 'schema', x: 8, y: 76, w: 176, h: 60, title: '`api/graphql/`', lines: ['a file for each domain'] },
+      { id: 'models', x: 260, y: 40, w: 168, h: 52, title: '`models`', lines: ['the schema’s types'] },
+      { id: 'executor', x: 260, y: 128, w: 168, h: 52, title: '`executor`', lines: ['what runs a query'] },
+      { id: 'graphql', x: 528, y: 72, w: 216, h: 64, title: 'Package `graphql`', lines: ['our resolvers and mapping'], tone: 'accent' },
+    ]}
+  edges={[
+      { from: 'schema', to: 'models' },
+      { from: 'schema', to: 'executor' },
+      { from: 'models', to: 'graphql' },
+      { from: 'executor', to: 'graphql' },
+      { from: 'executor', to: 'models', from_side: 'top', to_side: 'bottom', dashed: true },
+    ]}
+/>
+
+- **A change to the schema still compiles all three packages,** for 11 seconds.
+- **A type that carries more than the schema shows** is written by hand in `models/records.go`, such as a branch with the repository that its issue resolves from. `gqlgen.yml` names it.
+- **Why not a package for each domain, as REST has:** a query crosses domains, from a repository to its branches to their issues, so the code that runs one calls every other's. gqlgen writes it as many files, and only ever one package.
+- **Why not a GraphQL server for each domain** behind a router (federation): it adds a service to run and a hop to every query, to save seconds of a developer's build.
+- **Two branches that change the schema can still conflict in a generated file.** Whoever merges second merges `main` and generates again. A file for each domain helps little: replayed over the 458 merges since 2026-12-24, it prevented one of 8 conflicts. Generated code that isn't committed would have prevented 3, but every build and editor would then have to generate it first.
 
 ### The Console in a browser
 

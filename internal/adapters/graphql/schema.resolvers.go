@@ -10,6 +10,8 @@ import (
 	"errors"
 	"log/slog"
 
+	"cobranch.dev/internal/adapters/graphql/executor"
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/orgs"
 	"github.com/google/uuid"
@@ -39,12 +41,12 @@ func (r *mutationResolver) RevokeSession(ctx context.Context, id string) (bool, 
 }
 
 // CreatePersonalToken is the resolver for the createPersonalToken field.
-func (r *mutationResolver) CreatePersonalToken(ctx context.Context, input PersonalTokenInput) (*PersonalTokenCreated, error) {
+func (r *mutationResolver) CreatePersonalToken(ctx context.Context, input models.PersonalTokenInput) (*models.PersonalTokenCreated, error) {
 	return r.createPersonalToken(ctx, input)
 }
 
 // SetPersonalTokenPermissions is the resolver for the setPersonalTokenPermissions field.
-func (r *mutationResolver) SetPersonalTokenPermissions(ctx context.Context, id string, permissions []string, expectedVersion *int) (*PersonalToken, error) {
+func (r *mutationResolver) SetPersonalTokenPermissions(ctx context.Context, id string, permissions []string, expectedVersion *int) (*models.PersonalToken, error) {
 	return r.setPersonalTokenPermissions(ctx, id, permissions, expectedVersion)
 }
 
@@ -59,7 +61,7 @@ func (r *mutationResolver) EndConnectedApp(ctx context.Context, id string) (bool
 }
 
 // AddSSHKey is the resolver for the addSSHKey field.
-func (r *mutationResolver) AddSSHKey(ctx context.Context, input SSHKeyInput) (*SSHKey, error) {
+func (r *mutationResolver) AddSSHKey(ctx context.Context, input models.SSHKeyInput) (*models.SSHKey, error) {
 	return r.addSSHKey(ctx, input)
 }
 
@@ -69,17 +71,17 @@ func (r *mutationResolver) DeleteSSHKey(ctx context.Context, id string) (bool, e
 }
 
 // UpdatePreferences is the resolver for the updatePreferences field.
-func (r *mutationResolver) UpdatePreferences(ctx context.Context, input PreferencesPatch, expectedVersion *int) (*Preferences, error) {
+func (r *mutationResolver) UpdatePreferences(ctx context.Context, input models.PreferencesPatch, expectedVersion *int) (*models.Preferences, error) {
 	return r.updatePreferences(ctx, input, expectedVersion)
 }
 
 // ChangeUsername is the resolver for the changeUsername field.
-func (r *mutationResolver) ChangeUsername(ctx context.Context, username string, expectedVersion *int) (*User, error) {
+func (r *mutationResolver) ChangeUsername(ctx context.Context, username string, expectedVersion *int) (*models.User, error) {
 	return r.changeUsername(ctx, username, expectedVersion)
 }
 
 // CreateOrganization is the resolver for the createOrganization field.
-func (r *mutationResolver) CreateOrganization(ctx context.Context, slug string, name string) (*Organization, error) {
+func (r *mutationResolver) CreateOrganization(ctx context.Context, slug string, name string) (*models.Organization, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -92,7 +94,7 @@ func (r *mutationResolver) CreateOrganization(ctx context.Context, slug string, 
 }
 
 // UpdateOrganization is the resolver for the updateOrganization field.
-func (r *mutationResolver) UpdateOrganization(ctx context.Context, id string, input OrganizationSettings, expectedVersion *int) (*Organization, error) {
+func (r *mutationResolver) UpdateOrganization(ctx context.Context, id string, input models.OrganizationSettings, expectedVersion *int) (*models.Organization, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -117,7 +119,7 @@ func (r *mutationResolver) UpdateOrganization(ctx context.Context, id string, in
 }
 
 // SetOrganizationVisibility is the resolver for the setOrganizationVisibility field.
-func (r *mutationResolver) SetOrganizationVisibility(ctx context.Context, id string, visibility OrganizationVisibility, expectedVersion *int) (*Organization, error) {
+func (r *mutationResolver) SetOrganizationVisibility(ctx context.Context, id string, visibility models.OrganizationVisibility, expectedVersion *int) (*models.Organization, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -158,7 +160,7 @@ func (r *mutationResolver) DeleteOrganization(ctx context.Context, id string, ex
 }
 
 // InviteMember is the resolver for the inviteMember field.
-func (r *mutationResolver) InviteMember(ctx context.Context, organizationID string, email string, roleID string) (*Invitation, error) {
+func (r *mutationResolver) InviteMember(ctx context.Context, organizationID string, email string, roleID string) (*models.Invitation, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -190,7 +192,7 @@ func (r *mutationResolver) CancelInvitation(ctx context.Context, organizationID 
 }
 
 // AcceptInvitation is the resolver for the acceptInvitation field.
-func (r *mutationResolver) AcceptInvitation(ctx context.Context, id string) (*Organization, error) {
+func (r *mutationResolver) AcceptInvitation(ctx context.Context, id string) (*models.Organization, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -223,7 +225,7 @@ func (r *mutationResolver) DeclineInvitation(ctx context.Context, id string) (bo
 }
 
 // RequestToJoin is the resolver for the requestToJoin field.
-func (r *mutationResolver) RequestToJoin(ctx context.Context, slug string, note *string) (*JoinRequest, error) {
+func (r *mutationResolver) RequestToJoin(ctx context.Context, slug string, note *string) (*models.JoinRequest, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -303,7 +305,7 @@ func (r *mutationResolver) RevokeRole(ctx context.Context, organizationID string
 }
 
 // CreateRole is the resolver for the createRole field.
-func (r *mutationResolver) CreateRole(ctx context.Context, organizationID string, input RoleInput) (*Role, error) {
+func (r *mutationResolver) CreateRole(ctx context.Context, organizationID string, input models.RoleInput) (*models.Role, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -320,7 +322,7 @@ func (r *mutationResolver) CreateRole(ctx context.Context, organizationID string
 }
 
 // UpdateRole is the resolver for the updateRole field.
-func (r *mutationResolver) UpdateRole(ctx context.Context, organizationID string, id string, input RoleInput) (*Role, error) {
+func (r *mutationResolver) UpdateRole(ctx context.Context, organizationID string, id string, input models.RoleInput) (*models.Role, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -352,7 +354,7 @@ func (r *mutationResolver) DeleteRole(ctx context.Context, organizationID string
 }
 
 // CreateAPIKey is the resolver for the createAPIKey field.
-func (r *mutationResolver) CreateAPIKey(ctx context.Context, organizationID string, input APIKeyInput) (*APIKeyCreated, error) {
+func (r *mutationResolver) CreateAPIKey(ctx context.Context, organizationID string, input models.APIKeyInput) (*models.APIKeyCreated, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -369,11 +371,11 @@ func (r *mutationResolver) CreateAPIKey(ctx context.Context, organizationID stri
 	if err != nil {
 		return nil, fail(ctx, err, "role", "making the API key")
 	}
-	return &APIKeyCreated{APIKey: apiKey(key), Secret: secret}, nil
+	return &models.APIKeyCreated{APIKey: apiKey(key), Secret: secret}, nil
 }
 
 // RotateAPIKey is the resolver for the rotateAPIKey field.
-func (r *mutationResolver) RotateAPIKey(ctx context.Context, organizationID string, id string, input *SecretInput) (*APIKeyCreated, error) {
+func (r *mutationResolver) RotateAPIKey(ctx context.Context, organizationID string, id string, input *models.SecretInput) (*models.APIKeyCreated, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -394,7 +396,7 @@ func (r *mutationResolver) RotateAPIKey(ctx context.Context, organizationID stri
 	if err != nil {
 		return nil, fail(ctx, err, "api_key", "rotating the API key")
 	}
-	return &APIKeyCreated{APIKey: apiKey(key), Secret: secret}, nil
+	return &models.APIKeyCreated{APIKey: apiKey(key), Secret: secret}, nil
 }
 
 // RevokeAPIKeySecret is the resolver for the revokeAPIKeySecret field.
@@ -434,17 +436,17 @@ func (r *mutationResolver) RevokeAPIKeyRole(ctx context.Context, organizationID 
 }
 
 // ViewerPermissions is the resolver for the viewerPermissions field.
-func (r *organizationResolver) ViewerPermissions(ctx context.Context, obj *Organization) ([]string, error) {
+func (r *organizationResolver) ViewerPermissions(ctx context.Context, obj *models.Organization) ([]string, error) {
 	return resolveOrg(ctx, obj, r.Orgs.ViewerPermissions, "reading the viewer's permissions")
 }
 
 // ViewerIssuePermissions is the resolver for the viewerIssuePermissions field.
-func (r *organizationResolver) ViewerIssuePermissions(ctx context.Context, obj *Organization) ([]string, error) {
+func (r *organizationResolver) ViewerIssuePermissions(ctx context.Context, obj *models.Organization) ([]string, error) {
 	return resolveOrg(ctx, obj, r.IssueService.ViewerPermissions, "reading what the viewer may do with the issues")
 }
 
 // Members is the resolver for the members field.
-func (r *organizationResolver) Members(ctx context.Context, obj *Organization) ([]*Member, error) {
+func (r *organizationResolver) Members(ctx context.Context, obj *models.Organization) ([]*models.Member, error) {
 	members, err := resolveOrg(ctx, obj, r.Orgs.Members, "listing the members")
 	if err != nil {
 		return nil, err
@@ -453,7 +455,7 @@ func (r *organizationResolver) Members(ctx context.Context, obj *Organization) (
 }
 
 // Invitations is the resolver for the invitations field.
-func (r *organizationResolver) Invitations(ctx context.Context, obj *Organization) ([]*Invitation, error) {
+func (r *organizationResolver) Invitations(ctx context.Context, obj *models.Organization) ([]*models.Invitation, error) {
 	all, err := resolveOrg(ctx, obj, r.Orgs.Invitations, "listing the invitations")
 	if err != nil {
 		return nil, err
@@ -462,7 +464,7 @@ func (r *organizationResolver) Invitations(ctx context.Context, obj *Organizatio
 }
 
 // JoinRequests is the resolver for the joinRequests field.
-func (r *organizationResolver) JoinRequests(ctx context.Context, obj *Organization) ([]*JoinRequest, error) {
+func (r *organizationResolver) JoinRequests(ctx context.Context, obj *models.Organization) ([]*models.JoinRequest, error) {
 	all, err := resolveOrg(ctx, obj, r.Orgs.JoinRequests, "listing the join requests")
 	if err != nil {
 		return nil, err
@@ -471,7 +473,7 @@ func (r *organizationResolver) JoinRequests(ctx context.Context, obj *Organizati
 }
 
 // Roles is the resolver for the roles field.
-func (r *organizationResolver) Roles(ctx context.Context, obj *Organization) ([]*Role, error) {
+func (r *organizationResolver) Roles(ctx context.Context, obj *models.Organization) ([]*models.Role, error) {
 	all, err := resolveOrg(ctx, obj, r.Orgs.Roles, "listing the roles")
 	if err != nil {
 		return nil, err
@@ -480,7 +482,7 @@ func (r *organizationResolver) Roles(ctx context.Context, obj *Organization) ([]
 }
 
 // APIKeys is the resolver for the apiKeys field.
-func (r *organizationResolver) APIKeys(ctx context.Context, obj *Organization) ([]*APIKey, error) {
+func (r *organizationResolver) APIKeys(ctx context.Context, obj *models.Organization) ([]*models.APIKey, error) {
 	keys, err := resolveOrg(ctx, obj, r.Orgs.APIKeys, "listing the API keys")
 	if err != nil {
 		return nil, err
@@ -489,7 +491,7 @@ func (r *organizationResolver) APIKeys(ctx context.Context, obj *Organization) (
 }
 
 // ConnectedApps is the resolver for the connectedApps field.
-func (r *organizationResolver) ConnectedApps(ctx context.Context, obj *Organization) ([]*ConnectedApp, error) {
+func (r *organizationResolver) ConnectedApps(ctx context.Context, obj *models.Organization) ([]*models.ConnectedApp, error) {
 	return r.organizationConnectedApps(ctx, obj)
 }
 
@@ -499,7 +501,7 @@ func (r *queryResolver) Version(ctx context.Context) (string, error) {
 }
 
 // Viewer is the resolver for the viewer field.
-func (r *queryResolver) Viewer(ctx context.Context) (*User, error) {
+func (r *queryResolver) Viewer(ctx context.Context) (*models.User, error) {
 	v, ok := auth.Viewer(ctx)
 	if !ok {
 		return nil, nil
@@ -508,17 +510,17 @@ func (r *queryResolver) Viewer(ctx context.Context) (*User, error) {
 }
 
 // UsernameCheck is the resolver for the usernameCheck field.
-func (r *queryResolver) UsernameCheck(ctx context.Context, username string) (*UsernameCheck, error) {
+func (r *queryResolver) UsernameCheck(ctx context.Context, username string) (*models.UsernameCheck, error) {
 	return r.usernameCheck(ctx, username)
 }
 
 // Principal is the resolver for the principal field.
-func (r *queryResolver) Principal(ctx context.Context, username string) (*Profile, error) {
+func (r *queryResolver) Principal(ctx context.Context, username string) (*models.Profile, error) {
 	return r.principal(ctx, username)
 }
 
 // Installation is the resolver for the installation field.
-func (r *queryResolver) Installation(ctx context.Context) (*Installation, error) {
+func (r *queryResolver) Installation(ctx context.Context) (*models.Installation, error) {
 	if _, err := viewer(ctx); err != nil {
 		return nil, err
 	}
@@ -526,16 +528,16 @@ func (r *queryResolver) Installation(ctx context.Context) (*Installation, error)
 	if err != nil {
 		return nil, fail(ctx, err, "installation", "reading what the installation allows")
 	}
-	return &Installation{PublicAccess: PublicAccess(upper(installation.PublicAccess))}, nil
+	return &models.Installation{PublicAccess: models.PublicAccess(upper(installation.PublicAccess))}, nil
 }
 
 // Home is the resolver for the home field.
-func (r *queryResolver) Home(ctx context.Context, yoursAfter *string, publicAfter *string) (*Home, error) {
+func (r *queryResolver) Home(ctx context.Context, yoursAfter *string, publicAfter *string) (*models.Home, error) {
 	return r.home(ctx, yoursAfter, publicAfter)
 }
 
 // Organization is the resolver for the organization field.
-func (r *queryResolver) Organization(ctx context.Context, slug string) (*Organization, error) {
+func (r *queryResolver) Organization(ctx context.Context, slug string) (*models.Organization, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -551,7 +553,7 @@ func (r *queryResolver) Organization(ctx context.Context, slug string) (*Organiz
 }
 
 // Permissions is the resolver for the permissions field.
-func (r *queryResolver) Permissions(ctx context.Context, scope RoleScope) ([]string, error) {
+func (r *queryResolver) Permissions(ctx context.Context, scope models.RoleScope) ([]string, error) {
 	if _, err := viewer(ctx); err != nil {
 		return nil, err
 	}
@@ -559,7 +561,7 @@ func (r *queryResolver) Permissions(ctx context.Context, scope RoleScope) ([]str
 }
 
 // Roles is the resolver for the roles field.
-func (r *queryResolver) Roles(ctx context.Context, scope RoleScope) ([]*Role, error) {
+func (r *queryResolver) Roles(ctx context.Context, scope models.RoleScope) ([]*models.Role, error) {
 	if _, err := viewer(ctx); err != nil {
 		return nil, err
 	}
@@ -571,7 +573,7 @@ func (r *queryResolver) Roles(ctx context.Context, scope RoleScope) ([]*Role, er
 }
 
 // Organizations is the resolver for the organizations field.
-func (r *subscriptionResolver) Organizations(ctx context.Context) (<-chan []*Organization, error) {
+func (r *subscriptionResolver) Organizations(ctx context.Context) (<-chan []*models.Organization, error) {
 	lists, err := resolveUser(ctx, r.Orgs.FollowMemberships, "following the viewer's organizations")
 	if err != nil {
 		return nil, err
@@ -580,7 +582,7 @@ func (r *subscriptionResolver) Organizations(ctx context.Context) (<-chan []*Org
 }
 
 // Sessions is the resolver for the sessions field.
-func (r *userResolver) Sessions(ctx context.Context, obj *User) ([]*Session, error) {
+func (r *userResolver) Sessions(ctx context.Context, obj *models.User) ([]*models.Session, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -594,32 +596,32 @@ func (r *userResolver) Sessions(ctx context.Context, obj *User) ([]*Session, err
 }
 
 // PersonalTokens is the resolver for the personalTokens field.
-func (r *userResolver) PersonalTokens(ctx context.Context, obj *User) ([]*PersonalToken, error) {
+func (r *userResolver) PersonalTokens(ctx context.Context, obj *models.User) ([]*models.PersonalToken, error) {
 	return r.personalTokens(ctx)
 }
 
 // ConnectedApps is the resolver for the connectedApps field.
-func (r *userResolver) ConnectedApps(ctx context.Context, obj *User) ([]*ConnectedApp, error) {
+func (r *userResolver) ConnectedApps(ctx context.Context, obj *models.User) ([]*models.ConnectedApp, error) {
 	return r.connectedApps(ctx)
 }
 
 // SSHKeys is the resolver for the sshKeys field.
-func (r *userResolver) SSHKeys(ctx context.Context, obj *User) ([]*SSHKey, error) {
+func (r *userResolver) SSHKeys(ctx context.Context, obj *models.User) ([]*models.SSHKey, error) {
 	return r.sshKeys(ctx)
 }
 
 // Preferences is the resolver for the preferences field.
-func (r *userResolver) Preferences(ctx context.Context, obj *User) (*Preferences, error) {
+func (r *userResolver) Preferences(ctx context.Context, obj *models.User) (*models.Preferences, error) {
 	return r.preferences(ctx)
 }
 
 // Permissions is the resolver for the permissions field.
-func (r *userResolver) Permissions(ctx context.Context, obj *User) ([]string, error) {
+func (r *userResolver) Permissions(ctx context.Context, obj *models.User) ([]string, error) {
 	return resolveUser(ctx, r.Orgs.Permissions, "reading the viewer's permissions")
 }
 
 // Organizations is the resolver for the organizations field.
-func (r *userResolver) Organizations(ctx context.Context, obj *User) ([]*Organization, error) {
+func (r *userResolver) Organizations(ctx context.Context, obj *models.User) ([]*models.Organization, error) {
 	all, err := resolveUser(ctx, r.Orgs.Memberships, "listing the viewer's organizations")
 	if err != nil {
 		return nil, err
@@ -628,7 +630,7 @@ func (r *userResolver) Organizations(ctx context.Context, obj *User) ([]*Organiz
 }
 
 // Invitations is the resolver for the invitations field.
-func (r *userResolver) Invitations(ctx context.Context, obj *User) ([]*Invitation, error) {
+func (r *userResolver) Invitations(ctx context.Context, obj *models.User) ([]*models.Invitation, error) {
 	all, err := resolveUser(ctx, r.Orgs.MyInvitations, "listing the viewer's invitations")
 	if err != nil {
 		return nil, err
@@ -637,7 +639,7 @@ func (r *userResolver) Invitations(ctx context.Context, obj *User) ([]*Invitatio
 }
 
 // JoinRequests is the resolver for the joinRequests field.
-func (r *userResolver) JoinRequests(ctx context.Context, obj *User) ([]*JoinRequest, error) {
+func (r *userResolver) JoinRequests(ctx context.Context, obj *models.User) ([]*models.JoinRequest, error) {
 	all, err := resolveUser(ctx, r.Orgs.MyJoinRequests, "listing the viewer's join requests")
 	if err != nil {
 		return nil, err
@@ -645,17 +647,17 @@ func (r *userResolver) JoinRequests(ctx context.Context, obj *User) ([]*JoinRequ
 	return mapAll(all, joinRequest), nil
 }
 
-// Mutation returns MutationResolver implementation.
-func (r *Resolver) Mutation() MutationResolver { return &mutationResolver{r} }
+// Mutation returns executor.MutationResolver implementation.
+func (r *Resolver) Mutation() executor.MutationResolver { return &mutationResolver{r} }
 
-// Organization returns OrganizationResolver implementation.
-func (r *Resolver) Organization() OrganizationResolver { return &organizationResolver{r} }
+// Organization returns executor.OrganizationResolver implementation.
+func (r *Resolver) Organization() executor.OrganizationResolver { return &organizationResolver{r} }
 
-// Query returns QueryResolver implementation.
-func (r *Resolver) Query() QueryResolver { return &queryResolver{r} }
+// Query returns executor.QueryResolver implementation.
+func (r *Resolver) Query() executor.QueryResolver { return &queryResolver{r} }
 
-// User returns UserResolver implementation.
-func (r *Resolver) User() UserResolver { return &userResolver{r} }
+// User returns executor.UserResolver implementation.
+func (r *Resolver) User() executor.UserResolver { return &userResolver{r} }
 
 type (
 	mutationResolver     struct{ *Resolver }

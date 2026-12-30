@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/vektah/gqlparser/v2/gqlerror"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/adapters/server"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/orgs"
@@ -129,8 +130,8 @@ func (r *Resolver) admitted(ctx context.Context, fc *graphql.FieldContext) (cont
 // empty for a field that reads nothing of an organization's.
 type scope struct {
 	kind string
-	org  *Organization
-	repo *Repository
+	org  *models.Organization
+	repo *models.Repository
 	slug string
 	id   string
 }
@@ -141,13 +142,13 @@ type scope struct {
 func scopeOf(fc *graphql.FieldContext) scope {
 	for parent := fc.Parent; parent != nil; parent = parent.Parent {
 		switch result := parent.Result.(type) {
-		case *Organization:
+		case *models.Organization:
 			return scope{kind: "organization", org: result}
-		case **Organization:
+		case **models.Organization:
 			return scope{kind: "organization", org: *result}
-		case *Repository:
+		case *models.Repository:
 			return scope{kind: "repository", repo: result}
-		case **Repository:
+		case **models.Repository:
 			return scope{kind: "repository", repo: *result}
 		}
 	}
@@ -189,13 +190,13 @@ func (r *Resolver) visits(ctx context.Context, v auth.User, at scope) (bool, err
 }
 
 // organizationVisits reports whether v visits org, as the API showed it.
-func (r *Resolver) organizationVisits(ctx context.Context, v auth.User, org *Organization) (bool, error) {
+func (r *Resolver) organizationVisits(ctx context.Context, v auth.User, org *models.Organization) (bool, error) {
 	orgID, err := uuid.Parse(org.ID)
 	if err != nil {
 		return false, fmt.Errorf("reading organization %s's ID: %w", org.Slug, err)
 	}
 	visibility := orgs.VisibilityPrivate
-	if org.Visibility == OrganizationVisibilityPublic {
+	if org.Visibility == models.OrganizationVisibilityPublic {
 		visibility = orgs.VisibilityPublic
 	}
 	visitor, err := r.Orgs.Visits(ctx, v, orgs.Organization{ID: orgID, Slug: org.Slug, Visibility: visibility})
@@ -233,7 +234,7 @@ func (r *Resolver) visitorByID(ctx context.Context, v auth.User, at scope) (bool
 }
 
 // repositoryVisits reports whether v visits repo, as the API showed it.
-func (r *Resolver) repositoryVisits(ctx context.Context, v auth.User, repo *Repository) (bool, error) {
+func (r *Resolver) repositoryVisits(ctx context.Context, v auth.User, repo *models.Repository) (bool, error) {
 	repoID, err := uuid.Parse(repo.ID)
 	if err != nil {
 		return false, fmt.Errorf("reading repository %s's ID: %w", repo.Slug, err)

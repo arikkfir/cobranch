@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/vektah/gqlparser/v2/ast"
 
+	"cobranch.dev/internal/adapters/graphql/executor"
 	"cobranch.dev/internal/adapters/postgres/postgrestest"
 	"cobranch.dev/internal/adapters/server"
 	"cobranch.dev/internal/adapters/stacktest"
@@ -215,25 +216,25 @@ func (s *leakStack) checkClosed(t *testing.T, caller string) {
 	if caller == "anyone" {
 		want = unauthenticated
 	}
-	schema := NewExecutableSchema(Config{}).Schema()
+	schema := executor.NewExecutableSchema(executor.Config{}).Schema()
 	for _, at := range []struct {
 		object   string
 		resolver any
 		document func(string) string
 	}{
-		{"Organization", (*OrganizationResolver)(nil), acme},
-		{"Repository", (*RepositoryResolver)(nil), website},
-		{"Branch", (*BranchResolver)(nil), func(selection string) string { return website(`branch(name: "feature") { ` + selection + ` }`) }},
-		{"ArchivedBranch", (*ArchivedBranchResolver)(nil), func(selection string) string {
+		{"Organization", (*executor.OrganizationResolver)(nil), acme},
+		{"Repository", (*executor.RepositoryResolver)(nil), website},
+		{"Branch", (*executor.BranchResolver)(nil), func(selection string) string { return website(`branch(name: "feature") { ` + selection + ` }`) }},
+		{"ArchivedBranch", (*executor.ArchivedBranchResolver)(nil), func(selection string) string {
 			return website(`archivedBranch(id: "` + s.archived.Old.String() + `") { ` + selection + ` }`)
 		}},
-		{"Run", (*RunResolver)(nil), func(selection string) string {
+		{"Run", (*executor.RunResolver)(nil), func(selection string) string {
 			return website(fmt.Sprintf(`run(number: %d) { %s }`, s.Run(t, stacktest.Website, "a"), selection))
 		}},
-		{"Environment", (*EnvironmentResolver)(nil), func(selection string) string {
+		{"Environment", (*executor.EnvironmentResolver)(nil), func(selection string) string {
 			return website(`environment(id: "` + s.Environment(t, stacktest.Website, "main").String() + `") { ` + selection + ` }`)
 		}},
-		{"Issue", (*IssueResolver)(nil), func(selection string) string { return acme(`issue(number: 1) { ` + selection + ` }`) }},
+		{"Issue", (*executor.IssueResolver)(nil), func(selection string) string { return acme(`issue(number: 1) { ` + selection + ` }`) }},
 	} {
 		for _, field := range closedFields(schema, at.object, reflect.TypeOf(at.resolver).Elem()) {
 			t.Run(at.object+"."+field.Name, func(t *testing.T) {
@@ -254,7 +255,7 @@ var (
 
 // organizationAndCodeChanges are a few mutations of Acme and website and of website's code.
 func organizationAndCodeChanges() []string {
-	annotation := valueOf(NewExecutableSchema(Config{}).Schema(), &ast.Type{NamedType: "AnnotationInput"})
+	annotation := valueOf(executor.NewExecutableSchema(executor.Config{}).Schema(), &ast.Type{NamedType: "AnnotationInput"})
 	return []string{
 		`setOrganizationVisibility(id: ` + acmeID + `, visibility: PRIVATE) { visibility }`,
 		`inviteMember(organizationID: ` + acmeID + `, email: "nia@example.com", roleID: "` + auth.RoleMember.String() + `") { id }`,

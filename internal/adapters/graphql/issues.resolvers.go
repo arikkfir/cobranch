@@ -10,12 +10,14 @@ import (
 	"errors"
 	"strings"
 
+	"cobranch.dev/internal/adapters/graphql/executor"
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/issues"
 )
 
 // Issues is the resolver for the issues field.
-func (r *archivedBranchResolver) Issues(ctx context.Context, obj *ArchivedBranch) ([]*BranchIssue, error) {
+func (r *archivedBranchResolver) Issues(ctx context.Context, obj *models.ArchivedBranch) ([]*models.BranchIssue, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -24,7 +26,7 @@ func (r *archivedBranchResolver) Issues(ctx context.Context, obj *ArchivedBranch
 	if err != nil {
 		return nil, err
 	}
-	links, err := r.IssueService.OfArchivedBranch(ctx, v.User, obj.orgID, obj.repoID, branchID)
+	links, err := r.IssueService.OfArchivedBranch(ctx, v.User, obj.OrgID, obj.RepoID, branchID)
 	if err != nil {
 		return nil, issueFail(ctx, err, "reading the archived branch's issues")
 	}
@@ -32,12 +34,12 @@ func (r *archivedBranchResolver) Issues(ctx context.Context, obj *ArchivedBranch
 }
 
 // Issues is the resolver for the issues field.
-func (r *branchResolver) Issues(ctx context.Context, obj *Branch) ([]*BranchIssue, error) {
+func (r *branchResolver) Issues(ctx context.Context, obj *models.Branch) ([]*models.BranchIssue, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
 	}
-	links, err := r.IssueService.OfBranch(ctx, v.User, obj.orgID, obj.repoID, obj.Name)
+	links, err := r.IssueService.OfBranch(ctx, v.User, obj.OrgID, obj.RepoID, obj.Name)
 	if err != nil {
 		return nil, issueFail(ctx, err, "reading the branch's issues")
 	}
@@ -45,7 +47,7 @@ func (r *branchResolver) Issues(ctx context.Context, obj *Branch) ([]*BranchIssu
 }
 
 // Access is the resolver for the access field.
-func (r *issueResolver) Access(ctx context.Context, obj *Issue) ([]*IssueGrant, error) {
+func (r *issueResolver) Access(ctx context.Context, obj *models.Issue) ([]*models.IssueGrant, error) {
 	v, orgID, err := issueOrg(ctx, obj.OrganizationID)
 	if err != nil {
 		return nil, err
@@ -61,7 +63,7 @@ func (r *issueResolver) Access(ctx context.Context, obj *Issue) ([]*IssueGrant, 
 }
 
 // Activity is the resolver for the activity field.
-func (r *issueResolver) Activity(ctx context.Context, obj *Issue) ([]*IssueEvent, error) {
+func (r *issueResolver) Activity(ctx context.Context, obj *models.Issue) ([]*models.IssueEvent, error) {
 	v, orgID, err := issueOrg(ctx, obj.OrganizationID)
 	if err != nil {
 		return nil, err
@@ -74,7 +76,7 @@ func (r *issueResolver) Activity(ctx context.Context, obj *Issue) ([]*IssueEvent
 }
 
 // Branches is the resolver for the branches field.
-func (r *issueResolver) Branches(ctx context.Context, obj *Issue) ([]*IssueBranch, error) {
+func (r *issueResolver) Branches(ctx context.Context, obj *models.Issue) ([]*models.IssueBranch, error) {
 	v, orgID, err := issueOrg(ctx, obj.OrganizationID)
 	if err != nil {
 		return nil, err
@@ -87,7 +89,7 @@ func (r *issueResolver) Branches(ctx context.Context, obj *Issue) ([]*IssueBranc
 }
 
 // Relations is the resolver for the relations field.
-func (r *issueResolver) Relations(ctx context.Context, obj *Issue) ([]*IssueRelation, error) {
+func (r *issueResolver) Relations(ctx context.Context, obj *models.Issue) ([]*models.IssueRelation, error) {
 	v, orgID, err := issueOrg(ctx, obj.OrganizationID)
 	if err != nil {
 		return nil, err
@@ -100,7 +102,7 @@ func (r *issueResolver) Relations(ctx context.Context, obj *Issue) ([]*IssueRela
 }
 
 // Artifacts is the resolver for the artifacts field.
-func (r *issueResolver) Artifacts(ctx context.Context, obj *Issue) ([]*IssueArtifact, error) {
+func (r *issueResolver) Artifacts(ctx context.Context, obj *models.Issue) ([]*models.IssueArtifact, error) {
 	v, orgID, err := issueOrg(ctx, obj.OrganizationID)
 	if err != nil {
 		return nil, err
@@ -113,7 +115,7 @@ func (r *issueResolver) Artifacts(ctx context.Context, obj *Issue) ([]*IssueArti
 }
 
 // CreateIssue is the resolver for the createIssue field.
-func (r *mutationResolver) CreateIssue(ctx context.Context, organizationID string, input IssueInput) (*Issue, error) {
+func (r *mutationResolver) CreateIssue(ctx context.Context, organizationID string, input models.IssueInput) (*models.Issue, error) {
 	v, orgID, err := issueOrg(ctx, organizationID)
 	if err != nil {
 		return nil, err
@@ -130,7 +132,7 @@ func (r *mutationResolver) CreateIssue(ctx context.Context, organizationID strin
 }
 
 // ImportIssue is the resolver for the importIssue field.
-func (r *mutationResolver) ImportIssue(ctx context.Context, organizationID string, input IssueImport) (*Issue, error) {
+func (r *mutationResolver) ImportIssue(ctx context.Context, organizationID string, input models.IssueImport) (*models.Issue, error) {
 	v, orgID, err := issueOrg(ctx, organizationID)
 	if err != nil {
 		return nil, err
@@ -147,7 +149,7 @@ func (r *mutationResolver) ImportIssue(ctx context.Context, organizationID strin
 }
 
 // UpdateIssue is the resolver for the updateIssue field.
-func (r *mutationResolver) UpdateIssue(ctx context.Context, organizationID string, number int, input IssuePatch, expectedVersion *int) (*Issue, error) {
+func (r *mutationResolver) UpdateIssue(ctx context.Context, organizationID string, number int, input models.IssuePatch, expectedVersion *int) (*models.Issue, error) {
 	v, orgID, err := issueOrg(ctx, organizationID)
 	if err != nil {
 		return nil, err
@@ -183,7 +185,7 @@ func (r *mutationResolver) DeleteIssue(ctx context.Context, organizationID strin
 }
 
 // LinkBranch is the resolver for the linkBranch field.
-func (r *mutationResolver) LinkBranch(ctx context.Context, organizationID string, repositoryID string, branch string, number int, verb *LinkVerb) (*BranchIssue, error) {
+func (r *mutationResolver) LinkBranch(ctx context.Context, organizationID string, repositoryID string, branch string, number int, verb *models.LinkVerb) (*models.BranchIssue, error) {
 	v, orgID, err := issueOrg(ctx, organizationID)
 	if err != nil {
 		return nil, err
@@ -204,7 +206,7 @@ func (r *mutationResolver) LinkBranch(ctx context.Context, organizationID string
 }
 
 // CreateLabel is the resolver for the createLabel field.
-func (r *mutationResolver) CreateLabel(ctx context.Context, organizationID string, input LabelInput) (*Label, error) {
+func (r *mutationResolver) CreateLabel(ctx context.Context, organizationID string, input models.LabelInput) (*models.Label, error) {
 	v, orgID, err := issueOrg(ctx, organizationID)
 	if err != nil {
 		return nil, err
@@ -224,7 +226,7 @@ func (r *mutationResolver) CreateLabel(ctx context.Context, organizationID strin
 }
 
 // UpdateLabel is the resolver for the updateLabel field.
-func (r *mutationResolver) UpdateLabel(ctx context.Context, organizationID string, id string, input LabelPatch, expectedVersion *int) (*Label, error) {
+func (r *mutationResolver) UpdateLabel(ctx context.Context, organizationID string, id string, input models.LabelPatch, expectedVersion *int) (*models.Label, error) {
 	v, orgID, labelID, version, err := labelOrg(ctx, organizationID, id, expectedVersion)
 	if err != nil {
 		return nil, err
@@ -254,7 +256,7 @@ func (r *mutationResolver) DeleteLabel(ctx context.Context, organizationID strin
 }
 
 // CreateIssueView is the resolver for the createIssueView field.
-func (r *mutationResolver) CreateIssueView(ctx context.Context, organizationID string, input IssueViewInput) (*IssueView, error) {
+func (r *mutationResolver) CreateIssueView(ctx context.Context, organizationID string, input models.IssueViewInput) (*models.IssueView, error) {
 	v, orgID, err := issueOrg(ctx, organizationID)
 	if err != nil {
 		return nil, err
@@ -270,7 +272,7 @@ func (r *mutationResolver) CreateIssueView(ctx context.Context, organizationID s
 }
 
 // UpdateIssueView is the resolver for the updateIssueView field.
-func (r *mutationResolver) UpdateIssueView(ctx context.Context, organizationID string, id string, input IssueViewPatch, expectedVersion *int) (*IssueView, error) {
+func (r *mutationResolver) UpdateIssueView(ctx context.Context, organizationID string, id string, input models.IssueViewPatch, expectedVersion *int) (*models.IssueView, error) {
 	v, orgID, err := issueOrg(ctx, organizationID)
 	if err != nil {
 		return nil, err
@@ -305,7 +307,7 @@ func (r *mutationResolver) DeleteIssueView(ctx context.Context, organizationID s
 }
 
 // PinIssueView is the resolver for the pinIssueView field.
-func (r *mutationResolver) PinIssueView(ctx context.Context, organizationID string, id string) (*IssueView, error) {
+func (r *mutationResolver) PinIssueView(ctx context.Context, organizationID string, id string) (*models.IssueView, error) {
 	v, orgID, err := issueOrg(ctx, organizationID)
 	if err != nil {
 		return nil, err
@@ -346,7 +348,7 @@ func (r *mutationResolver) UnlinkBranch(ctx context.Context, organizationID stri
 }
 
 // AddIssueRelation is the resolver for the addIssueRelation field.
-func (r *mutationResolver) AddIssueRelation(ctx context.Context, organizationID string, number int, kind IssueRelationKind, other int) (*IssueRelation, error) {
+func (r *mutationResolver) AddIssueRelation(ctx context.Context, organizationID string, number int, kind models.IssueRelationKind, other int) (*models.IssueRelation, error) {
 	v, orgID, err := issueOrg(ctx, organizationID)
 	if err != nil {
 		return nil, err
@@ -359,7 +361,7 @@ func (r *mutationResolver) AddIssueRelation(ctx context.Context, organizationID 
 }
 
 // RemoveIssueRelation is the resolver for the removeIssueRelation field.
-func (r *mutationResolver) RemoveIssueRelation(ctx context.Context, organizationID string, number int, kind IssueRelationKind, other int) (bool, error) {
+func (r *mutationResolver) RemoveIssueRelation(ctx context.Context, organizationID string, number int, kind models.IssueRelationKind, other int) (bool, error) {
 	v, orgID, err := issueOrg(ctx, organizationID)
 	if err != nil {
 		return false, err
@@ -390,7 +392,7 @@ func (r *mutationResolver) PlaceIssueInEpic(ctx context.Context, organizationID 
 }
 
 // ShareIssue is the resolver for the shareIssue field.
-func (r *mutationResolver) ShareIssue(ctx context.Context, organizationID string, number int, principalID string, role IssueRole) (bool, error) {
+func (r *mutationResolver) ShareIssue(ctx context.Context, organizationID string, number int, principalID string, role models.IssueRole) (bool, error) {
 	v, orgID, err := issueOrg(ctx, organizationID)
 	if err != nil {
 		return false, err
@@ -422,7 +424,7 @@ func (r *mutationResolver) UnshareIssue(ctx context.Context, organizationID stri
 }
 
 // Issues is the resolver for the issues field.
-func (r *organizationResolver) Issues(ctx context.Context, obj *Organization, view *string, filter *IssueFilter, groupBy []IssueGroupProperty, sort []*IssueSortKey, group []string, repositoryID *string, epicNumber *int, first int, after *string) (*IssuePage, error) {
+func (r *organizationResolver) Issues(ctx context.Context, obj *models.Organization, view *string, filter *models.IssueFilter, groupBy []models.IssueGroupProperty, sort []*models.IssueSortKey, group []string, repositoryID *string, epicNumber *int, first int, after *string) (*models.IssuePage, error) {
 	v, orgID, err := issueOrg(ctx, obj.ID)
 	if err != nil {
 		return nil, err
@@ -442,7 +444,7 @@ func (r *organizationResolver) Issues(ctx context.Context, obj *Organization, vi
 	if err != nil {
 		return nil, viewFail(ctx, err, "listing the issues")
 	}
-	out := &IssuePage{Issues: mapAll(page.Issues, issueOf)}
+	out := &models.IssuePage{Issues: mapAll(page.Issues, issueOf)}
 	if page.Next != "" {
 		out.NextCursor = &page.Next
 	}
@@ -450,7 +452,7 @@ func (r *organizationResolver) Issues(ctx context.Context, obj *Organization, vi
 }
 
 // IssueGroups is the resolver for the issueGroups field.
-func (r *organizationResolver) IssueGroups(ctx context.Context, obj *Organization, view *string, filter *IssueFilter, groupBy []IssueGroupProperty, repositoryID *string, epicNumber *int) (*IssueGroups, error) {
+func (r *organizationResolver) IssueGroups(ctx context.Context, obj *models.Organization, view *string, filter *models.IssueFilter, groupBy []models.IssueGroupProperty, repositoryID *string, epicNumber *int) (*models.IssueGroups, error) {
 	v, orgID, err := issueOrg(ctx, obj.ID)
 	if err != nil {
 		return nil, err
@@ -463,11 +465,11 @@ func (r *organizationResolver) IssueGroups(ctx context.Context, obj *Organizatio
 	if err != nil {
 		return nil, viewFail(ctx, err, "counting the issues")
 	}
-	return &IssueGroups{GroupBy: groupByNames(groups.GroupBy), Count: groups.Count, Groups: mapAll(groups.Groups, issueGroupOf)}, nil
+	return &models.IssueGroups{GroupBy: groupByNames(groups.GroupBy), Count: groups.Count, Groups: mapAll(groups.Groups, issueGroupOf)}, nil
 }
 
 // IssueViews is the resolver for the issueViews field.
-func (r *organizationResolver) IssueViews(ctx context.Context, obj *Organization) ([]*IssueView, error) {
+func (r *organizationResolver) IssueViews(ctx context.Context, obj *models.Organization) ([]*models.IssueView, error) {
 	v, orgID, err := issueOrg(ctx, obj.ID)
 	if err != nil {
 		return nil, err
@@ -480,7 +482,7 @@ func (r *organizationResolver) IssueViews(ctx context.Context, obj *Organization
 }
 
 // IssueView is the resolver for the issueView field.
-func (r *organizationResolver) IssueView(ctx context.Context, obj *Organization, id string) (*IssueView, error) {
+func (r *organizationResolver) IssueView(ctx context.Context, obj *models.Organization, id string) (*models.IssueView, error) {
 	v, orgID, err := issueOrg(ctx, obj.ID)
 	if err != nil {
 		return nil, err
@@ -496,7 +498,7 @@ func (r *organizationResolver) IssueView(ctx context.Context, obj *Organization,
 }
 
 // Issue is the resolver for the issue field.
-func (r *organizationResolver) Issue(ctx context.Context, obj *Organization, number int) (*Issue, error) {
+func (r *organizationResolver) Issue(ctx context.Context, obj *models.Organization, number int) (*models.Issue, error) {
 	v, orgID, err := issueOrg(ctx, obj.ID)
 	if err != nil {
 		return nil, err
@@ -512,7 +514,7 @@ func (r *organizationResolver) Issue(ctx context.Context, obj *Organization, num
 }
 
 // IssueDescriptionPreview is the resolver for the issueDescriptionPreview field.
-func (r *organizationResolver) IssueDescriptionPreview(ctx context.Context, obj *Organization, description string) (*IssueDescriptionPreview, error) {
+func (r *organizationResolver) IssueDescriptionPreview(ctx context.Context, obj *models.Organization, description string) (*models.IssueDescriptionPreview, error) {
 	v, orgID, err := issueOrg(ctx, obj.ID)
 	if err != nil {
 		return nil, err
@@ -521,7 +523,7 @@ func (r *organizationResolver) IssueDescriptionPreview(ctx context.Context, obj 
 	if err != nil {
 		return nil, issueFail(ctx, err, "previewing the description")
 	}
-	out := &IssueDescriptionPreview{DescriptionFormat: IssueDescriptionFormat(strings.ToUpper(string(preview.Format)))}
+	out := &models.IssueDescriptionPreview{DescriptionFormat: models.IssueDescriptionFormat(strings.ToUpper(string(preview.Format)))}
 	if preview.HTML != "" {
 		out.DescriptionHTML = &preview.HTML
 	}
@@ -529,7 +531,7 @@ func (r *organizationResolver) IssueDescriptionPreview(ctx context.Context, obj 
 }
 
 // Labels is the resolver for the labels field.
-func (r *organizationResolver) Labels(ctx context.Context, obj *Organization) ([]*Label, error) {
+func (r *organizationResolver) Labels(ctx context.Context, obj *models.Organization) ([]*models.Label, error) {
 	v, orgID, err := issueOrg(ctx, obj.ID)
 	if err != nil {
 		return nil, err
@@ -541,7 +543,7 @@ func (r *organizationResolver) Labels(ctx context.Context, obj *Organization) ([
 	return mapAll(labels, labelOf), nil
 }
 
-// Issue returns IssueResolver implementation.
-func (r *Resolver) Issue() IssueResolver { return &issueResolver{r} }
+// Issue returns executor.IssueResolver implementation.
+func (r *Resolver) Issue() executor.IssueResolver { return &issueResolver{r} }
 
 type issueResolver struct{ *Resolver }

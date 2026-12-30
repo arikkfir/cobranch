@@ -1,13 +1,16 @@
-# gqlgen's settings: generated.go and models_gen.go from api/graphql/, resolved by the methods gqlgen keeps in
-# schema.resolvers.go, on resolver.go's Resolver.
+# gqlgen's settings: package models has the schema's types and package executor what runs a query, both from
+# api/graphql/, resolved by the methods gqlgen keeps in schema.resolvers.go, on resolver.go's Resolver. They are apart
+# from the resolvers, so that a change to a resolver compiles without them (docs/cobranch/designs/repository.mdx).
 schema:
   - ../../../api/graphql/*.graphqls
 exec:
-  filename: generated.go
-  package: graphql
+  layout: follow-schema
+  dir: executor
+  filename_template: "{name}.generated.go"
+  package: executor
 model:
-  filename: models_gen.go
-  package: graphql
+  filename: models/models_gen.go
+  package: models
 resolver:
   layout: follow-schema
   dir: .
@@ -15,6 +18,8 @@ resolver:
   filename_template: "{name}.resolvers.go"
   type: Resolver
 omit_gqlgen_version_in_file_notice: true
+# handler.go sets no limit on a query's complexity.
+omit_complexity: true
 skip_mod_tidy: true
 # visitors.go reads @visitor off each field's definition: gqlgen calls nothing for it.
 directives:
@@ -87,27 +92,27 @@ models:
       relations: { resolver: true }
       artifacts: { resolver: true }
       access: { resolver: true }
-  # code.go's, which knows the repository its issue and environments resolve from.
+  # models/records.go's, which knows the repository its issue and environments resolve from.
   Branch:
-    model: cobranch.dev/internal/adapters/graphql.Branch
+    model: cobranch.dev/internal/adapters/graphql/models.Branch
     fields:
       issue: { resolver: true }
       environments: { resolver: true }
       description: { resolver: true }
-  # code.go's, which knows the repository its issue resolves from.
+  # models/records.go's, which knows the repository its issue resolves from.
   ArchivedBranch:
-    model: cobranch.dev/internal/adapters/graphql.ArchivedBranch
+    model: cobranch.dev/internal/adapters/graphql/models.ArchivedBranch
     fields:
       issue: { resolver: true }
       description: { resolver: true }
-  # code.go's, which knows the read its issues come with.
+  # models/records.go's, which knows the read its issues come with.
   CommitBranch:
-    model: cobranch.dev/internal/adapters/graphql.CommitBranch
+    model: cobranch.dev/internal/adapters/graphql/models.CommitBranch
     fields:
       issues: { resolver: true }
-  # jobs.go's, which knows the repository its logs resolve from.
+  # models/records.go's, which knows the repository its logs resolve from.
   Run:
-    model: cobranch.dev/internal/adapters/graphql.Run
+    model: cobranch.dev/internal/adapters/graphql/models.Run
     fields:
       logs: { resolver: true }
       steps: { resolver: true }

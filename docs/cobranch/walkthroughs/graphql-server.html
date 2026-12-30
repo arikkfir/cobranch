@@ -21,7 +21,7 @@
   <div class="facts">
     <div class="fact"><b>Runs as</b>Deployment, 2 replicas; reads <code>pods/log</code> in the job namespaces</div>
     <div class="fact"><b>Wiring</b><code>cmd/cobranch/server.go</code> (<code>graphqlServer</code>, pattern <code>/{$}</code>)</div>
-    <div class="fact"><b>Contract</b><code>api/graphql/*.graphqls</code>: 13 files, 3.1k lines → gqlgen → 66k generated</div>
+    <div class="fact"><b>Contract</b><code>api/graphql/*.graphqls</code>: 13 files, 3.1k lines → gqlgen → 66k generated, in packages <code>models</code> and <code>executor</code></div>
     <div class="fact"><b>Transport</b><code>adapters/graphql</code>: 6.2k hand-written lines</div>
     <div class="fact"><b>Shape</b>6 root query fields, about 100 mutations, 3 subscriptions</div>
     <div class="fact"><b>Callers today</b>Scripts and SDKs. The <a href="console.html">Console</a> calls only REST</div>
@@ -37,7 +37,7 @@
     <tr><td class="p">handler.go</td><td>Builds the gqlgen server: GET, POST and WebSocket transports, introspection on, a field timer for metrics. A WebSocket accepts only the Console's origin and lives an hour at most, with a ping every 30 seconds</td></tr>
     <tr><td class="p">resolver.go</td><td>The <code>Resolver</code> holds the services, as small interfaces (<code>Sessions</code>, <code>Orgs</code>, <code>Code</code>, …)</td></tr>
     <tr><td class="p">&lt;area&gt;.resolvers.go</td><td>gqlgen's stubs, filled in: one method per field. A file per schema file</td></tr>
-    <tr><td class="p">&lt;area&gt;.go</td><td>The mapping between domain values and the generated models, cursors, and error translation</td></tr>
+    <tr><td class="p">&lt;area&gt;.go</td><td>The mapping between domain values and the types of package <code>models</code>, cursors, and error translation</td></tr>
     <tr><td class="p">viewer.go</td><td>The viewer from the request's context, as <code>server.Authenticate</code> put it there</td></tr>
     <tr><td class="p">metrics.go</td><td>How long each field takes, exported over OpenTelemetry</td></tr>
   </table></div>
@@ -71,7 +71,7 @@
 flow("d1",[[["c","act","API client"]],
  [["m","adp","middleware\nCORS, health,\nAuthenticate"]],
  [["g","adp","GET"],["p","adp","POST"],["w","adp","WebSocket\nsubscriptions"]],
- [["x","adp","generated.go\nexecutable schema"]],
+ [["x","adp","package executor\nexecutable schema"]],
  [["r","adp","*.resolvers.go\none method per field"]],
  [["svc","svc","11 services\nthe same as REST's"]],
  [["pg","store","PostgreSQL","postgresql"],["git","adp","git-server","git-server"]]],

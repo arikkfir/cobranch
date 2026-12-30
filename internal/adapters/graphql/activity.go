@@ -8,25 +8,26 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/git"
 )
 
 // attentionNeeds are the needs as the API names them.
-var attentionNeeds = map[code.Need]AttentionNeed{code.NeedFix: AttentionNeedFix, code.NeedReview: AttentionNeedReview,
-	code.NeedMerge: AttentionNeedMerge, code.NeedWatch: AttentionNeedWatch}
+var attentionNeeds = map[code.Need]models.AttentionNeed{code.NeedFix: models.AttentionNeedFix, code.NeedReview: models.AttentionNeedReview,
+	code.NeedMerge: models.AttentionNeedMerge, code.NeedWatch: models.AttentionNeedWatch}
 
 // attentionBranches is list as the API shows it, each branch of its repository of obj, which its issue and
 // environments resolve from.
-func attentionBranches(ctx context.Context, obj *Organization, list []code.Attention) ([]*AttentionBranch, error) {
+func attentionBranches(ctx context.Context, obj *models.Organization, list []code.Attention) ([]*models.AttentionBranch, error) {
 	orgID, err := parseID(ctx, obj.ID, "organization")
 	if err != nil {
 		return nil, err
 	}
-	return mapAll(list, func(a code.Attention) *AttentionBranch {
+	return mapAll(list, func(a code.Attention) *models.AttentionBranch {
 		b := branch(a.Branch)
-		b.orgID, b.repoID = orgID, a.RepoID
-		return &AttentionBranch{Repository: a.Repo, Branch: b, Need: attentionNeeds[a.Need]}
+		b.OrgID, b.RepoID = orgID, a.RepoID
+		return &models.AttentionBranch{Repository: a.Repo, Branch: b, Need: attentionNeeds[a.Need]}
 	}), nil
 }
 
@@ -60,8 +61,8 @@ func nextCursor(at time.Time, id uuid.UUID) *string {
 }
 
 // activityPage is page as the API shows it.
-func activityPage(page code.ActivityPage) *ActivityPage {
-	out := &ActivityPage{Activity: mapAll(page.Activity, activity)}
+func activityPage(page code.ActivityPage) *models.ActivityPage {
+	out := &models.ActivityPage{Activity: mapAll(page.Activity, activity)}
 	if page.Next != (code.ActivityCursor{}) {
 		out.NextCursor = nextCursor(page.Next.At, page.Next.ID)
 	}
@@ -69,20 +70,22 @@ func activityPage(page code.ActivityPage) *ActivityPage {
 }
 
 // activity is x as the API shows it, with only what its kind names.
-func activity(x code.Activity) *Activity {
-	out := &Activity{ID: x.ID.String(), At: x.At.UTC(), Kind: ActivityKind(strings.ToUpper(string(x.Kind))), Repository: x.Repo,
-		Actor: &Actor{ID: x.Actor.ID.String(), DisplayName: x.Actor.DisplayName, Username: optional(x.Actor.Username),
+func activity(x code.Activity) *models.Activity {
+	out := &models.Activity{ID: x.ID.String(), At: x.At.UTC(), Kind: models.ActivityKind(strings.ToUpper(string(x.Kind))), Repository: x.Repo,
+		Actor: &models.Actor{ID: x.Actor.ID.String(), DisplayName: x.Actor.DisplayName, Username: optional(x.Actor.Username),
 			Kind: x.Actor.Kind}, App: appOf(x.Actor.App)}
 	switch x.Kind {
 	case code.ActivityPushed, code.ActivityMerged:
-		out.Refs = mapAll(x.Refs, func(u git.RefUpdate) *RefUpdate { return &RefUpdate{Name: u.Name, OldSha: u.Old, NewSha: u.New} })
+		out.Refs = mapAll(x.Refs, func(u git.RefUpdate) *models.RefUpdate {
+			return &models.RefUpdate{Name: u.Name, OldSha: u.Old, NewSha: u.New}
+		})
 		out.Commits = &x.CommitCount
 		if x.RestoredBranchID != uuid.Nil {
 			id := x.RestoredBranchID.String()
 			out.RestoredBranchID = &id
 		}
 		if x.Kind == code.ActivityMerged {
-			out.MergedHeads = mapAll(x.MergedHeads, func(h git.Head) *MergedHead { return &MergedHead{Branch: h.Branch, Sha: h.SHA} })
+			out.MergedHeads = mapAll(x.MergedHeads, func(h git.Head) *models.MergedHead { return &models.MergedHead{Branch: h.Branch, Sha: h.SHA} })
 		}
 	case code.ActivityReviewed:
 		state := reviewStates[x.Review]
@@ -95,9 +98,9 @@ func activity(x code.Activity) *Activity {
 	case code.ActivityDelivered:
 		out.Sha = nonEmpty(x.SHA)
 		d := x.Delivery
-		out.Delivery = &ActivityDelivery{Number: int(d.Number), Kind: DeliveryKind(strings.ToUpper(string(d.Kind))), EnvironmentBranch: nonEmpty(d.Environment),
+		out.Delivery = &models.ActivityDelivery{Number: int(d.Number), Kind: models.DeliveryKind(strings.ToUpper(string(d.Kind))), EnvironmentBranch: nonEmpty(d.Environment),
 			Tag:   nonEmpty(d.Tag),
-			State: DeliveryState(strings.ToUpper(string(d.State)))}
+			State: models.DeliveryState(strings.ToUpper(string(d.State)))}
 	case code.ActivityMirrorDrifted, code.ActivityMirrorFailed:
 		out.Mirror = activityMirror(x)
 	case code.ActivityCreated:
@@ -107,10 +110,10 @@ func activity(x code.Activity) *Activity {
 
 // activityMirror is what x says of its mirror as the API shows it: a drift its count and how the sync that found it
 // ended, a failure its reason.
-func activityMirror(x code.Activity) *ActivityMirror {
-	out := &ActivityMirror{URL: x.Mirror.URL}
+func activityMirror(x code.Activity) *models.ActivityMirror {
+	out := &models.ActivityMirror{URL: x.Mirror.URL}
 	if x.Kind == code.ActivityMirrorDrifted {
-		result := MirrorSyncResult(strings.ToUpper(string(x.Mirror.SyncResult)))
+		result := models.MirrorSyncResult(strings.ToUpper(string(x.Mirror.SyncResult)))
 		out.DriftedRefCount, out.SyncResult = &x.Mirror.DriftedRefCount, &result
 	} else {
 		out.Reason = &x.Mirror.Reason

@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/orgs"
 	"cobranch.dev/internal/services/repos"
@@ -41,9 +42,9 @@ func upper[V ~string](value V) string {
 }
 
 // repository is r as the API shows it; its lazy fields resolve on their own.
-func repository(r repos.Repository) *Repository {
-	out := &Repository{ID: r.ID.String(), OrganizationID: r.OrgID.String(), Slug: r.Slug, Name: r.Name, Description: r.Description,
-		ObjectFormat: r.ObjectFormat, Visibility: RepositoryVisibility(upper(r.Visibility)),
+func repository(r repos.Repository) *models.Repository {
+	out := &models.Repository{ID: r.ID.String(), OrganizationID: r.OrgID.String(), Slug: r.Slug, Name: r.Name, Description: r.Description,
+		ObjectFormat: r.ObjectFormat, Visibility: models.RepositoryVisibility(upper(r.Visibility)),
 		CreatedAt: r.CreatedAt}
 	if r.CreatedBy != uuid.Nil {
 		id := r.CreatedBy.String()
@@ -53,8 +54,8 @@ func repository(r repos.Repository) *Repository {
 }
 
 // repositorySummary is s as the API shows it.
-func repositorySummary(s repos.Summary) *RepositorySummary {
-	out := &RepositorySummary{OpenBranches: s.OpenBranches, ReadyBranches: s.ReadyBranches, MainStatus: MainStatus(strings.ToUpper(string(s.Main))),
+func repositorySummary(s repos.Summary) *models.RepositorySummary {
+	out := &models.RepositorySummary{OpenBranches: s.OpenBranches, ReadyBranches: s.ReadyBranches, MainStatus: models.MainStatus(strings.ToUpper(string(s.Main))),
 		Working: s.Working}
 	if !s.LastPushAt.IsZero() {
 		at := s.LastPushAt.UTC()
@@ -66,18 +67,18 @@ func repositorySummary(s repos.Summary) *RepositorySummary {
 	return out
 }
 
-func repositoryAccess(a repos.Access) *RepositoryAccess {
-	return &RepositoryAccess{PrincipalID: a.Principal.ID.String(), Kind: string(a.Principal.Kind), DisplayName: a.Principal.DisplayName,
+func repositoryAccess(a repos.Access) *models.RepositoryAccess {
+	return &models.RepositoryAccess{PrincipalID: a.Principal.ID.String(), Kind: string(a.Principal.Kind), DisplayName: a.Principal.DisplayName,
 		Username: optional(a.Principal.Username), Roles: mapAll(a.Roles, role), Grants: mapAll(a.Grants, repositoryGrant)}
 }
 
 // repositoryGrant is a role that reaches a repository as the API answers it.
-func repositoryGrant(g repos.Grant) *RepositoryGrant {
-	return &RepositoryGrant{Role: role(g.Role), Through: string(g.Through), Since: g.Since.UTC()}
+func repositoryGrant(g repos.Grant) *models.RepositoryGrant {
+	return &models.RepositoryGrant{Role: role(g.Role), Through: string(g.Through), Since: g.Since.UTC()}
 }
 
 // repositoryInput is input as the domain takes it.
-func repositoryInput(input RepositoryInput) repos.Input {
+func repositoryInput(input models.RepositoryInput) repos.Input {
 	in := repos.Input{Slug: input.Slug}
 	for field, value := range map[*string]*string{&in.Name: input.Name, &in.Description: input.Description} {
 		if value != nil {
@@ -88,7 +89,7 @@ func repositoryInput(input RepositoryInput) repos.Input {
 }
 
 // repoOf is the viewer of a repository's field, and the repository's ID.
-func repoOf(ctx context.Context, obj *Repository) (repos.Viewer, uuid.UUID, error) {
+func repoOf(ctx context.Context, obj *models.Repository) (repos.Viewer, uuid.UUID, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return repos.Viewer{}, uuid.Nil, err
@@ -101,7 +102,7 @@ func repoOf(ctx context.Context, obj *Repository) (repos.Viewer, uuid.UUID, erro
 }
 
 // resolveRepo answers a repository's field through read, for the viewer.
-func resolveRepo[T any](ctx context.Context, obj *Repository, read func(context.Context, repos.Viewer, uuid.UUID) (T, error), what string) (T, error) {
+func resolveRepo[T any](ctx context.Context, obj *models.Repository, read func(context.Context, repos.Viewer, uuid.UUID) (T, error), what string) (T, error) {
 	var zero T
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {

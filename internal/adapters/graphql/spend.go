@@ -7,6 +7,7 @@ import (
 	"github.com/99designs/gqlgen/graphql"
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/agents"
 )
 
@@ -28,11 +29,11 @@ func parseUSD(ctx context.Context, s, code string) (agents.USD, error) {
 }
 
 // modelOf is m as the API shows it; SetModel's model parameter shadows a function named model.
-func modelOf(m agents.Model) *Model {
-	out := &Model{Provider: m.Provider, Name: m.Name, InputPrice: m.Prices.Input.String(), CacheReadPrice: m.Prices.CacheRead.String(),
+func modelOf(m agents.Model) *models.Model {
+	out := &models.Model{Provider: m.Provider, Name: m.Name, InputPrice: m.Prices.Input.String(), CacheReadPrice: m.Prices.CacheRead.String(),
 		CacheWritePrice: m.Prices.CacheWrite.String(), OutputPrice: m.Prices.Output.String(), MaxInputTokens: optionalCount(m.MaxInputTokens),
 		MaxOutputTokens: optionalCount(m.MaxOutputTokens), Listed: m.Listed, Default: m.IsDefault,
-		Agents: make([]*PrincipalRef, 0, len(m.Agents)), CreatedAt: m.UpdatedAt.UTC(), UpdatedAt: m.UpdatedAt.UTC(), Version: int(m.Version)}
+		Agents: make([]*models.PrincipalRef, 0, len(m.Agents)), CreatedAt: m.UpdatedAt.UTC(), UpdatedAt: m.UpdatedAt.UTC(), Version: int(m.Version)}
 	if !m.DeprecationDate.IsZero() {
 		out.DeprecationDate = new(m.DeprecationDate.Format(time.DateOnly))
 	}
@@ -87,7 +88,7 @@ func capOrClear(ctx context.Context, field graphql.Omittable[*string]) (*agents.
 
 // usage is a reported call as the domain takes it, its absent counts 0, or a BAD_USER_INPUT error for an ID or a cost
 // that isn't one.
-func usage(ctx context.Context, in TaskUsageInput) (agents.Usage, error) {
+func usage(ctx context.Context, in models.TaskUsageInput) (agents.Usage, error) {
 	id, err := uuid.Parse(in.ID)
 	if err != nil {
 		return agents.Usage{}, refuse(ctx, badUserInput, "spend.id_invalid", "not an ID")
@@ -114,25 +115,25 @@ func count(n *int) int64 {
 }
 
 // organizationSpend is what the agents spent in month, as the API shows it.
-func organizationSpend(month agents.Month, r agents.Report) *OrganizationSpend {
-	return &OrganizationSpend{Month: month.Name, Zone: month.Zone, Since: r.Since.UTC(), Until: r.Until.UTC(),
-		Agents: mapAll(r.Agents, func(s agents.AgentSpend) *AgentSpend {
-			out := &AgentSpend{Agent: agentPrincipal(&s.Agent), Provider: optional(s.Provider), Model: optional(s.Model), Cap: optionalUSD(s.Cap),
+func organizationSpend(month agents.Month, r agents.Report) *models.OrganizationSpend {
+	return &models.OrganizationSpend{Month: month.Name, Zone: month.Zone, Since: r.Since.UTC(), Until: r.Until.UTC(),
+		Agents: mapAll(r.Agents, func(s agents.AgentSpend) *models.AgentSpend {
+			out := &models.AgentSpend{Agent: agentPrincipal(&s.Agent), Provider: optional(s.Provider), Model: optional(s.Model), Cap: optionalUSD(s.Cap),
 				Tasks: int(s.TaskCount), FailedOnCap: int(s.Outcomes.CappedCount), Active: int(s.Outcomes.ActiveCount), Outcomes: taskOutcomes(s.Outcomes),
 				SpentUsd: s.Spent.String()}
 			if s.Costliest != nil {
-				out.CostliestTask = &TaskCost{Number: int(s.Costliest.Number), Title: s.Costliest.Title, SpentUsd: s.Costliest.Spent.String()}
+				out.CostliestTask = &models.TaskCost{Number: int(s.Costliest.Number), Title: s.Costliest.Title, SpentUsd: s.Costliest.Spent.String()}
 			}
 			return out
 		}),
-		Models: mapAll(r.Models, func(m agents.ModelSpend) *ModelSpend {
-			return &ModelSpend{Provider: m.Provider, Model: m.Model, Tasks: int(m.TaskCount), InputTokens: m.InputTokens, CacheReadTokens: m.CacheReadTokens,
+		Models: mapAll(r.Models, func(m agents.ModelSpend) *models.ModelSpend {
+			return &models.ModelSpend{Provider: m.Provider, Model: m.Model, Tasks: int(m.TaskCount), InputTokens: m.InputTokens, CacheReadTokens: m.CacheReadTokens,
 				CacheWriteTokens: m.CacheWriteTokens, OutputTokens: m.OutputTokens, SpentUsd: m.Spent.String()}
 		})}
 }
 
 // taskOutcomes is o as the API shows it.
-func taskOutcomes(o agents.TaskOutcomes) *TaskOutcomes {
-	out := TaskOutcomes(o)
+func taskOutcomes(o agents.TaskOutcomes) *models.TaskOutcomes {
+	out := models.TaskOutcomes(o)
 	return &out
 }

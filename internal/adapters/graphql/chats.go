@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/orgs"
@@ -33,24 +34,24 @@ type Chats interface {
 }
 
 // updateKinds are the kinds of a chat's updates as the API shows them.
-var updateKinds = map[chats.UpdateKind]ChatUpdateKind{
-	chats.ThreadStarted: ChatUpdateKindThreadStarted, chats.MessagePosted: ChatUpdateKindMessagePosted,
-	chats.MessageEdited: ChatUpdateKindMessageEdited, chats.MessageDeleted: ChatUpdateKindMessageDeleted,
-	chats.ThreadResolved: ChatUpdateKindThreadResolved, chats.ThreadReopened: ChatUpdateKindThreadReopened,
+var updateKinds = map[chats.UpdateKind]models.ChatUpdateKind{
+	chats.ThreadStarted: models.ChatUpdateKindThreadStarted, chats.MessagePosted: models.ChatUpdateKindMessagePosted,
+	chats.MessageEdited: models.ChatUpdateKindMessageEdited, chats.MessageDeleted: models.ChatUpdateKindMessageDeleted,
+	chats.ThreadResolved: models.ChatUpdateKindThreadResolved, chats.ThreadReopened: models.ChatUpdateKindThreadReopened,
 }
 
-func chatThread(t chats.Thread) *ChatThread {
-	out := &ChatThread{ID: t.ID.String(), Outdated: t.Outdated, StartedBy: commitPrincipal(t.StartedBy), CreatedAt: t.CreatedAt.UTC(),
+func chatThread(t chats.Thread) *models.ChatThread {
+	out := &models.ChatThread{ID: t.ID.String(), Outdated: t.Outdated, StartedBy: commitPrincipal(t.StartedBy), CreatedAt: t.CreatedAt.UTC(),
 		ResolvedAt: utc(t.ResolvedAt), ResolvedBy: commitPrincipal(t.ResolvedBy), Version: int(t.Version)}
 	if t.ReviewID != nil {
 		id := t.ReviewID.String()
 		out.ReviewID = &id
 	}
 	if a := t.Anchor; a != nil {
-		out.Anchor = &ChatAnchor{Sha: a.SHA, Path: a.Path, StartLine: a.StartLine, EndLine: a.EndLine}
+		out.Anchor = &models.ChatAnchor{Sha: a.SHA, Path: a.Path, StartLine: a.StartLine, EndLine: a.EndLine}
 	}
 	if p := t.Position; p != nil {
-		out.Position = &ChatPosition{Side: DiffSide(strings.ToUpper(string(p.Side))), Sha: p.SHA, Path: p.Path, StartLine: p.StartLine, EndLine: p.EndLine, Changed: p.Changed}
+		out.Position = &models.ChatPosition{Side: models.DiffSide(strings.ToUpper(string(p.Side))), Sha: p.SHA, Path: p.Path, StartLine: p.StartLine, EndLine: p.EndLine, Changed: p.Changed}
 	}
 	if t.Messages != nil {
 		out.Messages = mapAll(t.Messages, chatMessage)
@@ -58,8 +59,8 @@ func chatThread(t chats.Thread) *ChatThread {
 	return out
 }
 
-func chatMessage(m chats.Message) *ChatMessage {
-	out := &ChatMessage{ID: m.ID.String(), ThreadID: m.ThreadID.String(), URL: m.URL, Body: m.Body, HTML: m.HTML, Author: commitPrincipal(m.Author),
+func chatMessage(m chats.Message) *models.ChatMessage {
+	out := &models.ChatMessage{ID: m.ID.String(), ThreadID: m.ThreadID.String(), URL: m.URL, Body: m.Body, HTML: m.HTML, Author: commitPrincipal(m.Author),
 		CreatedAt: m.CreatedAt.UTC(), EditedAt: utc(m.EditedAt), DeletedAt: utc(m.DeletedAt), DeletedBy: commitPrincipal(m.DeletedBy), Version: int(m.Version)}
 	if m.Task != nil {
 		id, number := m.Task.ID.String(), int(m.Task.Number)
@@ -70,7 +71,7 @@ func chatMessage(m chats.Message) *ChatMessage {
 		out.AskedTaskID, out.AskedTaskNumber, out.AskedAgent = &id, &number, commitPrincipal(&m.Asked.Agent)
 	}
 	if a := m.Artifact; a != nil {
-		out.Artifact = &ChatArtifact{ID: a.ID.String(), Title: a.Title, Kind: ArtifactKind(strings.ToUpper(a.Kind))}
+		out.Artifact = &models.ChatArtifact{ID: a.ID.String(), Title: a.Title, Kind: models.ArtifactKind(strings.ToUpper(a.Kind))}
 	}
 	if m.ReviewID != nil {
 		id := m.ReviewID.String()
@@ -88,8 +89,8 @@ func utc(at *time.Time) *time.Time {
 	return &in
 }
 
-func chatUpdate(u chats.Update) *ChatUpdate {
-	out := &ChatUpdate{Cursor: strconv.FormatInt(u.Cursor, 10), Kind: updateKinds[u.Kind], Thread: chatThread(u.Thread)}
+func chatUpdate(u chats.Update) *models.ChatUpdate {
+	out := &models.ChatUpdate{Cursor: strconv.FormatInt(u.Cursor, 10), Kind: updateKinds[u.Kind], Thread: chatThread(u.Thread)}
 	if u.Message != nil {
 		out.Message = chatMessage(*u.Message)
 	}
@@ -156,7 +157,7 @@ func (r *Resolver) issueChatOf(ctx context.Context, organizationID string, numbe
 }
 
 // chatPage reads a page of the subject's chat, of at most first threads, from the one before after names.
-func (r *Resolver) chatPage(ctx context.Context, v chats.Viewer, subj chats.Subject, first int, after *string) (*ChatPage, error) {
+func (r *Resolver) chatPage(ctx context.Context, v chats.Viewer, subj chats.Subject, first int, after *string) (*models.ChatPage, error) {
 	before := uuid.Nil
 	if after != nil && *after != "" {
 		var err error
@@ -168,7 +169,7 @@ func (r *Resolver) chatPage(ctx context.Context, v chats.Viewer, subj chats.Subj
 	if err != nil {
 		return nil, fail(ctx, err, subjectKind(subj), "reading the chat")
 	}
-	out := &ChatPage{Threads: mapAll(page.Threads, chatThread), UpdatesCursor: strconv.FormatInt(page.After, 10)}
+	out := &models.ChatPage{Threads: mapAll(page.Threads, chatThread), UpdatesCursor: strconv.FormatInt(page.After, 10)}
 	if page.Next != uuid.Nil {
 		next := page.Next.String()
 		out.NextCursor = &next
@@ -182,7 +183,7 @@ func subjectKind(subj chats.Subject) string {
 }
 
 // startThread starts a thread on the subject's chat for the viewer.
-func (r *Resolver) startThread(ctx context.Context, v chats.Viewer, subj chats.Subject, input ChatThreadInput) (*ChatThread, error) {
+func (r *Resolver) startThread(ctx context.Context, v chats.Viewer, subj chats.Subject, input models.ChatThreadInput) (*models.ChatThread, error) {
 	in, err := chatInput(ctx, input)
 	if err != nil {
 		return nil, err
@@ -195,7 +196,7 @@ func (r *Resolver) startThread(ctx context.Context, v chats.Viewer, subj chats.S
 }
 
 // postMessage posts a message to one of the subject's chat threads for the viewer.
-func (r *Resolver) postMessage(ctx context.Context, v chats.Viewer, subj chats.Subject, thread string, input ChatMessageInput) (*ChatMessage, error) {
+func (r *Resolver) postMessage(ctx context.Context, v chats.Viewer, subj chats.Subject, thread string, input models.ChatMessageInput) (*models.ChatMessage, error) {
 	threadID, err := parseID(ctx, thread, "thread")
 	if err != nil {
 		return nil, err
@@ -222,7 +223,7 @@ func (r *Resolver) postMessage(ctx context.Context, v chats.Viewer, subj chats.S
 }
 
 // editMessage changes the body of one of the viewer's messages in the subject's chat.
-func (r *Resolver) editMessage(ctx context.Context, v chats.Viewer, subj chats.Subject, thread, message, body string, expectedVersion *int) (*ChatMessage, error) {
+func (r *Resolver) editMessage(ctx context.Context, v chats.Viewer, subj chats.Subject, thread, message, body string, expectedVersion *int) (*models.ChatMessage, error) {
 	threadID, messageID, version, err := chatTarget(ctx, thread, message, expectedVersion)
 	if err != nil {
 		return nil, err
@@ -247,7 +248,7 @@ func (r *Resolver) deleteMessage(ctx context.Context, v chats.Viewer, subj chats
 }
 
 // resolveThread resolves one of the subject's chat threads, or opens it again.
-func (r *Resolver) resolveThread(ctx context.Context, v chats.Viewer, subj chats.Subject, thread string, resolved bool, expectedVersion *int) (*ChatThread, error) {
+func (r *Resolver) resolveThread(ctx context.Context, v chats.Viewer, subj chats.Subject, thread string, resolved bool, expectedVersion *int) (*models.ChatThread, error) {
 	threadID, err := parseID(ctx, thread, "thread")
 	if err != nil {
 		return nil, err
@@ -264,7 +265,7 @@ func (r *Resolver) resolveThread(ctx context.Context, v chats.Viewer, subj chats
 }
 
 // followChat sends the subject's chat's updates after cursor after as they come.
-func (r *Resolver) followChat(ctx context.Context, v chats.Viewer, subj chats.Subject, after string) (<-chan *ChatUpdate, error) {
+func (r *Resolver) followChat(ctx context.Context, v chats.Viewer, subj chats.Subject, after string) (<-chan *models.ChatUpdate, error) {
 	from, err := cursor(ctx, after)
 	if err != nil {
 		return nil, err
@@ -277,7 +278,7 @@ func (r *Resolver) followChat(ctx context.Context, v chats.Viewer, subj chats.Su
 }
 
 // chatInput is in as the chats' service takes it.
-func chatInput(ctx context.Context, in ChatThreadInput) (chats.ThreadInput, error) {
+func chatInput(ctx context.Context, in models.ChatThreadInput) (chats.ThreadInput, error) {
 	out := chats.ThreadInput{Body: in.Body}
 	if in.ID != nil {
 		id, err := pickedID(ctx, *in.ID)
@@ -316,7 +317,7 @@ func cardID(ctx context.Context, id string) (uuid.UUID, error) {
 }
 
 // anchorOf is a as the services take it.
-func anchorOf(a *ChatAnchorInput) *code.Anchor {
+func anchorOf(a *models.ChatAnchorInput) *code.Anchor {
 	return &code.Anchor{SHA: a.Sha, Path: a.Path, StartLine: a.StartLine, EndLine: a.EndLine}
 }
 
@@ -364,8 +365,8 @@ func cursor(ctx context.Context, after string) (int64, error) {
 }
 
 // follow sends the updates as the API shows them until updates closes or ctx ends, then closes the channel it returns.
-func follow(ctx context.Context, updates <-chan chats.Update) <-chan *ChatUpdate {
-	out := make(chan *ChatUpdate)
+func follow(ctx context.Context, updates <-chan chats.Update) <-chan *models.ChatUpdate {
+	out := make(chan *models.ChatUpdate)
 	go func() {
 		defer close(out)
 		for u := range updates {

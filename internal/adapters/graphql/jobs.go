@@ -12,56 +12,23 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/adapters/server"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/jobs"
 )
 
-// Run is one run of a repository's job as the schema shows it, with the repository it is of, from which its logs
-// resolve.
-type Run struct {
-	ID         string        `json:"id"`
-	Number     int           `json:"number"`
-	Job        *PrincipalRef `json:"job"`
-	Sha        string        `json:"sha"`
-	Ref        string        `json:"ref"`
-	Trigger    *RunTrigger   `json:"trigger"`
-	CauseRun   *int          `json:"causeRun,omitempty"`
-	Attempt    int           `json:"attempt"`
-	RerunOf    *int          `json:"rerunOf,omitempty"`
-	Definition *Job          `json:"definition"`
-	Candidate  *CandidateRef `json:"candidate,omitempty"`
-	TaskNumber *int          `json:"taskNumber,omitempty"`
-	// IDTokensIssued and IDTokenAudiences are how many ID tokens it was issued, and for whom.
-	IDTokensIssued   int           `json:"idTokensIssued"`
-	IDTokenAudiences []string      `json:"idTokenAudiences,omitempty"`
-	State            RunState      `json:"state"`
-	Reason           string        `json:"reason"`
-	StartProblem     *StartProblem `json:"startProblem,omitempty"`
-	StartedBy        *PrincipalRef `json:"startedBy,omitempty"`
-	CausedBy         *Actor        `json:"causedBy,omitempty"`
-	QueuedAt         time.Time     `json:"queuedAt"`
-	StartedAt        *time.Time    `json:"startedAt,omitempty"`
-	StepsStartedAt   *time.Time    `json:"stepsStartedAt,omitempty"`
-	EndedAt          *time.Time    `json:"endedAt,omitempty"`
-	// Estimate is how its job did over the days Cobranch estimates it from, and Performance how it did over each.
-	Estimate    *Performance   `json:"estimate,omitempty"`
-	Performance []*Performance `json:"performance,omitempty"`
-	Version     int            `json:"version"`
-	repoID      uuid.UUID
-}
-
 // run is r as the API shows it.
-func run(r code.Run) (*Run, error) {
+func run(r code.Run) (*models.Run, error) {
 	def, err := job(r.Definition)
 	if err != nil {
 		return nil, fmt.Errorf("showing run #%d: %w", r.Number, err)
 	}
-	out := &Run{ID: r.ID.String(), Number: int(r.Number), Job: commitPrincipal(&r.Job), Sha: r.SHA, Ref: r.Ref,
-		Trigger: trigger(r.Trigger), Definition: def, State: RunState(strings.ToUpper(string(r.State))), Reason: r.Reason,
+	out := &models.Run{ID: r.ID.String(), Number: int(r.Number), Job: commitPrincipal(&r.Job), Sha: r.SHA, Ref: r.Ref,
+		Trigger: trigger(r.Trigger), Definition: def, State: models.RunState(strings.ToUpper(string(r.State))), Reason: r.Reason,
 		StartProblem: startProblem(r.StartProblem),
 		StartedBy:    commitPrincipal(r.StartedBy), CausedBy: actor(r.CausedBy), QueuedAt: r.QueuedAt.UTC(), StartedAt: utc(r.StartedAt),
-		StepsStartedAt: utc(r.StepsStartedAt), EndedAt: utc(r.EndedAt), IDTokensIssued: int(r.IDTokensIssued), IDTokenAudiences: r.IDTokenAudiences, Version: int(r.Version), repoID: r.RepoID}
+		StepsStartedAt: utc(r.StepsStartedAt), EndedAt: utc(r.EndedAt), IDTokensIssued: int(r.IDTokensIssued), IDTokenAudiences: r.IDTokenAudiences, Version: int(r.Version), RepoID: r.RepoID}
 	if r.CauseRun != 0 {
 		cause := int(r.CauseRun)
 		out.CauseRun = &cause
@@ -77,14 +44,14 @@ func run(r code.Run) (*Run, error) {
 		out.TaskNumber = &task
 	}
 	if c := r.Trigger.Candidate; c != nil {
-		out.Candidate = &CandidateRef{Number: int(c.Number), Branch: c.Branch}
+		out.Candidate = &models.CandidateRef{Number: int(c.Number), Branch: c.Branch}
 	}
 	return out, nil
 }
 
 // trigger is e as the API shows it.
-func trigger(e jobs.Event) *RunTrigger {
-	out := &RunTrigger{Kind: string(e.Kind), Sha: e.SHA, Ref: e.Ref, Name: e.Name, State: e.State, ActorID: idOf(e.ActorID),
+func trigger(e jobs.Event) *models.RunTrigger {
+	out := &models.RunTrigger{Kind: string(e.Kind), Sha: e.SHA, Ref: e.Ref, Name: e.Name, State: e.State, ActorID: idOf(e.ActorID),
 		Push: idOf(e.PushID)}
 	if len(e.Data) > 0 {
 		var data any
@@ -116,12 +83,12 @@ func eventInput(name string, branch *string, data any) (code.EventInput, error) 
 }
 
 // job is j as the API shows it: its triggers, pod spec and secrets as JSON objects.
-func job(j jobs.Job) (*Job, error) {
-	out := &Job{Name: j.Name, Kind: string(j.Kind()), Permissions: j.Permissions, Checkout: j.Checkout,
+func job(j jobs.Job) (*models.Job, error) {
+	out := &models.Job{Name: j.Name, Kind: string(j.Kind()), Permissions: j.Permissions, Checkout: j.Checkout,
 		Script: nonEmpty(j.Script), Image: nonEmpty(j.Image), Queue: nonEmpty(j.Queue),
-		Artifacts: []*JobArtifact{}, Takes: []*JobTakenArtifact{}}
+		Artifacts: []*models.JobArtifact{}, Takes: []*models.JobTakenArtifact{}}
 	for _, a := range j.Artifacts {
-		artifact := &JobArtifact{Name: a.Name, Source: a.Source, SaveOnFailures: a.SaveOnFailures, Required: a.Required}
+		artifact := &models.JobArtifact{Name: a.Name, Source: a.Source, SaveOnFailures: a.SaveOnFailures, Required: a.Required}
 		if a.Size != 0 {
 			artifact.SizeBytes = &a.Size
 		}
@@ -131,10 +98,10 @@ func job(j jobs.Job) (*Job, error) {
 		out.Artifacts = append(out.Artifacts, artifact)
 	}
 	for _, t := range j.Takes {
-		out.Takes = append(out.Takes, &JobTakenArtifact{Name: t.Name, Job: t.Job, Target: t.Target, Required: t.Required})
+		out.Takes = append(out.Takes, &models.JobTakenArtifact{Name: t.Name, Job: t.Job, Target: t.Target, Required: t.Required})
 	}
 	if g := j.Cloud; g != nil && g.Google != nil {
-		out.Cloud = &JobCloud{Google: &JobGoogleCloud{Provider: g.Google.Provider, ServiceAccount: nonEmpty(g.Google.ServiceAccount)}}
+		out.Cloud = &models.JobCloud{Google: &models.JobGoogleCloud{Provider: g.Google.Provider, ServiceAccount: nonEmpty(g.Google.ServiceAccount)}}
 	}
 	if err := object(j.On, &out.On); err != nil {
 		return nil, fmt.Errorf("showing job %s's triggers: %w", j.Name, err)
@@ -189,8 +156,8 @@ func runsCursor(ctx context.Context, after *string) (int64, error) {
 }
 
 // runPage is page as the API shows it.
-func runPage(page code.RunPage) (*RunPage, error) {
-	out := &RunPage{Runs: make([]*Run, 0, len(page.Runs)), Total: page.Total, Counts: runCounts(page.Counts)}
+func runPage(page code.RunPage) (*models.RunPage, error) {
+	out := &models.RunPage{Runs: make([]*models.Run, 0, len(page.Runs)), Total: page.Total, Counts: runCounts(page.Counts)}
 	for _, r := range page.Runs {
 		apiRun, err := run(r)
 		if err != nil {
@@ -206,11 +173,11 @@ func runPage(page code.RunPage) (*RunPage, error) {
 }
 
 // runCounts is c as the API shows it; nil for none.
-func runCounts(c *code.RunCounts) *RunCounts {
+func runCounts(c *code.RunCounts) *models.RunCounts {
 	if c == nil {
 		return nil
 	}
-	return &RunCounts{WaitingCount: c.WaitingCount, QueuedCount: c.QueuedCount, RunningCount: c.RunningCount,
+	return &models.RunCounts{WaitingCount: c.WaitingCount, QueuedCount: c.QueuedCount, RunningCount: c.RunningCount,
 		SucceededCount: c.SucceededCount, FailedCount: c.FailedCount, CancelledCount: c.CancelledCount}
 }
 
@@ -232,23 +199,23 @@ func nonEmpty(s string) *string {
 }
 
 // runLogs is logs as the API shows them, their bytes that aren't UTF-8 replaced.
-func runLogs(logs []code.RunLog) []*RunLog {
-	out := make([]*RunLog, 0, len(logs))
+func runLogs(logs []code.RunLog) []*models.RunLog {
+	out := make([]*models.RunLog, 0, len(logs))
 	for _, l := range logs {
 		var times []*time.Time
 		for _, at := range l.Times {
 			times = append(times, &at)
 		}
-		out = append(out, &RunLog{Container: l.Container, Text: strings.ToValidUTF8(string(l.Text), "\uFFFD"), Times: times, Live: l.Live})
+		out = append(out, &models.RunLog{Container: l.Container, Text: strings.ToValidUTF8(string(l.Text), "\uFFFD"), Times: times, Live: l.Live})
 	}
 	return out
 }
 
 // runSteps are a run's steps as the API shows them.
-func runSteps(steps []jobs.Step) []*RunStep {
-	out := make([]*RunStep, 0, len(steps))
+func runSteps(steps []jobs.Step) []*models.RunStep {
+	out := make([]*models.RunStep, 0, len(steps))
 	for _, s := range steps {
-		out = append(out, &RunStep{Name: s.Name, State: RunStepState(strings.ToUpper(string(s.State))), ExitCode: int(s.ExitCode), Reason: s.Reason,
+		out = append(out, &models.RunStep{Name: s.Name, State: models.RunStepState(strings.ToUpper(string(s.State))), ExitCode: int(s.ExitCode), Reason: s.Reason,
 			StartedAt: utc(s.StartedAt), EndedAt: utc(s.EndedAt)})
 	}
 	return out
@@ -310,8 +277,8 @@ func streamCursor(ctx context.Context, after *string) (code.LineCounts, error) {
 }
 
 // runLogEvent is one event of a run's stream as the API shows it.
-func runLogEvent(e code.RunLogEvent) (*RunLogEvent, error) {
-	out := &RunLogEvent{Kind: RunLogEventKind(strings.ToUpper(string(e.Kind)))}
+func runLogEvent(e code.RunLogEvent) (*models.RunLogEvent, error) {
+	out := &models.RunLogEvent{Kind: models.RunLogEventKind(strings.ToUpper(string(e.Kind)))}
 	switch e.Kind {
 	case code.LogEventState, code.LogEventEnd:
 		r, err := run(e.Run)
@@ -331,8 +298,8 @@ func runLogEvent(e code.RunLogEvent) (*RunLogEvent, error) {
 }
 
 // runLogLines are a log's new lines as the API shows them: their text as UTF-8, and their times in UTC.
-func runLogLines(l code.LogLines) *RunLogLines {
-	out := &RunLogLines{Container: l.Container, FromLine: l.FromLine, Lines: make([]string, 0, len(l.Lines)), Times: make([]*time.Time, 0, len(l.Lines))}
+func runLogLines(l code.LogLines) *models.RunLogLines {
+	out := &models.RunLogLines{Container: l.Container, FromLine: l.FromLine, Lines: make([]string, 0, len(l.Lines)), Times: make([]*time.Time, 0, len(l.Lines))}
 	for _, line := range l.Lines {
 		out.Lines = append(out.Lines, strings.ToValidUTF8(line.Text, "\uFFFD"))
 		out.Times = append(out.Times, utc(&line.At))
@@ -341,9 +308,9 @@ func runLogLines(l code.LogLines) *RunLogLines {
 }
 
 // startProblem is a failed start as the API answers it: nil for none.
-func startProblem(p *jobs.StartProblem) *StartProblem {
+func startProblem(p *jobs.StartProblem) *models.StartProblem {
 	if p == nil {
 		return nil
 	}
-	return &StartProblem{Reason: p.Reason, Since: p.Since.UTC(), AttemptCount: p.AttemptCount, RetryAt: p.RetryAt.UTC(), Stalled: p.Stalled}
+	return &models.StartProblem{Reason: p.Reason, Since: p.Since.UTC(), AttemptCount: p.AttemptCount, RetryAt: p.RetryAt.UTC(), Stalled: p.Stalled}
 }

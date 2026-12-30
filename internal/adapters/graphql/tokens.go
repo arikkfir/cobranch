@@ -7,18 +7,19 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/orgs"
 )
 
 // personalToken is t as its user sees it.
-func personalToken(t auth.Credential) *PersonalToken {
-	return &PersonalToken{ID: t.ID.String(), Name: t.Name, Hint: t.Hint, Permissions: nonNil(t.Permissions), CreatedAt: t.CreatedAt,
+func personalToken(t auth.Credential) *models.PersonalToken {
+	return &models.PersonalToken{ID: t.ID.String(), Name: t.Name, Hint: t.Hint, Permissions: nonNil(t.Permissions), CreatedAt: t.CreatedAt,
 		ExpiresAt: t.ExpiresAt, LastUsedAt: timeOrNil(t.LastUsedAt), Version: int(t.Version)}
 }
 
 // personalTokens lists the viewer's personal tokens that are not revoked.
-func (r *Resolver) personalTokens(ctx context.Context) ([]*PersonalToken, error) {
+func (r *Resolver) personalTokens(ctx context.Context) ([]*models.PersonalToken, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -31,7 +32,7 @@ func (r *Resolver) personalTokens(ctx context.Context) ([]*PersonalToken, error)
 }
 
 // createPersonalToken makes a personal token for the viewer, from their session, and shows it once.
-func (r *Resolver) createPersonalToken(ctx context.Context, input PersonalTokenInput) (*PersonalTokenCreated, error) {
+func (r *Resolver) createPersonalToken(ctx context.Context, input models.PersonalTokenInput) (*models.PersonalTokenCreated, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -47,12 +48,12 @@ func (r *Resolver) createPersonalToken(ctx context.Context, input PersonalTokenI
 	if err != nil {
 		return nil, fail(ctx, err, "token", "Making the token")
 	}
-	return &PersonalTokenCreated{Token: personalToken(token), Secret: secret}, nil
+	return &models.PersonalTokenCreated{Token: personalToken(token), Secret: secret}, nil
 }
 
 // setPersonalTokenPermissions changes what one of the viewer's personal tokens may do, from their session, and from
 // expectedVersion or from any version without one.
-func (r *Resolver) setPersonalTokenPermissions(ctx context.Context, id string, permissions []string, expectedVersion *int) (*PersonalToken, error) {
+func (r *Resolver) setPersonalTokenPermissions(ctx context.Context, id string, permissions []string, expectedVersion *int) (*models.PersonalToken, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err

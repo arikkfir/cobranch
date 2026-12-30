@@ -9,12 +9,13 @@ import (
 	"context"
 	"time"
 
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/overview"
 	"github.com/google/uuid"
 )
 
 // Usage is the resolver for the usage field.
-func (r *organizationResolver) Usage(ctx context.Context, obj *Organization) (*OrganizationUsage, error) {
+func (r *organizationResolver) Usage(ctx context.Context, obj *models.Organization) (*models.OrganizationUsage, error) {
 	usage, err := resolveOrg(ctx, obj, r.Repos.Usage, "counting the organization's usage")
 	if err != nil {
 		return nil, err
@@ -23,7 +24,7 @@ func (r *organizationResolver) Usage(ctx context.Context, obj *Organization) (*O
 }
 
 // Overview is the resolver for the overview field.
-func (r *organizationResolver) Overview(ctx context.Context, obj *Organization, from *string, to *string, zone *string) (*OrganizationOverview, error) {
+func (r *organizationResolver) Overview(ctx context.Context, obj *models.Organization, from *string, to *string, zone *string) (*models.OrganizationOverview, error) {
 	p, err := overview.PeriodIn(orEmpty(from), orEmpty(to), orEmpty(zone), time.Now())
 	if err != nil {
 		return nil, fail(ctx, err, "organization", "reading the period")
@@ -38,18 +39,18 @@ func (r *organizationResolver) Overview(ctx context.Context, obj *Organization, 
 }
 
 // RepositoryStandings is the resolver for the repositoryStandings field.
-func (r *organizationResolver) RepositoryStandings(ctx context.Context, obj *Organization) ([]*ListedRepositoryStanding, error) {
+func (r *organizationResolver) RepositoryStandings(ctx context.Context, obj *models.Organization) ([]*models.ListedRepositoryStanding, error) {
 	standings, err := resolveOrg(ctx, obj, r.Resolver.Overview.RepositoryStandings, "reading how the repositories stand")
 	if err != nil {
 		return nil, err
 	}
-	return mapAll(standings, func(st overview.RepositoryStanding) *ListedRepositoryStanding {
-		return &ListedRepositoryStanding{Repository: st.Repo, Standing: repositoryStanding(st)}
+	return mapAll(standings, func(st overview.RepositoryStanding) *models.ListedRepositoryStanding {
+		return &models.ListedRepositoryStanding{Repository: st.Repo, Standing: repositoryStanding(st)}
 	}), nil
 }
 
 // Standing is the resolver for the standing field.
-func (r *repositoryResolver) Standing(ctx context.Context, obj *Repository) (*RepositoryStanding, error) {
+func (r *repositoryResolver) Standing(ctx context.Context, obj *models.Repository) (*models.RepositoryStanding, error) {
 	orgID, err := parseID(ctx, obj.OrganizationID, "organization")
 	if err != nil {
 		return nil, err
@@ -64,7 +65,7 @@ func (r *repositoryResolver) Standing(ctx context.Context, obj *Repository) (*Re
 }
 
 // Statistics is the resolver for the statistics field.
-func (r *repositoryResolver) Statistics(ctx context.Context, obj *Repository, from *string, to *string, zone *string) (*RepositoryStatistics, error) {
+func (r *repositoryResolver) Statistics(ctx context.Context, obj *models.Repository, from *string, to *string, zone *string) (*models.RepositoryStatistics, error) {
 	p, err := overview.StatisticsPeriodIn(orEmpty(from), orEmpty(to), orEmpty(zone), time.Now())
 	if err != nil {
 		return nil, fail(ctx, err, "repository", "reading the period")
@@ -79,10 +80,10 @@ func (r *repositoryResolver) Statistics(ctx context.Context, obj *Repository, fr
 }
 
 // Usage is the resolver for the usage field.
-func (r *userResolver) Usage(ctx context.Context, obj *User) (*ViewerUsage, error) {
+func (r *userResolver) Usage(ctx context.Context, obj *models.User) (*models.ViewerUsage, error) {
 	creationQuota, err := resolveUser(ctx, r.Orgs.CreationQuota, "counting the organizations the viewer created")
 	if err != nil {
 		return nil, err
 	}
-	return &ViewerUsage{Organizations: quota(creationQuota)}, nil
+	return &models.ViewerUsage{Organizations: quota(creationQuota)}, nil
 }

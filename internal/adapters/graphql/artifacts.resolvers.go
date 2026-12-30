@@ -11,12 +11,14 @@ import (
 	"math"
 	"strings"
 
+	"cobranch.dev/internal/adapters/graphql/executor"
+	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/artifacts"
 	"github.com/google/uuid"
 )
 
 // Versions is the resolver for the versions field.
-func (r *artifactResolver) Versions(ctx context.Context, obj *Artifact) ([]*ArtifactVersion, error) {
+func (r *artifactResolver) Versions(ctx context.Context, obj *models.Artifact) ([]*models.ArtifactVersion, error) {
 	if listedOnly(obj) {
 		return nil, nil
 	}
@@ -32,7 +34,7 @@ func (r *artifactResolver) Versions(ctx context.Context, obj *Artifact) ([]*Arti
 }
 
 // VersionByNumber is the resolver for the versionByNumber field.
-func (r *artifactResolver) VersionByNumber(ctx context.Context, obj *Artifact, number int) (*ArtifactVersion, error) {
+func (r *artifactResolver) VersionByNumber(ctx context.Context, obj *models.Artifact, number int) (*models.ArtifactVersion, error) {
 	if listedOnly(obj) {
 		return nil, nil
 	}
@@ -54,7 +56,7 @@ func (r *artifactResolver) VersionByNumber(ctx context.Context, obj *Artifact, n
 }
 
 // Access is the resolver for the access field.
-func (r *artifactResolver) Access(ctx context.Context, obj *Artifact) (*ArtifactAccess, error) {
+func (r *artifactResolver) Access(ctx context.Context, obj *models.Artifact) (*models.ArtifactAccess, error) {
 	if listedOnly(obj) {
 		return nil, nil
 	}
@@ -69,12 +71,12 @@ func (r *artifactResolver) Access(ctx context.Context, obj *Artifact) (*Artifact
 	if err != nil {
 		return nil, artifactFail(ctx, err, "artifact", "listing who reaches the artifact")
 	}
-	return &ArtifactAccess{RepositoryAccess: reach(access.RepositoryAccess), OrganizationAccess: reach(access.OrganizationAccess),
+	return &models.ArtifactAccess{RepositoryAccess: reach(access.RepositoryAccess), OrganizationAccess: reach(access.OrganizationAccess),
 		PublicAccess: publicReach(access.PublicAccess), Grants: nonNil(mapAll(access.Grants, artifactGrant)), MemberCount: access.MemberCount, AgentCount: access.AgentCount}, nil
 }
 
 // CreateArtifact is the resolver for the createArtifact field.
-func (r *mutationResolver) CreateArtifact(ctx context.Context, organizationID string, repositoryID *string, input NewArtifact) (*Artifact, error) {
+func (r *mutationResolver) CreateArtifact(ctx context.Context, organizationID string, repositoryID *string, input models.NewArtifact) (*models.Artifact, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -104,7 +106,7 @@ func (r *mutationResolver) CreateArtifact(ctx context.Context, organizationID st
 }
 
 // UpdateArtifact is the resolver for the updateArtifact field.
-func (r *mutationResolver) UpdateArtifact(ctx context.Context, organizationID string, id string, input ArtifactPatch, expectedVersion *int) (*Artifact, error) {
+func (r *mutationResolver) UpdateArtifact(ctx context.Context, organizationID string, id string, input models.ArtifactPatch, expectedVersion *int) (*models.Artifact, error) {
 	v, orgID, artifactID, err := artifactTarget(ctx, organizationID, id)
 	if err != nil {
 		return nil, err
@@ -123,7 +125,7 @@ func (r *mutationResolver) UpdateArtifact(ctx context.Context, organizationID st
 }
 
 // AddArtifactVersion is the resolver for the addArtifactVersion field.
-func (r *mutationResolver) AddArtifactVersion(ctx context.Context, organizationID string, id string, input NewArtifactVersion, expectedVersion *int) (*ArtifactVersion, error) {
+func (r *mutationResolver) AddArtifactVersion(ctx context.Context, organizationID string, id string, input models.NewArtifactVersion, expectedVersion *int) (*models.ArtifactVersion, error) {
 	v, orgID, artifactID, err := artifactTarget(ctx, organizationID, id)
 	if err != nil {
 		return nil, err
@@ -161,7 +163,7 @@ func (r *mutationResolver) DeleteArtifact(ctx context.Context, organizationID st
 }
 
 // ShareArtifact is the resolver for the shareArtifact field.
-func (r *mutationResolver) ShareArtifact(ctx context.Context, organizationID string, id string, principalID string, role ArtifactRole) (bool, error) {
+func (r *mutationResolver) ShareArtifact(ctx context.Context, organizationID string, id string, principalID string, role models.ArtifactRole) (bool, error) {
 	v, orgID, artifactID, err := artifactTarget(ctx, organizationID, id)
 	if err != nil {
 		return false, err
@@ -193,7 +195,7 @@ func (r *mutationResolver) UnshareArtifact(ctx context.Context, organizationID s
 }
 
 // ShareMyArtifacts is the resolver for the shareMyArtifacts field.
-func (r *mutationResolver) ShareMyArtifacts(ctx context.Context, principalID string, role ArtifactRole) (bool, error) {
+func (r *mutationResolver) ShareMyArtifacts(ctx context.Context, principalID string, role models.ArtifactRole) (bool, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return false, err
@@ -225,7 +227,7 @@ func (r *mutationResolver) UnshareMyArtifacts(ctx context.Context, principalID s
 }
 
 // Artifact is the resolver for the artifact field.
-func (r *organizationResolver) Artifact(ctx context.Context, obj *Organization, id string) (*Artifact, error) {
+func (r *organizationResolver) Artifact(ctx context.Context, obj *models.Organization, id string) (*models.Artifact, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -249,7 +251,7 @@ func (r *organizationResolver) Artifact(ctx context.Context, obj *Organization, 
 }
 
 // Artifacts is the resolver for the artifacts field.
-func (r *organizationResolver) Artifacts(ctx context.Context, obj *Organization, kind *ArtifactKind, repositoryID *string, mine *bool) ([]*Artifact, error) {
+func (r *organizationResolver) Artifacts(ctx context.Context, obj *models.Organization, kind *models.ArtifactKind, repositoryID *string, mine *bool) ([]*models.Artifact, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -264,7 +266,7 @@ func (r *organizationResolver) Artifacts(ctx context.Context, obj *Organization,
 	}
 	if repositoryID != nil {
 		if f.RepoID, err = uuid.Parse(*repositoryID); err != nil {
-			return []*Artifact{}, nil // no repository has such an ID
+			return []*models.Artifact{}, nil // no repository has such an ID
 		}
 	}
 	list, err := r.Resolver.Artifacts.ListOrganization(ctx, v.User, orgID, f)
@@ -275,7 +277,7 @@ func (r *organizationResolver) Artifacts(ctx context.Context, obj *Organization,
 }
 
 // Artifacts is the resolver for the artifacts field.
-func (r *repositoryResolver) Artifacts(ctx context.Context, obj *Repository, kind *ArtifactKind) ([]*Artifact, error) {
+func (r *repositoryResolver) Artifacts(ctx context.Context, obj *models.Repository, kind *models.ArtifactKind) ([]*models.Artifact, error) {
 	v, repoID, err := repoOf(ctx, obj)
 	if err != nil {
 		return nil, err
@@ -296,7 +298,7 @@ func (r *repositoryResolver) Artifacts(ctx context.Context, obj *Repository, kin
 }
 
 // ArtifactAccess is the resolver for the artifactAccess field.
-func (r *userResolver) ArtifactAccess(ctx context.Context, obj *User) ([]*ArtifactGrant, error) {
+func (r *userResolver) ArtifactAccess(ctx context.Context, obj *models.User) ([]*models.ArtifactGrant, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -308,7 +310,7 @@ func (r *userResolver) ArtifactAccess(ctx context.Context, obj *User) ([]*Artifa
 	return nonNil(mapAll(grants, artifactGrant)), nil
 }
 
-// Artifact returns ArtifactResolver implementation.
-func (r *Resolver) Artifact() ArtifactResolver { return &artifactResolver{r} }
+// Artifact returns executor.ArtifactResolver implementation.
+func (r *Resolver) Artifact() executor.ArtifactResolver { return &artifactResolver{r} }
 
 type artifactResolver struct{ *Resolver }
