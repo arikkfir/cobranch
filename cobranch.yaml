@@ -361,7 +361,7 @@ jobs:
             requests: {cpu: "1", memory: 2Gi}
             limits: {memory: 4Gi}
     timeout: 30m
-  # Opens every page of the Console in Chromium, light and dark, on the demo data and the images of the same push, and
+  # Opens every page of the Console in Chromium, light and then dark, on the demo data and the images of the same push, and
   # fails when one logs an error, draws without its styles or holds more requests open than its budget
   # (ci/test-console.sh).
   test-console:
@@ -422,7 +422,7 @@ jobs:
             # Where the Console's image keeps its files, and its server's configuration finds them.
             - {name: image-files, mountPath: /srv, subPath: cobranch-console/srv}
           resources:
-            requests: {cpu: "2", memory: 1Gi}
+            requests: {cpu: "4", memory: 1Gi}
             limits: {memory: 2Gi}
     timeout: 15m
   # Checks the links of the pages under docs/ against the site as it would be with them: the checkout's pages and every

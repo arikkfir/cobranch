@@ -101,7 +101,7 @@ Git ignores `pictures/`: every branch would add megabytes that every clone then 
 
 ## The check of every page
 
-`shots/check.js` opens every page of the Console on the local stack, light and dark, in a browser that has seen no other page, and fails when one isn't right. Job `test-console` runs it ([the design](../../../docs/cobranch/designs/repository.mdx#the-console-in-a-browser)), and so may you, on the packages the pictures need:
+`shots/check.js` opens every page of the Console on the local stack, light, then turns it dark, and fails when it isn't right. The browser keeps the Console's files from one page to the next, and nothing else that a page stored. Job `test-console` runs it ([the design](../../../docs/cobranch/designs/repository.mdx#the-console-in-a-browser)), and so may you, on the packages the pictures need:
 
 ```bash
 dev/stack.sh up
