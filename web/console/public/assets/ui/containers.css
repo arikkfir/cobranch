@@ -451,6 +451,7 @@ a.standing:hover .standing-title { text-decoration: underline; }
 .facts-side > .fact > .fact-value { padding: var(--space-4) var(--space-8); }
 .facts-side > .fact > .fact-value:has(> button) { padding: 0; }
 .facts-side > .fact > .fact-value > button { --action-icon: var(--size-icon-sm); padding: calc(var(--space-4) - 1px) calc(var(--space-8) - 1px); font: var(--text-small-regular); }
+.facts-side > .fact > .fact-value .status-icon { --status-glyph: var(--size-icon-sm); }
 .facts-side .fact-mixed { color: var(--color-fg-subtle); }
 
 /* Notice: what a page, a card or a form says about itself, on the tint of what it says, with what can be done about it at

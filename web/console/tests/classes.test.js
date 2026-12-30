@@ -191,7 +191,7 @@ function drawnContainers() {
     listOf(listRow({ title: "ci/test", number: "#7", meta: actions.iconButton("copy", "Copy"), face: personAvatar("Noa Levi"), words: "Noa pushed" }), { onPage: true, stacks: true }),
     listOf(listRow({ title: "Preview", words: actions.link("example.com", "#"), note: { words: "No room", tone: "danger" } }), { onPage: true, stacks: true }),
     coverCards([...["document", "diagram", "report", "page", "file", "listed"].map((kind) => coverCard({ kind, title: "Load test", href: "/a", text: "By the hour" }))]),
-    factsOf(fact("Namespace", "main", { code: true }), fact("Status", mixedValue())), sideFacts(fact("Size", noValue("No size"), { muted: true })), eventsOf([eventRow({ name: "Noa Levi", when: { words: "now" } }, " started it")]), card({ title: "Queue" }, emptyState("clock", "No tasks", "They wait here.")), waysForward(emptyState("plus", "Create one", "Start empty.", "New"))];
+    factsOf(fact("Namespace", "main", { code: true }), fact("Status", mixedValue())), sideFacts(fact("Status", statusIcon("info", "eye")), fact("Size", noValue("No size"), { muted: true })), eventsOf([eventRow({ name: "Noa Levi", when: { words: "now" } }, " started it")]), card({ title: "Queue" }, emptyState("clock", "No tasks", "They wait here.")), waysForward(emptyState("plus", "Create one", "Start empty.", "New"))];
 }
 function drawnConversation() {
   const { answering, artifactCard, askMenu, askMenuNobody, askMenuNote, askMenuRow, asMention, composer, composerNote, composerSend, composerText, conversationColumns, conversationEmpty, conversationFrame, conversationHeading, conversationMessages,

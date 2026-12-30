@@ -62,7 +62,7 @@ export function issueContext({ issue, path }, { org, can, choices, refresh, fail
 }
 
 // taskAtWork are the states of a task still at work on its issue, which the issue's Task row shows as a Status word.
-const taskAtWork = { queued: ["neutral", "clock", "Queued"], running: ["ai", "loader-circle", "Running"], waiting: ["neutral", "circle-pause", "Waiting"] };
+export const taskAtWork = { queued: ["neutral", "clock", "Queued"], running: ["ai", "loader-circle", "Running"], waiting: ["neutral", "circle-pause", "Waiting"] };
 
 // openedLabel is when an issue was opened, as its properties say it: how long ago on its first day, its date after.
 const openedLabel = (at) => Date.now() - new Date(at).getTime() < 24 * 60 * 60 * 1000 ? capitalized(since(at)) : when(at);
@@ -75,7 +75,7 @@ export function propertyValue(property, issue) {
   return choiceValue(property, issue[property]);
 }
 // choiceValue is the value v of a property that takes one of a few (propertyChoices).
-const choiceValue = (property, v) => property !== "estimate" ? [propertyIcon(property, v), propertyChoices[property][v].word]
+const choiceValue = (property, v) => property !== "estimate" ? [propertyIcon(property, v, 14), propertyChoices[property][v].word]
   : v === "none" ? [noValue("No size")] : [h("span", { class: "issue-size" }, propertyChoices.estimate[v].word)];
 // nobody is the value of an issue's assignee when it has none.
 const nobody = () => [unclaimedAvatar(), noValue("Nobody yet")];

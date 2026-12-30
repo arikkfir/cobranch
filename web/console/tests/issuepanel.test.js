@@ -252,11 +252,13 @@ test("a change that starts an agent on several issues asks first", async (t) => 
   const each = "Builder starts on each of them now, and each start is work that costs. It writes a plan first, and pushes nothing before the plan gets a yes.";
   const cases = [
     { name: "both start", title: "Give 2 issues to Builder?", says: [each], action: "Give them to Builder", want: [assigned(2), assigned(3)] },
-    { name: "one is its own already", second: { assignee: builder }, title: "Give 1 issue to Builder?", says: [once], action: "Give it to Builder", want: [assigned(2)] },
+    { name: "one is its own, with a drive", second: { assignee: builder, drive: { state: "asleep" } }, title: "Give 1 issue to Builder?", says: [once], action: "Give it to Builder", want: [assigned(2)] },
+    { name: "one is its own, with a task at work", second: { assignee: builder, task: { number: 4, state: "waiting" } }, title: "Give 1 issue to Builder?", says: [once], action: "Give it to Builder", want: [assigned(2)] },
+    { name: "one is its own, and idle", second: { assignee: builder, task: { number: 4, state: "succeeded" } }, title: "Give 2 issues to Builder?", says: [each], action: "Give them to Builder", want: [assigned(2), assigned(3)] },
     { name: "one is closed, and starts nothing", second: { status: "delivered" }, title: "Give 1 issue to Builder?", says: [once], action: "Give it to Builder", want: [assigned(2), assigned(3)] },
     { name: "another agent stops", first: { assignee: reviewer, drive: { state: "working" } }, second: { assignee: reviewer, drive: { state: "planning" } },
       title: "Give 2 issues to Builder?", says: [each, "Reviewer stops on ACME-2 and ACME-3."], action: "Give them to Builder", want: [assigned(2), assigned(3)] },
-    { name: "none starts", first: { status: "canceled" }, second: { assignee: builder }, want: [assigned(2)] },
+    { name: "one is its own and closed", second: { assignee: builder, status: "delivered" }, title: "Give 1 issue to Builder?", says: [once], action: "Give it to Builder", want: [assigned(2)] },
     { name: "one is an epic, which starts none", second: { kind: "epic" }, title: "Give 1 issue to Builder?", says: [once], action: "Give it to Builder", want: [assigned(2), assigned(3)] },
   ];
   const openers = {
@@ -316,12 +318,34 @@ test("Give it to an agent assigns one issue to the agent picked, without a quest
   }
 });
 
+test("the assignee's menu asks nothing where no agent starts", async (t) => {
+  const assignee = { id: "a1", displayName: "Builder", kind: "agent" };
+  const cases = [
+    { name: "one is closed, and the agent works on the other", first: { status: "canceled" }, second: { assignee, drive: { state: "working" } }, permissions: ["agents.assign"], want: [[2, '"2"', { assigneeID: "a1" }]] },
+    { name: "a viewer who may not start the idle agent of both", first: { assignee }, second: { assignee }, permissions: [], want: [] },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      choices.agents = [{ id: "a1", name: "Builder", kind: "agent" }];
+      issues = [issueOf(2, c.first), issueOf(3, c.second)];
+      const { el } = await shown([2, 3], ["issues.read", "issues.write", ...c.permissions]);
+      buttonIn(rowOf(el, "Assignee")).click();
+      pick("Builder");
+      await wait();
+      assert.equal(body.querySelector("dialog"), null);
+      assert.deepEqual(patches, c.want);
+      choices.agents = [];
+    });
+  }
+});
+
 test("Give them to an agent is there for whoever may assign one that would start", async (t) => {
   const cases = [
     { name: "a viewer who assigns agents", want: true },
     { name: "a viewer who doesn't", permissions: ["issues.read", "issues.write"], want: false },
     { name: "issues that are closed", changes: { status: "delivered" }, want: false },
     { name: "epics", changes: { kind: "epic" }, want: false },
+    { name: "issues the one agent works on", changes: { assignee: { id: "a1", displayName: "Builder", kind: "agent" }, drive: { state: "working" } }, want: false },
     { name: "an organization without agents", agents: [], want: false },
   ];
   for (const c of cases) {

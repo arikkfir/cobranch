@@ -144,7 +144,7 @@ export const containerSpecimens = () => [
     [["Fact", "factsOf() sideFacts() fact() mixedValue() noValue()"]],
     () => states(["Default", card({}, factsOf(facts(),
       fact("Priority", valueButton("High", { size: "xs", menu: true, "aria-label": "Priority: change it" })), fact("Status", mixedValue())))],
-      ["In a panel", sideFacts(fact("Priority", valueButton("High", { size: "xs", "aria-label": "Priority: change it" })), fact("Size", noValue("No size")), fact("Status", mixedValue()), fact("Namespace", "storefront-main", { code: true }), fact("Opened", "Dec 29 by Noa Levi", { muted: true }))])),
+      ["In a panel", sideFacts(fact("Status", valueButton([statusIcon("info", "eye", null, { size: 14 }), "In review"], { size: "xs", "aria-label": "Status: change it" })), fact("Size", noValue("No size")), fact("Priority", mixedValue()), fact("Namespace", "storefront-main", { code: true }), fact("Opened", "Dec 29 by Noa Levi", { muted: true }))])),
   section("Hints", "Words on the page itself that help whoever looks for what isn’t there, such as which condition of a filter to take away. What is wrong, or waits, is a notice instead.",
     [["Hint", "hint()"]],
     () => states(["Hint", hint("lightbulb", "Without ", h("strong", {}, "Status is Blocked"), ", four issues match.")])),

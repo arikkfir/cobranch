@@ -15,7 +15,7 @@ import { epicIssues, issueLine } from "./epic.js";
 import { andList, plural } from "./format.js";
 import { icon } from "./icons.js";
 import { agentsMenu, assigneeItems, choiceItems, descriptionView, editButton, factMenu, giveToAgent, issueContext, issueFacts, issueMore, labelChoices, labelsMenu, labelsValue, noDescription, propertyChoices,
-  propertyValue, readIssue } from "./issue.js";
+  propertyValue, readIssue, taskAtWork } from "./issue.js";
 import { filesSection } from "./issuefiles.js";
 import { changeIssue, settled } from "./issuegroups.js";
 import { blockedByMark, closedStatuses, epicIcon, epicItems, issuePath, issuesPath } from "./issues.js";
@@ -253,17 +253,19 @@ function sharedFacts(p, issues) {
   if (!issues.length) return [];
   const write = issues.every((i) => can("issues.write", i));
   const statusChoices = Object.fromEntries(Object.entries(propertyChoices.status).filter(([status]) => status !== "duplicate"));
-  const row = (label, property, field, items) => {
+  const row = (label, property, field, items, patchOf = (i, patch) => (patch[field] === propertyOf(i, field) ? null : patch)) => {
     const shared = issues.every((i) => propertyOf(i, field) === propertyOf(issues[0], field));
     const value = shared ? propertyValue(property, issues[0]) : [mixedValue()];
     return write ? factMenu(label, value, (choose) => items(shared ? propertyOf(issues[0], field) : undefined, choose),
-      (patch) => changeAll(p, issues, (i) => (patch[field] === propertyOf(i, field) ? null : patch))) : fact(label, value);
+      (patch) => changeAll(p, issues, (i) => patchOf(i, patch))) : fact(label, value);
   };
   const listRow = (label, property, offered = propertyChoices[property]) => row(label, property, property, (value, choose) => choiceItems(property, offered, value, choose));
   const agents = choices.agents.filter((a) => issues.every((i) => (can("agents.assign") && worksIn(a, i.repository?.id)) || a.id === i.assignee?.id));
-  const assignItems = (assigneeID, choose) => assigneeItems({ members: choices.members, agents }, assigneeID, (value, patch) => askToGive(issues, agents.find((a) => a.id === patch.assigneeID), () => choose(value, patch)));
+  // agentOf is the agent that patch assigns, for a viewer who may start one.
+  const agentOf = ({ assigneeID }) => (can("agents.assign") ? agents.find((a) => a.id === assigneeID) : undefined);
+  const assignItems = (assigneeID, choose) => assigneeItems({ members: choices.members, agents }, assigneeID, (value, patch) => askToGive(issues, agentOf(patch), () => choose(value, patch)));
   return [listRow("Status", "status", statusChoices), listRow("Priority", "priority"), listRow("Size", "estimate"),
-    row("Assignee", "assignee", "assigneeID", assignItems),
+    row("Assignee", "assignee", "assigneeID", assignItems, (i, patch) => assignPatch(i, patch.assigneeID, agentOf(patch))),
     labelsRow(p, issues),
     issues.some((i) => i.kind === "epic") ? null : row("Epic", "epic", "epicNumber", (epicNumber, choose) => epicItems(choices.epics, epicNumber, choose))];
 }
@@ -281,22 +283,30 @@ function labelsRow(p, issues) {
     (added, removed) => changeAll(p, issues, (i) => labelsPatch(labelIDs(i), added, removed)), () => value);
 }
 
-// giveThemToAgent is Give them to an agent, which opens a menu of the agents who work on what every one of issues is about,
-// asks, and assigns them all to the one picked. Null for a viewer who may not assign them, and where there is no agent
-// to take them or none that one would start on.
+// giveThemToAgent is Give them to an agent, which opens a menu of the agents who work on what every one of issues is about
+// and would start on one of them, asks, and assigns them all to the one picked. Null for a viewer who may not assign them,
+// and where there is no such agent.
 function giveThemToAgent(p, issues) {
-  if (!p.can("agents.assign") || !issues.some(isWorkable)) return null;
-  return agentsMenu("Give them to an agent", p.choices.agents.filter((a) => issues.every((i) => worksIn(a, i.repository?.id))), (a, button) => askToGive(issues, a, () =>
-    showSaving(button, [icon("sparkles"), "Giving them to " + a.name], changeAll(p, issues, (i) => (i.assignee?.id === a.id ? null : { assigneeID: a.id })))));
+  if (!p.can("agents.assign")) return null;
+  const agents = p.choices.agents.filter((a) => issues.every((i) => worksIn(a, i.repository?.id)) && issues.some((i) => startsOn(a, i)));
+  return agentsMenu("Give them to an agent", agents, (a, button) => askToGive(issues, a, () =>
+    showSaving(button, [icon("sparkles"), "Giving them to " + a.name], changeAll(p, issues, (i) => assignPatch(i, a.id, a)))));
 }
 
-// isWorkable says whether an agent starts on issue once it is assigned: an epic, and an issue that is closed, start none.
-const isWorkable = (issue) => issue.kind !== "epic" && !closedStatuses.includes(issue.status);
+// startsOn says whether agent starts on issue once issue is assigned to it: not on an epic or a closed issue, nor on one
+// that it works on already, by a drive or a task. One that is its own while it does nothing about it, such as an issue
+// opened again, it starts on once more.
+const startsOn = (agent, issue) => issue.kind !== "epic" && !closedStatuses.includes(issue.status)
+  && (issue.assignee?.id !== agent.id || (!issue.drive && !taskAtWork[issue.task?.state]));
 
-// askToGive asks before agent gets issues, which give then does, since it starts on each that isn't its own yet: how many
-// those are, that each costs, and which other agent stops. It gives them at once where none would start, or for no agent.
+// assignPatch is the patch that assigns issue to whom assigneeID names, agent where that is one, or null for nobody. There
+// is none for whom it is assigned to already, but for an agent that would start on it.
+const assignPatch = (issue, assigneeID, agent) => (assigneeID === propertyOf(issue, "assigneeID") && !(agent && startsOn(agent, issue)) ? null : { assigneeID });
+
+// askToGive asks before agent gets issues, which give then does, since it starts on them (startsOn): how many those are,
+// that each costs, and which other agent stops. It gives them at once where none would start, or for no agent.
 function askToGive(issues, agent, give) {
-  const started = agent ? issues.filter((i) => isWorkable(i) && i.assignee?.id !== agent.id) : [];
+  const started = agent ? issues.filter((i) => startsOn(agent, i)) : [];
   if (!started.length) return give();
   const [them, now] = started.length > 1 ? ["them", "each of them now, and each start is work that costs"] : ["it", "it now, and that is work that costs"];
   const stopped = Map.groupBy(started.filter((i) => i.drive && i.assignee), (i) => i.assignee.displayName);
