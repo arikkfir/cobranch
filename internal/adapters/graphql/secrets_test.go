@@ -18,9 +18,9 @@ var buildJob = uuid.MustParse("00000000-0000-7000-8000-00000000b001")
 func (f *orgFixture) withSecrets() (npm, deploy secrets.Secret) {
 	npm = secrets.Secret{ID: uuid.New(), OrgID: f.acme.ID, Name: "npm", Version: 1, CreatedBy: f.olivia.User.ID, CreatedAt: now, UpdatedAt: now}
 	deploy = secrets.Secret{ID: uuid.New(), OrgID: f.acme.ID, RepoID: f.website.ID, Name: "deploy", Version: 2, CreatedAt: now, UpdatedAt: now}
-	for s, value := range map[secrets.Secret]string{npm: "npm-token", deploy: "deploy-key"} {
-		f.secretStore.Add(s, []byte("sealed:"+secrets.About(s.ID)+":"+value))
-	}
+	f.secretStore.Add(npm, []byte("sealed:"+secrets.About(npm.ID)+":npm-token"))
+	f.secretStore.Add(deploy, []byte("sealed:"+secrets.About(deploy.ID)+":deploy-key"))
+	f.secretStore.Slugs[f.website.ID] = f.website.Slug
 	f.secretStore.Others[buildJob] = secretstest.Other{OrgID: f.acme.ID, RepoID: f.website.ID, Principal: secrets.Principal{ID: buildJob, Kind: auth.KindJob, DisplayName: "build"}}
 	return npm, deploy
 }
@@ -78,8 +78,8 @@ func TestSecrets(t *testing.T) {
 		{name: "who receives one", viewer: olivia, document: func(f *orgFixture) string {
 			npm, _ := f.withSecrets()
 			f.store.Grant(buildJob, auth.RoleSecretReader, auth.ScopeSecret, npm.ID)
-			return `{ organization(slug: "acme") { secrets { name access { kind displayName } } } }`
-		}, want: []string{`"access":[{"kind":"job","displayName":"build"}]`}},
+			return `{ organization(slug: "acme") { secrets { name access { kind displayName repository } } } }`
+		}, want: []string{`"access":[{"kind":"job","displayName":"build","repository":"website"}]`}},
 		{name: "the repository's jobs", viewer: olivia, document: func(f *orgFixture) string {
 			f.withSecrets()
 			return `{ organization(slug: "acme") { repository(slug: "website") { jobPrincipals { principalID kind displayName } } } }`

@@ -64,10 +64,17 @@ LEFT JOIN secrets s ON s.org_id = @org_id AND t.secret_count <= @max_count::bigi
 LEFT JOIN repositories r ON r.id = s.repo_id
 ORDER BY s.id;
 
--- SecretGrantees lists the principals holding a grant on a secret, by display name.
+-- SecretGrantees lists the principals holding a grant on each of the secrets, by display name, with the repository that a
+-- job, a delivery target, a mirror or an agent belongs to; NULL for a principal of none.
 -- name: SecretGrantees :many
-SELECT DISTINCT p.id, p.kind, p.display_name, p.username FROM grants g JOIN principals p ON p.id = g.principal_id
-WHERE g.scope = 'secret' AND g.scope_id = @secret_id::uuid ORDER BY p.display_name, p.id;
+SELECT DISTINCT g.scope_id::uuid AS secret_id, p.id, p.kind, p.display_name, p.username, r.id AS repo_id, r.slug AS repo_slug
+FROM grants g JOIN principals p ON p.id = g.principal_id
+LEFT JOIN jobs j ON j.principal_id = p.id
+LEFT JOIN delivery_targets t ON t.principal_id = p.id
+LEFT JOIN mirrors m ON m.principal_id = p.id
+LEFT JOIN agents a ON a.principal_id = p.id
+LEFT JOIN repositories r ON r.id = coalesce(j.repo_id, t.repo_id, m.repo_id, a.repo_id)
+WHERE g.scope = 'secret' AND g.scope_id = ANY (@secret_ids::uuid[]) ORDER BY p.display_name, p.id;
 
 -- DeleteSecretGrantsAt takes every role the principal holds on the organization's secrets, its repositories' included:
 -- they go with the membership.
@@ -80,4 +87,5 @@ DELETE FROM grants WHERE principal_id = @principal_id AND role_id = @role_id AND
 
 -- RepositoryJobs lists a repository's jobs, the principals its secrets are granted to, by name.
 -- name: RepositoryJobs :many
-SELECT j.principal_id AS id, j.name FROM jobs j WHERE j.org_id = @org_id AND j.repo_id = @repo_id ORDER BY j.name;
+SELECT j.principal_id AS id, j.name, r.slug AS repo_slug FROM jobs j JOIN repositories r ON r.id = j.repo_id
+WHERE j.org_id = @org_id AND j.repo_id = @repo_id ORDER BY j.name;
