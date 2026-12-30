@@ -1,19 +1,20 @@
 // Tests of what holds a page's words (lib/ui/containers.js): the markup of a notice in each tone, with and without a
 // title, a text, actions and what lies beneath, and what assistive technology hears of it, and that of a Card and its
 // parts, a List's rows, an Event, Facts, a Well, an Empty state, the headers of a page and of a section, a Hero, a
-// Status sentence, a Lead sentence, which says something else in place, a Cover card, a Settings card and a Panel; that
-// a line which is cut says the whole of it in its tooltip, and shows a link in it that the keyboard reaches; and what a
-// form's failure shows of an error, in which tone, and that the element its page placed stays the one it shows. Run
-// with `node --test web/console/tests/`.
+// Status sentence, a Lead sentence, which says something else in place, a Cover card, a Settings card, a Panel with
+// what it asks, and an Arrival around it; that a line which is cut says the whole of it in its tooltip, and shows a
+// link in it that the keyboard reaches; and what a form's failure shows of an error, in which tone, and that the
+// element its page placed stays the one it shows. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
-import { logo } from "../public/assets/lib/brand.js";
+import { logo, mark } from "../public/assets/lib/brand.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { ghostButton } from "../public/assets/lib/ui/actions.js";
-import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, cover, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, failure, hero, leadSentence, listOf, listRow, mixedValue,
-  notice, noticeWith, pageHeader, pageTitle, panel, panelButtons, panelSection, rowAside, sectionHeader, sectionTitle, settingsCard, showLead, statusSentence, waysForward, well } from "../public/assets/lib/ui/containers.js";
+import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, cover, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, failure, hero,
+  inkTile, invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageTitle, panel, panelButtons, panelForm, panelNote, panelOr, panelSection, panelViewer, rowAside,
+  sectionHeader, sectionTitle, settingsCard, showLead, statusSentence, wayIn, waysForward, waysIn, well } from "../public/assets/lib/ui/containers.js";
 import { statusDisc } from "../public/assets/lib/ui/status.js";
 
 const glyph = (name) => icon(name).outerHTML;
@@ -135,12 +136,33 @@ for (const { name, drawn, markup } of [
     markup: `<header class="section-header"><div class="section-header-text"><h2 class="section-header-title">Webhooks</h2><p class="section-header-description">Who hears.</p></div><div class="section-header-actions">${retry().outerHTML}</div></header>` },
   { name: "a section's title that labels something", drawn: sectionTitle("Where", { id: "where" }), markup: `<h2 class="section-header-title" id="where">Where</h2>` },
   { name: "a Panel, the page's main", drawn: panel({ title: "Sign in", text: "With your account." }, retry()),
-    markup: `<main class="panel"><div class="panel-lead">${logo().outerHTML}</div><div class="panel-text"><h1 class="panel-title">Sign in</h1><p>With your account.</p></div>${retry().outerHTML}</main>` },
-  { name: "a Panel without a text, with what the viewer's account can do", drawn: panel({ title: "Welcome", actions: [retry()] }),
-    markup: `<main class="panel"><div class="panel-lead">${logo().outerHTML}<div class="panel-actions">${retry().outerHTML}</div></div><div class="panel-text"><h1 class="panel-title">Welcome</h1></div></main>` },
+    markup: `<main class="panel">${logo().outerHTML}<div class="panel-text"><h1 class="panel-title">Sign in</h1><p>With your account.</p></div>${retry().outerHTML}</main>` },
+  { name: "a Panel under something else than the logo, its title and its text in the middle", drawn: panel({ lead: h("i"), centred: true, title: "Claude wants in", text: "As you." }),
+    markup: `<main class="panel"><i></i><div class="panel-text panel-text-centred"><h1 class="panel-title">Claude wants in</h1><p>As you.</p></div></main>` },
+  { name: "a Panel of a title alone", drawn: panel({ lead: null, title: "Welcome" }), markup: `<main class="panel"><div class="panel-text"><h1 class="panel-title">Welcome</h1></div></main>` },
+  { name: "a Panel's form", drawn: panelForm({ onsubmit() {} }, h("i"), null), markup: `<form class="panel-form"><i></i></form>` },
   { name: "a Panel's buttons", drawn: panelButtons(retry(), null), markup: `<div class="panel-buttons">${retry().outerHTML}</div>` },
-  { name: "one of the things a Panel asks", drawn: panelSection("Ask to join", h("i")), markup: `<section class="panel-section"><h2 class="panel-section-title">Ask to join</h2><i></i></section>` },
-  { name: "one of them without a title", drawn: panelSection(null, h("i")), markup: `<section class="panel-section"><i></i></section>` },
+  { name: "one of the things a Panel asks", drawn: panelSection("Ask to join", {}, h("i")),
+    markup: `<section class="panel-section"><div class="panel-section-head"><h2 class="panel-section-title">Ask to join</h2></div><i></i></section>` },
+  { name: "one of them that is submitted, with a word on it", drawn: panelSection("Start one", { meta: "1 of 3", onsubmit() {} }, h("i")),
+    markup: `<form class="panel-section"><div class="panel-section-head"><h2 class="panel-section-title">Start one</h2><span class="panel-section-meta">1 of 3</span></div><i></i></form>` },
+  { name: "what parts two of them", drawn: panelOr(), markup: `<p class="panel-or">or</p>` },
+  { name: "a Panel's note", drawn: panelNote(["Step ", h("b", {}, "1")]), markup: `<p class="panel-note"><span>Step <b>1</b></span></p>` },
+  { name: "a Panel's note in the middle", drawn: panelNote("You can end it.", { centred: true }), markup: `<p class="panel-note panel-note-centred"><span>You can end it.</span></p>` },
+  { name: "a Panel's note on what waits", drawn: panelNote("You asked.", { waits: true }), markup: `<p class="panel-note panel-note-waits">${glyph("clock")}<span>You asked.</span></p>` },
+  { name: "a Panel's viewer", drawn: panelViewer(h("i"), "Noa Levi", retry()), markup: `<div class="panel-viewer"><i></i><span class="panel-viewer-name">Noa Levi</span>${retry().outerHTML}</div>` },
+  { name: "Ways in, by a letter and by an avatar", drawn: waysIn([wayIn({ lead: "Google", name: "Continue with Google", href: "/g" }), wayIn({ lead: h("i"), name: "Noa Levi", end: h("s"), href: "/n" })]),
+    markup: `<ul class="ways-in"><li><a class="way-in" href="/g"><span class="way-in-letter" aria-hidden="true">G</span><span class="way-in-name">Continue with Google</span></a></li>` +
+      `<li><a class="way-in" href="/n"><i></i><span class="way-in-name">Noa Levi</span><s></s></a></li></ul>` },
+  { name: "an Ink tile of an icon", drawn: inkTile({ glyph: "eye" }), markup: `<span class="ink-tile" aria-hidden="true">${glyph("eye")}</span>` },
+  { name: "an App and person", drawn: appAndPerson(h("i")),
+    markup: `<div class="app-and-person" aria-hidden="true">${inkTile({ glyph: "square-terminal" }).outerHTML}<span class="app-and-person-line"></span><span class="app-and-person-stop"></span><span class="app-and-person-line app-and-person-next"></span><i></i></div>` },
+  { name: "Invitations", drawn: invitations("Acme invited you", [invitation("acme labs", "As Developer", retry())]),
+    markup: `<section class="well invitations"><h2 class="invitations-title">Acme invited you</h2><ul class="invitations-list"><li class="invitation"><span class="ink-tile" aria-hidden="true">A</span>` +
+      `<div class="invitation-text"><h3 class="invitation-name">acme labs</h3><p class="invitation-terms">As Developer</p></div><div class="invitation-answers">${retry().outerHTML}</div></li></ul></section>` },
+  { name: "an Arrival", drawn: arrival({ lead: "Every change,", rest: "to live.", line: h("s") }, h("i"), ["Cobranch", "·"]),
+    markup: `<div class="arrival"><div class="arrival-body"><header class="arrival-beside"><div class="arrival-brand">${mark("Cobranch").outerHTML}<span class="arrival-name" aria-hidden="true">Cobranch</span></div>` +
+      `<p class="arrival-words">Every change, <span class="arrival-rest">to live.</span></p><div class="arrival-line" aria-hidden="true"><s></s></div></header><i></i></div><footer class="arrival-foot"><span>Cobranch</span><span>·</span></footer></div>` },
 ]) {
   test(name, () => assert.equal(drawn.outerHTML, markup));
 }

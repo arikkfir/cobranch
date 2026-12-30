@@ -32,6 +32,8 @@ type Store interface {
 	// those of these repositories that saw anything, each with its share. It leaves Period, Repositories and Totals
 	// unset, and every day of p's without a figure out.
 	Overview(ctx context.Context, orgID uuid.UUID, repoIDs, issueScopeIDs []uuid.UUID, p Period) (Overview, error)
+	// SettingsCounts counts what each part of the organization's settings holds now, every count set.
+	SettingsCounts(ctx context.Context, orgID uuid.UUID) (SettingsCounts, error)
 	// RepositoryStanding reads how the repository stands: main's commit and the environments that follow it, its open
 	// branches, those whose head moved since movedSince as moving, and its running runs. It leaves every Liveness and
 	// the counts that not every viewer sees unset.
@@ -54,17 +56,22 @@ type Branches interface {
 
 // Service answers the figures of an organization and of its repositories.
 type Service struct {
-	store    Store
+	store Store
+	authz *auth.Authorizer
+	// usage and checks answer the parts of the settings' summary that other services know.
+	usage  UsageReader
+	checks CheckLister
+	// branches says which of a repository's branches need whoever reads its standing.
 	branches Branches
-	authz    *auth.Authorizer
 	// notifier says when an organization's figures may have changed, for those who follow them; nil, which never says,
 	// leaves followers to read again once a minute.
 	notifier live.Notifier
 }
 
-// NewService returns a Service over store and branches, checking permissions with authz.
-func NewService(store Store, branches Branches, authz *auth.Authorizer) *Service {
-	return &Service{store: store, branches: branches, authz: authz}
+// NewService returns a Service over store, checking permissions with authz, which takes an organization's usage from
+// usage, its publication checks from checks, and what a repository's branches need from branches.
+func NewService(store Store, authz *auth.Authorizer, usage UsageReader, checks CheckLister, branches Branches) *Service {
+	return &Service{store: store, authz: authz, usage: usage, checks: checks, branches: branches}
 }
 
 // Viewer is who an operation runs for: a signed-in user, or the user or API key a credential acts as.

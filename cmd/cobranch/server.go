@@ -216,10 +216,11 @@ func newServices(ctx context.Context, a api, cfg config.Server, pool *pgxpool.Po
 	publicationService := publication.NewService(postgres.NewPublicationStore(pool), authorizer).WithNotifier(changeHub)
 	chatStore := postgres.NewChatStore(pool)
 	issueService := issues.NewService(postgres.NewIssueStore(pool), renderer, authorizer).WithAgents(agentService, agentStore, chatStore).WithNotifier(changeHub).WithFiles(artifactService).WithFileUploads(authService)
+	repositoryService := repos.NewService(postgres.NewRepoStore(pool), authorizer).WithLimits(quotas).WithNotifier(changeHub).WithChecks(publicationService).
+		WithGitCredentials(authService).WithIssues(issueService)
 	return services{sessions: authService, organizations: orgs.NewService(orgStore, authorizer).WithLimits(quotas).WithNotifier(orgHub).WithChanges(changeHub).
 		WithChecks(publicationService),
-		repositories: repos.NewService(postgres.NewRepoStore(pool), authorizer).WithLimits(quotas).WithNotifier(changeHub).WithChecks(publicationService).
-			WithGitCredentials(authService).WithIssues(issueService), code: codeService,
+		repositories: repositoryService, code: codeService,
 		issues:      issueService,
 		chats:       chats.NewService(chatStore, chatHub, renderer, authorizer).WithLines(codeService).WithAgents(agentService, agentStore).WithConsoleURL(publicURL(cfg.Console)),
 		agents:      agentService,
@@ -229,7 +230,7 @@ func newServices(ctx context.Context, a api, cfg config.Server, pool *pgxpool.Po
 		mirrors:     mirrors.NewService(mirrorStore, authorizer).WithChecks(publicationService).WithNotifier(changeHub).WithGitHub(mirrorStore, box, gitHubClient(gitHubServerWait)),
 		publication: publicationService,
 		artifacts:   artifactService.WithNotifier(changeHub),
-		overview:    overview.NewService(postgres.NewOverviewStore(pool), codeService, authorizer).WithNotifier(changeHub),
+		overview:    overview.NewService(postgres.NewOverviewStore(pool), authorizer, repositoryService, publicationService, codeService).WithNotifier(changeHub),
 		idTokens:    idTokens, administration: administration, gitURL: cfg.GitURL.URL,
 		consoleURL: cfg.Console.URL, gitSSHURL: cfg.GitSSHURL, taskLimits: cfg.TaskLimits, restURL: cfg.REST.URL}, closeStore, nil
 }

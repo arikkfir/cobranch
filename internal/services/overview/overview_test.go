@@ -14,6 +14,10 @@ import (
 	"cobranch.dev/internal/services/orgs/orgstest"
 	"cobranch.dev/internal/services/overview"
 	"cobranch.dev/internal/services/overview/overviewtest"
+	"cobranch.dev/internal/services/publication"
+	"cobranch.dev/internal/services/publication/publicationtest"
+	"cobranch.dev/internal/services/repos"
+	"cobranch.dev/internal/services/repos/repostest"
 )
 
 // TestPeriodIn checks which days a period covers, in which zone, and which periods are refused.
@@ -91,7 +95,10 @@ func TestPeriodUntil(t *testing.T) {
 // is a Member, Gus a Guest whose role on website doesn't read its issues, Ona an Owner, and Nia no member.
 type fixture struct {
 	store                *overviewtest.Store
+	repoStore            *repostest.Store
+	checkStore           *publicationtest.Store
 	grants               *orgstest.Store
+	limits               fixedLimits
 	service              *overview.Service
 	org, website, secret uuid.UUID
 	max, gus, ona, nia   overview.Viewer
@@ -113,7 +120,9 @@ func newFixture(t *testing.T) *fixture {
 	grants.RoleList = append(grants.RoleList, coder)
 	grants.Grant(f.gus.ID, coder.ID, auth.ScopeRepository, f.website)
 	grants.Grant(f.ona.ID, auth.RoleOwner, auth.ScopeOrganization, f.org)
-	f.service = overview.NewService(f.store, overviewtest.Branches{f.website: 2}, auth.NewAuthorizer(grants))
+	authorizer := auth.NewAuthorizer(grants)
+	f.repoStore, f.checkStore = repostest.NewStore(grants), publicationtest.NewStore(grants)
+	f.service = overview.NewService(f.store, authorizer, repos.NewService(f.repoStore, authorizer).WithLimits(&f.limits), publication.NewService(f.checkStore, authorizer), overviewtest.Branches{f.website: 2})
 	p, err := overview.PeriodIn("2026-11-01", "2026-11-05", "Asia/Jerusalem", time.Now())
 	if err != nil {
 		t.Fatalf("PeriodIn() error = %v", err)

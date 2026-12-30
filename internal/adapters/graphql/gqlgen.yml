@@ -76,6 +76,7 @@ models:
       attention: { resolver: true }
       activity: { resolver: true }
       overview: { resolver: true }
+      settingsSummary: { resolver: true }
   Issue:
     fields:
       activity: { resolver: true }

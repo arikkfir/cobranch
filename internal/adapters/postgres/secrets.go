@@ -180,15 +180,19 @@ func (s *SecretStore) SealedIn(ctx context.Context, orgID uuid.UUID, maxCount in
 	return out, nil
 }
 
-// Access lists the principals holding a grant on the secret, by display name.
-func (s *SecretStore) Access(ctx context.Context, id uuid.UUID) ([]secrets.Principal, error) {
-	rows, err := s.db.Of(Secrets, id).SecretGrantees(ctx, id)
+// Access lists the principals holding a grant on each of the organization's secrets that ids names, by display name.
+func (s *SecretStore) Access(ctx context.Context, orgID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID][]secrets.Principal, error) {
+	rows, err := s.db.In(orgID).SecretGrantees(ctx, ids)
 	if err != nil {
-		return nil, fmt.Errorf("listing the secret's grants: %w", err)
+		return nil, fmt.Errorf("listing the grants on %d secrets of organization %s: %w", len(ids), orgID, err)
 	}
-	out := make([]secrets.Principal, 0, len(rows))
+	out := make(map[uuid.UUID][]secrets.Principal, len(ids))
 	for _, r := range rows {
-		out = append(out, secrets.Principal{ID: r.ID, Kind: auth.Kind(r.Kind), DisplayName: r.DisplayName, Username: orEmpty(r.Username)})
+		p := secrets.Principal{ID: r.ID, Kind: auth.Kind(r.Kind), DisplayName: r.DisplayName, Username: orEmpty(r.Username), Repo: orEmpty(r.RepoSlug)}
+		if r.RepoID != nil {
+			p.RepoID = *r.RepoID
+		}
+		out[r.SecretID] = append(out[r.SecretID], p)
 	}
 	return out, nil
 }
@@ -201,7 +205,7 @@ func (s *SecretStore) Jobs(ctx context.Context, orgID, repoID uuid.UUID) ([]secr
 	}
 	out := make([]secrets.Principal, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, secrets.Principal{ID: r.ID, Kind: auth.KindJob, DisplayName: r.Name})
+		out = append(out, secrets.Principal{ID: r.ID, Kind: auth.KindJob, DisplayName: r.Name, RepoID: repoID, Repo: r.RepoSlug})
 	}
 	return out, nil
 }

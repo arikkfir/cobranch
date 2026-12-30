@@ -3,12 +3,14 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"cobranch.dev/internal/adapters/postgres/queries"
 	"cobranch.dev/internal/services/agents"
+	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/overview"
 )
 
@@ -99,4 +101,23 @@ func (s *OverviewStore) byJob(ctx context.Context, orgID uuid.UUID, repoIDs []uu
 		out = append(out, overview.JobFigures{RepoSlug: r.RepoSlug, Name: r.Name, Minutes: r.JobMinutes, RunCount: r.Jobs})
 	}
 	return out, nil
+}
+
+// SettingsCounts counts what each part of the organization's settings holds now (overview.Store).
+func (s *OverviewStore) SettingsCounts(ctx context.Context, orgID uuid.UUID) (overview.SettingsCounts, error) {
+	c, err := s.db.In(orgID).SettingsCounts(ctx, orgID, time.Now(), auth.AnonymousRoles)
+	if err != nil {
+		return overview.SettingsCounts{}, fmt.Errorf("counting what the settings of organization %s hold: %w", orgID, err)
+	}
+	return overview.SettingsCounts{
+		Members:       overview.MembersSummary{MemberCount: c.MemberCount, InvitationCount: &c.InvitationCount, JoinRequestCount: &c.JoinRequestCount},
+		Roles:         overview.RolesSummary{RoleCount: c.RoleCount, OwnRoleCount: c.OwnRoleCount},
+		APIKeys:       overview.APIKeysSummary{APIKeyCount: c.ApiKeyCount, UnusedAPIKeyCount: c.UnusedApiKeyCount},
+		ConnectedApps: overview.ConnectedAppsSummary{AppCount: c.ConnectedAppCount},
+		Secrets:       overview.SecretsSummary{SecretCount: c.SecretCount},
+		Webhooks:      overview.WebhooksSummary{WebhookCount: c.WebhookCount, FailingWebhookCount: c.FailingWebhookCount},
+		Agents:        overview.AgentsSummary{AgentCount: c.AgentCount},
+		Reviewers:     overview.ReviewersSummary{ReviewerCount: c.ReviewerCount, RequiredReviewerCount: c.RequiredReviewerCount},
+		Models:        overview.ModelsSummary{ProviderCount: c.ModelProviderCount, BrokenProviderCount: c.BrokenModelProviderCount, UsedModelCount: c.UsedModelCount},
+	}, nil
 }

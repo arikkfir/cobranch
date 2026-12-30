@@ -13,11 +13,13 @@ import (
 )
 
 // Store is an in-memory overview.Store: each organization's overview and each repository's figures as a store reads
-// them, of which it answers those asked for, and the last period it was asked.
+// them, of which it answers those asked for, what the organizations' settings hold, and the last period it was asked.
 type Store struct {
 	mu sync.Mutex
 	// Overviews are the organizations' overviews, by ID; ByRepository holds every repository's share, whoever reads it.
 	Overviews map[uuid.UUID]overview.Overview
+	// Settings are what the organizations' settings hold, by ID.
+	Settings map[uuid.UUID]overview.SettingsCounts
 	// Standings are the repositories' standings, by ID, each with its issues and the length of its merge queue, which
 	// only their own methods answer.
 	Standings map[uuid.UUID]overview.RepositoryStanding
@@ -34,8 +36,8 @@ type Store struct {
 
 // NewStore returns an empty Store.
 func NewStore() *Store {
-	return &Store{Overviews: map[uuid.UUID]overview.Overview{}, Standings: map[uuid.UUID]overview.RepositoryStanding{},
-		Statistics: map[uuid.UUID]overview.RepositoryStatistics{}, Authors: map[uuid.UUID][]overview.AuthorDay{}}
+	return &Store{Overviews: map[uuid.UUID]overview.Overview{}, Settings: map[uuid.UUID]overview.SettingsCounts{},
+		Standings: map[uuid.UUID]overview.RepositoryStanding{}, Statistics: map[uuid.UUID]overview.RepositoryStatistics{}, Authors: map[uuid.UUID][]overview.AuthorDay{}}
 }
 
 // Overview answers the organization's overview, with only the repositories of repoIDs among ByRepository, and
@@ -54,6 +56,16 @@ func (s *Store) Overview(_ context.Context, orgID uuid.UUID, repoIDs, issueScope
 		o.Issues = &issues
 	}
 	return o, nil
+}
+
+// SettingsCounts answers what the organization's settings hold.
+func (s *Store) SettingsCounts(_ context.Context, orgID uuid.UUID) (overview.SettingsCounts, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.Fail != nil {
+		return overview.SettingsCounts{}, s.Fail
+	}
+	return s.Settings[orgID], nil
 }
 
 // RepositoryStanding answers the repository's standing without its issues and its merge queue, as a store does.
