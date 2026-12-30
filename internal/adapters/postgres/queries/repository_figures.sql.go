@@ -189,8 +189,8 @@ type PushToLiveRow struct {
 
 // PushToLive finds how long a repository's merges took to go live, the median of those that did from since until until,
 // in seconds, and how many they are: from the push that brought the head merged until every environment that follows
-// main held it. With no such environment nothing goes live. A branch merged while there was none, or before Cobranch
-// kept that time, carries its merge's, and doesn't count.
+// main held it. With no such environment nothing goes live. A branch merged while there was none (since DeliverMerges
+// writes it so), or before Cobranch kept that time, carries its merge's, and doesn't count.
 func (q *Queries) PushToLive(ctx context.Context, repoID uuid.UUID, since time.Time, until time.Time) (PushToLiveRow, error) {
 	row := q.db.QueryRow(ctx, pushToLive, repoID, since, until)
 	var i PushToLiveRow

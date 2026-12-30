@@ -62,8 +62,8 @@ WHERE d.repo_id = @repo_id AND d.day >= @first_day::date AND d.day <= @last_day:
 
 -- PushToLive finds how long a repository's merges took to go live, the median of those that did from since until until,
 -- in seconds, and how many they are: from the push that brought the head merged until every environment that follows
--- main held it. With no such environment nothing goes live. A branch merged while there was none, or before Cobranch
--- kept that time, carries its merge's, and doesn't count.
+-- main held it. With no such environment nothing goes live. A branch merged while there was none (since DeliverMerges
+-- writes it so), or before Cobranch kept that time, carries its merge's, and doesn't count.
 -- name: PushToLive :one
 SELECT count(*) AS merge_count,
     coalesce(percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM b.delivered_at - p.committed_at)), 0)::double precision AS median_seconds
