@@ -232,7 +232,7 @@ Every job and every delivery reports an annotation on the commit it ran on. The 
 <Flow
   id="fig-life"
   title="A branch waits, is queued, is tested, then merges or is ejected"
-  label="A branch starts with auto-merge off. Someone who may merge adds it to the queue. It waits while it isn’t Ready. Once Ready it is queued at the back. At the front it is tested as a candidate. When every job and delivery on the candidate ended, none failed and the required annotations passed, it is Merged. When any of them fails, it conflicts or the timeout passes, it is ejected and auto-merge goes off. A push by someone who may merge, or no longer being Ready, sends it back to waiting; it joins at the back again once Ready."
+  label="A branch starts with auto-merge off. Someone who may merge adds it to the queue. It waits while it isn’t Ready. Once Ready it is queued at the back. At the front it is tested as a candidate. When every job and delivery on the candidate ended, none failed and the required annotations passed, it is Merged. When any of them fails or the timeout passes, it is ejected and auto-merge goes off. A push by someone who may merge, a conflict with main, or no longer being Ready otherwise, sends it back to waiting; it joins at the back again once Ready."
   nodes={[
       { id: 's', kind: 'start', x: 16, y: 53 },
       { id: 'off', kind: 'state', x: 52, y: 44, w: 72, title: 'Off' },
@@ -252,8 +252,8 @@ Every job and every delivery reports an annotation on the commit it ran on. The 
       { points: [[560, 82], [560, 168], [88, 168], [88, 78]], dashed: true, tone: 'danger' },
     ]}
   texts={[
-      { x: 320, y: 132, text: 'a push by someone who may merge, or no longer Ready', anchor: 'middle' },
-      { x: 324, y: 188, text: 'ejected: a failure, a conflict or the timeout · taken out · a push by someone who may not merge', anchor: 'middle' },
+      { x: 320, y: 132, text: 'a push by someone who may merge, a conflict, or no longer Ready', anchor: 'middle' },
+      { x: 324, y: 188, text: 'ejected: a failure or the timeout · taken out · a push by someone who may not merge', anchor: 'middle' },
     ]}
 >
   A push that bypasses the queue while a branch is tested keeps the branch Tested: its candidate is built again on the new `main`.
