@@ -506,7 +506,7 @@ var issueTools = []Tool{
 
 // repositoryTools run a repository's settings: its name and visibility, who holds roles on it, its secrets and the
 // organization's, its mirrors on other Git hosts, and the publication checks and log findings that keep secrets out
-// of what is public.
+// of what is public; and they read its figures.
 var repositoryTools = []Tool{
 	{Name: "update_repository", Operation: "updateRepository",
 		Description: "Changes a repository's slug, name or description; takes repo.manage. A new slug keeps the old one leading to it."},
@@ -514,6 +514,10 @@ var repositoryTools = []Tool{
 		Description: "Deletes a repository with everything it holds, for everyone, at once; nothing brings it back, and its issues stay in the organization. Takes repo.manage; ifMatch is the etag get_repository answered."},
 	{Name: "set_repository_visibility", Operation: "setRepositoryVisibility",
 		Description: "Turns a repository public or private; takes repo.manage. Public needs an installation that allows it, a public organization and a clean, current publication check. ifMatch is the etag get_repository answered."},
+	{Name: "get_repository_standing", Operation: "getRepositoryStanding",
+		Description: "How a repository stands now: the commit main is at and how far each environment that follows it got with it, its open branches with those that wait for the caller, its running runs and its open issues."},
+	{Name: "get_repository_statistics", Operation: "getRepositoryStatistics",
+		Description: "What a repository did over a period of days, the last 30 by default: branches merged, the median time from a push to live, how runs and deliveries ended, each day's commits by people, agents and automation, who wrote them, and the size of its Git data."},
 	{Name: "get_directory_history", Operation: "getTreeCommits",
 		Description: "What last changed a directory at a path of a commit, as git log -- path tells it: how many commits changed it, the latest, and the latest that changed each of its entries. ref is a branch, a tag or a commit's full name; main when left out."},
 	{Name: "list_repository_access", Operation: "listRepositoryAccess",

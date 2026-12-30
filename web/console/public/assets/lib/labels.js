@@ -11,7 +11,7 @@ import { emptyCard, failure } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, mutedCell, numberCell, table, tableBody, tableRow } from "./ui/data.js";
 import { formField, groupField, textField } from "./ui/forms.js";
 import { pill } from "./ui/status.js";
-import { viewHref } from "./viewbar.js";
+import { viewHref } from "./viewchange.js";
 
 // A label's colour, by the names the label dialog offers.
 const labelColors = { gray: "Gray", blue: "Blue", green: "Green", yellow: "Yellow", red: "Red" };

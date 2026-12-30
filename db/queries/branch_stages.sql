@@ -87,8 +87,9 @@ RETURNING b.id;
 -- branches whose merges waited for it, and answers those branches. An environment counts while it is live and doesn't
 -- run dry. It holds a merge when it is Healthy at a commit that is the head merged, or has it as a later parent of a
 -- merge, or descends from one that does along main's first parents. The walk from each environment's commit stops at
--- the base of the oldest merge that waits. With no environment that counts, every merge is delivered at once. An
--- environment that isn't Healthy holds none. It locks the branches in the order of their IDs, as restage does.
+-- the base of the oldest merge that waits. With no environment that counts, every merge is delivered at once, at the
+-- time of the merge, so that it never counts as one that took time to go live. An environment that isn't Healthy holds
+-- none. It locks the branches in the order of their IDs, as restage does.
 -- name: DeliverMerges :many
 WITH RECURSIVE environments_of_main AS (
     SELECT e.id, e.revision, e.health FROM environments e
@@ -113,7 +114,7 @@ WITH RECURSIVE environments_of_main AS (
     ORDER BY b.id
     FOR UPDATE OF b
 )
-UPDATE branches b SET delivered_at = now()
+UPDATE branches b SET delivered_at = CASE WHEN EXISTS (SELECT 1 FROM environments_of_main) THEN now() ELSE b.merged_at END
 FROM locked WHERE b.id = locked.id
 RETURNING b.id;
 

@@ -6,9 +6,9 @@ import { h } from "./dom.js";
 import { renderedFrame } from "./markdown.js";
 import { section, states } from "./specimens.js";
 import { dangerButton, destructiveButton, ghostButton, iconButton, primaryButton, secondaryButton, softButton, valueButton } from "./ui/actions.js";
-import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, fact, factsHeader, factsOf, hero, inkTile,
-  invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection, panelViewer, rowAside,
-  sectionHeader, settingsCard, sideLine, sideLines, sideSection, statusSentence, wayIn, waysForward, waysIn, well } from "./ui/containers.js";
+import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, fact, factsHeader,
+  factsOf, hero, hint, inkTile, invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr,
+  panelSection, panelViewer, rowAside, sectionHeader, settingsCard, sideLine, sideLines, sideSection, statusSentence, wayIn, waysForward, waysIn, well } from "./ui/containers.js";
 import { fileDocument } from "./ui/code.js";
 import { lineOfStops } from "./ui/data.js";
 import { editableWord, formField, searchField, sentence, sentences, textField } from "./ui/forms.js";
@@ -120,6 +120,9 @@ export const containerSpecimens = () => [
     [["Fact", "factsOf() fact() mixedValue()"]],
     () => states(["Default", card({}, factsOf(facts(),
       fact("Priority", valueButton("High", { size: "xs", menu: true, "aria-label": "Priority: change it" })), fact("Status", mixedValue())))])),
+  section("Hints", "Words on the page itself that help whoever looks for what isn’t there, such as which condition of a filter to take away. What is wrong, or waits, is a notice instead.",
+    [["Hint", "hint()"]],
+    () => states(["Hint", hint("lightbulb", "Without ", h("strong", {}, "Status is Blocked"), ", four issues match.")])),
   section("Wells", "Well is a sunken part of a card or a notice: a few words that read apart from the rest, or lines as they are written. A code chip in it is on the surface, which sets it apart there too. In a notice, whose ground is tinted already, the well is on the surface instead.",
     [["Well", "well()"]],
     () => states(["Words", card({}, cardBody(well(["Merged by itself once ", codeChip("main"), " is delivered"])))],
@@ -150,7 +153,7 @@ export const containerSpecimens = () => [
         listOf([passed(), listRow({ lead: statusIcon("neutral", "clock", "Waiting"), title: "One approval of two", line: true })]))])),
   section("Lead sentences", "How what a page lists stands, under its title, and on a phone the page's largest text. It says how much there is, then, muted, the parts that matter. A part with a dotted line under it is a link: it narrows the list to what it stands for, or opens the one thing it names. What waits for a person is in the warning's ink.",
     [["Lead sentence", "leadSentence() showLead()"]],
-    () => states(["With parts", leadSentence("Eleven issues are open.", [{ words: "Three are being built", key: "in_progress", href: "#" }, ", ", { words: "two wait in review", key: "in_review", href: "#" }, ", ", { words: "KF-42", key: "blocked", href: "#", code: true },
+    () => states(["With parts", leadSentence("11 issues are open.", [{ words: "Three are being built", key: "in_progress", href: "#" }, ", ", { words: "two wait in review", key: "in_review", href: "#" }, ", ", { words: "KF-42", key: "blocked", href: "#", code: true },
       " is blocked, and ", { words: "two wait for a person", key: "needs_you", href: "#", waits: true }, "."])],
       ["All of it in one part", leadSentence("Two issues are open.", [{ words: "Both wait for a person", waits: true }, "."])],
       ["Alone, a section's title", leadSentence("No issue is open.", [], { tag: "h2" })])),
