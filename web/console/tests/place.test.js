@@ -95,8 +95,8 @@ globalThis.fetch = async (url) => {
 
 const { repoPages } = await import("../public/assets/lib/assets.js");
 const { repositoryFiles } = await import("../public/assets/lib/code.js");
+const { commitChanges } = await import("../public/assets/lib/commitchanges.js");
 const { diffView } = await import("../public/assets/lib/diff.js");
-const { foldedFiles } = await import("../public/assets/lib/folds.js");
 const { keepPageCount, keptPageCount, readsEnd, settle } = await import("../public/assets/lib/place.js");
 const { go, redirect, render, show } = await import("../public/assets/lib/router.js");
 let sections; // answers what a branch's page shows, each time it draws
@@ -535,9 +535,12 @@ test("a file's changes show each time the reader arrives at them, though the fil
   }
 });
 
-test("a file its reader collapsed on a commit expands at a link to it, as its button says", async () => {
-  const folds = foldedFiles("collapsed", { getItem: () => '["b.go"]', setItem() {}, removeItem() {} });
-  await loaded("/acme/web/branches/x#file-2", () => diffView(branch + "/diff", { blob: () => "/acme/web/blob" }, { folds }));
+test("a file its reader collapsed on a commit expands at a link to it, as its button says", async (t) => {
+  const path = "/orgs/acme/repos/web", key = "cobranch.diff.folded:" + path + "/commits/c1";
+  answers[path + "/commits/c1/diff"] = answers[branch + "/diff"];
+  stored.set(key, '["b.go"]');
+  t.after(() => stored.delete(key));
+  await loaded("/acme/web/branches/x#file-2", async () => [await commitChanges({ path, at: { blob: () => "/acme/web/blob" } }, "c1")]);
   const card = document.getElementById("file-2"), button = card.querySelector("button");
   assert.deepEqual({ folded: card.classList.contains("diff-card-folded"), says: button.getAttribute("aria-label"), expanded: button.getAttribute("aria-expanded") },
     { folded: false, says: "Collapse b.go", expanded: "true" });

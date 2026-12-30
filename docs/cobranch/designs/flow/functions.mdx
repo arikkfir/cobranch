@@ -302,18 +302,18 @@ Until a row here has a dated yes its function stays, and the slice that would re
 
 ### A commit
 
-| #   | Function                                                            | Fate       | In the new design                                 | Slice | Where today                                           |
-| --- | ------------------------------------------------------------------- | ---------- | ------------------------------------------------- | ----- | ----------------------------------------------------- |
-| C34 | Subject, body, SHA to copy, Browse files                            | Keep       | A commit                                          | Code  | `pages/repo/commit.js`                                |
-| C35 | Author, and when                                                    | Keep       | The stop Written                                  | Code  | `pages/repo/commit.js`                                |
-| C36 | Committer when another, pusher and how (Git or the API), co-authors | Draw first | Co-authors, committer and transport are not drawn | Code  | `pages/repo/commit.js`                                |
-| C37 | "Cobranch doesn't check signatures yet" on a signed commit          | Draw first | Not drawn                                         | Code  | `pages/repo/commit.js`                                |
-| C38 | Parents, and the branch that brought it, live or archived           | Keep       | The stop In main, and facts                       | Code  | `pages/repo/commit.js`                                |
-| C39 | Annotations and jobs, each to its page                              | Keep       | The stop Checked                                  | Code  | `pages/repo/commit.js`, `lib/annotations.js`          |
-| C40 | Delete an annotation, once asked, refused if it changed meanwhile   | Draw first | Not drawn, but for the Dialog that asks           | Code  | `pages/repo/commit.js`, `lib/annotations.js`          |
-| C41 | Reviews of the commit, with Review on its branch                    | Draw first | The stop Reviewed says a word, not the reviews    | Code  | `pages/repo/commit.js`, `lib/reviews.js`              |
-| C42 | Its diff, each file folded or not, remembered for the commit        | Keep       | Drawn: Diff card, Folded                          | Code  | `pages/repo/commit.js`, `lib/folds.js`, `lib/diff.js` |
-| C43 | No such commit; for a visitor, no public commit                     | Draw first | Not drawn                                         | Code  | `pages/repo/commit.js`                                |
+| #   | Function                                                            | Fate | In the new design                                                                                         | Slice | Where today                                       |
+| --- | ------------------------------------------------------------------- | ---- | --------------------------------------------------------------------------------------------------------- | ----- | ------------------------------------------------- |
+| C34 | Subject, body, SHA to copy, Browse files                            | Keep | Drawn: A commit: the opening sentence, Its message, and Browse the code here beside the SHA, which copies | Code  | `pages/repo/commit.js`, `lib/sentences/commit.js` |
+| C35 | Author, and when                                                    | Keep | Drawn: the stop Written, and Who                                                                          | Code  | `pages/repo/commit.js`, `lib/sentences/commit.js` |
+| C36 | Committer when another, pusher and how (Git or the API), co-authors | Keep | Drawn: Who, a line each: Its stops and sides, in every other case                                         | Code  | `pages/repo/commit.js`, `lib/sentences/commit.js` |
+| C37 | "Cobranch doesn't check signatures yet" on a signed commit          | Keep | Drawn: Who, its last line                                                                                 | Code  | `pages/repo/commit.js`                            |
+| C38 | Parents, and the branch that brought it, live or archived           | Keep | Drawn: Around it, with the stops Pushed and In main                                                       | Code  | `pages/repo/commit.js`, `lib/sentences/commit.js` |
+| C39 | Annotations and jobs, each to its page                              | Keep | Drawn: Its checks, with how many jobs ran on it, and the stop Checked                                     | Code  | `pages/repo/commit.js`, `lib/annotations.js`      |
+| C40 | Delete an annotation, once asked, refused if it changed meanwhile   | Keep | Drawn: the menu of a check, in the place of its time                                                      | Code  | `pages/repo/commit.js`, `lib/annotations.js`      |
+| C41 | Reviews of the commit, with Review on its branch                    | Keep | Drawn: Reviews, under its changes, and the stop Reviewed, which leads there                               | Code  | `pages/repo/commit.js`, `lib/reviews.js`          |
+| C42 | Its diff, each file folded or not, remembered for the commit        | Keep | Drawn: Diff card, Folded                                                                                  | Code  | `lib/commitchanges.js`, `lib/folds.js`            |
+| C43 | No such commit; for a visitor, no public commit                     | Keep | Drawn: Why no commit shows                                                                                | Code  | `pages/repo/commit.js`                            |
 
 ## Branch and review
 
