@@ -53,7 +53,7 @@ const queueLooks = { running: ["info", "In queue"], failed: ["danger", "Taken ou
 export function branchStanding({ stops, checks = [] }, need) {
   if (need === "review") return { tone: "warning", glyph: "eye", word: "Review", says: "asks for your review" };
   if (need === "merge") return { tone: "warning", glyph: "git-merge", word: "Merge", says: "is ready for you to merge" };
-  const { at } = stops, { state, position } = stops[at], [glyph, word] = stopLooks[at];
+  const { at } = stops, { state, position } = stops[at] ?? {}, [glyph, word] = stopLooks[at]; // a visitor doesn't read the queue
   if (at === "queue") {
     const [tone, queueWord] = queueLooks[state] ?? ["success", "Ready"];
     return { tone, glyph, word: queueWord, says: state === "running" ? placeInQueue(position) : withinLine(stops) };

@@ -105,19 +105,37 @@ export const historyStep = ({ state, title, href, code, words, took, whole, ...a
 // worker that renders an MDX page can load no builder, and writes the same markup itself (frames/starlight.js).
 export const numberedSteps = (steps, { class: layoutClass, ...attrs } = {}) => h("div", { class: classes("steps", layoutClass), ...attrs }, h("ol", {}, steps.map((step) => h("li", {}, step))));
 
-// The tone of a branch on a rail, by what it does now, and the icon and the tone of how main's last delivery went.
-const branchTones = { now: "info", "needs-you": "warning", ready: "success", failed: "danger" };
-const mainStates = { live: { glyph: "circle-check", tone: "success" }, delivering: { glyph: "loader-circle", tone: "info" }, failed: { glyph: "circle-x", tone: "danger" } };
-
 // rail is a Rail, which label names: a repository's open branches on their way to main. Each of stages has a name and its
-// branches, a link each: its name, why it stands there, its state, one of branchTones, and whether an agent holds it.
-// main is how its last delivery went, one of mainStates, and the words that say so.
-export const rail = (label, stages, main, { class: layoutClass } = {}) =>
-  h("div", { class: classes("rail", layoutClass), role: "group", "aria-label": label, style: "--rail-column-count: " + (stages.length + 1) },
-    stages.map(({ name, branches }) => h("ul", { class: "rail-stage", "aria-label": name }, branches.map(({ name: branchName, reason, state, agent = false, ...attrs }) => h("li", {},
-      h("a", { class: classes("rail-branch", agent && "rail-branch-agent", "tone-" + branchTones[state]), "aria-label": branchName + ": " + reason, ...attrs },
-        h("span", { class: "rail-card" }, branchName, h("span", { class: "rail-reason" }, reason))))))),
-    h("span", { class: "rail-main tone-" + mainStates[main.state].tone }, icon(mainStates[main.state].glyph), main.words));
+// branches, a link each: its name, why it stands there, that in a tone, and whether an agent holds it. more, { words, says,
+// href }, is a link to those of a stage that the rail has no room for. main is how main stands, a tone, an icon and words, at
+// the end of the line, or null where its row says it: main keeps its place there, the last column, and the line runs on to it.
+// size is large, or small.
+export const rail = (label, stages, main, { size = "large", class: layoutClass } = {}) =>
+  h("div", { class: classes("rail", size === "small" && "rail-small", layoutClass), role: "group", "aria-label": label, style: "--rail-column-count: " + (stages.length + 1) },
+    stages.map(({ name, branches, more }) => h("ul", { class: "rail-stage", "aria-label": name }, branches.map(({ name: branchName, reason, tone, agent = false, ...attrs }) => h("li", {},
+      h("a", { class: classes("rail-branch", agent && "rail-branch-agent", "tone-" + tone), "aria-label": branchName + ": " + reason, ...attrs },
+        h("span", { class: "rail-card" }, branchName, h("span", { class: "rail-reason" }, reason))))),
+    more ? h("li", {}, h("a", { class: "rail-more", href: more.href, "data-nav": "", "aria-label": more.says, title: more.says }, more.words)) : null)),
+    main ? h("span", { class: "rail-main tone-" + main.tone }, icon(main.glyph), main.words) : null);
+
+// railRows is a list of Rows of a rail (railRow), which label names: columnNames, over them, are what the columns of each
+// one's rail are, main's included, or null where none says, and note, under them, what a dot is. size is large, or small for a
+// list among others on its page, and so is that of the rails in its rows. Where the list is narrow its rows show no rail.
+export const railRows = (label, columnNames, rows, { size = "large", note } = {}) => h("div", { class: classes("rail-rows", size === "small" && "rail-rows-small") },
+  columnNames ? h("div", { class: "rail-rows-names", "aria-hidden": "true" }, h("div", {}, columnNames.map((name) => h("span", {}, name)))) : null, h("ul", { "aria-label": label }, rows), note ? h("p", { class: "rail-rows-note" }, note) : null);
+
+// railRow is a Row of a rail: what a thing is, by the icon glyph names, in tone, its title, which href makes a link that takes
+// a press anywhere on the row, after owner, the words and the href of what holds it, and before mark, an icon; meta, a line on
+// it; its rail; and at the end state, how it stands, a tone, an icon and words, moving, how much of it moves, with waits, how
+// much of that waits for the viewer, and movingTitle, what else there is of it, faces, who works on it, and note, when it was
+// last worked on. In a large list the rail says the state, and in a small one the rail says how much moves; in a narrow one
+// moving takes the place of meta.
+export const railRow = ({ glyph, tone, owner, title, href, mark, meta, rail: line, state, moving, waits, movingTitle, faces, note, ...attrs }) => h("li", { class: "rail-row", ...attrs },
+  h("span", { class: "rail-row-tile rail-row-tile-" + tone }, icon(glyph)),
+  h("div", { class: "rail-row-name" }, owner ? [h("a", { class: "rail-row-owner", href: owner.href, title: owner.title, "data-nav": "" }, owner.words), "/"] : null, h("a", { class: "rail-row-title", href, "data-nav": "" }, title), mark),
+  meta ? h("span", { class: "rail-row-meta", title: meta }, meta) : null, line,
+  h("div", { class: "rail-row-end" }, h("span", { class: "rail-row-state tone-" + state.tone }, icon(state.glyph), state.words),
+    h("span", { class: "rail-row-moving", title: movingTitle }, moving, waits ? [" ", h("strong", { class: "rail-row-waits" }, waits)] : null), note ? h("span", { class: "rail-row-note" }, note) : null, faces ? h("div", { class: "rail-row-faces" }, faces) : null));
 
 // limitTone is the tone of a meter that shows a share of a limit: its own, amber from 80% of the limit, and red once the
 // limit is reached.

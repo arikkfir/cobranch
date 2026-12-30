@@ -1,6 +1,12 @@
-/* The home's layout (Home · Visitor, Home · Member): each group's Section header 12px over its Table or its card, and
-   Show more 12px under it. Layout only; the components draw everything else. */
-.home-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); }
-/* Both tables keep the same columns, whatever their rows hold: Visibility 100px and Last push 140px, with their cells' padding. */
-.home-group th:nth-child(2) { width: 132px; }
-.home-group th:nth-child(3) { width: 172px; }
+/* The home (home.js): its sentence, then its groups of repositories, each under its title. Layout only; the components draw
+   everything else. */
+.home { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-28); }
+.home-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-14); }
+/* A title, and what is under the rows, stand in line with the rows' own parts, and a row that rises goes past them. */
+.home-group-head, .home-more { padding: 0 var(--space-16); }
+.home-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-16); }
+@media screen and (max-width: 767px) {
+  .home-group { gap: var(--space-6); }
+  .home-group-head, .home-more { padding: 0; }
+  .home-group .caption { display: none; }
+}

@@ -61,6 +61,6 @@ async function tryUntilAnswered(main, path) {
 export function showNothing({ main, org, can }) {
   const [first, ...others] = shellOf(org, can).island.places, repositories = others.find(({ part }) => part === "repos");
   main.replaceChildren(pageHero("Nothing is here.", "It was deleted or moved, or you may not see it. Cobranch doesn’t say which.",
-    [primaryButton("Back to " + first.name, { size: "l", href: first.href, "data-nav": "" }),
+    [primaryButton("Back to " + (first.backTo ?? first.name), { size: "l", href: first.href, "data-nav": "" }),
       repositories && secondaryButton("See your repositories", { size: "l", href: repositories.href, "data-nav": "" })]));
 }

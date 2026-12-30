@@ -102,7 +102,7 @@ test("where nothing is, the ways on are the viewer's own", async (t) => {
   await t.test("home, for whoever is in none", async () => {
     state.setOrgs([]);
     await moveTo("/nowhere");
-    assert.deepEqual(links(), ["Back to Home /"]);
+    assert.deepEqual(links(), ["Back to the home /"]);
   });
 });
 

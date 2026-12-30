@@ -1,12 +1,12 @@
 // Tests of what a person presses (lib/ui/actions.js): the markup of a Button of each type, an Icon button, a Title
-// menu, a Setting button, a Link, a Segmented control, a Facet, Facets, a Tile, Settings tiles, a Filter chip and a Change note in each state, their names and roles, what pressing them does,
+// menu, a Setting button, a Link, a Segmented control, a Facet, Facets, a Tile, Settings tiles, Link cards, a Filter chip and a Change note in each state, their names and roles, what pressing them does,
 // and how a button shows that it is busy. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
-import { aiButton, changeNote, chooseFacet, chooseSegment, chooseTile, copyingButton, dangerButton, destructiveButton, facet, facets, filterChip, ghostButton, iconButton, inverseButton, link,
+import { aiButton, changeNote, chooseFacet, chooseSegment, chooseTile, copyingButton, dangerButton, destructiveButton, facet, facets, filterChip, ghostButton, iconButton, inverseButton, link, linkCards,
   primaryButton, secondaryButton, segmentedControl, segmentedLinks, setIcon, settingButton, settingsTiles, showBusy, showFacetCount, showReady, showSetting, softButton, tile, tiles, titleMenu, valueButton } from "../public/assets/lib/ui/actions.js";
 import { rulesOf, sourceOf } from "./support/stylesheet.js";
 
@@ -88,6 +88,10 @@ for (const { name, drawn, markup } of [
       `<a class="settings-tile" data-nav="" aria-current="page" href="/m">${glyph("users")}<span class="settings-tile-text"><span class="settings-tile-words">Members</span><span class="settings-tile-note">6 people</span></span>${glyph("chevron-right")}</a>` +
       `<a class="settings-tile settings-tile-waits" data-nav="" href="/w">${glyph("webhook")}<span class="settings-tile-text"><span class="settings-tile-words">Webhooks<span class="settings-tile-dot" role="img" aria-label="Needs a look"></span></span><span class="settings-tile-note">1 failing</span></span>${glyph("chevron-right")}</a>` +
       `<a class="settings-tile" data-nav="" href="/u">${glyph("gauge")}<span class="settings-tile-text"><span class="settings-tile-words">Usage</span></span>${glyph("chevron-right")}</a></nav>` },
+  { name: "Link cards, the first of which most take", drawn: linkCards("Join an organization", [{ glyph: "plus", title: "Start one", text: "For your own", href: "/new" }, { glyph: "users", title: "Join one", text: "Its owners say", href: "/new" }]),
+    markup: `<nav class="link-cards" aria-label="Join an organization">` +
+      `<a class="link-card link-card-first" data-nav="" href="/new"><span class="link-card-tile">${glyph("plus")}</span><span class="link-card-text"><span class="link-card-title">Start one</span><span>For your own</span></span>${glyph("arrow-right")}</a>` +
+      `<a class="link-card" data-nav="" href="/new"><span class="link-card-tile">${glyph("users")}</span><span class="link-card-text"><span class="link-card-title">Join one</span><span>Its owners say</span></span>${glyph("arrow-right")}</a></nav>` },
   { name: "Tiles, each a Tile with what its element takes", drawn: tiles("The file", [{ words: "File", note: "3 lines", chosen: true }, { words: "Commits", note: "Each change", href: "/c", "data-nav": "" }]),
     markup: `<div class="tiles" role="group" aria-label="The file"><button class="tile" type="button" aria-pressed="true"><span>File</span><span class="tile-note">3 lines</span></button>` +
       `<a class="tile" href="/c" data-nav=""><span>Commits</span><span class="tile-note">Each change</span></a></div>` },

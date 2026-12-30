@@ -8,6 +8,7 @@ export let base = "/";
 export let config = { restURL: "", authURL: "", gitURL: "", gitSSHURL: "" };
 export let me = null;
 export let orgs = [];
+export let publicAccess = true; // whether the installation shows anyone what is public, read for a viewer in no organization
 export let roles = []; // the roles the organization shown grants
 export let permissions = []; // what a role at an organization may hold
 export let agents = new Map(); // the agents of the organization shown, by ID, read before its page draws
@@ -44,6 +45,7 @@ export const setBase = (b) => { base = b; };
 export const setConfig = (c) => { config = c; };
 export const setMe = (m) => { me = m; };
 export const setOrgs = (o) => { orgs = o; };
+export const setPublicAccess = (allowed) => { publicAccess = allowed; };
 export const setRoles = (r) => { roles = r; };
 export const setPermissions = (p) => { permissions = p; };
 export const setCarried = (err) => { carried = err; };
