@@ -49,10 +49,12 @@ export const artifactCard = (title, note, href = null) => h("div", { class: "art
   h("div", { class: "artifact-card-words" }, h("span", { class: "artifact-card-title", title }, title), h("span", { class: "artifact-card-note" }, note)),
   href ? secondaryButton("Open", { size: "xs", href, "data-nav": "", "aria-label": "Open " + title }) : null);
 
+// answeringDots are the three dots that beat while an agent works, beside the words that say so.
+export const answeringDots = () => h("span", { class: "answering-dots", "aria-hidden": "true" }, h("span"), h("span"), h("span"));
+
 // answering is Answering, at a thread's end while an agent works on its answer: face is the agent's avatar, and task the
 // attributes of a link to the task it works on, if any.
-export const answering = (face, words, task = null) => h("div", { class: "answering" }, h("span", { class: "answering-face" }, face),
-  h("span", { class: "answering-dots", "aria-hidden": "true" }, h("span"), h("span"), h("span")), h("span", { class: "answering-words" }, words),
+export const answering = (face, words, task = null) => h("div", { class: "answering" }, h("span", { class: "answering-face" }, face), answeringDots(), h("span", { class: "answering-words" }, words),
   task ? h("a", { class: "answering-task", ...task }, "Watch it work") : null);
 
 // The icon that leads a Status reply, by why nobody answers: nobody was asked, or the task ended so.

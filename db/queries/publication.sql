@@ -124,6 +124,11 @@ UPDATE publication_checks SET state = @state, reason = sqlc.narg(reason), lease_
     truncated = @truncated
 WHERE id = @id AND lease_until = @lease_until;
 
+-- ReleasePublicationCheck gives a check back unscanned, if the worker still holds it under the lease it claimed: it is
+-- pending again and due at once, and the scan that was cut short counts as no attempt.
+-- name: ReleasePublicationCheck :execrows
+UPDATE publication_checks SET state = 'pending', lease_until = NULL, due_at = now() WHERE id = @id AND lease_until = @lease_until;
+
 -- InsertPublicationFindings writes a check's findings, one for each element of the arrays, in their order: an empty
 -- rule, secret ID, secret name, object SHA, object ID, commit, path or field, and a zero object number or line, is none.
 -- name: InsertPublicationFindings :exec

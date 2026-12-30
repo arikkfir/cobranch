@@ -1,0 +1,14 @@
+/* The month in numbers' layout (The month in numbers): its sentence, 28px over the Counts, whose rows have 8px of their own,
+   the three figures side by side, stacked on a phone, and the repositories, whose numbers take what they need, their
+   amounts 232px, and their names the rest. What a click does there isn't said on a phone, which has none. Layout only;
+   the components draw everything else. */
+.month { display: grid; gap: var(--space-32); min-width: 0; }
+.month-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-20); }
+.month-hint { color: var(--color-fg-subtle); }
+@media screen and (max-width: 767px) {
+  .month-hint { display: none; }
+}
+.month-repositories th:is(:nth-child(2), :nth-child(3)) { width: 104px; }
+@media (max-width: 1024px) {
+  .month-figures { grid-template-columns: minmax(0, 1fr); }
+}

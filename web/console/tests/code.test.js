@@ -5,11 +5,11 @@ import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
-import { blameCell, changedFile, changedFiles, codeLines, commitStop, commitStops, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads,
-  fileCard, fileDocument, fileLink, filePicture, fileText, findLine, foldDiffCard, logBlock, logCard, logFind, logFold, logLine, logNote, pickCommitStop, relabelLine, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid,
-  terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow } from "../public/assets/lib/ui/code.js";
+import { blameCell, changedFile, changedFiles, changedFilesHeading, codeLines, commitStop, commitStops, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat,
+  diffThread, diffThreads, fileCard, fileDocument, fileLink, filePicture, fileText, findLine, foldDiffCard, logBlock, logCard, logFind, logFold, logLine, logNote, pickCommitStop, relabelLine, terminal, terminalCall,
+  terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow,
+  wholeFileButton } from "../public/assets/lib/ui/code.js";
 import { searchField } from "../public/assets/lib/ui/forms.js";
-import { pill } from "../public/assets/lib/ui/status.js";
 
 const glyph = (name, label) => icon(name, label).outerHTML;
 const found = (line, isCurrent) => { findLine(line, true, isCurrent); return line; };
@@ -20,9 +20,16 @@ const age = (opacity) => `<span class="blame-age" style="opacity: ${opacity}"></
 const change = { message: { href: "/c1", words: "Say where pages live" }, when: { words: "2 weeks ago", exactly: "Dec 14, 09:20" } };
 const changed = `<a class="tree-row-message" href="/c1" data-nav="" title="Say where pages live">Say where pages live</a><span class="tree-row-when" title="Dec 14, 09:20">2 weeks ago</span>`;
 const stat = `<span class="diff-stat" role="img" aria-label="74 lines added, 12 removed"><span class="diff-stat-added">+74</span><span class="diff-stat-removed">−12</span></span>`;
-const file = (viewed) => { const row = changedFile({ href: "#file-1", path: "a/b.go", additions: 74, deletions: 12 }); row.view(viewed); return row.el; };
-const path = `<a class="changed-file-path" href="#file-1" title="a/b.go"><bdi>a/b.go</bdi></a>`, spacer = `<span class="spacer"></span>`, cardSpacer = `<span class="spacer diff-card-spacer"></span>`;
-const viewedCheck = (hidden) => `<span class="changed-file-check" role="img" aria-label="Viewed" title="Viewed"${hidden}>${glyph("check")}</span>`;
+const removedStat = `<span class="diff-stat" role="img" aria-label="0 lines added, 9 removed"><span class="diff-stat-removed">−9</span></span>`;
+// file is a changed file after act, which shows it another way.
+const file = (more = {}, act = () => {}) => { const row = changedFile({ href: "#b", number: 7, name: "b.go", title: "a/b.go", additions: 74, deletions: 12, ...more }); act(row); return row.el; };
+const drafts = `<span class="changed-file-drafts" role="img" hidden></span>`;
+const fileRow = ({ classes = "changed-file", mark = "7", folder = "", drafted = drafts, end = stat, title = "a/b.go", current = "" } = {}) => `<li><a class="${classes}" href="#b" title="${title}"${current}><span class="changed-file-mark">${mark}</span>` +
+  `<span class="changed-file-words"><span class="changed-file-name">b.go</span>${folder}</span>${drafted}${end}</a></li>`;
+const cardOf = (more) => diffCard({ id: "file-1", path: "b.go", ...more }).el, spacer = `<span class="spacer"></span>`;
+const cardHeader = (file, tools = "", actions = "") => `<div class="diff-card-header"><div class="diff-card-file">${file}</div><div class="diff-card-tools">${tools}<div class="diff-card-actions">${actions}</div></div></div>`;
+const plainPath = `<span class="diff-card-path" title="b.go"><span>b.go</span></span>`;
+const wholeFile = (...turns) => { const button = wholeFileButton("a/b.go", () => {}); turns.forEach(button.show); return button.el; };
 const counted = (...counts) => { const threads = threadCount(); threads.count(...counts); return threads.el; };
 const number = (n) => `<span class="diff-number">${n}</span>`;
 const sign = (kind) => `<span class="diff-sign">${kind}</span>`;
@@ -43,7 +50,7 @@ const tool = { name: "get_branch_thread", asked: "number: 419", went: "12 lines"
 const callLine = (went = `<span class="terminal-call-went">12 lines</span>`) => `${stepIcon("command", "neutral")}<span class="terminal-call-name">get_branch_thread</span><span class="terminal-call-asked">number: 419</span>${went}`;
 // folded is a changed file's card after each of turns, which fold it or unfold it.
 const folded = (...turns) => {
-  const { el } = diffCard("file-1", "b.go", "b.go");
+  const el = cardOf();
   for (const on of turns) foldDiffCard(el, on);
   return el;
 };
@@ -85,20 +92,30 @@ for (const { name, drawn, markup } of [
   { name: "a submodule, which leads nowhere", drawn: treeRow("submodule", { name: "theme @ 9f3c2e1", title: "theme, a submodule at 9f3c2e1d", ...change }),
     markup: `<li class="tree-row">${glyph("folder-git-2", "Submodule")}<span class="tree-row-name" title="theme, a submodule at 9f3c2e1d">theme @ 9f3c2e1</span>${changed}</li>` },
   { name: "how much a change adds and removes", drawn: diffStat(74, 12), markup: stat },
-  { name: "a file without threads", drawn: counted(0, 0), markup: `<span role="img" aria-label="0 open threads, 0 resolved threads" hidden>${pill("0 / 0", { tone: "neutral", glyph: "message-square", title: "0 open threads, 0 resolved threads" }).outerHTML}</span>` },
-  { name: "a file with an open thread", drawn: counted(1, 2), markup: `<span role="img" aria-label="1 open thread, 2 resolved threads">${pill("1 / 2", { tone: "warning", glyph: "message-square", title: "1 open thread, 2 resolved threads" }).outerHTML}</span>` },
-  { name: "a file whose threads are resolved", drawn: counted(0, 1), markup: `<span role="img" aria-label="0 open threads, 1 resolved thread">${pill("0 / 1", { tone: "neutral", glyph: "message-square", title: "0 open threads, 1 resolved thread" }).outerHTML}</span>` },
-  { name: "the list of a change's files", drawn: changedFiles([h("li", {}, "a")], "files"), markup: `<ul class="changed-files" id="files"><li>a</li></ul>` },
-  { name: "a changed file", drawn: file(false), markup: `<li class="changed-file">${glyph("file-code")}${path}${spacer}${stat}${viewedCheck(" hidden")}</li>` },
-  { name: "a changed file its reader viewed", drawn: file(true), markup: `<li class="changed-file changed-file-viewed">${glyph("file-code")}${path}${spacer}${stat}${viewedCheck("")}</li>` },
-  { name: "a changed file with threads, and Copy path", drawn: changedFile({ href: "#file-1", path: "a/b.go", copy: button("Copy path"), threads: h("i", {}, "1 / 2"), additions: 74, deletions: 12 }).el,
-    markup: `<li class="changed-file">${glyph("file-code")}${path}${button("Copy path").outerHTML}${spacer}<i>1 / 2</i>${stat}${viewedCheck(" hidden")}</li>` },
-  { name: "a changed file of bytes", drawn: changedFile({ href: "#file-1", path: "a/b.go", binary: true }).el,
-    markup: `<li class="changed-file">${glyph("file-code")}${path}${spacer}<span class="changed-file-binary">binary</span>${viewedCheck(" hidden")}</li>` },
-  { name: "a changed file's card", drawn: diffCard("file-1", "b.go", "a.go → b.go", button("Copy path"), null).el,
-    markup: `<section class="diff-card" id="file-1" aria-label="b.go"><div class="diff-card-header">${glyph("file-code")}<span class="diff-card-path" title="a.go → b.go">a.go → b.go</span>${button("Copy path").outerHTML}${cardSpacer}</div></section>` },
-  { name: "a changed file's card, folded", drawn: folded(true), markup: `<section class="diff-card diff-card-folded" id="file-1" aria-label="b.go"><div class="diff-card-header">${glyph("file-code")}<span class="diff-card-path" title="b.go">b.go</span>${cardSpacer}</div></section>` },
-  { name: "a changed file's card, unfolded again", drawn: folded(true, false), markup: `<section class="diff-card" id="file-1" aria-label="b.go"><div class="diff-card-header">${glyph("file-code")}<span class="diff-card-path" title="b.go">b.go</span>${cardSpacer}</div></section>` },
+  { name: "how much a change that only removes does", drawn: diffStat(0, 9), markup: removedStat },
+  { name: "how much a change without lines does", drawn: diffStat(0, 0), markup: `<span class="diff-stat" role="img" aria-label="0 lines added, 0 removed"><span class="diff-stat-added">+0</span></span>` },
+  { name: "a file without threads", drawn: counted(0, 0), markup: `<span class="thread-count" role="img" aria-label="0 open threads, 0 resolved threads" title="0 open threads, 0 resolved threads" hidden>${glyph("circle-check")}0</span>` },
+  { name: "a file with an open thread", drawn: counted(1, 2), markup: `<span class="thread-count thread-count-open" role="img" aria-label="1 open thread, 2 resolved threads" title="1 open thread, 2 resolved threads">${glyph("message-square")}1</span>` },
+  { name: "a file whose threads are resolved", drawn: counted(0, 1), markup: `<span class="thread-count" role="img" aria-label="0 open threads, 1 resolved thread" title="0 open threads, 1 resolved thread">${glyph("circle-check")}1</span>` },
+  { name: "the list of a change's files", drawn: changedFiles([h("li", {}, "a")], { id: "files" }), markup: `<ul class="changed-files" id="files"><li>a</li></ul>` },
+  { name: "the folder that files share", drawn: changedFilesHeading("lib/ui"), markup: `<li class="changed-files-heading" title="lib/ui"><span>lib/ui</span></li>` },
+  { name: "the commit that files came with", drawn: changedFilesHeading("Rotate keys", face()), markup: `<li class="changed-files-heading changed-files-commit" title="Rotate keys">${face().outerHTML}<span>Rotate keys</span></li>` },
+  { name: "a changed file", drawn: file(), markup: fileRow() },
+  { name: "a changed file its reader read", drawn: file({}, (row) => row.read(true)), markup: fileRow({ classes: "changed-file changed-file-read", mark: glyph("check", "Read") }) },
+  { name: "a changed file its reader hasn't read any more", drawn: file({}, (row) => { row.read(true); row.read(false); }), markup: fileRow() },
+  { name: "the changed file that shows", drawn: file({}, (row) => row.choose(true)), markup: fileRow({ current: ` aria-current="true"` }) },
+  { name: "a changed file with drafts", drawn: file({}, (row) => row.draft(2)), markup: fileRow({ drafted: `<span class="changed-file-drafts" role="img" aria-label="2 drafts">${glyph("pencil")}2</span>` }) },
+  { name: "a changed file under its folder, with threads", drawn: file({ under: "a", threads: h("i", {}, "1") }), markup: fileRow({ folder: `<span class="changed-file-folder">a</span>`, end: "<i>1</i>" + stat }) },
+  { name: "a changed file of bytes, named by its path", drawn: file({ title: undefined, binary: true }), markup: fileRow({ title: "b.go", end: `<span class="changed-file-binary">binary</span>` }) },
+  { name: "a changed file's card", drawn: cardOf({ copy: button("Copy path"), stat: diffStat(74, 12) }),
+    markup: `<section class="diff-card" id="file-1" aria-label="b.go">${cardHeader(glyph("file-code") + plainPath + button("Copy path").outerHTML + spacer + stat)}</section>` },
+  { name: "a changed file's card in two lines, which leads to the file", drawn: cardOf({ path: "a/b.md", glyph: "file-text", href: "/f", lead: h("b"), threads: h("i", {}, "1"), tools: [button("Split")], actions: [button("Mark read")], inTwoLines: true }),
+    markup: `<section class="diff-card diff-card-tall" id="file-1" aria-label="a/b.md">${cardHeader(`<b></b>${glyph("file-text")}<a class="diff-card-path" title="a/b.md" href="/f" data-nav=""><span class="diff-card-folder">a/</span><span>b.md</span></a>${spacer}<i>1</i>`,
+      button("Split").outerHTML, button("Mark read").outerHTML)}</section>` },
+  { name: "a changed file's card, folded", drawn: folded(true), markup: `<section class="diff-card diff-card-folded" id="file-1" aria-label="b.go">${cardHeader(glyph("file-code") + plainPath + spacer)}</section>` },
+  { name: "a changed file's card, unfolded again", drawn: folded(true, false), markup: `<section class="diff-card" id="file-1" aria-label="b.go">${cardHeader(glyph("file-code") + plainPath + spacer)}</section>` },
+  { name: "the way to all of a file", drawn: wholeFile(), markup: `<button class="button button-ghost button-xs diff-card-whole" type="button" aria-label="Whole file of a/b.go" title="Whole file">${glyph("unfold-vertical")}<span>Whole file</span></button>` },
+  { name: "the way back to a file's changes", drawn: wholeFile(true), markup: `<button class="button button-ghost button-xs diff-card-whole" type="button" aria-label="Only the changes of a/b.go" title="Only the changes">${glyph("fold-vertical")}<span>Only the changes</span></button>` },
   { name: "a card's note", drawn: diffNote("A binary file."), markup: `<p class="diff-note">A binary file.</p>` },
   { name: "a card's note with an action", drawn: diffNote("A long change, folded.", button("Show")), markup: `<p class="diff-note"><span>A long change, folded.</span>${button("Show").outerHTML}</p>` },
   { name: "a card's note without words yet", drawn: diffNote(), markup: `<p class="diff-note" hidden></p>` },
@@ -129,10 +146,10 @@ for (const { name, drawn, markup } of [
     markup: `<button class="diff-gap-button" type="button" title="Show more" aria-label="Show more in a.go">${glyph(name)}</button>` })),
   { name: "the threads at a file's top", drawn: diffThreads(), markup: `<div class="diff-threads"></div>` },
   { name: "a thread under its line", drawn: diffThread("t1", h("i", {}, "a"), h("p", {}, "why")), markup: `<div class="diff-thread" data-thread="t1"><div class="diff-thread-box"><i>a</i></div><p>why</p></div>` },
-  { name: "what a reviewer writes under a line", drawn: diffDraft(threadForm(h("textarea"), [button("Cancel")], () => {})),
-    markup: `<div class="diff-thread"><form class="diff-thread-box diff-thread-writing"><textarea></textarea><div class="diff-thread-actions">${button("Cancel").outerHTML}</div></form></div>` },
-  { name: "a draft that waits for its review", drawn: threadDraft(face(), "Say why.", [button("Edit")]),
-    markup: `<div class="diff-thread-box diff-thread-draft"><div class="diff-thread-draft-message">${face().outerHTML}<div class="diff-thread-draft-words"><div class="diff-thread-draft-who"><strong>You</strong>Sent with your review</div><p class="diff-thread-draft-text">Say why.</p></div></div>` +
+  { name: "what a reviewer writes under a line", drawn: diffDraft(threadForm(face(), h("textarea"), [button("Cancel")], () => {})),
+    markup: `<div class="diff-thread"><form class="diff-thread-box diff-thread-writing"><div class="diff-thread-field">${face().outerHTML}<textarea></textarea></div><div class="diff-thread-actions">${button("Cancel").outerHTML}</div></form></div>` },
+  { name: "a draft that waits for its review", drawn: threadDraft(face(), "Sent with your review", "Say why.", [button("Edit")]),
+    markup: `<div class="diff-thread-box diff-thread-draft"><div class="diff-thread-draft-message">${face().outerHTML}<div class="diff-thread-draft-words"><div class="diff-thread-draft-who"><strong>Draft</strong><span>Sent with your review</span></div><p class="diff-thread-draft-text">Say why.</p></div></div>` +
       `<div class="diff-thread-actions">${button("Edit").outerHTML}</div></div>` },
   { name: "a log's lines, timed", drawn: logBlock(logLine("0:27", [{ text: "ok", style: { tone: "success" } }, { text: "  auth " }, { text: "(cached)", style: { tone: "muted", italic: true } }], "Dec 28, 2026")),
     markup: `<div class="log"><div class="log-line"><span class="log-label" title="Dec 28, 2026">0:27</span><span class="log-text"><span class="tone-success">ok</span>  auth <span class="log-muted log-italic">(cached)</span></span></div></div>` },

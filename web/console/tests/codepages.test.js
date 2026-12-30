@@ -1,6 +1,7 @@
-// Tests of what the Console's pages give the builders of the family Code (lib/ui/code.js): a change its comment buttons
-// (lib/diff.js), a run its log's times (lib/run.js), a task its tools' calls (lib/transcript.js), and a message the ground of its
-// diagrams (lib/chat.js). A file's page has tests of its own (filepage.test.js). Run with `node --test web/console/tests/`.
+// Tests of what the Console's pages give the builders of the family Code (lib/ui/code.js): a run its log's times
+// (lib/run.js), a task its tools' calls (lib/transcript.js), and a message the ground of its diagrams (lib/chat.js). A
+// file's page and a file's change have tests of their own (filepage.test.js, filechange.test.js). Run with
+// `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
@@ -12,7 +13,7 @@ globalThis.window = globalThis;
 globalThis.location = { href: "https://console.test/acme/web/blob/main/a.go", pathname: "/acme/web/blob/main/a.go", origin: "https://console.test", search: "", hash: "" };
 globalThis.history = { replaceState() {}, pushState() {} };
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
-globalThis.localStorage = { getItem: (key) => (key === "cobranch.diff.layout" ? layout : null), setItem() {} };
+globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => "", colorScheme: "light" });
 globalThis.ResizeObserver = class { observe() {} };
 globalThis.addEventListener = globalThis.removeEventListener = () => {};
@@ -21,14 +22,12 @@ globalThis.HTMLTextAreaElement = class { get value() { return ""; } set value(te
 // lib/router.js reports page views every 30 seconds. This test shows no pages, and the timer would keep it running.
 globalThis.setInterval = () => 0;
 
-let layout = "unified"; // how the browser keeps a change's lines laid out
 const answers = {}; // what the fake REST API answers, by the end of a path
 globalThis.fetch = (url) => {
   const { pathname } = new URL(url, "https://console.test"), found = Object.keys(answers).find((path) => pathname.endsWith(path));
   return found ? Promise.resolve({ status: 200, ok: true, headers: { get: () => null }, json: async () => answers[found] }) : new Promise(() => {});
 };
 const { h } = await import("../public/assets/lib/dom.js");
-const { diffView } = await import("../public/assets/lib/diff.js");
 const { addLines } = await import("../public/assets/lib/run.js");
 const { showsTimes } = await import("../public/assets/lib/logreader.js");
 const { transcriptCard } = await import("../public/assets/lib/transcript.js");
@@ -38,31 +37,6 @@ const { threadBoard } = await import("../public/assets/lib/chat.js");
 const settled = async () => { for (let i = 0; i < 5; i++) await new Promise(setImmediate); };
 const at = { blob: (ref, path) => `/acme/web/blob/${ref}/${path}`, tree: (ref, path) => `/acme/web/tree/${ref}/${path}`, raw: () => "/raw", history: () => "/history",
   commit: (sha) => "/acme/web/commit/" + sha, branchPage: (name) => "/acme/web/branches/" + name, branchIcon: () => h("span", { class: "icon" }) };
-
-test("the comment buttons of a change", async (t) => {
-  const lines = [{ kind: "context", oldLine: 1, newLine: 1, text: "a" }, { kind: "removed", oldLine: 2, text: "b" }, { kind: "added", newLine: 2, text: "c" }];
-  // Each case names what the button of each line says, in the order they show: with the change laid out Split, a line
-  // that didn't change takes comments on its right.
-  const cases = [
-    { name: "in one column", layout: "unified", drafting: true, rows: ".diff-line", want: ["1 of a.go", "2 of a.go", "2 of a.go"] },
-    { name: "in two, on the side whose line it is", layout: "split", drafting: true, rows: ".diff-half", want: [null, "1 of a.go", "2 of a.go", "2 of a.go"] },
-    { name: "none for a viewer who doesn't review", layout: "unified", drafting: false, rows: ".diff-line", want: [null, null, null] },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, async () => {
-      ({ layout } = c);
-      answers["/diff"] = { base: "b0", head: "h1", additions: 1, deletions: 1, filesLeftOut: 0, files: [{ path: "a.go", status: "modified", additions: 1, deletions: 1, object: "a1", hunks: [{ oldStart: 1, oldLines: 2, newStart: 1, newLines: 2, lines }] }] };
-      const drafting = { comments: [], changed() {}, listen() {} };
-      const [parts] = await diffView("/orgs/acme/repos/web/diff?base=b0&head=h1", at, c.drafting ? drafting : null, null, null, null, null);
-      const buttons = parts.querySelectorAll(c.rows).map((row) => row.querySelector(".diff-comment"));
-      assert.deepEqual(buttons.map((button) => button?.getAttribute("aria-label") ?? null), c.want.map((line) => line && "Comment on line " + line));
-      if (c.drafting) {
-        buttons.find(Boolean).dispatchEvent({ type: "click", stopPropagation() {} });
-        assert.equal(parts.querySelectorAll(".diff-thread-writing").length, 1);
-      }
-    });
-  }
-});
 
 test("a log's times all read as hours once a line comes an hour after its step started", () => {
   showsTimes.set(true);
@@ -97,7 +71,7 @@ test("a thread's diagram is drawn for the ground the thread stands on", async (t
 
 test("a task's transcript", async (t) => {
   const task = { number: 7, kind: "conversation", state: "succeeded", agent: { id: "a1", kind: "agent", displayName: "Builder", slug: "builder" }, createdAt: "2026-12-28T10:00:00Z", startedAt: "2026-12-28T10:00:00Z", endedAt: "2026-12-28T10:05:00Z", spentUSD: 0 };
-  // drawnOf is the transcript of entries, as task.js reads and draws it.
+  // drawnOf is the transcript of entries, as lib/transcript.js reads and draws it.
   const drawnOf = async (...entries) => {
     answers["/transcript"] = { entries: entries.map((entry, i) => ({ seq: i + 1, createdAt: "2026-12-28T10:01:00Z", ...entry })) };
     const card = transcriptCard(task, null);

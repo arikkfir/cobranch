@@ -9,13 +9,12 @@
 :root {
   --layer-part: 1; /* what stays over the list, the card or the panel it is part of */
   --layer-part-header: 2; /* the header that stays over such a part's own */
-  --layer-page-header: 3; /* what stays at the top of a page */
-  --layer-panel: 4; /* a panel that lies over a narrow window's page */
-  --layer-ask-bar: 5;
-  --layer-conversation: 6;
-  --layer-island: 7; /* the island, and the phone's bars, over whatever scrolls under them */
-  --layer-popover: 8;
-  --layer-progress: 9; /* the line that says a page is loading */
+  --layer-panel: 3; /* a panel that lies over a narrow window's page */
+  --layer-ask-bar: 4;
+  --layer-conversation: 5;
+  --layer-island: 6; /* the island, and the phone's bars, over whatever scrolls under them */
+  --layer-popover: 7;
+  --layer-progress: 8; /* the line that says a page is loading */
 }
 
 /* Menu: rows to do, to go to or to choose from, under the button that opens it. What opens it sets how high it can be,

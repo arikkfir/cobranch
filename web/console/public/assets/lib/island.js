@@ -1,13 +1,13 @@
 // What the shell's island holds, and on a phone its header and its bar (lib/ui/shell.js draws them, lib/layout.js places
 // them): an organization's places, each with a menu of its latest, and the menus of the organization and of the viewer.
-// No list here names a page: a place is an organization page whose module's nav puts it there (lib/assets.js), and nav.rows
-// draws its menu.
+// No list here names a page: a place is an organization page, or one under it, whose module's nav puts it there
+// (lib/assets.js), and nav.rows draws the menu of a page of its own.
 //
 // Nothing here follows a list while its menu is closed. The menu of a place reads its section as it opens, shows what it
 // had meanwhile, and follows one list until it closes (lib/sections.js), so that the shell never holds more than two
 // requests: that one, and the viewer's organizations (lib/orgs.js).
 
-import { orgPages } from "./assets.js";
+import { orgPages, tabPages } from "./assets.js";
 import { credit } from "./brand.js";
 import { signOut, themeSwitch } from "./layout.js";
 import { monthOf, readMonth } from "./month.js";
@@ -70,13 +70,14 @@ function placeMenu(org, can, part, href) {
 // organizationMenu is the menu of org's name: the viewer's organizations, org checked, then those of its places that stand
 // here, its members, and the way to create or join another.
 function organizationMenu(org, places) {
-  const isMember = !visiting(org), membersHref = base + org.slug + "/settings/members";
-  // Its members are a tab of its Settings, which is another row's page.
-  const row = ({ name, glyph, href }) => menuItem(name, { glyph, ...leadsTo(href, { exact: isShown(membersHref) }) });
+  const isMember = !visiting(org), membersHref = base + org.slug + "/settings/members", hrefs = [...places.map(({ href }) => href), membersHref];
+  // A page here may be under another's address, as its members are under its Settings: only the nearest row is current.
+  const current = () => hrefs.filter((href) => isShown(href)).sort((a, b) => b.length - a.length)[0];
+  const row = (name, glyph, href, attrs) => menuItem(name, { glyph, href, "data-nav": "", "aria-current": href === current() ? "page" : null, ...attrs });
   const read = (redraw) => { if (isMember) readMonth(org).then(redraw); };
   return readingMenu(org.slug, read, () => [
     orgs.map((o) => organizationChoice(o.name, { current: o.slug === org.slug, href: base + o.slug, "data-nav": "" })), menuDivider(),
-    isMember ? [places.map(row), menuItem("Members", { glyph: "users", tail: monthOf(org)?.members, ...leadsTo(membersHref) }), menuDivider()] : null,
+    isMember ? [places.map(({ name, glyph, href }) => row(name, glyph, href)), row("Members", "users", membersHref, { tail: monthOf(org)?.members }), menuDivider()] : null,
     newOrganization()]);
 }
 const newOrganization = () => menuItem("Create or join an organization", { glyph: "plus", ...leadsTo(base + "new") });
@@ -106,11 +107,14 @@ const viewer = () => (me ? { name: me.displayName, rows: viewerRows } : { signIn
 // (nav.inMenu): "always", or on a "phone", whose bar has no room for it. A visitor's repositories are at the
 // organization's own address (lib/organization.js).
 function placesOf(org, can) {
-  return [...orgPages].filter(([, m]) => m.nav && (!m.allowed || m.allowed(can, "", org))).sort(([, a], [, b]) => a.nav.order - b.nav.order).map(([part, { nav }]) => {
+  return [...orgPages, ...pagesUnder()].filter(([, m]) => m.nav && (!m.allowed || m.allowed(can, "", org))).sort(([, a], [, b]) => a.nav.order - b.nav.order).map(([part, { nav }]) => {
     const href = base + org.slug + (part && !(part === "repos" && visiting(org)) ? "/" + part : "");
     return { part, inMenu: nav.inMenu, name: nav.label, glyph: nav.icon, href, ...(nav.rows ? placeMenu(org, can, part, href) : {}) };
   });
 }
+
+// pagesUnder are the pages under those of an organization, by their addresses, such as activity/month.
+const pagesUnder = () => [...tabPages].filter(([dir]) => dir.startsWith("org/")).flatMap(([dir, tabs]) => [...tabs].map(([part, m]) => [dir.slice("org/".length) + "/" + part, m]));
 
 // home is the one place of whoever is in no organization, and visits none.
 const home = () => ({ part: null, name: "Home", glyph: "house", href: base });

@@ -1,7 +1,15 @@
 // The handle between two parts side by side (Resize handle), which its viewer drags to give one more room, such as the
 // Files card beside a diff.
 
+import { keptText } from "./choice.js";
 import { h } from "./dom.js";
+
+// filesWidthKey is where this browser keeps how wide its viewer made the list of a change's files, on every branch, in
+// pixels: "" while they left it as it was.
+const filesWidthKey = "cobranch.diff.files-width";
+
+// filesMinWidth is the least width of a list of a change's files, in pixels.
+const filesMinWidth = 200;
 
 // arrowStep is how far one press of an arrow moves the handle, in pixels.
 const arrowStep = 16;
@@ -52,4 +60,15 @@ export function resizeHandle(label, { range, resize, kept, reset }) {
       kept(move(to));
     } }, h("span", { class: "resize-handle-grip" }));
   return handle;
+}
+
+// filesWidthHandle is the handle that sets how wide list, the files of a change, is beside the change itself, up to
+// maxWidth(). This browser keeps the width, which show(width) shows: null for the one that list has at first.
+export function filesWidthHandle(list, { maxWidth, show }) {
+  const width = keptText(filesWidthKey);
+  show(Number.parseInt(width.value(), 10) || null);
+  return resizeHandle("Width of Files", {
+    range: () => ({ min: filesMinWidth, max: maxWidth(), width: list.getBoundingClientRect().width }),
+    resize: show, kept: (to) => width.set(String(to)), reset: () => { width.set(""); show(null); },
+  });
 }

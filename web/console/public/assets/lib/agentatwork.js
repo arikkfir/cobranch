@@ -18,7 +18,7 @@ const planWords = { waiting: "waits for a yes", approved: "approved", changes_as
 
 // directsAgents is whether the viewer, who may do what can answers, may answer the agent of an issue, pause it and let it
 // go on: whoever may assign the issue to one.
-const directsAgents = (can) => can("issues.write") && can("agents.assign");
+export const directsAgents = (can) => can("issues.write") && can("agents.assign");
 
 // waitsForResume is whether the work of drive starts again only once a person says so: it is paused, or its task stopped
 // before it was done.

@@ -52,7 +52,7 @@ async function repositoryCommit(org, path, at, sha, can, fail, follow) {
     { action: branch ? link("Review on " + branch, at.changes(branch), { "data-nav": "" }) : null }) : null;
   const folds = foldedFiles(foldsKeyPrefix + path + "/commits/" + c.sha);
   // The page draws once its jobs are counted too, so its jobs line draws with them.
-  const [diff] = await Promise.all([diffView(path + "/commits/" + c.sha + "/diff", at, null, null, null, null, folds), jobs.counted]);
+  const [diff] = await Promise.all([diffView(path + "/commits/" + c.sha + "/diff", at, { folds }), jobs.counted]);
   return [header, ...diff, reviews].filter(Boolean);
 }
 

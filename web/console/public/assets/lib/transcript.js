@@ -3,18 +3,17 @@
 
 import { activeTask, dollars } from "./agent.js";
 import { ansiLines } from "./ansi.js";
-import { api } from "./api.js";
 import { messageNodes } from "./chat.js";
 import { h } from "./dom.js";
 import { capitalized, commitLink, plural, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
-import { drawInPlace, newEntries } from "./livetranscript.js";
+import { drawInPlace } from "./livetranscript.js";
 import { holdsPlace } from "./place.js";
 import { principal } from "./principal.js";
 import { repoLinks } from "./repository.js";
 import { endShows, onScroll, reveal, scrollTop, viewport } from "./scroll.js";
-import { followStream } from "./stream.js";
 import { callLine, callText, commandOutput, earlierCount, followsEnd, shell, thoughtsLead } from "./terminal.js";
+import { callNote, keepTranscript, stepsOf } from "./transcriptsteps.js";
 import { ghostButton } from "./ui/actions.js";
 import { logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent, terminalThought } from "./ui/code.js";
 import { card, cardHeader, emptyState } from "./ui/containers.js";
@@ -33,11 +32,10 @@ export const turnsOf = (t, turns) => turns === null ? "" : activeTask(t) ? "turn
 // links its page in t's repository of org.
 export function transcriptCard(t, org) {
   const at = org && t.repositorySlug ? repoLinks(org, { slug: t.repositorySlug }) : null;
-  const entries = [];
+  const { entries, isReadable, read, follow: followTask } = keepTranscript();
   const opened = new Set();
   const drawn = new Map();
   let task = t;
-  let readable = null;
   let following = activeTask(t) && !holdsPlace();
   let stopWatching = null; // stops watchScroll, while it watches
   const list = terminal();
@@ -78,10 +76,11 @@ export function transcriptCard(t, org) {
       if (now !== following) setFollowing(now);
     });
   };
-  const turns = () => readable ? entries.filter((e) => e.kind === "turn").length : null;
-  const calls = () => readable ? entries.reduce((n, e) => n + (e.kind === "turn" && Array.isArray(e.body.calls) ? e.body.calls.length : 0), 0) : null;
+  const turns = () => isReadable() ? entries.filter((e) => e.kind === "turn").length : null;
+  const calls = () => isReadable() ? entries.reduce((n, e) => n + (e.kind === "turn" && Array.isArray(e.body.calls) ? e.body.calls.length : 0), 0) : null;
   // redraw draws the card again for task now. Its steps keep their items, and only those new or changed draw.
   const redraw = (now) => {
+    const readable = isReadable();
     task = now;
     const spend = task.cap ? dollars(task.spentUSD) + " of " + dollars(task.cap) : dollars(task.spentUSD);
     meta.textContent = readable ? [turnsOf(task, turns()), spend].join(" · ") : "";
@@ -91,85 +90,16 @@ export function transcriptCard(t, org) {
       return body.replaceChildren(activeTask(task) ? emptyState("clock", "Nothing yet", "The agent records each step here as it works.")
         : emptyState("clock", "Nothing recorded", "It ended before " + task.agent.displayName + " recorded a step."));
     }
-    drawInPlace(list, drawn, steps(entries, task).map((s) => ({ ...s, look: stepLook(s, task) })), (s) => stepItem(s, task, opened, at));
+    drawInPlace(list, drawn, stepsOf(entries, task).map((s) => ({ ...s, look: stepLook(s, task) })), (s) => stepItem(s, task, opened, at));
     if (body.firstChild !== list) body.replaceChildren(list);
     watchScroll();
     if (following) newest();
   };
-  // readEntries appends the entries after the last one read, a page at a time, and answers whether there were any; once the
-  // API refuses the viewer them, it reads no more.
-  const readEntries = async (path) => {
-    if (readable === false) return false;
-    let more = false;
-    for (;;) {
-      let page;
-      try {
-        page = await api("GET", path + "/transcript?" + new URLSearchParams({ after: entries.length ? entries[entries.length - 1].seq : 0, limit: 500 }));
-      } catch (err) {
-        if (err.status !== 403) throw err;
-        readable = false;
-        return false;
-      }
-      readable = true;
-      entries.push(...page.entries);
-      more = more || page.entries.length > 0;
-      if (page.entries.length < 500) return more;
-    }
-  };
-  // follow follows the task through its transcript's stream (lib/stream.js) until the task ends. The stream starts
-  // after the last entry read, and each time it opens again, after the last entry it sent. follow keeps each entries
-  // event's new entries. It calls onChange with the task each time the task or its transcript changes: the page then
-  // draws again, and the card with it, which adds the new steps in place. It answers once the task ended or signal
-  // aborts, and rejects when the API refuses the stream for good.
-  const follow = (path, onChange, signal) => followStream(path + "/transcript-stream", (kind, data) => {
-    if (kind !== "entries") {
-      onChange(data);
-      return kind === "end";
-    }
-    // Only a viewer who reads the transcript gets its entries.
-    readable = true;
-    const added = newEntries(entries, data.entries);
-    entries.push(...added);
-    if (added.length) onChange(task);
-    return false;
-  }, signal, entries.length ? String(entries[entries.length - 1].seq) : null);
+  // follow follows the task until it ends, and calls onChange with it each time it or its transcript changes: the page then
+  // draws again, and the card with it, which adds the new steps in place.
+  const follow = (path, onChange, signal) => followTask(path, (now) => onChange(now ?? task), signal);
   const stepCount = () => entries.length;
-  return { el, read: readEntries, redraw, follow, stepCount, turns, calls };
-}
-
-// steps are a transcript's entries as its page shows them: what the task was given, each move of its state, what the
-// model thought and said, and each tool it called, with what the call answered once it did. Each step's key names it
-// among them by its entry's number: a turn's thoughts, its text, and each of its calls by its place in the turn. The
-// steps of a subagent come under one that names it.
-function steps(entries, t) {
-  const out = [];
-  const calls = new Map();
-  let inputs = 0;
-  for (const e of entries) {
-    const b = e.body || {};
-    if (e.kind === "result" && calls.has(b.callId)) {
-      calls.get(b.callId).result = b;
-    } else if (e.kind === "turn") {
-      const { subagent } = b;
-      if (typeof b.thoughts === "string" && b.thoughts) out.push({ key: e.seq + " think", at: e.createdAt, kind: "think", text: b.thoughts, size: b.thoughtsSize, subagent });
-      if (typeof b.text === "string" && b.text.trim()) out.push({ key: e.seq + " say", at: e.createdAt, kind: "say", text: b.text, html: e.html, subagent });
-      (Array.isArray(b.calls) ? b.calls : []).forEach((c, place) => {
-        const s = { key: e.seq + " call " + place, at: e.createdAt, kind: "call", call: c, seq: e.seq, subagent };
-        calls.set(c.id, s);
-        out.push(s);
-      });
-    } else {
-      out.push({ key: String(e.seq), at: e.createdAt, kind: e.kind, body: b, html: e.html, first: e.kind === "input" && b.by !== "harness" && inputs++ === 0, seq: e.seq });
-    }
-  }
-  return out.flatMap((s, i) => s.subagent && s.subagent !== out[i - 1]?.subagent ? [{ key: s.key + " subagent", at: s.at, kind: "subagent", name: s.subagent }, s] : [s])
-    .map((s) => ({ ...s, offset: offset(s.at, t.startedAt || t.createdAt) }));
-}
-
-// offset is how long after its task started a step came, in minutes and seconds: 0:02, 12:40, 75:10.
-function offset(at, from) {
-  const s = Math.max(0, Math.floor((new Date(at) - new Date(from)) / 1000));
-  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  return { el, read, redraw, follow, stepCount, turns, calls };
 }
 
 // rendered is Markdown's rendered HTML as the page's elements, drawn as a chat message's body is (lib/chat.js messageNodes,
@@ -289,13 +219,3 @@ export const placeParts = (at, t, between) => t.kind === "job" && t.sha ? [t.rep
 // task starts; how a tool's call went, which changes once it answers or its task ends; and where its task works, which
 // a step that says it started names.
 const stepLook = (s, t) => [s.offset, s.kind === "call" ? callNote(s, t) : "", s.kind === "state" ? placeOf(t) : ""].join("\n");
-
-// callNote says how a tool's call went: running while its task waits on it, failed, how many lines it answered, or
-// that its output was cut.
-function callNote(s, t) {
-  const r = s.result;
-  if (!r) return activeTask(t) ? "running" : "no answer";
-  if (r.error) return "failed";
-  const lines = r.text ? r.text.split("\n").length : 0;
-  return (lines ? plural(lines, "line") : "no output") + (r.cut ? " · cut" : "");
-}

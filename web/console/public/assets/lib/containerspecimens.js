@@ -6,12 +6,12 @@ import { h } from "./dom.js";
 import { icon } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
 import { section, states } from "./specimens.js";
-import { dangerButton, destructiveButton, ghostButton, iconButton, link, primaryButton, secondaryButton, softButton, valueButton } from "./ui/actions.js";
-import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardPart, cardSection, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, fact, factsAcross, factsHeader,
+import { aiButton, dangerButton, destructiveButton, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, softButton, valueButton } from "./ui/actions.js";
+import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardPart, cardSection, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, eventSubject, fact, factsAcross, factsHeader,
   factsOf, hero, hint, inkTile, invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection, panelViewer,
   rowAside, sectionHeader, settingsCard, sideLine, sideLines, sideSection, standing, standings, statusSentence, wayIn, waysForward, waysIn, well } from "./ui/containers.js";
 import { fileDocument } from "./ui/code.js";
-import { historyOf, historyStep, lineOfStops } from "./ui/data.js";
+import { cell, historyOf, historyStep, lineOfStops, numberCell, table, tableBody, tableRow } from "./ui/data.js";
 import { editableWord, formField, searchField, sentence, sentences, textField } from "./ui/forms.js";
 import { agentAvatar, personAvatar, principal, principalFace } from "./ui/people.js";
 import { codeChip, pill, statusDisc, statusIcon, statusWord } from "./ui/status.js";
@@ -29,6 +29,10 @@ const stands = () => [["success", "circle-check", "Ready to merge.", "Every chec
   ["warning", "triangle-alert", "Behind main.", "Nine commits landed since it started.", secondaryButton("Update", { size: "m" })], ["danger", "circle-x", "Can’t merge yet.", "Job test fails at this head, and Rosa asked for changes."],
   ["ai", "sparkles", "Builder works on it.", "It answers Rosa’s review, for 4 minutes so far."], ["neutral", "circle", "Merged.", "Noa merged it 2 hours ago, as 8d10c4e."]];
 
+// deeds are what agents did today, each an Event on a line.
+const deeds = () => [["Builder", "file-text", " wrote its plan for ", [h("code", {}, "KF-61"), " Rotate API keys"], { more: "Two issues: the key\u2019s table, then the Console.", aside: pill("waits for you", { tone: "warning" }), amount: "$0.42" }, "15:00"],
+  ["Reviewer", "sparkles", " started ", "Review of #423", {}, "14:51"], ["Builder", "circle-check", " finished ", [h("code", {}, "KF-55"), " Show pushes live"], { amount: "$2.90" }, "14:28"]]
+  .map(([name, glyph, did, about, more, at]) => eventRow({ face: agentAvatar(name, { size: 28, glyph }), name, when: said("2026-12-29T" + at + ":00Z", at), ...more }, did, eventSubject(about, { href: "#" })));
 // noa is a member's row, held as attrs say, passed a job's, a row of one line, and commit a commit's. facts are what a
 // card says of a branch, and noFile what one says that holds no file yet. shot is a picture of a file.
 const noa = (attrs) => listRow({ lead: personAvatar("Noa Levi", { size: 32 }), title: "Noa Levi", meta: "noa · here 12 minutes ago", ...attrs }, rowAside("Developer"), iconButton("ellipsis", "More for Noa Levi"));
@@ -72,6 +76,8 @@ export const containerSpecimens = () => [
       ["Words, with a footer", card({ title: "Clone", meta: "over HTTPS" },
         cardBody(h("p", { class: "muted-paragraph" }, "Git asks for a user name and a password. The password is a personal token of yours, or a credential this page makes for an hour.")),
         cardFooter(secondaryButton("Cancel"), primaryButton("Save")))],
+      ["Large", card({ large: true, title: "Where it went", meta: "Click a column to sort by it" }, cardBody("One of the few cards that a page of figures is made of."), cardFootnote("Its foot says what is worth knowing of them."))],
+      ["Large, a table", card({ large: true, title: "By agent" }, table("By agent", ["Agent", { name: "Tasks", number: true }], tableBody([["Builder", "24"], ["Reviewer", "15"]].map(([name, tasks]) => tableRow([cell(name), numberCell(tasks)])))), cardFootnote("A task ends at its agent’s cap."))],
       ["A notice at its head", card({}, notice("danger", "/cobranch.yaml doesn’t parse at 9f3c2e1", "Its jobs run nothing at this head until it does."),
         factsOf(facts()))],
       ["Rows", card({ title: "Members", meta: "3 people", actions: secondaryButton("Add", { glyph: "plus" }) }, listOf([noa(),
@@ -98,8 +104,8 @@ export const containerSpecimens = () => [
         cardPart("What it ran before", historyOf("Deliveries", [historyStep({ state: "holds", title: "Show pushes as they land", href: "#", code: h("code", {}, "8d10c4e"), words: "14 minutes ago · #215 · push", took: "22 s" })]), ghostButton("Older deliveries")),
         cardPart("What waits", cardNote("Nothing.")),
         cardPart("Where it runs", factsAcross(fact("Namespace", "storefront-production", { code: true }), fact("Address", h("a", { href: "#" }, "storefront.example.com"), { code: true }), fact("Branch", "main", { code: true }))))])),
-  section("Lists", "List holds rows, each one thing: its title over what more there is to say, and at its end how it stands and what can be done. Pointing at a row tints it, and the one that a pane or a form shows is picked; no line divides them. A row about a thing leads with its icon in a square, or with a picture of the file. A row of one line says the rest beside its title. What is longer than its line is cut, and shows whole under the pointer; a setting's words, and those a page says nowhere else, wrap. An Event is what someone did, and when.",
-    [["List row", "listOf() listRow() rowAside()"], ["Event", "eventsOf() eventRow()"]],
+  section("Lists", "List holds rows, each one thing: its title over what more there is to say, and at its end how it stands and what can be done. Pointing at a row tints it, and the one that a pane or a form shows is picked; no line divides them. A row about a thing leads with its icon in a square, or with a picture of the file. A row of one line says the rest beside its title. What is longer than its line is cut, and shows whole under the pointer; a setting's words, and those a page says nowhere else, wrap. An Event is what someone did, and when. On a line, a day of what agents did runs from face to face: each names what it was about, says more under it where there is more to say, and ends with what it needs and what it cost.",
+    [["List row", "listOf() listRow() rowAside()"], ["Event", "eventsOf() eventRow() eventSubject()"]],
     () => states(["Default", card({}, listOf(noa()))], ["Hover", card({}, listOf(noa({ "data-held": "hover" })))], ["Selected", card({}, listOf(noa({ selected: true })))], ["Focus", card({}, listOf(noa({ href: "#", whole: true, "data-held": "focus" })))],
       ["A branch", card({}, listOf(listRow({ glyph: "git-branch", title: "feature/search", href: "#", code: true, mark: iconButton("copy", "Copy branch name"), meta: ["#412 · ", principal(null, "Noa Levi", { href: "#" }), " wants to merge 4 commits into main"] },
         pill("Ready", { tone: "success" }), principalFace(personAvatar("Noa Levi")))))],
@@ -113,7 +119,8 @@ export const containerSpecimens = () => [
       ["Events", card({ title: "Activity" }, eventsOf([
         eventRow({ face: personAvatar("Noa Levi"), name: "Noa Levi", when: said("2026-12-29T08:00:00Z", "2 hours ago") }, " pushed 1 commit to feature/search, and asked for a review of it"),
         eventRow({ face: agentAvatar("Reviewer"), name: "Reviewer", when: said("2026-12-29T08:00:00Z", "2 hours ago") }, " approved 9f3c2e1"),
-        eventRow({ name: "Noa Levi", when: said("2026-12-29T08:00:00Z", "2 hours ago") }, " moved it to In review")]))])),
+        eventRow({ name: "Noa Levi", when: said("2026-12-29T08:00:00Z", "2 hours ago") }, " moved it to In review")]))],
+      ["Events on a line", eventsOf(deeds(), { onLine: true })])),
   section("Lists on a page", "A list that is what its page holds stands on the page's own ground, under a Lead sentence. Its row says what the thing is, who made it, a line on what is in it and how it stands, and rises off the page under the pointer. A press anywhere on it opens the thing, but on another link that it holds. On a phone the line in its middle goes, and a line parts the rows. A list whose rows say there what no other place does stacks instead, wherever it is narrow: each part of a row takes a line of its own, with how the thing stands across from its title. Its words may have a note under them, such as why the thing failed.",
     [["List row on its page", "listOf(rows, { onPage: true }) listRow({ words })"], ["One that stacks", "listOf(rows, { onPage: true, stacks: true }) listRow({ number, face, words, note })"]],
     () => states(["Default", listOf([report(), report({ title: "The merge queue, step by step", words: null })], { onPage: true })], ["Hover", listOf(report({ "data-held": "hover" }), { onPage: true })],
@@ -178,6 +185,8 @@ export const containerSpecimens = () => [
     [["Hero", "hero() pageHero()"], ["Page header", "pageHeader() factsHeader() pageTitle()"], ["Section header", "sectionHeader() sectionTitle()"]],
     () => states(["Hero", hero("Two branches wait for your review.", "Everything else moves by itself.", { over: "Good morning, Noa · Friday, 26 June" })],
       ["Hero, the rest waits", hero("Production runs 8d10c4e.", "Its next delivery waits for a yes.", { over: "storefront · main", waits: true, actions: [primaryButton("Review the plan", { size: "m" }), secondaryButton("Open the delivery", { size: "m" })] })],
+      ["Hero, a control at its end", hero("December so far: 42 tasks and $41.20.", "Spend is 12% under November at this day.", { end: segmentedControl("Period", [{ value: "", words: "This month" }, { value: "last-month", words: "Last month" }], "", () => {}) })],
+      ["Hero, on somebody", hero("Builder is working on KF-65.", null, { size: "m", lead: agentAvatar("Builder", { size: 64, state: "working" }), under: "Works issues to Delivered. It holds four issues.", end: aiButton("Give it work", { size: "l", glyph: "sparkles" }) })],
       ["Hero, M", hero("rotate.go changed 2 hours ago.", "Noa Levi: keep the old key alive until its grace ends.", { size: "m" })],
       ["Hero, M, toned", hero("ci/test failed after 2 min 14 s.", "1 of 49 tests failed.", { size: "m", leadTone: "danger", end: primaryButton("Run it again", { size: "l", glyph: "refresh-cw" }) })],
       ["Hero, medium, for one thing among others", hero([h("code", {}, "production"), " runs ", h("code", {}, "8d10c4e"), "."], "It is healthy.", { size: "m", under: "Two other environments are live, and one is being delivered.", tone: "success" })],

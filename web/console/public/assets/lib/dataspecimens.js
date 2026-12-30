@@ -10,9 +10,10 @@ import { branchStatusIcon, issueStatuses, issueStatusIcon } from "./statusicons.
 import { section, states } from "./specimens.js";
 import { ghostButton, iconButton, secondaryButton, valueButton } from "./ui/actions.js";
 import { card } from "./ui/containers.js";
-import { actionsCell, actionsColumn, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell,
-  draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, historyOf, historyStep, issueCard, limitTone, lineOfStops, lowBars, menuCell, meter, mutedCell, noteRow, numberCell,
-  numberedSteps, outcomes, part, partsOf, pickedCardClass, rail, shareMeter, statistic, statistics, stopRow, stopRows, table, tableBody, tableRow, takingCellClass, tickCell, tickColumn, timeCell } from "./ui/data.js";
+import { actionsCell, actionsColumn, amountCell, amountMeter, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays,
+  cellTags, codeCell, draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, historyOf, historyStep, issueCard, limitTone, lineOfStops, lowBars, menuCell, meter, mutedCell, noteRow,
+  numberCell, numberedSteps, outcomes, part, partsOf, pickedCardClass, rail, rowOfCounts, shareMeter, statistic, statistics, stopRow, stopRows, table, tableBody, tableRow, takingCellClass, tickCell, tickColumn,
+  timeCell } from "./ui/data.js";
 import { checkbox } from "./ui/forms.js";
 import { agentAvatar, personAvatar, unclaimedAvatar } from "./ui/people.js";
 import { pill, statusIcon, statusWord } from "./ui/status.js";
@@ -52,6 +53,8 @@ const moving = (more = {}) => stages([branch("#424 agent/kf-65-run-cost", "now",
 // meters are a Meter in each tone: its tone, label, amount, what that is out of, and its share.
 const meters = [[limitTone(0.42), "Job minutes", "8,412", " of 20,000", 0.42], ["ai", "Agents' spend", "$41.20", " of $120.00", 0.34], ["success", "Viewed", "7", " of 12 files", 7 / 12],
   [limitTone(0.86), "Storage", "43", " of 50 GiB", 0.86], [limitTone(1.04), "Job minutes", "20,800", " of 20,000", 1.04]];
+// counts are an organization's Counts, the first held in a state that a pointer or the keyboard gives.
+const counts = (held) => [{ glyph: "folder-git-2", amount: "6", words: "repositories", href: "#", ...held }, { glyph: "git-branch", amount: "5", words: "branches ready, 2 blocked", href: "#" }, { glyph: "users", amount: "6", words: "people", href: "#" }];
 // linkedMeter is a Meter that opens what it measures, held in a state that a pointer or the keyboard gives.
 const linkedMeter = (held) => meter("#424", "$1.20", " · 24%", 0.24, { tone: "ai", whole: "its cap", href: "#", "data-held": held });
 
@@ -86,7 +89,7 @@ const heads = () => {
 const groupIcon = (s) => statusIcon(s.tone, s.icon);
 // cells are the Table cell in each of its kinds, by the kind's name.
 const cells = [["Text", cell("Production")], ["Link pointed at", cell(h("a", { href: "#", "data-held": "hover" }, "storefront"))], ["Cut", cell("Rotate the signing keys, then tell each repository that takes a delivery from the old ones when they stop working, and what its next delivery needs so that nobody waits for one that can no longer start", { cut: true })], ["Muted", mutedCell("35 min ago")], ["Mono", codeCell("e41b6a2")],
-  ["Mono with icon", codeCell(cellLed(icon("folder-git-2"), "storefront", { href: "#" }))], ["Number", numberCell("1,220")], ["Person", cell(noa())], ["Agent", cell(builder())],
+  ["Mono with icon", codeCell(cellLed(icon("folder-git-2"), "storefront", { href: "#" }))], ["Number", numberCell("1,220")], ["Amount", amountCell(amountMeter("Spend of docs", "$5.10", 0.17, { tone: "ai" }))], ["Person", cell(noa())], ["Agent", cell(builder())],
   ["Unassigned", cell(cellNothing("Unassigned"))], ["Nothing", cell(cellNothing())], ["Status word", cell(statusWord("success", "circle-check", "Succeeded"))], ["Two lines", cell(cellLines("release-bot", "Pushes the version tags"))],
   ["Three lines", cell(cellLines("Run #41", "The log of test, line 3 · 2 days ago", "Why: rotated on Monday"))],
   ["Two lines with icon", cell(cellLed(icon("folder-git-2"), cellLines(h("code", {}, "storefront"), "The shop's pages and its cart"), { href: "#" }))],
@@ -182,13 +185,16 @@ export const dataSpecimens = () => [
     () => ground(numberedSteps([["Read the plan", "It lists every object that the delivery will change."], ["Apply the plan", "The delivery starts by itself once it is approved."]]
       .map(([title, says]) => [h("p", { class: "specimens-title" }, title), h("p", { class: "muted-paragraph" }, says)])))),
   section("Meters", "How much of a limit is used, or how much of a set is done. Ink measures machines and storage, violet what agents spend, and green what is done. From 80% of a limit the track is amber, and from 100% red. An amount without a limit has no track, and one that measures a thing with a page of its own, such as a task, is a link to it.",
-    [["Meter", "meter() shareMeter()"]],
+    [["Meter", "meter() shareMeter() amountMeter()"]],
     () => states(["Labelled", ground(h("div", { class: "specimens-fields" }, meters.map(([tone, label, amount, rest, share]) => meter(label, amount, rest, share, { tone })), meter("Preview hours", "310", ", without a limit")))],
       ["Link, pointed at", ground(h("div", { class: "specimens-fields" }, linkedMeter("hover")))], ["Link, focused", ground(h("div", { class: "specimens-fields" }, linkedMeter("focus")))],
       ["Share", ground(h("div", { class: "specimens-fields" }, meters.map(([tone, label, , , share]) => shareMeter(label, share, Math.round(100 * share) + "%", { tone }))))],
-      ["Share, as wide as its cell", ground(shareMeter("Issues delivered", 7 / 12, "7 of 12", { tone: "success", fill: true }), shareMeter("Files viewed", 7 / 12, null, { tone: "success", fill: true }))])),
+      ["Share, as wide as its cell", ground(shareMeter("Issues delivered", 7 / 12, "7 of 12", { tone: "success", fill: true }), shareMeter("Files viewed", 7 / 12, null, { tone: "success", fill: true }))],
+      ["Amount", ground(h("div", { class: "specimens-fields" }, amountMeter("Spend of cobranch", "$29.40", 1, { tone: "ai" }), amountMeter("Spend of docs", "$5.10", 0.17, { tone: "ai" }), amountMeter("Job minutes of docs", "150", 0.19)))])),
   section("Figures", "One number of a page, under the words that say what it counts. A note beside it says what it is out of or, in a tone, what is wrong.", [["Figure", "figure()"]],
-    () => states(["No note", ground(figure("Open issues", "9"))], ["Plain note", ground(figure("What agents spent", "$41.20", "of $120.00"))], ["Toned note", ground(figure("Agents at their limit", "2", "Builder and Reviewer wait", { tone: "danger" }))])),
+    () => states(["No note", ground(figure("Open issues", "9"))], ["Plain note", ground(figure("What agents spent", "$41.20", "of $120.00"))], ["Large", ground(figure("What agents spent", "$41.20", "over 42 tasks", { large: true }))], ["Toned note", ground(figure("Agents at their limit", "2", "Builder and Reviewer wait", { tone: "danger" }))])),
+  section("Counts", "How many of each thing there are now, in a row that wraps. Each is a link to the page that lists them.", [["Count", "rowOfCounts()"]],
+    () => states(["Default", rowOfCounts("The organization now", counts())], ["Pointed at", rowOfCounts("The organization now", counts({ "data-held": "hover" }))], ["Focused", rowOfCounts("The organization now", counts({ "data-held": "focus" }))])),
   section("Statistics", "One number of several that stand together in a narrow column, two in a row, over the words that say what it counts.", [["Statistic", "statistics() statistic()"]],
     () => states(["Four", h("div", { class: "specimens-aside" }, statistics(statistic("31", "branches merged"), statistic("42 min", "push to live, median"), statistic("94%", "of 1,120 runs passed"), statistic("28", "deliveries, 1 failed")))])),
   section("Bars", "A value by day, under the figure of its total. Violet is agents' work and money, ink is machines'. A single series fades every day but the last; a day that is pointed at or focused is solid, under a tooltip of its day and value, and the arrow keys move between the days. While at most one day has a value, that value and its day stand in the bars' place.",
@@ -199,7 +205,7 @@ export const dataSpecimens = () => [
       ["Stacked, in a narrow column", lowBars("Commits per day", "181 commits", commits, { stack: [{ tone: "inverse", words: "108 by people" }, { tone: "ai", words: "73 by agents", agent: true }], class: "specimens-aside" })]]
       .map(([words, drawn]) => h("div", { class: "specimens-stack" }, h("span", { class: "specimens-head" }, words), card({ class: "specimens-ground specimens-card" }, drawn))))),
   section("Tables", "Objects of one kind, a row each: branches, runs, members. The whole row answers the pointer, and a row that leads somewhere names it in its first cell. Names in code, such as a branch, are mono; figures align right, under a head that does. Narrower than its columns, a table scrolls sideways inside its ground, which the keyboard reaches when nothing in it takes the focus.",
-    [["Table", "table() tableBody()"], ["Table header cell", "table()"], ["Table row", "tableRow()"], ["Table cell", "cell() mutedCell() codeCell() numberCell() timeCell() menuCell() tickCell() actionsCell()"]],
+    [["Table", "table() tableBody()"], ["Table header cell", "table()"], ["Table row", "tableRow()"], ["Table cell", "cell() mutedCell() codeCell() numberCell() amountCell() timeCell() menuCell() tickCell() actionsCell()"]],
     () => [repositories("Repositories"), repositories("Repositories, focused", { tabindex: "0", "data-held": "focus" }),
     card({ title: "By repository", meta: "this month", class: "specimens-wide" }, repositories("By repository")),
     heads(), table("Rows", ["State", "Issue", "Assignee", "Updated", { name: "Tasks", number: true }], tableBody(rows), { cut: true, class: "specimens-wide" }),

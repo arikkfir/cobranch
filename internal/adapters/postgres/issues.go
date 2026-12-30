@@ -107,7 +107,7 @@ func insertIssue(ctx context.Context, q *queries.Queries, actor uuid.UUID, issue
 		out = issueOf(row)
 	}
 	list := []issues.Issue{out}
-	if err := withAgentWork(ctx, q, list); err != nil {
+	if err := withWork(ctx, q, list); err != nil {
 		return issues.Issue{}, err
 	}
 	return list[0], nil
@@ -173,7 +173,7 @@ func (s *IssueStore) Get(ctx context.Context, orgID uuid.UUID, number int) (issu
 		return issues.Issue{}, fmt.Errorf("finding issue %d: %w", number, err)
 	}
 	list := []issues.Issue{issueOf(row)}
-	if err := withAgentWork(ctx, scope, list); err != nil {
+	if err := withWork(ctx, scope, list); err != nil {
 		return issues.Issue{}, err
 	}
 	return list[0], nil
@@ -214,7 +214,7 @@ func (s *IssueStore) List(ctx context.Context, orgID uuid.UUID, q issues.Query) 
 	for _, r := range rows {
 		out = append(out, listedIssueOf(r, len(q.GroupBy)))
 	}
-	if err := withAgentWork(ctx, scope, out); err != nil {
+	if err := withWork(ctx, scope, out); err != nil {
 		return nil, false, err
 	}
 	return out, more, nil
@@ -390,7 +390,7 @@ func (s *IssueStore) Update(ctx context.Context, actor uuid.UUID, issue issues.I
 				return err
 			}
 			list := []issues.Issue{out}
-			if err := withAgentWork(ctx, q, list); err != nil {
+			if err := withWork(ctx, q, list); err != nil {
 				return err
 			}
 			out = list[0]
@@ -709,9 +709,12 @@ func issueOf(r queries.IssueByNumberRow) issues.Issue {
 // issueBranchesOf are the branches linked to an issue, in the order of the JSON IssueByNumber reads.
 func issueBranchesOf(raw []byte) []issues.BranchSummary {
 	var rows []struct {
+		ID      uuid.UUID    `json:"id"`
+		Number  int          `json:"number"`
 		Repo    uuid.UUID    `json:"repo"`
 		Slug    string       `json:"slug"`
 		Name    string       `json:"name"`
+		Status  string       `json:"status"`
 		Deleted bool         `json:"deleted"`
 		Stage   issues.Stage `json:"stage"`
 	}
@@ -721,7 +724,8 @@ func issueBranchesOf(raw []byte) []issues.BranchSummary {
 	}
 	branches := make([]issues.BranchSummary, 0, len(rows))
 	for _, b := range rows {
-		branches = append(branches, issues.BranchSummary{Repository: issues.Repository{ID: b.Repo, Slug: b.Slug}, Name: b.Name, Deleted: b.Deleted, Stage: b.Stage})
+		branches = append(branches, issues.BranchSummary{ID: b.ID, Number: b.Number, Repository: issues.Repository{ID: b.Repo, Slug: b.Slug}, Name: b.Name, Status: b.Status,
+			Deleted: b.Deleted, Stage: b.Stage})
 	}
 	return branches
 }
