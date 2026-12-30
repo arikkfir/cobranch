@@ -59,6 +59,11 @@ func (s *Server) infoRefs(w http.ResponseWriter, r *http.Request, req request) {
 	s.run(r.Context(), w, nil, env, strings.TrimPrefix(service, "git-"), "--stateless-rpc", "--advertise-refs", dir)
 }
 
+// fetchConfig is the git configuration a fetch runs with, as environment variables. Git keeps up to 96 MiB of the
+// objects it expands while it builds a pack, for each fetch, and a burst of fetches ran the server out of memory.
+// With 8 MiB a fetch takes a tenth longer at most.
+var fetchConfig = []string{"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=core.deltaBaseCacheLimit", "GIT_CONFIG_VALUE_0=8m"}
+
 // uploadPack serves a fetch's negotiation and pack, from one snapshot, and a visitor's only of what its refs reach
 // (mayWant).
 func (s *Server) uploadPack(w http.ResponseWriter, r *http.Request, req request) {
@@ -85,7 +90,7 @@ func (s *Server) uploadPack(w http.ResponseWriter, r *http.Request, req request)
 	}
 	w.Header().Set("Content-Type", "application/x-git-upload-pack-result")
 	noCache(w)
-	s.run(r.Context(), w, body, env, "upload-pack", "--stateless-rpc", dir)
+	s.run(r.Context(), w, body, slices.Concat(env, fetchConfig), "upload-pack", "--stateless-rpc", dir)
 }
 
 // receivePack serves a push: Git checks and indexes its objects into the throwaway repository's quarantine, and its
