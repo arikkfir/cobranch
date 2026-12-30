@@ -114,6 +114,16 @@ JOIN timeline_pushes h ON h.repo_id = a.repo_id AND h.sha = a.sha AND h.at <= co
     AND h.archived_at >= coalesce(a.completed_at, a.updated_at)
 WHERE a.status IN ('successful', 'failed');
 
+-- The entries of a branch's last merge, by whoever merged it, and of its delivery, by Cobranch.
+CREATE VIEW timeline_of_branches WITH (security_invoker = true) AS
+SELECT b.id AS branch_id, 'merged' AS moment, b.org_id, coalesce(b.merged_at, b.updated_at) AS at, b.merged_by AS actor_id,
+    jsonb_build_object('kind', 'branch.merged', 'head', b.merged_head) AS event
+FROM branches b WHERE b.number IS NOT NULL AND b.merged_head IS NOT NULL
+UNION ALL
+SELECT b.id, 'delivered', b.org_id, b.delivered_at, '00000000-0000-7000-8000-000000000002'::uuid,
+    jsonb_strip_nulls(jsonb_build_object('kind', 'branch.delivered', 'head', b.merged_head))
+FROM branches b WHERE b.number IS NOT NULL AND b.delivered_at IS NOT NULL;
+
 -- A run's entry, on the branch it ran on, once it ended.
 CREATE VIEW timeline_of_runs WITH (security_invoker = true) AS
 SELECT r.id AS run_id, b.org_id, b.id AS branch_id, r.ended_at AS at, r.job_id AS actor_id,
@@ -124,20 +134,23 @@ WHERE r.ended_at IS NOT NULL AND starts_with(r.ref, 'refs/heads/');
 
 -- +goose StatementBegin
 -- delivery_moments lists a delivery's being queued, its start and its end, those that came, each with its time and the
--- event an entry holds of it.
+-- event an entry holds of it. When it was queued is the time in its ID, a UUIDv7: queued_at moves once a member lets a
+-- delivery that waited for them start.
 CREATE FUNCTION delivery_moments(d deliveries) RETURNS TABLE (moment text, at timestamptz, event jsonb) LANGUAGE sql IMMUTABLE AS $$
 SELECT m.moment, m.at, jsonb_strip_nulls(jsonb_build_object('kind', 'delivery.' || m.moment, 'deliveryID', d.id, 'number', d.number,
     'deliveryKind', d.kind, 'trigger', d.trigger, 'sha', d.sha, 'dryRun', d.dry_run, 'state', CASE m.moment WHEN 'ended' THEN d.state END))
-FROM (VALUES ('queued', d.queued_at), ('started', d.started_at), ('ended', d.ended_at)) m (moment, at)
+FROM (VALUES ('queued', coalesce(uuid_extract_timestamp(d.id), d.queued_at)), ('started', d.started_at), ('ended', d.ended_at)) m (moment, at)
 WHERE m.at IS NOT NULL
 $$;
 -- +goose StatementEnd
 
 -- A delivery's entries as it is queued, starts and ends: each on its own timeline, by whoever asked for it or else its
--- target; and its start and end on its environment's branch's too, but for a resync's, which brings no commit.
+-- target; and its start and end on its environment's branch's too, but for a resync's, which brings no commit. The member
+-- who lets one start that waited is its started_by too, but asked for nothing: their entry is delivery.approved.
 CREATE VIEW timeline_of_deliveries WITH (security_invoker = true) AS
 SELECT d.id AS source_id, m.moment, d.org_id, NULL::uuid AS branch_id, d.id AS delivery_id, m.at,
-    CASE m.moment WHEN 'queued' THEN coalesce(d.started_by, e.target_id) ELSE e.target_id END AS actor_id, m.event
+    CASE WHEN m.moment = 'queued' AND NOT EXISTS (SELECT 1 FROM events a WHERE a.subject_id = d.id AND a.kind = 'delivery.started')
+        THEN coalesce(d.started_by, e.target_id) ELSE e.target_id END AS actor_id, m.event
 FROM deliveries d JOIN environments e ON e.id = d.environment_id CROSS JOIN LATERAL delivery_moments(d) m (moment, at, event)
 UNION ALL
 SELECT d.id, m.moment, b.org_id, b.id, NULL, m.at, e.target_id, m.event
@@ -232,21 +245,23 @@ CREATE CONSTRAINT TRIGGER write_timeline AFTER INSERT OR UPDATE OF status ON ann
     WHEN (NEW.status IN ('successful', 'failed')) EXECUTE FUNCTION write_check_entries();
 
 -- +goose StatementBegin
--- write_branch_entries adds the entries of what no event says of a branch: its merge, by whoever merged it, its delivery
--- and its conflict with main, by Cobranch, and its description's change, without the text, by whoever the transaction acts
--- for.
+-- write_branch_entries adds the entries of what no event says of a branch: its merge and its delivery, and what nothing
+-- keeps the time of, its conflict with main, by Cobranch, and its description's change, without the text, by whoever the
+-- transaction acts for.
 CREATE FUNCTION write_branch_entries() RETURNS trigger LANGUAGE plpgsql AS $$
-DECLARE
-    cobranch uuid := '00000000-0000-7000-8000-000000000002';
 BEGIN
     INSERT INTO timeline_entries (org_id, branch_id, type, at, actor_id, event)
-    SELECT b.org_id, b.id, w.type, w.at, w.actor_id, jsonb_strip_nulls(jsonb_build_object('kind', w.kind, 'head', w.head))
+    SELECT o.org_id, o.branch_id, 'action', o.at, o.actor_id, o.event FROM timeline_of_branches o
+    WHERE o.branch_id = NEW.id AND CASE o.moment WHEN 'merged' THEN NEW.merged_head IS DISTINCT FROM OLD.merged_head
+        ELSE OLD.delivered_at IS NULL AND NEW.delivered_at IS NOT NULL END;
+    INSERT INTO timeline_entries (org_id, branch_id, type, at, actor_id, event)
+    SELECT b.org_id, b.id, w.type, now(), w.actor_id, w.event
     FROM branches b, (VALUES
-        (NEW.merged_head IS NOT NULL AND NEW.merged_head IS DISTINCT FROM OLD.merged_head, 'action', 'branch.merged', NEW.merged_at, NEW.merged_by, NEW.merged_head),
-        (NEW.delivered_at IS NOT NULL AND OLD.delivered_at IS NULL, 'action', 'branch.delivered', NEW.delivered_at, cobranch, NEW.merged_head),
-        (NEW.conflict_paths <> '{}' AND OLD.conflict_paths = '{}', 'action', 'branch.conflicted', now(), cobranch, NEW.head),
-        (NEW.description <> OLD.description, 'change', 'branch.description_changed', now(), nullif(current_setting('cobranch.principal_id', true), '')::uuid, NULL)
-    ) w (happened, type, kind, at, actor_id, head)
+        (NEW.conflict_paths <> '{}' AND OLD.conflict_paths = '{}', 'action', '00000000-0000-7000-8000-000000000002'::uuid,
+            jsonb_build_object('kind', 'branch.conflicted', 'head', NEW.head)),
+        (NEW.description <> OLD.description, 'change', nullif(current_setting('cobranch.principal_id', true), '')::uuid,
+            jsonb_build_object('kind', 'branch.description_changed'))
+    ) w (happened, type, actor_id, event)
     WHERE b.id = NEW.id AND w.happened;
     RETURN NULL;
 END
@@ -340,12 +355,7 @@ SELECT org_id, branch_id, 'review', at, actor_id, review_id FROM timeline_of_rev
 INSERT INTO timeline_entries (org_id, branch_id, type, at, actor_id, event)
 SELECT org_id, branch_id, 'action', at, actor_id, event FROM timeline_of_annotations ORDER BY at;
 INSERT INTO timeline_entries (org_id, branch_id, type, at, actor_id, event)
-SELECT b.org_id, b.id, 'action', coalesce(b.merged_at, b.updated_at), b.merged_by, jsonb_build_object('kind', 'branch.merged', 'head', b.merged_head)
-FROM branches b WHERE b.merged_head IS NOT NULL AND b.number IS NOT NULL ORDER BY 4;
-INSERT INTO timeline_entries (org_id, branch_id, type, at, actor_id, event)
-SELECT b.org_id, b.id, 'action', b.delivered_at, '00000000-0000-7000-8000-000000000002',
-    jsonb_strip_nulls(jsonb_build_object('kind', 'branch.delivered', 'head', b.merged_head))
-FROM branches b WHERE b.delivered_at IS NOT NULL AND b.number IS NOT NULL ORDER BY 4;
+SELECT org_id, branch_id, 'action', at, actor_id, event FROM timeline_of_branches ORDER BY at;
 INSERT INTO timeline_entries (org_id, branch_id, type, at, actor_id, event)
 SELECT org_id, branch_id, 'action', at, actor_id, event FROM timeline_of_runs ORDER BY at;
 INSERT INTO timeline_entries (org_id, delivery_id, type, at, actor_id, event)
@@ -405,8 +415,8 @@ DROP FUNCTION write_delivery_entries();
 DROP FUNCTION write_root_entry();
 DROP FUNCTION write_retry_entry();
 DROP FUNCTION write_task_entry();
-DROP VIEW timeline_of_events, timeline_of_reviews, timeline_of_annotations, timeline_of_runs, timeline_of_deliveries, timeline_of_roots,
-    timeline_of_tasks, timeline_pushes;
+DROP VIEW timeline_of_events, timeline_of_reviews, timeline_of_annotations, timeline_of_branches, timeline_of_runs, timeline_of_deliveries,
+    timeline_of_roots, timeline_of_tasks, timeline_pushes;
 DROP FUNCTION delivery_moments(deliveries);
 DROP FUNCTION timeline_branch(uuid, text, timestamptz);
 DROP TABLE timeline_entries;

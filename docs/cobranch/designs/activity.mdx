@@ -71,6 +71,7 @@ An entry belongs to exactly one issue, branch or delivery. What happened to two 
 - **A push** is an entry on each branch it moved, with how many commits it brought first. A push that only restores a branch is `branch.restored` alone.
 - **A review**, and a check that a person, an agent or an API key set, belongs to a commit. It has an entry on each live branch that a push had brought to that commit. A job's check is its run's entry, and a target's is its delivery's.
 - **A run and a delivery** name a branch, not its ID, and a later branch may take the name. The entry goes to the branch that had the name when the run or the delivery was queued.
+- **A delivery that waits for a member** has `delivery.queued` from when it was asked for, and `delivery.approved` once a member lets it start.
 - **A hidden branch**, such as a merge queue's candidate, has no timeline.
 - **Sharing an issue** leaves no entry: who else may read it takes a permission of its own to see. It stays among the issue's events.
 
@@ -116,9 +117,9 @@ The triggers wait for the commit because an entry's foreign key holds its branch
 
 ## Rollout
 
-Migration `00201_timeline_entries.sql` makes the table, its triggers and the entries of what is kept: messages, reviews, pushes, merges, an issue's changes, and the ends of runs and deliveries. Two things were never recorded with their time, so only new ones have entries: a description's change and a delivery's next retry.
+Migration `00201_timeline_entries.sql` makes the table, its triggers and the entries of what is kept: messages, reviews, pushes, merges, an issue's changes, and the ends of runs and deliveries. Some things were never kept with their time, so only new ones have entries: a branch's conflict with `main`, a description's change, a delivery's next retry, and all but the last of a branch's merges and of the results of a check. A branch that is in conflict as the migration runs still says so in its checks.
 
-While it runs, pages still read, and every write to those tables waits. On generated data of cobranch.app's size (15,000 runs, 3,000 deliveries, 37,500 events, 22,500 messages), it took 2 seconds and wrote 96,000 entries, which take 40 MB with their indexes.
+While it runs, pages still read, and every write to those tables waits. On generated data of cobranch.app's size (15,000 runs, 3,000 deliveries, 37,500 events, 22,500 messages), it took 3 seconds and wrote 96,000 entries, which take 40 MB with their indexes.
 
 ## Open questions
 

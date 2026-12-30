@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"cobranch.dev/db/migrations"
+	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/git"
@@ -119,12 +120,43 @@ func (f *timelineFixture) live(t *testing.T) {
 	f.push(t, pushOf(repo, f.max, "", []git.RefUpdate{{Name: "refs/heads/acme-1-login", Old: shaB, New: git.ZeroSHA}}))
 }
 
+// livePreview has Nia, an outsider, push feature/pay at c, whose delivery, #3, waits until Olivia starts it and has one
+// root, which ends. The branch comes to conflict with main and has its auto-merge turned on, is archived and is restored
+// by Max. It answers the branch's ID.
+func (f *timelineFixture) livePreview(t *testing.T) uuid.UUID {
+	t.Helper()
+	ctx, repo, ref := context.Background(), f.website.ID, "refs/heads/feature/pay"
+	f.push(t, pushOf(repo, f.nia, "pack-3", []git.RefUpdate{created("feature/pay", shaC)}, commit(shaC, person("Nia", "nia@example.com"), shaA)),
+		tip(t, "feature/pay", "blob-1", deliveryFile))
+	d, err := f.c.StartDelivery(ctx, f.olivia, repo, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec(ctx, t, f.pool, `INSERT INTO delivery_roots (id, delivery_id, org_id, name, kind, position, state)
+		VALUES (uuidv7(), $1, $2, 'deploy', 'kubernetes', 0, 'applying')`, d.ID, f.acme.ID)
+	exec(ctx, t, f.pool, "UPDATE delivery_roots SET state = 'succeeded', ended_at = now() WHERE delivery_id = $1", d.ID)
+	f.pushFacts(t, git.Facts{Branch: "feature/pay", Ahead: 1, Behind: 1, ConflictPaths: []string{"pay.go"}})
+	if _, err := f.enable(ctx, auth.Principal{ID: f.olivia}, "feature/pay", 0, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	b, err := f.c.Branch(ctx, repo, "feature/pay")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.push(t, pushOf(repo, f.max, "", []git.RefUpdate{{Name: ref, Old: shaC, New: git.ZeroSHA}}))
+	restore := pushOf(repo, f.max, "", []git.RefUpdate{created("feature/pay", shaC)})
+	restore.RestoredBranchID = b.ID
+	f.push(t, restore)
+	return b.ID
+}
+
 // TestTimelinesRecordWhatHappens checks that what happens to an issue, a branch and a delivery leaves an entry on its
 // timeline, by whoever did it, and that a delivery's start and end are on its branch's too.
 func TestTimelinesRecordWhatHappens(t *testing.T) {
 	t.Parallel()
 	f := newTimelineFixture(t)
 	f.live(t)
+	preview := f.livePreview(t)
 	main, err := f.s.Subject(context.Background(), f.website.ID, "main")
 	if err != nil {
 		t.Fatal(err)
@@ -144,6 +176,12 @@ func TestTimelinesRecordWhatHappens(t *testing.T) {
 			"action run.ended cancelled #1 at a by build"}},
 		{"the delivery", f.deliveryID(t, 1), []string{"action delivery.queued #1 at a by production", "action delivery.started #1 at a by production",
 			"action delivery.ended failed #1 at a by production", "action delivery.retry_due by production"}},
+		{"the preview's branch", preview, []string{"action branch.pushed at c 1 new by Nia", "action branch.conflicted at c by Cobranch",
+			"action auto_merge.changed on by Olivia", "action auto_merge.changed off at c by Max", "action branch.archived at c by Max",
+			"action run.ended cancelled #4 at c by build", "action delivery.ended cancelled #3 at c by previews", "action branch.restored at c by Max",
+			"action delivery.ended cancelled #4 by previews"}},
+		{"the preview", f.deliveryID(t, 3), []string{"action delivery.queued #3 at c by previews", "action delivery.approved by Olivia",
+			"action delivery.root_ended deploy succeeded by previews", "action delivery.ended cancelled #3 at c by previews"}},
 	} {
 		if got := f.timeline(t, tt.subject); !slices.Equal(got, tt.want) {
 			t.Errorf("%s's timeline = %q, want %q", tt.name, got, tt.want)
@@ -202,16 +240,17 @@ func TestTimelineThreads(t *testing.T) {
 }
 
 // TestTimelineBackfill checks that migration 00201 gives what happened before it the entries its triggers write as it
-// happens, but for those that nothing kept: a description's change and a retry.
+// happens, but for those that nothing kept: a conflict, a description's change and a retry.
 func TestTimelineBackfill(t *testing.T) {
 	t.Parallel()
 	f := newTimelineFixture(t)
 	f.live(t)
+	f.livePreview(t)
 	ctx := context.Background()
 	entries := func() []string {
 		t.Helper()
 		rows, err := f.pool.Query(ctx, `SELECT concat_ws(' ', type, at, issue_id, branch_id, delivery_id, actor_id, thread_id, review_id, event) FROM timeline_entries
-			WHERE event IS NULL OR event ->> 'kind' NOT IN ('branch.description_changed', 'delivery.retry_due') ORDER BY 1`)
+			WHERE event IS NULL OR event ->> 'kind' NOT IN ('branch.conflicted', 'branch.description_changed', 'delivery.retry_due') ORDER BY 1`)
 		if err != nil {
 			t.Fatal(err)
 		}
