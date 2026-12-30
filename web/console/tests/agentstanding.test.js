@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/shell.js";
 
-const { eventsSince, latestOfEach, needCounts, standingOf, startOfDay, waitingIssues } = await import("../public/assets/lib/agentstanding.js");
+const { directing, eventsSince, latestOfEach, needCounts, standingOf, startOfDay, waitingIssues } = await import("../public/assets/lib/agentstanding.js");
 
 const dayStart = new Date("2026-12-29T00:00:00Z").getTime(), at = (clock, day = 29) => "2026-12-" + day + "T" + clock + ":00Z";
 const builder = { id: "a1", name: "Builder" }, who = { id: "a1", displayName: "Builder" }, other = { id: "a2", displayName: "Reviewer" };
@@ -21,6 +21,7 @@ test("startOfDay is midnight on the browser's clock", () => assert.equal(startOf
 test("standingOf", async (t) => {
   const running = task(5, "running"), first = task(6, "queued"), second = task(7, "queued"), theirs = { ...task(8, "running"), agent: other };
   const plan = asks(61, "approval"), epic = issue(60, { state: "asleep" }), paused = issue(88, { state: "working", paused: true }), held = issue(65, { state: "working" });
+  const theirs61 = issue(61, { state: "needs_you", needs: "approval" }, { isTheirs: true });
   const report = { agents: [{ agent: other, tasks: 9, spentUSD: "9" }, { agent: who, tasks: 2, spentUSD: "3" }] };
   const cases = [
     { name: "nothing to do", read: nothing, want: { state: "free", task: null, issue: null, waiting: null, last: null, month: null } },
@@ -30,6 +31,8 @@ test("standingOf", async (t) => {
     { name: "at work while an issue waits", read: { ...nothing, tasks: [running], issues: [plan] }, want: { state: "working", task: running, issue: null, waiting: plan } },
     { name: "a task that asked something", read: { ...nothing, tasks: [task(5, "waiting")] }, want: { state: "needs_you", task: task(5, "waiting"), waiting: null } },
     { name: "an issue that waits, before what is queued", read: { ...nothing, tasks: [first], issues: [epic, plan] }, want: { state: "needs_you", task: null, issue: plan, waiting: plan, queuedCount: 1 } },
+    { name: "an issue that waits for the viewer, before another that waits for somebody else", read: { ...nothing, issues: [theirs61, asks(62, "answer")] }, want: { state: "needs_you", issue: asks(62, "answer"), waiting: asks(62, "answer"), isDirected: true } },
+    { name: "one that waits for somebody else alone", read: { ...nothing, issues: [theirs61] }, want: { state: "needs_you", waiting: theirs61, isDirected: false } },
     { name: "queued: what it takes next", read: { ...nothing, tasks: [second, first] }, want: { state: "queued", task: first, queuedCount: 2 } },
     { name: "a paused issue, before one that sleeps", read: { ...nothing, issues: [epic, paused] }, want: { state: "paused", issue: paused, waiting: null, heldCount: 2 } },
     { name: "an epic that waits for its issues", read: { ...nothing, issues: [epic] }, want: { state: "asleep", issue: epic } },
@@ -40,10 +43,18 @@ test("standingOf", async (t) => {
   ];
   for (const c of cases) {
     await t.test(c.name, () => {
-      const standing = standingOf(c.agent ?? builder, c.read, dayStart);
+      const standing = standingOf(c.agent ?? builder, c.read, dayStart, (of) => !of?.isTheirs);
       assert.deepEqual(Object.fromEntries(Object.keys(c.want).map((key) => [key, standing[key]])), c.want);
     });
   }
+});
+
+test("directing takes giving agents work, and writing on the issue", () => {
+  const written = { viewerPermissions: ["issues.read", "issues.write"] }, read = { viewerPermissions: ["issues.read"] }, named = { number: 61, identifier: "KF-61" };
+  const directs = (viewerIssuePermissions, ...held) => [written, read, named, undefined].map(directing({ viewerIssuePermissions }, (p) => held.includes(p)));
+  assert.deepEqual(directs(["issues.read", "issues.write"], "agents.assign"), [true, false, true, true]);
+  assert.deepEqual(directs(["issues.read"], "agents.assign"), [true, false, false, false]);
+  assert.deepEqual(directs(["issues.read", "issues.write"], "issues.write"), [false, false, false, false]);
 });
 
 test("what waits for somebody is counted by what each needs, and what is paused waits for nobody", () => {

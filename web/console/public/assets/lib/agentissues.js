@@ -6,6 +6,7 @@ import { issueHref } from "./agentfeed.js";
 import { api } from "./api.js";
 import { h } from "./dom.js";
 import { money } from "./format.js";
+import { holdsIssues } from "./issues.js";
 import { agentStateOf } from "./issueviews.js";
 import { principalParts } from "./principal.js";
 import { issueStands, placedBy } from "./sentences/agent.js";
@@ -16,10 +17,10 @@ import { emptyCard, listOf, listRow, rowAside } from "./ui/containers.js";
 
 // issuesPart draws the part of page, which lib/agentpage.js read.
 export async function issuesPart(page) {
-  const { org, can, agent, issues, standing } = page;
+  const { org, agent, issues, standing } = page, reads = holdsIssues(org, "issues.read");
   if (!issues.length) {
-    return emptyCard("circle-dot", "It holds no issue", can("issues.read") ? "Assign it one, and it writes a plan, waits for a yes, and works until nothing is left to do." : "The issues of " + org.name + " aren\u2019t yours to read.",
-      can("issues.read") && !agent.retiredAt ? secondaryButton("Open the issues", { size: "m", href: base + org.slug + "/issues", "data-nav": "" }) : null);
+    return emptyCard("circle-dot", "It holds no issue", reads ? "Assign it one, and it writes a plan, waits for a yes, and works until nothing is left to do." : "The issues of " + org.name + " aren\u2019t yours to read.",
+      reads && !agent.retiredAt ? secondaryButton("Open the issues", { size: "m", href: base + org.slug + "/issues", "data-nav": "" }) : null);
   }
   const drives = await Promise.all(issues.map((issue) => driveOf(page, issue)));
   return h("div", { class: "agent-column" }, listOf(issues.map((issue, i) => issueRow(org, issue, drives[i], standing.task?.issue?.number === issue.number ? standing.task : null, page.viewer)), { flush: true }),
@@ -38,6 +39,6 @@ function driveOf({ org, standing, kept }, issue) {
 // issueRow is one of the issues: its key and title over how the agent stands on it, then why the agent holds it and what
 // the work came to.
 const issueRow = (org, issue, drive, task, { directs }) => listRow({ lead: h("code", { class: "agent-issue-key" }, issue.identifier), title: subjectLine(issue.title), href: issueHref(org, issue), meta: issueStands(issue, task) },
-  h("span", { class: "agent-row-stands" }, standsPill({ planning: "working" }[agentStateOf(issue.drive)] ?? agentStateOf(issue.drive), directs)),
+  h("span", { class: "agent-row-stands" }, standsPill({ planning: "working" }[agentStateOf(issue.drive)] ?? agentStateOf(issue.drive), directs(issue))),
   rowAside(placedBy(issue, drive, { who: (principal) => principalParts(principal).name, key: (epic) => link(epic.identifier, issueHref(org, epic), { "data-nav": "" }) }), { class: "agent-row-given" }),
   rowAside(drive ? money(drive.spentUSD) : "\u2013", { class: "agent-row-spend" }));

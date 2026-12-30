@@ -50,11 +50,11 @@ test("agentMore", (t) => {
 });
 
 test("the notes under the names of an agent's Tiles", (t) => cases(t, (note) => note, [
-  ["on an issue", [nowNote({ state: "working", task: { ...review, issue: onIssue } }, true)], "On KF-61"], ["on a branch", [nowNote({ state: "working", task: { ...review, repositorySlug: "web", branchNumber: 7 } }, true)], "On #7 of web"],
-  ["at work on what somebody keeps private", [nowNote({ state: "working", task: { private: true, title: "", issue: onIssue } }, true)], "At work"],
-  ["waiting for one who may answer", [nowNote({ state: "needs_you" }, true)], "Waits for you"], ["and for one who may not", [nowNote({ state: "needs_you" }, false)], "Waits for an answer"],
-  ["with a task behind", [nowNote({ state: "queued", queuedCount: 1 }, true)], "One task waits"], ["with two", [nowNote({ state: "queued", queuedCount: 2 }, true)], "Two tasks wait"],
-  ["paused", [nowNote({ state: "paused", issue }, true)], "Paused on KF-61"], ["asleep", [nowNote({ state: "asleep", issue }, true)], "Nothing left to do"], ["retired", [nowNote({ state: "retired" }, true)], "Takes no task"], ["free", [nowNote({ state: "free" }, true)], "Nothing right now"],
+  ["on an issue", [nowNote({ state: "working", task: { ...review, issue: onIssue } })], "On KF-61"], ["on a branch", [nowNote({ state: "working", task: { ...review, repositorySlug: "web", branchNumber: 7 } })], "On #7 of web"],
+  ["at work on what somebody keeps private", [nowNote({ state: "working", task: { private: true, title: "", issue: onIssue } })], "At work"],
+  ["waiting for one who may answer", [nowNote({ state: "needs_you", isDirected: true })], "Waits for you"], ["and for one who may not", [nowNote({ state: "needs_you", isDirected: false })], "Waits for an answer"],
+  ["with a task behind", [nowNote({ state: "queued", queuedCount: 1 })], "One task waits"], ["with two", [nowNote({ state: "queued", queuedCount: 2 })], "Two tasks wait"],
+  ["paused", [nowNote({ state: "paused", issue })], "Paused on KF-61"], ["asleep", [nowNote({ state: "asleep", issue })], "Nothing left to do"], ["retired", [nowNote({ state: "retired" })], "Takes no task"], ["free", [nowNote({ state: "free" })], "Nothing right now"],
   ["its issues", [issuesNote(3)], "3 that it holds"], ["no issue", [issuesNote(0)], "None now"],
   ["its tasks, where the month can't be read", [tasksNote(null)], "What it did"], ["none this month", [tasksNote({ tasks: 0 })], "None this month"], ["some that succeeded", [tasksNote({ tasks: 1200, outcomes: { succeededCount: 38 } })], "1,200 this month, 38 succeeded"], ["none that did", [tasksNote({ tasks: 1, outcomes: { succeededCount: 0 } })], "1 this month"],
   ["its model and its cap", [setupNote(builder)], "large \u00b7 $8.00 a task"], ["without a cap", [setupNote({ model: "large" })], "large \u00b7 no cap"], ["without a model", [setupNote({})], "No model yet"], ["retired, without one", [setupNote({ retiredAt: "2026-12-20T10:00:00Z" })], "As it was"],
