@@ -340,6 +340,7 @@ func (s *Store) Tasks(_ context.Context, orgID uuid.UUID, f agents.TaskFilter, r
 		match := t.OrgID == orgID && (f.AgentID == uuid.Nil || t.Agent.ID == f.AgentID) &&
 			(len(f.States) == 0 || slices.Contains(f.States, t.State)) && (f.RepoID == uuid.Nil || t.RepoID == f.RepoID) &&
 			(f.BranchID == uuid.Nil || t.BranchID == f.BranchID) &&
+			(f.IssueID == uuid.Nil || t.SubjectIssueID == f.IssueID) &&
 			readable.Reads(t) &&
 			(f.Before == 0 || t.Number < f.Before)
 		if match && len(out) < limit {

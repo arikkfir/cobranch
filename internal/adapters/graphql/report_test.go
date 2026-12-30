@@ -30,11 +30,11 @@ func spent(document func(*orgFixture) string) func(*orgFixture) string {
 
 func TestSpendQueries(t *testing.T) {
 	spend := func(args string) func(*orgFixture) string {
-		return ofAcme(`spend` + args + ` { month zone since until agents { agent { displayName } provider model cap tasks failedOnCap active spentUSD ` +
+		return ofAcme(`spend` + args + ` { month zone since until agents { agent { displayName } provider model cap tasks failedOnCap active outcomes { succeededCount failedCount cappedCount cancelledCount activeCount } spentUSD ` +
 			`costliestTask { number title spentUSD } } models { provider model tasks inputTokens outputTokens spentUSD } }`)
 	}
-	scout := `{"agent":{"displayName":"Scout"},"provider":"anthropic","model":"a-model","cap":"8.00","tasks":3,"failedOnCap":0,"active":2,"spentUSD":"3.30",`
-	reviewer := `{"agent":{"displayName":"Reviewer"},"provider":null,"model":null,"cap":null,"tasks":0,"failedOnCap":0,"active":0,"spentUSD":"0.00","costliestTask":null}`
+	scout := `{"agent":{"displayName":"Scout"},"provider":"anthropic","model":"a-model","cap":"8.00","tasks":3,"failedOnCap":0,"active":2,"outcomes":{"succeededCount":1,"failedCount":0,"cappedCount":0,"cancelledCount":0,"activeCount":2},"spentUSD":"3.30",`
+	reviewer := `{"agent":{"displayName":"Reviewer"},"provider":null,"model":null,"cap":null,"tasks":0,"failedOnCap":0,"active":0,"outcomes":{"succeededCount":0,"failedCount":0,"cappedCount":0,"cancelledCount":0,"activeCount":0},"spentUSD":"0.00","costliestTask":null}`
 	models := `"models":[{"provider":"anthropic","model":"a-model","tasks":2,"inputTokens":1100000,"outputTokens":0,"spentUSD":"3.30"}]`
 	runOrgCases(t, []orgCase{
 		{name: "an Owner's names the costliest task", viewer: olivia, document: spent(spend(`(month: "2026-10")`)),

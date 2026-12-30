@@ -9,28 +9,35 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/overview"
 )
 
-// onOverview is a path with Acme's figures: 3 tasks and $1.75 on 2 November, website's share of them, and its counts.
+// onOverview is a path with Acme's figures: 3 tasks and $1.75 on 2 November, how these stand, website's, Scout's and
+// job build's shares of them, and its counts.
 func onOverview(path string) func(*orgFixture) string {
 	return func(f *orgFixture) string {
 		f.overviewStore.Overviews[f.acme.ID] = overview.Overview{MemberCount: 2, AgentCount: 2, Issues: &overview.Issues{OpenCount: 5, OpenedCount: 1}, ReadyBranches: 1, BlockedBranches: 1,
 			WorkingAgents: 1, QueuedTasks: 2,
 			Days: []overview.Day{{Date: time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC), Figures: overview.Figures{TaskCount: 3, Spend: 1_750_000, JobMinutes: 12, JobRunCount: 2}}},
 			ByRepository: []overview.RepositoryFigures{{RepoID: f.website.ID, RepoSlug: "website", CommitCount: 4, MergedBranchCount: 1,
-				Figures: overview.Figures{TaskCount: 1, Spend: 1_500_000, JobMinutes: 12, JobRunCount: 2}}}}
+				Figures: overview.Figures{TaskCount: 1, Spend: 1_500_000, JobMinutes: 12, JobRunCount: 2}}},
+			Outcomes: agents.TaskOutcomes{SucceededCount: 1, FailedCount: 1, CappedCount: 1, ActiveCount: 1},
+			ByAgent:  []overview.AgentFigures{{Agent: agents.Principal{ID: f.scout.ID, DisplayName: "Scout"}, TaskCount: 3, Spend: 1_750_000}},
+			ByJob:    []overview.JobFigures{{RepoSlug: "website", Name: "build", Minutes: 12, RunCount: 2}}}
 		return path
 	}
 }
 
+// overviewDays is the overview of three days, of which onOverview's figures are.
+const overviewDays = "/v1/orgs/acme/overview?from=2026-11-01&to=2026-11-03&zone=Asia/Jerusalem"
+
 func TestOrganizationOverview(t *testing.T) {
 	t.Parallel()
-	const days = "/v1/orgs/acme/overview?from=2026-11-01&to=2026-11-03&zone=Asia/Jerusalem"
 	runOrgCases(t, []orgCase{
-		{name: "every day of the period, in its zone", viewer: olivia, method: "GET", path: onOverview(days), wantStatus: 200,
+		{name: "every day of the period, in its zone", viewer: olivia, method: "GET", path: onOverview(overviewDays), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
 				got := decode[OrganizationOverview](t, body)
 				if got.From != "2026-11-01" || got.To != "2026-11-03" || got.Zone != "Asia/Jerusalem" || len(got.Days) != 3 ||
@@ -60,22 +67,44 @@ func TestOrganizationOverview(t *testing.T) {
 				if !last.Equal(today) && !last.Equal(today.AddDate(0, 0, -1)) {
 					t.Errorf("to = %s, want today in UTC", got.To)
 				}
-				if got.Zone != "UTC" || got.From != last.Format("2006-01")+"-01" || len(got.Days) != last.Day() || got.ByRepository == nil {
+				if got.Zone != "UTC" || got.From != last.Format("2006-01")+"-01" || len(got.Days) != last.Day() || got.ByRepository == nil || got.ByAgent == nil || got.ByJob == nil {
 					t.Errorf("overview = %s", body)
 				}
 			}},
-		{name: "what the caller holds", viewer: olivia, method: "GET", path: onOverview(days), wantStatus: 304,
-			headerFor: func(f *orgFixture) http.Header { return held(olivia, onOverview(days))(f) }},
-		{name: "what the caller held before the figures changed", viewer: olivia, method: "GET", path: fixed(days), wantStatus: 200,
+		{name: "what the caller holds", viewer: olivia, method: "GET", path: onOverview(overviewDays), wantStatus: 304,
+			headerFor: func(f *orgFixture) http.Header { return held(olivia, onOverview(overviewDays))(f) }},
+		{name: "what the caller held before the figures changed", viewer: olivia, method: "GET", path: fixed(overviewDays), wantStatus: 200,
 			headerFor: func(f *orgFixture) http.Header {
-				h := held(olivia, fixed(days))(f)
-				onOverview(days)(f)
+				h := held(olivia, fixed(overviewDays))(f)
+				onOverview(overviewDays)(f)
 				return h
 			}},
 		{name: "a period longer than a quarter", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/overview?from=2026-08-01&to=2026-12-01"),
 			wantStatus: 400, wantCode: "overview.period_invalid"},
-		{name: "a zone that isn't one", viewer: olivia, method: "GET", path: fixed(days + "/Mars"), wantStatus: 400, wantCode: "overview.zone_invalid"},
-		{name: "as an outsider", viewer: nia, method: "GET", path: fixed(days), wantStatus: 404, wantCode: "organization.not_found"},
+		{name: "a zone that isn't one", viewer: olivia, method: "GET", path: fixed(overviewDays + "/Mars"), wantStatus: 400, wantCode: "overview.zone_invalid"},
+		{name: "as an outsider", viewer: nia, method: "GET", path: fixed(overviewDays), wantStatus: 404, wantCode: "organization.not_found"},
+	})
+}
+
+// TestOrganizationOverviewShares checks how the period's tasks went, and its shares by agent and by job.
+func TestOrganizationOverviewShares(t *testing.T) {
+	t.Parallel()
+	runOrgCases(t, []orgCase{
+		{name: "of a period with tasks and runs", viewer: olivia, method: "GET", path: onOverview(overviewDays), wantStatus: 200,
+			check: func(t *testing.T, f *orgFixture, body []byte) {
+				got := decode[OrganizationOverview](t, body)
+				if got.Outcomes != (TaskOutcomes{SucceededCount: 1, FailedCount: 1, CappedCount: 1, ActiveCount: 1}) ||
+					len(got.ByAgent) != 1 || got.ByAgent[0].Agent.Id != f.scout.ID || got.ByAgent[0].Tasks != 3 || got.ByAgent[0].SpentUSD != "1.75" ||
+					!slices.Equal(got.ByJob, []OverviewJob{{Repository: "website", Name: "build", JobMinutes: 12, Jobs: 2}}) {
+					t.Errorf("overview = %s", body)
+				}
+			}},
+		{name: "of one where nothing happened yet", viewer: olivia, method: "GET", path: fixed(overviewDays), wantStatus: 200,
+			check: func(t *testing.T, _ *orgFixture, body []byte) {
+				if got := decode[OrganizationOverview](t, body); got.ByAgent == nil || got.ByJob == nil || got.Outcomes != (TaskOutcomes{}) {
+					t.Errorf("overview = %s, want empty lists", body)
+				}
+			}},
 	})
 }
 

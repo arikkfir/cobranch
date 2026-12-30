@@ -7,20 +7,24 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/overview"
 )
 
-// onOverview is a document with Acme's figures: 3 tasks and $1.75 on 2 November, website's share of them, and its
-// counts.
+// onOverview is a document with Acme's figures: 3 tasks and $1.75 on 2 November, how these stand, website's, Scout's
+// and job build's shares of them, and its counts.
 func onOverview(document func(*orgFixture) string) func(*orgFixture) string {
 	return func(f *orgFixture) string {
 		f.overviewStore.Overviews[f.acme.ID] = overview.Overview{MemberCount: 2, AgentCount: 2, Issues: &overview.Issues{OpenCount: 5, OpenedCount: 1}, ReadyBranches: 1, BlockedBranches: 1,
 			WorkingAgents: 1, QueuedTasks: 2,
 			Days: []overview.Day{{Date: time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC), Figures: overview.Figures{TaskCount: 3, Spend: 1_750_000, JobMinutes: 12, JobRunCount: 2}}},
 			ByRepository: []overview.RepositoryFigures{{RepoID: f.website.ID, RepoSlug: "website", CommitCount: 4, MergedBranchCount: 1,
-				Figures: overview.Figures{TaskCount: 1, Spend: 1_500_000, JobMinutes: 12, JobRunCount: 2}}}}
+				Figures: overview.Figures{TaskCount: 1, Spend: 1_500_000, JobMinutes: 12, JobRunCount: 2}}},
+			Outcomes: agents.TaskOutcomes{SucceededCount: 1, FailedCount: 1, CappedCount: 1, ActiveCount: 1},
+			ByAgent:  []overview.AgentFigures{{Agent: agents.Principal{ID: f.scout.ID, DisplayName: "Scout"}, TaskCount: 3, Spend: 1_750_000}},
+			ByJob:    []overview.JobFigures{{RepoSlug: "website", Name: "build", Minutes: 12, RunCount: 2}}}
 		return document(f)
 	}
 }
@@ -29,7 +33,8 @@ func TestOverviewQueries(t *testing.T) {
 	figures := `tasks spentUSD jobMinutes jobs`
 	ask := func(args string) func(*orgFixture) string {
 		return ofAcme(`overview` + args + ` { from to zone members repositories agents issues { openCount openedCount } readyBranches blockedBranches workingAgents ` +
-			`queuedTasks totals { ` + figures + ` } days { date ` + figures + ` } byRepository { repository commits merged ` + figures + ` } }`)
+			`queuedTasks totals { ` + figures + ` } days { date ` + figures + ` } byRepository { repository commits merged ` + figures + ` } ` +
+			`outcomes { succeededCount failedCount cappedCount cancelledCount activeCount } byAgent { agent { displayName } tasks spentUSD } byJob { repository name jobMinutes jobs } }`)
 	}
 	days := `(from: "2026-11-01", to: "2026-11-03", zone: "Asia/Jerusalem")`
 	runOrgCases(t, []orgCase{
@@ -37,7 +42,9 @@ func TestOverviewQueries(t *testing.T) {
 			want: []string{`"from":"2026-11-01","to":"2026-11-03","zone":"Asia/Jerusalem","members":2,"repositories":1,"agents":2,"issues":{"openCount":5,"openedCount":1}`,
 				`"readyBranches":1,"blockedBranches":1,"workingAgents":1,"queuedTasks":2,"totals":{"tasks":3,"spentUSD":"1.75","jobMinutes":12,"jobs":2}`,
 				`"days":[{"date":"2026-11-01","tasks":0,"spentUSD":"0.00","jobMinutes":0,"jobs":0},{"date":"2026-11-02","tasks":3,"spentUSD":"1.75","jobMinutes":12,"jobs":2},`,
-				`"byRepository":[{"repository":"website","commits":4,"merged":1,"tasks":1,"spentUSD":"1.50","jobMinutes":12,"jobs":2}]`}},
+				`"byRepository":[{"repository":"website","commits":4,"merged":1,"tasks":1,"spentUSD":"1.50","jobMinutes":12,"jobs":2}]`,
+				`"outcomes":{"succeededCount":1,"failedCount":1,"cappedCount":1,"cancelledCount":0,"activeCount":1}`,
+				`"byAgent":[{"agent":{"displayName":"Scout"},"tasks":3,"spentUSD":"1.75"}]`, `"byJob":[{"repository":"website","name":"build","jobMinutes":12,"jobs":2}]`}},
 		{name: "a period longer than a quarter", viewer: olivia, document: ask(`(from: "2026-08-01", to: "2026-12-01")`), wantCode: "BAD_USER_INPUT",
 			wantReason: "overview.period_invalid"},
 		{name: "a zone that isn't one", viewer: olivia, document: ask(`(zone: "Mars/Olympus")`), wantCode: "BAD_USER_INPUT", wantReason: "overview.zone_invalid"},

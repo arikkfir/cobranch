@@ -80,6 +80,15 @@ func (f *driveFixture) moves(t *testing.T, number int64, seq int, state agents.T
 	}
 }
 
+// spends records a call of each of Scout's tasks that costByNumber names, which cost that much.
+func (f *driveFixture) spends(t *testing.T, costByNumber map[int64]int64) {
+	t.Helper()
+	for number, cost := range costByNumber {
+		exec(context.Background(), t, f.pool, `INSERT INTO task_spend (task_id, id, org_id, agent_id, provider, model, input_tokens, output_tokens, cost)
+			SELECT id, $3, org_id, agent_id, 'anthropic', 'test-model', 1, 1, $4 FROM agent_tasks WHERE org_id = $1 AND number = $2`, f.acme.ID, number, uuid.New(), cost)
+	}
+}
+
 // assignScout files an issue of website's and assigns it to Scout.
 func (f *driveFixture) assignScout(t *testing.T) issues.Issue {
 	t.Helper()
@@ -178,8 +187,11 @@ func TestDrive(t *testing.T) {
 		}
 	}
 	f.starts(t, 3)
+	f.spends(t, map[int64]int64{1: 1_250_000, 2: 0, 3: 1_850_000})
 	f.moves(t, 3, 1, agents.TaskSucceeded)
-	f.stands(t, issues.DriveAsleep, "", 3, agents.TaskSucceeded)
+	if d := f.stands(t, issues.DriveAsleep, "", 3, agents.TaskSucceeded); d.Spent != 3_100_000 {
+		t.Errorf("the drive spent %s, want what each of its tasks did, 3.10", d.Spent)
+	}
 
 	issue, err := f.is.Get(ctx, f.acme.ID, 1)
 	if err != nil {

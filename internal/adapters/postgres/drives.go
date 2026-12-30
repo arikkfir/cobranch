@@ -59,7 +59,7 @@ func driveOf(r queries.IssueDriveRow) issues.Drive {
 	out := issues.Drive{ID: d.ID, OrgID: d.OrgID, IssueID: d.IssueID, State: issues.DriveState(d.State), Needs: issues.DriveNeed(orEmpty(d.Needs)),
 		Agent:      issues.Principal{ID: d.AgentID, DisplayName: r.AgentName, Username: orEmpty(r.AgentUsername), IsAgent: true},
 		AssignedBy: namedPrincipal(d.AssignedBy, r.AssignerName, r.AssignerUsername), PausedAt: d.PausedAt, PausedBy: namedPrincipal(d.PausedBy, r.PauserName, r.PauserUsername),
-		EndedAt: d.EndedAt, EndReason: issues.EndReason(orEmpty(d.EndReason)), ThreadID: orNil(r.ThreadID), CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, Version: d.Version}
+		EndedAt: d.EndedAt, EndReason: issues.EndReason(orEmpty(d.EndReason)), ThreadID: orNil(r.ThreadID), Spent: agents.USD(r.Spent), CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, Version: d.Version}
 	if r.TaskID != nil && r.TaskNumber != nil {
 		out.TaskID, out.Task = *r.TaskID, &issues.Task{Number: *r.TaskNumber, State: agents.TaskState(orEmpty(r.TaskState)), RepoID: orNil(r.TaskRepoID)}
 	}

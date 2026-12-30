@@ -73,6 +73,8 @@ type Drive {
   plans: [DrivePlan!]!
   "What its agent last wrote of its work; null until it did, and once their artifact was deleted."
   notes: DriveNotes
+  "What the calls of all of its tasks cost so far, ended ones too and those the viewer doesn't read, in US dollars such as 3.10."
+  spentUSD: String!
   createdAt: Time!
   updatedAt: Time!
   "Counts its changes from 1."
