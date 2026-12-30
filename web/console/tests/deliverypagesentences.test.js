@@ -2,12 +2,14 @@
 // stop and over its log, what brought it, and what stands where there is no root or no log. What the card of a root says is in
 // tests/deliveryroots.test.js. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import "./support/shell.js";
 
 const { deliveryCause, deliveryLead, failureText, foundText, logWords, noRootLog, noRoots, rootStop, rootWaits, waitedWords } = await import("../public/assets/lib/sentences/delivery.js");
 
-const ago = (secondCount) => new Date(Date.now() - secondCount * 1000 - 200).toISOString();
+// The clock stands still, so that however slow the machine is, a time that is said in seconds is the one that a test names.
+mock.timers.enable({ apis: ["Date"], now: Date.now() });
+const ago = (secondCount) => new Date(Date.now() - secondCount * 1000).toISOString();
 const sha = "e41b6a2".padEnd(40, "0");
 // delivery is delivery 18 in state, which waited ten seconds, and ran for 65 where it is over.
 const delivery = (state, more) => ({ number: 18, kind: "deliver", target: "production", sha, state, reason: "", queuedAt: ago(300), startedAt: ["waiting", "queued"].includes(state) ? undefined : ago(290),
