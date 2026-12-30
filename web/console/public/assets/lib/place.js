@@ -100,7 +100,9 @@ export function settle() {
 }
 
 // goTo brings el, a part of the page shown, into view by itself: what an action has the page say above where its reader is.
+// Once they moved on from that page, which may still show, it leaves them where they go.
 export function goTo(el) {
+  if (!page?.main.contains(el)) return;
   settle();
   reveal(el, "center");
 }

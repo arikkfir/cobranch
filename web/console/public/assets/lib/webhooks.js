@@ -90,18 +90,18 @@ export async function webhooksSections(org, path, { actions, description, fail, 
 // reveal shows a signing secret the API just answered in a success Notice, with Copy, as the API never shows it again;
 // I copied it forgets it.
 function reveal(shown) {
-  return noticeWith({ tone: "success", title: (shown.replaced ? "New signing secret made." : "Webhook added.") + " Copy its signing secret now",
+  shown.notice = noticeWith({ tone: "success", title: (shown.replaced ? "New signing secret made." : "Webhook added.") + " Copy its signing secret now",
     text: ["It is shown this once: a lost secret can’t be recovered, but Change makes a new one. Each post carries ", h("code", {}, "X-Cobranch-Signature: sha256="), " and the HMAC-SHA256 of its body with this secret."],
     beneath: copyField(shown.secret, { name: "Signing secret" }) }, secondaryButton("I copied it", { onclick: () => { signedSecret = null; render(); } }));
+  return shown.notice;
 }
 
 // showSecret draws the page again with the signing secret of signed, a webhook the API just answered, which replaced says
 // takes another's place, and brings it into view.
 async function showSecret(signed, replaced) {
-  signedSecret = { webhook: signed.webhook, secret: signed.signingSecret, replaced };
+  const shown = signedSecret = { webhook: signed.webhook, secret: signed.signingSecret, replaced, notice: null };
   await render();
-  const drawnNotice = document.querySelector("main .notice-success"); // none once the viewer left the page
-  if (drawnNotice) goTo(drawnNotice);
+  goTo(shown.notice);
 }
 
 // webhookForm is the fields of a webhook, as w holds them when it is changed: its receiver's URL, the events it wants,

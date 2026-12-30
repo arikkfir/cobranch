@@ -121,7 +121,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
     if (lists.size) followAll();
   };
   await draw(false);
-  if (carriedErr && still()) goTo(error);
+  if (carriedErr) goTo(error);
 }
 
 // numberedPage is the page of the repository's branch of a number, live or archived, under the Console's root; null for a

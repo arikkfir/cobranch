@@ -3,12 +3,12 @@
 // draws again after it. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { answers, app, settled } from "./support/shell.js";
+import { answers, app, hold, settled } from "./support/shell.js";
 
 globalThis.location = new URL("https://cobranch.test/acme/settings");
 const { h } = await import("../public/assets/lib/dom.js");
 const { orgPages, tabPages } = await import("../public/assets/lib/assets.js");
-const { render } = await import("../public/assets/lib/router.js");
+const { render, show: showPage } = await import("../public/assets/lib/router.js");
 const { setConfig, setMe, setRoles } = await import("../public/assets/lib/state.js");
 const settingsPage = await import("../public/assets/pages/org/settings/index.js"), { default: show } = settingsPage;
 for (const page of ["", "settings"]) orgPages.set(page, await import("../public/assets/pages/org/" + (page || "index") + ".js"));
@@ -136,38 +136,75 @@ test("the visibility's dialog names the version that its organization is at once
   }
 });
 
+// renaming draws General of acme through the router at from, as a browser does, and answers what renames it: word is the
+// word name there, and rename types typed into its panel and saves it. now is the organization as the API has it.
+const { fetch } = globalThis, { replaceState } = history;
+let organizationsRead = null; // what the read of the viewer's organizations waits for
+async function renaming(t, name, from = "/acme/settings/general") {
+  history.replaceState = (state, title, to) => { location.href = new URL(to, location.href).href; };
+  let now = { ...acme, viewerPermissions: ["org.read", "org.manage"] };
+  globalThis.fetch = (url, options) => {
+    if (url.endsWith("/me/organizations")) return Promise.resolve(organizationsRead).then(() => Response.json({ organizations: [] }));
+    if (options?.method === "PATCH") now = { ...now, ...JSON.parse(options.body), version: now.version + 1 };
+    for (const slug of ["acme", now.slug]) Object.assign(answers, { ["/orgs/" + slug]: now, ["/orgs/" + slug + "/roles"]: { roles: [] }, ["/orgs/" + slug + "/agents"]: { agents: [] } });
+    return fetch(url, options);
+  };
+  t.after(() => {
+    organizationsRead = null;
+    Object.assign(globalThis, { fetch });
+    Object.assign(history, { replaceState });
+  });
+  location.href = "https://cobranch.test" + from;
+  document.body.replaceChildren(app);
+  render();
+  for (let i = 0; i < 8; i++) await settled();
+  const word = app.querySelectorAll("button.editable-word").find((el) => el.getAttribute("aria-label").startsWith(name + ": "));
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  return { word, rename(typed) {
+    word.focus();
+    word.click();
+    document.body.querySelector(".word-panel input").value = typed;
+    document.body.querySelector(".word-panel").dispatchEvent({ type: "submit" });
+  }, async drawn() {
+    for (let i = 0; i < 24; i++) { await new Promise(setImmediate); t.mock.timers.tick(250); }
+    await new Promise(setImmediate);
+  } };
+}
+
 test("a new name or address draws the whole page again at its address, and the focus stays on what changed", async (t) => {
   const cases = [
     { name: "Name", typed: "Acme Labs", want: { focused: "Name: Acme Labs", crumb: "Acme Labs", at: "/acme/settings/general" } },
     { name: "Address", typed: "acme-labs", want: { focused: "Address: cobranch.test/acme-labs", crumb: "Acme", at: "/acme-labs/settings/general" } },
+    { name: "Address", from: "/acme/settings?tab=1#sentences", typed: "acme-labs", want: { focused: "Address: cobranch.test/acme-labs", crumb: "Acme", at: "/acme-labs/settings?tab=1#sentences" } },
   ];
-  const { fetch } = globalThis, { replaceState } = history;
-  history.replaceState = (state, title, to) => { location.href = new URL(to, location.href).href; };
-  t.after(() => { Object.assign(globalThis, { fetch }); Object.assign(history, { replaceState }); });
-  for (const { name, typed, want } of cases) {
-    await t.test(name, async (t) => {
-      let now = { ...acme, viewerPermissions: ["org.read", "org.manage"] };
-      globalThis.fetch = (url, options) => {
-        if (url.endsWith("/me/organizations")) return Promise.resolve(Response.json({ organizations: [] }));
-        if (options?.method === "PATCH") now = { ...now, ...JSON.parse(options.body), version: now.version + 1 };
-        for (const slug of ["acme", now.slug]) Object.assign(answers, { ["/orgs/" + slug]: now, ["/orgs/" + slug + "/roles"]: { roles: [] }, ["/orgs/" + slug + "/agents"]: { agents: [] } });
-        return fetch(url, options);
-      };
-      location.href = "https://cobranch.test/acme/settings/general";
-      document.body.replaceChildren(app);
-      render();
-      for (let i = 0; i < 8; i++) await settled();
-      const focused = () => document.activeElement.getAttribute("aria-label");
-      const word = app.querySelectorAll("button.editable-word").find((el) => el.getAttribute("aria-label").startsWith(name + ": "));
-      t.mock.timers.enable({ apis: ["setTimeout"] });
-      word.focus();
-      word.click();
-      document.body.querySelector(".word-panel input").value = typed;
-      document.body.querySelector(".word-panel").dispatchEvent({ type: "submit" });
-      for (let i = 0; i < 24; i++) { await new Promise(setImmediate); t.mock.timers.tick(250); }
-      await new Promise(setImmediate);
+  for (const { name, from, typed, want } of cases) {
+    await t.test(name + (from ? " at " + from : ""), async (t) => {
+      const { word, rename, drawn } = await renaming(t, name, from);
+      rename(typed);
+      await drawn();
       assert.equal(word.isConnected, false, "the page is drawn again");
-      assert.deepEqual({ focused: focused(), crumb: app.querySelector(".app-crumbs a").textContent, at: location.pathname }, want);
+      assert.deepEqual({ focused: document.activeElement.getAttribute("aria-label"), crumb: app.querySelector(".app-crumbs a").textContent, at: location.pathname + location.search + location.hash }, want);
     });
+  }
+});
+
+test("whoever opens another page before their new name or address is drawn stays there", async (t) => {
+  const cases = [{ name: "Name", typed: "Acme Labs" }, { name: "Address", typed: "acme-labs" }];
+  for (const { name, typed } of cases) {
+    for (const isReading of [false, true]) {
+      await t.test(name + (isReading ? ", while the organizations are read again" : ", while its check shows"), async (t) => {
+        const { word, rename, drawn } = await renaming(t, name), read = Promise.withResolvers();
+        organizationsRead = isReading ? read.promise : null;
+        t.after(hold("/orgs/beta"));
+        rename(typed);
+        if (isReading) await drawn();
+        location.href = "https://cobranch.test/beta/settings/members";
+        showPage("route");
+        read.resolve();
+        await drawn();
+        assert.equal(word.isConnected, true, "the page they left still shows");
+        assert.equal(location.pathname, "/beta/settings/members");
+      });
+    }
   }
 });
