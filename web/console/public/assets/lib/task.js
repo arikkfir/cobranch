@@ -61,7 +61,7 @@ export async function showTask(org, main, can, agentID, number) {
   const side = h("div", { class: "agent-column task-side" });
   const draw = () => {
     const shown = shownTask(t, transcript.stepCount());
-    head.replaceChildren(...[taskHeader(org, shown, can, end), taskSays(org, shown)].filter(Boolean));
+    head.replaceChildren(...[taskHeader(org, shown, can, end), taskSays(org, shown, can)].filter(Boolean));
     side.replaceChildren(factsCard(org, shown), spendCard(t, transcript.turns(), transcript.calls()));
     transcript.redraw(t);
   };
@@ -89,13 +89,14 @@ function taskHeader(org, t, can, end) {
 }
 
 // taskSays is the Notice of what t waits for, or of how it ended (sentences/task.js taskNotice), if there is anything to
-// say. A question leads to the thread that t asked it in, but for the viewer's private conversation, which t doesn't name.
-function taskSays(org, t) {
+// say. A question leads a viewer who may answer to the thread that t asked it in, but for their private conversation, which t
+// doesn't name.
+function taskSays(org, t, can) {
   const says = taskNotice(t, inSentence(org));
   if (!says) return null;
   const chat = t.private ? null : t.issue ? issueHref(org, t.issue) : t.branch ? placeOf(org, t).branchPage(t.branch) : null;
   return notice(says.tone, says.title, t.state === "succeeded" && t.summaryHTML ? messageBody(messageNodes(t.summaryHTML)) : says.text,
-    says.asked && chat ? secondaryButton("Answer it", { size: "s", href: chat + (t.threadID ? "#thread-" + t.threadID : ""), "data-nav": "" }) : null);
+    says.asked && chat && directsAgents(can) ? secondaryButton("Answer it", { size: "s", href: chat + (t.threadID ? "#thread-" + t.threadID : ""), "data-nav": "" }) : null);
 }
 
 // kindOf is what t is for, as its facts name it: the issue that it works on or answers about, or what started it.
