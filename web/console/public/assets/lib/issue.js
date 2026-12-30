@@ -12,7 +12,7 @@ import { ask, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { ago, capitalized, since, when, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
-import { agentMark, blockedByMark, branchHref, causeWords, epicIcon, epicItems, epicMark, exampleOf, issueKeyLink, issuePath, issueStatuses, issueStatusPill, labelPill, linkEventWords,
+import { agentMark, blockedByMark, branchHref, causeWords, epicIcon, epicItems, epicMark, epicValue, exampleOf, issuePath, issueStatuses, issueStatusPill, labelPill, linkEventWords,
   linkOrigins, linkVerbs, mayMove, moveDialog, otherNumber, propertyIcon, statusItems } from "./issues.js";
 import { takeFiles } from "./issuefiles.js";
 import { issueEstimates, issuePriorities } from "./issueviews.js";
@@ -27,23 +27,23 @@ import { base, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
 import { aiButton, ghostButton, iconButton, link, segmentedControl, valueButton } from "./ui/actions.js";
-import { card, cardHeader, cardNote, eventRow, eventsOf, fact, listOf, listRow, notice, pageTitle, rowAside } from "./ui/containers.js";
+import { card, cardNote, eventRow, eventsOf, fact, listOf, listRow, notice, noValue, pageTitle, rowAside } from "./ui/containers.js";
 import { formField, select, textArea, textField } from "./ui/forms.js";
-import { choicesValue, menuButton, menuDivider, menuItem, moreButton, showSaving } from "./ui/overlay.js";
+import { choicesButton, menuButton, menuDivider, menuItem, moreButton, showSaving } from "./ui/overlay.js";
 import { agentAvatar, personAvatar, unclaimedAvatar } from "./ui/people.js";
 import { pill, statusWord } from "./ui/status.js";
 
 // readIssue reads an issue of org in full, by its number: the issue, its activity's events, its relations, its branches
 // and its files, for withGrants whom it is shared with (grants), and its agent's work on it (drive), null when no agent
 // works on it, with its path in the API and the lists to follow it by, each a path and the ETag of what was read. The
-// issue changes with its agent's work, so its list follows both.
+// issue changes with its agent's work, so its list follows both, and an epic, which no branch fixes, follows no branches.
 export async function readIssue(org, number, withGrants = false) {
   const path = "/orgs/" + org.slug + "/issues/" + number;
   const paths = ["", "/activity", "/relations", "/branches", "/artifacts", ...(withGrants ? ["/access"] : [])].map((part) => path + part);
   const answers = await Promise.all(paths.map((p) => (p === path + "/artifacts" ? readArtifacts(p) : readTagged(p))));
   const [issue, { events }, { relations }, { branches }, { artifacts: files }, { grants } = { grants: [] }] = answers.map((a) => a.data);
   const drive = issue.drive ? await liveDrive(path) : null;
-  return { issue, events, relations, branches, files, grants, drive, path, lists: paths.map((p, n) => [p, answers[n].tag]) };
+  return { issue, events, relations, branches, files, grants, drive, path, lists: paths.map((p, n) => [p, answers[n].tag]).filter(([p]) => issue.kind !== "epic" || p !== path + "/branches") };
 }
 
 // liveDrive is the work of the agent on the issue at path in the API; null once it ended, as it may have since the issue
@@ -62,36 +62,51 @@ export function issueContext({ issue, path }, { org, can, choices, refresh, fail
 }
 
 // taskAtWork are the states of a task still at work on its issue, which the issue's Task row shows as a Status word.
-const taskAtWork = { queued: ["neutral", "clock", "Queued"], running: ["ai", "loader-circle", "Running"], waiting: ["neutral", "circle-pause", "Waiting"] };
+export const taskAtWork = { queued: ["neutral", "clock", "Queued"], running: ["ai", "loader-circle", "Running"], waiting: ["neutral", "circle-pause", "Waiting"] };
 
-// createdLabel is when an issue was opened, as its properties say it: how long ago on its first day, its date after.
-const createdLabel = (at) => Date.now() - new Date(at).getTime() < 24 * 60 * 60 * 1000 ? capitalized(since(at)) : when(at);
+// openedLabel is when an issue was opened, as its properties say it: how long ago on its first day, its date after.
+const openedLabel = (at) => Date.now() - new Date(at).getTime() < 24 * 60 * 60 * 1000 ? capitalized(since(at)) : when(at);
 
-// propertyValue is an issue's value of property (status, priority, estimate, assignee or epic) after its icon.
+// propertyValue is an issue's value of property (status, priority, estimate, assignee or epic) after its icon, but for a
+// size, which is its letter alone; what the issue has none of reads as less.
 export function propertyValue(property, issue) {
-  if (property === "epic") return [propertyIcon("epic"), issue.epic ? subjectLine(issue.epic.title) : "No epic"];
-  if (property === "assignee") return issue.assignee ? [principalAvatar(issue.assignee), issue.assignee.displayName] : [unclaimedAvatar(), "Nobody yet"];
-  return [propertyIcon(property, issue[property], 14), propertyChoices[property][issue[property]].word];
+  if (property === "epic") return epicValue(issue.epic);
+  if (property === "assignee") return issue.assignee ? [principalAvatar(issue.assignee), issue.assignee.displayName] : nobody();
+  return choiceValue(property, issue[property]);
 }
+// choiceValue is the value v of a property that takes one of a few (propertyChoices).
+const choiceValue = (property, v) => property !== "estimate" ? [propertyIcon(property, v, 14), propertyChoices[property][v].word]
+  : v === "none" ? [noValue("No size")] : [h("span", { class: "issue-size" }, propertyChoices.estimate[v].word)];
+// nobody is the value of an issue's assignee when it has none.
+const nobody = () => [unclaimedAvatar(), noValue("Nobody yet")];
+// labelsValue is an issue's labels, each its Pill.
+export const labelsValue = (labels) => (labels.length ? labels.map(labelPill) : [noValue("No labels")]);
 // propertyChoices are the values of the properties that take one of a few, each with its word.
 export const propertyChoices = { status: issueStatuses, priority: issuePriorities, estimate: issueEstimates };
 
 // factMenu is a Fact whose value is an XS Value button that opens a Menu of the items build(choose) returns;
 // choose(value, patch) saves patch with save, the button showing value saving meanwhile (showSaving).
 export function factMenu(label, value, build, save) {
-  const button = valueButton(value, { size: "xs", menu: true, "aria-label": label + ": change it" });
+  const button = valueButton(value, { size: "xs", "aria-label": label + ": change it" });
   return fact(label, menuButton(button, () => build((picked, patch) => showSaving(button, picked, save(patch))), { name: label }));
+}
+
+// labelsMenu is the Labels Fact, whose value opens a menu of choices, labelChoices, and saves what changed as the menu
+// closes: save(added, removed) takes their IDs, and shown(picked), given the choices then checked, is what shows meanwhile.
+export function labelsMenu(value, choices, save, shown) {
+  const button = valueButton(value, { size: "xs", "aria-label": "Labels: change them" }), ids = (changed) => changed.map((c) => c.id);
+  return fact("Labels", choicesButton(button, choices, (added, removed, picked) => showSaving(button, shown(ids(picked)), save(ids(added), ids(removed))), { name: "Labels" }));
 }
 
 // choiceItems are the items of a menu that picks a value of property among choices, words by value, each with its
 // icon, the one at value checked.
 export const choiceItems = (property, choices, value, choose) => Object.entries(choices).map(([v, { word }]) =>
-  menuItem(word, { lead: propertyIcon(property, v), checked: v === value, onclick: () => choose([propertyIcon(property, v, 14), word], { [property]: v }) }));
+  menuItem(word, { lead: propertyIcon(property, v), checked: v === value, onclick: () => choose(choiceValue(property, v), { [property]: v }) }));
 
 // assigneeItems are the items of a menu that assigns to nobody, to one of members or to one of agents, the one of ID
 // assigneeID checked: null for nobody, undefined for none of them.
 export const assigneeItems = ({ members, agents }, assigneeID, choose) => [
-  menuItem("Nobody", { lead: unclaimedAvatar(), checked: assigneeID === null, onclick: () => choose([unclaimedAvatar(), "Nobody yet"], { assigneeID: null }) }),
+  menuItem("Nobody", { lead: unclaimedAvatar(), checked: assigneeID === null, onclick: () => choose(nobody(), { assigneeID: null }) }),
   members.map((m) => menuItem(m.displayName + (m.userID === me.id ? " (you)" : ""), { lead: personAvatar(m.displayName), checked: m.userID === assigneeID,
     onclick: () => choose([personAvatar(m.displayName), m.displayName], { assigneeID: m.userID }) })),
   agents.map((a) => menuItem(a.name, { lead: agentAvatar(a.name), checked: a.id === assigneeID, onclick: () => choose([agentAvatar(a.name), a.name], { assigneeID: a.id }) }))];
@@ -100,14 +115,13 @@ export const assigneeItems = ({ members, agents }, assigneeID, choose) => [
 // saying how each is marked.
 export const labelChoices = (labels, marks) => labels.map((l) => ({ id: l.id, name: l.name, words: labelPill(l), title: l.description, ...marks(l) }));
 
-// issueFacts are an issue's properties as Facts: its status, priority, estimate, assignee, the task its agent
-// works on it in where no card of the agent's shows it (agentAtWork), labels, the epic it is in unless it is one itself, repository, and when and by whom it was created
-// and closed. Its status, priority, estimate, assignee, epic and repository lead with their icon, and so does an empty
-// one, which keeps the values in line. For a viewer with issues.write each of the first is an XS Value button that
-// opens a Menu of its choices, each with its icon, checked as the issue stands, and saves a pick at once, showing it
-// saving (showSaving); its labels open a menu of them all (choicesValue), which saves them all once it closes. The Status
-// menu's Duplicate asks first which issue it duplicates (duplicateDialog), and the Repository menu, of those the viewer
-// may move it to (mayMove), whether to move it there (moveDialog). page is the issue's issueContext.
+// issueFacts are an issue's properties as Facts: its status, priority, size, assignee, the task its agent works on it in
+// where nothing says how the agent's work stands (lib/agentatwork.js), labels, the epic it is in unless it is one itself,
+// repository, and when and by whom it was opened, and closed. For a viewer with issues.write each but the last two is an XS
+// Value button that opens a Menu of its choices, checked as the issue stands, and saves a pick at once, showing it saving
+// (showSaving); its labels save as their menu closes (labelsMenu). The Status menu's Duplicate asks first which issue it
+// duplicates (duplicateDialog), and the Repository menu, of those the viewer may move it to (mayMove), whether to move it
+// there (moveDialog). page is the issue's issueContext.
 export function issueFacts(page) {
   const { org, issue, can, choices, save } = page;
   const write = can("issues.write");
@@ -116,7 +130,8 @@ export function issueFacts(page) {
   const listMenu = (label, property) => menu(label, propertyValue(property, issue), (choose) => choiceItems(property, propertyChoices[property], issue[property], choose));
   const { members, agents, repositories, labels, epics } = choices;
   const labelIDs = issue.labels.map((l) => l.id);
-  const repositoryValue = [propertyIcon("repository", repositories.find((r) => r.id === issue.repository?.id)), issue.repository?.slug ?? "One you can’t read"];
+  const repositoryValue = [propertyIcon("repository", repositories.find((r) => r.id === issue.repository?.id)),
+    issue.repository ? h("code", {}, issue.repository.slug) : noValue("One you can’t read")];
   const targets = repositories.filter((r) => r.id === issue.repository?.id || mayMove(can, issue, r));
   const movable = targets.some((r) => r.id !== issue.repository?.id);
   const moveTo = (r) => { if (r.id !== issue.repository?.id) moveDialog({ org, issue, repository: r, move: () => save({ repositoryID: r.id }) }); };
@@ -128,16 +143,14 @@ export function issueFacts(page) {
     menu("Assignee", propertyValue("assignee", issue), (choose) => assigneeItems({ members, agents: offered }, issue.assignee?.id ?? null, choose)),
     !issue.drive && issue.task && taskAtWork[issue.task.state] ? fact("Task", [link("#" + issue.task.number, taskPage(org, issue.task, issue.assignee.id), { class: "issue-task", "data-nav": "" }),
       statusWord(...taskAtWork[issue.task.state])]) : null,
-    write && labels.length ? fact("Labels", choicesValue({ name: "Labels", choices: labelChoices(labels, (l) => ({ checked: labelIDs.includes(l.id) })),
-      save: (added, removed) => save({ labelIDs: [...labelIDs.filter((id) => !removed.some((l) => l.id === id)), ...added.map((l) => l.id)] }),
-      empty: "None", "aria-label": "Labels: change them" }))
-      : menu("Labels", issue.labels.length ? issue.labels.map((l) => l.name).join(", ") : "None", () =>
-        [menuItem("No labels yet: make one", { href: base + org.slug + "/issues/labels", "data-nav": "" })]),
+    write && labels.length ? labelsMenu(labelsValue(issue.labels), labelChoices(labels, (l) => ({ checked: labelIDs.includes(l.id) })),
+      (added, removed) => save({ labelIDs: [...labelIDs.filter((id) => !removed.includes(id)), ...added] }), (picked) => labelsValue(labels.filter((l) => picked.includes(l.id))))
+      : menu("Labels", labelsValue(issue.labels), () => [menuItem("No labels yet: make one", { href: base + org.slug + "/issues/labels", "data-nav": "" })]),
     issue.kind === "epic" ? null : menu("Epic", propertyValue("epic", issue), (choose) => epicItems(epics, issue.epic?.number ?? null, choose)),
     movable ? menu("Repository", repositoryValue, () => targets.map((r) => menuItem(r.slug, { lead: propertyIcon("repository", r), checked: r.id === issue.repository?.id, onclick: () => moveTo(r) })))
       : fact("Repository", repositoryValue),
-    fact("Created", [h("span", { title: whenExactly(issue.createdAt) }, createdLabel(issue.createdAt)), " by ", issue.createdBy ? principal(issue.createdBy, { org }) : "someone since gone"]),
-    issue.closedAt ? fact("Closed", h("span", { title: whenExactly(issue.closedAt) }, when(issue.closedAt))) : null,
+    fact("Opened", h("span", {}, h("span", { title: whenExactly(issue.createdAt) }, openedLabel(issue.createdAt)), " by ", issue.createdBy ? principalParts(issue.createdBy, { org }).name : "someone since gone"), { muted: true }),
+    issue.closedAt ? fact("Closed", h("span", { title: whenExactly(issue.closedAt) }, when(issue.closedAt)), { muted: true }) : null,
   ];
 }
 
@@ -199,45 +212,44 @@ function mdxDescription(org, issue, ground) {
   return el;
 }
 
-// issueKeyLine is an issue's key line: its key, after an epic's icon, its status, its Blocked by mark, that its agent
-// waits for a person and the epic it is in, then, for a viewer with issues.write, Edit, which edits its subject line and description, an icon alone when
-// compact, and, for a member, More: its branch name and its link to copy, and Delete for issues.manage.
-// Unless compact, Copy issue key follows the key.
-function issueKeyLine({ org, issue, can, save, fail, path, tag, onDelete }, compact = false) {
-  const name = branchName(issue);
+// issueMore is More of page's issue, for a member: its branch name and its link to copy, and Delete for issues.manage.
+export function issueMore({ org, issue, can, fail, path, tag, onDelete }) {
+  if (visiting(org)) return null;
   const epic = issue.kind === "epic";
   const copy = (word, glyph, text) => menuItem(word, { glyph, title: text, onclick: () => navigator.clipboard.writeText(text).catch(fail) });
-  const more = visiting(org) ? null : moreButton("More", () => [epic ? null : copy("Copy branch name", "git-branch", name),
+  return moreButton("More", () => [epic ? null : copy("Copy branch name", "git-branch", branchName(issue)),
     copy("Copy link", "link", location.origin + base + issuePath(org, issue).slice(1)),
     can("issues.manage") ? [menuDivider(), menuItem(epic ? "Delete epic" : "Delete issue", { glyph: "x", danger: true, onclick: () =>
       ask("Delete " + issue.identifier + "?", epic ? "It goes with its activity and comments. Its issues stay, in no epic. An epic that won't be done is Canceled instead."
         : "It goes with its activity and comments. An issue that won't be done is Canceled instead.", "Delete",
         () => api("DELETE", path, undefined, { "If-Match": tag }).then(() => onDelete())) })] : null]);
-  const edit = () => {
+}
+
+// editButton is build's button that edits the subject line and the description of page's issue in a dialog, null for a
+// viewer without issues.write.
+export function editButton({ org, issue, can, save, fail }, build) {
+  if (!can("issues.write")) return null;
+  return build({ onclick: () => {
     const title = textField({ name: "title", required: true, maxlength: 200, value: issue.title });
     const description = takeFiles(textArea({ name: "description", value: issue.description, rows: 10, maxlength: 65536 }), org, issue.number, fail);
     openDialog({ title: "Edit " + issue.identifier, action: "Save", body: [formField("Subject line", title, subjectHelp), descriptionField(org, description, issue.identifier, descriptionHelp)],
       submit: () => save({ title: title.value, description: description.value }) });
-  };
-  const editButton = compact ? iconButton("pencil", "Edit", { onclick: edit })
-    : ghostButton("Edit", { size: "xs", glyph: "pencil", onclick: edit });
-  return [h("div", { class: "issue-marks" }, epicIcon(issue), compact ? issueKeyLink(org, issue) : [h("code", {}, issue.identifier), copyIssueKey(issue.identifier)],
-    issueStatusPill(issue.status), blockedByMark(issue), agentMark(issue), epicMark(org, issue)), can("issues.write") ? editButton : null, more];
+  } });
 }
 
-// issueHeader is the top of an issue's page: its key line, then its subject line.
-export const issueHeader = (page) => h("header", { class: "issue-header" }, h("div", { class: "issue-key" }, issueKeyLine(page)),
-  pageTitle(subjectLine(page.issue.title, "large")));
-
-// issuePanelHeader is the top of an issue in the side panel: its key line, whose key opens its page and whose end is
-// closeButton, then its subject line.
-export const issuePanelHeader = (page, closeButton) => [cardHeader({ lead: issueKeyLine(page, true), actions: closeButton, class: "issue-panel-header" }),
-  h("h2", { class: "issue-panel-subject" }, subjectLine(page.issue.title))];
+// issueHeader is the top of an issue's page: its key line, then its subject line. The key line is its key, after an epic's
+// icon, and Copy issue key, its status, its Blocked by mark, where its agent stands and the epic it is in, then Edit and More.
+export function issueHeader(page) {
+  const { org, issue } = page;
+  return h("header", { class: "issue-header" }, h("div", { class: "issue-key" }, h("div", { class: "issue-marks" }, epicIcon(issue), h("code", {}, issue.identifier), copyIssueKey(issue.identifier),
+    issueStatusPill(issue.status), blockedByMark(issue), agentMark(issue), epicMark(org, issue)),
+  editButton(page, (attrs) => ghostButton("Edit", { size: "xs", glyph: "pencil", ...attrs })), issueMore(page)), pageTitle(subjectLine(issue.title, "large")));
+}
 
 // relationKinds are the ways an issue relates to another, as the issue names each: the word and the icon of its row in
 // the Relations card, and what its activity says was done (added) and undone (removed) to relate them, given the other
 // issue's identifier.
-const relationKinds = {
+export const relationKinds = {
   blocked_by: { word: "Blocked by", icon: "arrow-left", added: (o) => "marked it blocked by " + o, removed: (o) => "unmarked it blocked by " + o },
   blocks: { word: "Blocks", icon: "arrow-right", added: (o) => "marked it blocking " + o, removed: (o) => "unmarked it blocking " + o },
   duplicates: { word: "Duplicates", icon: "copy", added: (o) => "marked it a duplicate of " + o, removed: (o) => "unmarked it a duplicate of " + o },
@@ -270,22 +282,24 @@ const relationChoices = ["related", "blocks", "blocked_by", "duplicates", "dupli
 // For a viewer with issues.write, Add relation opens relateDialog and each row's Remove takes its relation off; with
 // none, the card says what a relation is. A reader sees no card while the issue has no relation.
 export function relationsCard(page, relations) {
-  const { org, can, fail, path, refresh } = page;
+  const { org, can } = page;
   const write = can("issues.write");
   if (!write && !relations.length) return null;
-  const remove = (r) => api("DELETE", path + "/relations/" + r.kind + "/" + r.issue.number).then(() => refresh(), fail);
   const row = (r) => listRow({ glyph: relationKinds[r.kind].icon, title: [issueIcon(org.slug, r.issue), " ", r.issue.identifier, " ", subjectLine(r.issue.title)],
     href: base + issuePath(org, r.issue).slice(1), meta: relationKinds[r.kind].word, wrapped: true },
-  write ? ghostButton("Remove", { size: "xs", onclick: () => remove(r) }) : null);
+  write ? ghostButton("Remove", { size: "xs", onclick: () => removeRelation(page, r) }) : null);
   return card({ title: "Relations", meta: relations.length === 1 ? "1 issue" : relations.length + " issues",
     actions: write ? ghostButton("Add relation", { size: "xs", glyph: "plus", onclick: () => relateDialog(page) }) : null },
     relations.length ? listOf(relations.map(row))
       : cardNote("No relation yet. A relation links another issue: one this one blocks, one that blocks it, one it duplicates, or one about the same thing."));
 }
 
+// removeRelation takes relation r off page's issue.
+export const removeRelation = ({ path, refresh, fail }, r) => api("DELETE", path + "/relations/" + r.kind + "/" + r.issue.number).then(() => refresh(), fail);
+
 // relateDialog relates the issue to another of the organization's issues, in a dialog: how it relates, then the other
 // issue by its key and number. Duplicates makes it a duplicate of the other.
-function relateDialog({ issue, path, refresh }) {
+export function relateDialog({ issue, path, refresh }) {
   const kind = select(relationChoices.map((k) => [k, relationKinds[k].word]), { name: "kind" });
   const other = textField({ name: "other", required: true, autocomplete: "off", autofocus: true });
   openDialog({ title: "Relate " + issue.identifier, action: "Relate",
@@ -340,12 +354,15 @@ function shareDialog({ issue, choices, path, refresh }) {
     submit: () => api("POST", path + "/access", { principalID: who.value, role: role.value }).then(() => refresh()) });
 }
 
-// issueActivity is an issue's activity, newest first: each event a line of who did what, through which app if one
-// acted as them, and when.
-export const issueActivity = (issue, events) => card({ title: "Activity" }, eventsOf([...events].reverse().map((e) => {
+// issueActivity is the card of what happened to an issue (issueEvents).
+export const issueActivity = (issue, events) => card({ title: "Activity" }, issueEvents(issue, events));
+
+// issueEvents are an issue's events, newest first: each a line of who did what, through which app if one acted as them, and
+// when.
+export const issueEvents = (issue, events) => eventsOf([...events].reverse().map((e) => {
   const who = e.actor ? principalParts(e.actor) : { avatar: unclaimedAvatar(), name: e.kind === "issue.drive_needs_you" ? e.drive.agentName : "Someone since gone" };
   return eventRow({ face: who.avatar, name: who.name, when: { at: e.at, words: capitalized(ago(e.at)), exactly: whenExactly(e.at) } }, (e.app ? " via " + e.app.name : "") + " ", eventWords(issue, e));
-})));
+}));
 
 // eventWords says what an event did to issue, a change each field it changed, joined by dots: a new subject line
 // shows as it renders. A move that the branches made also names the branch behind it, and an epic's the issue.
@@ -381,12 +398,19 @@ export function eventWords(issue, e) {
   return e.cause ? [...changeWords, ", because " + causeWords(e.cause)] : changeWords;
 }
 
-// assignToAgent is Assign to an agent, which opens a Menu of the organization's agents and assigns the issue to the
-// one picked, which plans it first, showing it saving (showSaving) meanwhile. It is null for a viewer who may not
-// assign it, for an epic, on which no agent works, while an agent works on it, and where none works on what it is about.
-export function assignToAgent({ issue, can, choices, save }) {
-  if (issue.kind === "epic" || issue.drive || !can("issues.write") || !can("agents.assign") || !choices.agents.some((a) => worksIn(a, issue.repository?.id))) return null;
-  const button = aiButton("Assign to an agent", { glyph: "sparkles", class: "issue-assign" });
-  return menuButton(button, () => choices.agents.filter((a) => worksIn(a, issue.repository?.id)).map((a) =>
-    menuItem(a.name, { lead: agentAvatar(a.name), checked: a.id === issue.assignee?.id, onclick: () => showSaving(button, [icon("sparkles"), "Assigning to " + a.name], save({ assigneeID: a.id })) })));
+// giveToAgent is Give it to an agent, which opens a Menu of the organization's agents and assigns the issue to the one
+// picked, which plans it first, showing it saving (showSaving) meanwhile. It is null for a viewer who may not assign it,
+// for an epic, on which no agent works, while an agent works on it, and where none works on what it is about.
+export function giveToAgent({ issue, can, choices, save }) {
+  if (issue.kind === "epic" || issue.drive || !can("issues.write") || !can("agents.assign")) return null;
+  return agentsMenu("Give it to an agent", choices.agents.filter((a) => worksIn(a, issue.repository?.id)), (a, button) =>
+    showSaving(button, [icon("sparkles"), "Giving it to " + a.name], save({ assigneeID: a.id })), issue.assignee?.id);
+}
+
+// agentsMenu is the violet button that says words over a menu of agents, the one of ID assigneeID checked: pick(agent,
+// button) takes the one picked. Null where there is no agent.
+export function agentsMenu(words, agents, pick, assigneeID) {
+  if (!agents.length) return null;
+  const button = aiButton(words, { size: "l", glyph: "sparkles", class: "issue-assign" });
+  return menuButton(button, () => agents.map((a) => menuItem(a.name, { lead: agentAvatar(a.name), checked: a.id === assigneeID, onclick: () => pick(a, button) })));
 }

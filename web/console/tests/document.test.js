@@ -29,6 +29,7 @@ test("documentFrame", async (t) => {
   const cases = [
     { name: "a document", options: {}, title: "Rendered document", body: "document" },
     { name: "one on the canvas", options: { onCanvas: true }, title: "Rendered document", body: "document document-on-canvas" },
+    { name: "one among a panel's words", options: { onCanvas: true, compact: true }, title: "Rendered document", body: "document document-on-canvas document-compact" },
     { name: "one with a change's marks", options: { change: true }, title: "Rendered document", body: "document document-change" },
     { name: "a changed one, before the change", options: { change: true, side: "old" }, title: "Rendered document, before", body: "document document-change document-old" },
     { name: "a changed one, after the change", options: { change: true, side: "new" }, title: "Rendered document, after", body: "document document-change document-new" },
