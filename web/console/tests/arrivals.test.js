@@ -35,7 +35,7 @@ setConfig({ restURL: "", authURL: "/auth", gitURL: "", gitSSHURL: "" });
 
 const noa = { id: "u1", displayName: "Noa Levi", username: "noa", version: 3, permissions: ["orgs.create"], emails: [{ email: "noa@example.com" }] };
 const organization = (name) => ({ id: name, slug: name.toLowerCase(), name });
-const invitation = (id, name) => ({ id, orgID: name, orgName: name, roleName: "Developer", email: "noa@example.com", expiresAt: "2027-01-05T12:00:00Z" });
+const invitation = (id, name, attrs) => ({ id, orgID: name, orgName: name, roleName: "Developer", email: "noa@example.com", expiresAt: "2027-01-05T12:00:00Z", ...attrs });
 // joining is what the REST API answers the welcome page: what invited the viewer, whom they asked, and how many
 // organizations they created of how many they may.
 const joining = ({ invitations = [], requests = [], amount = 0, limit = 3 } = {}) => ({ "GET /v1/me/invitations": { invitations }, "GET /v1/me/join-requests": { joinRequests: requests.map((orgName) => ({ orgName })) },
@@ -134,11 +134,11 @@ test("whoever belongs nowhere keeps or picks their username once, then says wher
 
 test("the invitation that the address names comes first, with the one primary action", async () => {
   kept.set("cobranch.username-kept-by", noa.id);
-  answers = joining({ invitations: [invitation("i1", "Acme"), invitation("i2", "Orchard")], requests: ["Umbrella", "Initech"] });
+  answers = joining({ invitations: [invitation("i1", "Acme"), invitation("i2", "Orchard", { invitedBy: { id: "dan", displayName: "Dan Cohen" } })], requests: ["Umbrella", "Initech"] });
   location.hash = "#i2";
   await showWelcome();
-  assert.deepEqual([all(".invitations-title"), all(".invitation-name"), app.querySelectorAll(".button-primary").map((el) => el.getAttribute("aria-label")), all(".panel-note-waits")],
-    [["Two organizations invited you"], ["Orchard", "Acme"], ["Join Orchard"], ["You asked to join Umbrella and Initech. Their managers answer."]]);
+  assert.deepEqual([all(".invitations-title"), all(".invitation-name"), all(".invitation-terms"), app.querySelectorAll(".button-primary").map((el) => el.getAttribute("aria-label")), all(".panel-note-waits")],
+    [["Two organizations invited you"], ["Orchard", "Acme"], ["By Dan Cohen, as Developer, to noa@example.com, until January 5", "As Developer, to noa@example.com, until January 5"], ["Join Orchard"], ["You asked to join Umbrella and Initech. Their managers answer."]]);
 });
 
 test("Join accepts an invitation and opens its organization, and Decline leaves the rest", async () => {

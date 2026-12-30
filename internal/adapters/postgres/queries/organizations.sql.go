@@ -577,6 +577,44 @@ func (q *Queries) OrganizationGrants(ctx context.Context, orgID uuid.UUID) ([]Or
 	return items, nil
 }
 
+const organizationRolesOf = `-- name: OrganizationRolesOf :many
+SELECT r.id, r.scope, r.name, r.description, r.permissions, r.built_in, r.org_id FROM grants g JOIN roles r ON r.id = g.role_id
+WHERE g.scope = 'organization' AND g.scope_id = $1::uuid AND g.principal_id = $2 ORDER BY r.name, r.id
+`
+
+type OrganizationRolesOfRow struct {
+	Role Role
+}
+
+// OrganizationRolesOf lists the roles one principal holds at the organization, by name.
+func (q *Queries) OrganizationRolesOf(ctx context.Context, orgID uuid.UUID, principalID uuid.UUID) ([]OrganizationRolesOfRow, error) {
+	rows, err := q.db.Query(ctx, organizationRolesOf, orgID, principalID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OrganizationRolesOfRow
+	for rows.Next() {
+		var i OrganizationRolesOfRow
+		if err := rows.Scan(
+			&i.Role.ID,
+			&i.Role.Scope,
+			&i.Role.Name,
+			&i.Role.Description,
+			&i.Role.Permissions,
+			&i.Role.BuiltIn,
+			&i.Role.OrgID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const organizationsOf = `-- name: OrganizationsOf :many
 SELECT o.id, o.slug, o.name, o.membership_role_id, o.accepts_join_requests, o.providers, o.created_at, o.issue_key, o.created_by, o.version, o.deleting_at, o.deleted_by, o.public, o.default_provider, o.default_model, EXISTS (SELECT 1 FROM grants g WHERE g.principal_id = $1::uuid AND g.scope = 'organization' AND g.scope_id = o.id)::boolean AS public
 FROM organizations o

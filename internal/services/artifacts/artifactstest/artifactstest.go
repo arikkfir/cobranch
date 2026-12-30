@@ -36,10 +36,20 @@ type Store struct {
 	// Others are principals of an organization besides its members, by ID: its API keys, jobs and agents. Colleague
 	// finds its agents.
 	Others map[uuid.UUID]Other
-	Events []string
-	Fail   error
+	// BranchNumbers are the repositories' branches' numbers, by name, and OnIssues the issues each artifact is on, by the
+	// artifact's ID.
+	BranchNumbers map[string]int
+	OnIssues      map[uuid.UUID][]Issue
+	Events        []string
+	Fail          error
 	// Now is the time the store writes.
 	Now time.Time
+}
+
+// Issue is an issue an artifact is on, and its own ID and its repository's, either of which gives a reader the issue.
+type Issue struct {
+	ID, RepoID uuid.UUID
+	artifacts.Issue
 }
 
 // Other is a principal of OrgID besides its members.
@@ -54,6 +64,7 @@ var _ artifacts.Store = (*Store)(nil)
 func NewStore(o *orgstest.Store) *Store {
 	return &Store{Orgs: o, Artifacts: map[uuid.UUID]artifacts.Artifact{}, Kept: map[uuid.UUID][]artifacts.Version{},
 		RepoSlugs: map[uuid.UUID]string{}, Tasks: map[uuid.UUID]Task{}, Others: map[uuid.UUID]Other{},
+		BranchNumbers: map[string]int{}, OnIssues: map[uuid.UUID][]Issue{},
 		Now: time.Date(2026, 11, 5, 9, 0, 0, 0, time.UTC)}
 }
 
@@ -288,6 +299,53 @@ func (s *Store) VersionByID(_ context.Context, versionID uuid.UUID) (artifacts.V
 // Grants lists the roles principals hold on the artifact itself, by display name.
 func (s *Store) Grants(_ context.Context, id uuid.UUID) ([]artifacts.Grant, error) {
 	return s.grants(auth.ScopeArtifact, id), nil
+}
+
+// GrantCounts counts the principals holding a role on each of the artifacts itself.
+func (s *Store) GrantCounts(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]int, error) {
+	out := map[uuid.UUID]int{}
+	for _, id := range ids {
+		if count := len(s.grants(auth.ScopeArtifact, id)); count > 0 {
+			out[id] = count
+		}
+	}
+	return out, nil
+}
+
+// ReaderCounts counts the organization's members, and its agents, that read the artifact.
+func (s *Store) ReaderCounts(ctx context.Context, orgID, id uuid.UUID) (artifacts.ReaderCounts, error) {
+	var out artifacts.ReaderCounts
+	reads := func(principalID uuid.UUID) bool {
+		permissions, _ := s.Orgs.Permissions(ctx, principalID, auth.ScopeArtifact, id)
+		return slices.Contains(permissions, artifacts.PermRead)
+	}
+	for _, memberID := range s.Orgs.Memberships[orgID] {
+		if reads(memberID) {
+			out.MemberCount++
+		}
+	}
+	for principalID, o := range s.Others {
+		if o.OrgID == orgID && o.Principal.Kind == auth.KindAgent && reads(principalID) {
+			out.AgentCount++
+		}
+	}
+	return out, nil
+}
+
+// BranchNumber is the number of the branch the artifact names, or 0 for none.
+func (s *Store) BranchNumber(_ context.Context, id uuid.UUID) (int, error) {
+	return s.BranchNumbers[s.Artifacts[id].Branch], nil
+}
+
+// Issues lists the issues the artifact is on in the scopes.
+func (s *Store) Issues(_ context.Context, id uuid.UUID, scopeIDs []uuid.UUID) ([]artifacts.Issue, error) {
+	var out []artifacts.Issue
+	for _, i := range s.OnIssues[id] {
+		if slices.Contains(scopeIDs, i.ID) || slices.Contains(scopeIDs, i.RepoID) {
+			out = append(out, i.Issue)
+		}
+	}
+	return out, nil
 }
 
 // PersonGrants lists the roles principals hold on the user, by display name.

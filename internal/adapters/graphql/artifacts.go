@@ -57,6 +57,13 @@ func artifact(a artifacts.Artifact) *Artifact {
 	if a.RepoID != uuid.Nil {
 		out.Repository = &ArtifactRepository{ID: a.RepoID.String(), Slug: a.RepoSlug}
 	}
+	if a.BranchNumber != 0 {
+		out.BranchNumber = &a.BranchNumber
+	}
+	if a.Issues != nil {
+		out.Issues = mapAll(a.Issues, artifactIssue)
+	}
+	out.GrantCount = a.GrantCount
 	repoAccess, orgAccess, publicAccess, audience := reach(a.RepositoryAccess), reach(a.OrganizationAccess), publicReach(a.PublicAccess),
 		ArtifactAudience(strings.ToUpper(a.Audience()))
 	head, version, createdAt, updatedAt := int(a.Head), int(a.Version), a.CreatedAt.UTC(), a.UpdatedAt.UTC()
@@ -65,6 +72,10 @@ func artifact(a artifacts.Artifact) *Artifact {
 	out.Version, out.CreatedBy, out.CreatedAt, out.UpdatedBy, out.UpdatedAt = &version, artifactPrincipal(a.CreatedBy), &createdAt,
 		artifactPrincipal(a.UpdatedBy), &updatedAt
 	return out
+}
+
+func artifactIssue(i artifacts.Issue) *ArtifactIssue {
+	return &ArtifactIssue{Number: i.Number, Identifier: i.Identifier, Title: i.Title, Status: IssueStatus(upper(i.Status))}
 }
 
 // listedOnly reports whether a list shows a to a viewer who may only list it, for whom its versions and who reaches it

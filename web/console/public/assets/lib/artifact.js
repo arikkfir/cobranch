@@ -12,14 +12,18 @@ import { privateSubject } from "./chat.js";
 import { copyBranchName } from "./code.js";
 import { h } from "./dom.js";
 import { when, whenExactly } from "./format.js";
+import { issuePath } from "./issues.js";
 import { recrumb } from "./layout.js";
 import { renderedFrame } from "./markdown.js";
 import { visiting } from "./organization.js";
 import { principal, principalParts } from "./principal.js";
 import { go, redirect } from "./router.js";
 import { remember } from "./sections.js";
-import { olderVersion, versionName } from "./sentences/artifacts.js";
+import { olderVersion, readerCounts, versionName } from "./sentences/artifacts.js";
+import { countOf } from "./sentences/words.js";
 import { base, config } from "./state.js";
+import { issueIcon } from "./statusicons.js";
+import { subjectLine } from "./subjectline.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, softButton } from "./ui/actions.js";
 import { card, cardBody, emptyCard, factsHeader, failure, listOf, listRow, notice, rowAside, sideLine, sideLines, sideSection, well } from "./ui/containers.js";
 import { lineOfStops } from "./ui/data.js";
@@ -115,32 +119,51 @@ function versionButton(org, a, versions, v) {
 
 // readers are how far an artifact reaches past those it is shared with, a row for each audience that it has: everyone, saying
 // when that counts while its repository (repo, as the viewer read it) isn't public, then the readers of its organization and
-// of its repository.
+// of its repository. The wider of these two says how many people and agents read it.
 function readers(org, a, access, repo) {
   const row = (reach, glyph, title, meta) => (reach && reach !== "none" ? listRow({ lead: statusDisc("neutral", glyph), title, meta }, rowAside(reachWords[reach])) : null);
-  const slug = () => h("code", {}, a.repository.slug);
+  const slug = () => h("code", {}, a.repository.slug), counts = readerCounts(access.memberCount, access.agentCount);
   return [a.repository ? row(access.publicAccess, "globe", "Everyone, signed in or not", [isPublic(access, repo) ? "While " : "Once ", slug(), " is public"]) : null,
-    row(access.organizationAccess, "building-2", "Everyone in " + org.name), a.repository ? row(access.repositoryAccess, "folder-git-2", ["Readers of ", slug()]) : null].filter(Boolean);
+    row(access.organizationAccess, "building-2", "Everyone in " + org.name, counts),
+    a.repository ? row(access.repositoryAccess, "folder-git-2", ["Readers of ", slug()], access.organizationAccess === "none" && counts ? counts + (access.memberCount + access.agentCount === 1 ? " reads it" : " read it") : null) : null].filter(Boolean);
+}
+
+// others are those who read an artifact by neither an audience nor a role on it, such as its organization's Owners, in a row;
+// null for one that an audience reads, whose row counts them, or that nobody else does.
+function others(a, access) {
+  if ([access.organizationAccess, access.repositoryAccess].some((reach) => reach && reach !== "none")) return null;
+  const holding = (kind) => access.grants.filter((g) => g.kind === kind).length;
+  const personCount = Math.max(0, access.memberCount - holding("user")), agentCount = Math.max(0, access.agentCount - holding("agent"));
+  return personCount + agentCount ? listRow({ lead: statusDisc("neutral", "users"), title: "Also " + readerCounts(personCount, agentCount), meta: "By another role, or an issue it is on" }) : null;
 }
 
 // whoSees is Who sees it: how far an artifact's readers reach it, then who holds a role on it, whom a viewer who manages it stops
-// sharing it with there, or is told why not (fail); Change opens Share. Everyone alone, to a visitor.
+// sharing it with there, or is told why not (fail), and how many others read it; Change opens Share. Everyone alone, to a
+// visitor.
 function whoSees(org, a, access, repo, manage, { share, refresh, fail }) {
   if (!access) return sideSection("Who sees it", null, listOf(listRow({ lead: statusDisc("neutral", "globe"), title: "Everyone, signed in or not" }, rowAside(reachWords.view)), { flush: true }));
-  const audiences = readers(org, a, access, repo), holders = holdersOf(a, access);
+  const audiences = readers(org, a, access, repo), holders = holdersOf(a, access), rest = others(a, access);
   const holder = ({ principal: p, role, agent, granted }) => {
     const { avatar, name } = principalParts(p, { agent: agent || isAgent(a, p), size: 32 });
-    return listRow({ lead: avatar, title: name, meta: !audiences.length && holders.length === 1 ? "Nobody else sees it" : null }, rowAside(roleWords[role]),
+    return listRow({ lead: avatar, title: name, meta: !audiences.length && holders.length === 1 && !rest ? "Nobody else sees it" : null }, rowAside(roleWords[role]),
       manage && granted ? iconButton("x", "Stop sharing with " + p.displayName, { title: "Stop sharing", onclick: () => api("DELETE", artifactPath(org, a) + "/access/" + p.id).then(refresh, fail) }) : null);
   };
-  return sideSection("Who sees it", manage ? ghostButton("Change", { size: "xs", onclick: share }) : null, listOf([...audiences, ...holders.map(holder)], { flush: true }));
+  return sideSection("Who sees it", manage ? ghostButton("Change", { size: "xs", onclick: share }) : null, listOf([...audiences, ...holders.map(holder), rest].filter(Boolean), { flush: true }));
 }
 
-// belongsWith is It belongs with: the branch an artifact came from, its repository, which leads there for a viewer who reads it
-// (repo), and to anyone but a visitor the task it was written in. It is null for one that belongs with none.
+// issueHref is the page of an issue that an artifact is on.
+const issueHref = (org, i) => base + issuePath(org, i).slice(1);
+
+// forIssues says which issue an artifact is for, the first it was added to, and how many others.
+const forIssues = (org, [first, ...rest]) => ["for ", link(h("code", {}, first.identifier), issueHref(org, first), { "data-nav": "" }), rest.length ? " and " + countOf(rest.length, "other") : null];
+
+// belongsWith is It belongs with: the issues an artifact is on that the viewer reads, the branch it came from and its
+// repository, which lead there for a viewer who reads it (repo), and to anyone but a visitor the task it was written in. It is
+// null for one that belongs with none.
 function belongsWith(org, a, repo, visitor) {
-  const slug = a.repository?.slug, lines = [
-    a.branch ? sideLine("git-branch", h("code", {}, a.branch), { byAgent: !!a.agent, end: copyBranchName(a.branch) }) : null,
+  const slug = a.repository?.slug, branch = () => h("code", {}, a.branchNumber ? "#" + a.branchNumber + " " : null, a.branch), lines = [
+    ...(a.issues || []).map((i) => sideLine(issueIcon(org.slug, i), h("a", { href: issueHref(org, i), "data-nav": "" }, h("code", {}, i.identifier), " ", subjectLine(i.title)))),
+    a.branch ? sideLine("git-branch", repo && a.branchNumber ? h("a", { href: base + org.slug + "/" + slug + "/" + a.branchNumber, "data-nav": "" }, branch()) : branch(), { byAgent: !!a.agent, end: copyBranchName(a.branch) }) : null,
     slug ? sideLine("folder-git-2", repo ? h("a", { href: base + org.slug + "/" + slug, "data-nav": "" }, h("code", {}, slug)) : h("code", {}, slug)) : null,
     a.taskNumber && a.agent && !visitor ? sideLine("bot", [link("Task #" + a.taskNumber, taskPage(org, { agent: a.agent, number: a.taskNumber }), { "data-nav": "" }), " of " + a.agent.displayName], { byAgent: true }) : null].filter(Boolean);
   return lines.length ? sideSection("It belongs with", null, sideLines(lines)) : null;
@@ -201,6 +224,7 @@ export async function showArtifact(org, main, can, id) {
   let shown = body(org, a, v);
   const header = factsHeader({ title: a.title, marks: [pill(kinds[a.kind].word, { tone: kinds[a.kind].tone }), versionButton(org, a, versions, v)],
     facts: [a.createdAt ? [writer ? by(a, writer) : "Someone since gone", " wrote it ", h("span", {}, "on ", happened(a.createdAt, when))] : null,
+      a.issues?.length ? forIssues(org, a.issues) : null,
       isChanged ? [a.updatedBy ? by(a, a.updatedBy, { faceless: true }) : "Someone since gone", " changed it ", happened(a.updatedAt, updatedLabel)] : null],
     actions: actionsOf(org, a, v, { visitor, manage, share, edit: () => editArtifact(org, a, v, refresh, () => (askedVersion ? go(artifactPage(org, a)) : refresh())),
       remove: () => deleteArtifact(org, a, refresh, () => go("/" + org.slug + (repo ? "/" + repo.slug : "") + "/artifacts", true)), showSource }) });

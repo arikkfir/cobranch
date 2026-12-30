@@ -32,7 +32,7 @@ func profile(p orgs.Profile) Profile {
 	out := Profile{Id: p.ID, Kind: ProfileKind(p.Kind), Username: p.Username, DisplayName: p.DisplayName,
 		Organizations: make([]ProfileOrganization, 0, len(p.Organizations))}
 	for _, org := range p.Organizations {
-		out.Organizations = append(out.Organizations, ProfileOrganization{Id: org.ID, Slug: org.Slug, Name: org.Name})
+		out.Organizations = append(out.Organizations, ProfileOrganization{Id: org.ID, Slug: org.Slug, Name: org.Name, Roles: mapAll(org.Roles, role)})
 	}
 	return out
 }

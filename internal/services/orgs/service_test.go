@@ -286,7 +286,8 @@ func TestInvitations(t *testing.T) {
 	runCases(t, []testCase{
 		{name: "a Manager invites with the membership role", run: func(ctx context.Context, f *fixture) error {
 			inv, err := f.service.Invite(ctx, f.mia, f.acme.ID, " New@Example.com ", uuid.Nil)
-			if err == nil && (inv.Email != "new@example.com" || inv.RoleID != auth.RoleMember || inv.ExpiresAt != now.Add(orgs.InvitationLifetime) || inv.OrgSlug != "acme") {
+			if err == nil && (inv.Email != "new@example.com" || inv.RoleID != auth.RoleMember || inv.ExpiresAt != now.Add(orgs.InvitationLifetime) || inv.OrgSlug != "acme" ||
+				inv.InvitedBy != f.mia.ID || inv.InviterName != f.mia.DisplayName || inv.InviterUsername != f.mia.Username) {
 				t.Errorf("Invite() = %+v", inv)
 			}
 			return got(err)
