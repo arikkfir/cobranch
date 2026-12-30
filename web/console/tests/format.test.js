@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 // lib/dom.js, which format.js imports, looks up the page's root as it loads.
 globalThis.document = { getElementById: () => null };
-const { andList, andParts, atWhen, nextTime, onDay, sinceDay, sinceWhen } = await import("../public/assets/lib/format.js");
+const { andList, andParts, atWhen, dayName, nextTime, onDay, sinceDay, sinceWhen } = await import("../public/assets/lib/format.js");
 
 test("andList joins names as a sentence lists them", () => {
   const cases = [
@@ -25,6 +25,17 @@ test("andParts joins words and links as andList joins names, each a part of its 
     { name: "three", names: ["A", "B", link], want: ["A", ", ", "B", " and ", link] },
   ];
   for (const c of cases) assert.deepEqual(andParts(c.names), c.want, c.name);
+});
+
+test("dayName names a day over what happened on it", async (t) => {
+  const now = new Date(2026, 0, 2, 15, 0);
+  const cases = [
+    { name: "today", at: new Date(2026, 0, 2, 0, 5), want: "Today" },
+    { name: "yesterday", at: new Date(2026, 0, 1, 23, 55), want: "Yesterday" },
+    { name: "earlier, in another year", at: new Date(2025, 11, 31, 14, 20), want: "Dec 31, 2025" },
+    { name: "earlier this year", at: new Date(2026, 0, 1, 14, 20), now: new Date(2026, 5, 1), want: "Jan 1" },
+  ];
+  for (const c of cases) await t.test(c.name, () => assert.equal(dayName(c.at.toISOString(), c.now || now), c.want));
 });
 
 test("sinceWhen says since when, as a sentence does", async (t) => {

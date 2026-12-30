@@ -1,6 +1,6 @@
-// Tests of how the Console shows an environment of tags: a delivery's page, the repository's overview and the activity
-// feed name the tag it runs where a branch's environment names the branch, and name neither before its first tag; the
-// Targets card says what each target delivers. Run with `node --test web/console/tests/`.
+// Tests of how the Console shows an environment of tags: a delivery's page and the repository's overview name the tag it
+// runs where a branch's environment names the branch, and name neither before its first tag; the Targets card says what
+// each target delivers. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -27,7 +27,6 @@ globalThis.setInterval = () => 0;
 const { targetsCard } = await import("../public/assets/lib/environments.js");
 const { icon } = await import("../public/assets/lib/icons.js");
 const { whatItDelivered } = await import("../public/assets/lib/deliveryside.js");
-const { deliveryPhrase } = await import("../public/assets/pages/org/activity.js");
 const { environmentsCard: overviewCard } = await import("../public/assets/lib/branchlist.js");
 const { branchIcon } = await import("../public/assets/lib/statusicons.js");
 
@@ -65,31 +64,6 @@ test("a delivery's page names its branch, or the tag it delivers, or neither", a
       assert.match(textOf(side), c.text);
       assert.doesNotMatch(textOf(side), /undefined/);
     });
-  }
-});
-
-test("the activity feed names a delivery's environment by its branch, or its tag, or neither", async (t) => {
-  const cases = [
-    { name: "a branch's delivery", d: { kind: "deliver", state: "succeeded", environmentBranch: "main" }, want: "synced environment main to aaaaaaa" },
-    { name: "a tag's delivery", d: { kind: "deliver", state: "failed", tag: "v1.2.0" }, want: "failed to sync the environment of tag v1.2.0 to aaaaaaa" },
-    { name: "a tag's teardown", d: { kind: "teardown", state: "succeeded", tag: "v1.2.0" }, want: "tore down the environment of tag v1.2.0" },
-    { name: "the teardown of an environment no tag reached", d: { kind: "teardown", state: "succeeded" }, want: "tore down an environment of tags" },
-  ];
-  // phraseText is what a phrase says: its text and its links', in order.
-  const phraseText = (parts) => [parts].flat(Infinity).map(textOf).join("");
-  for (const c of cases) await t.test(c.name, () => assert.equal(phraseText(deliveryPhrase(at, c.d, c.d.kind === "teardown" ? "" : "a".repeat(40))), c.want));
-});
-
-test("the activity feed links the commit a delivery synced its environment to", () => {
-  const sha = "a".repeat(40);
-  const cases = [
-    { name: "a member, who reads the commit", at, want: ["/commit/" + sha] },
-    { name: "no commit links", at: null, want: [] },
-  ];
-  for (const c of cases) {
-    const links = [deliveryPhrase(c.at, { kind: "deliver", state: "succeeded", environmentBranch: "main" }, sha)].flat(Infinity)
-      .filter((p) => typeof p !== "string").map((p) => p.getAttribute("href"));
-    assert.deepEqual(links, c.want, c.name);
   }
 });
 

@@ -13,9 +13,10 @@ import { authorFace, principalFace } from "../../lib/principal.js";
 import { reviewsWhat } from "../../lib/reviewerdata.js";
 import { redirect } from "../../lib/router.js";
 import { answeredToday, firstStops, greeting, landedWords, mainStanding, movingWords, todayNow, welcome } from "../../lib/sentences/today.js";
+import { showMoreButton } from "../../lib/showmore.js";
 import { base, me } from "../../lib/state.js";
 import { branchStops } from "../../lib/stops.js";
-import { link, primaryButton, secondaryButton, showBusy, showReady } from "../../lib/ui/actions.js";
+import { link, primaryButton, secondaryButton } from "../../lib/ui/actions.js";
 import { card, cardBody, emptyState, failure, hero, hint, listOf, listRow, listTitle, rowAside, rowStanding, waitingCards, waysForward } from "../../lib/ui/containers.js";
 import { lineOfStops } from "../../lib/ui/data.js";
 import { statusDisc, statusWord } from "../../lib/ui/status.js";
@@ -72,23 +73,13 @@ function partsOf(org, can, today, { standings, readsPushes, shown, again }) {
   return [h("div", { class: "today-top" }, hero(now, rest, { greeting: greeting(me.displayName), waits: needCount > 0 }), h("div", { class: "today-agents" }, chipsOf(org, standings, readsPushes))), failed,
     things.length ? h("section", { class: "today-part today-needs" }, listTitle("Needs you", needCount), waitingCards("What needs you", cardsOf(things.slice(0, cardCount), again, fail)), rowsOf(things.slice(cardCount).map(waitingRow))) : null,
     moving.length ? h("section", { class: "today-part" }, listTitle("In flight", movingCount), rowsOf(moving.map((moved) => movingRow(org, moved)))) : null,
-    today.hasMore ? h("div", {}, moreButton(shown, again, fail)) : null,
+    today.hasMore ? h("div", {}, showMoreButton(shown, again, fail)) : null,
     today.landed.count ? h("section", { class: "today-part" }, listTitle("Landed today", today.landed.count), rowsOf(today.landed.branches.map((landed) => landedRow(org, landed)))) : null,
     answered ? hint("sparkles", answered) : null, standing ? h("p", { class: "today-main" }, mainWord(org, standing)) : null];
 }
 
 // rowsOf is a list of what moves, each a row, whose words line up with the title over them.
 const rowsOf = (rows) => (rows.length ? h("div", { class: "today-rows" }, listOf(rows, { onPage: true, moving: true })) : null);
-
-// moreButton brings one more page of the branches.
-function moreButton(shown, again, fail) {
-  const button = secondaryButton("Show more", { size: "m", "data-key": "more", onclick: () => {
-    showBusy(button);
-    shown.pageCount++;
-    again().catch((err) => { shown.pageCount--; showReady(button); fail(err); });
-  } });
-  return button;
-}
 
 // mainLooks are the tone and the icon of how main stands, and unwell the states of one that somebody should look at.
 const mainLooks = { failed: ["danger", "circle-x"], unhealthy: ["danger", "triangle-alert"], delivering: ["info", "loader-circle"], live: ["success", "circle-check"] };
