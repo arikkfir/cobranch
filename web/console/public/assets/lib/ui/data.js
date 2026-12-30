@@ -133,9 +133,11 @@ export const meter = (label, amount, rest, share = null, { tone = limitTone(shar
     share === null ? null : meterTrack(label, share, tone, whole));
 
 // shareMeter is a Meter, Kind=Share: a track, which label names, with words beside it that say its share, unless its page
-// says that already. It is for a table's cell, or a card that says the rest. fill makes the track take the width there is.
-export const shareMeter = (label, share, words, { tone = "inverse", fill = false, class: layoutClass, ...attrs } = {}) =>
-  h("span", { class: classes("meter-share", fill && "meter-share-fill", layoutClass), ...attrs }, meterTrack(label, share, tone), words ? [" ", h("span", { class: "meter-words" }, words)] : null);
+// says that already. It is for a table's cell, or a card that says the rest. fill makes the track take the width there is, and
+// row is for the end of a list's row, where the words line up with the other rows' and take the tone of a limit that is near.
+export const shareMeter = (label, share, words, { tone = "inverse", fill = false, row = false, class: layoutClass, ...attrs } = {}) =>
+  h("span", { class: classes("meter-share", fill && "meter-share-fill", row && "meter-share-row", layoutClass), ...attrs }, meterTrack(label, share, tone),
+    words ? [" ", h("span", { class: classes("meter-words", row && tone !== "inverse" && "tone-" + tone) }, words)] : null);
 
 // lowMeter is a Meter, Kind=Low: label, a part of a whole, and words with its share over a low track, in the narrow
 // column beside a page's main one.

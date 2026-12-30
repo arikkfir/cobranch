@@ -131,11 +131,11 @@ sequenceDiagram
 - **Shown.** `GET /v1/orgs/{org}/usage`, GraphQL's `Organization.usage` and MCP's `get_organization_usage` answer `runArtifacts`, the bytes against the limit that applies, to anyone with `org.read`, and the Console's Settings, Usage shows it as a third meter. The Admin API's organizations each carry `runArtifacts` the same way, `GET /v1/orgs/{org}/limits` the organization's own, the installation's and the one that applies, and `GET /v1/settings` both of the installation's limits. No route answers the bytes all organizations keep together: the refusal says them.
 - **Live.** Trigger `notify_changes` on `run_artifacts` names the run's organization on every registration, settlement and expiry, so an open Usage page redraws its meter as artifacts come and go. The table has no `org_id`, so function `notify_run_artifact_changes` reads it from the run.
 
-The Console's Run artifacts meter is the Meter that Figma's `Settings · Usage` draws in its limits card, between Git data and Artifact storage. Each pair below is Figma's card, then the Console's stylesheets drawing the page's own markup, at the card's width in a 1440 wide page. Figma's card also draws meters the Console has no limit for yet, and writes sizes as GB where the Console writes GiB, as it did before this meter.
+In the Console, Run artifacts is a row of the first card of Settings · Usage, between Git data and Artifacts, as [Figma draws it](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=41-8484):
 
-[![Settings, Usage's limits card, light: Figma, then the Console](./run-artifacts/usage-limits-light.png)](./run-artifacts/usage-limits-light.png)
+[![Settings, Usage's limits, light](./run-artifacts/usage-limits-light.png)](./run-artifacts/usage-limits-light.png)
 
-[![Settings, Usage's limits card, dark: Figma, then the Console](./run-artifacts/usage-limits-dark.png)](./run-artifacts/usage-limits-dark.png)
+[![Settings, Usage's limits, dark](./run-artifacts/usage-limits-dark.png)](./run-artifacts/usage-limits-dark.png)
 
 The Back-office, whose Organizations and Settings pages Figma has no screens of, shows the organizations' column and an organization's own limit, then the installation's two settings, the total locked by the chart's value:
 

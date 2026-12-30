@@ -5,6 +5,7 @@
 import { andList } from "../format.js";
 import { takesEverything } from "../reviewerdata.js";
 import { firstLine } from "./agents.js";
+import { firstOf } from "./words.js";
 
 const orList = (names) => andList(names, " or ");
 // takenAndLeft parts patterns in those that name what is taken, none where everything is, and those that name what is left out.
@@ -26,9 +27,8 @@ function pushesSaid({ branches, paths }) {
   return to || touching ? "Pushes " + [to, touching].filter(Boolean).join(to.includes(", but not ") ? ", " : " ") : "Every push";
 }
 
-// namedCount is how many of the repositories that patterns take today are named before the rest are counted.
-const namedCount = 4;
-const named = (slugs) => andList(slugs.length > namedCount + 1 ? [...slugs.slice(0, namedCount), slugs.length - namedCount + " more"] : slugs);
+// named names the repositories that patterns take today, the first few of many.
+const named = (slugs) => andList(firstOf(slugs));
 
 // placesSaid says in which repositories a reviewer reviews, by its patterns, and where those don't name them by themselves,
 // which they take today, for a viewer who sees them all.
