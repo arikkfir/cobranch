@@ -29,7 +29,7 @@ globalThis.fetch = (url, options) => {
   if (pathname.endsWith("/runs") && searchParams.get("state") === "succeeded") return Promise.resolve({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({ runs: passes }) });
   if (pathname.endsWith("/runs") && searchParams.get("branch") === "feature/a") return Promise.resolve({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({ runs: later }) });
   const stream = streams[pathname.split("/").at(-1)];
-  if (stream) return Promise.resolve({ status: 200, ok: true, headers: { get: () => null }, body: new Blob([stream]).stream() });
+  if (stream) return Promise.resolve({ status: 200, ok: true, headers: { get: () => null }, body: stream instanceof ReadableStream ? stream : new Blob([stream]).stream() });
   return fetch(url, options);
 };
 
@@ -179,6 +179,35 @@ test("a run that hasn't ended is followed in place", async () => {
   assert.equal(el.querySelector(".log-card-words").textContent, "Running for 4 min 50 s");
   assert.deepEqual(buttons(el, ".run-actions"), ["Cancel"]);
   assert.ok(!asked.includes(path + "/runs/40/steps") && !asked.includes(path + "/runs/40/logs"), "its steps and its logs come from its stream alone");
+});
+
+test("the step that shows of a run that is followed is in view, the next one too once it starts", async (t) => {
+  const { requestAnimationFrame } = globalThis, frames = [];
+  t.after(() => { globalThis.requestAnimationFrame = requestAnimationFrame; });
+  globalThis.requestAnimationFrame = (frame) => frames.push(frame);
+  const r = run("running"), names = ["clone", "lint", "vet", "unit", "race"];
+  let sender;
+  const send = (runningIndex) => sender.enqueue(new TextEncoder().encode(event("steps", { steps: names.map((name, i) => step(name, i < runningIndex ? "succeeded" : i === runningIndex ? "running" : "waiting")) })));
+  answer(r);
+  streams["log-stream"] = new ReadableStream({ start: (controller) => { sender = controller; } });
+  send(3);
+  const { el } = await shown();
+  // scrolledTo is how far the line of steps, which has room for two of them, is scrolled once the page has drawn, from where its viewer left it.
+  const scrolledTo = (left) => {
+    const steps = Object.assign(el.querySelector(".run-steps ol"), { scrollWidth: 1000, clientWidth: 200, scrollLeft: left });
+    steps.children.forEach((stop, i) => Object.assign(stop, { left: 100 * i - left, offsetWidth: 100 }));
+    frames.splice(0).forEach((frame) => frame());
+    return steps.scrollLeft;
+  };
+  const wordsOf = () => words(el, ".line-stop-word"), middleOf = (name) => 100 * wordsOf().indexOf(name) - 50;
+  assert.equal(scrolledTo(0), middleOf("unit"));
+  send(3);
+  await settled();
+  assert.equal(scrolledTo(0), 0, "its viewer scrolled back to the first steps");
+  send(4);
+  await settled();
+  assert.equal(scrolledTo(0), middleOf("race"));
+  sender.close();
 });
 
 test("a step without output of a run that is followed says so", async () => {

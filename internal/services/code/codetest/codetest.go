@@ -116,16 +116,19 @@ type Store struct {
 	Queued          []code.QueuedMerge
 	Versions        int64
 	// Mains are the repositories whose icons IconsDue may list, each with main's head; Icons what SetIcon recorded and
-	// IconsFailed the repositories MarkIconFailed recorded, by repository ID; IconModels the organizations' default
-	// models, by organization ID; and IconSpends what RecordIconSpend recorded, in order.
+	// IconsFailed the repositories MarkIconFailed recorded, by repository ID.
 	Mains       []code.IconDue
 	Icons       map[uuid.UUID]code.IconFound
 	IconsFailed map[uuid.UUID]bool
-	IconModels  map[uuid.UUID]code.IconModel
-	IconSpends  []IconSpend
+	// DefaultModels are the organizations' default models, by organization ID, and Spends what RecordRepositorySpend
+	// recorded, in order.
+	DefaultModels map[uuid.UUID]code.DefaultModel
+	Spends        []code.RepositorySpend
 	// DueFacts are the repositories whose facts ClaimFacts may find due, and Facts what is held of them.
 	DueFacts []code.FactsDue
 	Facts    Facts
+	// Overviews is what is held of the written overviews.
+	Overviews Overviews
 }
 
 // TaskAtWork is an agent task at work on a branch, and its agent's ID.

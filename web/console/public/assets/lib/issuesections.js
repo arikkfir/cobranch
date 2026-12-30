@@ -7,20 +7,20 @@ import { copyBranchName } from "./code.js";
 import { h } from "./dom.js";
 import { plural, whenExactly } from "./format.js";
 import { issueEvents, relateDialog, relationKinds, removeRelation } from "./issue.js";
-import { branchHref, closedStatuses, issuePath, issueStatusGlyph, linkOrigins, linkVerbs } from "./issues.js";
+import { closedStatuses, issueBranchHref, issuePath, issueStatusGlyph, linkOrigins, linkVerbs } from "./issues.js";
 import { visiting } from "./organization.js";
 import { base } from "./state.js";
-import { branchStageIcon } from "./statusicons.js";
+import { issueBranchIcon } from "./statusicons.js";
 import { subjectLine } from "./subjectline.js";
 import { ghostButton, iconButton } from "./ui/actions.js";
 import { sideLine, sideLines, sideNote, sideSection } from "./ui/containers.js";
 import { pill } from "./ui/status.js";
 
-// fixedBySection is Fixed by: the branches linked to page's issue, each its name, which opens its page, or the archived
-// branch's, after its repository where the issue is of another, with its status as a request to merge, or that it is
-// archived. A line's tooltip says what the link does and what made it. With none, it says how a member links one.
+// fixedBySection is Fixed by: the branches linked to page's issue, each its number, after its repository's slug where the
+// issue is of another, and its name, which open its page, or the archived branch's, with its status as a request to merge, or
+// that it is archived. A line's tooltip says what the link does and what made it. With none, it says how a member links one.
 export function fixedBySection({ org, issue }, branches) {
-  const line = (b) => sideLine(branchStageIcon(b), h("code", {}, b.name), { key: b.repository.id === issue.repository?.id ? null : b.repository.slug, href: branchHref(org, b.repository.slug, b.name),
+  const line = (b) => sideLine(issueBranchIcon(b), h("code", {}, b.name), { key: (b.repository.id === issue.repository?.id ? "" : b.repository.slug) + "#" + b.number, href: issueBranchHref(org, b),
     title: b.repository.slug + " · " + linkVerbs[b.verb] + " · linked " + linkOrigins[b.linkOrigin] + ", " + whenExactly(b.linkedAt),
     more: copyBranchName(b.name), end: b.deleted ? pill("Archived", { glyph: "archive" }) : b.status ? branchPill(b.status) : null });
   return sideSection({ title: "Fixed by", meta: branches.length ? branches.length + (branches.length === 1 ? " branch" : " branches") : null }, branches.length ? sideLines(branches.map(line))

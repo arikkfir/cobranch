@@ -37,19 +37,21 @@ INSERT INTO repository_icons (repo_id, org_id, sha, readme, icon, picked_by, fai
 VALUES (@repo_id, @org_id, '', '', '', '', now())
 ON CONFLICT (repo_id) DO UPDATE SET failed_at = now();
 
--- IconModel answers the organization's default model, by provider and name, the secret that holds its provider's
--- API key, null once that secret is deleted, and the model's prices in the catalog. No row when the organization has no
--- default model that counts: none, or one of a provider it doesn't have or that the catalog doesn't list.
--- name: IconModel :one
+-- CallableDefaultModel answers the organization's default model as Cobranch calls it: its provider and name, the secret
+-- that holds its provider's API key, null once that secret is deleted, and its prices in the catalog. No row when the
+-- organization has no default model that counts: none, or one of a provider it doesn't have or that the catalog doesn't
+-- list.
+-- name: CallableDefaultModel :one
 SELECT o.default_provider::text AS provider, o.default_model::text AS model, p.secret_id, c.prices
 FROM organizations o
 JOIN model_providers p ON p.org_id = o.id AND p.provider = o.default_provider
 JOIN model_catalog c ON c.provider = o.default_provider AND c.model = o.default_model AND c.listed
 WHERE o.id = @org_id;
 
--- InsertIconSpend records a call of the organization's default model that picked the icon of one of its repositories.
--- name: InsertIconSpend :exec
-INSERT INTO icon_spend (id, org_id, repo_id, provider, model, input_tokens, output_tokens, cache_read_tokens,
+-- InsertRepositorySpend records a call of the organization's default model that Cobranch made about one of its
+-- repositories, for purpose: to pick its icon or to write its overview.
+-- name: InsertRepositorySpend :exec
+INSERT INTO repository_spend (id, org_id, repo_id, purpose, provider, model, input_tokens, output_tokens, cache_read_tokens,
     cache_write_tokens, cost)
-VALUES (@id, @org_id, @repo_id, @provider, @model, @input_tokens, @output_tokens, @cache_read_tokens,
+VALUES (@id, @org_id, @repo_id, @purpose, @provider, @model, @input_tokens, @output_tokens, @cache_read_tokens,
     @cache_write_tokens, @cost);

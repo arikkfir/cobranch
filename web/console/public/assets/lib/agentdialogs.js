@@ -1,13 +1,14 @@
-// The dialogs about the organization's agents: New agent, which makes one, and Give an agent a task.
+// The dialogs about the organization's agents: New agent, which makes one, Give an agent a task, and End this task.
 
 import { repositoryChoices, roleRows } from "./agentrows.js";
 import { api } from "./api.js";
 import { markCode } from "./codemarks.js";
-import { openDialog } from "./dialog.js";
+import { ask, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { icon } from "./icons.js";
 import { go } from "./router.js";
 import { beforeTask } from "./sentences/agents.js";
+import { endingWords } from "./sentences/task.js";
 import { noticeWith } from "./ui/containers.js";
 import { formField, select, showChoices, textArea, textField } from "./ui/forms.js";
 import { suggestedUsername } from "./usernamedata.js";
@@ -53,6 +54,9 @@ export async function assignTask(org, list, picked, done, { title: words = "", r
       return done ? done() : go("/" + org.slug + "/agents/" + agent.value);
     } });
 }
+
+// endTask ends t, a task of org that the viewer may cancel (lib/agent.js mayCancel), once asked; done takes it as it ended.
+export const endTask = (org, t, done) => ask("End this task?", endingWords(t), "End this task", async () => done(await api("POST", "/orgs/" + org.slug + "/tasks/" + t.number + "/cancel", undefined, { "If-Match": `"${t.version}"` })));
 
 // readProviderKey grants agent a Secret reader on the secret that holds provider's key, which its tasks need to run;
 // one it already reads stays as it is.

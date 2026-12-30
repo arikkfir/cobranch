@@ -3,6 +3,7 @@ package gitserver
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -21,7 +22,7 @@ const maxWrittenFiles = 100_000
 const maxWrittenSize = 1 << 20
 
 // OpenObjects opens the repository's objects as a snapshot read now holds them, for work that acts for nobody, such
-// as working out its icon or its facts (code.ObjectReaders). It checks no permission: only the Git server's own loops
+// as working out its icon or its facts, or writing its overview (code.ObjectReaders). It checks no permission: only the Git server's own loops
 // call it.
 func (s *Server) OpenObjects(ctx context.Context, repoID uuid.UUID) (code.ObjectReader, error) {
 	dir, remove, err := s.snapshotWorkspace(ctx, repoID, "objects", false)
@@ -196,6 +197,18 @@ func (r *objectReader) LatestTag(ctx context.Context) (*code.LatestTag, error) {
 		return nil, fmt.Errorf("git for-each-ref printed %q", out)
 	}
 	return &code.LatestTag{Name: name, CreatedAt: at}, nil
+}
+
+// Contains reports whether commit's history holds earlier, commit itself included; false for one the repository lacks
+// (code.ObjectReader).
+func (r *objectReader) Contains(ctx context.Context, commit, earlier string) (bool, error) {
+	switch _, err := r.server.resolve(ctx, r.dir, earlier); {
+	case errors.Is(err, code.ErrRefNotFound):
+		return false, nil
+	case err != nil:
+		return false, err
+	}
+	return r.server.isAncestor(ctx, r.dir, earlier, commit)
 }
 
 // unixTime reads a time that git printed as seconds since 1970.

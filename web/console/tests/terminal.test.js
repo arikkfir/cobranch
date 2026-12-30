@@ -3,7 +3,7 @@
 // web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { callLine, callText, commandOutput, earlierCount, followsEnd, thoughtsLead } from "../public/assets/lib/terminal.js";
+import { calledTool, callLine, callText, commandOutput, earlierCount, followsEnd, thoughtsLead } from "../public/assets/lib/terminal.js";
 import { ScrolledPage } from "./support/scrolledpage.js";
 
 test("commandOutput", async (t) => {
@@ -58,6 +58,20 @@ test("callLine and callText", async (t) => {
       assert.equal(callText(c.args), c.text);
     });
   }
+});
+
+test("calledTool", async (t) => {
+  const cases = [
+    { name: "a tool of the agent's own", call: { name: "read", arguments: { path: "a.go" } }, want: { name: "read", args: { path: "a.go" } } },
+    { name: "Cobranch's, through the one that calls them", call: { name: "cobranch", arguments: { tool: "get_run", input: `{"repo":"web","number":7}` } }, want: { name: "get_run", args: { repo: "web", number: 7 } } },
+    { name: "one whose input is an object already", call: { name: "cobranch", arguments: { tool: "get_run", input: { number: 7 } } }, want: { name: "get_run", args: { number: 7 } } },
+    { name: "one that asks nothing", call: { name: "cobranch", arguments: { tool: "whoami", input: "" } }, want: { name: "whoami", args: {} } },
+    { name: "one whose input is no JSON", call: { name: "cobranch", arguments: { tool: "get_run", input: `{"number":7` } }, want: { name: "get_run", args: { input: `{"number":7` } } },
+    { name: "one whose input is no object", call: { name: "cobranch", arguments: { tool: "get_run", input: "[7]" } }, want: { name: "get_run", args: { input: "[7]" } } },
+    { name: "that one, which names no tool", call: { name: "cobranch", arguments: { input: {} } }, want: { name: "cobranch", args: { input: {} } } },
+    { name: "a call without a name", call: {}, want: { name: "", args: undefined } },
+  ];
+  for (const c of cases) await t.test(c.name, () => assert.deepEqual(calledTool(c.call), c.want));
 });
 
 test("followsEnd", async (t) => {
@@ -189,6 +203,27 @@ test("a transcript draws commands as a terminal and other steps as cards", async
     assert.equal(named(el, "terminal-more").length, 0);
     assert.deepEqual(named(el, "terminal-row").slice(1).map((line) => textOf(line.children[1])).join("\n"), numbered(20));
   });
+});
+
+test("another tool's call says what it asked and how it went, and opens to the rest", async (t) => {
+  // parts are what a call's line says, after its time, and what each part that it opens to says.
+  const parts = ([el]) => [...["name", "asked", "went"].map((part) => textOf(named(el, "terminal-call-" + part)[0])), ...named(el, "terminal-answer").map(textOf)];
+  // Cobranch's tools take what they are asked as the text of a JSON object.
+  const cobranch = (tool, input) => call("a", "cobranch", { tool, input: JSON.stringify(input) }), edit = call("a", "edit", { path: "a.go", oldString: "a\nb", newString: "a\nc\nd" });
+  const cases = [
+    { name: "a file it read", entries: [call("a", "read", { path: "a.go" }), result("a", "one\ntwo")], want: ["read", "a.go", "2 lines", "one\ntwo"] },
+    { name: "one that isn't back", entries: [call("a", "read", { path: "a.go" })], want: ["read", "a.go", "no answer"] },
+    { name: "a call that failed", entries: [call("a", "read", { path: "a.go" }), result("a", "None", { error: true })], want: ["read", "a.go", "failed", "None"] },
+    { name: "one without a name", entries: [call("a", undefined, {}), result("a", "")], want: ["?", "", "no output", "No output."] },
+    { name: "Cobranch's tool, by its own name", entries: [cobranch("get_run", { repo: "web", number: 7 }), result("a", "{}")], want: ["get_run", "web \u00b7 number: 7", "1 line", "{}"] },
+    { name: "Cobranch's tool, whose input was cut", entries: [call("a", "cobranch", { tool: "get_run", input: "{\"number\":7" }), result("a", "None", { error: true })], want: ["get_run", "{\"number\":7", "failed", "None"] },
+    { name: "an edit, as the lines it changes", entries: [edit, result("a", "Edited")], want: ["edit", "a.go", "+2 \u22121", "  a\u2212 b+ c\n+ d", "Edited"] },
+    { name: "an edit that only takes lines away", entries: [call("a", "edit", { path: "a.go", oldString: "a\nb\nc", newString: "b" }), result("a", "Edited")], want: ["edit", "a.go", "\u22122", "\u2212 a  b\u2212 c", "Edited"] },
+    { name: "a file it writes", entries: [call("a", "write", { path: "a.go", content: "a\n" }), result("a", "Wrote")], want: ["write", "a.go", "+1", "+ a", "Wrote"] },
+    { name: "an edit that failed", entries: [edit, result("a", "Not found", { error: true })], want: ["edit", "a.go", "failed", "  a\u2212 b+ c\n+ d", "Not found"] },
+    { name: "an agent's notes, as words", entries: [cobranch("write_issue_notes", { number: 65, body: "## Did\n\n**All** of `it`.\n" }), result("a", "{}")], want: ["write_issue_notes", "number: 65", "2 lines", "DidAll of it.", "{}"] },
+  ];
+  for (const c of cases) await t.test(c.name, async () => assert.deepEqual(parts(named(await drawn("succeeded", c.entries), "terminal-call")), c.want));
 });
 
 test("a transcript draws what the model thought before what it did", async (t) => {
