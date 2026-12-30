@@ -58,12 +58,12 @@ $$;
 CREATE VIEW timeline_of_events WITH (security_invoker = true) AS
 SELECT e.id AS event_id, i.org_id, i.id AS issue_id, NULL::uuid AS branch_id, NULL::uuid AS delivery_id,
     CASE WHEN e.kind IN ('issue.created', 'issue.imported') OR e.kind LIKE 'issue.drive\_%' THEN 'action' ELSE 'change' END AS type,
-    e.at, p.id AS actor_id, jsonb_build_object('kind', e.kind) || e.details
+    e.at, p.id AS actor_id, e.details || jsonb_build_object('kind', e.kind)
         || jsonb_strip_nulls(jsonb_build_object('clientID', e.client_id, 'clientName', e.client_name)) AS event
 FROM events e JOIN issues i ON i.id = e.subject_id LEFT JOIN principals p ON p.id = e.actor_id
 WHERE e.kind LIKE 'issue.%'
 UNION ALL
-SELECT e.id, b.org_id, NULL, b.id, NULL, 'change', e.at, p.id, jsonb_build_object('kind', e.kind, 'issueID', e.subject_id) || e.details
+SELECT e.id, b.org_id, NULL, b.id, NULL, 'change', e.at, p.id, e.details || jsonb_build_object('kind', e.kind, 'issueID', e.subject_id)
         || jsonb_strip_nulls(jsonb_build_object('clientID', e.client_id, 'clientName', e.client_name))
 FROM events e CROSS JOIN LATERAL (SELECT timeline_branch((e.details ->> 'repoId')::uuid, e.details ->> 'branch', e.at) AS id OFFSET 0) f
 JOIN branches b ON b.id = f.id
@@ -81,7 +81,7 @@ LEFT JOIN principals p ON p.id = e.actor_id
 WHERE e.kind = 'repo.pushed' AND NOT e.details ? 'restoredBranchID' AND starts_with(r.ref ->> 'name', 'refs/heads/')
     AND r.ref ->> 'new' <> repeat('0', 40)
 UNION ALL
-SELECT e.id, b.org_id, NULL, b.id, NULL, 'action', e.at, p.id, jsonb_build_object('kind', e.kind) || e.details
+SELECT e.id, b.org_id, NULL, b.id, NULL, 'action', e.at, p.id, e.details || jsonb_build_object('kind', e.kind)
         || jsonb_strip_nulls(jsonb_build_object('clientID', e.client_id, 'clientName', e.client_name))
 FROM events e CROSS JOIN LATERAL (SELECT CASE WHEN e.details ? 'branchID' THEN (e.details ->> 'branchID')::uuid
     ELSE timeline_branch(e.subject_id, e.details ->> 'branch', e.at) END AS id OFFSET 0) f
@@ -134,24 +134,25 @@ WHERE r.ended_at IS NOT NULL AND starts_with(r.ref, 'refs/heads/');
 
 -- +goose StatementBegin
 -- delivery_moments lists a delivery's being queued, its start and its end, those that came, each with its time and the
--- event an entry holds of it. When it was queued is the time in its ID, a UUIDv7: queued_at moves once a member lets a
--- delivery that waited for them start.
+-- event an entry holds of it.
 CREATE FUNCTION delivery_moments(d deliveries) RETURNS TABLE (moment text, at timestamptz, event jsonb) LANGUAGE sql IMMUTABLE AS $$
 SELECT m.moment, m.at, jsonb_strip_nulls(jsonb_build_object('kind', 'delivery.' || m.moment, 'deliveryID', d.id, 'number', d.number,
     'deliveryKind', d.kind, 'trigger', d.trigger, 'sha', d.sha, 'dryRun', d.dry_run, 'state', CASE m.moment WHEN 'ended' THEN d.state END))
-FROM (VALUES ('queued', coalesce(uuid_extract_timestamp(d.id), d.queued_at)), ('started', d.started_at), ('ended', d.ended_at)) m (moment, at)
+FROM (VALUES ('queued', d.queued_at), ('started', d.started_at), ('ended', d.ended_at)) m (moment, at)
 WHERE m.at IS NOT NULL
 $$;
 -- +goose StatementEnd
 
 -- A delivery's entries as it is queued, starts and ends: each on its own timeline, by whoever asked for it or else its
--- target; and its start and end on its environment's branch's too, but for a resync's, which brings no commit. The member
--- who lets one start that waited is its started_by too, but asked for nothing: their entry is delivery.approved.
+-- target; and its start and end on its environment's branch's too, but for a resync's, which brings no commit. A member
+-- who lets one start that waited moves its queued_at and becomes its started_by, though their own entry is
+-- delivery.approved: it was queued when its ID, a UUIDv7, says, and by its target.
 CREATE VIEW timeline_of_deliveries WITH (security_invoker = true) AS
-SELECT d.id AS source_id, m.moment, d.org_id, NULL::uuid AS branch_id, d.id AS delivery_id, m.at,
-    CASE WHEN m.moment = 'queued' AND NOT EXISTS (SELECT 1 FROM events a WHERE a.subject_id = d.id AND a.kind = 'delivery.started')
-        THEN coalesce(d.started_by, e.target_id) ELSE e.target_id END AS actor_id, m.event
+SELECT d.id AS source_id, m.moment, d.org_id, NULL::uuid AS branch_id, d.id AS delivery_id,
+    CASE WHEN m.moment = 'queued' AND a.approved THEN coalesce(uuid_extract_timestamp(d.id), m.at) ELSE m.at END AS at,
+    CASE WHEN m.moment = 'queued' AND NOT a.approved THEN coalesce(d.started_by, e.target_id) ELSE e.target_id END AS actor_id, m.event
 FROM deliveries d JOIN environments e ON e.id = d.environment_id CROSS JOIN LATERAL delivery_moments(d) m (moment, at, event)
+CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM events v WHERE v.subject_id = d.id AND v.kind = 'delivery.started') AS approved) a
 UNION ALL
 SELECT d.id, m.moment, b.org_id, b.id, NULL, m.at, e.target_id, m.event
 FROM deliveries d JOIN environments e ON e.id = d.environment_id

@@ -240,7 +240,8 @@ func TestTimelineThreads(t *testing.T) {
 }
 
 // TestTimelineBackfill checks that migration 00201 gives what happened before it the entries its triggers write as it
-// happens, but for those that nothing kept: a conflict, a description's change and a retry.
+// happens, but for those that nothing kept: a conflict, a description's change and a retry. When a
+// delivery that waited was queued it reads from its ID, some milliseconds apart, so that is checked by its place alone.
 func TestTimelineBackfill(t *testing.T) {
 	t.Parallel()
 	f := newTimelineFixture(t)
@@ -249,7 +250,7 @@ func TestTimelineBackfill(t *testing.T) {
 	ctx := context.Background()
 	entries := func() []string {
 		t.Helper()
-		rows, err := f.pool.Query(ctx, `SELECT concat_ws(' ', type, at, issue_id, branch_id, delivery_id, actor_id, thread_id, review_id, event) FROM timeline_entries
+		rows, err := f.pool.Query(ctx, `SELECT concat_ws(' ', type, CASE WHEN event ->> 'kind' = 'delivery.queued' THEN NULL ELSE at END, issue_id, branch_id, delivery_id, actor_id, thread_id, review_id, event) FROM timeline_entries
 			WHERE event IS NULL OR event ->> 'kind' NOT IN ('branch.conflicted', 'branch.description_changed', 'delivery.retry_due') ORDER BY 1`)
 		if err != nil {
 			t.Fatal(err)
@@ -260,7 +261,7 @@ func TestTimelineBackfill(t *testing.T) {
 		}
 		return all
 	}
-	want := entries()
+	want, preview := entries(), f.timeline(t, f.deliveryID(t, 3))
 	schema := newSchema(t, f.pool, migrations.FS, migrations.Go...)
 	if _, err := schema.provider.DownTo(ctx, 200); err != nil {
 		t.Fatalf("rolling 00201 back = %v", err)
@@ -270,5 +271,8 @@ func TestTimelineBackfill(t *testing.T) {
 	}
 	if got := entries(); len(want) == 0 || !slices.Equal(got, want) {
 		t.Errorf("entries backfilled = %q, want %q", got, want)
+	}
+	if got := f.timeline(t, f.deliveryID(t, 3)); !slices.Equal(got, preview) {
+		t.Errorf("the preview's timeline backfilled = %q, want %q", got, preview)
 	}
 }
