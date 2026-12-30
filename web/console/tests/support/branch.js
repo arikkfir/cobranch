@@ -1,5 +1,5 @@
-// A branch's page (pages/repo/branches.js) on the stand-in page of ./review.js, for the tests of its parts: stoppedAt makes a
-// branch with its stops, and branchPageOf draws the page that an address names.
+// A branch's page (pages/repo/branches.js), or an archived one's (pages/repo/archived.js), on the stand-in page of ./review.js, for the tests of its parts: stoppedAt makes a
+// branch with its stops, archivedFrom has it archived, and branchPageOf and archivedPageOf draw the page that an address names.
 import { api, approvals, dana, noa, omer, readingOf, settled } from "./review.js";
 
 // The browser's parser answers the paragraphs of HTML that holds nothing else.
@@ -10,7 +10,8 @@ globalThis.DOMParser = class {
     return { body: { childNodes } };
   }
 };
-const { default: branchesPage } = await import("../../public/assets/pages/repo/branches.js");
+const branchesPage = await import("../../public/assets/pages/repo/branches.js");
+const archivedPage = await import("../../public/assets/pages/repo/archived.js");
 const { h } = await import("../../public/assets/lib/dom.js");
 const { arrive } = await import("../../public/assets/lib/place.js");
 const { setMe } = await import("../../public/assets/lib/state.js");
@@ -41,30 +42,42 @@ export const member = { viewer: noa, permissions: ["org.read"], issuePermissions
 export const visitor = { viewer: null, permissions: [], issuePermissions: [], allowed: [] };
 
 const at = Object.fromEntries(Object.entries({ blob: (ref, path) => `blob/${ref}/${path}`, commit: (sha) => "commit/" + sha, branchPage: (name, tab) => "branches/" + name + (tab ? "?tab=" + tab : ""), changes: (name) => "branches/" + name + "?tab=changes",
-  history: (ref) => "commits/" + ref, run: (number) => "runs/" + number, environment: (id) => "environments/" + id, delivery: (id, number) => `environments/${id}/deliveries/${number}`, archived: (id) => "archived/" + id }).map(([name, path]) => [name, (...of) => "/acme/web/" + path(...of)]));
+  history: (ref) => "commits/" + ref, run: (number) => "runs/" + number, environment: (id) => "environments/" + id, delivery: (id, number) => `environments/${id}/deliveries/${number}`, archived: (id, tab) => "archived/" + id + (tab ? "?tab=" + tab : "") }).map(([name, path]) => [name, (...of) => "/acme/web/" + path(...of)]));
 
 // branchPageOf draws the page at the address of b, or of the branch called name that no live one is, with search and hash, for viewer.
 // answers are what the API answers beside b and an empty list of each of what a page reads. again draws it once more, as when
 // the branch changes. followed are the paths that the page follows, and failures what it failed with.
-export async function branchPageOf(b, { name = b?.name, search = "", hash = "", viewer = member, answers = {}, again = false } = {}) {
+export const branchPageOf = (b, { name = b?.name, answers, ...options } = {}) => {
+  const missing = Object.assign(new Error("No such branch"), { status: 404 });
+  return pageOf(branchesPage, "/branches/", name.split("/"), { ...options, answers: { ["/branches/" + encodeURIComponent(name)]: b ?? missing, ...answers } });
+};
+
+// archivedFrom is b, a branch (stoppedAt), as the API answers it once Dana archived it, with fields over its own. archivedPageOf
+// draws its page, or that of an ID that no archived branch has, as branchPageOf does a live one's.
+export const archivedFrom = ({ base, status, checks, ahead, behind, reviewTasks, manualJobs, updatedAt, archivePolicy, ...b }, fields) => ({ ...b, archivedAt: since, archivedBy: dana, cause: "request", merged: false, base: merge, aheadCount: ahead, ...fields,
+  stops: { ...b.stops, queue: { state: "skipped", autoMergeOn: false, testing: false }, live: { state: "skipped", environments: [], paused: false }, ...fields?.stops } });
+export const archivedPageOf = (b, { answers, ...options } = {}) => pageOf(archivedPage, "/archived/", [b?.id ?? "gone"], { ...options,
+  answers: { ["/archived-branches/" + (b?.id ?? "gone")]: b ?? Object.assign(new Error("No such archived branch"), { status: 404 }), "/deliveries": { deliveries: [] }, ...answers } });
+
+async function pageOf(page, place, rest, { search = "", hash = "", viewer = member, answers, again = false }) {
   setMe(viewer.viewer);
   if (!again) arrive();
-  Object.assign(location, { pathname: "/acme/web/branches/" + name, hash, search });
-  const missing = Object.assign(new Error("No such branch"), { status: 404 }), encoded = "/branches/" + encodeURIComponent(name);
-  Object.assign(api, { sent: [], reads: [], address: "", answers: { [encoded]: b ?? missing, "/runs": { runs: [] }, "/environments": { environments: [] }, "/commits": { commits: [] }, "/diff-counts": { fileCount: 3, additions: 40, deletions: 2 }, "/diff": { files: [] },
+  Object.assign(location, { pathname: "/acme/web" + place + rest.join("/"), hash, search });
+  Object.assign(api, { sent: [], reads: [], address: "", answers: { "/runs": { runs: [] }, "/environments": { environments: [] }, "/commits": { commits: [] }, "/diff-counts": { fileCount: 3, additions: 40, deletions: 2 }, "/diff": { files: [] },
     "/chat": { threads: [], updatesCursor: "c" }, "/archived-branches": { branches: [] }, ["/commits/" + head]: { sha: head, push: { pusher: omer } }, ...answers } });
-  const followed = new Set(), failures = [];
+  const followed = new Set(), failures = [], named = { crumbs: null, last: null };
   const org = { id: "o1", slug: "acme", name: "Acme", issueKey: "ACME", viewerPermissions: viewer.permissions, viewerIssuePermissions: viewer.issuePermissions };
-  const ctx = { org, repo: { slug: "web", name: "Web" }, path: "/orgs/acme/repos/web", at, root: "/acme/web", rest: name.split("/"), can: (p) => viewer.allowed.includes(p), follow: (path) => followed.add(path), fail: (err) => failures.push(err.message), recrumb() {} };
-  const page = h("main", {}, await branchesPage(ctx));
-  document.body.replaceChildren(page);
+  const ctx = { org, repo: { slug: "web", name: "Web" }, path: "/orgs/acme/repos/web", at, root: "/acme/web", rest, can: (p) => viewer.allowed.includes(p), follow: (path) => followed.add(path), fail: (err) => failures.push(err.message), recrumb: (crumbs) => { named.crumbs = crumbs; }, nameCrumb: (last) => { named.last = last; } };
+  const subject = await page.subject(ctx); // the page and its conversation read what they are about once, together
+  const drawn = h("main", {}, await page.default(ctx));
+  document.body.replaceChildren(drawn);
   await settled();
-  const reading = readingOf(page), texts = (selector) => page.querySelectorAll(selector).map((el) => el.textContent);
-  return { page, followed: [...followed], failures, texts, ...reading,
+  const reading = readingOf(drawn), texts = (selector) => drawn.querySelectorAll(selector).map((el) => el.textContent);
+  return { page: drawn, followed: [...followed], failures, named, subject, texts, ...reading,
     // title is the part that shows, and rows are its rows.
-    title: () => page.querySelector(".branch-part h2")?.textContent ?? null, note: () => page.querySelector(".branch-part-note")?.textContent ?? null, rows: () => texts(".list-row"),
-    says: () => page.querySelector(".branch-way-words")?.textContent ?? null,
-    tools: () => page.querySelector(".branch-tools").querySelectorAll("button, a.button").map((el) => el.getAttribute("aria-label") || el.textContent),
+    title: () => drawn.querySelector(".branch-part h2")?.textContent ?? null, note: () => drawn.querySelector(".branch-part-note")?.textContent ?? null, rows: () => texts(".list-row"),
+    says: () => drawn.querySelector(".branch-way-words")?.textContent ?? null,
+    tools: () => drawn.querySelector(".branch-tools").querySelectorAll("button, a.button").map((el) => el.getAttribute("aria-label") || el.textContent),
     // menu is the words of the branch's menu, and dialogOf the dialog that its row opens.
     async menu() { await reading.press("More"); return document.body.querySelectorAll("[role=menuitem]").map((el) => el.textContent); },
     async dialogOf(row) { await reading.pick("More", row); return document.body.querySelectorAll("dialog").at(-1); } };

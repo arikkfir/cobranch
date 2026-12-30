@@ -34,6 +34,11 @@ export function citedIssue(path, root, text) {
   return { org, number: Number(number) };
 }
 
+// branchPath is the API's path of b, a branch of the repository at path: of a live one by its name, and of an archived one by
+// its ID. historyOf is the query of its commits: an archived one's start at the head that it was at.
+export const branchPath = (path, b) => path + (b.archivedAt ? "/archived-branches/" + b.id : "/branches/" + encodeURIComponent(b.name));
+export const historyOf = (b) => (b.archivedAt ? { ref: b.head } : { branch: b.name });
+
 // branchLinkStatus is how the link to branch b, live or archived, shows its status: its icon's tone, and what hovering
 // the link says, which is its name and, but for main, which has no status, the status in a word. Merged and archived
 // share a tone, since either is done.

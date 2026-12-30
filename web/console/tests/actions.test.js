@@ -7,7 +7,7 @@ import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { aiButton, changeNote, chooseFacet, chooseSegment, chooseTile, copyingButton, dangerButton, destructiveButton, facet, facets, filterChip, ghostButton, iconButton, inverseButton, link, linkCards,
-  primaryButton, secondaryButton, segmentedControl, segmentedLinks, setIcon, settingButton, settingsTiles, showBusy, showFacetCount, showReady, showSetting, softButton, tile, tiles, titleMenu, valueButton } from "../public/assets/lib/ui/actions.js";
+  primaryButton, secondaryButton, segmentedControl, segmentedLinks, setIcon, settingButton, settingsTiles, showBusy, showReady, showSetting, softButton, tile, tiles, titleMenu, valueButton } from "../public/assets/lib/ui/actions.js";
 import { rulesOf, sourceOf } from "./support/stylesheet.js";
 
 const glyph = (name) => icon(name).outerHTML;
@@ -146,12 +146,6 @@ test("a button that copies says so with a check for two seconds, once it has", a
     t.mock.timers.tick(2000);
     assert.equal(el.firstChild.outerHTML, glyph("copy"), name + ", after");
   }
-});
-
-test("showFacetCount shows a count after a Facet's words, in place of the one before it, and none for one not known", () => {
-  const el = facet("Branches", { href: "/web" });
-  const texts = [7, 0, null].map((count) => { showFacetCount(el, count); return el.innerHTML; });
-  assert.deepEqual(texts, [`Branches<span class="facet-count">7</span>`, `Branches<span class="facet-count">0</span>`, "Branches"]);
 });
 
 for (const { name, from, key, held = {}, want, taken = true } of [

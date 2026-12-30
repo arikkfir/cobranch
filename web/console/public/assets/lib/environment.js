@@ -12,7 +12,7 @@ import { render } from "./router.js";
 import { why } from "./sentences/environmentpage.js";
 import { follows } from "./state.js";
 import { ghostButton, primaryButton, showBusy, showReady } from "./ui/actions.js";
-import { card, cardNote, cardSection, emptyCard, listOf, listRow, rowAside } from "./ui/containers.js";
+import { cardNote, cardSection, listOf, listRow, rowAside } from "./ui/containers.js";
 import { statusIcon } from "./ui/status.js";
 
 // What the pages that draw environments share (lib/environmentpage.js, lib/branch.js, lib/delivery.js): what acts on one, what
@@ -96,8 +96,8 @@ export const act = ({ path, fail }, e, verb, button) => {
   api("POST", path + "/environments/" + e.id + "/" + verb).then(render).catch((err) => { if (button) showReady(button); fail(err); });
 };
 
-// archivedDeliveries is an archived branch's Environment tab: the deliveries of commits and teardowns to every
-// environment it had, newest first, the teardowns its archiving queued among them; or that it had none. Nobody starts
+// archivedDeliveries lists what the environments of the archived branch b took: the deliveries of commits and teardowns to every
+// environment it had, newest first, the teardowns its archiving queued among them; null when it had none. Nobody starts
 // one there. It follows them with ctx.follow(path, tag) until every environment there is torn down, after which none has
 // another delivery. A page of nothing but teardowns that succeeded may leave out older ones still under way, so it reads
 // on until a page says, and follows that page beside the first.
@@ -117,7 +117,5 @@ export async function archivedDeliveries(ctx, b) {
     ctx.follow(deliveries, first.tag);
     if (page !== first) ctx.follow(path, page.tag);
   }
-  if (!first.data.deliveries.length) return [emptyCard("globe", "No environment", "No target delivered " + b.name + " while it lived.")];
-  return [card({ title: "Environments", meta: "Torn down when the branch was archived", class: "environment-card", "aria-label": "Deliveries of " + b.name },
-    deliveriesList({ ...ctx, can: () => false }, { branch: b.name }, first, false))];
+  return first.data.deliveries.length ? deliveriesList({ ...ctx, can: () => false }, { branch: b.name }, first, false) : null;
 }

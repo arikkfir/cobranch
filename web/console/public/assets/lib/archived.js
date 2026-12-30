@@ -8,7 +8,6 @@ import { fromNow, shortSHA, whenExactly } from "./format.js";
 import { principalFace, principalParts } from "./principal.js";
 import { go } from "./router.js";
 import { base, follows, me } from "./state.js";
-import { sectionFacets } from "./tabs.js";
 import { facet, ghostButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
 import { card, emptyCard, listOf, listRow } from "./ui/containers.js";
 import { formField, searchField, showError, textField } from "./ui/forms.js";
@@ -20,33 +19,6 @@ import { pill } from "./ui/status.js";
 // leaves the count out.
 export const archivedCount = (path) => apiPage(path + "/archived-branches?limit=1")
   .then((page) => ({ archivedCount: page.data.archivedCount, tag: page.tag }), () => ({}));
-
-// branchTabs are the tabs of an archived branch's page, by the name its address's tab= names: what it was, then its changes,
-// the runs it had and what its environments took; each counts as the page view it names.
-export const branchTabs = {
-  "": { label: "Overview", view: "repository.branch" },
-  changes: { label: "Files changed", view: "repository.changes" },
-  jobs: { label: "Jobs", view: "repository.runs" },
-  environment: { label: "Environment", view: "repository.environments" },
-};
-
-// tabShown is the tab that the page's address names, the overview when it names none it has.
-export const tabShown = () => {
-  const tab = new URLSearchParams(location.search).get("tab") || "";
-  return Object.hasOwn(branchTabs, tab) ? tab : "";
-};
-
-// branchFacets are the Facets of an archived branch's tabs, which name says whose they are, each a link to its page at hrefOf(tab),
-// the shown one current: Files changed, which a branch with changes to show has (hasChanges), with the files that the diff
-// at branchPath changes, and Jobs with the runs that runFilter finds.
-export const branchFacets = ({ path }, { name, shown, hasChanges, hrefOf, branchPath, runFilter }) => {
-  const counts = {
-    changes: () => api("GET", branchPath + "/diff-counts").then((c) => c.fileCount || null),
-    jobs: () => api("GET", path + "/runs?" + new URLSearchParams({ ...runFilter, limit: "1" })).then((page) => page.total || null),
-  };
-  return sectionFacets(name, Object.entries(branchTabs).filter(([t]) => hasChanges || t !== "changes")
-    .map(([t, { label }]) => ({ words: label, href: hrefOf(t), current: t === shown, count: counts[t] }))).el;
-};
 
 // archivedNamed finds the repository's branch of name archived last, among those whose names hold it, or null.
 export async function archivedNamed(path, name) {
@@ -233,8 +205,8 @@ function archivedRow({ path, at, can }, b) {
   can("repo.push") ? restoreButton(path, at, b, { inRow: true }) : null);
 }
 
-// restoreButton is Restore, which opens the dialog that restores b: a quiet one in a row, and a Secondary in b's notice.
-export const restoreButton = (path, at, b, { inRow = false } = {}) => (inRow ? ghostButton : secondaryButton)("Restore", { size: inRow ? "xs" : "s", glyph: "archive-restore", title: "Restore " + b.name, onclick: () => restoreDialog(path, at, b) });
+// restoreButton is Restore, which opens the dialog that restores b: a quiet one in a row, and a large Secondary on b's page.
+export const restoreButton = (path, at, b, { inRow = false } = {}) => (inRow ? ghostButton : secondaryButton)("Restore", { size: inRow ? "xs" : "l", glyph: "archive-restore", title: "Restore " + b.name, onclick: () => restoreDialog(path, at, b) });
 
 // restoreDialog asks for the name the archived branch b of the repository at path comes back under, the name it was
 // archived with until another is typed, and restores it: the same branch, live again at the head it was archived at,

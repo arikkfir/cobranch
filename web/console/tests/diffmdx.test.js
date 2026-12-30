@@ -76,7 +76,7 @@ globalThis.fetch = async (url, { method = "GET", body: sent } = {}) => {
   }
   return { status: 200, ok: true, headers: { get: () => null }, json: async () => body };
 };
-const { diffView } = await import("../public/assets/lib/diff.js");
+const { diffCards } = await import("./support/diffcards.js");
 
 const hunks = [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 1, lines: [{ kind: "removed", text: "a" }, { kind: "added", text: "b", newLine: 1 }] }];
 const settle = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0)); };
@@ -90,7 +90,7 @@ async function preview(f, layout, then) {
   stored.set("cobranch.diff.layout", layout);
   diff = { base: "b0", head: "h1", additions: 1, deletions: 1, filesLeftOut: 0, files: [{ additions: 1, deletions: 1, object: "o1", hunks, ...f }] };
   const at = { blob: (sha, path) => "/acme/web/blob/" + sha + "/" + path, tree: () => "/t", raw: () => "/r" };
-  const [parts] = await diffView("/orgs/acme/repos/web/diff?base=b0&head=h1", at);
+  const { el: parts } = await diffCards("/orgs/acme/repos/web/diff?base=b0&head=h1", at);
   await settle();
   if (then) {
     all(parts).find((el) => el.getAttribute("aria-label") === "Layout").children.find((b) => (b.value ?? b.getAttribute("value")) === then).click();
@@ -178,7 +178,7 @@ test("a diff renders its MDX pages one at a time, in its cards' order", async ()
     stored.set("cobranch.diff.markdown", "preview");
     diff = { base: "b0", head: "h1", additions: 2, deletions: 2, filesLeftOut: 0,
       files: ["a.mdx", "b.mdx", "c.mdx"].map((path) => ({ path, status: "modified", additions: 1, deletions: 1, object: path, hunks })) };
-    await diffView("/orgs/acme/repos/web/diff?base=b0&head=h1", { blob: () => "/b", tree: () => "/t", raw: () => "/r" });
+    await diffCards("/orgs/acme/repos/web/diff?base=b0&head=h1", { blob: () => "/b", tree: () => "/t", raw: () => "/r" });
     // Before any page renders, only the first is read.
     assert.deepEqual(order, ["a.mdx"]);
     await settle();

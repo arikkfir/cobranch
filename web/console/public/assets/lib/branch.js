@@ -6,6 +6,7 @@
 
 import { api, apiPage } from "./api.js";
 import { archivedNamed } from "./archived.js";
+import { branchPath, historyOf } from "./branchdata.js";
 import { archiveDialog, branchPill, editDescription, mayArchive } from "./branches.js";
 import { checksPart } from "./branchchecks.js";
 import { linkDialog } from "./branchissues.js";
@@ -16,7 +17,7 @@ import { reviewPart } from "./branchreviews.js";
 import { copyBranchName } from "./code.js";
 import { isTornDown } from "./deliveries.js";
 import { h } from "./dom.js";
-import { startDelivery } from "./environment.js";
+import { archivedDeliveries, startDelivery } from "./environment.js";
 import { commitLink, fromNow, plural, whenExactly } from "./format.js";
 import { commitRowOf } from "./history.js";
 import { icon } from "./icons.js";
@@ -64,17 +65,20 @@ let shownStop = { arrival: null, name: null };
 // anchoredStops are the stops that hold what older links to a part of the page name.
 const anchoredStops = { "#annotations": "checks", "#reviews": "review", "#reviewers": "review" };
 
+// stopInAddress is the stop of b that the page's address names, if any.
+export const stopInAddress = (b) => stopNamed(b, new URLSearchParams(location.search).get("tab") ?? "") ?? anchoredStops[location.hash];
+
 // stopOf is the stop whose part b's page shows: the one that its address names, or else the one that b stood at as the page
 // opened.
 function stopOf(b) {
-  const named = stopNamed(b, new URLSearchParams(location.search).get("tab") ?? "") ?? anchoredStops[location.hash];
+  const named = stopInAddress(b);
   if (named) return named;
   if (shownStop.arrival !== arrival) shownStop = { arrival, name: b.stops.at };
   return shownStop.name;
 }
 
-// partsOfStops draw what a branch's page shows of each of its stops, from what branchReads reads.
-const partsOfStops = { push: pushPart, checks: checksPart, preview: previewPart, review: reviewPart, queue: queuePart, live: livePart };
+// partsOfStops draw what the page of a branch, live or archived, shows of each of its stops, from what branchReads reads.
+export const partsOfStops = { push: pushPart, checks: checksPart, preview: previewPart, review: reviewPart, queue: queuePart, live: livePart };
 
 // branchPage is the page of the live branch b. It follows b, whose answer holds its stops, its annotations and its reviews,
 // and what the part that shows reads besides.
@@ -82,16 +86,15 @@ export async function branchPage(ctx, b) {
   const reads = branchReads(ctx, b);
   if (!b.base) return mainPage(ctx, b, reads);
   const stop = stopOf(b), [way, part] = await Promise.all([wayCard(ctx, b, stop, reads), partsOfStops[stop](ctx, b, reads)]);
-  return [h("div", { class: "branch-page" }, branchTop(ctx, b), settingsError(ctx.at, b), way, part)];
+  return [h("div", { class: "branch-page" }, branchTop(ctx, b, branchPill(shownStatus(b)), branchTools(ctx, b)), settingsError(ctx.at, b), way, part)];
 }
 
-// branchTop is the top of b's page: its name, its number and its status, what it says of itself, and who wants what of it,
-// with what can be done with it.
-function branchTop(ctx, b) {
-  const status = b.base ? branchPill(shownStatus(b)) : pill("Default branch");
+// branchTop is the top of b's page: its name, its number and status, the pill of how it stands, what it says of itself, and who
+// wants what of it, with tools, what can be done with it.
+export function branchTop(ctx, b, status, tools) {
   return h("div", { class: "branch-top" },
     pageHeader({ large: true, marksOver: true, title: b.name, mark: [b.base ? h("span", { class: "branch-number" }, "#" + b.number) : null, h("span", { class: "branch-copy" }, copyBranchName(b.name)), h("span", { class: "branch-status" }, status)] }),
-    h("div", { class: "branch-tools" }, branchTools(ctx, b)), b.base ? descriptionOf(ctx, b) : null, h("p", { class: "branch-facts" }, b.base ? branchFacts(ctx, b) : mainFacts(ctx, b)));
+    h("div", { class: "branch-tools" }, tools), b.base ? descriptionOf(ctx, b) : null, h("p", { class: "branch-facts" }, b.base ? branchFacts(ctx, b) : mainFacts(ctx, b)));
 }
 
 // branchTools are Preview, which opens the address of b's one environment that has one, what moves b on for a viewer who may,
@@ -159,9 +162,13 @@ async function wayCard(ctx, b, shown, reads) {
   const failedAt = stops[stops.at]?.state === "failed" && { preview: reads.previews, live: reads.lives }[stops.at];
   const [commit, environments, failedRun] = await Promise.all([isMerged ? reads.commit().catch(unread) : undefined, failedAt ? failedAt().then((r) => r.environments, unread) : undefined, stops.at === "queue" ? reads.failedRun().catch(unread) : undefined]);
   const way = wayOf(b, { viewerID: me?.id, mayLink: holdsIssues(ctx.org, "issues.write"), mayArchive: mayArchive(b, ctx.can), mergeSHA: commit?.landing?.commitSHA, environments, failedRun });
-  return card({ tag: "section", class: "branch-way", "aria-label": "Its way to main" }, waySentence(way.tone, way.lead, said(ctx, b, way.rest)),
-    branchStops("The stops of #" + b.number, stops, { size: "large", selected: shown, linkOf: (name) => ({ href: ctx.at.branchPage(b.name, name), "data-nav": "" }) }));
+  return wayOver(ctx, b, way, shown);
 }
+
+// wayOver is the card that says way, how b stands (wayOf) or ended, over its stops, of which shown is the one whose part shows;
+// without the stops, which a visitor may not read, it says that alone.
+export const wayOver = (ctx, b, { tone, lead, rest }, shown) => card({ tag: "section", class: "branch-way", "aria-label": "Its way to main" }, waySentence(tone, lead, said(ctx, b, rest)),
+  b.stops ? branchStops("The stops of #" + b.number, b.stops, { size: "large", selected: shown, linkOf: (name) => ({ href: ctx.at.branchPage(b.name, name), "data-nav": "" }) }) : null);
 
 // waySentence is how a branch stands: lead in tone, null for one that asks for nothing, then rest.
 const waySentence = (tone, lead, rest) => h("p", { class: "branch-way-words" + (tone ? " tone-" + tone : "") }, h("strong", {}, lead), " ", rest);
@@ -170,9 +177,8 @@ const waySentence = (tone, lead, rest) => h("p", { class: "branch-way-words" + (
 // first-parent history, as many as it is ahead, which are exactly those while none of them is a merge, and its files.
 async function pushPart({ path, at, can }, b) {
   if (!b.ahead) return branchPart("Push", { note: aheadWords(b) }, partNote(pushSays(b, mayArchive(b, can))), hasChange(b) ? link(wholeChange(), at.changes(b.name), { "data-nav": "" }) : null);
-  const branchPath = path + "/branches/" + encodeURIComponent(b.name);
-  const [page, counts, change] = await Promise.all([apiPage(path + "/commits?" + new URLSearchParams({ branch: b.name, limit: Math.min(b.ahead, commitCount) })),
-    ...["/diff-counts", "/diff"].map((read) => api("GET", branchPath + read).catch(() => null))]);
+  const [page, counts, change] = await Promise.all([apiPage(path + "/commits?" + new URLSearchParams({ ...historyOf(b), limit: Math.min(b.ahead, commitCount) })),
+    ...["/diff-counts", "/diff"].map((read) => api("GET", branchPath(path, b) + read).catch(() => null))]);
   const changes = counts && [" · " + plural(counts.fileCount, "file"), counts.additions + counts.deletions ? [" · ", diffStat(counts.additions, counts.deletions)] : null];
   return branchPart("Push", { note: [aheadWords(b), changes] }, commitsCard(at, page.data.commits, b), b.ahead > commitCount ? moreCommits(allCommits(b.ahead), at.history(b.name)) : null,
     counts?.fileCount === 0 ? null : filesOf(at.changes(b.name), change?.files ?? [], counts));
@@ -206,6 +212,7 @@ function environmentsCard(ctx, b, environments, { isLive = false } = {}) {
 
 // previewPart is b's own environments, which the page follows.
 async function previewPart(ctx, b, reads) {
+  if (b.archivedAt) return pastPreviews(ctx, b);
   const { path, tag, environments } = await reads.previews();
   ctx.follow(path, tag);
   if (environments.length) return branchPart("Preview", { note: said(ctx, b, previewNote(environments, b.head)) }, environmentsCard(ctx, b, environments));
@@ -215,8 +222,15 @@ async function previewPart(ctx, b, reads) {
     : ["No target under ", h("code", {}, "delivery"), " in ", h("code", {}, "/cobranch.yaml"), " on main matches this branch."]));
 }
 
+// pastPreviews is what the environments of b, an archived branch, took, and the teardowns that its archiving queued.
+async function pastPreviews(ctx, b) {
+  const deliveries = await archivedDeliveries(ctx, b);
+  return deliveries ? branchPart("Preview", { note: "Torn down" }, card({}, deliveries)) : branchPart("Preview", {}, partNote("Nothing delivered it while it lived."));
+}
+
 // livePart is main's environments, which the page follows, and how they stand with b, once it merged.
 async function livePart(ctx, b, reads) {
+  if (b.archivedAt && b.status !== "merged") return branchPart("Live", { note: "Not merged" }, partNote("main never took it."));
   const [{ path, tag, environments }, commit] = await Promise.all([reads.lives(), b.status === "merged" ? reads.commit().catch(() => undefined) : undefined]);
   ctx.follow(path, tag);
   return branchPart("Live", { note: said(ctx, b, liveNote(b, environments, commit?.landing?.commitSHA)) },
@@ -230,7 +244,7 @@ async function mainPage(ctx, b, reads) {
   const lives = await reads.lives();
   const [checks, page] = await Promise.all([checksPart(ctx, b, { environments: lives.environments }), apiPage(path + "/commits?" + new URLSearchParams({ branch: b.name, limit: commitCount }))]);
   ctx.follow(lives.path, lives.tag);
-  return [h("div", { class: "branch-page" }, branchTop(ctx, b), settingsError(at, b), checks,
+  return [h("div", { class: "branch-page" }, branchTop(ctx, b, pill("Default branch"), branchTools(ctx, b)), settingsError(at, b), checks,
     lives.environments.length ? branchPart("Live", { note: said(ctx, b, previewNote(lives.environments, b.head)) }, environmentsCard(ctx, b, lives.environments, { isLive: true })) : null,
     b.requirements ? branchPart("What it asks of a merge", {}, mergeCard(ctx, b, null)) : null,
     branchPart("Latest commits", {}, commitsCard(at, page.data.commits, b), moreCommits("All its commits", at.history(b.name))))];

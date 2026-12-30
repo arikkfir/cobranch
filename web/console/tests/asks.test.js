@@ -1,4 +1,4 @@
-// Tests of what asks first, in a dialog, before it goes (lib/annotations.js, lib/runs.js): an annotation that is deleted
+// Tests of what asks first, in a dialog, before it goes (lib/branchchecks.js, lib/runs.js): an annotation that is deleted
 // and a run that is cancelled. What a dialog does as its action runs is in dialog.test.js. Run with
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
@@ -21,7 +21,7 @@ globalThis.fetch = (url, { method = "GET", headers = {} } = {}) => {
   asked.push([method, new URL(url, "http://console.test").pathname, headers["If-Match"]].filter(Boolean));
   return Promise.resolve({ status: 204, ok: true, headers: { get: () => null }, json: async () => null });
 };
-const { commitAnnotations } = await import("../public/assets/lib/annotations.js");
+const { checkLine } = await import("../public/assets/lib/branchchecks.js");
 const { runActions } = await import("../public/assets/lib/runs.js");
 const { setMe } = await import("../public/assets/lib/state.js");
 
@@ -33,7 +33,7 @@ const buttonIn = (el, words) => el.querySelectorAll("button").find((button) => (
 const path = "/orgs/acme/repos/web", sha = "4be19c07aa";
 const annotation = { name: "ci/test", status: "failed", summary: "", version: 3, startedAt: "2026-12-01T10:00:00Z", completedAt: "2026-12-01T10:01:12Z", principal: { id: "p1", kind: "user", displayName: "Noa Levi", username: "noa" } };
 const run = { number: 7, state: "running", job: { displayName: "Test" } };
-const annotationsFor = (...permissions) => commitAnnotations(path, { sha, annotations: [annotation] }, (p) => permissions.includes(p));
+const annotationsFor = (...permissions) => checkLine({ path, can: (p) => permissions.includes(p) }, { name: annotation.name, annotation }, { pageOf: () => null, commit: { sha } });
 
 test("what can't be undone asks first, and is done once its button is pressed", async (t) => {
   const cases = [

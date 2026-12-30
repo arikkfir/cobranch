@@ -12,8 +12,8 @@
 /* The Delivery of a repository: how its environments stand, over them and the targets that make them. */
 .delivery-page { display: flex; flex-direction: column; gap: var(--space-20); }
 .delivery-page > .targets-card { margin-top: var(--space-12); }
-/* The card of the deliveries that an archived branch had, and a repository's targets. */
-.environment-card, .targets-card { align-self: stretch; container-type: inline-size; }
+/* The card of a repository's targets. */
+.targets-card { align-self: stretch; container-type: inline-size; }
 .delivery-failed { color: var(--color-status-danger-fg); white-space: normal; overflow-wrap: anywhere; }
 .environment-sha { flex: none; padding-top: 1px; font: var(--text-code-small-regular); }
 .environment-sha-plain { color: var(--color-fg-muted); }

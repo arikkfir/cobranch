@@ -78,7 +78,7 @@ globalThis.fetch = (url) => {
   }
   return new Promise(() => {});
 };
-const { diffView } = await import("../public/assets/lib/diff.js");
+const { diffCards } = await import("./support/diffcards.js");
 
 // line is a line of kind with text, numbered as the hunk goes.
 const context = (text) => ({ kind: "context", text, oldLine: 1, newLine: 1 });
@@ -115,7 +115,7 @@ test("drawing Split's lines", async (t) => {
     await t.test(c.name, async () => {
       lines = c.lines;
       const at = { blob: (sha, path) => "/acme/web/blob/" + sha + "/" + path };
-      const [parts] = await diffView("/orgs/acme/repos/web/branches/x/diff", at);
+      const { el: parts } = await diffCards("/orgs/acme/repos/web/branches/x/diff", at);
       assert.deepEqual(rowsOf(parts), c.want);
     });
   }

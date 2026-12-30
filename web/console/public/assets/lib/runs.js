@@ -10,7 +10,7 @@ import { reasonOf, runWords } from "./sentences/runs.js";
 import { inFigures } from "./sentences/words.js";
 import { follows } from "./state.js";
 import { dangerButton, ghostButton, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
-import { card, cardNote, emptyCard, listOf, listRow, rowAside } from "./ui/containers.js";
+import { card, cardNote, listOf, listRow, rowAside } from "./ui/containers.js";
 import { statusIcon } from "./ui/status.js";
 
 // The run states, drawn as the annotation statuses are.
@@ -133,25 +133,6 @@ export const pushRuns = (path, b, sha) => path + "/runs?" + new URLSearchParams(
 // older runs, queued before these, so the time would come out too short.
 export const tookInAllKept = (runs) =>
   (runs.length && runs.length < pushRunCount ? keptCurrent(() => tookInAll(runs), runs.some((r) => !r.endedAt)) : null);
-
-// branchJobs is the Jobs tab of an archived branch b: its pushes, newest first by when their first run was queued (pushOf), of
-// which the two newest show, and a line opens the rest, a hundred runs at a time. A request that fails says so and draws none.
-// It follows the runs it read with follow(path, tag), until the viewer opens earlier pushes, which a page drawn again would
-// close.
-export async function branchJobs(path, at, b, fail, follow) {
-  try {
-    const page = await branchRuns(path, b);
-    follow(page.path, page.tag);
-    if (!page.runs.length) return [emptyCard("play", "No runs on this branch", "No job ran on it while it lived.")];
-    const shown = [b.head, ...pushesIn(page.runs, new Set([b.head]))].slice(0, 2), seen = new Set(shown), draw = (sha) => pushOf(path, at, b, sha);
-    const earlier = pushesIn(page.runs, seen);
-    const rest = earlier.length ? openedLine(earlierWords(earlier.length), async () => [...await pushesOf(earlier, seen, draw), olderPushes(page.next, seen, draw, fail)], fail) : olderPushes(page.next, seen, draw, fail);
-    return [...await pushesOf(shown, seen, draw), rest].filter(Boolean);
-  } catch (err) {
-    fail(err);
-    return [];
-  }
-}
 
 // branchRuns reads the hundred latest runs of b: them, the path that a page follows them at, with its tag, and next, the path
 // of the hundred before, if any.

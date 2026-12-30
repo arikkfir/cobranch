@@ -18,16 +18,17 @@ const joined = (parts) => parts.flatMap((part, i) => [i === 0 ? "" : i === parts
 
 // changeOpening is what the page opens with: how many commits branch b brings, and how many files they change, unless that
 // isn't known.
-export function changeOpening({ ahead }, fileCount) {
-  if (fileCount === undefined) return ahead ? opening(ahead, "commit") + " to review." : "A change to review.";
+export function changeOpening({ ahead, archivedAt }, fileCount) {
+  if (fileCount === undefined) return ahead ? opening(ahead, "commit") + (archivedAt ? "." : " to review.") : archivedAt ? "Its change." : "A change to review.";
   if (!fileCount) return "This branch changes no file.";
-  return (ahead ? opening(ahead, "commit") + (ahead === 1 ? " changes " : " change ") : "This branch changes ") + plural(fileCount, "file") + ".";
+  return (ahead ? opening(ahead, "commit") + (ahead === 1 ? " changes " : " change ") : archivedAt ? "It changed " : "This branch changes ") + plural(fileCount, "file") + ".";
 }
 
 // changeStanding is what follows it: where the review of b's head stands, and the tone that says whom it waits for. verdict
 // is the state of the viewer's review of the head, if any, and mayApprove whether an approval of theirs would count.
 export function changeStanding(b, { verdict, viewerID, mayApprove = false } = {}) {
   if (b.status === "merged") return ["It’s merged."];
+  if (b.archivedAt) return ["It was archived without merging."];
   if (verdict === "approved") return ["You approved it.", "success"];
   if (verdict === "changes_requested") return ["You asked for changes.", "warning"];
   const missing = missingApprovals(b), reviewers = checksOf(b, "reviewer").filter((c) => !c.met), awaited = reviewers.filter((c) => isReviewable(c.reviewerState)), stuck = reviewers.find((c) => !isReviewable(c.reviewerState));

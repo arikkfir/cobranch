@@ -55,7 +55,8 @@ const queueNote = (queue) => {
   return { waiting: "Ready to merge", failed: "Taken out", skipped: "Not merged" }[state];
 };
 
-const liveNote = ({ state, environments, since }, isMerged, now) => {
+const liveNote = ({ state, environments, since }, isMerged, now, wasArchived) => {
+  if (wasArchived) return "Not merged";
   if (state === "skipped") return isMerged ? "Not delivered anywhere" : "Nothing follows main";
   if (state === "done") return since ? environmentsOf(environments.length ? environments : [{ name: "live" }]) + ", " + momentOf(since, now) : "Delivered";
   return { not_started: "After the merge", running: "Delivering", waiting: "Paused", failed: "Delivery failed" }[state];
@@ -63,7 +64,7 @@ const liveNote = ({ state, environments, since }, isMerged, now) => {
 
 // stopNotes are the words under each of a branch's stops, by the stop's name.
 export const stopNotes = ({ at, push, checks, preview, review, queue, live }, now = new Date()) => ({
-  push: pushNote(push), checks: checksNote(checks), preview: previewNote(preview), review: reviewNote(review), queue: queueNote(queue), live: liveNote(live, at === "live", now) });
+  push: pushNote(push), checks: checksNote(checks), preview: previewNote(preview), review: reviewNote(review), queue: queueNote(queue), live: liveNote(live, at === "live", now, queue?.state === "skipped") });
 
 // lines are what a branch waits for at each stop, by how the stop stands.
 const lines = {

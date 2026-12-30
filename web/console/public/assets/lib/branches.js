@@ -6,11 +6,10 @@ import { markCode } from "./codemarks.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { plural, shownTask } from "./format.js";
-import { writtenFrame } from "./markdown.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { principal } from "./principal.js";
 import { reviewerState, reviewerStates, reviewingShort } from "./reviewerdata.js";
-import { card, cardBody, listOf, listRow } from "./ui/containers.js";
+import { listOf, listRow } from "./ui/containers.js";
 import { formField, textArea } from "./ui/forms.js";
 import { pill } from "./ui/status.js";
 
@@ -124,10 +123,6 @@ export function broughtByLink(at, b, words = b.name) {
   return h("a", { class: "row-branch", href: b.archived ? at.archived(b.id) : at.branchPage(b.name), "data-nav": "", title: said, "aria-label": words ? null : said },
     at.branchIcon(b), words);
 }
-
-// descriptionCard is the Description card of an archived branch b: what it said of itself, as a pull request's description
-// does, rendered; null for one that said nothing.
-export const descriptionCard = (b) => (b.description?.description ? card({ title: "Description" }, cardBody(writtenFrame(b.description.descriptionHTML))) : null);
 
 // editDescription opens Edit description, which replaces b's description with the one it holds, from the version
 // the page shows: a change someone made meanwhile refuses it, and stays theirs until its writer has seen it.

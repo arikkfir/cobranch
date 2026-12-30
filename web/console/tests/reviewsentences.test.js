@@ -24,14 +24,18 @@ test("what the page opens with", async (t) => {
     { ahead: 2, files: 0, want: "This branch changes no file." },
     { ahead: 2, files: undefined, want: "Two commits to review." },
     { ahead: undefined, files: undefined, want: "A change to review." },
+    { ahead: 2, archivedAt: "2026-12-28T10:00:00Z", files: undefined, want: "Two commits." },
+    { ahead: 0, archivedAt: "2026-12-28T10:00:00Z", files: 3, want: "It changed 3 files." },
+    { ahead: undefined, archivedAt: "2026-12-28T10:00:00Z", files: undefined, want: "Its change." },
   ];
-  for (const { ahead, files, want } of cases) await t.test(want, () => assert.equal(changeOpening({ ahead }, files), want));
+  for (const { files, want, ...b } of cases) await t.test(want, () => assert.equal(changeOpening(b, files), want));
 });
 
 test("where its review stands", async (t) => {
   const mine = { viewerID: noa.id, mayApprove: true };
   const cases = [
     { name: "merged", b: branchOf([], [], { status: "merged" }), standing: { verdict: "approved" }, want: ["It’s merged."] },
+    { name: "archived without a merge", b: branchOf([approvals(0, 1)], [], { archivedAt: "2026-12-28T10:00:00Z" }), standing: mine, want: ["It was archived without merging."] },
     { name: "the viewer approved it", b: branchOf([approvals(1, 2)]), standing: { ...mine, verdict: "approved" }, want: ["You approved it.", "success"] },
     { name: "they asked for changes", b: branchOf([approvals(0, 1)]), standing: { ...mine, verdict: "changes_requested" }, want: ["You asked for changes.", "warning"] },
     { name: "it needs theirs by name", b: branchOf([reviewer(dana), reviewer(noa)]), standing: mine, want: ["It waits for your review.", "warning"] },

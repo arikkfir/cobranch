@@ -14,7 +14,7 @@ import (
 // branch's tip then and its head to its head, or, for one that merged at its head, from the tip its merge was made
 // onto, so it still shows what it merged. It takes repo.read, answers repos.ErrNotFound for an ID no archived branch
 // of the repository has, and branch.no_base for one archived while the repository had no default branch. filter
-// holds it to what it names, as DiffFilter has it. The archived branch's page shows it as Files changed.
+// holds it to what it names, as DiffFilter has it. The archived branch's page shows it as its change.
 func (s *Service) ArchivedBranchDiff(ctx context.Context, v Viewer, repoID, id uuid.UUID, filter DiffFilter) (Diff, error) {
 	ctx, span := tracer.Start(ctx, "code.Service.ArchivedBranchDiff")
 	defer span.End()

@@ -2,6 +2,7 @@
 // then everyone who reviews its head, and how each stands; and the viewer's own review.
 
 import { api } from "./api.js";
+import { branchPath } from "./branchdata.js";
 import { branchPart, foldOf, foldedText, partNote, said } from "./branchparts.js";
 import { messageNodes } from "./chat.js";
 import { openThread } from "./conversationhost.js";
@@ -29,7 +30,7 @@ const shownThreadCount = 3;
 // reviewPart is the part Review of b.
 export async function reviewPart(ctx, b, reads) {
   const { path, at, can } = ctx, reviewers = reviewersIn(b), holding = holdingReview(b, reviewers), others = reviewers.filter((r) => r !== holding);
-  const isOpen = !["merged", "empty"].includes(b.status), { openThreadCount } = b.stops.review;
+  const isOpen = !b.archivedAt && !["merged", "empty"].includes(b.status), { openThreadCount } = b.stops.review;
   const [threads, pusher] = await Promise.all([holding ? threadsOf(ctx, b, holding.review) : [], me && b.commit ? reads.commit().then((c) => c.push?.pusher, () => undefined) : undefined]);
   const standing = viewerStanding(b, can, pusher), earlier = reviewers.flatMap((r) => r.earlier.map((review) => ({ ...r, review, says: null, pill: verdictOf(review), asks: null })))
     .sort((x, y) => y.review.submittedAt.localeCompare(x.review.submittedAt));
@@ -67,7 +68,7 @@ function askButton({ path, fail }, b, username, asks) {
 // threadsOf draw the first of the comments that review left open on b, each with the lines it is on. What can't be read of
 // them leaves the review to its own words.
 async function threadsOf(ctx, b, review) {
-  const chat = await api("GET", ctx.path + "/branches/" + encodeURIComponent(b.name) + "/chat?limit=100").catch(() => ({ threads: [] }));
+  const chat = await api("GET", branchPath(ctx.path, b) + "/chat?limit=100").catch(() => ({ threads: [] }));
   return Promise.all(chat.threads.filter((t) => t.reviewID === review.id && !t.resolvedAt).slice(0, shownThreadCount).map((t) => openComment(ctx, t)));
 }
 

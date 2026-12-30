@@ -173,6 +173,18 @@ const ways = { push: pushWay, checks: checksWay, preview: previewWay, review: re
 // which one says why its delivery failed; and failedRun the run that had the merge queue take it out.
 export const wayOf = (b, viewer = {}) => ways[b.stops.at](b, { now: new Date(), ...viewer });
 
+// endedOf is how b, an archived branch, ended, as wayOf has it: whether it merged, by whom and when, then who archived it, and
+// what became of the commits that main lacks.
+export function endedOf(b, now = new Date()) {
+  const by = b.archivedBy, when = " archived it " + atWhen(b.archivedAt, now);
+  if (b.status === "merged") {
+    const isOne = by && !autoMergedFor(b) && b.merge?.by?.id === by.id;
+    return { tone: null, lead: "Merged, then archived.", rest: [unstopped(mergedHow(b, now)) + (isOne ? ", and" + when : by ? ", and " + by.displayName + when : ", and it was archived " + atWhen(b.archivedAt, now)) + "."] };
+  }
+  const lost = b.ahead === undefined ? "The commits that main lacks are on no branch." : !b.ahead ? "main has every commit of it." : b.ahead === 1 ? "Its commit is on no branch." : "Its " + b.ahead + " commits are on no branch.";
+  return { tone: null, lead: "Never merged.", rest: [(by ? by.displayName + when : "It was archived " + atWhen(b.archivedAt, now)) + ". " + lost] };
+}
+
 // purposeOf is what whoever is behind b wants of it, or did, after their name: of a branch other than main, what it would
 // merge or merged. principal is who merged it, or whom it merged for, in place of its author; null for one since gone. One
 // that merged by itself has lead, what comes before the name.
@@ -183,21 +195,21 @@ export function purposeOf(b, now = new Date()) {
     return { principal: b.merge?.by ?? null, words: ["merged " + (count ? inFigures(count, "commit") : "it") + " into ", main, when] };
   }
   if (b.ahead === undefined) return { words: ["pushed ", commit(b.head), ", to merge into ", main] };
-  return b.ahead ? { words: ["wants to merge " + inFigures(b.ahead, "commit") + " into ", main] } : { words: ["has nothing to merge into ", main] };
+  return b.ahead ? { words: [(b.archivedAt ? "wanted" : "wants") + " to merge " + inFigures(b.ahead, "commit") + " into ", main] } : { words: [(b.archivedAt ? "had" : "has") + " nothing to merge into ", main] };
 }
 
 // aheadWords is how far b is from its base: "37 commits ahead of main, 5 behind", or what it brought once it merged.
 export function aheadWords(b) {
   if (b.status === "merged") return b.stops.push.commitCount ? inFigures(b.stops.push.commitCount, "commit") + " merged into main" : "Merged into main";
-  if (b.ahead === undefined) return "Cobranch is counting what it brings";
+  if (b.ahead === undefined) return b.archivedAt ? "Its commits were never counted" : "Cobranch is counting what it brings";
   if (!b.ahead) return "Nothing ahead of main";
   return inFigures(b.ahead, "commit") + " ahead of main" + (b.behind ? ", " + b.behind + " behind" : "");
 }
 
 // pushSays is what the part Push says of a branch whose commits it can't list: that main has them, that nobody counted them yet,
 // or that there are none to merge, which mayArchive may archive.
-export const pushSays = (b, mayArchive) => (b.status === "merged" ? "main has every commit of it." : b.ahead === undefined ? "Its commits and files show here once Cobranch has worked out the push."
-  : "main has every commit of it already. Push one more" + (mayArchive ? ", or archive it." : "."));
+export const pushSays = (b, mayArchive) => (b.status === "merged" ? "main has every commit of it." : b.ahead === undefined ? (b.archivedAt ? "It was archived before Cobranch worked out what it brought." : "Its commits and files show here once Cobranch has worked out the push.")
+  : "main has every commit of it already." + (b.archivedAt ? "" : " Push one more" + (mayArchive ? ", or archive it." : ".")));
 
 // checksNote is how the checks on commit sha stand, those that b's base asks for or, of a branch that nothing is asked of, all.
 export function checksNote({ requiredCount, requiredPassedCount, count, passedCount }, sha) {
@@ -229,6 +241,7 @@ export function reviewNote(b) {
 export function queueNote(b, { length, checks, now = new Date() } = {}) {
   const { queue } = b.stops, ended = b.autoMergeEnded, candidate = b.autoMerge?.queue?.candidate;
   if (b.status === "merged") return b.merge ? "Merged " + dayWhen(b.merge.at, now) : "Merged";
+  if (b.archivedAt) return "Not merged";
   if (!queue) return null;
   if (candidate) return capitalized(candidateWords(candidate)) + (checks?.count ? " · " + checks.passedCount + " of " + checks.count + " checks passed" : "");
   if (queue?.position) return length > 1 ? placeOf(queue.position) + " of " + length : placeInLine(queue.position);
@@ -239,6 +252,7 @@ export function queueNote(b, { length, checks, now = new Date() } = {}) {
 export function queueSays(b, { timeoutSeconds, now = new Date() } = {}) {
   const a = b.autoMerge, ended = b.autoMergeEnded, holder = a?.holder.displayName, candidate = a?.queue?.candidate;
   if (b.status === "merged") return mergedSays(b);
+  if (b.archivedAt) return ["It was archived before anyone " + (ended?.reason === "ejected" ? "queued it again." : "merged it.")];
   if (!b.stops.queue) return ["Only members see whether it is in the merge queue. The queue merges main in, runs the checks again, and then moves main."];
   if (candidate) return ["Built " + dayWhen(candidate.since, now) + " with main at ", commit(candidate.base), ", for " + holder + ". main moves to it once every check has ended well."];
   if (a?.queue) return [holder + " added it " + dayWhen(a.since, now) + ". The queue tests one branch at a time, each with main as it then is" + (timeoutSeconds ? ", and takes out one that doesn’t finish within " + timeoutWords(timeoutSeconds) + "." : ".")];

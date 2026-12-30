@@ -65,7 +65,7 @@ const cases = [
   { name: "merged, its delivery failed", stops: merged({ state: "failed" }), line: "Merged, its delivery failed", notes: { live: "Delivery failed" } },
   { name: "merged where nothing follows main", stops: merged({ state: "skipped", environments: [] }), line: "Merged", notes: { live: "Not delivered anywhere" } },
   { name: "nothing follows main", stops: changed({ live: { state: "skipped", environments: [] } }), line: "Every requirement is met", notes: { live: "Nothing follows main" } },
-  { name: "archived without a merge", stops: changed({ at: "checks", preview: { tornDown: true }, queue: { state: "skipped" }, live: { state: "skipped" } }), line: "Archived without a merge", notes: { preview: "Torn down", queue: "Not merged" } },
+  { name: "archived without a merge", stops: changed({ at: "checks", preview: { tornDown: true }, queue: { state: "skipped" }, live: { state: "skipped" } }), line: "Archived without a merge", notes: { preview: "Torn down", queue: "Not merged", live: "Not merged" } },
 ];
 
 test("what a branch's stops say", async (t) => {
