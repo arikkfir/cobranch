@@ -80,7 +80,7 @@ export function tasksNote(month) {
   if (!month.tasks) return "None this month";
   return month.tasks.toLocaleString("en") + " this month" + (month.outcomes?.succeededCount ? ", " + month.outcomes.succeededCount.toLocaleString("en") + " succeeded" : "");
 }
-export const setupNote = ({ model, cap }) => (model ? separated([model, cap ? money(cap) + " a task" : "no cap"]).join("") : "No model yet");
+export const setupNote = ({ model, cap, retiredAt }) => (model ? separated([model, cap ? money(cap) + " a task" : "no cap"]).join("") : retiredAt ? "As it was" : "No model yet");
 
 const ordinals = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
 // nth is the place of a count in words up to the tenth, and in figures past it: 11th, 21st.

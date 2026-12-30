@@ -10,7 +10,7 @@ Object.assign(globalThis, { requestAnimationFrame: () => 0, getComputedStyle: ()
 const { assignTask, newAgent } = await import("../public/assets/lib/agentdialogs.js");
 const { setRoles } = await import("../public/assets/lib/state.js");
 
-const org = { slug: "acme", name: "Acme" }, prefix = "/orgs/acme";
+const org = { slug: "acme", name: "Acme", viewerPermissions: ["org.read"] }, prefix = "/orgs/acme";
 const builder = { id: "a1", name: "Builder", cap: "8.00" }, links = { id: "a2", name: "Links", repositoryID: "r2" };
 
 // sent are the bodies of what the dialogs sent, by path.
@@ -64,11 +64,12 @@ test("what waits before a task isn't said where it can't be read", async () => {
 });
 
 test("a new agent starts with a name and a username that fits it, and takes the roles that are picked", async () => {
-  setRoles([{ id: "o1", name: "Member" }, { id: "o2", name: "Guest" }]);
+  setRoles([{ id: "o1", name: "Member", permissions: ["org.read"] }, { id: "o2", name: "Owner", permissions: ["org.read", "org.manage"] }]);
   const { dialog, field } = await opened(() => newAgent(org, () => false, { name: "Scout", description: "Looks things up", instructions: "Push nothing." }));
   assert.deepEqual(["Name", "Username", "Description", "Instructions"].map((label) => field(label).value), ["Scout", "scout", "Looks things up", "Push nothing."]);
   const press = (words) => dialog.querySelectorAll("button").find((button) => (button.getAttribute("aria-label") ?? wordsOf(button)) === words).click();
-  const rows = () => dialog.querySelectorAll(".agent-role").map((row) => row.querySelectorAll("select"));
+  const rows = () => dialog.querySelectorAll(".agent-row").map((row) => row.querySelectorAll("select"));
+  assert.deepEqual(choices(rows()[0][0]), ["No role", "Member"]);
   await choose(rows()[0][0], "o1");
   press("Add another role");
   press("Add another role");

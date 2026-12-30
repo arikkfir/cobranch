@@ -26,7 +26,7 @@ const modelPath = (org, m) => "/orgs/" + org.slug + "/models/" + encodeURICompon
 // showModels is Settings · Models: the providers the organization's agents reach, each through one of its secrets, those
 // the installation knows that it hasn't connected, and its models, which the installation's catalog lists of those
 // providers and its agents pick from: their prices, the agents on them and the default a new agent starts on. The
-// catalog prices every call. What a task may spend is its agent's cap, in Settings · Agents. It follows both lists while
+// catalog prices every call. What a task may spend is its agent's cap, on the agent's Setup. It follows both lists while
 // it shows, and draws itself again once one changes, here or elsewhere, keeping what the viewer typed in its filter.
 async function showModels(org, main, can) {
   const error = failure();

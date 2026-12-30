@@ -262,7 +262,14 @@ export const sentences = (...list) => h("div", { class: "sentences" }, list);
 
 // sentence is a Sentence: a setting read as words, of strings and Editable words, over a line that says why a change to
 // one of them was refused, until the next.
-export const sentence = (...content) => h("div", { class: "sentence" }, h("p", { class: "sentence-words" }, content), h("p", { class: "sentence-refusal", role: "alert" }));
+export const sentence = (...content) => h("div", { class: "sentence" }, h("p", { class: "sentence-words" }, joined(content.flat(Infinity))), h("p", { class: "sentence-refusal", role: "alert" }));
+
+// joined is parts with the comma or the full stop that follows an Editable word on the word's own line, since a line may end
+// after a button, whatever comes next.
+const joined = (parts) => parts.reduce((line, part) => {
+  const sign = typeof part === "string" && line.at(-1)?.tagName === "BUTTON" ? part.match(/^[.,:]/)?.[0] : null;
+  return sign ? [...line.slice(0, -1), h("span", { class: "sentence-joint" }, line.at(-1), sign), part.slice(1)] : [...line, part];
+}, []);
 
 // showRefusal has the Sentence that holds el, an Editable word, say why a change to it was refused, or nothing.
 export const showRefusal = (el, why) => el.closest(".sentence")?.querySelector(".sentence-refusal").replaceChildren(...(why ? [icon("circle-alert"), h("span", {}, why)] : []));
