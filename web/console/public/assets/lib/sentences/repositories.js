@@ -43,11 +43,16 @@ export const moreBranches = (count, stageName, isCut) => (isCut ? "At least " : 
 // repositoriesStanding is what an organization's list says first of its count repositories: how many of them move, and how
 // many wait for the viewer, in the end where some do.
 export function repositoriesStanding(count, movingCount, needCount) {
-  const now = opening(count, "repository", "repositories") + ".", isOne = count === 1;
-  const moving = isOne ? (movingCount ? "It is moving" : "It is quiet") : movingCount ? opening(movingCount, "is", "are") + " moving" : "None is moving";
+  const now = opening(count, "repository", "repositories") + ".", moving = movingWords(count, movingCount), isOne = count === 1;
   if (!needCount) return { now, rest: moving + "." };
   return { now: now + " " + moving + ", and", rest: isOne ? "it waits for you." : inWords(needCount) + (needCount === 1 ? " waits for you." : " wait for you."), waits: true };
 }
+
+const movingWords = (count, movingCount) => (count === 1 ? (movingCount ? "It is moving" : "It is quiet") : movingCount ? opening(movingCount, "is", "are") + " moving" : "None is moving");
+
+// publicStanding is what it says first to a visitor of the organization orgName, of its count public repositories.
+export const publicStanding = (orgName, count, movingCount) => (count ? { now: orgName + " has " + countOf(count, "public repository", "public repositories") + ".", rest: movingWords(count, movingCount) + "." }
+  : { now: orgName + " has no public repository yet.", rest: "Its members see the rest once they sign in." });
 
 // noRepositories is what it says of none, a lead and the rest.
 export const noRepositories = ["No repositories yet.", "A repository holds code, its branches, jobs and deliveries."];
@@ -75,5 +80,7 @@ export function welcome(me, { isMember, isOpen, needCount, isWhole }) {
   return { now, rest: (isWhole ? opening(needCount, "branch waits", "branches wait") : "At least " + countOf(needCount, "branch waits", "branches wait")) + " for you.", waits: true };
 }
 
-// visitorNote is what a visitor may do in a public repository, which is to read, signed in or not.
-export const visitorNote = (me) => "You can read the code, the branches, their reviews and their runs. " + (me ? "To push, review, comment or ask, join their organization." : "Members sign in to push, review, comment or ask.");
+// visitorNote is what a visitor may do in a public repository, which is to read, signed in or not. It tells whoever is signed
+// in that they visit the organization visitedName, where the page is one's.
+export const visitorNote = (me, visitedName) => (me && visitedName ? "You are visiting " + visitedName + ". " : "") + "You can read the code, the branches, their reviews and their runs. "
+  + (me ? "To push, review, comment or ask, join " + (visitedName ? "it." : "their organization.") : "Members sign in to push, review, comment or ask.");

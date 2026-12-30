@@ -41,6 +41,9 @@ export const previewHeaders = () => scope ? { "Cobranch-Preview": scope } : {};
 // previewing is whether the tab previews.
 export const previewing = () => scope !== null;
 
+// previewsRepository is whether the tab previews one repository, not its whole organization.
+export const previewsRepository = () => previewing() && scope.includes("/");
+
 // inPreview is whether the route's parts, [org, repository, ...], are in the tab's preview: its organization's pages,
 // or its repository's.
 export function inPreview(parts) {

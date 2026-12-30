@@ -8,7 +8,7 @@ import { answers, app, change } from "./support/shell.js";
 await import("../public/assets/lib/island.js"); // the shell loads before a page of it
 const { h } = await import("../public/assets/lib/dom.js");
 const state = await import("../public/assets/lib/state.js");
-const { default: show, heading } = await import("../public/assets/pages/org/repos.js");
+const { default: show } = await import("../public/assets/pages/org/repos.js");
 
 state.setConfig({ restURL: "" });
 const acme = { id: "o1", slug: "acme", name: "Acme", viewerPermissions: ["org.read", "repos.create", "agents.assign"] };
@@ -103,7 +103,7 @@ test("while there is none", async (t) => {
     { name: "somebody who may make one, or assign an agent to it", permissions: acme.viewerPermissions, want: ["Start empty", "Let an agent start it"] },
     { name: "somebody who may make one alone", permissions: ["org.read", "repos.create"], want: ["Start empty"] },
     { name: "a member who may not", permissions: ["org.read"], want: ["None is shared with you"] },
-    { name: "a visitor", permissions: [], want: ["Nothing public yet"] },
+    { name: "a visitor", permissions: [], want: [] },
   ];
   for (const { name, permissions, want } of cases) {
     await t.test(name, async () => {
@@ -114,15 +114,14 @@ test("while there is none", async (t) => {
   }
 });
 
-test("a visitor's list is under the organization's name, and says what a visit is to whoever is signed in", async () => {
+test("a visitor's list says how many are public, and what a visit is to whoever is signed in", async () => {
   const visited = { ...acme, viewerPermissions: [] };
   await draw(visited);
-  assert.match(heading({ org: visited }).textContent, /Acme/);
-  assert.equal(heading({ org: acme }), null);
-  assert.deepEqual([main.querySelector(".hero"), textOf(".notice-title"), main.querySelectorAll(".rail-row-name .icon").length], [null, "You are visiting Acme", 0]);
+  assert.match(textOf(".hero"), /^Acme has four public repositories\. /);
+  assert.deepEqual([/^You are visiting Acme\. /.test(textOf(".hint")), main.querySelectorAll(".rail-row-name .icon").length], [true, 0]);
   state.setMe(null);
   await draw(visited);
-  assert.equal(main.querySelector(".notice"), null);
+  assert.match(textOf(".hint"), /^You can read /);
 });
 
 test("the list follows how its repositories stand, and keeps its filters", async (t) => {

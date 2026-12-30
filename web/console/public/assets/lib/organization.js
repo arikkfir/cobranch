@@ -4,7 +4,7 @@ import { consolePages, orgPages } from "./assets.js";
 import { linkedMessage, linkedThread, privateSubject } from "./chat.js";
 import { frame, frameAddress, showPanel } from "./layout.js";
 import { showNothing } from "./pagefailure.js";
-import { leavePreview, previewing } from "./preview.js";
+import { leavePreview, previewing, previewsRepository } from "./preview.js";
 import { showRepository } from "./repository.js";
 import { redirect, unlessLeft } from "./router.js";
 import { agentsOrg, base, me, orgs, roles, setAgents, setRoles } from "./state.js";
@@ -111,7 +111,9 @@ export async function showOrganization(slug, page, sub, rest) {
   try {
     org = await unlessLeft(api("GET", "/orgs/" + encodeURIComponent(slug)));
   } catch (err) {
-    if (previewing() && err.code && err.code.startsWith("preview.")) return previewRefused(err);
+    if (previewing() && err.code && err.code.startsWith("preview.")) return previewRefused(err.message);
+    // No repository of a private organization turns public: the API finds none there, as for any visitor.
+    if (previewsRepository() && err.status === 404) return previewRefused("A repository can be previewed once its organization is public.");
     if (!me && (err.status === 401 || err.status === 404)) return showSignIn();
     if (err.status !== 404) throw err;
     // To a session that ended the API answers 404 too, as to anyone who may not read the organization, but 401 of its viewer.
@@ -149,8 +151,8 @@ async function showNowhere() {
   showNothing({ main: frameAddress(org, can), org, can });
 }
 
-// previewRefused says why the API refused the tab's preview, err, with Exit preview, which reads the page as the person.
-const previewRefused = (err) => showPanel({ title: "No preview", text: err.message },
+// previewRefused says why the tab shows no preview, with Exit preview, which reads the page as the person.
+const previewRefused = (text) => showPanel({ title: "No preview", text },
   panelButtons(secondaryButton("Exit preview", { size: "l", onclick: leavePreview })));
 
 // lastOrganization reads the organization this browser opened last, or the viewer's first: null for a viewer in none,

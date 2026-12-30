@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
-import { branchCounts, mainStanding, moreBranches, movement, noneMatches, repositoriesStanding, visitorNote, welcome } from "../public/assets/lib/sentences/repositories.js";
+import { branchCounts, mainStanding, moreBranches, movement, noneMatches, publicStanding, repositoriesStanding, visitorNote, welcome } from "../public/assets/lib/sentences/repositories.js";
 
 const hour = 3600 * 1000, day = 24 * hour;
 const ago = (millis) => new Date(Date.now() - millis).toISOString();
@@ -65,6 +65,9 @@ test("repositoriesStanding", async (t) => {
   }
 });
 
+test("publicStanding", () => assert.deepEqual([[3, 2], [1, 0], [0, 0]].map((counts) => Object.values(publicStanding("Acme", ...counts)).join(" ")),
+  ["Acme has three public repositories. Two are moving.", "Acme has one public repository. It is quiet.", "Acme has no public repository yet. Its members see the rest once they sign in."]));
+
 test("noneMatches", () => assert.deepEqual([noneMatches("", "zebra"), noneMatches("moving", "zebra"), noneMatches("moving", ""), noneMatches("needs", ""), noneMatches("quiet", "")],
   ["None has “zebra” in its name or in what it says of itself.", "None that moves has “zebra” in its name or in what it says of itself.", "Nobody pushed to a branch in the last 7 days.", "No branch waits for you.", "A branch moves in each of them."]));
 
@@ -85,3 +88,4 @@ test("welcome", async (t) => {
 
 test("visitorNote offers a visitor nothing but to read, signed in or not", () => assert.deepEqual([null, { displayName: "Noa" }].map((me) => visitorNote(me).split(". ")[1]),
   ["Members sign in to push, review, comment or ask.", "To push, review, comment or ask, join their organization."]));
+test("visitorNote tells whoever is signed in which organization they visit", () => assert.deepEqual([null, { displayName: "Noa" }].map((me) => /^You are visiting Acme\. .* join it\.$/.test(visitorNote(me, "Acme"))), [false, true]));
