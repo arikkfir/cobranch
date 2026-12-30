@@ -1,0 +1,235 @@
+package postgres
+
+import (
+	"context"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"cobranch.dev/db/migrations"
+	"cobranch.dev/internal/services/chats"
+	"cobranch.dev/internal/services/code"
+	"cobranch.dev/internal/services/git"
+	"cobranch.dev/internal/services/issues"
+	"cobranch.dev/internal/services/jobs"
+)
+
+// timelineFile declares a job that runs on every push, and deliveries of main to production.
+const timelineFile = `jobs:
+  build:
+    on: {push: }
+    script: make
+` + deliveryFile
+
+// timelineFixture is a website whose main is at a and delivers to production, with ACME-1, which Olivia opened, and its
+// branch acme-1-login, which Max pushed at b.
+type timelineFixture struct {
+	*deliveryFixture
+	is       *IssueStore
+	s        *ChatStore
+	issue    issues.Issue
+	branchID uuid.UUID
+}
+
+func newTimelineFixture(t *testing.T) *timelineFixture {
+	t.Helper()
+	f := &timelineFixture{deliveryFixture: newDeliveryFixture(t)}
+	f.is, f.s = NewIssueStore(f.pool), NewChatStore(f.pool)
+	links := &linkFixture{gitFixture: f.gitFixture, is: f.is, cs: f.c}
+	f.issue = links.createIssue(t, "Log in", issues.StatusTodo)
+	f.push(t, pushOf(f.website.ID, f.olivia, "pack-1", []git.RefUpdate{created("main", shaA)}, commit(shaA, person("Olivia", "olivia@example.com"))),
+		tip(t, "main", "blob-1", timelineFile))
+	f.push(t, pushOf(f.website.ID, f.max, "pack-2", []git.RefUpdate{created("acme-1-login", shaB)}, commit(shaB, person("Max", "max@example.com"), shaA)),
+		tip(t, "acme-1-login", "blob-1", timelineFile))
+	subject, err := f.s.Subject(context.Background(), f.website.ID, "acme-1-login")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.branchID = subject.BranchID
+	return f
+}
+
+// timeline lists the entries of the issue, branch or delivery whose ID is subject, oldest first, each as its type, what
+// happened, on what and by whom.
+func (f *timelineFixture) timeline(t *testing.T, subject uuid.UUID) []string {
+	t.Helper()
+	rows, err := f.pool.Query(context.Background(), `SELECT concat_ws(' ', e.type, e.event ->> 'kind', e.event ->> 'action', e.event ->> 'root', e.event -> 'changes' -> 0 ->> 'field',
+			e.event ->> 'state', e.event ->> 'status', r.state, '#' || (e.event ->> 'number'), 'at ' || left(coalesce(e.event ->> 'head', e.event ->> 'sha', r.sha, h.sha), 1),
+			(e.event ->> 'commitCount') || ' new',
+			'by ' || CASE p.id WHEN $2 THEN 'Olivia' WHEN $3 THEN 'Max' WHEN $4 THEN 'Nia' ELSE coalesce(p.display_name, 'nobody') END)
+		FROM timeline_entries e LEFT JOIN principals p ON p.id = e.actor_id LEFT JOIN reviews r ON r.id = e.review_id LEFT JOIN chat_threads h ON h.id = e.thread_id
+		WHERE $1 IN (e.issue_id, e.branch_id, e.delivery_id) ORDER BY e.at, e.id`, subject, f.olivia, f.max, f.nia)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return entries
+}
+
+// deliveryID is the ID of the website's delivery of a number.
+func (f *timelineFixture) deliveryID(t *testing.T, number int64) uuid.UUID {
+	t.Helper()
+	d, err := f.c.Delivery(context.Background(), f.website.ID, number)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d.ID
+}
+
+// live has the branch checked, reviewed, talked about, described, merged and archived, and main's delivery started and
+// failed. Olivia merges with a push that main's requirements would refuse, which main's run doesn't outlive.
+func (f *timelineFixture) live(t *testing.T) {
+	t.Helper()
+	ctx, repo := context.Background(), f.website.ID
+	check := func(what string, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+	}
+	run, err := f.c.Run(ctx, repo, 2)
+	check("finding the run", err)
+	_, err = NewRunStore(f.pool).Finish(ctx, run.ID, jobs.StateSucceeded, "")
+	check("ending the run", err)
+	_, err = f.c.SetAnnotation(ctx, f.nia, repo, shaB, code.AnnotationInput{Name: "design", Status: code.AnnotationFailed})
+	check("setting a check", err)
+	_, err = f.c.SubmitReview(ctx, f.olivia, repo, shaB, code.ReviewInput{State: code.ReviewChangesRequested, Branch: "acme-1-login",
+		Comments: []code.ReviewComment{{Anchor: chats.Anchor{SHA: shaB, Path: "login.go", StartLine: 1, EndLine: 2}, Body: "Why?"}}})
+	check("reviewing", err)
+	subject, err := f.s.Subject(ctx, repo, "acme-1-login")
+	check("finding the chat", err)
+	_, _, err = f.s.StartThread(ctx, chats.Poster{ID: f.max}, subject, v7(), v7(), nil, chats.MessageContent{Body: "Ready"})
+	check("posting", err)
+	_, _, err = f.c.DescribeBranch(ctx, f.max, repo, "acme-1-login", code.AnyDescription, "Logs in")
+	check("describing", err)
+	d := f.claim(t)
+	_, err = f.d.MarkRendering(ctx, d.ID)
+	check("starting the delivery", err)
+	_, err = f.d.Finish(ctx, d.ID, code.DeliveryFailed, "exited 1")
+	check("failing the delivery", err)
+	merge := pushOf(repo, f.olivia, "", []git.RefUpdate{{Name: "refs/heads/main", Old: shaA, New: shaB}})
+	merge.Brought = []git.Brought{{Branch: git.DefaultBranch, Heads: []git.Head{{Branch: "acme-1-login", SHA: shaB}}}}
+	f.push(t, merge, tip(t, "main", "blob-1", timelineFile))
+	f.push(t, pushOf(repo, f.max, "", []git.RefUpdate{{Name: "refs/heads/acme-1-login", Old: shaB, New: git.ZeroSHA}}))
+}
+
+// TestTimelinesRecordWhatHappens checks that what happens to an issue, a branch and a delivery leaves an entry on its
+// timeline, by whoever did it, and that a delivery's start and end are on its branch's too.
+func TestTimelinesRecordWhatHappens(t *testing.T) {
+	t.Parallel()
+	f := newTimelineFixture(t)
+	f.live(t)
+	main, err := f.s.Subject(context.Background(), f.website.ID, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name    string
+		subject uuid.UUID
+		want    []string
+	}{
+		{"the issue", f.issue.ID, []string{"action issue.created #1 by Olivia", "change issue.branch_linked by Max", "change issue.changed status by Max",
+			"change issue.changed status by Olivia", "change issue.changed status by Olivia"}},
+		{"the branch", f.branchID, []string{"action branch.pushed at b 1 new by Max", "change issue.branch_linked by Max", "action run.ended succeeded #2 at b by build",
+			"action check.ended failed at b by Nia", "review changes_requested at b by Olivia", "review_comment at b by Olivia", "message by Max",
+			"change branch.description_changed by Max", "action branch.merged at b by Olivia", "action branch.archived at b by Max"}},
+		{"main", main.BranchID, []string{"action branch.pushed at a 1 new by Olivia", "action delivery.started #1 at a by production",
+			"action delivery.ended failed #1 at a by production", "action branch.bypassed by Olivia", "action branch.pushed at b 0 new by Olivia",
+			"action run.ended cancelled #1 at a by build"}},
+		{"the delivery", f.deliveryID(t, 1), []string{"action delivery.queued #1 at a by production", "action delivery.started #1 at a by production",
+			"action delivery.ended failed #1 at a by production", "action delivery.retry_due by production"}},
+	} {
+		if got := f.timeline(t, tt.subject); !slices.Equal(got, tt.want) {
+			t.Errorf("%s's timeline = %q, want %q", tt.name, got, tt.want)
+		}
+	}
+}
+
+// TestTimelineThreads checks that a reply moves its thread's entry to when it was posted, above what happened since the
+// thread began, and that an edit, a resolve and a deletion leave it there.
+func TestTimelineThreads(t *testing.T) {
+	t.Parallel()
+	f := newIssueChatFixture(t)
+	ctx, olivia, thread, reply := context.Background(), chats.Poster{ID: f.olivia}, v7(), v7()
+	at := func() (at time.Time) {
+		t.Helper()
+		if err := f.pool.QueryRow(ctx, "SELECT at FROM timeline_entries WHERE thread_id = $1 AND issue_id = $2 AND type = 'message'", thread, f.issue.ID).Scan(&at); err != nil {
+			t.Fatal(err)
+		}
+		return at
+	}
+	var posted chats.Message
+	for _, step := range []struct {
+		name   string
+		do     func() error
+		raises bool
+	}{
+		{"a thread", func() error {
+			_, _, err := f.s.StartThread(ctx, olivia, f.chat, thread, v7(), nil, chats.MessageContent{Body: "Seen in Safari 18 too"})
+			return err
+		}, true},
+		{"a reply", func() (err error) {
+			posted, _, err = f.s.Post(ctx, chats.Poster{ID: f.max}, f.chat, thread, reply, chats.MessageContent{Body: "And 17"})
+			return err
+		}, true},
+		{"an edit", func() (err error) {
+			posted, err = f.s.Edit(ctx, f.max, f.chat, reply, posted.Version, "And 17.4")
+			return err
+		}, false},
+		{"a resolve", func() error {
+			_, err := f.s.Resolve(ctx, f.max, f.chat, thread, chats.AnyVersion, true)
+			return err
+		}, false},
+		{"a deletion", func() error { return f.s.Delete(ctx, f.max, f.chat, reply, posted.Version) }, false},
+	} {
+		var before time.Time
+		if step.name != "a thread" {
+			before = at()
+		}
+		if err := step.do(); err != nil {
+			t.Fatalf("%s: %v", step.name, err)
+		}
+		if raised := at().After(before); raised != step.raises {
+			t.Errorf("%s raised its thread's entry = %t, want %t", step.name, raised, step.raises)
+		}
+	}
+}
+
+// TestTimelineBackfill checks that migration 00201 gives what happened before it the entries its triggers write as it
+// happens, but for those that nothing kept: a description's change and a retry.
+func TestTimelineBackfill(t *testing.T) {
+	t.Parallel()
+	f := newTimelineFixture(t)
+	f.live(t)
+	ctx := context.Background()
+	entries := func() []string {
+		t.Helper()
+		rows, err := f.pool.Query(ctx, `SELECT concat_ws(' ', type, at, issue_id, branch_id, delivery_id, actor_id, thread_id, review_id, event) FROM timeline_entries
+			WHERE event IS NULL OR event ->> 'kind' NOT IN ('branch.description_changed', 'delivery.retry_due') ORDER BY 1`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		all, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return all
+	}
+	want := entries()
+	schema := newSchema(t, f.pool, migrations.FS, migrations.Go...)
+	if _, err := schema.provider.DownTo(ctx, 200); err != nil {
+		t.Fatalf("rolling 00201 back = %v", err)
+	}
+	if err := schema.Migrate(ctx); err != nil {
+		t.Fatalf("migrating up again = %v", err)
+	}
+	if got := entries(); len(want) == 0 || !slices.Equal(got, want) {
+		t.Errorf("entries backfilled = %q, want %q", got, want)
+	}
+}

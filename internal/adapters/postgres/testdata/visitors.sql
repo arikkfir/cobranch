@@ -3,7 +3,7 @@
 -- their numbers apart, and beside them an API key, an artifact nobody made public, an issue of a private repository,
 -- a link from a branch to that issue and a relation to it, an artifact closed on the repository's issue and one open on
 -- the other, a private conversation about the repository, with their
--- chats and events, and an event of the organization's own activity.
+-- chats and events, a delivery's root, and an event of the organization's own activity.
 CREATE FUNCTION visitors_fixture(org uuid, repo uuid, n int) RETURNS void LANGUAGE plpgsql AS $$
 DECLARE
     sha text := md5(repo::text) || '00000000';
@@ -14,6 +14,7 @@ DECLARE
     loose_branch uuid := gen_random_uuid();
     run uuid := gen_random_uuid();
     environment uuid := gen_random_uuid();
+    delivery uuid := gen_random_uuid();
     issue uuid := gen_random_uuid();
     loose_issue uuid := gen_random_uuid();
     loose_repo uuid := gen_random_uuid();
@@ -59,7 +60,9 @@ BEGIN
     INSERT INTO environment_objects (environment_id, position, api_group, version, kind, namespace, name, uid)
     VALUES (environment, 0, '', 'v1', 'ConfigMap', 'preview-' || n, 'site', gen_random_uuid()::text);
     INSERT INTO deliveries (id, org_id, repo_id, number, environment_id, kind, sha, trigger, state)
-    VALUES (gen_random_uuid(), org, repo, 1, environment, 'deliver', sha, 'push', 'queued');
+    VALUES (delivery, org, repo, 1, environment, 'deliver', sha, 'push', 'queued');
+    INSERT INTO delivery_roots (id, delivery_id, org_id, name, kind, position, state, ended_at)
+    VALUES (gen_random_uuid(), delivery, org, 'deploy', 'kubernetes', 0, 'succeeded', now());
     INSERT INTO labels (id, org_id, name) VALUES (label, org, 'bug ' || n);
     INSERT INTO repositories (id, org_id, slug, name) VALUES (loose_repo, org, 'loose-' || n, 'Loose');
     INSERT INTO issues (id, org_id, number, title, repo_id, created_by) VALUES
@@ -85,6 +88,9 @@ BEGIN
         (author, org, 'issue.created', issue), (author, org, 'issue.drive_approved', issue), (author, org, 'chat.message', issue), (author, org, 'chat.message', branch),
         (author, org, 'issue.created', loose_issue), (author, org, 'chat.message', loose_issue),
         (author, org, 'chat.message', conversation), (author, org, 'repository.created', repo);
+    INSERT INTO events (actor_id, org_id, kind, subject_id, details)
+    SELECT author, org, 'issue.branch_linked', l.issue_id, jsonb_build_object('branch', l.name, 'repoId', repo)
+    FROM (VALUES (issue, 'main'), (loose_issue, 'loose')) l (issue_id, name);
     INSERT INTO artifacts (id, org_id, repo_id, title, kind, public_access) VALUES
         (public_artifact, org, repo, 'Plan', 'document', 'view'), (private_artifact, org, repo, 'Notes', 'document', 'none'),
         (open_file, org, NULL, 'Open', 'document', 'none'), (closed_file, org, NULL, 'Closed', 'document', 'none'),
