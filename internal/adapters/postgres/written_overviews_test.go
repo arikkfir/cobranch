@@ -11,6 +11,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/orgs"
 	"cobranch.dev/internal/services/repos"
@@ -75,6 +76,14 @@ func TestCodeStoreOverviews(t *testing.T) {
 			change: func(t *testing.T) { exec(t.Context(), t, f.pool, "UPDATE model_catalog SET listed = false") }},
 		{name: "a main that moved, without a model", look: written, change: func(t *testing.T) { setMain(t.Context(), t, f, shaC) }, want: due(shaC, "", pro, written)},
 		{name: "a main that moved, without a model or an overview", look: code.OverviewLook{Needed: true}, change: func(t *testing.T) { setMain(t.Context(), t, f, f.shaD) }},
+		{name: "one that wasn't searched for secrets, without a model", look: written,
+			change: func(t *testing.T) {
+				exec(t.Context(), t, f.pool, "UPDATE written_overviews SET searched_written_at = NULL")
+			}, want: due(f.shaD, "", pro, written)},
+		{name: "one that wasn't searched for secrets", look: written, change: func(t *testing.T) {
+			setDefaultModel(t.Context(), t, f, "flash")
+			exec(t.Context(), t, f.pool, "UPDATE written_overviews SET searched_written_at = NULL, model = 'deepseek/flash'")
+		}, want: due(f.shaD, flash, flash, written)},
 		{name: "a repository that is being deleted", look: waiting, change: func(t *testing.T) {
 			setDefaultModel(t.Context(), t, f, "flash")
 			exec(t.Context(), t, f.pool, "UPDATE repositories SET deleting_at = now() WHERE id = $1", f.website.ID)
@@ -107,8 +116,8 @@ func TestCodeStoreOverviewsOrder(t *testing.T) {
 	ids := []uuid.UUID{f.website.ID, f.secret.ID}
 	slices.SortFunc(ids, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
 	waiting, moved := ids[0], ids[1] // so that the order of the IDs alone would answer the other
-	const written = `INSERT INTO written_overviews (repo_id, org_id, sha, model, version, body, written_at, pending, ask_after)
-		VALUES ($1, $2, $3, 'deepseek/flash', $4, 'It launches rockets.', now(), true, now() - interval '1 minute')`
+	const written = `INSERT INTO written_overviews (repo_id, org_id, sha, model, version, body, written_at, searched_written_at, pending, ask_after)
+		VALUES ($1, $2, $3, 'deepseek/flash', $4, 'It launches rockets.', now(), now(), true, now() - interval '1 minute')`
 	exec(ctx, t, f.pool, written, waiting, f.acme.ID, f.shaD, overviewVersion)
 	exec(ctx, t, f.pool, written, moved, f.acme.ID, shaC, overviewVersion)
 	for _, want := range []uuid.UUID{moved, waiting} {
@@ -269,4 +278,40 @@ func TestWrittenOverviewsNotify(t *testing.T) {
 		{name: "overviews turned off", sql: "UPDATE organizations SET writes_overviews = false WHERE id = $1", args: []any{f.acme.ID}, wantWake: true},
 		{name: "the row gone", sql: "DELETE FROM written_overviews WHERE repo_id = $1", args: website, wantWake: true},
 	})
+}
+
+// TestPublicOverview checks that a visitor of public ledger reads its overview once a look at it recorded that it was
+// searched for secrets, never one of before, nor one that a Git server of the release before writes, which records no
+// search; and that a visitor of private vault beside it reads none.
+func TestPublicOverview(t *testing.T) {
+	t.Parallel()
+	f := newVisitorsFixture(t)
+	ctx := auth.AsVisitor(t.Context())
+	store := NewCodeStore(f.pool)
+	text := overviewText()
+	record := func(repoID uuid.UUID) {
+		t.Helper()
+		if err := store.SetOverview(t.Context(), code.OverviewDue{OrgID: f.globex, RepoID: repoID}, overviewVersion, code.OverviewLook{Needed: true, Text: text}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	wantPublic := func(what string, repoID uuid.UUID, want *code.OverviewText) {
+		t.Helper()
+		got, err := store.PublicOverview(ctx, repoID)
+		if diff := cmp.Diff(want, got); err != nil || diff != "" {
+			t.Errorf("%s: PublicOverview() fails with %v, or (-want +got):\n%s", what, err, diff)
+		}
+	}
+	public := &code.OverviewText{Markdown: text.Markdown, Commit: text.Commit, WrittenAt: text.WrittenAt}
+	f.exec(t, "UPDATE written_overviews SET searched_written_at = NULL")
+	wantPublic("one from before", f.ledger, nil)
+	record(f.ledger)
+	record(f.vault)
+	wantPublic("one that was searched", f.ledger, public)
+	wantPublic("a private repository's", f.vault, nil)
+	f.exec(t, "UPDATE written_overviews SET body = 'Another.', written_at = now()")
+	wantPublic("one of the release before", f.ledger, nil)
+	record(f.ledger)
+	f.exec(t, "DELETE FROM written_overviews")
+	wantPublic("none", f.ledger, nil)
 }

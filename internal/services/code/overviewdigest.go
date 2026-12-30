@@ -83,6 +83,8 @@ type overviewDigest struct {
 	text string
 	// paths are the files it was made from, those that didn't fit in too.
 	paths []string
+	// scanner found no secret in text, and searches what the model answers too.
+	scanner *publication.Scanner
 }
 
 // hash names what model reads in the digest under the instructions of OverviewVersion: the same hash is the same
@@ -119,7 +121,7 @@ func readDigest(ctx context.Context, objects ObjectReader, commit string, scanne
 	depth := func(f Entry) int { return strings.Count(f.Path, "/") }
 	slices.SortFunc(files, func(a, b Entry) int { return cmp.Or(cmp.Compare(depth(a), depth(b)), cmp.Compare(a.Path, b.Path)) })
 	var out strings.Builder
-	digest := overviewDigest{paths: make([]string, len(files))}
+	digest := overviewDigest{paths: make([]string, len(files)), scanner: scanner}
 	unlisted := 0
 	out.WriteString("Files:\n")
 	for i, f := range files {

@@ -264,7 +264,7 @@ function where(f, at, org) {
 // fields names a row's fields as people call them.
 const fields = { slug: "URL name", name: "name", description: "description", summary: "summary", link: "link", trigger: "trigger",
   definition: "job definition", reason: "reason it ended", steps: "steps", title: "title", activity: "history", body: "body",
-  branch: "branch", namespace: "namespace", revision: "revision", objects: "objects", note: "note" };
+  branch: "branch", namespace: "namespace", revision: "revision", objects: "objects", note: "note", overview: "written overview" };
 
 // rowPlace is the row a finding sits in, by its name and as a link, which to makes, to its page where it has one, an issue or a
 // branch after its live status icon, and what of it holds the finding.

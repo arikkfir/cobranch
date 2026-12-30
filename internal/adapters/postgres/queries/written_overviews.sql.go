@@ -26,7 +26,8 @@ WITH defaults AS (
     LEFT JOIN defaults d ON d.org_id = r.org_id
     LEFT JOIN written_overviews w ON w.repo_id = r.id
     WHERE r.deleting_at IS NULL AND (w.claimed_until IS NULL OR w.claimed_until < now())
-      AND CASE WHEN d.model IS NULL THEN w.body <> '' AND w.sha <> m.sha
+      AND CASE WHEN w.searched_written_at IS DISTINCT FROM w.written_at THEN true
+          WHEN d.model IS NULL THEN w.body <> '' AND w.sha <> m.sha
           ELSE w.repo_id IS NULL OR w.sha <> m.sha OR w.model <> d.model OR w.version <> $1 OR (w.pending AND coalesce(w.ask_after, '-infinity') < now()) END
     ORDER BY coalesce(w.body <> '' AND w.sha <> m.sha, false) DESC, r.id
     LIMIT 1
@@ -35,9 +36,9 @@ WITH defaults AS (
     SELECT d.repo_id, d.org_id, $2 FROM due d
     ON CONFLICT (repo_id) DO UPDATE SET claimed_until = EXCLUDED.claimed_until
         WHERE w.claimed_until IS NULL OR w.claimed_until < now()
-    RETURNING w.repo_id, w.org_id, w.sha, w.model, w.version, w.needed, w.body, w.body_sha, w.digest, w.written_at, w.failed_at, w.failure_reason, w.ask_after, w.pending, w.claimed_until
+    RETURNING w.repo_id, w.org_id, w.sha, w.model, w.version, w.needed, w.body, w.body_sha, w.digest, w.written_at, w.failed_at, w.failure_reason, w.ask_after, w.pending, w.claimed_until, w.searched_written_at
 )
-SELECT written_overviews.repo_id, written_overviews.org_id, written_overviews.sha, written_overviews.model, written_overviews.version, written_overviews.needed, written_overviews.body, written_overviews.body_sha, written_overviews.digest, written_overviews.written_at, written_overviews.failed_at, written_overviews.failure_reason, written_overviews.ask_after, written_overviews.pending, written_overviews.claimed_until, d.head, d.default_model FROM claimed written_overviews JOIN due d ON d.repo_id = written_overviews.repo_id
+SELECT written_overviews.repo_id, written_overviews.org_id, written_overviews.sha, written_overviews.model, written_overviews.version, written_overviews.needed, written_overviews.body, written_overviews.body_sha, written_overviews.digest, written_overviews.written_at, written_overviews.failed_at, written_overviews.failure_reason, written_overviews.ask_after, written_overviews.pending, written_overviews.claimed_until, written_overviews.searched_written_at, d.head, d.default_model FROM claimed written_overviews JOIN due d ON d.repo_id = written_overviews.repo_id
 `
 
 type ClaimWrittenOverviewRow struct {
@@ -51,7 +52,8 @@ type ClaimWrittenOverviewRow struct {
 // while the organization writes no overviews, and what the last look left. A repository is due when main, the model or
 // the version is another than at that look, or when it is time to ask the model again. Without a model, only one with an
 // overview is, once main moved: its commit may have left main. For the same reason, those with an overview whose main
-// moved come before the rest, which may wait for the model for long. No row when none is due, or when another Git server
+// moved come before the rest, which may wait for the model for long. An overview that wasn't searched for secrets makes
+// its repository due too, with a model or without. No row when none is due, or when another Git server
 // took it just now. It reads across organizations, for the Git servers.
 func (q *Queries) ClaimWrittenOverview(ctx context.Context, version int32, claimedUntil *time.Time) (ClaimWrittenOverviewRow, error) {
 	row := q.db.QueryRow(ctx, claimWrittenOverview, version, claimedUntil)
@@ -72,6 +74,7 @@ func (q *Queries) ClaimWrittenOverview(ctx context.Context, version int32, claim
 		&i.WrittenOverview.AskAfter,
 		&i.WrittenOverview.Pending,
 		&i.WrittenOverview.ClaimedUntil,
+		&i.WrittenOverview.SearchedWrittenAt,
 		&i.Head,
 		&i.DefaultModel,
 	)
@@ -98,10 +101,29 @@ func (q *Queries) DeleteWrittenOverviews(ctx context.Context, orgID uuid.UUID) e
 	return err
 }
 
+const publicOverview = `-- name: PublicOverview :one
+SELECT body, body_sha, written_at FROM written_overviews WHERE repo_id = $1 AND searched_written_at = written_at
+`
+
+type PublicOverviewRow struct {
+	Body      string
+	BodySha   string
+	WrittenAt *time.Time
+}
+
+// PublicOverview answers the overview that a visitor of a repository reads: one that was searched for secrets. No row
+// without one.
+func (q *Queries) PublicOverview(ctx context.Context, repoID uuid.UUID) (PublicOverviewRow, error) {
+	row := q.db.QueryRow(ctx, publicOverview, repoID)
+	var i PublicOverviewRow
+	err := row.Scan(&i.Body, &i.BodySha, &i.WrittenAt)
+	return i, err
+}
+
 const setWrittenOverview = `-- name: SetWrittenOverview :exec
 UPDATE written_overviews SET sha = $1, model = $2, version = $3, needed = $4, body = $5, body_sha = $6,
-    digest = $7, written_at = $8, failed_at = $9, failure_reason = $10, ask_after = $11,
-    pending = $12, claimed_until = NULL
+    digest = $7, written_at = $8, searched_written_at = $8, failed_at = $9, failure_reason = $10,
+    ask_after = $11, pending = $12, claimed_until = NULL
 FROM (SELECT id FROM organizations WHERE id = $14 AND writes_overviews FOR SHARE) o
 WHERE repo_id = $13 AND org_id = o.id
 `
@@ -123,8 +145,8 @@ type SetWrittenOverviewParams struct {
 	OrgID         uuid.UUID
 }
 
-// SetWrittenOverview records what a look at the organization's repository left, claimed before, and lets it go. It writes
-// nothing once the organization turned its overviews off. That deletes the rows there are, and a claim that began before
+// SetWrittenOverview records what a look at the organization's repository left, claimed before, and lets it go. The look
+// searched the overview for secrets. It writes nothing once the organization turned its overviews off. That deletes the rows there are, and a claim that began before
 // may add one after: so this waits for whoever changes the organization, and leaves such a row as the claim made it.
 func (q *Queries) SetWrittenOverview(ctx context.Context, arg SetWrittenOverviewParams) error {
 	_, err := q.db.Exec(ctx, setWrittenOverview,
@@ -159,7 +181,7 @@ func (q *Queries) WritesOverviews(ctx context.Context, orgID uuid.UUID) (bool, e
 }
 
 const writtenOverview = `-- name: WrittenOverview :one
-SELECT repo_id, org_id, sha, model, version, needed, body, body_sha, digest, written_at, failed_at, failure_reason, ask_after, pending, claimed_until FROM written_overviews WHERE repo_id = $1
+SELECT repo_id, org_id, sha, model, version, needed, body, body_sha, digest, written_at, failed_at, failure_reason, ask_after, pending, claimed_until, searched_written_at FROM written_overviews WHERE repo_id = $1
 `
 
 // WrittenOverview answers what the last look at a repository left; no row before the first.
@@ -182,6 +204,7 @@ func (q *Queries) WrittenOverview(ctx context.Context, repoID uuid.UUID) (Writte
 		&i.AskAfter,
 		&i.Pending,
 		&i.ClaimedUntil,
+		&i.SearchedWrittenAt,
 	)
 	return i, err
 }

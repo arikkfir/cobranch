@@ -19,6 +19,9 @@ import (
 	"cobranch.dev/internal/services/secrets"
 )
 
+// storedSecret is the value of a secret that an organization keeps in Cobranch.
+const storedSecret = "a-value-stored-in-cobranch"
+
 // secretValues is a fake SecretValues: the secrets of every organization, and fail, which fails opening them.
 type secretValues struct {
 	stored []secrets.Received
@@ -220,6 +223,33 @@ func TestRefreshOverviewsKeeps(t *testing.T) {
 	}
 }
 
+// TestRefreshOverviewsLeaking checks that a look drops an overview that holds a secret, which its organization may have
+// stored after the overview was written, with a model or without.
+func TestRefreshOverviewsLeaking(t *testing.T) {
+	later := time.Now().Add(time.Hour)
+	for _, tt := range []struct {
+		name, model string
+		want        code.OverviewLook
+	}{
+		{name: "with a model, which is asked again in its time", model: "deepseek/flash", want: code.OverviewLook{Needed: true, AskAfter: later, Pending: true}},
+		{name: "without a model", want: code.OverviewLook{Needed: true, AskAfter: later}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newOverviewFixture(map[string]string{"main.go": "package main\n"})
+			f.values.stored = []secrets.Received{{Label: secrets.Label{ID: uuid.New(), Name: "TOKEN"}, Value: []byte(storedSecret)}}
+			due := f.due(code.OverviewLook{Needed: true, AskAfter: later, Text: &code.OverviewText{Markdown: "Set " + storedSecret + ".", Commit: sha(4), WrittenAt: now}})
+			due.Model = tt.model
+			got, err := f.refresh(t, due)
+			if err != nil || got == nil {
+				t.Fatalf("recorded %+v, %v; want a look", got, err)
+			}
+			if diff := cmp.Diff(tt.want, *got); diff != "" {
+				t.Errorf("recorded (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
 func TestRefreshOverviewsFails(t *testing.T) {
 	text := &code.OverviewText{Markdown: "Old.", Commit: sha(4), Digest: "old", WrittenAt: time.Now().Add(-9 * time.Hour)}
 	for _, tt := range []struct {
@@ -245,6 +275,10 @@ func TestRefreshOverviewsFails(t *testing.T) {
 		{name: "an answer that can't be cleaned", set: func(f *overviewFixture) { f.asker.answer = "unclean" }, want: code.OverviewAnswerUnusable, wantNext: 6 * time.Hour, wantCost: 3150},
 		{name: "an answer without end", set: func(f *overviewFixture) { f.asker.answer = strings.Repeat("word ", 10_000) },
 			want: code.OverviewAnswerUnusable, wantNext: 6 * time.Hour, wantCost: 3150},
+		{name: "an answer that holds a secret", set: func(f *overviewFixture) {
+			f.asker.answer = "It launches rockets with " + storedSecret + "."
+			f.values.stored = []secrets.Received{{Label: secrets.Label{ID: uuid.New(), Name: "TOKEN"}, Value: []byte(storedSecret)}}
+		}, want: code.OverviewAnswerUnusable, wantNext: 6 * time.Hour, wantCost: 3150},
 		{name: "the organization's secrets don't open", set: func(f *overviewFixture) { f.values.fail = errors.New("no key") }},
 		{name: "the Git server fails", set: func(f *overviewFixture) { f.objects.Fail = errors.New("down") }},
 	} {
@@ -295,7 +329,7 @@ func TestRefreshOverviewsTurnedOff(t *testing.T) {
 
 // TestOverviewDigest checks what the model reads of a repository.
 func TestOverviewDigest(t *testing.T) {
-	const token = "a-value-stored-in-cobranch"
+	const token = storedSecret
 	long := strings.Repeat("line of a long file\n", 1000)
 	many := map[string]string{}
 	for i := range 3000 {
@@ -424,17 +458,44 @@ func TestWrittenOverview(t *testing.T) {
 	}
 }
 
-// TestWrittenOverviewHidden checks who doesn't learn of an overview: whoever doesn't read the repository, and a visitor
-// of a public one.
+// TestWrittenOverviewHidden checks that whoever doesn't read the repository doesn't learn of its overview.
 func TestWrittenOverviewHidden(t *testing.T) {
 	f := newFixture()
 	f.store.Overviews.Facts = map[uuid.UUID]code.OverviewFacts{f.repo: {HasMain: true, WritesOverviews: true}}
 	if _, err := f.service.WrittenOverview(t.Context(), f.nia, f.repo); !errors.Is(err, repos.ErrNotFound) {
 		t.Errorf("a stranger got %v, want ErrNotFound", err)
 	}
-	public := publicFixture()
-	public.store.Overviews.Facts = map[uuid.UUID]code.OverviewFacts{public.repo: {HasMain: true, WritesOverviews: true}}
-	if _, err := public.service.WrittenOverview(auth.AsVisitor(t.Context()), anonymous, public.repo); !errors.Is(err, repos.ErrNotFound) {
-		t.Errorf("a visitor got %v, want ErrNotFound", err)
+}
+
+// TestWrittenOverviewVisited checks that a visitor of a public repository reads the overview that is public, and
+// otherwise learns nothing of why there is none.
+func TestWrittenOverviewVisited(t *testing.T) {
+	text := &code.OverviewText{Markdown: "It launches rockets.", Commit: sha(4), WrittenAt: now}
+	failed := code.OverviewFacts{HasMain: true, WritesOverviews: true, HasModel: true,
+		Look: &code.OverviewLook{Needed: true, Text: text, Failure: &code.OverviewFailure{FailedAt: now, Reason: code.OverviewKeyRefused, Provider: "deepseek"}}}
+	for _, tt := range []struct {
+		name   string
+		public *code.OverviewText
+		want   code.WrittenOverview
+	}{
+		{name: "one that was searched", public: text, want: code.WrittenOverview{State: code.OverviewWritten, Text: text.Markdown, Commit: text.Commit, WrittenAt: now}},
+		{name: "none that was", want: code.WrittenOverview{State: code.OverviewUnavailable}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			f := publicFixture()
+			f.store.Overviews.Facts = map[uuid.UUID]code.OverviewFacts{f.repo: failed}
+			f.store.Overviews.Public = map[uuid.UUID]*code.OverviewText{f.repo: tt.public}
+			got, err := f.service.WrittenOverview(auth.AsVisitor(t.Context()), anonymous, f.repo)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if (got.HTML != "") != (tt.public != nil) {
+				t.Errorf("HTML = %q", got.HTML)
+			}
+			got.HTML = ""
+			if diff := cmp.Diff(tt.want, got); diff != "" {
+				t.Errorf("WrittenOverview() (-want +got):\n%s", diff)
+			}
+		})
 	}
 }

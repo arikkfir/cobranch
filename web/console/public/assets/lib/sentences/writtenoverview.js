@@ -29,7 +29,7 @@ export function overviewNotice(overview, { orgName, main, manages }) {
   const { state, text, commit, writtenAt, failure } = overview;
   if (text !== undefined) {
     const rest = failure ? "A newer one failed " + failed(failure) : state === "failed" ? "A newer one failed, and Cobranch tries again by itself." : "It follows the code, until a README.md takes its place.";
-    return { title: "Cobranch wrote this overview", text: "From the code at " + shortSHA(commit) + ", " + fromNow(writtenAt) + ". " + rest, byCobranch: true, toModels: failure ? "Open Models" : null };
+    return { title: "Cobranch wrote this overview", text: "By a model, from the code at " + shortSHA(commit) + ", " + fromNow(writtenAt) + ". " + rest, byCobranch: true, toModels: failure ? "Open Models" : null };
   }
   if (state === "writing") {
     return { title: "Cobranch is writing an overview", text: "From the code at " + shortSHA(main) + ", because there is no README.md. It takes a minute or two, and appears here by itself.", byCobranch: true };

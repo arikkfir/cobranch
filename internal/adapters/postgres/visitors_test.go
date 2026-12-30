@@ -283,6 +283,7 @@ var visitorReads = map[string]string{
 	"refs":                "repo_id = $2",
 	"repository_icons":    "repo_id = $2",
 	"repository_facts":    "repo_id = $2",
+	"written_overviews":   "repo_id = $2",
 	"packs":               "repo_id = $2",
 	"pushes":              "repo_id = $2",
 	"commits":             "repo_id = $2",
@@ -428,7 +429,7 @@ func TestVisitorsReadNothingElse(t *testing.T) {
 	closed := tablesClosedToVisitors(t, f.pool)
 	for _, table := range []string{"secrets", "credentials", "sessions", "memberships", "invitations", "task_spend", "repository_spend",
 		"organization_limits", "installation_settings", "review_settings", "agents", "agent_tasks", "agent_task_entries", "model_providers",
-		"conversations", "audit_log", "delivery_renders", "publication_findings", "mirrors", "webhooks", "webhook_deliveries", "written_overviews"} {
+		"conversations", "audit_log", "delivery_renders", "publication_findings", "mirrors", "webhooks", "webhook_deliveries"} {
 		if !slices.Contains(closed, table) {
 			t.Errorf("table %s isn't closed to visitors", table)
 		}

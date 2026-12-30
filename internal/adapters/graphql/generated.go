@@ -16903,8 +16903,8 @@ extend type Repository {
   tags: [Tag!]! @visitor
   "The directory at path of the commit ref names, its directories and submodules first and then its files and symlinks, each by name, with its README; takes repo.read. ref is a branch's or a tag's name, or a commit's full name, tried in the order full name, branch, tag; path is relative to the root, as names separated by /, and empty for the root. A ref or a path that finds nothing is a NOT_FOUND error, whose reason is ref.not_found, path.not_found, path.file or path.submodule; an installation without a Git server answers UNAVAILABLE."
   tree(ref: String! = "main", path: String! = ""): Tree @visitor
-  "The overview that Cobranch wrote of the repository while main has no README, from the code there, or why there is none; takes repo.read."
-  writtenOverview: WrittenOverview!
+  "The overview that Cobranch wrote of the repository while main has no README, from the code there, or why there is none; takes repo.read. A visitor reads one once it was searched for secrets."
+  writtenOverview: WrittenOverview! @visitor
   "What last changed the directory at path of the commit ref names, as tree takes them, for a listing of its entries to show beside each: how many commits changed it, the latest of them, and the latest that changed each of its entries, as git log -- path lists them; takes repo.read. A commit no push recorded is left out, and so is an entry nobody changed in the 10,000 commits the walk reads from the newest. A ref or a path that finds nothing is an error, as for tree."
   treeCommits(ref: String! = "main", path: String! = ""): TreeCommits @visitor
   "The path of every file and symlink of the commit ref names, as tree takes it, in the order Git keeps them, up to 50,000 of them, for a viewer to find a file by its path; takes repo.read. A ref that finds nothing is a NOT_FOUND error whose reason is ref.not_found; an installation without a Git server answers UNAVAILABLE."
@@ -17091,7 +17091,7 @@ enum WrittenOverviewState {
   WRITTEN
   "The last try wrote nothing; the overview before it, if there is one, stays."
   FAILED
-  "The installation runs no Git server, which writes them."
+  "The installation runs no Git server, which writes them, or a visitor has none to read."
   UNAVAILABLE
 }
 

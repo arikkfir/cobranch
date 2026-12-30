@@ -123,10 +123,12 @@ test("a repository without a README opens on the overview that Cobranch wrote", 
       assert.deepEqual(overviewOf(el), want);
     });
   }
-  await t.test("and a visitor, who reads none, on the files", async () => {
-    const { el, follows } = await homeOf({ ...withoutReadme, "/written-overview": written }, { org: { ...org, viewerPermissions: ["org.view"] } });
+  const visitor = { org: { ...org, viewerPermissions: ["org.view"] } };
+  await t.test("for a visitor too, once there is one for them to read", async () => {
+    const { el, follows } = await homeOf({ ...withoutReadme, "/written-overview": { state: "unavailable" } }, visitor);
     assert.deepEqual(overviewOf(el), { ...missing, to: undefined });
-    assert.equal(follows["/written-overview"].tag, null);
+    follows["/written-overview"].same(written);
+    assert.deepEqual(overviewOf(el), { ...wrote, to: undefined });
   });
 });
 
@@ -138,7 +140,7 @@ test("the overview comes in place, and stays under a notice that changes", async
   assert.deepEqual(overviewOf(el), { ai: true, title: "Cobranch wrote this overview", to: undefined, documents: 1, files: 0 });
   const shown = documentOf();
   assert.ok(same({ ...written, commit: "c9" }));
-  assert.match(el.querySelector(".notice").textContent, /From the code at c9/);
+  assert.match(el.querySelector(".notice").textContent, /By a model, from the code at c9/);
   assert.equal(documentOf(), shown, "the document that is the same stays");
   assert.ok(same({ state: "off" }));
   assert.deepEqual(overviewOf(el), { ai: false, title: "There is no README.md", to: undefined, documents: 0, files: 3 });

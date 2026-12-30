@@ -31,7 +31,8 @@ func (s *CodeStore) ClaimOverview(ctx context.Context, version int, lease time.D
 		Last: overviewLook(w)}, true, nil
 }
 
-// SetOverview records what a look at due left, and lets it go; nothing once its organization turned its overviews off
+// SetOverview records what a look at due left, whose text was searched for secrets, and lets it go; nothing once its
+// organization turned its overviews off
 // (code.OverviewStore).
 func (s *CodeStore) SetOverview(ctx context.Context, due code.OverviewDue, version int, look code.OverviewLook) error {
 	p := queries.SetWrittenOverviewParams{OrgID: due.OrgID, RepoID: due.RepoID, Sha: due.Head, Model: due.Model, Version: int32(version), //nolint:gosec // a small constant
@@ -87,6 +88,18 @@ func (s *CodeStore) OverviewFacts(ctx context.Context, repoID uuid.UUID) (code.O
 	look := overviewLook(w)
 	facts.Look = &look
 	return facts, nil
+}
+
+// PublicOverview finds the overview that a visitor of the repository reads; nil for none (code.OverviewStore).
+func (s *CodeStore) PublicOverview(ctx context.Context, repoID uuid.UUID) (*code.OverviewText, error) {
+	r, err := s.db.Of(Repositories, repoID).PublicOverview(ctx, repoID)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return nil, nil //nolint:nilnil // none is an answer, not a failure
+	case err != nil:
+		return nil, fmt.Errorf("finding the public overview of repository %s: %w", repoID, err)
+	}
+	return &code.OverviewText{Markdown: r.Body, Commit: r.BodySha, WrittenAt: *r.WrittenAt}, nil
 }
 
 // overviewLook is what the last look left that w keeps.
