@@ -35,7 +35,7 @@ export default async function show({ org, main, can, sub, rest, head }) {
   const shown = tabs.find(([p]) => p === part)?.[1];
   if (!shown) return redirect(root);
   const standing = settingsStanding("/orgs/" + org.slug + "/settings-summary", tabs.map(([p, { tab }]) =>
-    ({ part: p, words: tab.label, glyph: tab.glyph, href: base + root.slice(1) + "/" + (p || "general"), current: p === part })), (summary) => organizationSettings(org, summary, can));
+    ({ part: p, words: tab.label, glyph: tab.glyph, href: base + root.slice(1) + "/" + (p || "general"), current: p === part })), (summary, failed) => organizationSettings(org, summary, can, failed));
   const actions = h("div", { class: "settings-actions" });
   head.append(standing.el, actions);
   await busyUntil(head, standing.settled, [standing.read()]);

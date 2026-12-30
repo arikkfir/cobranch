@@ -26,10 +26,13 @@ test("the sentence says who the organization is, and the two most pressing thing
     { name: "a provider lost its key", summary: models(2, 1, 3), want: ["Acme is 1 person.", "One model provider lost its key."] },
     { name: "near a limit of size", summary: near("gitData", 81, 100), want: ["Acme is 1 person.", "Its Git data is at 81%."] },
     { name: "near a limit of repositories", summary: near("repositories", 9, 10), want: ["Acme is 1 person.", "9 of 10 repositories are taken."] },
+    { name: "at a limit of one repository", summary: near("repositories", 1, 1), want: ["Acme is 1 person.", "1 of 1 repository is taken."] },
     { name: "far from a limit", summary: near("repositories", 2, 10), want: ["Acme is 1 person.", calm] },
     { name: "someone asks to join", summary: members(2, 1, 1), want: ["Acme is 2 people.", "One person asks to join."] },
     { name: "a check failed", summary: checked({ state: "failed" }), want: ["Acme is 1 person.", "Its publication check failed."] },
     { name: "findings to decide", summary: checked({ openFindingCount: 2 }), want: ["Acme is 1 person.", "Two findings wait for a decision."] },
+    { name: "a check that found too many findings, each it kept decided", summary: checked({ truncated: true, cleared: false }), want: ["Acme is 1 person.", "Its publication check found too many findings."] },
+    { name: "a check that still runs, which waits for no one", summary: checked({ state: "running", openFindingCount: 2 }), want: ["Acme is 1 person.", calm] },
     { name: "keys never used", summary: keys(3, 2), want: ["Acme is 1 person.", "Two API keys were never used."] },
     { name: "only an invitation is out, which waits for someone else", summary: members(2, 3), want: ["Acme is 2 people.", calm] },
     { name: "two at most, the most pressing first", summary: { ...members(6, 0, 2), ...keys(3, 1), ...webhooks(3, 2), ...near("artifacts", 95, 100) },
@@ -64,13 +67,18 @@ test("each part says how it stands, and whether something in it waits", async (t
     { name: "a failed check", part: "publication", summary: checked({ state: "failed" }), want: "Private · its check failed", waits: true },
     { name: "a clean check", part: "publication", summary: checked({}), want: "Private · clean" }, { name: "a finding", part: "publication", summary: checked({ openFindingCount: 1, cleared: false }), want: "Private · 1 finding to decide", waits: true },
     { name: "too many findings", part: "publication", summary: checked({ truncated: true, openFindingCount: 9, cleared: false }), want: "Private · too many findings", waits: true },
+    { name: "too many findings, each it kept decided", part: "publication", summary: checked({ truncated: true, cleared: false }), want: "Private · too many findings", waits: true },
     { name: "a stale check", part: "publication", summary: checked({ stale: true, cleared: false }), want: "Private · changed since its check" },
     { name: "a check that couldn't read it all", part: "publication", summary: checked({ cleared: false }), want: "Private · read only in part" },
     { name: "no provider", part: "models", want: "None yet" }, { name: "a provider with its models", part: "models", summary: models(1, 0, 2), want: "1 provider · 2 models in use" },
     { name: "a provider without its key", part: "models", summary: models(2, 1, 1), want: "2 providers, 1 without a key · 1 model in use", waits: true },
   ];
   for (const { name, part, summary, want, waits = false } of cases) {
-    await t.test(name, () => assert.deepEqual(organizationSettings(acme, { ...quiet, ...summary }, () => true).lines[part], { note: want, waits }));
+    await t.test(name, () => {
+      const settings = organizationSettings(acme, { ...quiet, ...summary }, () => true);
+      assert.deepEqual(settings.lines[part], { note: want, waits });
+      assert.ok(settings.waits || !waits, "a part waits, and the sentence says that nothing does");
+    });
   }
 });
 
@@ -81,6 +89,8 @@ test("what the viewer may not read is left out, never said as none, nor said to 
   assert.deepEqual(["api-keys", "connected-apps", "secrets", "webhooks", "publication"].map((part) => lines[part]), Array(5).fill(undefined));
 });
 
-test("a summary that can't be read says so, and leaves each part without a line but General", () => {
-  assert.deepEqual(organizationSettings(acme, null, () => true), { now: "Acme, its settings.", rest: "How they stand couldn’t be read.", waits: false, lines: { "": { note: "Acme · private", waits: false } } });
+test("without a summary, whether it couldn't be read or isn't here yet, the sentence says which, and each part but General has no line", () => {
+  for (const [failed, rest] of [[true, "How they stand couldn’t be read."], [false, "How they stand is still being read."]]) {
+    assert.deepEqual(organizationSettings(acme, null, () => true, failed), { now: "Acme, its settings.", rest, waits: false, lines: { "": { note: "Acme · private", waits: false } } });
+  }
 });

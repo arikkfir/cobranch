@@ -38,16 +38,18 @@ export function scopeSwitch({ org, repositorySlug, scope }) {
 // summaries holds how the parts of each organization's settings stood when they were read last, by the path of that read.
 const summaries = readStore(0);
 
-// settingsStanding is what settings open with, el: the sentence and the tiles that say(summary) words, given what the API
-// answers at path, or null where that can't be read, with a tile for each of parts, { part, words, glyph, href, current }.
-// It shows at once what was read last (settled, whether anything was), and read reads it again.
+// settingsStanding is what settings open with, el: the sentence and the tiles that say(summary, failed) words, given what
+// the API answered at path last, or null before it did, and whether reading it failed, with a tile for each of parts, {
+// part, words, glyph, href, current }. It shows at once what was read last (settled, whether anything was), and read reads
+// it again. A tile is the same one across two draws by its address, so the one with the focus keeps it (lib/keepstate.js).
 export function settingsStanding(path, parts, say) {
   const el = h("div", { class: "settings-standing" });
-  const show = (summary) => {
-    const { now, rest, waits, lines } = say(summary);
+  const show = () => {
+    const { value = null, failed = false } = summaries.entry(path) ?? {};
+    const { now, rest, waits, lines } = say(value, failed);
     replaceKeeping(el, [h("div", { class: "settings-sentence" }, hero(now, rest, { waits })),
-      h("div", { class: "settings-index" }, settingsTiles("Settings", parts.map(({ part, ...tile }) => ({ ...tile, ...lines[part] }))))]);
+      h("div", { class: "settings-index" }, settingsTiles("Settings", parts.map(({ part, ...tile }) => ({ "data-key": tile.href, ...tile, ...lines[part] }))))]);
   };
-  show(summaries.entry(path)?.value ?? null);
-  return { el, settled: summaries.settled(path), read: () => summaries.read(path, () => api("GET", path), true, show) };
+  show();
+  return { el, settled: summaries.settled(path), read: () => summaries.read(path, () => api("GET", path), true).then(show) };
 }

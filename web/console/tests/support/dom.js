@@ -127,7 +127,7 @@ class Element extends Listening {
     const attributes = [...(this.className ? [["class", this.className]] : []), ...this.attributes].map(([name, value]) => ` ${name}="${escaped(value)}"`);
     return `<${tag}${attributes.join("")}${this.disabled ? " disabled" : ""}${this.hidden ? " hidden" : ""}>${this.innerHTML}</${tag}>`;
   }
-  getAttribute(name) { return this.attributes.get(name) ?? null; }
+  getAttribute(name) { return this.attributes.get(name) ?? (name === "class" && this.className ? this.className : null); }
   setAttribute(name, value) { this.attributes.set(name, String(value)); if (name === "value") this.value = this.defaultValue = String(value); }
   removeAttribute(name) { this.attributes.delete(name); }
   hasAttribute(name) { return name === "hidden" || name === "disabled" ? this[name] : this.attributes.has(name); }

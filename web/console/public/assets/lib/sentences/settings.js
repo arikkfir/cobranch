@@ -56,40 +56,46 @@ function organizationLines(org, summary) {
   const general = { "": line(org.name + " · " + org.visibility) };
   if (!summary) return general;
   const { members, roles, apiKeys, connectedApps, secrets, webhooks, usage: { nearestLimit }, agents, reviewers, publication, models } = summary;
-  const { note: checkNote, waits: checkWaits } = checkLine(publication?.newestCheck);
+  const check = checkLine(publication?.newestCheck);
   return { ...general, members: membersLine(members), roles: line(listed(roles.roleCount, "role", counted(roles.ownRoleCount, "of your own"))),
     "api-keys": apiKeys && line(listed(apiKeys.apiKeyCount, "key", counted(apiKeys.unusedAPIKeyCount, "never used"))),
     "connected-apps": connectedApps && line(listed(connectedApps.appCount, "app")), secrets: secrets && line(listed(secrets.secretCount, "secret")),
     webhooks: webhooks && line(listed(webhooks.webhookCount, "hook", counted(webhooks.failingWebhookCount, "failing")), webhooks.failingWebhookCount > 0),
     usage: line(nearestLimit ? capitalized(spent(nearestLimit).join(" ")) : "Without limits", isNear(nearestLimit)), agents: line(listed(agents.agentCount, "agent")), reviewers: reviewersLine(reviewers),
-    publication: publication && line(capitalized(org.visibility) + " · " + checkNote, checkWaits), models: modelsLine(models) };
+    publication: publication && line(capitalized(org.visibility) + " · " + check.note, check.waits), models: modelsLine(models) };
 }
 
 // nearLimit is spent as a clause.
 function nearLimit(nearest) {
   const [what, share] = spent(nearest);
-  return share ? "its " + what + " is " + share : what + " are taken";
+  return share ? "its " + what + " is " + share : what + (nearest.limit === 1 ? " is taken" : " are taken");
+}
+
+// checkClause is what the newest publication check, if any, waits for, as a clause, where checkLine says that it waits.
+function checkClause(check) {
+  if (check?.state === "failed") return "its publication check failed";
+  if (check?.state !== "done") return null;
+  return check.truncated ? "its publication check found too many findings" : doing(check.openFindingCount, ["finding"], ["waits for a decision", "wait for a decision"]);
 }
 
 // waiting is what in the settings waits for the viewer, who may do what can says, the most pressing first, each as a clause.
 // The API says how the models stand to whoever reads the organization, and only whoever manages it can mend a provider.
 function waiting({ members, apiKeys, webhooks, usage: { nearestLimit }, publication, models }, can) {
-  const check = publication?.newestCheck;
   return [doing(webhooks?.failingWebhookCount, ["webhook"], ["fails", "fail"]),
     can("org.manage") && doing(models.brokenProviderCount, ["model provider"], ["lost its key", "lost their keys"]),
     isNear(nearestLimit) && nearLimit(nearestLimit),
     doing(members.joinRequestCount, ["person", "people"], ["asks to join", "ask to join"]),
-    check?.state === "failed" && "its publication check failed",
-    doing(check?.openFindingCount, ["finding"], ["waits for a decision", "wait for a decision"]),
+    checkClause(publication?.newestCheck),
     doing(apiKeys?.unusedAPIKeyCount, ["API key"], ["was never used", "were never used"])].filter(Boolean);
 }
 
 // organizationSettings is what the settings of org open with, for a viewer who may do what can says, given the API's
-// summary of how their parts stand, or null where it can't be read: now, who the organization is, then rest, the two most
-// pressing things that wait for the viewer, if any does, and lines, each part's own (organizationLines).
-export function organizationSettings(org, summary, can) {
+// summary of how their parts stand, or null where there is none, because reading it failed or is still on its way: now, who
+// the organization is, then rest, the two most pressing things that wait for the viewer, if any does, and lines, each part's
+// own (organizationLines).
+export function organizationSettings(org, summary, can, failed) {
   const lines = organizationLines(org, summary);
-  if (!summary) return { now: org.name + ", its settings.", rest: "How they stand couldn’t be read.", waits: false, lines };
+  if (!summary) return { now: org.name + ", its settings.", rest: failed ? "How they stand couldn’t be read." : "How they stand is still being read.", waits: false, lines };
   const { members: { memberCount }, agents: { agentCount } } = summary;
   const [first, second] = waiting(summary, can);
   return { now: org.name + " is " + joined(" and ", memberCount === 1 ? "1 person" : counted(memberCount, "people"), agentCount && plural(agentCount, "agent")) + ".",

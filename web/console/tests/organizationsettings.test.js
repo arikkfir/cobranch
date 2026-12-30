@@ -65,12 +65,13 @@ test("what Settings open with shows once it is read, never the tiles without the
   answers["/orgs/held/settings-summary"] = summary;
   const release = hold("/orgs/held/settings-summary");
   const { head, main, shows } = open("members", undefined, { ...acme, id: "o2", slug: "held" });
-  const states = () => [head.getAttribute("aria-busy"), main.textContent];
+  const states = () => [head.getAttribute("aria-busy"), main.textContent, head.querySelector(".hero-rest").textContent];
   await settled();
   const waiting = states();
   release();
   await shows;
-  assert.deepEqual([waiting, states()], [["true", ""], [null, "Members shows"]]);
+  // What is hidden shows after 5 s anyway (lib/reads.js), and must not say then that the read failed.
+  assert.deepEqual([waiting, states()], [["true", "", "How they stand is still being read."], [null, "Members shows", "One webhook fails."]]);
 });
 
 test("a part that draws itself again has how it stands read again", async () => {
