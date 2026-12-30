@@ -83,4 +83,5 @@ test("welcome", async (t) => {
   for (const { name, me, on, want } of cases) await t.test(name, () => { const { now, rest } = welcome(me, on); assert.equal(now + " " + rest, want); });
 });
 
-test("visitorNote says what signing in adds only to whoever is signed out", () => assert.deepEqual([null, { displayName: "Noa" }].map((me) => /Sign in/.test(visitorNote(me))), [true, false]));
+test("visitorNote offers a visitor nothing but to read, signed in or not", () => assert.deepEqual([null, { displayName: "Noa" }].map((me) => visitorNote(me).split(". ")[1]),
+  ["Members sign in to push, review, comment or ask.", "To push, review, comment or ask, join their organization."]));

@@ -75,5 +75,5 @@ export function welcome(me, { isMember, isOpen, needCount, isWhole }) {
   return { now, rest: (isWhole ? opening(needCount, "branch waits", "branches wait") : "At least " + countOf(needCount, "branch waits", "branches wait")) + " for you.", waits: true };
 }
 
-// visitorNote is what a visitor may do in a public repository: signed out, or signed in and in no organization.
-export const visitorNote = (me) => (me ? "In a public repository you can read everything and comment. Pushing needs a role its owners give." : "You can read the code, the branches, their reviews and their runs. Sign in to push, review, comment or ask.");
+// visitorNote is what a visitor may do in a public repository, which is to read, signed in or not.
+export const visitorNote = (me) => "You can read the code, the branches, their reviews and their runs. " + (me ? "To push, review, comment or ask, join their organization." : "Members sign in to push, review, comment or ask.");
