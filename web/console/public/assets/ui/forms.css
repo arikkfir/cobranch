@@ -37,6 +37,10 @@
 .field-select > .icon { position: absolute; inset: 0 var(--space-12) 0 auto; align-items: center; pointer-events: none; }
 .field-select > .field-l + .icon { right: var(--space-14); }
 .field-select:has(> :disabled) { color: var(--color-fg-disabled); }
+/* What a Field's value goes on from stands in it, ahead of the value: both are code, whose characters are of one width. */
+.field-led { position: relative; min-width: 0; color: var(--color-fg-subtle); font: var(--text-code-regular); }
+.field-led > span { position: absolute; top: 50%; left: var(--space-14); max-width: calc(50% - var(--space-14)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; transform: translateY(-50%); }
+.field-led > .field { padding-left: min(var(--space-14) + var(--lead-length) * 1ch + var(--space-2), 50% + var(--space-2)); }
 /* A date's calendar is icon/calendar in place of the browser's own, which opens it. A number is typed, or stepped by the
    arrow keys, without the browser's arrows. Only some browsers have these parts, so each has a rule of its own. */
 .field[data-empty="true"]:enabled::-webkit-datetime-edit { color: var(--color-fg-subtle); }

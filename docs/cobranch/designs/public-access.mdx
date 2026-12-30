@@ -184,6 +184,7 @@ A visitor of a public repository sees what the owner asked for, and what those p
 - **Findings are fixed or dismissed, each by a person,** and both are events in the audit trail. The switch stays off while one is open.
 - **Preview as a visitor.** Someone who may publish sees the organization or repository as a visitor would once public: the same pages, through the same clamp, before anyone else can.
 - **Who may publish.** An organization: `org.manage`. A repository: `repo.manage`, in a public organization. Both in Settings · General, behind a dialog that names what becomes public and takes the slug typed out.
+- **A new repository may be asked to be public,** in a public organization where the installation allows it. It is made private all the same, and the same dialog opens over it at once; whoever leaves that dialog has a private repository.
 - **Going private again** is immediate and needs no check. What was public may have been copied; the dialog says so.
 - **Once public, new content is public as it is written.** Masking keeps a run's secrets out of its logs, as today. Each push to a public repository is scanned before it lands, and refused while it would publish what looks like a secret ([push scanning](./push-scanning.mdx), [ENG-338](https://linear.app/arikkfir/issue/ENG-338)).
 
