@@ -3,6 +3,18 @@ import { readFileSync } from "node:fs";
 
 const assets = new URL("../../public/assets/", import.meta.url);
 
+// split parts text at each separator, a regular expression, that stands in no bracket.
+export function split(text, separator) {
+  const parts = [""];
+  let depth = 0;
+  for (const c of text) {
+    depth += "([".includes(c) ? 1 : ")]".includes(c) ? -1 : 0;
+    if (!depth && separator.test(c)) parts.push("");
+    else parts[parts.length - 1] += c;
+  }
+  return parts;
+}
+
 // sourceOf is the text of the stylesheet at path under the Console's assets, without its comments.
 export const sourceOf = (path) => readFileSync(new URL(path, assets), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 

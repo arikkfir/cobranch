@@ -4,22 +4,10 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { split } from "./support/stylesheet.js";
 
 const assets = new URL("../public/assets/", import.meta.url);
 const tags = /(?<![\w.#-])(form|label|input|select|textarea|button|h[1-6]|p|a|table|th|td)(?![\w-])/;
-
-// selectorsOf are a rule's selectors, whose own lists, as in :is(a, b), stay whole.
-function selectorsOf(list) {
-  const selectors = [""];
-  let depth = 0;
-  for (const c of list) {
-    if (c === "(") depth++;
-    if (c === ")") depth--;
-    if (c === "," && !depth) selectors.push("");
-    else selectors[selectors.length - 1] += c;
-  }
-  return selectors.map((selector) => selector.trim());
-}
 
 // optionsOf are the selectors a selector stands for, one for each option of its :is(), each without what only narrows
 // the elements it names: an attribute, or another function, as in :not(.button) and :has(.icon).
@@ -31,7 +19,7 @@ function optionsOf(selector) {
 }
 
 // bareSelectors are the selectors of css that name one of tags and neither a class nor an ID to hold it to.
-const bareSelectors = (css) => [...css.replace(/\/\*[\s\S]*?\*\/|@[^{};]*;/g, "").matchAll(/([^{}]+)\{[^{}]*\}/g)].flatMap(([, list]) => selectorsOf(list))
+const bareSelectors = (css) => [...css.replace(/\/\*[\s\S]*?\*\/|@[^{};]*;/g, "").matchAll(/([^{}]+)\{[^{}]*\}/g)].flatMap(([, list]) => split(list, /,/).map((selector) => selector.trim()))
   .filter((selector) => !selector.startsWith("@") && optionsOf(selector).some((option) => tags.test(option) && !/[.#]/.test(option)));
 
 test("bareSelectors", async (t) => {

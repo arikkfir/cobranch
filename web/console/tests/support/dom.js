@@ -1,20 +1,9 @@
 // The stand-in for the page's elements that the tests share: as much of the DOM as lib/dom.js, the builders of lib/ui/
 // and what opens over a page use. It puts its document and its window in globalThis as it loads, so a test imports it
 // before the Console's modules.
+import { split } from "./stylesheet.js";
 
 const escaped = (text) => String(text).replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
-
-// split parts text at each separator, a regular expression, that stands in no bracket.
-function split(text, separator) {
-  const parts = [""];
-  let depth = 0;
-  for (const c of text) {
-    depth += "([".includes(c) ? 1 : ")]".includes(c) ? -1 : 0;
-    if (!depth && separator.test(c)) parts.push("");
-    else parts[parts.length - 1] += c;
-  }
-  return parts;
-}
 
 // The parts of a selector of one element: its tag, its id and its classes, attributes, with what each starts with or is,
 // the selectors that :is() lists or :not() rules out, and the states an element has here.
