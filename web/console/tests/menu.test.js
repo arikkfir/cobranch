@@ -42,6 +42,40 @@ test("a click opens a menu on its first row, and another closes it", () => {
   assert.deepEqual([shown(), sort.getAttribute("aria-expanded")], [null, "false"]);
 });
 
+test("a menu opens at the row that it says is chosen, wherever that is in it", async (t) => {
+  const cases = [
+    { name: "the thing shown", chosen: { "aria-current": "true" }, want: "Row 9" }, { name: "the page shown", chosen: { "aria-current": "page" }, want: "Row 9" }, { name: "the choice made", chosen: { checked: true }, want: "Row 9" },
+    { name: "one of several, which says nothing of where to start", chosen: { checked: true, several: true }, want: "Row 0" }, { name: "none", chosen: {}, want: "Row 0" },
+  ];
+  for (const { name, chosen, want } of cases) {
+    await t.test(name, () => {
+      const button = menuButton(secondaryButton("Go"), () => Array.from({ length: 12 }, (_, i) => Object.assign(menuItem("Row " + i, i === 9 ? chosen : {}), { offsetTop: 32 * i, offsetHeight: 32 })));
+      body.replaceChildren(button);
+      button.click();
+      assert.equal(focusedWords(), want);
+      closeMenu();
+    });
+  }
+});
+
+test("a menu with a chosen row stays where that shows, unless the focus goes elsewhere in it", async (t) => {
+  for (const { key, want } of [{ key: "ArrowDown", want: ["Row 5", true] }, { key: "ArrowUp", want: ["Row 11", false] }]) {
+    await t.test(key, () => {
+      let isStill = null;
+      const rowOf = (i) => {
+        const row = menuItem("Row " + i, i === 5 ? { checked: true } : {}), { focus } = row;
+        return Object.assign(row, { offsetTop: 32 * i, offsetHeight: 32, focus({ preventScroll } = {}) { isStill = preventScroll; focus.call(row); } });
+      };
+      const button = menuButton(secondaryButton("Go"), () => Array.from({ length: 12 }, (_, i) => rowOf(i)));
+      body.replaceChildren(button);
+      button.focus();
+      pressKey(key);
+      assert.deepEqual([focusedWords(), isStill], want);
+      closeMenu();
+    });
+  }
+});
+
 test("the arrows open a menu from its button, on its first row or its last, and nothing else", () => {
   for (const [key, words] of [["ArrowDown", "Name"], ["ArrowUp", "Date"]]) {
     sort.focus();

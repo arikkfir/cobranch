@@ -28,18 +28,24 @@ export const fileText = (text) => h("pre", { class: "file-card-text" }, text);
 export const filePicture = (img) => h("div", { class: "file-card-picture" }, img);
 export const fileLink = (href, target, note) => h("div", { class: "file-card-link" }, icon("arrow-right"), link(target, href, { "data-nav": "" }), note);
 
-// codeLines are the Code lines of texts, numbered from 1. With picking, { pick, copy }, each number is a button: a press
-// calls pick(number, extend), extend with Shift held, and the numbers are one stop of the Tab key, between which the
-// arrows, Home and End move. It answers the element, its rows, and mark(range), which shows the lines from range[0] to
-// range[1] as picked, the first with a button that calls copy, or none of them without a range.
+// codeText is a line's text: words, or the parts of it, each words or { text, kind }, which are drawn in the colour of what
+// they are in their language, a comment, a string or a keyword (lib/codecolours.js).
+const codeText = (line) => (typeof line === "string" ? line : line.map((part) => (typeof part === "string" ? part : h("span", { class: "code-" + part.kind }, part.text))));
+
+// codeLines are the Code lines of texts (codeText), numbered from 1. With picking, { pick, copy }, each number is a button:
+// a press calls pick(number, extend), extend with Shift held, and the numbers are one stop of the Tab key, between which
+// the arrows, Home and End move. It answers the element, its rows, brought(numbered), which shows the lines numbered so
+// as those that one commit brought, and mark(range), which shows the lines from range[0] to range[1] as picked, the first
+// with a button that calls copy, or none of them without a range.
 export function codeLines(texts, picking = null) {
   const numbers = texts.map((_, i) => picking
     ? h("button", { class: "code-line-number", type: "button", tabindex: i ? "-1" : "0", "aria-label": "Line " + (i + 1), "aria-pressed": "false" }, String(i + 1))
     : h("span", { class: "code-line-number" }, String(i + 1)));
-  const rows = texts.map((text, i) => h("div", { class: "code-line" }, numbers[i], h("span", { class: "code-line-text" }, text)));
+  const rows = texts.map((text, i) => h("div", { class: "code-line" }, numbers[i], h("span", { class: "code-line-text" }, codeText(text))));
   const list = h("div", { class: "code-lines-rows" }, rows);
   const el = h("div", { class: "code-lines" }, list);
-  if (!picking) return { el, rows };
+  const brought = (numbered) => { const brings = new Set(numbered); rows.forEach((row, i) => row.classList.toggle("code-line-brought", brings.has(i + 1))); };
+  if (!picking) return { el, rows, brought };
   const copyLink = copiedButton("code-line-link", "link", "Copy a link to these lines", picking.copy);
   let stop = 0, marked = null;
   // stopAt makes the i-th number the one that the Tab key reaches.
@@ -60,11 +66,11 @@ export function codeLines(texts, picking = null) {
   });
   const show = (range, on) => {
     for (let i = range[0] - 1; i < Math.min(range[1], rows.length); i++) {
-      rows[i].className = on ? "code-line code-line-picked" : "code-line";
+      rows[i].classList.toggle("code-line-picked", on);
       numbers[i].setAttribute("aria-pressed", String(on));
     }
   };
-  return { el, rows, mark(range) {
+  return { el, rows, brought, mark(range) {
     if (marked) show(marked, false);
     copyLink.remove();
     marked = range && rows[range[0] - 1] ? range : null;
@@ -94,6 +100,17 @@ export function blameCell(strength, { face, title, branch, when } = {}) {
   return h("span", { class: "blame blame-first" }, age, face, nameLink(face ? "blame-title" : "blame-title blame-title-sha", title.href, title.words, title.words), branch,
     when ? h("span", { class: "blame-when", title: when.exactly }, when.words) : null);
 }
+
+// commitStops is the line of the commits that changed something, the latest first, and commitStop a Commit stop on it: face,
+// who wrote the commit, its title, by, who and when, which may hold links, and note, how it came in. With pick, title is a
+// button all over the stop, which pick hears pressed, of value, the commit's name, and pressed while isPicked: it shows
+// what the commit changed. Without it, title leads to href. pickCommitStop shows the one of value as the one picked, or
+// none.
+export const commitStops = (name, stops) => h("ol", { class: "commit-stops", "aria-label": name }, stops);
+export const commitStop = ({ face, title, href, by, note, value, isPicked = false, pick }) => h("li", { class: "commit-stop" }, face, h("div", { class: "commit-stop-words" },
+  pick ? h("button", { class: "commit-stop-title", type: "button", value, "aria-pressed": String(isPicked), onclick: pick }, title) : nameLink("commit-stop-title", href, title),
+  h("p", { class: "commit-stop-by" }, by), note ? h("p", { class: "commit-stop-by" }, note) : null));
+export const pickCommitStop = (stops, value) => stops.querySelectorAll("button.commit-stop-title").forEach((title) => title.setAttribute("aria-pressed", String(title.getAttribute("value") === value)));
 
 // tree is the list that holds a directory's rows.
 export const tree = (rows) => h("ul", { class: "tree" }, rows);

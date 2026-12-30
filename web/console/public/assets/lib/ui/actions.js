@@ -1,5 +1,5 @@
 // What a person presses, as Figma's Components page draws it (ui/actions.css): a Button of each type, an Icon button, a
-// Title menu, a Setting button, a Link, a Segmented control, a Facet, Facets, a Tile, a Filter chip and a Change note.
+// Title menu, a Setting button, a Link, a Segmented control, a Facet, Facets, a Tile, Tiles, a Filter chip and a Change note.
 // Every page draws them here, so a change to their markup is one change. The attributes a builder takes are its
 // element's own, such as onclick, title or disabled, and class for what its page's layout says of it.
 
@@ -50,6 +50,16 @@ export const titleMenu = (words, { size = "l", ...attrs } = {}) => pressable("ti
 export const settingButton = (name, value, attrs) => ghostButton(h("span", { class: "setting-name" }, settingWords(name, value)), attrs);
 export const showSetting = (el, name, value) => el.querySelector(".setting-name").replaceChildren(...settingWords(name, value));
 const settingWords = (name, value) => [name + " ", h("span", { class: "setting-value" }, value)];
+
+// copyingButton is a Ghost button that copies what words say: a press calls copy, which answers a promise, and once it has
+// copied, the button's icon is a check for two seconds.
+export function copyingButton(words, copy, { glyph = "copy", ...options } = {}) {
+  const button = ghostButton(h("span", {}, words), { glyph, ...options, onclick: () => copy().then(() => {
+    button.firstChild.replaceWith(icon("check"));
+    setTimeout(() => button.firstChild.replaceWith(icon(glyph)), 2000);
+  }, () => {}) }); // a browser that refuses the clipboard leaves the button as it is
+  return button;
+}
 
 // loaders are, for each busy button, the loader it shows and the icon that the loader stands in for, if any.
 const loaders = new WeakMap();
@@ -153,6 +163,15 @@ export const facets = (name, sections) => h("nav", { class: "facets", "aria-labe
 // tile is a Tile, a Facet that opens a part of its page and says how the part stands in note.
 export const tile = (words, note, { chosen = false, ...attrs } = {}) => pressable("tile", { ...chosenIn(attrs, chosen, "page"), ...attrs },
   h("span", {}, words), h("span", { class: "tile-note" }, note));
+
+// tiles is Tiles, the parts of one thing in a row that name says the purpose of: a Tile for each of parts, { words, note,
+// chosen } and its element's own attributes. On a phone they are as small as Facets, without their notes.
+export const tiles = (name, parts) => h("div", { class: "tiles", role: "group", "aria-label": name, onkeydown: moveAlong }, parts.map(({ words, note, ...options }) => tile(words, note, options)));
+
+// chooseTile shows one of tiles that are buttons, el, as the chosen one of its row.
+export function chooseTile(el) {
+  for (const other of el.parentElement.children) if (other.hasAttribute("aria-pressed")) other.setAttribute("aria-pressed", String(other === el));
+}
 
 // filterChip is a Filter chip, a condition of a filter: its property, its operator and its value, if it takes one. Its x,
 // or Delete, calls remove. Its words, when the condition can change, call open with their button, to open an editor
