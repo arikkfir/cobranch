@@ -58,9 +58,8 @@ test("an issue's side panel ends as far over the window's foot as it starts unde
 test("the page leaves the conversation its room beside it on a screen, and none on paper or once a narrow window has it over the page", () => {
   const roomMaking = blocksOf(sourceOf("lib/shell.css")).filter((block) => /:not\(\[hidden\]\)\)[^{]*\{ padding-right/.test(block));
   assert.deepEqual(roomMaking, [
-    "@media screen { .app-body:has(> .app-conversation-beside:not([hidden])) > .app-content { padding-right: calc(var(--app-content-padding) + var(--conversation-width) + var(--space-40)); } }",
-    "@media screen and (min-width: 1101px) { .app-body:has(> .app-conversation-pane:not([hidden])) { padding-right: var(--pane-width); } }"]);
-  assert.deepEqual([".app-conversation", ".app-conversation-pane"].map((selector) => rules.find(({ selectorText }) => selectorText === selector).declarations.width), ["var(--conversation-width)", "var(--pane-width)"]);
+    "@media screen { .app-body:has(> .app-conversation-beside:not([hidden])) > .app-content { padding-right: calc(var(--app-content-padding) + var(--conversation-width) + var(--space-40)); } }"]);
+  assert.equal(rules.find(({ selectorText }) => selectorText === ".app-conversation").declarations.width, "var(--conversation-width)");
 });
 
 test("what is over the page isn't on its print", () => {

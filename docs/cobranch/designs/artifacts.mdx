@@ -61,14 +61,14 @@ What an agent produces today is a commit or a chat message, so a document, a dia
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
 | The organization's Artifacts page, a place on the island | Every artifact of the organization the viewer may list or read, a card each under its cover: those attached to its repositories, the viewer's own and those shared with them. The kinds, and those by agents, are segments with their counts; two menus pick a repository and the viewer's own; a search finds words | 21.1   |
 | A repository's Artifacts tab                             | Those attached to the repository that the viewer may list or read, a row each. The same segments and search, and a menu of who reads them                                                                                                                                                                            | 21.2   |
-| The conversation pane                                    | Those generated in the conversation, each a card where it was posted                                                                                                                                                                                                                                                 | 21.3   |
+| The conversation                                         | Those generated in the conversation, each a card where it was posted                                                                                                                                                                                                                                                 | 21.3   |
 
 ## Generating one
 
 <Sequence
   id="fig-generate"
   title="Generating one: the task creates it, then posts its card"
-  label="A person asks an agent in a conversation; Ask starts a task. The model calls the MCP server’s create_repository_artifact, or create_organization_artifact in an issue’s or the organization’s conversation, with a title, a kind, a format and the body. The harness passes the call on with the task’s token. For an attached artifact the API checks artifacts.create on the repository for the agent and for the task’s assigner, then writes the artifact, its first version and its grants in one transaction: owned by the assigner, who holds Artifact owner, with Artifact editor to the agent, and both audiences none. The model then posts a message that names the artifact into the task’s thread, a card which the pane shows; the person opens it"
+  label="A person asks an agent in a conversation; Ask starts a task. The model calls the MCP server’s create_repository_artifact, or create_organization_artifact in an issue’s or the organization’s conversation, with a title, a kind, a format and the body. The harness passes the call on with the task’s token. For an attached artifact the API checks artifacts.create on the repository for the agent and for the task’s assigner, then writes the artifact, its first version and its grants in one transaction: owned by the assigner, who holds Artifact owner, with Artifact editor to the agent, and both audiences none. The model then posts a message that names the artifact into the task’s thread, a card which the conversation shows; the person opens it"
   number
   actors={[
       { id: 'p', name: 'Person' },
@@ -85,7 +85,7 @@ What an agent produces today is a commit or a chat message, so a document, a dia
       { from: 'api', to: 'pg', text: 'one transaction: the artifact owned by the assigner, version 1, Artifact owner to the assigner, Artifact editor to the agent, private', wrap: 250 },
       { from: 'api', to: 'h', text: '201, the artifact', reply: true },
       { from: 'h', to: 'api', text: '`post_message` with the artifact’s ID: the card, in the task’s thread', wrap: 230 },
-      { from: 'api', to: 'p', text: 'the card, live in the pane', reply: true },
+      { from: 'api', to: 'p', text: 'the card, live in the conversation', reply: true },
       { else: 'either lacks it' },
       { from: 'api', to: 'h', text: '403: the model is told why, and says so in the thread', reply: true, tone: 'danger', wrap: 230 },
       { end: true },
@@ -100,7 +100,7 @@ What an agent produces today is a commit or a chat message, so a document, a dia
 - **A call without an answer isn't repeated.** When a pod stops during the call, the next one tells the model that the artifact may exist, and to look before it writes another ([agent tools](./agent-tools.mdx#when-a-call-gets-no-answer)).
 - **Whose it is.** It belongs to the person who asked: the task's assigner, or whoever created it through the API. Its owner holds Artifact owner on it, and the agent Artifact editor, so it can revise it in a later task.
 - **Private until shared.** Every artifact starts with every audience at none, wherever it was asked for (21.3.2, 22.3): its owner reads it, and so do those whose grants reach its repository or organization, its Maintainers and Owners among them. The owner shares it from its page.
-- **The card.** The agent posts a message into the task's thread that names the artifact, with `post_message`'s `artifact`; the pane draws it as a card with the title, the kind and who wrote it, which opens the artifact's page. The card is a message like any other: it shows to whoever reads the thread, and opens only for those the grants let in, so in a shared chat it reads "Shared with you only" to its owner until they share it.
+- **The card.** The agent posts a message into the task's thread that names the artifact, with `post_message`'s `artifact`; the conversation draws it as a card with the title, the kind and who wrote it, which opens the artifact's page. The card is a message like any other: it shows to whoever reads the thread, and opens only for those the grants let in, so in a shared chat it reads "Shared with you only" to its owner until they share it.
 - **Provenance.** An artifact keeps the agent, the task and the branch it came from, and each version the principal and the task that wrote it, so its page says "Generated by Builder from task #16 on feature/push-worker".
 
 ## Access
@@ -295,8 +295,8 @@ What an agent produces today is a commit or a chat message, so a document, a dia
 
 <Flow
   id="fig-console"
-  title="The Console: an organization page, a tab on the repository, a page per artifact, a card in the pane"
-  label="The organization gains an Artifacts page on the island showing each artifact the viewer may list or read as a card under a cover, filtered by kind, by agents, repository, whose they are and a search. The repository gains an Artifacts tab that counts those attached to it and lists each in a row, with its kind, who wrote it, its summary, who reads it and when it changed, filtered by kind, by agents, access and a search, and an Ask an agent for one button. An artifact’s page has its title over what it is, its version and who wrote it, with Edit, Share and a menu; its versions on a line; the body; and beside it who sees it and what it belongs with. The conversation pane shows an artifact’s card"
+  title="The Console: an organization page, a tab on the repository, a page per artifact, a card in the conversation"
+  label="The organization gains an Artifacts page on the island showing each artifact the viewer may list or read as a card under a cover, filtered by kind, by agents, repository, whose they are and a search. The repository gains an Artifacts tab that counts those attached to it and lists each in a row, with its kind, who wrote it, its summary, who reads it and when it changed, filtered by kind, by agents, access and a search, and an Ask an agent for one button. An artifact’s page has its title over what it is, its version and who wrote it, with Edit, Share and a menu; its versions on a line; the body; and beside it who sees it and what it belongs with. The conversation shows an artifact’s card"
   nodes={[
       { id: 'org', x: 16, y: 16, w: 728, h: 52, title: 'Artifacts, on the island', lines: ['a card for each that the viewer may list or read; by kind, by agents, repository, whose, a search'], tone: 'accent' },
       { id: 'tab', x: 16, y: 100, w: 352, h: 84, title: 'Repository · Artifacts', lines: ['how many there are, then a row for each', 'by kind, by agents, access, a search; Ask an agent', 'Figma 340:1401'], tone: 'accent' },

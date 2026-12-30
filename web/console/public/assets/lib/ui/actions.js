@@ -160,13 +160,20 @@ export function moveAlong(e) {
 export const facets = (name, sections) => h("nav", { class: "facets", "aria-label": name, onkeydown: moveAlong },
   sections.map(({ words, current, ...attrs }) => facet(words, { "data-nav": "", "aria-current": current ? "page" : null, ...attrs })));
 
-// tile is a Tile, a Facet that opens a part of its page and says how the part stands in note.
-export const tile = (words, note, { chosen = false, ...attrs } = {}) => pressable("tile", { ...chosenIn(attrs, chosen, "page"), ...attrs },
-  h("span", {}, words), h("span", { class: "tile-note" }, note));
+// tile is a Tile, a Facet that opens a part of its page and says how the part stands in note, which count, where it has
+// one, stands for on a phone.
+export const tile = (words, note, { chosen = false, count, ...attrs } = {}) => pressable("tile", { ...chosenIn(attrs, chosen, "page"), ...attrs },
+  h("span", {}, words), tileNote(note), counted("tile-count", count));
+const tileNote = (note) => h("span", { class: "tile-note" }, note);
+
+// showTileNote shows note, and count on a phone, on el, a Tile, in place of what it said.
+export const showTileNote = (el, note, count) => el.replaceChildren(el.firstChild, ...[tileNote(note), counted("tile-count", count)].filter(Boolean));
 
 // tiles is Tiles, the parts of one thing in a row that name says the purpose of: a Tile for each of parts, { words, note,
-// chosen } and its element's own attributes. On a phone they are as small as Facets, without their notes.
-export const tiles = (name, parts) => h("div", { class: "tiles", role: "group", "aria-label": name, onkeydown: moveAlong }, parts.map(({ words, note, ...options }) => tile(words, note, options)));
+// chosen, count } and its element's own attributes. On a phone they are as small as Facets, without their notes. Where
+// each is a link, the row is a navigation.
+export const tiles = (name, parts) => h(parts.every(({ href }) => href) ? "nav" : "div", { class: "tiles", role: parts.every(({ href }) => href) ? null : "group", "aria-label": name, onkeydown: moveAlong },
+  parts.map(({ words, note, ...options }) => tile(words, note, options)));
 
 // chooseTile shows one of tiles that are buttons, el, as the chosen one of its row.
 export function chooseTile(el) {

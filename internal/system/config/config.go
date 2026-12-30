@@ -461,7 +461,7 @@ func LoadMaintenance(lookup Lookup) (Maintenance, error) {
 }
 
 // Backup configures the backup CronJob, which writes the whole installation to an object store
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/backups.mdx).
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/backups.mdx).
 type Backup struct {
 	// DatabaseURL is PostgreSQL's connection URL, as the servers'; empty leaves pg_dump to read libpq's variables.
 	DatabaseURL string `envconfig:"DATABASE_URL"`
@@ -536,6 +536,9 @@ type GitServer struct {
 	// SecretsKey opens the organizations' stored secrets, whose values a push to a public repository must not hold;
 	// without one, pushes to the public repositories of an organization that stores any are refused.
 	SecretsKey string `envconfig:"SECRETS_KEY"`
+	// ProviderURLs are where it sends what it asks a provider's model, by provider, when not to the provider's own
+	// address, as the controller's agents do.
+	ProviderURLs JSON[map[string]string] `envconfig:"AGENTS_PROVIDER_URLS"`
 	// Limits are the API servers', of which the Git server holds pushes to the Git data's.
 	Limits
 	ArtifactsRetention
@@ -550,7 +553,7 @@ func LoadGitServer(lookup Lookup) (GitServer, error) {
 	if c.SSHAddr != "" && c.SSHHostKey == "" {
 		return GitServer{}, errors.New("COBRANCH_GIT_SSH_ADDR needs COBRANCH_GIT_SSH_HOST_KEY, the private key SSH clients know the server by")
 	}
-	if err := errors.Join(c.Limits.check(), c.ArtifactsRetention.check()); err != nil {
+	if err := errors.Join(c.Limits.check(), c.ArtifactsRetention.check(), checkProviderURLs(c.ProviderURLs.Value)); err != nil {
 		return GitServer{}, err
 	}
 	return c, nil

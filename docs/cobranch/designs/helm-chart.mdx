@@ -10,7 +10,7 @@ import { whatTheChartInstalls, insideTheServers, installsAndUpgrades, whereTheDa
 <Badge text="Built" variant="note" /> · [ENG-195](https://linear.app/arikkfir/issue/ENG-195) · [ENG-208](https://linear.app/arikkfir/issue/ENG-208) · Builds on the architecture's [Deployment](./architecture.mdx#deployment), [Routes](./architecture.mdx#routes), [Dependencies](./architecture.mdx#dependencies) and [Upgrades](./architecture.mdx#upgrades)
 
 <Aside>
-  This design describes the chart's first slices. The chart's [README](https://github.com/arikkfir-org/cobranch/blob/main/chart/cobranch/README.md) says what it installs and takes today. This repository's CI no longer builds a preview for each pull request.
+  This design describes the chart's first slices. The chart's [README](https://cobranch.app/kfirs/cobranch/blob/main/chart/cobranch/README.md) says what it installs and takes today. This repository's CI no longer builds a preview for each pull request.
 </Aside>
 
 One chart, `chart/cobranch/`, installs Cobranch's first workloads (a REST server, a GraphQL server and the Console) and a Job that migrates their schema before they roll out, over a PostgreSQL the chart runs or the operator brings, which keeps Git's packs too unless the operator names a bucket. Every pull request proves it on a throwaway cluster.
@@ -116,7 +116,7 @@ The test stays light: the cluster has no Gateway, ingress controller or operator
 
 ## Previews
 
-Every pull request cobranch's members open gets a Cobranch of its own, and no fork's does; Argo CD installs it and the migrate Job seeds, so a reviewer tries the change at once. [ENG-208](https://linear.app/arikkfir/issue/ENG-208), done: [infra#94](https://github.com/arikkfir-org/infra/pull/94), [delivery#93](https://github.com/arikkfir-org/delivery/pull/93) and [cobranch#11](https://github.com/arikkfir-org/cobranch/pull/11).
+Every pull request cobranch's members open gets a Cobranch of its own, and no fork's does; Argo CD installs it and the migrate Job seeds, so a reviewer tries the change at once. [ENG-208](https://linear.app/arikkfir/issue/ENG-208), done: [infra#94](https://github.com/arikkfir-org/infra/pull/94), [delivery#93](https://github.com/arikkfir-org/delivery/pull/93) and [cobranch#11](https://cobranch.app/kfirs/cobranch/commit/3ebe05a23fbe4fbc314b9be2f7491d10300037ef).
 
 <Figure>
   <Drawing of={previews} />
@@ -239,7 +239,7 @@ These screens stay empty, on purpose:
   <Drawing of={rollout} />
 </Figure>
 
-Publishing landed with ENG-207: an operator installs a version of the chart from `oci://me-west1-docker.pkg.dev/arikkfir/cobranch/charts/cobranch` (the repository's [Releases](./repository.mdx#releases)). Previews ([ENG-208](https://linear.app/arikkfir/issue/ENG-208)) land in order: [infra#94](https://github.com/arikkfir-org/infra/pull/94), applied on merge, then [delivery#93](https://github.com/arikkfir-org/delivery/pull/93), with Argo CD's GitHub App installed on cobranch, then [cobranch#11](https://github.com/arikkfir-org/cobranch/pull/11), whose own pull request is the first preview.
+Publishing landed with ENG-207: an operator installs a version of the chart from `oci://me-west1-docker.pkg.dev/arikkfir/cobranch/charts/cobranch` (the repository's [Releases](./repository.mdx#releases)). Previews ([ENG-208](https://linear.app/arikkfir/issue/ENG-208)) land in order: [infra#94](https://github.com/arikkfir-org/infra/pull/94), applied on merge, then [delivery#93](https://github.com/arikkfir-org/delivery/pull/93), with Argo CD's GitHub App installed on cobranch, then [cobranch#11](https://cobranch.app/kfirs/cobranch/commit/3ebe05a23fbe4fbc314b9be2f7491d10300037ef), whose own pull request is the first preview.
 
 ## Open questions
 

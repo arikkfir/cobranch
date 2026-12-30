@@ -1,10 +1,11 @@
 // The dialogs a page opens: this opens the Dialog that lib/ui/overlay.js draws, runs what its action does, and takes it
-// off the page once it closes. Escape, the x, Cancel and a press on the scrim close one.
+// off the page once it closes. Escape, the x, Cancel and a press on the scrim close one, but not what shows a secret once.
 
 import { h } from "./dom.js";
 import { closeMenu } from "./menu.js";
 import { showBusy, showReady } from "./ui/actions.js";
-import { dialog } from "./ui/overlay.js";
+import { copyField } from "./ui/forms.js";
+import { dialog, dialogNote } from "./ui/overlay.js";
 
 // showDialog shows el, a dialog, over the page, with the focus on what asks for it, else on its first field, or on the
 // first of its actions, which does nothing yet. What is open over the page closes. It answers el, which fires close as it
@@ -36,6 +37,14 @@ export function openDialog({ submit, ...drawn }) {
     }
   });
   return showDialog(el);
+}
+
+// showOnce shows a secret that Cobranch never shows again: value, which name says what it is, to copy, over note. It stays
+// until its reader says that they copied it, so nothing else closes it, and opens on Copy rather than on that.
+export function showOnce({ title, text, value, name, note }) {
+  const field = copyField(value, { name });
+  field.querySelector("button").setAttribute("autofocus", "");
+  return showDialog(dialog({ title, body: [h("p", {}, text), field, dialogNote(note)], done: "I copied it" }).el);
 }
 
 // ask asks title before a step that can't be undone, says in text what goes, and takes the step (act) once its button,

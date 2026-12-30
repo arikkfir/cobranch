@@ -74,10 +74,14 @@ for (const { name, drawn, markup } of [
     markup: `<nav class="facets" aria-label="Settings"><a class="facet" aria-current="page" data-nav="" href="/settings">General</a>` +
       `<a class="facet" data-nav="" href="/settings/members" data-tab="members">Members<span class="facet-count">1,200</span></a></nav>` },
   { name: "a Tile", drawn: tile("Changes", "6 files", { href: "/changes" }), markup: `<a class="tile" href="/changes"><span>Changes</span><span class="tile-note">6 files</span></a>` },
+  { name: "a Tile with a count, for a phone", drawn: tile("Issues", "6 open", { href: "/issues", count: 6 }),
+    markup: `<a class="tile" href="/issues"><span>Issues</span><span class="tile-note">6 open</span><span class="tile-count">6</span></a>` },
   { name: "a chosen Tile", drawn: tile("Changes", "6 files", { href: "/changes", chosen: true }),
     markup: `<a class="tile" aria-current="page" href="/changes"><span>Changes</span><span class="tile-note">6 files</span></a>` },
   { name: "a chosen Tile that is a button", drawn: tile("Changes", "6 files", { chosen: true }),
     markup: `<button class="tile" type="button" aria-pressed="true"><span>Changes</span><span class="tile-note">6 files</span></button>` },
+  { name: "Tiles that all lead somewhere, a navigation", drawn: tiles("The repository", [{ words: "Code", note: "main at c0", href: "/code" }]),
+    markup: `<nav class="tiles" aria-label="The repository"><a class="tile" href="/code"><span>Code</span><span class="tile-note">main at c0</span></a></nav>` },
   { name: "Tiles, each a Tile with what its element takes", drawn: tiles("The file", [{ words: "File", note: "3 lines", chosen: true }, { words: "Commits", note: "Each change", href: "/c", "data-nav": "" }]),
     markup: `<div class="tiles" role="group" aria-label="The file"><button class="tile" type="button" aria-pressed="true"><span>File</span><span class="tile-note">3 lines</span></button>` +
       `<a class="tile" href="/c" data-nav=""><span>Commits</span><span class="tile-note">Each change</span></a></div>` },

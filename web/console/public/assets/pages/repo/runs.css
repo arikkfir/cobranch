@@ -1,6 +1,6 @@
 /* A run's page (Repository · Jobs · Run): its header, a title line in Heading/Semibold over a line of what it ran and why
-   in Small/Regular that wraps, and its notice; then its 300px Steps card, over its Artifacts card, beside the selected step's log, or under it beside
-   the conversation pane. The components draw everything else. */
+   in Small/Regular that wraps, and its notice; then its 300px Steps card, over its Artifacts card, beside the
+   selected step's log, or under it in a narrow window. The components draw everything else. */
 .run-page { display: flex; flex-direction: column; gap: var(--space-24); container-type: inline-size; }
 .run-header { display: grid; gap: var(--space-6); min-width: 0; }
 .run-meta-slot { display: contents; }

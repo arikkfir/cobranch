@@ -1,9 +1,10 @@
 import { branchPage, branchTabs, liveBranch, noLiveBranch, tabShown } from "../../lib/branch.js";
-import { listBranches, repositoryBranches } from "../../lib/branchlist.js";
+import { repositoryBranches } from "../../lib/branchlist.js";
 import { changePage } from "../../lib/change.js";
 import { branchSubject } from "../../lib/chat.js";
 import { copyBranchName } from "../../lib/code.js";
 import { redirect } from "../../lib/router.js";
+import { branchesCaption } from "../../lib/sentences/repository.js";
 import { base } from "../../lib/state.js";
 
 // reviews tells whether the address names the page that reviews a branch's change.
@@ -11,8 +12,8 @@ const reviews = () => tabShown() === "changes";
 // branches/ shows the repository's branches, and under a name that branch's page.
 export const nav = { label: "Branches", order: 5 };
 export const view = (rest) => rest.length ? branchTabs[tabShown()].view : "repository.branches";
-// count is how many branches the repository has besides main, each a request to merge into it.
-export const count = ({ path }) => listBranches(path).then(({ branches }) => branches.filter((b) => b.status).length);
+// told is what the tab says of the branches besides main, each a request to merge into it.
+export const told = (standing) => ({ note: branchesCaption(standing), count: standing.branches.movingCount || null });
 // A branch's page has a heading of its own, and its conversation beside it.
 export const heading = (rest) => !rest.length;
 // A branch's page names the branch last in the breadcrumbs, with Copy branch name after it, and the page that reviews its

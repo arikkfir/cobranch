@@ -1,6 +1,6 @@
 // The side panel beside a view of issues (Figma "Issues · Side panel" and the screens beside it), whichever layout
 // draws the view. With one issue selected it shows the issue in full, as its page does and with the same parts
-// (lib/issue.js), and the conversation pane its comments. With several, it shows the properties they share, Mixed where
+// (lib/issue.js), and the page's conversation its comments. With several, it shows the properties they share, Mixed where
 // they differ, and changes one on all of them: each issue changes on its own, from the version read, and the panel says
 // which didn't and why. It follows what it shows, live, and draws again only the parts that changed, so a description
 // stays as it is while its issue's status moves.
@@ -49,7 +49,7 @@ function followed() {
   return stop.signal;
 }
 
-// converse gives the conversation pane subject, the issue of number's, or the page's own again for null.
+// converse gives the page's conversation subject, the issue of number's, or its own again for null.
 function converse(p, number, subject = null, ask) {
   p.conversationNumber = number;
   converseOn(subject, ask);
@@ -73,7 +73,7 @@ async function show(p) {
 }
 
 // draw reads the issues selected, draws them, and follows them. A read that fails says why in their place, and is
-// tried again after delay, then longer, unless the viewer may not read them. The conversation pane leaves another
+// tried again after delay, then longer, unless the viewer may not read them. The page's conversation leaves another
 // issue's comments, and keeps this one's, with what the viewer writes there.
 async function draw(p, signal, said = null, delay = 1000) {
   const numbers = [...p.selection.numbers];
@@ -127,7 +127,7 @@ const panelHeader = (p, title) => cardHeader({ title, actions: closeButton(p), c
 const note = (el) => h("div", { class: "issue-panel-note" }, el);
 
 // drawIssue shows the issue of number in full, and answers the lists to follow it by; an issue that isn't there says
-// so. The conversation pane shows its comments meanwhile.
+// so. The page's conversation shows its comments meanwhile.
 async function drawIssue(p, number, signal, said) {
   const { org, can, choices } = p;
   const key = "issue " + number;

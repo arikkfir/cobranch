@@ -1,5 +1,5 @@
 # Cobranch's REST contract, written first: internal/adapters/rest generates its server from it, and the SDKs will be
-# generated from it too (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/architecture.mdx, "API conventions").
+# generated from it too (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/architecture.mdx, "API conventions").
 openapi: 3.1.0
 info:
   title: Cobranch API
@@ -17,8 +17,8 @@ info:
     a minute, and fewer costly reads (a diff, blame, a tree's last commits, a run's logs); past either, an operation
     answers 429 (`rate.limited`) with `Retry-After`, the seconds until it may ask again.
   license:
-    name: MIT
-    identifier: MIT
+    name: GNU Affero General Public License v3.0
+    identifier: AGPL-3.0-only
 servers:
   - url: /v1
 paths:

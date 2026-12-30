@@ -1,6 +1,7 @@
-// Tests of a repository's home (pages/repo/index.js): main's README, or its files where it has none, the first push of a
-// repository whose main has no commits (lib/clone.js), and what it follows; and of its branches at their own address
-// (pages/repo/branches.js). Run with `node --test web/console/tests/`.
+// Tests of a repository's home (pages/repo/index.js): main's README, or its files where it has none, how the repository
+// stands and what it did beside it (lib/repositoryaside.js), the first push of a repository whose main has no commits
+// (lib/clone.js), and what it follows; and of its branches at their own address (pages/repo/branches.js). Run with
+// `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
@@ -29,6 +30,7 @@ globalThis.fetch = async (url) => {
 };
 const { repositoryFiles } = await import("../public/assets/lib/code.js");
 const { repoLinks } = await import("../public/assets/lib/repository.js");
+const { standingReader } = await import("../public/assets/lib/repositoryheading.js");
 const { setConfig } = await import("../public/assets/lib/state.js");
 const home = (await import("../public/assets/pages/repo/index.js")).default;
 const branchesPage = (await import("../public/assets/pages/repo/branches.js")).default;
@@ -40,16 +42,23 @@ const entries = [{ kind: "blob", name: "go.mod", path: "go.mod" }, { kind: "tree
 const lastChanges = { count: 2, latestSHA: "c1", entries: { "README.md": "c1", "go.mod": "c2" }, commits: [{ sha: "c1", message: "Say what it is", author: ada }, { sha: "c2", message: "Start\n\nBody", author: ada }] };
 const gitServers = { gitURL: "https://git.test", gitSSHURL: "ssh://git@git.test" };
 const urls = { https: "https://git.test/acme/web.git", ssh: "ssh://git@git.test/acme/web.git" };
-let readCount = 0; // a read of the branches answers whoever asks within two seconds, so each home here has a path of its own
+let homeCount = 0; // a repository's figures are kept for a minute, so each home here has a path of its own
+
+// production runs main's head, c0, and standingOf is how a repository stands whose main is there, but for what of it
+// says otherwise.
+const production = { id: "e1", target: { id: "t1", displayName: "production", username: "production" }, state: "live", commit: "c0", health: "healthy", paused: false };
+const standingOf = (of = {}) => ({ main: { commit: "c0", state: "live", environments: [production] }, branches: { openCount: 0, movingCount: 0 }, runningRunCount: 0, ...of });
+const unborn = { main: { state: "undelivered", environments: [] } };
 
 // homeOf is the home of the repository whose API answers what answered says, by the end of the path: its element, and
 // what it follows, by path.
 async function homeOf(answered, { permissions = ["repo.push"], draw = home, ...rest } = {}) {
-  const ownPath = path + ++readCount, follows = {};
-  answers = Object.fromEntries(Object.entries(answered).map(([end, answer]) => [ownPath + end, answer]));
+  const ownPath = path + ++homeCount, follows = {};
+  answers = Object.fromEntries(Object.entries({ "/standing": standingOf(), ...answered }).map(([end, answer]) => [ownPath + end, answer]));
   const follow = (followed, tag, same) => { follows[followed.slice(ownPath.length)] = { tag, same }; };
   const el = document.createElement("main");
-  el.replaceChildren(...await draw({ org, repo, root: "/acme/web", rest: [], path: ownPath, at: repoLinks(org, repo), can: (p) => permissions.includes(p), follow, ...rest }));
+  el.replaceChildren(...await draw({ org, repo, root: "/acme/web", rest: [], path: ownPath, at: repoLinks(org, repo), standing: standingReader(ownPath), can: (p) => permissions.includes(p), follow, ...rest }));
+  await new Promise((resolve) => setTimeout(resolve)); // the figures come once the home shows
   return { el, follows };
 }
 const hrefs = (el) => el.querySelectorAll("a").map((a) => a.getAttribute("href"));
@@ -64,10 +73,10 @@ test("a repository opens on main's README", async (t) => {
   for (const { name, readme, last = lastChanges, facts, text } of cases) {
     await t.test(name, async () => {
       const file = { name: "README.md", path: "README.md", truncated: false, ...readme };
-      const { el } = await homeOf({ "/branches": { branches: [feature, main] }, "/tree": { commitSHA: "c0", entries, readme: file }, "/tree/commits": last });
+      const { el } = await homeOf({ "/tree": { commitSHA: "c0", entries, readme: file }, "/tree/commits": last });
       assert.equal(el.querySelector(".file-card-name").textContent, file.name);
       assert.match(el.querySelector(".file-card-facts").textContent, facts);
-      assert.deepEqual(hrefs(el), ["/acme/web/blob/main/" + file.path, "/acme/web/blob/main/" + file.path]);
+      assert.deepEqual(hrefs(el.querySelector(".repository-home-main")), ["/acme/web/blob/main/" + file.path, "/acme/web/blob/main/" + file.path]);
       assert.equal(el.querySelector(".file-card-text")?.textContent, text);
       assert.equal(Boolean(el.querySelector(".file-card-document-leading iframe")), text === undefined);
       assert.equal(el.querySelector(".tree"), null);
@@ -82,7 +91,7 @@ test("a repository without a README opens on main's files", async (t) => {
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
-      const { el } = await homeOf({ "/branches": { branches: [main] }, "/tree": { commitSHA: "c0", entries: c.entries }, "/tree/commits": lastChanges });
+      const { el } = await homeOf({ "/tree": { commitSHA: "c0", entries: c.entries }, "/tree/commits": lastChanges });
       assert.equal(el.querySelector(".notice-title").textContent, "There is no README.md");
       assert.deepEqual(el.querySelectorAll(".tree-row").map((row) => [row.querySelector(".tree-row-name").textContent, row.querySelector(".tree-row-message").textContent]), c.rows);
       assert.equal(el.querySelector(".card-note")?.textContent, c.note);
@@ -97,14 +106,14 @@ test("a home whose files can't be read says why", async (t) => {
   ];
   for (const { name, tree, title } of cases) {
     await t.test(name, async () => {
-      const { el } = await homeOf({ "/branches": { branches: [main] }, "/tree": tree, "/tree/commits": tree });
+      const { el } = await homeOf({ "/tree": tree, "/tree/commits": tree });
       assert.equal(el.querySelector(".empty-state-title").textContent, title);
     });
   }
 });
 
-// firstPushes are the pages that show the first push: the home, and Files.
-const firstPushes = [["home", home], ["Files", (ctx) => repositoryFiles({ ...ctx, rest: [] }, false)]];
+// firstPushes are the pages that show the first push, each with what it follows: the home, and Files.
+const firstPushes = [["home", home, "/standing"], ["Files", (ctx) => repositoryFiles({ ...ctx, rest: [] }, false), "/branches"]];
 
 test("before main has a commit, the home and Files say how to push it", async (t) => {
   const start = 'cd web && git commit --allow-empty -m "chore: start"\ngit push -u origin main';
@@ -117,34 +126,93 @@ test("before main has a commit, the home and Files say how to push it", async (t
     { name: "with no commands for who may not push", servers: gitServers, permissions: ["repo.read"], commands: [], note: /^You may read this repository, but not push to it\.$/ },
   ];
   for (const { name, servers, permissions, commands, note } of cases) {
-    for (const [page, draw] of firstPushes) {
+    for (const [page, draw, followed] of firstPushes) {
       await t.test(name + ", on " + page, async () => {
         setConfig({ restURL: "https://console.test", ...servers });
-        const { el, follows } = await homeOf({ "/branches": { branches: [] }, "/tags": { tags: [] } }, { permissions, draw });
+        const { el, follows } = await homeOf({ "/standing": standingOf(unborn), "/branches": { branches: [] }, "/tags": { tags: [] } }, { permissions, draw });
         assert.equal(el.querySelector(".status-sentence-standing").textContent, "main has no commits yet.");
         assert.deepEqual(el.querySelectorAll(".line-stop-word").map((word) => word.textContent), ["Push", "Checks", "Preview", "Review", "Queue", "main"]);
         assert.deepEqual(el.querySelectorAll(".well").map((well) => well.textContent), commands);
         assert.match(el.querySelector(".notice").textContent, note);
-        assert.deepEqual([follows["/branches"].tag, follows["/branches"].same], ['"t1"', undefined]); // any push draws it again
+        assert.equal(follows[followed].tag, '"t1"');
+        assert.ok(!follows[followed].same?.(standingOf()), "main's first push doesn't draw it again");
       });
     }
   }
 });
 
-test("the home follows main, and no other branch's pushes", async (t) => {
-  const { follows } = await homeOf({ "/branches": { branches: [main, feature] }, "/tree": { commitSHA: "c0", entries }, "/tree/commits": lastChanges });
+test("the home follows how the repository stands, and draws again once main moves", async (t) => {
+  const { el, follows } = await homeOf({ "/tree": { commitSHA: "c0", entries }, "/tree/commits": lastChanges });
   const cases = [
-    { name: "main moved", branches: [{ ...main, head: "c5" }, feature], same: false },
-    { name: "another branch moved", branches: [main, { ...feature, head: "c5" }], same: true },
+    { name: "main moved", now: standingOf({ main: { commit: "c5", state: "delivering", environments: [] } }), same: false, branches: "Only main" },
+    { name: "a branch was pushed", now: standingOf({ branches: { openCount: 1, movingCount: 1 } }), same: true, branches: "1 branch" },
   ];
-  for (const { name, branches, same } of cases) await t.test(name, () => assert.equal(follows["/branches"].same({ branches }), same));
+  for (const { name, now, same, branches } of cases) {
+    await t.test(name, () => {
+      assert.equal(follows["/standing"].same(now), same);
+      assert.equal(el.querySelectorAll(".standing-title")[1].textContent, branches);
+    });
+  }
 });
 
-test("a repository whose branches have no main yet opens on them", async () => {
-  const { el, follows } = await homeOf({ "/branches": { branches: [feature] } });
+test("a repository whose branches have no main yet opens on them", async (t) => {
+  const { el, follows } = await homeOf({ "/standing": standingOf({ ...unborn, branches: { openCount: 1, movingCount: 1 } }) });
   assert.equal(el.querySelector(".empty-state-title").textContent, "main has no commits yet");
   assert.deepEqual(hrefs(el), ["/acme/web/branches"]);
-  assert.equal(follows["/branches"].same, undefined); // main's first commit draws it again
+  const cases = [
+    { name: "until main's first commit", now: standingOf(), same: false },
+    { name: "until the last of them is gone", now: standingOf(unborn), same: false },
+    { name: "and no other change of theirs", now: standingOf({ ...unborn, branches: { openCount: 2, movingCount: 1 } }), same: true },
+  ];
+  for (const { name, now, same } of cases) await t.test(name, () => assert.equal(follows["/standing"].same(now), same));
+});
+
+// rowsOf are the rows of the home's Now: each its title, its note, and where it leads.
+const rowsOf = (el) => el.querySelectorAll(".standing").map((row) => [row.querySelector(".standing-title").textContent, row.querySelector(".standing-note")?.textContent, row.getAttribute("href")]);
+
+test("beside the README, Now says how main, the branches and the issues stand", async (t) => {
+  const failed = { ...production, state: "failed", delivery: { number: 7, kind: "deliver", commit: "c0", state: "failed", endedAt: new Date().toISOString() } };
+  const cases = [
+    { name: "each leads to what it is about", standing: standingOf({ branches: { openCount: 3, movingCount: 1, needsViewerCount: 2 }, issues: { openCount: 6, blockedCount: 1 } }),
+      rows: [["main is live", "c0 runs in production", "/acme/web/environments/e1"], ["3 branches", "2 need you", "/acme/web/branches"], ["6 issues open", "1 is blocked", "/acme/web/issues"]] },
+    { name: "a failed delivery leads to itself", standing: standingOf({ main: { commit: "c0", state: "failed", environments: [failed] } }),
+      rows: [["main is not live", "The delivery of c0 failed just now", "/acme/web/environments/e1/7"], ["Only main", "No branch is open", "/acme/web/branches"]] },
+    { name: "a repository without environments, to a viewer who reads no issues", standing: standingOf({ main: { commit: "c0", state: "undelivered", environments: [] } }),
+      rows: [["Nothing is delivered yet", "No environment follows main", "/acme/web/environments"], ["Only main", "No branch is open", "/acme/web/branches"]] },
+  ];
+  for (const { name, standing, rows } of cases) {
+    await t.test(name, async () => {
+      const { el } = await homeOf({ "/standing": standing, "/tree": { commitSHA: "c0", entries }, "/tree/commits": lastChanges });
+      assert.deepEqual(rowsOf(el), rows);
+    });
+  }
+});
+
+test("beside the README, the last 30 days say what they came to", async (t) => {
+  const none = { mergedBranchCount: 0, runs: { successCount: 0, failureCount: 0 }, deliveries: { successCount: 0, failureCount: 0 }, days: [], people: { count: 0, latest: [] }, agents: { count: 0, latest: [] }, gitDataBytes: 0 };
+  const somebody = (n) => ({ id: "p" + n, username: "p" + n, displayName: "P" + n }), many = (count) => ({ count, latest: Array.from({ length: Math.min(count, 10) }, (_, i) => somebody(i)) });
+  const cases = [
+    { name: "with their figures, who worked, and the Git data", figures: { ...none, mergedBranchCount: 31, gitDataBytes: 84 << 20, people: many(4), agents: many(3) },
+      titles: ["Now", "The last 30 days", "Who works on it", "About"], values: ["31"], people: 4, agents: 3, captions: ["4 people and 3 agents"] },
+    { name: "with nine faces at most, four of them agents' where many people work too", figures: { ...none, mergedBranchCount: 31, people: many(12), agents: many(6) },
+      titles: ["Now", "The last 30 days", "Who works on it"], values: ["31"], people: 5, agents: 4, captions: ["12 people and 6 agents"] },
+    { name: "with somebody whom no account holds among the people", figures: { ...none, mergedBranchCount: 31, people: { count: 2, latest: [somebody(1), { id: "p2", displayName: "Ada" }] } },
+      titles: ["Now", "The last 30 days", "Who works on it"], values: ["31"], people: 1, unclaimed: 1, agents: 0, captions: ["2 people"] },
+    { name: "quiet ones, which say so", figures: none, titles: ["Now", "The last 30 days"], values: [], people: 0, agents: 0, captions: ["Nothing was pushed, merged or delivered."] },
+    { name: "unread ones, with a way to read them again", figures: { status: 500, code: "internal" }, titles: ["Now", "The last 30 days"], values: [], people: 0, agents: 0,
+      captions: ["These figures couldn’t be read just now."], button: "Try again" },
+  ];
+  for (const { name, figures, titles, values, people, unclaimed = 0, agents, captions, button } of cases) {
+    await t.test(name, async () => {
+      const { el } = await homeOf({ "/tree": { commitSHA: "c0", entries }, "/tree/commits": lastChanges, "/statistics": figures });
+      const column = el.querySelector(".repository-aside"), textsOf = (selector) => column.querySelectorAll(selector).map((one) => one.textContent);
+      assert.deepEqual(textsOf(".side-section-title"), titles);
+      assert.deepEqual(textsOf(".statistic-value"), values);
+      assert.deepEqual([".avatar-person", ".avatar-unclaimed", ".avatar-agent", ".avatar-machine"].map((face) => textsOf(face).length), [people, unclaimed, agents, 0]);
+      assert.deepEqual(textsOf(".caption"), captions);
+      assert.equal(column.querySelector("button")?.textContent, button);
+    });
+  }
 });
 
 test("the Branches page switches between the active branches and the archived ones", async (t) => {

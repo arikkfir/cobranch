@@ -3,6 +3,7 @@
 // (lib/conversationhost.js), whose other places are in conversationhost.test.js. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
+import { ScrolledPage } from "./support/scrolledpage.js";
 import { app, answers, asked, hold, resizeWindow, settled, tellWindow } from "./support/shell.js";
 
 const { artifactSubject } = await import("../public/assets/lib/artifact.js");
@@ -42,6 +43,7 @@ const threadOf = (id, messages, extra = {}) => ({ id, version: 1, createdAt: "20
 const secrets = threadOf("t2", [said("m3", "@builder Two secrets share a limit.", { askedAgent: builder }), said("m4", "They do.", { author: builder })]);
 const mirror = threadOf("t1", [said("m1", "# The mirror\n\nIt fell behind."), said("m2", "Fixed.", { author: omer })], { resolvedAt: "2026-12-18T10:00:00Z", resolvedBy: noa });
 
+const scrolledPage = new ScrolledPage();
 const page = () => conversationElement();
 const rows = () => page().querySelectorAll(".thread-row");
 const rowNamed = (title) => rows().find((row) => row.querySelector(".thread-row-title").textContent === title);
@@ -72,8 +74,8 @@ async function showOther() {
   frame({ org, can: () => true, crumbs: [{ label: "Issues" }], subject: null }).append(h("h1", {}, "Issues"));
   await settled();
 }
-// showPane draws a page of repository web that has the same conversation in the pane.
-async function showPane() {
+// showCode draws a page of repository web that has the same conversation over it.
+async function showCode() {
   location.href = "https://cobranch.test/acme/web";
   frame({ org, can: () => true, crumbs: [{ label: "Code" }], subject: { ...privateSubject("repo:acme/web", "web", true, web, () => true) } }).append(h("h1", {}, "Code"));
   await settled();
@@ -95,6 +97,7 @@ test("threadWords", () => {
     { name: "a deleted message is passed over", bodies: [null, "What is left."], want: { title: "What is left.", words: "" } },
     { name: "a thread of deleted messages", bodies: [null, null], want: { title: "Deleted messages", words: "" } },
     { name: "a message of a rule alone", bodies: ["---"], want: { title: "No words", words: "" } },
+    { name: "a thread whose messages haven't come yet", bodies: [], want: { title: "No words", words: "" } },
   ];
   for (const { name, bodies, want } of cases) assert.deepEqual(threadWords(bodies.map((body, i) => said("m" + i, body ?? "", body === null ? { deletedAt: "2026-12-18T10:00:00Z" } : {}))), want, name);
 });
@@ -251,9 +254,10 @@ test("a phone shows the list, or the thread that the address names, whose way ba
   press(rowNamed("The mirror"));
   await settled();
   assert.deepEqual([showsThread(), shownRow()], [true, ["The mirror"]]);
+  scrolledPage.scrollTo({ top: 900 });
   press(button("Threads"));
   await settled();
-  assert.deepEqual([showsThread(), location.hash], [false, ""]);
+  assert.deepEqual([showsThread(), location.hash, scrolledPage.scrollTop], [false, "", 0], "from its top");
   document.body.focus();
   press(button("New thread"));
   await settled();
@@ -272,18 +276,6 @@ test("nothing closes it, no button of the shell opens it, and its keys lead to i
   assert.equal(page().hidden, true, "a page without a conversation has it no more");
 });
 
-test("a move off it on a phone closes a pane that was left open, which would cover the next page", async (t) => {
-  t.after(() => setOpen(false));
-  await showPane();
-  setOpen(true);
-  await show();
-  resizeWindow(390);
-  closeOverPage();
-  assert.equal(page().hidden, false, "the page keeps its conversation until the next one shows");
-  await showPane();
-  assert.equal(page().hidden, true);
-});
-
 test("the Console opens a message, and starts a thread, in it", async () => {
   await show();
   openMessage("m1");
@@ -298,7 +290,7 @@ test("what the viewer wrote goes with the conversation to its other places", asy
   await show();
   composerText().value = "Half a thought";
   await showOther();
-  await showPane();
+  await showCode();
   setOpen(true);
   await settled();
   await settled();
@@ -309,14 +301,14 @@ test("what the viewer wrote goes with the conversation to its other places", asy
 
 test("the ask bar has no place there, and what was written in it waits in New thread", async () => {
   const askBar = () => app.querySelector(".app-ask-bar"), askBarText = () => askBar().querySelector(".composer-text");
-  await showPane();
+  await showCode();
   askBarText().value = "Which runs wait?";
   await show();
   assert.deepEqual([askBar().hidden, title(), composerText().value === "Which runs wait?"], [true, "Two secrets share a limit.", false]);
   press(button("New thread"));
   await settled();
   assert.equal(composerText().value, "Which runs wait?");
-  await showPane();
+  await showCode();
   assert.deepEqual([askBar().hidden, askBarText().value], [false, "Which runs wait?"]);
   askBarText().value = "";
 });
@@ -335,6 +327,22 @@ test("a composer has the height of its words as its thread shows, since one that
   composerText().value = "";
 });
 
+test("an agent's page has its heading, over the threads of the viewer's conversation with it", async () => {
+  const id = "01a2c449-0000-7000-8000-000000000001", { default: showAgents, placement, subject } = orgPages.get("agents");
+  const critic = { id, name: "Critic", username: "critic" }, conversationPath = "/orgs/acme/agents/" + id + "/conversation";
+  Object.assign(answers, { ["/orgs/acme/agents/" + id]: critic, [conversationPath]: { threads: [secrets] } });
+  state.setAgents(org, [critic], true);
+  await showOther();
+  location.href = "https://cobranch.test/acme/agents/" + id + "/conversation";
+  const route = { org, can: () => true, sub: id, rest: ["conversation"] };
+  const main = frame({ ...route, crumbs: [{ label: "Conversation" }], subject: { ...await subject(route), placement: placement(route) } });
+  await showAgents({ ...route, main });
+  await settled();
+  await settled();
+  assert.deepEqual([main.querySelector("h1").textContent.startsWith("Your conversation with Critic."), main.querySelectorAll(".segment").find((el) => el.getAttribute("aria-current"))?.textContent], [true, "AgentCritic"]);
+  assert.deepEqual([asked.includes(conversationPath), page().hidden, shownRow()], [true, false, ["Two secrets share a limit."]]);
+});
+
 test("the switch between conversations", async (t) => {
   const places = (heading) => heading.querySelectorAll(".segment").map((el) => [el.textContent, el.getAttribute("href"), el.getAttribute("aria-current")]);
   answers["/orgs/north/repos"] = { repositories: [] };
@@ -343,15 +351,14 @@ test("the switch between conversations", async (t) => {
   location.href = "https://cobranch.test/north/storefront/conversation";
   const heading = conversationPageHeading(north, "repository", "storefront", "Only you see it.");
   await settled();
-  await t.test("has none for what the organization doesn't have", () => assert.deepEqual(places(heading), [["Repositorystorefront", "/north/storefront/conversation", "page"]]));
+  await t.test("has none for what the organization doesn't have", () => assert.deepEqual(places(heading), [["OrganizationNorth", "/north/conversation", null], ["Repositorystorefront", "/north/storefront/conversation", "page"]]));
   await t.test("leads back to the repository whose conversation was open last", () => {
     location.href = "https://cobranch.test/north/agents/a1/conversation";
     assert.deepEqual(places(conversationPageHeading(north, "agent", "Builder", "It knows its tasks.")),
-      [["Repositorystorefront", "/north/storefront/conversation", null], ["AgentBuilder", "/north/agents/a1/conversation", "page"]]);
+      [["OrganizationNorth", "/north/conversation", null], ["Repositorystorefront", "/north/storefront/conversation", null], ["AgentBuilder", "/north/agents/a1/conversation", "page"]]);
   });
-  await t.test("leads to the organization's once it has its page", (t) => {
-    t.after(() => orgPages.delete("conversation"));
-    orgPages.set("conversation", {});
-    assert.deepEqual(places(conversationPageHeading(north, "agent", "Builder", "It knows its tasks."))[0], ["OrganizationNorth", "/north/conversation", null]);
+  await t.test("shows the organization's", () => {
+    location.href = "https://cobranch.test/north/conversation";
+    assert.deepEqual(places(conversationPageHeading(north, "organization", "North", "Only you see it."))[0], ["OrganizationNorth", "/north/conversation", "page"]);
   });
 });

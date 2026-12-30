@@ -1,5 +1,5 @@
 -- Artifacts count against a limit of the organization's
--- (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issue-files.mdx, "Limits").
+-- (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issue-files.mdx, "Limits").
 -- +goose Up
 
 -- The installation's limit, in bytes, of what each organization's artifacts take; NULL takes the built-in default.

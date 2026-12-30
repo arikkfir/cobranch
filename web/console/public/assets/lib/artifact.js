@@ -53,9 +53,8 @@ function read(org, id) {
   return { read: r, repo: r.then((a) => repoOf(org, a), () => null) };
 }
 
-// artifactSubject is the conversation beside an artifact's page: the viewer's own about its repository,
-// where they ask an agent to revise it, or about its organization for one attached to none or to a repository the
-// viewer doesn't read.
+// artifactSubject is the conversation of an artifact's page: the viewer's own about its repository, where they ask an
+// agent to revise it, or about its organization for one attached to none or to a repository the viewer doesn't read.
 export function artifactSubject(org, can, id) {
   reading = { key: org.slug + "/" + id, ...read(org, id) };
   return reading.repo.then((repo) => (repo ? privateSubject("repo:" + org.slug + "/" + repo.slug, repo.slug, true,

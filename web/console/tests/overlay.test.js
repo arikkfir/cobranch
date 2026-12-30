@@ -10,7 +10,7 @@ import { icon } from "../public/assets/lib/icons.js";
 import { closeMenu } from "../public/assets/lib/menu.js";
 import { ghostButton, secondaryButton } from "../public/assets/lib/ui/actions.js";
 import { failure } from "../public/assets/lib/ui/containers.js";
-import { choicesButton, choicesValue, dialog, fullSizeDialog, lockItem, menu, menuButton, menuDivider, menuGroup, menuHeading, menuItem, menuNote, moreButton, popover, popoverButton, showChecked, showSaving,
+import { choicesButton, choicesValue, dialog, dialogNote, fullSizeDialog, lockItem, menu, menuButton, menuDivider, menuGroup, menuHeading, menuItem, menuNote, moreButton, popover, popoverButton, showChecked, showSaving,
   tooltip } from "../public/assets/lib/ui/overlay.js";
 
 const { body } = document;
@@ -21,7 +21,7 @@ const mark = (name) => `<span class="menu-item-mark">${name ? glyph(name) : ""}<
 const markupOf = (el) => el.outerHTML.replace(/dialog-\d+/g, "dialog-N");
 const refusal = failure().el.outerHTML;
 const closeCross = `<button class="icon-button icon-button-ghost icon-button-32" type="button" aria-label="Close" title="Close">${glyph("x")}</button>`;
-const header = (title) => `<header class="dialog-header"><h2 class="dialog-title" id="dialog-N-title">${title}</h2>${closeCross}</header>`;
+const header = (title, cross = closeCross) => `<header class="dialog-header"><h2 class="dialog-title" id="dialog-N-title">${title}</h2>${cross}</header>`;
 
 for (const { name, drawn, markup } of [
   { name: "a Menu item", drawn: menuItem("Rename"), markup: `<button class="menu-item" type="button" role="menuitem">${words("Rename")}</button>` },
@@ -61,6 +61,9 @@ for (const { name, drawn, markup } of [
   { name: "a wide Dialog that only shows", drawn: dialog({ title: "Releases", body: "", wide: true }).el,
     markup: `<dialog class="dialog dialog-wide" aria-labelledby="dialog-N-title">${header("Releases")}<form class="dialog-body" id="dialog-N-form">${refusal}</form>` +
       `<footer class="dialog-actions"><button class="button button-secondary button-l" type="button">Close</button></footer></dialog>` },
+  { name: "a Dialog that only its button closes, with a word on what it shows", drawn: dialog({ title: "web is ready", body: dialogNote("It never ends."), done: "I copied it" }).el,
+    markup: `<dialog class="dialog" aria-labelledby="dialog-N-title" closedby="none">${header("web is ready", "")}<form class="dialog-body" id="dialog-N-form">${refusal}<p class="dialog-note">It never ends.</p></form>` +
+      `<footer class="dialog-actions"><button class="button button-secondary button-l" type="button">I copied it</button></footer></dialog>` },
   { name: "a Dialog of a drawing at its full size", drawn: fullSizeDialog("Diagram", h("img", { src: "/a.png" })),
     markup: `<dialog class="dialog dialog-full-size" aria-label="Diagram"><div class="dialog-drawing" tabindex="-1" autofocus=""><img src="/a.png"></img></div></dialog>` },
 ]) {

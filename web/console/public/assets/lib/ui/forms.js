@@ -75,6 +75,18 @@ export function showChoices(el, choices, value) {
 // select alone draws it so by itself.
 export const selectBox = (el) => h("div", { class: "field-select" }, el, icon("chevron-down"));
 
+// pickField is a Field for any of several choices: what content answers, where they are picked, opens under it as wide as it,
+// in a Popover that name names. showPicked has it say words, those picked, or, with none, empty.
+export function pickField(content, { name, size = "s", class: layoutClass, ...attrs } = {}) {
+  const el = h("button", { class: classes("field", "field-" + size, layoutClass), type: "button", ...attrs });
+  return selectBox(popoverButton(el, content, { name, box: el, maxHeight: 280 }));
+}
+export function showPicked(field, words, empty) {
+  const el = field.querySelector("button");
+  el.setAttribute("data-empty", String(!words));
+  el.replaceChildren(words || empty);
+}
+
 // searchField is a Search field, which finds words in what its page shows, and stands on the page or in the header of a
 // Settings card, rather than in a form: placeholder says what it finds, and search takes the words each time they change. Its x empties it, and a
 // press anywhere on it, as on its icon, goes to the words. shortcut, a letter, is the key that goes there from anywhere on

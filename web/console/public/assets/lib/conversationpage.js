@@ -8,14 +8,13 @@
 // one (#thread-new), so that a link opens it, and Back the one before it.
 
 import { apiPage } from "./api.js";
-import { orgPages } from "./assets.js";
 import { conversationNotices, followChat, linkedMessage, linkedThread, noConversation, noSubject, startWith, threadBoard, threadPages } from "./chat.js";
 import { h } from "./dom.js";
 import { ago, plural, whenExactly } from "./format.js";
 import { replaceKeeping } from "./keepstate.js";
 import { goesBack, goToPlace, keepPlace, settle } from "./place.js";
 import { shownPrincipal } from "./principaldata.js";
-import { endShows, reveal as scrollTo, shows } from "./scroll.js";
+import { endShows, reveal as scrollTo, setScrollTop, shows } from "./scroll.js";
 import { latestItems, readSection } from "./sections.js";
 import { base, me } from "./state.js";
 import { plainSubject } from "./subjectline.js";
@@ -36,7 +35,7 @@ const linesOf = (body) => body.split("\n").filter((line) => !/^\s*(?:`{3,}|~{3,}
 // it was put to; and words, what was said last in it, or what else its only message says.
 export function threadWords(messages) {
   const written = messages.filter((m) => !m.deletedAt).map((m) => linesOf(m.body)).filter((lines) => lines.length);
-  if (!written.length) return { title: messages.every((m) => m.deletedAt) ? "Deleted messages" : "No words", words: "" };
+  if (!written.length) return { title: messages.length && messages.every((m) => m.deletedAt) ? "Deleted messages" : "No words", words: "" };
   const [title, ...rest] = written[0];
   return { title: title.replace(/^(?:@[A-Za-z0-9-]+[,:]?\s+)+/, ""), words: (written.length > 1 ? written.at(-1) : rest).join(" ") };
 }
@@ -62,7 +61,8 @@ export async function conversationPage(s, signal, drafts) {
   let shown = null; // the view of the thread that shows, null for a new one
   let isWhole = true; // whether the list holds every thread
 
-  // moveTo moves within the page, to the thread that hash names, as a link to it does, but for one opened in a new tab.
+  // moveTo moves within the page, to the thread that hash names, or with none to a phone's list, from its top, as a link
+  // to it does, but for one opened in a new tab.
   const moveTo = (hash) => (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
@@ -72,6 +72,7 @@ export async function conversationPage(s, signal, drafts) {
       goToPlace();
     }
     reveal();
+    if (!hash) setScrollTop(0);
   };
   const messagesOf = (v) => [...v.messages.values()].map(({ m }) => m);
   const drawRow = (v) => {
@@ -215,13 +216,14 @@ const openedPlaces = new Map();
 
 // conversationPageHeading is what a Conversation page draws itself, over its threads: the switch between the viewer's
 // conversations of org, by what they are about, and the sentence that says whom this one is with, name, then rest. kind is
-// this one's. The switch leads to the repository and to the agent whose conversation was open last in this tab, or else to
-// the latest that the island's menus show, and has no Segment for a kind that the organization has none of.
+// this one's. The switch always leads to the organization's, and to those of the repository and of the agent whose
+// conversations were open last in this tab, or else of the latest that the island's menus show. It has no Segment for a
+// kind that the organization has none of.
 export function conversationPageHeading(org, kind, name, rest) {
   openedPlaces.set(org.slug + "/" + kind, { note: name, href: location.pathname });
   const latestOfPart = (part) => latestItems(org, part)[0];
   const placeOf = (other) => {
-    if (other === "organization") return orgPages.has("conversation") ? { note: org.name, href: base + org.slug + "/conversation" } : null;
+    if (other === "organization") return { note: org.name, href: base + org.slug + "/conversation" };
     const item = latestOfPart(kinds[other].part);
     return openedPlaces.get(org.slug + "/" + other) ?? (item ? { note: item.name ?? item.key, href: item.href + "/conversation" } : null);
   };

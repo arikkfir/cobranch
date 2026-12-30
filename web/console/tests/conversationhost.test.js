@@ -36,7 +36,7 @@ const closeLabel = () => conversationElement().querySelector(".app-conversation-
 const title = () => conversationElement().querySelector(".app-conversation-subject")?.textContent;
 // drawnChat is the conversation that the host read last, while it shows one.
 const drawnChat = () => (isOpen() ? asked.filter((path) => path.startsWith("/chats/") && !path.endsWith("/updates")).at(-1) : null);
-// pressKeys presses the pane's keys, and answers whether the Console took them from the browser.
+// pressKeys presses the conversation's keys, and answers whether the Console took them from the browser.
 function pressKeys() {
   let isTaken = false;
   tellWindow({ type: "keydown", key: "j", ctrlKey: true, metaKey: false, altKey: false, shiftKey: false, preventDefault: () => { isTaken = true; } });
@@ -49,7 +49,7 @@ beforeEach(async () => {
   setOpen(false);
 });
 
-test("the island's button and a phone's each open and close the pane, and both say which it is", () => {
+test("the island's button and a phone's each open and close the conversation, and both say which it is", () => {
   assert.equal(buttons().length, 2);
   for (const button of buttons()) {
     button.click();
@@ -87,58 +87,39 @@ test("a page without a conversation", async (t) => {
       assert.deepEqual([pressKeys(), isOpen()], [false, false]);
     });
   }
-  await t.test("hides the pane, which the next page with one shows again, as it was", async () => {
-    setOpen(true);
+  await t.test("hides the one beside the page before, and the next page with one shows it again", async () => {
+    await show(placed("branch:x", "beside"));
+    assert.equal(isOpen(), true);
     await show(null);
     assert.equal(isOpen(), false);
-    await show(subjectOf("agent:a1"));
-    assert.deepEqual([isHidden(), isPressed(), isOpen(), title()], [[false, false], ["true", "true"], true, "agent:a1"]);
-  });
-  await t.test("leaves the conversation that the pane is pinned to for the next page", async (t) => {
-    setOpen(true);
-    await settled();
-    const pin = (words) => { conversationElement().querySelector(".app-pane-mode").click(); document.body.querySelectorAll(".menu-item").find((row) => row.textContent === words).click(); };
-    pin("Pinned");
-    t.after(async () => { await show(subjectOf("org:acme")); setOpen(true); pin("Following"); });
-    await show(null);
-    await show(subjectOf("agent:a1"));
-    assert.deepEqual([isOpen(), title()], [true, "org:acme"]);
-    await show(placed("branch:x", "beside"));
-    assert.deepEqual([placeNow(), title()], ["pane", "org:acme"], "beside a page that has a place for its own too");
-    pressKeys();
-    assert.equal(placeNow(), "beside", "which shows once the pane is closed");
-    await show(subjectOf("agent:a1"));
-    setOpen(true);
-    assert.equal(title(), "org:acme");
-    openThread("t1");
-    t.after(() => { location.hash = ""; });
-    assert.equal(title(), "agent:a1", "a link to the page's own conversation unpins the pane");
+    await show(placed("branch:y", "beside"));
+    assert.deepEqual([isHidden(), isPressed(), drawnChat()], [[false, false], ["true", "true"], "/chats/branch:y"]);
   });
 });
 
 test("a move to another page", async (t) => {
-  const widths = [{ name: "on a phone, where the pane covers the page, closes it", width: 390, want: false }, { name: "beside the pane leaves it open", width: 1440, want: true }];
-  for (const { name, width, want } of widths) {
+  const places = [{ name: "closes a conversation over the page", placement: "over", want: null }, { name: "leaves one beside it open", placement: "beside", want: "beside" }];
+  for (const { name, placement, want } of places) {
     await t.test(name, async () => {
-      resizeWindow(width);
+      await show(placed("branch:x", placement));
       setOpen(true);
       moveTo("/acme/issues");
-      assert.deepEqual([isOpen(), isPressed()], [want, [String(want), String(want)]]);
-      await show(subjectOf("agent:a1"));
-      assert.equal(isOpen(), want, "and so it stays as the page shows");
+      assert.equal(placeNow(), want);
+      await show(placed("branch:y", placement));
+      assert.equal(placeNow(), want, "and so it stays as the page shows");
     });
   }
   await t.test("leaves the focus, and the next letters, to what its viewer writes in the conversation", async () => {
     const focusIn = (el) => { el.focus(); moveTo("/acme/issues"); };
     const field = h("textarea"), citation = h("a", { href: "/acme/issues/ACME-2" }, "ACME-2");
-    setOpen(true);
+    await show(placed("branch:x", "beside"));
     await settled();
     conversationElement().append(field, citation);
     focusIn(field);
-    await show(subjectOf("org:acme"));
+    await show(placed("branch:x", "beside"));
     assert.equal(document.activeElement === field, true);
     focusIn(citation);
-    await show(subjectOf("org:acme"));
+    await show(placed("branch:x", "beside"));
     assert.equal(document.activeElement.textContent, "Page", "a link in it leads to the page, as any other does");
   });
 });
@@ -156,9 +137,9 @@ test("whoever wrote the branch's head resolves a review's thread there, which ho
   }
 });
 
-test("where each page has its conversation, which every other has in the pane", async () => {
+test("where each page has its conversation, which every other has over it", async () => {
   const pages = { "org/issues": "beside", "repo/archived": "beside", "repo/blob": "over", "repo/tree": "over", "repo/commits": "over", "repo/runs": "over", "repo/environments": "over",
-    "repo/conversation": "page", "org/artifacts": undefined };
+    "org/conversation": "page", "repo/conversation": "page", "org/artifacts": undefined };
   for (const [path, want] of Object.entries(pages)) assert.equal((await import("../public/assets/pages/" + path + ".js")).placement, want, path);
   const { placement: placementOfBranches } = await import("../public/assets/pages/repo/branches.js");
   const placementAt = (search) => { Object.assign(location, { search }); return placementOfBranches(); };
@@ -199,7 +180,8 @@ test("beside its page a conversation is open until its viewer tucks it away, and
   await show(placed("branch:x", "over"));
   assert.equal(placeNow(), null);
   await show(subjectOf("org:acme"));
-  assert.equal(placeNow(), null, "the pane is as its viewer left it, whatever they did elsewhere");
+  buttons()[0].click();
+  assert.deepEqual([placeNow(), title()], ["over", "org:acme"], "one that names no place is over the page");
   await show(placed("branch:x", "beside"));
   assert.equal(placeNow(), "beside");
 });
@@ -313,7 +295,7 @@ test("a link to a message opens its conversation, in each place, and one element
   const message = { id: "m1", version: 1, body: "Words.", author: { id: "u2", displayName: "Omer Katz", username: "omer" }, createdAt: "2026-12-18T09:00:00Z" };
   answers["/chats/branch:x"] = { threads: [{ id: "t1", version: 1, createdAt: "2026-12-18T09:00:00Z", messages: [message] }] };
   t.after(() => { answers["/chats/branch:x"] = { threads: [] }; location.hash = ""; });
-  for (const [width, placement, want] of [[1440, "beside", "beside"], [1440, "over", "over"], [1440, undefined, "pane"], [1024, "beside", "over"]]) {
+  for (const [width, placement, want] of [[1440, "beside", "beside"], [1440, "over", "over"], [1440, undefined, "over"], [1024, "beside", "over"]]) {
     await t.test(want + " at " + width, async () => {
       location.hash = "";
       await show(subjectOf("org:acme"));
