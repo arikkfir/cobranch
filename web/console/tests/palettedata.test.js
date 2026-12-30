@@ -101,6 +101,9 @@ test("an issue whose identifier is typed whole comes first of all, unless the vi
   assert.deepEqual(names(jumpRows(things, "acme-4", { issues })), ["Show pushes", "ACME-4 and after", "Rotate API keys"]);
   assert.deepEqual(names(jumpRows(things, "acme-4", { issues, isMoved: true })), ["ACME-4 and after", "Show pushes", "Rotate API keys"]);
   assert.deepEqual(names(jumpRows(things, "acme-4", { issues, shown: things })), ["Show pushes", "ACME-4 and after", "Rotate API keys"], "over what shows already");
+  const sprint = [thing("repository", "sprint-5")], sprintIssues = [issue(7, "sprint-5")];
+  const kinds = (options) => jumpRows(sprint, "sprint-5", { issues: sprintIssues, ...options }).map(({ kind }) => kind);
+  assert.deepEqual(kinds({ issueKey: "ACME" }), ["repository", "issue"], "a name that only looks like an identifier");
 });
 
 test("stillFound keeps the issues whose names hold what is typed now", () => {

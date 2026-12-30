@@ -98,11 +98,11 @@ export function inPlace(rows, shown, count = rowCount) {
 // jumpRows are the rows for what is typed: of things by their names, then the issues that the API found, or found so far
 // while it is still looking (isSearching). Those that show for it already (shown) stay where they are. An issue whose
 // identifier is typed whole comes first of all, unless the viewer moved among the rows already (isMoved).
-export function jumpRows(things, typed, { issues = [], isSearching = false, isMoved = false, shown = [] } = {}) {
+export function jumpRows(things, typed, { issueKey, issues = [], isSearching = false, isMoved = false, shown = [] } = {}) {
   const words = wordsOf(typed), named = capped(nearest(things, words), isSearching || issues.length > 0), found = nearestIssues(issues, words);
   const sure = Math.min(named.length, sureRowCount), shownIssues = found.slice(0, sure ? Math.min(kindRowCount, rowCount - sure) : rowCount);
   const rows = inPlace([...named.slice(0, isSearching ? sure : rowCount - shownIssues.length), ...shownIssues], shown);
-  const meant = isIdentifier(typed) && !isMoved && shownIssues.find((issue) => isMeant(issue, typed));
+  const meant = isIdentifier(typed, issueKey) && !isMoved && shownIssues.find((issue) => isMeant(issue, typed, issueKey));
   return meant ? [meant, ...rows.filter((row) => row !== meant)].slice(0, rowCount) : rows;
 }
 

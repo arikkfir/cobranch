@@ -244,7 +244,7 @@ function draw() {
   searchIssues(listsByName);
   const { all, workers, lately } = things(listsByName), { issues = [], isSearching = false, hasFailed = false } = search ?? {}, hasWords = typed.trim() !== "";
   if (isReading) rows = [];
-  else if (hasWords) rows = jumpRows(all, typed, { issues, isSearching, isMoved, shown: rows });
+  else if (hasWords) rows = jumpRows(all, typed, { issueKey: org.issueKey, issues, isSearching, isMoved, shown: rows });
   else rows = isMoved ? inPlace(latelyRows(lately, location.pathname), rows) : latelyRows(lately, location.pathname);
   agentRows = isReading ? [] : workRows(workers, typed, { issueKey: org.issueKey, repositoryID: repositoryItem(listsByName)?.id, hasNames: rows.length > 0, isSearching, shown: hasWords || isMoved ? agentRows : [] });
   const isUnread = (entry) => (entry?.failed && !entry.reading) || (opened.isLate && !entry?.settled);
