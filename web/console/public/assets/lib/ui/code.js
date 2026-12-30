@@ -6,6 +6,7 @@ import { h } from "../dom.js";
 import { plural } from "../format.js";
 import { icon } from "../icons.js";
 import { ghostButton, link } from "./actions.js";
+import { searchField } from "./forms.js";
 
 // nameLink is a name that leads to href within the Console, in the look of its own component, or without an address the
 // same words alone.
@@ -181,6 +182,9 @@ export function diffCard({ id, path, glyph = "file-code", href, lead, copy, thre
 }
 export const foldDiffCard = (card, folded) => card.classList.toggle("diff-card-folded", folded);
 
+// markInside has the lines in el, the holder of Diff cards, mark what changed inside each, or be tinted alone.
+export const markInside = (el, isMarked) => el.classList.toggle("diff-inside-unmarked", !isMarked);
+
 // wholeFileButton is the button that shows all of the file at path, or its changes alone again, as press does, for a
 // change that leaves some of it out. It answers the element, and show(isWhole), which says what a press shows next. Where
 // a card has no room for its words, its icon says it.
@@ -290,14 +294,31 @@ export function spanClass(style = {}) {
   return classes.join(" ");
 }
 
+// logCard is a Log card: the log of one thing that ran, such as a step, under a header that stays in view while the log
+// scrolls: name, what it is called, words on how it went, and tools, what finds, labels or opens its lines (logFind).
+export const logCard = (name, words, tools, body) => h("section", { class: "log-card" }, h("header", { class: "log-card-header" },
+  h("h2", { class: "log-card-name" }, name), h("span", { class: "log-card-words" }, words), h("div", { class: "log-card-tools" }, tools)), body);
+
+// logFind is what finds words in a Log card's log: a Search field (searchField), whose words search takes, after count, an
+// element that says how many lines hold them, and arrows, which go from one to the next.
+export const logFind = (count, arrows, search, attrs) => h("div", { class: "log-find" }, h("span", { class: "log-find-count", role: "status" }, count), arrows, searchField("Find in the log", search, { class: "log-find-field", ...attrs }));
+
 // logBlock is a log's block, of its lines, or of logNote, which says why it has none. logLine is a Log line: label is how long
 // after its step started it came, whose exact time exactly says, or its number; runs are its text (logText).
 export const logBlock = (...lines) => h("div", { class: "log" }, lines);
 export const logLine = (label, runs, exactly) => h("div", { class: "log-line" }, h("span", { class: "log-label", title: exactly }, String(label)), logText(runs));
 export const logNote = (words) => h("p", { class: "log-note" }, words);
 
-// relabelLog gives the lines of a log's block these labels instead, one for each from the first.
-export const relabelLog = (el, labels) => el.querySelectorAll(".log-label").forEach((label, i) => { label.textContent = labels[i]; });
+// relabelLine gives a Log line another label, and findLine shows it as one that holds what its reader looks for, the one
+// they are at when isCurrent, or, when it isn't found, as any other.
+export const relabelLine = (line, label) => { line.firstChild.textContent = String(label); };
+export function findLine(line, isFound, isCurrent = false) {
+  line.classList.toggle("log-line-found", isFound);
+  if (isCurrent) line.setAttribute("aria-current", "true"); else line.removeAttribute("aria-current");
+}
+
+// logFold is a Log fold, the row in place of the lines that a log leaves out: words say how many, and press shows them.
+export const logFold = (words, press) => h("button", { class: "log-fold", type: "button", onclick: press }, icon("chevron-right"), words);
 
 // logText is the text of a line of a log or of a terminal, as runs of it, each { text, style }.
 export const logText = (runs) => h("span", { class: "log-text" }, runs.map(({ text, style }) => {

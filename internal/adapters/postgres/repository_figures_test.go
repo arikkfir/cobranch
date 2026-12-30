@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -156,10 +157,11 @@ func TestMainStandingStore(t *testing.T) {
 	exec(ctx, t, f.pool, "UPDATE environments SET deleted_at = now() WHERE id = $1", f.environment(t, "gone", "main", sha("2")))
 	f.environment(t, "preview", "feature", sha("2"))
 
-	got, err := f.store.RepositoryStanding(ctx, f.secret.ID, at(10, 0, 0))
-	if err != nil {
-		t.Fatalf("RepositoryStanding() error = %v", err)
+	standings, err := f.store.RepositoryStandings(ctx, []uuid.UUID{f.secret.ID})
+	if err != nil || len(standings) != 1 {
+		t.Fatalf("RepositoryStandings() = %+v, %v; want secret's", standings, err)
 	}
+	got := standings[0]
 	var environments []string
 	for _, e := range got.Main.Environments {
 		environments = append(environments, environmentLine(e))
@@ -168,27 +170,18 @@ func TestMainStandingStore(t *testing.T) {
 	if got.Main.Commit != sha("2") || !slices.Equal(environments, want) {
 		t.Errorf("main = %.1s, %q; want 2, %q", got.Main.Commit, environments, want)
 	}
-	empty, err := f.store.RepositoryStanding(ctx, uuid.New(), at(10, 0, 0))
-	if err != nil || empty.Main.Commit != "" || empty.Main.Environments != nil || empty.OpenBranchCount != 0 {
-		t.Errorf("RepositoryStanding() of a repository with nothing = %+v, %v; want nothing", empty, err)
+	if none, err := f.store.RepositoryStandings(ctx, []uuid.UUID{uuid.New()}); err != nil || len(none) != 0 {
+		t.Errorf("RepositoryStandings() of a repository that is gone = %+v, %v; want none", none, err)
 	}
 }
 
-// TestRepositoryStandingStore checks what a repository's standing counts: its branches, runs, issues and merge queue.
-func TestRepositoryStandingStore(t *testing.T) {
+// TestRepositoryStandingsStore checks what the repositories' standings say, by slug: the runs that are running, who
+// pushed last, and their issues.
+func TestRepositoryStandingsStore(t *testing.T) {
 	t.Parallel()
 	f := newFiguresFixture(t)
 	ctx := context.Background()
 	f.push(t, at(2, 8, 0), false, written(sha("2"), "ada@example.com", "Two\n", at(2, 7, 0), at(2, 7, 0)))
-	for name, b := range map[string]struct {
-		status  string
-		movedAt time.Time
-	}{"moves": {"ready", at(10, 0, 0)}, "quiet": {"blocked", at(9, 23, 59)}, "new": {"", at(12, 0, 0)}, "merged": {"merged", at(12, 0, 0)}, "cobranch/queue": {"processing", at(12, 0, 0)}} {
-		exec(ctx, t, f.pool, `INSERT INTO branches (id, org_id, repo_id, name, head, status, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, nullif($6, ''), $7, $7)`, uuid.New(), f.acme.ID, f.secret.ID, name, sha("2"), b.status, b.movedAt)
-	}
-	exec(ctx, t, f.pool, `INSERT INTO auto_merges (branch_id, org_id, repo_id, principal_id, queued_head)
-		SELECT id, org_id, repo_id, $2, CASE WHEN name = 'moves' THEN head END FROM branches WHERE repo_id = $1 AND name IN ('moves', 'quiet')`, f.secret.ID, f.olivia)
 	job := uuid.New()
 	exec(ctx, t, f.pool, "INSERT INTO principals (id, kind, display_name, org_id) VALUES ($1, 'job', 'build', $2)", job, f.acme.ID)
 	exec(ctx, t, f.pool, "INSERT INTO jobs (principal_id, org_id, repo_id, name) VALUES ($1, $2, $3, 'build')", job, f.acme.ID, f.secret.ID)
@@ -200,19 +193,23 @@ func TestRepositoryStandingStore(t *testing.T) {
 		exec(ctx, t, f.pool, `INSERT INTO issues (id, org_id, number, title, status, kind, created_at, updated_at, closed_at, repo_id)
 			VALUES ($1, $2, $3, 'x', $4, $5, now(), now(), nullif($6, '')::timestamptz, $7)`, uuid.New(), f.acme.ID, 100+i, issue.status, issue.kind, issue.closed, f.secret.ID)
 	}
+	empty := uuid.New()
+	exec(ctx, t, f.pool, "INSERT INTO repositories (id, org_id, slug, name) VALUES ($1, $2, 'empty', 'Empty')", empty, f.acme.ID)
 
-	got, err := f.store.RepositoryStanding(ctx, f.secret.ID, at(10, 0, 0))
-	if err != nil {
-		t.Fatalf("RepositoryStanding() error = %v", err)
+	repoIDs := []uuid.UUID{f.secret.ID, empty}
+	got, err := f.store.RepositoryStandings(ctx, repoIDs)
+	if err != nil || len(got) != 2 || got[0].RepoID != empty || got[1].RepoID != f.secret.ID {
+		t.Fatalf("RepositoryStandings() = %+v, %v; want empty's, then secret's", got, err)
 	}
-	if got.OpenBranchCount != 3 || got.MovingBranchCount != 2 || got.RunningRunCount != 1 {
-		t.Errorf("%d branches open, %d moving, %d runs running; want 3, 2, 1", got.OpenBranchCount, got.MovingBranchCount, got.RunningRunCount)
+	if e := got[0]; e.Repo != "empty" || e.Main.Commit != "" || e.Main.Environments != nil || e.RunningRunCount != 0 || e.People != nil {
+		t.Errorf("a repository nothing was pushed to stands at %+v", e)
 	}
-	if queuedBranchCount, err := f.store.QueuedBranchCount(ctx, f.secret.ID); err != nil || *queuedBranchCount != 1 {
-		t.Errorf("QueuedBranchCount() = %v, %v; want 1", queuedBranchCount, err)
+	if s := got[1]; s.Repo != "secret" || s.Main.Commit != sha("2") || s.RunningRunCount != 1 || len(s.People) != 1 || s.People[0].ID != f.olivia || s.People[0].Kind != string(auth.KindUser) {
+		t.Errorf("secret stands at %+v; want 1 run running, last pushed to by Olivia", s)
 	}
-	if issues, err := f.store.RepositoryIssues(ctx, f.secret.ID); err != nil || *issues != (overview.RepositoryIssues{OpenCount: 2, BlockedCount: 1}) {
-		t.Errorf("RepositoryIssues() = %+v, %v; want 2 open, 1 blocked", issues, err)
+	issues, err := f.store.RepositoryIssues(ctx, repoIDs)
+	if want := map[uuid.UUID]overview.RepositoryIssues{f.secret.ID: {OpenCount: 2, BlockedCount: 1}}; err != nil || !maps.Equal(issues, want) {
+		t.Errorf("RepositoryIssues() = %+v, %v; want %+v", issues, err, want)
 	}
 }
 
@@ -380,31 +377,44 @@ func TestPushToLiveStore(t *testing.T) {
 func TestVisitorsReadRepositoryFigures(t *testing.T) {
 	t.Parallel()
 	f := newVisitorsFixture(t)
-	ctx, store := auth.AsVisitor(context.Background()), NewOverviewStore(f.pool)
+	ctx, store, branches := auth.AsVisitor(context.Background()), NewOverviewStore(f.pool), NewCodeStore(f.pool)
+	days := juneDays(t)
+	// Each answers whether it read something of the repository.
+	reads := map[string]func(repoID uuid.UUID) (bool, error){
+		"RepositoryStandings": func(repoID uuid.UUID) (bool, error) {
+			standings, err := store.RepositoryStandings(ctx, []uuid.UUID{repoID})
+			return len(standings) == 1 && standings[0].Main.Environments != nil, err
+		},
+		"OpenBranchStates": func(repoID uuid.UUID) (bool, error) {
+			states, err := branches.OpenBranchStates(ctx, uuid.Nil, []uuid.UUID{repoID})
+			return len(states) > 0, err
+		},
+		"RepositoryIssues": func(repoID uuid.UUID) (bool, error) {
+			issues, err := store.RepositoryIssues(ctx, []uuid.UUID{repoID})
+			return issues[repoID].OpenCount > 0, err
+		},
+		"RepositoryStatistics": func(repoID uuid.UUID) (bool, error) {
+			statistics, err := store.RepositoryStatistics(ctx, repoID, days)
+			return statistics.GitDataBytes > 0, err
+		},
+		"RepositoryFacts": func(repoID uuid.UUID) (bool, error) {
+			facts, err := store.RepositoryFacts(ctx, repoID)
+			return facts != nil, err
+		},
+	}
 	for _, tt := range []struct {
 		name   string
 		repoID uuid.UUID
-		reads  bool
-	}{{name: "a public repository", repoID: f.ledger, reads: true}, {name: "a private one", repoID: f.vault}} {
+		want   bool
+	}{{name: "a public repository", repoID: f.ledger, want: true}, {name: "a private one", repoID: f.vault}} {
 		t.Run(tt.name, func(t *testing.T) {
-			standing, err := store.RepositoryStanding(ctx, tt.repoID, now)
-			if err != nil || (standing.Main.Environments != nil) != tt.reads {
-				t.Errorf("RepositoryStanding() = %+v, %v; want environments: %t", standing, err, tt.reads)
+			for name, read := range reads {
+				if got, err := read(tt.repoID); err != nil || got != tt.want {
+					t.Errorf("%s() reads something: %t, %v; want %t", name, got, err, tt.want)
+				}
 			}
-			issues, err := store.RepositoryIssues(ctx, tt.repoID)
-			if err != nil || (issues.OpenCount > 0) != tt.reads {
-				t.Errorf("RepositoryIssues() = %+v, %v; want issues: %t", issues, err, tt.reads)
-			}
-			statistics, err := store.RepositoryStatistics(ctx, tt.repoID, juneDays(t))
-			if err != nil || (statistics.GitDataBytes > 0) != tt.reads {
-				t.Errorf("RepositoryStatistics() = %+v, %v; want Git data: %t", statistics, err, tt.reads)
-			}
-			if _, err := store.AuthorDays(ctx, tt.repoID, juneDays(t)); err != nil {
+			if _, err := store.AuthorDays(ctx, tt.repoID, days); err != nil {
 				t.Errorf("AuthorDays() error = %v", err)
-			}
-			facts, err := store.RepositoryFacts(ctx, tt.repoID)
-			if err != nil || (facts != nil) != tt.reads {
-				t.Errorf("RepositoryFacts() = %+v, %v; want facts: %t", facts, err, tt.reads)
 			}
 		})
 	}

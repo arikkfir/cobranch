@@ -1,5 +1,5 @@
 // Tests of lib/reviewerdata.js, which says what the Console makes of review agents' data: how a reviewer's patterns
-// and the repositories it takes read, the body its form sends, how a required reviewer's check and a person's or an
+// read, the body its form sends, how a required reviewer's check and a person's or an
 // agent's review of a branch's head stand, and which change requests are only advice. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -7,7 +7,7 @@ import { test } from "node:test";
 // lib/dom.js, which lib/format.js imports, looks the page's root up as it loads.
 globalThis.document = { getElementById: () => null };
 const { adviceFrom, instructionsLine, latestReviews, lines, openTask, patternLists, patternText, pendingWhy, requiredReviewers, reviewerBody,
-  reviewerStanding, reviewerState, reviewerStates, reviewersOf, reviewingShort, reviewsWhat, reviewsWords, takesEverything, takesWords } = await import("../public/assets/lib/reviewerdata.js");
+  reviewerStanding, reviewerState, reviewerStates, reviewersOf, reviewingShort, reviewsWhat, reviewsWords, takesEverything } = await import("../public/assets/lib/reviewerdata.js");
 
 const security = { id: "a-security", displayName: "Security", username: "security" };
 const migrations = { id: "a-migrations", displayName: "Migrations", username: "migrations" };
@@ -25,19 +25,6 @@ test("patternLists are the lists that narrow a reviewer's pushes, each with its 
       want: [["Repositories", ["api", "!legacy"]], ["Branches", ["!wip/**"]], ["Paths", ["db/**"]]] },
   ];
   for (const c of cases) assert.deepEqual(patternLists(c.r), c.want, c.name);
-});
-
-test("takesWords counts the repositories a reviewer takes today and names the first few", () => {
-  const cases = [
-    { name: "none", r: { repositories: ["api"], takes: [] }, want: ["No repository", ""] },
-    { name: "one, named", r: { repositories: ["api"], takes: ["api"] }, want: ["1 repository", "api"] },
-    { name: "the only one, unnamed", r: { repositories: [], takes: ["api"] }, want: ["1 repository", "api"] },
-    { name: "all, unnamed", r: { repositories: [], takes: ["api", "web"] }, want: ["All 2 repositories", "api, web"] },
-    { name: "all, as the API keeps it", r: { repositories: ["**"], takes: ["api", "web"] }, want: ["All 2 repositories", "api, web"] },
-    { name: "some, named", r: { repositories: ["*", "!legacy"], takes: ["api", "web", "db"] }, want: ["3 repositories", "api, web, db"] },
-    { name: "more than four", r: { repositories: [], takes: ["a", "b", "c", "d", "e", "f"] }, want: ["All 6 repositories", "a, b, c, d, +2"] },
-  ];
-  for (const c of cases) assert.deepEqual(takesWords(c.r), c.want, c.name);
 });
 
 test("instructionsLine is the first line of a reviewer's instructions", () => {

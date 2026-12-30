@@ -14,19 +14,21 @@ import (
 	"cobranch.dev/internal/services/overview"
 )
 
-// RepositoryStanding reads how the repository stands: main's commit and the environments that follow it, its open
-// branches, those whose head moved since movedSince as moving, and its running runs (overview.Store).
-func (s *OverviewStore) RepositoryStanding(ctx context.Context, repoID uuid.UUID, movedSince time.Time) (overview.RepositoryStanding, error) {
-	c, err := s.db.Of(Repositories, repoID).StandingCounts(ctx, repoID, movedSince)
-	if err != nil {
-		return overview.RepositoryStanding{}, fmt.Errorf("counting the branches and runs of repository %s: %w", repoID, err)
+// RepositoryStandings reads how each of the repositories of repoIDs stands, by slug: main's commit and the environments
+// that follow it, its running runs, and whoever pushed last (overview.Store).
+func (s *OverviewStore) RepositoryStandings(ctx context.Context, repoIDs []uuid.UUID) ([]overview.RepositoryStanding, error) {
+	if len(repoIDs) == 0 {
+		return nil, nil
 	}
-	rows, err := s.db.Of(Repositories, repoID).EnvironmentsOfMain(ctx, repoID)
+	facts, err := s.db.OfAny(Repositories, repoIDs).StandingFacts(ctx, repoIDs)
 	if err != nil {
-		return overview.RepositoryStanding{}, fmt.Errorf("listing the environments of main of repository %s: %w", repoID, err)
+		return nil, fmt.Errorf("reading the mains and runs of the repositories: %w", err)
 	}
-	out := overview.RepositoryStanding{Main: overview.Main{Commit: c.MainHead}, OpenBranchCount: c.OpenBranchCount, MovingBranchCount: c.MovingBranchCount,
-		RunningRunCount: c.RunningRunCount}
+	rows, err := s.db.OfAny(Repositories, repoIDs).EnvironmentsOfMain(ctx, repoIDs)
+	if err != nil {
+		return nil, fmt.Errorf("listing the environments of the repositories' mains: %w", err)
+	}
+	environments := map[uuid.UUID][]overview.MainEnvironment{}
 	for _, r := range rows {
 		e := overview.MainEnvironment{ID: r.ID, Target: code.Principal{ID: r.TargetID, DisplayName: r.TargetName}, Commit: r.Revision, HeldSince: r.HeldSince,
 			Health: code.Health(r.Health), Paused: r.Paused}
@@ -34,27 +36,43 @@ func (s *OverviewStore) RepositoryStanding(ctx context.Context, repoID uuid.UUID
 			e.Delivery = &overview.MainDelivery{Number: r.DeliveryNumber, Kind: code.DeliveryKind(r.DeliveryKind), State: code.DeliveryState(r.DeliveryState),
 				Commit: r.DeliverySha, EndedAt: r.DeliveryEndedAt}
 		}
-		out.Main.Environments = append(out.Main.Environments, e)
+		environments[r.RepoID] = append(environments[r.RepoID], e)
+	}
+	out := make([]overview.RepositoryStanding, 0, len(facts))
+	for _, f := range facts {
+		st := overview.RepositoryStanding{RepoID: f.RepoID, Repo: f.RepoSlug, Main: overview.Main{Commit: f.MainHead, Environments: environments[f.RepoID]}, RunningRunCount: f.RunningRunCount}
+		if pusher := actorOf(f.PusherID, f.PusherName, f.PusherUsername, f.PusherKind); pusher != nil {
+			st.People = []code.Actor{*pusher}
+		}
+		out = append(out, st)
 	}
 	return out, nil
 }
 
-// RepositoryIssues counts the repository's open and Blocked issues (overview.Store).
-func (s *OverviewStore) RepositoryIssues(ctx context.Context, repoID uuid.UUID) (*overview.RepositoryIssues, error) {
-	c, err := s.db.Of(Repositories, repoID).RepositoryIssues(ctx, repoID)
-	if err != nil {
-		return nil, fmt.Errorf("counting the issues of repository %s: %w", repoID, err)
+// RepositoryIssues counts the open and Blocked issues of each of the repositories of repoIDs that has any, by ID
+// (overview.Store).
+func (s *OverviewStore) RepositoryIssues(ctx context.Context, repoIDs []uuid.UUID) (map[uuid.UUID]overview.RepositoryIssues, error) {
+	if len(repoIDs) == 0 {
+		return nil, nil
 	}
-	return &overview.RepositoryIssues{OpenCount: c.OpenIssueCount, BlockedCount: c.BlockedIssueCount}, nil
+	rows, err := s.db.OfAny(Repositories, repoIDs).RepositoryIssues(ctx, repoIDs)
+	if err != nil {
+		return nil, fmt.Errorf("counting the issues of the repositories: %w", err)
+	}
+	counts := make(map[uuid.UUID]overview.RepositoryIssues, len(rows))
+	for _, r := range rows {
+		counts[r.RepoID] = overview.RepositoryIssues{OpenCount: r.OpenIssueCount, BlockedCount: r.BlockedIssueCount}
+	}
+	return counts, nil
 }
 
-// QueuedBranchCount counts the branches the repository's merge queue holds (overview.Store).
-func (s *OverviewStore) QueuedBranchCount(ctx context.Context, repoID uuid.UUID) (*int64, error) {
-	queuedBranchCount, err := s.db.Of(Repositories, repoID).QueuedBranchCount(ctx, repoID)
+// Answered counts what the principal did in the organization from since on that others waited for (overview.Store).
+func (s *OverviewStore) Answered(ctx context.Context, orgID, principalID uuid.UUID, since time.Time) (overview.Answered, error) {
+	c, err := s.db.In(orgID).AnsweredCounts(ctx, orgID, &principalID, since)
 	if err != nil {
-		return nil, fmt.Errorf("counting the merge queue of repository %s: %w", repoID, err)
+		return overview.Answered{}, fmt.Errorf("counting what principal %s answered in organization %s: %w", principalID, orgID, err)
 	}
-	return &queuedBranchCount, nil
+	return overview.Answered{ReviewCount: c.ReviewCount, PlanCount: c.PlanCount, QuestionCount: c.QuestionCount, MergedBranchCount: c.MergedBranchCount}, nil
 }
 
 // RepositoryStatistics sums up what the repository did over p (overview.Store).

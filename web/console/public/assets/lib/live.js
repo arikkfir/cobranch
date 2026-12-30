@@ -23,23 +23,24 @@ async function readDiffering(path, tag, wait, signal) {
   return { data: await answer(r), tag: etag };
 }
 
-// pageFilter selects the page's filter, its search field; the shell may hold a search field of its own.
-const pageFilter = 'main.page input[type="search"]';
+// pageFilters are the page's filters, its search fields, by their names; the shell may hold a search field of its own.
+const pageFilters = () => new Map([...document.querySelectorAll('main.page input[type="search"]')].map((el) => [el.getAttribute("aria-label"), el]));
 
-// keepingFilter draws the page again with draw, keeping what the viewer typed in its filter, and the filter's focus: a
+// keepingFilters draws the page again with draw, keeping what the viewer typed in its filters, and the focus of one: a
 // page that follows its lists draws itself again once one changes, which may be while the viewer filters it.
-export async function keepingFilter(draw) {
-  const old = document.querySelector(pageFilter);
-  const query = old ? old.value : "";
-  const focused = !!old && document.activeElement === old;
+export async function keepingFilters(draw) {
+  const olds = [...pageFilters()].map(([name, el]) => ({ name, query: el.value, focused: document.activeElement === el }));
   await draw();
-  const filter = document.querySelector(pageFilter);
-  if (!filter) return;
-  if (query) {
-    filter.value = query;
-    filter.dispatchEvent(new Event("input"));
+  const filters = pageFilters();
+  for (const { name, query, focused } of olds) {
+    const filter = filters.get(name);
+    if (!filter) continue;
+    if (query) {
+      filter.value = query;
+      filter.dispatchEvent(new Event("input"));
+    }
+    if (focused) filter.focus();
   }
-  if (focused) filter.focus();
 }
 
 // watchLists is lib/listchange.js's watchLists, asking the API with readTagged.
@@ -73,7 +74,7 @@ function writing() {
   return [...document.querySelectorAll("main.page input, main.page textarea")].some((f) => typed(f) && !f.disabled && f.value !== f.defaultValue);
 }
 
-// drawAgain draws a page again with draw once a list it follows changed, keeping what the viewer typed in its filter,
+// drawAgain draws a page again with draw once a list it follows changed, keeping what the viewer typed in its filters,
 // once the viewer is no longer writing in it (writing); a draw that fails leaves the page as it was and is tried again
 // a second later, then longer, while still answers true.
 export async function drawAgain(draw, still) {
@@ -82,7 +83,7 @@ export async function drawAgain(draw, still) {
     while (writing() && still()) await new Promise((resolve) => setTimeout(resolve, 1000));
     if (!still()) return;
     try {
-      await keepingFilter(draw);
+      await keepingFilters(draw);
       return;
     } catch {
       delay = await pause(delay);

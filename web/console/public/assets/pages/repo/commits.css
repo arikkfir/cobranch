@@ -32,14 +32,25 @@
 .graph-dot-main { color: var(--color-fg-muted); }
 .graph-dot-newest { color: var(--color-status-info-solid); }
 
-/* A commit's header: its subject beside Browse files and its SHA, its body, the meta line and the Jobs line. */
-.commit-header { display: grid; gap: var(--space-8); min-width: 0; }
-.commit-title-line { display: flex; align-items: center; gap: var(--space-12); min-width: 0; }
-.commit-title { flex: 1; min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); overflow-wrap: anywhere; }
-.commit-body { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); white-space: pre-wrap; overflow-wrap: anywhere; }
-.commit-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
-.commit-meta-part { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); min-width: 0; }
-.commit-meta strong { color: var(--color-fg-default); font: var(--text-body-medium); }
-.commit-meta-shas { font: var(--text-code-small-regular); }
-.commit-jobs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); min-height: 20px; }
-.commit-jobs-count { font: var(--text-small-regular); }
+/* A commit's page (pages/repo/commit.js): what leads out of it beside its sentence, its stops' card, then its changes and its reviews
+   beside what there is to know of it, or over that where they have no room side by side. */
+.commit-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.commit-way { padding: var(--space-20) var(--space-14) var(--space-16); }
+.commit-columns { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-28); }
+.commit-column { display: grid; flex: 999 1 640px; grid-template-columns: minmax(0, 1fr); gap: var(--space-24); min-width: 0; }
+.commit-aside { display: grid; flex: 1 1 280px; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); min-width: 0; }
+.commit-changes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); min-width: 0; }
+.commit-changes-head, .commit-changes-choices { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-12); }
+.commit-changes-choices { margin-left: auto; }
+.commit-message-title, .commit-message-body, .commit-note { margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
+.commit-message-title { color: var(--color-fg-default); font: var(--text-code-bold); }
+.commit-message-body { margin-top: var(--space-8); white-space: pre-wrap; }
+.commit-people { display: grid; gap: var(--space-8); margin: 0; padding: 0; list-style: none; }
+.commit-person { display: flex; align-items: flex-start; gap: var(--space-8); color: var(--color-fg-default); font: var(--text-small-regular); }
+.commit-person-did { flex: 1; min-width: 0; padding-top: var(--space-2); overflow-wrap: anywhere; }
+.commit-person-name { color: inherit; font: var(--text-small-semibold); }
+.commit-person-when { padding-top: var(--space-2); color: var(--color-fg-subtle); white-space: nowrap; }
+.commit-signed { color: var(--color-fg-muted); }
+.commit-signed > .icon { justify-content: center; width: var(--space-24); height: var(--space-24); color: var(--color-fg-subtle); }
+.commit-around-said { color: var(--color-fg-subtle); }
+.commit-around-words { color: var(--color-fg-muted); }

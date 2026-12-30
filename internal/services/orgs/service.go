@@ -342,6 +342,9 @@ func (s *Service) Update(ctx context.Context, v Viewer, orgID uuid.UUID, version
 	if len(org.Providers) == 0 {
 		org.Providers = nil // all of the installation's, however a client spells it
 	}
+	if settings.WritesOverviews != nil {
+		org.WritesOverviews = *settings.WritesOverviews
+	}
 	newVersion, err := s.store.Update(ctx, v.ID, org, version)
 	if err != nil {
 		return Organization{}, fmt.Errorf("updating the organization: %w", err)

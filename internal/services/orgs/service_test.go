@@ -51,7 +51,7 @@ func newFixture(t *testing.T) *fixture {
 		s.AddUser(v.ID, v.DisplayName, v.Emails[0].Email)
 	}
 	s.Grant(f.nia.ID, auth.RoleInstallationUser, auth.ScopeInstallation, uuid.Nil)
-	f.acme = orgs.Organization{ID: uuid.New(), Slug: "acme", Name: "Acme", MembershipRoleID: auth.RoleMember, AcceptsJoinRequests: true, CreatedAt: now, Version: 1}
+	f.acme = orgs.Organization{ID: uuid.New(), Slug: "acme", Name: "Acme", MembershipRoleID: auth.RoleMember, AcceptsJoinRequests: true, WritesOverviews: true, CreatedAt: now, Version: 1}
 	f.globex = orgs.Organization{ID: uuid.New(), Slug: "globex", Name: "Globex", MembershipRoleID: auth.RoleGuest, AcceptsJoinRequests: true, CreatedAt: now, Version: 1}
 	for _, o := range []orgs.Organization{f.acme, f.globex} {
 		s.Orgs[o.ID], s.Slugs[o.Slug] = o, o.ID
@@ -124,7 +124,7 @@ func TestCreate(t *testing.T) {
 				return got(err)
 			}
 			m, err := f.store.Member(ctx, org.ID, f.nia.ID)
-			if err != nil || len(m.Roles) != 1 || m.Roles[0].ID != auth.RoleOwner || org.Name != "Initech" || org.MembershipRoleID != auth.RoleMember || !org.AcceptsJoinRequests {
+			if err != nil || len(m.Roles) != 1 || m.Roles[0].ID != auth.RoleOwner || org.Name != "Initech" || org.MembershipRoleID != auth.RoleMember || !org.AcceptsJoinRequests || !org.WritesOverviews {
 				t.Errorf("Create() = %+v, member %+v (%v), want Nia its Owner with the defaults", org, m, err)
 			}
 			return nil
@@ -210,6 +210,27 @@ func TestGetAndUpdate(t *testing.T) {
 			return got(err)
 		}},
 	})
+}
+
+// TestSettingsOfOverviews changes whether Cobranch writes overviews: a change that doesn't say keeps what the organization chose.
+func TestSettingsOfOverviews(t *testing.T) {
+	f := newFixture(t)
+	for _, tt := range []struct {
+		name   string
+		change *bool
+		want   bool
+	}{
+		{name: "they are written at first", want: true},
+		{name: "an Owner stops them", change: new(false)},
+		{name: "a change that doesn't name them keeps them off"},
+		{name: "an Owner starts them again", change: new(true), want: true},
+	} {
+		org, err := f.service.Update(t.Context(), f.olivia, f.acme.ID, orgs.AnyVersion,
+			orgs.Settings{Slug: "acme", Name: "Acme", MembershipRoleID: auth.RoleMember, WritesOverviews: tt.change})
+		if err != nil || org.WritesOverviews != tt.want {
+			t.Errorf("%s: Update() = %+v, %v, want WritesOverviews %t", tt.name, org, err, tt.want)
+		}
+	}
 }
 
 func TestGetWithoutOrgRead(t *testing.T) {

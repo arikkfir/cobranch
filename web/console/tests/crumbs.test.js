@@ -101,7 +101,7 @@ test("a page names itself once it has read what it shows, unless the viewer left
     { name: "an artifact's page", path: "/orgs/acme/artifacts/f1", draw: () => showArtifact(member, page(member, { label: "Artifacts", href: "/acme/artifacts" }, { label: "Artifact" }), nobody, "f1"),
       want: { crumbs: ["Acme → /acme", "web → /acme/web", "Artifacts → /acme/web/artifacts", "The plan"], title: "The plan · Cobranch" } },
     { name: "a run's page", path: "/orgs/acme/repos/web/runs/24", draw: () => repositoryPage("runs", "24"),
-      want: { crumbs: ["Acme → /acme", "web → /acme/web", "Build #24"], title: "Build #24 · Cobranch" } },
+      want: { crumbs: ["Acme → /acme", "web → /acme/web", "v1 → /acme/web/tree/v1", "Build #24"], title: "Build #24 · Cobranch" } },
     { name: "an archived branch's page", path: "/orgs/acme/repos/web/archived-branches/b1", draw: () => repositoryPage("archived", "b1"),
       want: { crumbs: ["Acme → /acme", "web → /acme/web", "Branches → /acme/web/branches?state=archived", "fix/login"], title: "fix/login · Cobranch" } },
     { name: "an issue's page as a visitor reads it", path: "/orgs/acme/issues/2", draw: () => issues.default({ org: visitor, main: page(visitor, { label: "ACME-2" }), can: nobody, sub: "ACME-2", rest: [] }),

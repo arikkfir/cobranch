@@ -40,7 +40,7 @@ func newOrgFixture(t *testing.T) *orgFixture {
 		}
 		*u.id = up.Principal.ID
 	}
-	f.acme = orgs.Organization{ID: uuid.New(), Slug: "acme", Name: "Acme", MembershipRoleID: auth.RoleMember, AcceptsJoinRequests: true, CreatedAt: now}
+	f.acme = orgs.Organization{ID: uuid.New(), Slug: "acme", Name: "Acme", MembershipRoleID: auth.RoleMember, AcceptsJoinRequests: true, WritesOverviews: true, CreatedAt: now}
 	if err := f.s.Create(ctx, f.olivia, f.acme, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -96,6 +96,10 @@ func TestOrgStoreUpdate(t *testing.T) {
 	ctx := context.Background()
 	org := f.acme
 	org.Slug, org.Name, org.MembershipRoleID, org.AcceptsJoinRequests, org.Providers = "acme-inc", "Acme Inc", auth.RoleGuest, false, []string{"google"}
+	org.WritesOverviews = false
+	if before, err := f.s.BySlug(ctx, "acme"); err != nil || !before.WritesOverviews {
+		t.Fatalf("BySlug() = %+v, %v, want its overviews written", before, err)
+	}
 	if version, err := f.s.Update(ctx, f.olivia, org, 1); err != nil || version != 2 {
 		t.Fatalf("Update() = %d, %v, want version 2", version, err)
 	}
@@ -104,7 +108,7 @@ func TestOrgStoreUpdate(t *testing.T) {
 	}
 	for _, slug := range []string{"acme", "acme-inc"} {
 		got, err := f.s.BySlug(ctx, slug)
-		if err != nil || got.Slug != "acme-inc" || got.Name != "Acme Inc" || got.MembershipRoleID != auth.RoleGuest || got.AcceptsJoinRequests || !slices.Equal(got.Providers, []string{"google"}) {
+		if err != nil || got.Slug != "acme-inc" || got.Name != "Acme Inc" || got.MembershipRoleID != auth.RoleGuest || got.AcceptsJoinRequests || got.WritesOverviews || !slices.Equal(got.Providers, []string{"google"}) {
 			t.Errorf("BySlug(%s) = %+v, %v", slug, got, err)
 		}
 	}

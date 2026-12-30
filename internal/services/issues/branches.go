@@ -257,24 +257,25 @@ func (s *Service) OfArchivedBranch(ctx context.Context, v Viewer, orgID, repoID,
 	return links, nil
 }
 
-// OfBranches lists the issues that branches of the organization's repository, live or archived, work on, for v: by the
-// branch's ID, those it fixes first, then those it is part of, each by number. It leaves out the issues v doesn't read,
-// and answers none when v doesn't read the repository. A commit shows them with the branch that brought it.
-func (s *Service) OfBranches(ctx context.Context, v Viewer, orgID, repoID uuid.UUID, branchIDs []uuid.UUID) (map[uuid.UUID][]RelatedIssue, error) {
+// OfBranches lists the issues that branches of the organization's repositories of repoIDs, live or archived, work on,
+// for v: by the branch's ID, those it fixes first, then those it is part of, each by number. It leaves out the issues
+// and the repositories v doesn't read. A commit shows them with the branch that brought it, and Today with its branches.
+func (s *Service) OfBranches(ctx context.Context, v Viewer, orgID uuid.UUID, repoIDs, branchIDs []uuid.UUID) (map[uuid.UUID][]RelatedIssue, error) {
 	if len(branchIDs) == 0 {
 		return nil, nil
 	}
 	ctx, span := tracer.Start(ctx, "issues.Service.OfBranches")
 	defer span.End()
-	span.SetAttributes(attribute.String("cobranch.repository.id", repoID.String()), attribute.Int("cobranch.branch_count", len(branchIDs)))
-	g, readable, err := s.readsWithRepository(ctx, v, orgID, repoID)
+	span.SetAttributes(attribute.String("cobranch.organization.id", orgID.String()), attribute.Int("cobranch.branch_count", len(branchIDs)))
+	g, err := s.reads(ctx, v, orgID)
+	if errors.Is(err, orgs.ErrNotFound) || errors.Is(err, auth.ErrForbidden) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, recordFailure(span, "reading the branches' issues", err)
 	}
-	if !readable {
-		return nil, nil
-	}
-	linked, err := s.store.LinkedIssues(ctx, repoID, branchIDs)
+	readIDs := slices.DeleteFunc(slices.Clone(repoIDs), func(id uuid.UUID) bool { return !slices.Contains(g.repoIDs, id) })
+	linked, err := s.store.LinkedIssues(ctx, readIDs, branchIDs)
 	if err != nil {
 		return nil, recordFailure(span, "reading the branches' issues", wrap("listing the issues of the branches", err))
 	}

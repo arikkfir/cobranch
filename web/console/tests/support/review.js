@@ -24,11 +24,11 @@ Object.assign(globalThis, { window: globalThis, localStorage: new Storage(), ses
 globalThis.location = { href: "https://console.test/acme/web/branches/x?tab=changes", pathname: "/acme/web/branches/x", origin: "https://console.test", search: "?tab=changes", hash: "" };
 globalThis.history = { state: null, replaceState(state, title, url) { api.address = url; } };
 
-// api is the fake REST API. answers are what it answers, by the end of a path, the longest that fits: a body, or an Error, whose words and code
-// refuse the request; what it has no answer for waits for good. marks are the viewer's, by path, or null for none it may
+// api is the fake REST API. answers are what it answers, by the end of a path, the longest that fits: a body, or an Error, whose words, code and
+// status, or 503, refuse the request; what it has no answer for waits for good. marks are the viewer's, by path, or null for none it may
 // keep; sent is each change asked of it, as { path, body }; and address is what the page's address was last given.
 export const api = { answers: {}, marks: {}, sent: [], reads: [], address: "" };
-const respond = (body) => (body instanceof Error ? { status: 503, ok: false, headers: { get: () => null }, json: async () => ({ detail: body.message, code: body.code }) }
+const respond = (body) => (body instanceof Error ? { status: body.status ?? 503, ok: false, headers: { get: () => null }, json: async () => ({ detail: body.message, code: body.code }) }
   : { status: 200, ok: true, headers: { get: () => null }, json: async () => body });
 globalThis.fetch = async (url, { method = "GET", body } = {}) => {
   const { pathname, search } = new URL(url, "https://console.test"), named = Object.keys(api.answers).filter((path) => pathname.endsWith(path)).sort((a, b) => a.length - b.length).at(-1);

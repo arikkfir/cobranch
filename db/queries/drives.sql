@@ -29,6 +29,16 @@ LEFT JOIN artifacts na ON na.id = d.notes_id LEFT JOIN artifact_versions nv ON n
 WHERE d.issue_id = @issue_id
 ORDER BY d.created_at DESC, d.id DESC LIMIT 1;
 
+-- DriveQuestions finds, for the live drives of the issues issue_ids names that need an answer, the first question_length
+-- characters of what each one's agent last wrote in the thread that IssueDrive names.
+-- name: DriveQuestions :many
+SELECT d.issue_id, left(m.body, @question_length::integer)::text AS question
+FROM drives d
+JOIN LATERAL (SELECT t.thread_id FROM agent_tasks t WHERE t.drive_id = d.id AND t.thread_id IS NOT NULL ORDER BY t.number DESC LIMIT 1) t ON true
+JOIN LATERAL (SELECT c.body FROM chat_messages c WHERE c.thread_id = t.thread_id AND c.author_id = d.agent_id AND c.deleted_at IS NULL
+    ORDER BY c.created_at DESC, c.id DESC LIMIT 1) m ON true
+WHERE d.issue_id = ANY (@issue_ids::uuid[]) AND d.state = 'needs_you' AND d.needs = 'answer';
+
 -- DrivePlans lists a drive's plans, the first first, with what each says, empty once its message was deleted, its
 -- thread, the number of the task that wrote it, who answered it and what they asked for.
 -- name: DrivePlans :many

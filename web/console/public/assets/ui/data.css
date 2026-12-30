@@ -30,7 +30,7 @@ li:last-child > .line-stop::after { content: none; }
 .line-stop-large > .line-stop-disc { margin-left: var(--space-10); }
 .line-stop-large > .line-stop-word { margin-top: var(--space-8); padding: var(--space-2) var(--space-10); border-radius: var(--radius-full); font: var(--text-body-semibold); }
 .line-stop-large[aria-current="true"] > .line-stop-word { background: var(--color-bg-inverse); color: var(--color-fg-inverse); }
-.line-stop-large > .line-stop-note { padding: 0 var(--space-12) 0 var(--space-10); font: var(--text-small-regular); }
+.line-stop-large > .line-stop-note { padding: 0 var(--space-12) 0 var(--space-10); font: var(--text-small-regular); overflow-wrap: anywhere; white-space: normal; }
 .line-stop-large.line-stop-failed > .line-stop-note { color: var(--color-status-danger-fg); }
 .line-stop-large::after { top: 17px; right: 0; left: 56px; height: 2px; }
 .line-stop-medium { --stop-size: 32px; padding: var(--space-10) 0 var(--space-10) var(--space-12); border-radius: var(--radius-2xl); }
@@ -80,8 +80,17 @@ li:last-child > .line-stop::after { content: none; }
 .line-of-stops-vertical > ol { flex-direction: column; gap: var(--space-8); }
 .line-of-stops-mini { display: inline-flex; align-items: center; vertical-align: middle; }
 .line-of-stops-small { display: flex; }
-/* A phone has no room for a page's own line across: there it runs down, each stop's word and note beside its disc. */
+/* A line of many stops scrolls across, each as wide as its word can be read at. */
+.line-of-stops-medium > ol { overflow-x: auto; scrollbar-width: thin; }
+.line-of-stops-medium > ol > li { min-width: 124px; }
+/* A phone has no room for a line across: there it runs down, each stop's word and note beside its disc. */
 @media screen and (max-width: 767px) {
+  .line-of-stops-medium > ol { flex-direction: column; gap: var(--space-4); }
+  .line-stop-medium { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-12); padding: var(--space-6) var(--space-8); }
+  .line-stop-medium:has(> .line-stop-note) > .line-stop-disc { grid-row: span 2; }
+  .line-stop-medium > .line-stop-word { margin-top: 0; }
+  .line-stop-medium > .line-stop-note { margin-top: 0; }
+  .line-stop-medium::after { top: 42px; right: auto; bottom: calc(-1 * var(--space-6)); left: 23px; width: 2px; height: auto; }
   .line-of-stops-large > ol { flex-direction: column; gap: var(--space-8); }
   .line-stop-large { --stop-size: 32px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: var(--space-2); }
   .line-stop-large > .line-stop-disc { grid-row: span 2; margin-left: 0; }
@@ -136,6 +145,18 @@ li:last-child > .line-stop::after { content: none; }
   .stop-rows-picked-on-phone > ul > .stop-row { display: none; }
   .stop-rows-picked-on-phone > ul > .stop-row[aria-current="true"] { display: grid; }
 }
+
+/* Outcome: how one of a thing's latest went, by its colour, all of them in a line; the one that the page is about is
+   taller. A press takes all of the line's height. */
+.outcomes { display: flex; margin: 0 calc(-1 * var(--space-2)); padding: 0; list-style: none; }
+.outcome { display: grid; align-items: center; height: var(--space-32); padding: 0 var(--space-2); border-radius: var(--radius-sm); }
+.outcome::before { content: ""; width: var(--space-14); height: var(--space-14); border-radius: var(--radius-xs); background: var(--outcome); opacity: 0.72; }
+.outcome[aria-current="true"]::before { height: 22px; opacity: 1; }
+.outcome:hover::before { opacity: 1; }
+.outcome-neutral { --outcome: var(--color-border-strong); }
+.outcome-success { --outcome: var(--color-status-success-solid); }
+.outcome-danger { --outcome: var(--color-status-danger-solid); }
+.outcome-info { --outcome: var(--color-status-info-solid); }
 
 /* Part: one of the things that a thing is made of, and how it stands, why under its name while it is unwell. */
 .parts { container-type: inline-size; margin: 0; padding: 0; list-style: none; }

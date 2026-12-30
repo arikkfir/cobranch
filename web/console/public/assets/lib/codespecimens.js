@@ -11,11 +11,13 @@ import { icon } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
 import { section, states } from "./specimens.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
-import { blameCell, changedFile, changedFiles, changedFilesHeading, codeLines, commitStop, commitStops, deed, deedsOf, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat,
-  diffThread, diffThreads, fileCard, fileDocument, fileEditor, fileLink, filePicture, fileText, foldDiffCard, logBlock, logLine, logNote, logText, pickCommitStop, terminal, terminalAnswer, terminalCall, terminalChange, terminalCommand, terminalLine, terminalMore,
-  terminalNote, terminalSaid, terminalSubagent, terminalThought, terminalWords, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow, wholeFileButton } from "./ui/code.js";
+import { blameCell, changedFile, changedFiles, changedFilesHeading, codeLines, commitStop, commitStops, deed, deedsOf, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine,
+  diffStat, diffThread, diffThreads, fileCard, fileDocument, fileEditor, fileLink, filePicture, fileText, findLine, foldDiffCard, logBlock, logCard, logFind, logFold, logLine, logNote, logText, pickCommitStop, terminal,
+  terminalAnswer, terminalCall, terminalChange, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent, terminalThought, terminalWords, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow,
+  wholeFileButton } from "./ui/code.js";
 import { card, cardBody, emptyState, well } from "./ui/containers.js";
 import { textArea } from "./ui/forms.js";
+import { markInside } from "./ui/code.js";
 import { agentAvatar, personAvatar } from "./ui/people.js";
 
 // ground is the raised surface that a part of a card stands on.
@@ -66,6 +68,13 @@ const treeRows = () => tree([treeRow("up", { href: "#", name: ".." }),
   treeRow("file", { href: "#", name: "README.md", message: { href: "#", words: "Say where the pages live" }, when: { words: "2 weeks ago" } }),
   treeRow("submodule", { name: "theme @ 41d0b6e", message: { href: "#", words: "Pin the docs' theme" }, when: { words: "3 weeks ago" } })]);
 
+// foundLines are lines of a log that hold what its reader looks for, the first the one they are at.
+function foundLines() {
+  const lines = ["=== RUN   TestPushStream", "--- FAIL: TestPushStream (0.41s)"].map((text, i) => logLine(34 + i, [{ text }]));
+  lines.forEach((line, i) => findLine(line, true, i === 0));
+  return logBlock(...lines);
+}
+
 // A line of a change, by its kind, with the words of it that changed, and what a comment button calls on this page.
 const context = (n, text, noNewline) => ({ kind: "context", oldLine: n, newLine: n, text, noNewline });
 const removed = (n, text) => ({ kind: "removed", oldLine: n, text });
@@ -98,6 +107,13 @@ function changedFileRows() {
   drafted.draft(1);
   return changedFiles([changedFilesHeading("internal/services/apikeys"), changedFileOf("rotate.go").el, chosen.el, changedFileOf("openapi.yaml", { threads: counted(1, 2) }).el, changedFileOf("openapi.yaml", { threads: counted(0, 3) }).el, drafted.el, read.el,
     changedFileOf("after.webp", { binary: true }).el, changedFilesHeading("Rotate a key with a grace period", agentAvatar("Builder", { size: 20 })), changedFileOf("rotate.go", { under: "internal/services/apikeys" }).el]);
+}
+
+// unmarked is a Diff line whose reader doesn't have the changes inside a line marked.
+function unmarked() {
+  const lines = diffLines([diffLine(lineBefore, words(lineBefore, "hash(secret) == k.hash")), diffLine(lineAfter, words(lineAfter, "subtle.ConstantTimeCompare(hash(secret), k.hash) == 1"))]), el = h("div", {}, lines);
+  markInside(el, false);
+  return el;
 }
 
 const changeRows = () => [gapRow("@@ -31,8 +31,8 @@ func (k *Key) matches", ["below", "above"]), diffLine(context(32, linesOfCode[0])), diffLine(lineBefore, words(lineBefore, "hash(secret) == k.hash")),
@@ -245,10 +261,11 @@ export const codeSpecimens = () => [
       ["Commit stop", card({ title: "Commits" }, cardBody(fileCommits()))], ["Commit stop, that leads to its commit", card({ title: "Commits" }, cardBody(commitStops("The commits that changed it", [commitStop({ face: personAvatar("Noa Levi", { size: 28 }), title: "Draw the logo again", href: "#", by: "Noa Levi · yesterday" })])))],
       ["Tree row", ground(treeRows())])),
   section("Changes", "What a change does to each of its files, in one column or two, with what its reviewers say under its lines. A reviewer's comment button shows on the line under the pointer, and on the focused one.",
-    [["Diff line", "diffLine()"], ["Diff split line", "diffSplitLine()"], ["Diff gap", "diffGap() diffGapButton()"], ["Diff stat", "diffStat()"], ["Changed file", "changedFiles() changedFilesHeading() changedFile() threadCount()"], ["Diff card", "diffCard() foldDiffCard() wholeFileButton() diffNote()"],
+    [["Diff line", "diffLine() markInside()"], ["Diff split line", "diffSplitLine()"], ["Diff gap", "diffGap() diffGapButton()"], ["Diff stat", "diffStat()"], ["Changed file", "changedFiles() changedFilesHeading() changedFile() threadCount()"], ["Diff card", "diffCard() foldDiffCard() wholeFileButton() diffNote()"],
       ["Diff sides", "diffSides()"], ["Diff thread", "diffThread() diffThreads() diffDraft() threadForm() threadDraft() threadDrafts()"]],
     () => states(["Diff line", ground(diffLines([context(32, linesOfCode[0]), [lineBefore, "hash(secret) == k.hash"], [lineAfter, "subtle.ConstantTimeCompare(hash(secret), k.hash) == 1"], added(34, linesOfCode[2]), context(38, "}", true)]
       .map((line) => Array.isArray(line) ? diffLine(line[0], words(...line), comment) : diffLine(line, [], comment))))],
+      ["With no change inside it marked", ground(unmarked())],
       ["Diff split line", ground(diffLines([diffSplitLine({ line: context(34, linesOfCode[2]), comment }, { line: context(34, linesOfCode[2]), comment }),
         diffSplitLine({ line: returnedBefore, changes: words(returnedBefore, "false") }, { line: returnedAfter, changes: words(returnedAfter, "now.Before(k.graceEnd)") }),
         diffSplitLine(null, { line: added(37, "\t\t&& k.live") }), diffSplitLine({ line: removed(37, "\t\t// never") }, null),
@@ -264,13 +281,16 @@ export const codeSpecimens = () => [
       ["Away", h("div", { class: "diff-parts" }, ground(awayThreads()))], ["Reply drafted", h("div", { class: "diff-parts" }, ground(diffLines([thread({ reply: "The test holds it for a hash of another length too." })])))],
       ["At rest", ground(diffLines([writtenThread()]))], ["Draft", ground(diffLines([diffDraft(draft("Say why an hour, where the grace is set."))]))])),
   section("Logs and terminals", "A log's line starts with how long its step had run, or with its number, and keeps the colours of its own codes: red for danger, green for success, yellow for warning, and blue, cyan and magenta for info, since violet means an agent. What an agent did in its task shows as in a terminal: its commands with what they printed, and anything else between them.",
-    [["Log line", "logBlock() logLine() logNote()"], ["Terminal step", "terminal() terminalCommand() terminalThought() terminalSaid() terminalCall() terminalAnswer() terminalChange() terminalWords() terminalSubagent()"], ["Deed", "deedsOf() deed()"]],
+    [["Log line", "logBlock() logLine() logNote() findLine()"], ["Log fold", "logFold()"], ["Log card", "logCard() logFind()"], ["Terminal step", "terminal() terminalCommand() terminalThought() terminalSaid() terminalCall() terminalAnswer() terminalChange() terminalWords() terminalSubagent()"], ["Deed", "deedsOf() deed()"]],
     () => states(["Log line", ground(logBlock(logLine("0:14", [{ text: "go test -race ./..." }]),
       logLine("0:27", [{ text: "ok", style: { tone: "success" } }, { text: "   cobranch.dev/internal/services/auth  1.204s" }, { text: "   (cached)", style: { tone: "muted" } }]),
       logLine("0:29", [{ text: "warn", style: { tone: "warning" } }, { text: "   no answer yet, trying again", style: { italic: true } }, { text: "   " }, { text: "https://status.example", style: { tone: "info", underline: true } }]),
       logLine("1:32", [{ text: "--- FAIL: TestAcknowledgeAfterStatus (0.42s)", style: { tone: "danger", bold: true } }]),
       logLine("1:32", [{ text: "    worker_test.go:88: the push was acknowledged 214 ms before its status was recorded, want after: the client saw a branch that had not moved yet" }])))],
       ["Numbered", ground(logBlock(logLine(128, [{ text: "google_cloud_run_v2_service.web: Modifying... [id=projects/acme/web]" }])))],
+      ["Found", ground(foundLines())], ["Log fold", ground(logBlock(logFold("Show the 1,168 lines before these", () => {}), logLine(1169, [{ text: "FAIL" }])))],
+      ["Log card", logCard("test", "Failed after 1 min 05 s \u00b7 exited 1", [logFind("1 of 2", [iconButton("chevron-up", "The line found before"), iconButton("chevron-down", "The next line found")], () => {}, { value: "PushStream" }), ghostButton("Times", { size: "s", "aria-pressed": "false" }),
+        ghostButton("Whole log", { size: "s", glyph: "external-link", href: "#" })], foundLines())],
       ["No log", ground(logBlock(logNote("This installation keeps no logs: it has no object store for them.")))],
       ["Terminal step", ground(agentSteps())], ["Deed", ground(agentDeeds())])),
   section("Documents", "A written document, in a frame of its own that runs nothing: a README, a page, an artifact, the description of an issue or a branch. Among a panel's words it is compact, as large as they are. A change marks what it did on the document itself, and a mermaid block shows as its diagram, which opens at full size when its document shrinks it.",

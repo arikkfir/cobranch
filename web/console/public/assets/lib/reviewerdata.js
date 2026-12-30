@@ -1,11 +1,8 @@
 // What the Console makes of review agents' data, apart from the pages that draw them (Settings › Reviewers, a
-// repository's Settings › Reviewers and a branch's page): how a reviewer's patterns and the repositories it takes read,
-// the body its form sends, how a required reviewer's check and a person's or an agent's review of a branch's head
-// stand, and which change requests are only advice.
+// repository's Settings › Reviewers and a branch's page): how a reviewer's patterns read, the body its form sends, how a
+// required reviewer's check and a person's or an agent's review of a branch's head stand, and which change requests are
+// only advice.
 import { andList, capitalized, plural } from "./format.js";
-
-// repositoryCount names a number of repositories.
-const repositoryCount = (n) => n === 1 ? "1 repository" : n + " repositories";
 
 // takesEverything reports whether a list of patterns takes every name: none at all, or ** alone, which the API keeps
 // for a list left out.
@@ -15,18 +12,6 @@ export const takesEverything = (patterns) => !patterns || !patterns.length || (p
 // for one that reviews every push. A repository's own reviewer has no repositories.
 export const patternLists = (r) => [["Repositories", r.repositories], ["Branches", r.branches], ["Paths", r.paths]]
   .filter(([, patterns]) => !takesEverything(patterns));
-
-// shownSlugCount is how many of the repositories a reviewer takes its row names before it counts the rest.
-const shownSlugCount = 4;
-
-// takesWords is what an organization reviewer's Takes today says: how many of the organization's repositories its
-// patterns take now, all of them where it names none, and their slugs, the first few and a count of the rest.
-export function takesWords(r) {
-  const n = r.takes.length;
-  const count = !n ? "No repository" : takesEverything(r.repositories) && n > 1 ? "All " + n + " repositories" : repositoryCount(n);
-  const slugs = r.takes.slice(0, shownSlugCount).join(", ") + (n > shownSlugCount ? ", +" + (n - shownSlugCount) : "");
-  return [count, slugs];
-}
 
 // instructionsLine is the first line of a reviewer's instructions, as its row shows them, or that it has none of its
 // own.

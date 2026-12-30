@@ -69,12 +69,13 @@ export const sectionHeader = (title, description, ...actions) => h("header", { c
 
 // hero is a Hero, the one sentence that an area opens with, which is its page's title: what is true now, then the rest of
 // it, if any, muted, or with waits in the warning's ink, where the rest waits for the viewer, or in tone, where it says how
-// the thing that the page is about stands. over is the line over it, when and where, under a line on what else there is,
-// and actions are what can be done about it, under them. end stands beside it: a control that changes what it tells of,
-// such as the period, or what makes one more of what the page lists. size is l, or m for the page of one thing among
-// others, such as an environment or a file. lead, an avatar of 64, stands before a sentence on whom the page is about.
-export const hero = (now, rest, { over, under, waits = false, tone, actions, end, size = "l", lead } = {}) => {
-  const title = h("h1", { class: "hero-title" }, now, rest ? [" ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") + (tone ? " hero-rest-toned tone-" + tone : "") }, rest)] : null);
+// the thing that the page is about stands; leadTone has the first words in a tone, in the rest's stead. over is the line
+// over it, when and where, under a line on what else there is, and actions are what can be done about it, under them. end
+// stands beside it: a control that changes what it tells of, such as the period, or what makes one more of what the page
+// lists. size is l, or m for the page of one thing among others, such as an environment or a file. lead, an avatar of 64,
+// stands before a sentence on whom the page is about.
+export const hero = (now, rest, { over, under, waits = false, leadTone, tone, actions, end, size = "l", lead } = {}) => {
+  const title = h("h1", { class: "hero-title" }, leadTone ? h("span", { class: "hero-lead-toned tone-" + leadTone }, now) : now, rest ? [" ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") + (tone ? " hero-rest-toned tone-" + tone : "") }, rest)] : null);
   const more = under ? h("p", { class: "hero-under" }, under) : null, words = lead ? h("div", { class: "hero-text" }, title, more) : title;
   return h("header", { class: "hero" + (size === "m" ? " hero-m" : "") + (end ? " hero-ended" : "") + (lead ? " hero-led" : "") }, over ? h("p", { class: "hero-over" }, over) : null,
     end || lead ? h("div", { class: "hero-line" }, lead, words, end) : words, lead ? null : more, actions ? h("div", { class: "hero-actions" }, actions) : null);
@@ -232,9 +233,10 @@ const rowLink = (href, external, download) => external ? { target: "_blank", rel
 // which a phone has no room for: its title's tooltip says cut words whole, since its link lies over them. face, the avatar of
 // whoever is behind them, stands before them. note, { words, tone }, stands under them, smaller, for what a row has to add,
 // such as why its thing failed, in danger's tone; without words, it stands in their place. number tells the thing from
-// others of its title, such as #1484, and stands after it, quieter.
-export function listRow({ lead, glyph, picture, title, number, mark, href, external = false, whole = false, code = false, meta, words, note, face, wrapped = false, line = false, selected, class: layoutClass, ...attrs }, ...ends) {
-  const classes = classed("list-row", [line ? "list-row-line" : null, wrapped ? "list-row-wrapped" : null, layoutClass].filter(Boolean).join(" "));
+// others of its title, such as #1484, and stands after it, quieter. menu, the More button of a row with one end, such as a
+// time, stands in that end's place while the row is pointed at or holds the focus, and beside it where nothing points.
+export function listRow({ lead, glyph, picture, title, number, mark, href, external = false, whole = false, code = false, meta, words, note, face, wrapped = false, line = false, selected, menu, class: layoutClass, ...attrs }, ...ends) {
+  const classes = classed("list-row", [line ? "list-row-line" : null, menu && ends.flat(3).some(Boolean) ? "list-row-menued" : null, wrapped ? "list-row-wrapped" : null, layoutClass].filter(Boolean).join(" "));
   const ofLine = wrapped ? {} : cutLine;
   const said = words ? h(face ? "span" : "div", { class: face || note ? "list-row-said" : "list-row-words" }, words) : null;
   const noted = note ? h("div", { class: "list-row-note" + (note.tone ? " list-row-note-" + note.tone : "") }, note.words) : null;
@@ -244,7 +246,7 @@ export function listRow({ lead, glyph, picture, title, number, mark, href, exter
   const named = number ? [title, " ", h("span", { class: "list-row-number" }, number)] : title;
   const parts = [lead, glyph ? h("span", { class: "list-row-icon" }, icon(glyph)) : null, picture ? h("img", { class: "list-row-picture", src: picture, alt: "", loading: "lazy" }) : null,
     h("div", { class: "list-row-text" }, h("div", { class: "list-row-title" + (code ? " list-row-code" : "") }, href && !whole ? h("a", { ...name, href, ...rowLink(href, external) }, named) : h("span", name, named), mark),
-      meta ? h("div", { class: "list-row-meta", ...ofLine }, meta) : null), between, ends.flat(3).some(Boolean) ? h("div", { class: "list-row-ends" }, ends) : null];
+      meta ? h("div", { class: "list-row-meta", ...ofLine }, meta) : null), between, [ends, menu].flat(3).some(Boolean) ? h("div", { class: "list-row-ends" }, ends, menu) : null];
   const row = { class: classes, "aria-current": selected ? "true" : null, ...attrs };
   return whole ? h("li", {}, h("a", { ...row, href, ...rowLink(href, external, attrs.download) }, parts)) : h("li", row, parts);
 }

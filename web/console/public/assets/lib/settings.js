@@ -18,7 +18,8 @@ export function rememberRepository(org, slug) {
   try { localStorage.setItem(repositoryKey(org), slug); } catch { /* a convenience: the switch leaves the repository out */ }
 }
 export function forgetRepository(org, slug) {
-  if (lastRepository(org) === slug) localStorage.removeItem(repositoryKey(org));
+  if (lastRepository(org) !== slug) return;
+  try { localStorage.removeItem(repositoryKey(org)); } catch { /* it leads to a page that says the repository is gone */ }
 }
 function lastRepository(org) {
   try { return localStorage.getItem(repositoryKey(org)); } catch { return null; }

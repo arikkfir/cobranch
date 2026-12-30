@@ -337,6 +337,8 @@ type Organization {
   acceptsJoinRequests: Boolean
   "The identity providers its members may sign in with, or null for all of the installation's; null too for a viewer without org.read."
   providers: [String!]
+  "Whether Cobranch may write an overview of each repository without a README, for which it sends parts of the repository's code to the organization's default model. Null for a viewer without org.read."
+  writesOverviews: Boolean
   createdAt: Time!
   "Who sees it. It says PUBLIC whatever the installation allows (Query.installation), which turning public access off leaves as it is, counting for nothing until it is allowed again."
   visibility: OrganizationVisibility!
@@ -416,6 +418,8 @@ input OrganizationSettings {
   acceptsJoinRequests: Boolean!
   "Null or empty lets members sign in with any of the installation's providers."
   providers: [String!]
+  "Whether Cobranch may write an overview of each repository without a README, for which it sends parts of the repository's code to the organization's default model. A new organization starts with it on. Left out or null, as before."
+  writesOverviews: Boolean
 }
 
 "A role granted at an organization: built in, or the organization's own."
@@ -493,12 +497,13 @@ type HomeGroup {
   next: String @visitor
 }
 
-"A repository as the home lists it, with what a visitor reads of it and no more."
+"A repository as the home lists it: in yours as the viewer sees it, and in public with what a visitor reads of it and no more."
 type HomeRow {
   organization: HomeOrganization! @visitor
   repository: HomeRepository! @visitor
   "When its last push was recorded; null before its first."
   pushedAt: Time @visitor
+  standing: RepositoryStanding! @visitor
 }
 
 "A repository's organization as the home shows it."

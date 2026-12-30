@@ -117,7 +117,7 @@ func newOrgFixture(t *testing.T) *orgFixture {
 	}
 	store.Grant(f.nia.User.ID, auth.RoleInstallationUser, auth.ScopeInstallation, uuid.Nil)
 	f.acme = orgs.Organization{ID: uuid.New(), Slug: "acme", Name: "Acme", MembershipRoleID: auth.RoleMember, AcceptsJoinRequests: true, IssueKey: "ACME",
-		CreatedAt: now, Version: 1}
+		WritesOverviews: true, CreatedAt: now, Version: 1}
 	store.Orgs[f.acme.ID], store.Slugs["acme"], store.Slugs["acme-corp"] = f.acme, f.acme.ID, f.acme.ID
 	store.AddMember(f.acme.ID, f.olivia.User.ID, auth.RoleOwner)
 	store.AddMember(f.acme.ID, f.max.User.ID, auth.RoleMember)
@@ -140,7 +140,6 @@ func newOrgFixture(t *testing.T) *orgFixture {
 	f.artifactStore.Now, f.artifactStore.RepoSlugs[f.website.ID] = now, "website"
 	f.artifacts = artifacts.NewService(f.artifactStore, auth.NewAuthorizer(store), markdown.New(nil, nil)).WithFiles(&artifactstest.Files{})
 	f.overviewStore = overviewtest.NewStore()
-	f.overview = overview.NewService(f.overviewStore, auth.NewAuthorizer(store), f.repos, f.publication, f.reviewers, f.code)
 	f.push = code.Push{ID: uuid.New(), Pusher: &code.Principal{ID: f.olivia.User.ID, DisplayName: "Olivia"}, Transport: git.TransportHTTPS, At: now,
 		Branches: []string{"main", "feature"}}
 	f.addBranches()
@@ -207,6 +206,7 @@ func (f *orgFixture) addIssues() {
 	f.store.AddUser(f.scout.ID, f.scout.Name)
 	f.issues = issues.NewService(f.issueStore, markdown.New(nil, nil), auth.NewAuthorizer(f.store)).WithAgents(f.agents, f.agentStore, issuestest.Comments{Store: f.chatStore, Issues: f.issueStore}).WithFiles(f.artifacts)
 	f.issues.SetClock(func() time.Time { return now })
+	f.overview = overview.NewService(f.overviewStore, auth.NewAuthorizer(f.store), f.repos, f.publication, f.reviewers, f.code, f.issues)
 }
 
 // addChats gives the fixture the chats' service, with the Console at https://cobranch.test, over a store that knows the
@@ -411,6 +411,10 @@ func TestOrganizations(t *testing.T) {
 					t.Errorf("organization = %s", body)
 				}
 			}},
+		{name: "update to no overviews", viewer: olivia, method: "PATCH", path: fixed("/v1/orgs/acme"), body: `{"writesOverviews":false}`, header: ifMatchHeader(`"1"`), wantStatus: 200,
+			check: writingOverviews(false)},
+		{name: "update of another setting keeps the overviews", viewer: olivia, method: "PATCH", path: fixed("/v1/orgs/acme"), body: `{"acceptsJoinRequests":true}`, header: ifMatchHeader(`"1"`), wantStatus: 200,
+			check: writingOverviews(true)},
 		{name: "update clears the providers with an empty list", viewer: olivia, method: "PATCH", path: fixed("/v1/orgs/acme"), body: `{"providers":[]}`, header: ifMatchHeader("*"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
 				if o := decode[Organization](t, body); o.Providers != nil {
@@ -448,6 +452,16 @@ func withIssuePermissions(permissions ...string) func(*testing.T, *orgFixture, [
 	}
 }
 
+// writingOverviews checks whether the organization answered lets Cobranch write overviews, and that it still takes join requests.
+func writingOverviews(want bool) func(t *testing.T, _ *orgFixture, body []byte) {
+	return func(t *testing.T, _ *orgFixture, body []byte) {
+		o := decode[Organization](t, body)
+		if o.WritesOverviews == nil || *o.WritesOverviews != want || o.AcceptsJoinRequests == nil || !*o.AcceptsJoinRequests {
+			t.Errorf("organization = %s, want writesOverviews %t and the rest as before", body, want)
+		}
+	}
+}
+
 // withoutSettings checks that body is Acme as a visitor sees it: its name, and none of its settings.
 func withoutSettings(t *testing.T, _ *orgFixture, body []byte) {
 	t.Helper()
@@ -455,7 +469,7 @@ func withoutSettings(t *testing.T, _ *orgFixture, body []byte) {
 	if err := json.Unmarshal(body, &fields); err != nil {
 		t.Fatalf("decoding %s: %v", body, err)
 	}
-	for _, setting := range []string{"membershipRoleID", "acceptsJoinRequests", "providers", "issueKey"} {
+	for _, setting := range []string{"membershipRoleID", "acceptsJoinRequests", "providers", "issueKey", "writesOverviews"} {
 		if _, shown := fields[setting]; shown {
 			t.Errorf("organization shows %s: %s", setting, body)
 		}

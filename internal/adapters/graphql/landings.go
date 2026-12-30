@@ -34,7 +34,7 @@ func (r *Resolver) commitsWithIssues(ctx context.Context, v repos.Viewer, obj *R
 		return nil, err
 	}
 	readIssues := sync.OnceValues(func() (map[uuid.UUID][]issues.RelatedIssue, error) {
-		return r.IssueService.OfBranches(ctx, v, orgID, repoID, code.CommitBranchIDs(list))
+		return r.IssueService.OfBranches(ctx, v, orgID, []uuid.UUID{repoID}, code.CommitBranchIDs(list))
 	})
 	commits := mapAll(list, commit)
 	for _, c := range commits {

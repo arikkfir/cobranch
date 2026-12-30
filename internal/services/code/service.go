@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel"
@@ -96,9 +97,18 @@ type Store interface {
 	Tags(ctx context.Context, repoID uuid.UUID) ([]Tag, error)
 	// Slugs finds the repository's slug and its organization's, with its organization's ID, or repos.ErrNotFound.
 	Slugs(ctx context.Context, repoID uuid.UUID) (RepoSlugs, error)
-	// OpenBranches lists, latest moved first, at most limit of the live branches of the repositories of repoIDs that
-	// stand Blocked, Ready or Processing as requests to merge, each with its head commit and its repository.
-	OpenBranches(ctx context.Context, repoIDs []uuid.UUID, limit int) ([]RepoBranch, error)
+	// OpenBranchStates lists, latest moved first, every open branch of the repositories of repoIDs: those that are live,
+	// not main, and not merged. Reviewed says whether viewerID reviewed its head.
+	OpenBranchStates(ctx context.Context, viewerID uuid.UUID, repoIDs []uuid.UUID) ([]BranchState, error)
+	// BranchesAmong reads, in no order, those of ids that are live branches of the repositories of repoIDs, each with its
+	// head commit and its repository.
+	BranchesAmong(ctx context.Context, repoIDs, ids []uuid.UUID) ([]RepoBranch, error)
+	// BranchSummaries reads the branches of the repositories of repoIDs that ids names, live or archived, in the order of
+	// ids.
+	BranchSummaries(ctx context.Context, repoIDs, ids []uuid.UUID) ([]BranchSummary, error)
+	// LandedBranches counts the branches of the repositories of repoIDs, live or archived, that merged at their head from
+	// since on, those whose head authorID wrote, or everyone's for uuid.Nil, and lists the latest limit of them.
+	LandedBranches(ctx context.Context, repoIDs []uuid.UUID, authorID uuid.UUID, since time.Time, limit int) (LandedBranches, error)
 	// Activity lists, newest first, at most limit of what happened in the organization's repositories of repoIDs
 	// from before (the zero cursor for the newest).
 	Activity(ctx context.Context, orgID uuid.UUID, repoIDs []uuid.UUID, before ActivityCursor, limit int) ([]Activity, error)

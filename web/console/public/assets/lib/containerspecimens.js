@@ -117,6 +117,7 @@ export const containerSpecimens = () => [
       ["A commit", card({}, listOf(commit()))],
       ["A requirement, whose words wrap", card({}, listOf(listRow({ lead: statusIcon("danger", "list-x"), line: true, wrapped: true,
         title: "Left the merge queue: feature/search and main both change docs/brand.mdx and css/site.css: merge main into feature/search, resolve them, and push it again" }, rowAside("2 hours ago"))))],
+      ["Whose menu stands in the place of its time while it is pointed at", card({}, listOf([passed(), passed({ title: "lint", menu: iconButton("ellipsis", "More for lint", { size: 24 }) })]))],
       ["Outside a card", listOf(listRow({ title: "Acme", meta: "as Member, until Jan 1", wrapped: true }, secondaryButton("Accept")), { flush: true })],
       ["Events", card({ title: "Activity" }, eventsOf([
         eventRow({ face: personAvatar("Noa Levi"), name: "Noa Levi", when: said("2026-12-29T08:00:00Z", "2 hours ago") }, " pushed 1 commit to feature/search, and asked for a review of it"),
@@ -199,6 +200,7 @@ export const containerSpecimens = () => [
       ["Hero, a control at its end", hero("December so far: 42 tasks and $41.20.", "Spend is 12% under November at this day.", { end: segmentedControl("Period", [{ value: "", words: "This month" }, { value: "last-month", words: "Last month" }], "", () => {}) })],
       ["Hero, on somebody", hero("Builder is working on KF-65.", null, { size: "m", lead: agentAvatar("Builder", { size: 64, state: "working" }), under: "Works issues to Delivered. It holds four issues.", end: aiButton("Give it work", { size: "l", glyph: "sparkles" }) })],
       ["Hero, M", hero("rotate.go changed 2 hours ago.", "Noa Levi: keep the old key alive until its grace ends.", { size: "m" })],
+      ["Hero, M, toned", hero("ci/test failed after 2 min 14 s.", "1 of 49 tests failed.", { size: "m", leadTone: "danger", end: primaryButton("Run it again", { size: "l", glyph: "refresh-cw" }) })],
       ["Hero, medium, for one thing among others", hero([h("code", {}, "production"), " runs ", h("code", {}, "8d10c4e"), "."], "It is healthy.", { size: "m", under: "Two other environments are live, and one is being delivered.", tone: "success" })],
       ["Hero, all that a page says", pageHero("Cobranch doesn’t answer.", "It has tried for 40 seconds, and tries again by itself.", primaryButton("Try now", { size: "l", glyph: "refresh-cw" }), "Next try in 8 seconds")],
       ["Hero, with what makes one more", hero("Twenty-one artifacts by people and agents.", "Six are new this week.", { end: primaryButton("Add an artifact", { size: "m", glyph: "plus" }) })],

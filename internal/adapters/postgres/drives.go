@@ -54,6 +54,22 @@ func (s *IssueStore) Drive(ctx context.Context, issueID uuid.UUID) (issues.Drive
 	return d, nil
 }
 
+// Questions finds what the agents of the issues of issueIDs that need an answer last wrote, by issue (issues.DriveStore).
+func (s *IssueStore) Questions(ctx context.Context, orgID uuid.UUID, issueIDs []uuid.UUID) (map[uuid.UUID]string, error) {
+	if len(issueIDs) == 0 {
+		return nil, nil
+	}
+	rows, err := s.db.In(orgID).DriveQuestions(ctx, issues.MaxQuestion, issueIDs)
+	if err != nil {
+		return nil, fmt.Errorf("reading what the agents asked: %w", err)
+	}
+	questions := make(map[uuid.UUID]string, len(rows))
+	for _, r := range rows {
+		questions[r.IssueID] = r.Question
+	}
+	return questions, nil
+}
+
 // driveOf is the domain's view of a drive's row, without its plans.
 func driveOf(r queries.IssueDriveRow) issues.Drive {
 	d := r.Drive

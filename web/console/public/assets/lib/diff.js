@@ -1,8 +1,8 @@
-// A diff, as the pages of a commit and of an archived branch draw it: a line counting the files and lines it changes beside
-// Hide whitespace and the Unified and Split switch, then a card of each file's change (lib/filechange.js). An archived
-// branch's lists its files first, in a card its viewer can collapse, draws its chat's threads under the lines they are on,
-// and shows all of its files or those with unresolved comments. A commit's lets its viewer collapse each file, and keeps
-// which in this browser. The page Review shows a live branch's change one file at a time instead (lib/change.js).
+// A diff, as an archived branch's page draws it: a line counting the files and lines it changes beside Hide whitespace and
+// the Unified and Split switch, then the list of its files, in a card its viewer can collapse, beside a card of each file's
+// change (lib/filechange.js), with its chat's threads under the lines they are on. It shows all of its files or those with
+// unresolved comments. A commit's page (lib/commitchanges.js) and the page Review (lib/change.js) draw theirs themselves,
+// and share what stands in the place of a change that can't show.
 
 import { api } from "./api.js";
 import { linkedMessage } from "./chat.js";
@@ -16,9 +16,9 @@ import { arrival, setOpener, settle } from "./place.js";
 import { foldReadingOn } from "./readon.js";
 import { filesWidthHandle } from "./resizehandle.js";
 import { reveal } from "./scroll.js";
-import { chooseSegment, iconButton, segmentedControl, setIcon } from "./ui/actions.js";
-import { changedFile, changedFiles, diffStat, foldDiffCard } from "./ui/code.js";
-import { card, cardHeader, notice } from "./ui/containers.js";
+import { chooseSegment, iconButton, secondaryButton, segmentedControl, setIcon } from "./ui/actions.js";
+import { changedFile, changedFiles, diffStat } from "./ui/code.js";
+import { card, cardHeader, emptyCard, notice } from "./ui/containers.js";
 import { option, switchControl } from "./ui/forms.js";
 import { chosenWhitespace, whitespaceURL } from "./whitespace.js";
 
@@ -38,21 +38,20 @@ const filesMaxShare = 0.6;
 // couldn't be read. With chat, an archived branch's conversation ({ chat, post, moderate } as its subject has them), a card
 // lists its files first, the conversation's threads show under the lines they are on, or at the top of their files, and a
 // switcher picks which files show. With missing, a diff the API answers 404 for shows what missing answers in place of
-// the failure. With folds, the files its viewer collapsed (lib/folds.js foldedFiles), each file's card has Collapse, which
-// folds it to its header, or expands it, and keeps which in folds. Hide whitespace, beside the layout switch, reads the
-// diff again without changes of whitespace alone, or with them, and keeps which.
-export async function diffView(url, at, { chat = null, missing = null, folds = null } = {}) {
+// the failure. Hide whitespace, beside the layout switch, reads the diff again without changes of whitespace alone, or with
+// them, and keeps which.
+export async function diffView(url, at, { chat = null, missing = null } = {}) {
   const parts = h("div", { class: "diff-parts" });
   const choice = chosenWhitespace();
   const whitespace = { get ignored() { return choice.ignored(); }, set: (on) => { choice.set(on); return draw(); } };
-  const draw = async () => parts.replaceChildren(...(await diffParts(whitespaceURL(url, choice.ignored()), at, { chat, missing, folds, whitespace })).filter(Boolean));
+  const draw = async () => parts.replaceChildren(...(await diffParts(whitespaceURL(url, choice.ignored()), at, { chat, missing, whitespace })).filter(Boolean));
   await draw();
   return [parts];
 }
 
 // diffParts are what diffView shows of the diff at url, as it reads it: its counts, Hide whitespace, which
 // whitespace ({ ignored, set(on) }) holds, the layout switch and its files' cards, or why it couldn't be read.
-async function diffParts(url, at, { chat, missing, folds, whitespace }) {
+async function diffParts(url, at, { chat, missing, whitespace }) {
   let d, threads;
   try {
     // Threads that can't be read leave the diff without them, and say so.
@@ -74,7 +73,7 @@ async function diffParts(url, at, { chat, missing, folds, whitespace }) {
   const draw = () => {
     // The file that a link showed stays shown.
     const linked = shownCards.findIndex(({ el }) => el.classList.contains("diff-file-linked"));
-    shownCards = d.files.map((f, i) => foldableCard(f, changes.card(i, { layout: layout.shown() }), folds));
+    shownCards = d.files.map((f, i) => linkedCard(changes.card(i, { layout: layout.shown() })));
     cards.replaceChildren(...shownCards.map(({ el }) => el));
     if (linked >= 0) shownCards[linked].el.classList.add("diff-file-linked");
     if (shown) shown.paint();
@@ -97,11 +96,17 @@ async function diffParts(url, at, { chat, missing, folds, whitespace }) {
 // leftOut says how many of diff d's files don't show, past the most that a diff shows, or null while all of them do.
 export const leftOut = (d) => d.filesLeftOut ? h("p", { class: "diff-left-out" }, plural(d.filesLeftOut, "more file") + " changed past the 3,000 a diff shows.") : null;
 
-// foldableCard is file f's card, with Collapse before its path where folds keep which files its viewer collapsed. A link
-// to a file shows it though the shown files leave it out.
-function foldableCard(f, fileCard, folds) {
-  if (folds) fileCard.header.firstChild.prepend(foldButton(f, fileCard.el, folds));
-  else setOpener(fileCard.el, () => fileCard.el.classList.add("diff-file-linked"));
+// onlyWhitespace stands for a change that makes no other than whitespace, in what words name, while its viewer hides that;
+// showThem shows it again.
+export const onlyWhitespace = (words, showThem) => emptyCard("eye", "Only whitespace changed", "You hide changes of whitespace alone, and " + words + " makes no other.", secondaryButton("Show them", { onclick: showThem }));
+
+// unreadChanges stands for a change that err kept from being read; tryAgain reads it again.
+export const unreadChanges = (err, tryAgain) => (err.code === "git.unavailable" ? emptyCard("server", "No Git server", "This installation runs none, so the changes can’t be shown.")
+  : emptyCard("triangle-alert", "The changes couldn’t be read", err.message, secondaryButton("Try again", { glyph: "refresh-cw", onclick: tryAgain }), { tone: "warning" }));
+
+// linkedCard is fileCard, whose file a link shows though the shown files leave it out.
+function linkedCard(fileCard) {
+  setOpener(fileCard.el, () => fileCard.el.classList.add("diff-file-linked"));
   return fileCard;
 }
 
@@ -233,25 +238,4 @@ function filesHeader(card) {
   return cardHeader({ title: [toggle, h("span", { class: "diff-files-title" }, "Files")], actions: side, onclick: () => {
     if (getComputedStyle(toggle).display !== "none") flip();
   }, class: "diff-files-header" });
-}
-
-// foldButton is a file's Collapse button, first in its card's header: chevron-down while card shows the file's change,
-// chevron-right while it is folded to its header. Pressing it folds card, or expands it, and keeps which in folds. A link
-// to the file expands it as a press does.
-function foldButton(f, card, folds) {
-  const fold = (on) => {
-    folds.set(f.path, on);
-    paint();
-  };
-  const button = iconButton("chevron-down", "Collapse " + f.path, { onclick: () => fold(!folds.has(f.path)) });
-  const paint = () => {
-    const folded = folds.has(f.path);
-    const word = folded ? "Expand" : "Collapse";
-    foldDiffCard(card, folded);
-    button.setAttribute("aria-expanded", String(!folded));
-    setIcon(button, folded ? "chevron-right" : "chevron-down", word + " " + f.path, word);
-  };
-  paint();
-  setOpener(card, () => fold(false));
-  return button;
 }

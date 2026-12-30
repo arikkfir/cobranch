@@ -2,6 +2,7 @@
 package overviewtest
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"sync"
@@ -9,7 +10,9 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
+	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/overview"
 )
 
@@ -23,12 +26,14 @@ type Store struct {
 	Settings map[uuid.UUID]overview.SettingsCounts
 	// RepositorySettings are what the repositories' settings hold of their own, by ID.
 	RepositorySettings map[uuid.UUID]overview.RepositorySettingsCounts
-	// Standings are the repositories' standings, by ID, each with its issues and the length of its merge queue, which
-	// only their own methods answer.
+	// Standings are the repositories' standings, by ID, each with its issues, which only RepositoryIssues answers.
 	Standings map[uuid.UUID]overview.RepositoryStanding
 	// Statistics are what the repositories did, and Authors who wrote their commits, by ID.
 	Statistics map[uuid.UUID]overview.RepositoryStatistics
 	Authors    map[uuid.UUID][]overview.AuthorDay
+	// AnsweredBy counts what each principal did, by ID, and AskedSince is the last moment Answered was asked from.
+	AnsweredBy map[uuid.UUID]overview.Answered
+	AskedSince time.Time
 	// Asked is the last period Overview or RepositoryStatistics was asked for.
 	Asked overview.Period
 	// AskedIssueScopeIDs are the repositories and the single issues whose issues Overview last counted; nil for every issue.
@@ -41,7 +46,8 @@ type Store struct {
 func NewStore() *Store {
 	return &Store{Overviews: map[uuid.UUID]overview.Overview{}, Settings: map[uuid.UUID]overview.SettingsCounts{},
 		RepositorySettings: map[uuid.UUID]overview.RepositorySettingsCounts{},
-		Standings:          map[uuid.UUID]overview.RepositoryStanding{}, Statistics: map[uuid.UUID]overview.RepositoryStatistics{}, Authors: map[uuid.UUID][]overview.AuthorDay{}}
+		Standings:          map[uuid.UUID]overview.RepositoryStanding{}, Statistics: map[uuid.UUID]overview.RepositoryStatistics{}, Authors: map[uuid.UUID][]overview.AuthorDay{},
+		AnsweredBy: map[uuid.UUID]overview.Answered{}}
 }
 
 // Overview answers the organization's overview, with only the repositories of repoIDs among ByRepository, and
@@ -79,28 +85,41 @@ func (s *Store) RepositorySettingsCounts(_ context.Context, repoID uuid.UUID) (o
 	return s.RepositorySettings[repoID], s.Fail
 }
 
-// RepositoryStanding answers the repository's standing without its issues and its merge queue, as a store does.
-func (s *Store) RepositoryStanding(_ context.Context, repoID uuid.UUID, _ time.Time) (overview.RepositoryStanding, error) {
+// RepositoryStandings answers the repositories' standings by slug, without their branches and issues, as a store does.
+func (s *Store) RepositoryStandings(_ context.Context, repoIDs []uuid.UUID) ([]overview.RepositoryStanding, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	st := s.Standings[repoID]
-	st.Main.Environments = slices.Clone(st.Main.Environments)
-	st.Issues, st.QueuedBranchCount = nil, nil
-	return st, s.Fail
+	var standings []overview.RepositoryStanding
+	for _, id := range repoIDs {
+		st := s.Standings[id]
+		st.RepoID = id
+		st.Main.Environments = slices.Clone(st.Main.Environments)
+		st.Branches, st.Issues = code.OpenBranches{}, nil
+		standings = append(standings, st)
+	}
+	slices.SortFunc(standings, func(a, b overview.RepositoryStanding) int { return cmp.Compare(a.Repo, b.Repo) })
+	return standings, s.Fail
 }
 
-// RepositoryIssues answers the issues of the repository's standing.
-func (s *Store) RepositoryIssues(_ context.Context, repoID uuid.UUID) (*overview.RepositoryIssues, error) {
+// RepositoryIssues answers the issues of the repositories' standings.
+func (s *Store) RepositoryIssues(_ context.Context, repoIDs []uuid.UUID) (map[uuid.UUID]overview.RepositoryIssues, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.Standings[repoID].Issues, s.Fail
+	counts := map[uuid.UUID]overview.RepositoryIssues{}
+	for _, id := range repoIDs {
+		if s.Standings[id].Issues != nil {
+			counts[id] = *s.Standings[id].Issues
+		}
+	}
+	return counts, s.Fail
 }
 
-// QueuedBranchCount answers the length of the merge queue of the repository's standing.
-func (s *Store) QueuedBranchCount(_ context.Context, repoID uuid.UUID) (*int64, error) {
+// Answered answers what the principal did, whatever the organization, and remembers since.
+func (s *Store) Answered(_ context.Context, _, principalID uuid.UUID, since time.Time) (overview.Answered, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.Standings[repoID].QueuedBranchCount, s.Fail
+	s.AskedSince = since
+	return s.AnsweredBy[principalID], s.Fail
 }
 
 // RepositoryStatistics answers what the repository did, whatever the period, which it remembers.
@@ -127,10 +146,63 @@ func (s *Store) AuthorDays(_ context.Context, repoID uuid.UUID, _ overview.Perio
 	return s.Authors[repoID], s.Fail
 }
 
-// Branches is an overview.Branches in memory: how many of each repository's branches need whoever asks.
-type Branches map[uuid.UUID]int64
+// Branches is an overview.Branches in memory: what each repository's open branches come to, by the repository's ID, and
+// the branches that move and that landed, whoever asks. It keeps the last query for the moving ones.
+type Branches struct {
+	Open   map[uuid.UUID]*code.OpenBranches
+	Moving code.MovingPage
+	Landed code.LandedBranches
+	Query  code.MovingQuery
+}
 
-// AttentionCount answers the repository's count.
-func (b Branches) AttentionCount(_ context.Context, _ overview.Viewer, repoID uuid.UUID) (int64, error) {
-	return b[repoID], nil
+// OpenBranches answers what the open branches of the repositories come to, to a visitor without what waits for them and
+// the merge queue.
+func (b *Branches) OpenBranches(ctx context.Context, _ overview.Viewer, _ uuid.UUID, repoIDs []uuid.UUID) (map[uuid.UUID]*code.OpenBranches, error) {
+	open := map[uuid.UUID]*code.OpenBranches{}
+	for _, id := range repoIDs {
+		if b.Open[id] == nil {
+			continue
+		}
+		o := *b.Open[id]
+		if auth.Visiting(ctx) {
+			o.NeedsViewerCount, o.QueuedCount = nil, nil
+		}
+		open[id] = &o
+	}
+	return open, nil
+}
+
+// MovingBranches answers the page of moving branches.
+func (b *Branches) MovingBranches(_ context.Context, _ overview.Viewer, _ uuid.UUID, q code.MovingQuery) (code.MovingPage, error) {
+	b.Query = q
+	return b.Moving, nil
+}
+
+// LandedBranches answers the branches that landed.
+func (b *Branches) LandedBranches(context.Context, overview.Viewer, uuid.UUID, uuid.UUID, time.Time) (code.LandedBranches, error) {
+	return b.Landed, nil
+}
+
+// Issues is an overview.IssueReader in memory: the issues that wait, nil for a viewer who reads none, and those the
+// branches work on, by the branch's ID.
+type Issues struct {
+	Waits  *issues.WaitingIssues
+	Linked map[uuid.UUID][]issues.RelatedIssue
+}
+
+// Waiting answers the issues that wait.
+func (i *Issues) Waiting(context.Context, overview.Viewer, uuid.UUID) (issues.WaitingIssues, error) {
+	if i.Waits == nil {
+		return issues.WaitingIssues{}, auth.ErrForbidden
+	}
+	return *i.Waits, nil
+}
+
+// OfBranches answers the issues the branches work on.
+func (i *Issues) OfBranches(_ context.Context, _ overview.Viewer, _ uuid.UUID, _, branchIDs []uuid.UUID) (map[uuid.UUID][]issues.RelatedIssue, error) {
+	linked := map[uuid.UUID][]issues.RelatedIssue{}
+	for _, id := range branchIDs {
+		linked[id] = i.Linked[id]
+	}
+	return linked, nil
 }

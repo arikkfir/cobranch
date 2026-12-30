@@ -291,6 +291,18 @@ type AnnotationInput struct {
 	Link string `json:"link"`
 }
 
+// What the viewer did since the day began that others waited for.
+type Answered struct {
+	// The reviews they gave.
+	ReviewCount int64 `json:"reviewCount"`
+	// The agents' plans they approved or asked to change.
+	PlanCount int64 `json:"planCount"`
+	// Their messages that answered an agent in the thread of its task.
+	QuestionCount int64 `json:"questionCount"`
+	// The branches they merged.
+	MergedBranchCount int64 `json:"mergedBranchCount"`
+}
+
 // An app a person let act as them through OAuth, as its client document names it.
 type App struct {
 	// The URL of the app's client document, which is its client ID.
@@ -576,6 +588,23 @@ type BranchStops struct {
 	// Null for a visitor until the branch merged, since they read neither auto-merges nor the merge queue.
 	Queue *QueueStop `json:"queue,omitempty"`
 	Live  *LiveStop  `json:"live"`
+}
+
+// A branch, live or archived, with how far it got, as a list that shows no more of it names it.
+type BranchSummary struct {
+	ID string `json:"id"`
+	// The slug of the repository it is of.
+	Repository string `json:"repository"`
+	// Its own number in its repository, which it keeps for good.
+	Number int `json:"number"`
+	// Its name, without refs/heads/.
+	Name   string       `json:"name"`
+	Status BranchStatus `json:"status"`
+	// Who wrote its head; null when no principal matches the author.
+	Author *Actor `json:"author,omitempty"`
+	// When a push last moved its head.
+	UpdatedAt time.Time    `json:"updatedAt"`
+	Stops     *BranchStops `json:"stops,omitempty"`
 }
 
 // The merge queue's candidate that a run or an environment on its hidden branch is of. Cobranch keeps it after the hidden branch is gone.
@@ -1353,12 +1382,13 @@ type HomeRepository struct {
 	Visibility  RepositoryVisibility `json:"visibility"`
 }
 
-// A repository as the home lists it, with what a visitor reads of it and no more.
+// A repository as the home lists it: in yours as the viewer sees it, and in public with what a visitor reads of it and no more.
 type HomeRow struct {
 	Organization *HomeOrganization `json:"organization"`
 	Repository   *HomeRepository   `json:"repository"`
 	// When its last push was recorded; null before its first.
-	PushedAt *time.Time `json:"pushedAt,omitempty"`
+	PushedAt *time.Time          `json:"pushedAt,omitempty"`
+	Standing *RepositoryStanding `json:"standing"`
 }
 
 // One run of a file's changes, with up to three lines around them.
@@ -2028,6 +2058,14 @@ type LabelPatch struct {
 	Description *string     `json:"description,omitempty"`
 }
 
+// The branches that merged into main since the day began.
+type LandedBranches struct {
+	// All of them.
+	Count int64 `json:"count"`
+	// The 50 of them that merged last, the latest first.
+	Branches []*BranchSummary `json:"branches"`
+}
+
 // A programming language, and how much is written in it.
 type Language struct {
 	// Its name, such as Go or JavaScript.
@@ -2049,6 +2087,13 @@ type License struct {
 	Path string `json:"path"`
 	// The license's SPDX identifier, such as MIT; null when Cobranch doesn't recognize the file's text.
 	SpdxID *string `json:"spdxID,omitempty"`
+}
+
+// One of an organization's repositories, and how it stands.
+type ListedRepositoryStanding struct {
+	// The repository's slug.
+	Repository string              `json:"repository"`
+	Standing   *RepositoryStanding `json:"standing"`
 }
 
 // The environments that follow a branch's base, where its merge runs. NOT_STARTED until it merges, it is then RUNNING until each of them held the merge, WAITING while a member paused one that doesn't, FAILED when a delivery to one gave up or its workloads fail, and DONE from then on. It is SKIPPED when no environment follows its base.
@@ -2140,6 +2185,8 @@ type MainStanding struct {
 	Commit *string `json:"commit,omitempty"`
 	// The worst of its environments' states, and UNDELIVERED with none.
 	State Liveness `json:"state"`
+	// When the last of its environments got the commit it holds; null unless state is LIVE, and once that isn't known any more.
+	LiveSince *time.Time `json:"liveSince,omitempty"`
 	// The environments that follow it, but those in dry mode, by target.
 	Environments []*MainEnvironment `json:"environments"`
 }
@@ -2449,6 +2496,29 @@ type ModelsSummary struct {
 	UsedModelCount      int64 `json:"usedModelCount"`
 }
 
+// A branch that waits for the viewer or moves, and the repository it is of.
+type MovingBranch struct {
+	// The repository's slug.
+	Repository string  `json:"repository"`
+	Branch     *Branch `json:"branch"`
+	// Why it waits for the viewer, never WATCH; null for one that only moves.
+	Need *AttentionNeed `json:"need,omitempty"`
+	// The issues it works on that the viewer reads, those it fixes first, then those it is part of, each by number.
+	Issues []*RelatedIssue `json:"issues"`
+}
+
+// A page of the branches that wait for the viewer, then of those that move.
+type MovingBranches struct {
+	// Those on every page.
+	Count int64 `json:"count"`
+	// Those of them that wait for the viewer, whether or not they moved in the last 7 days.
+	NeedsViewerCount int64 `json:"needsViewerCount"`
+	// By need, as AttentionNeed orders them, those that only move last, then the latest moved first.
+	Branches []*MovingBranch `json:"branches"`
+	// Where the next page starts, as today's after; null after the last page.
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
 type Mutation struct {
 }
 
@@ -2599,9 +2669,11 @@ type NumberedBranch struct {
 // A repository's live branches, but main, that aren't merged.
 type OpenBranchCounts struct {
 	OpenCount int64 `json:"openCount"`
+	// Those that are Blocked.
+	BlockedCount int64 `json:"blockedCount"`
 	// Those whose head moved in the last 7 days; the others are quiet.
 	MovingCount int64 `json:"movingCount"`
-	// Those that wait for the viewer to fix, review or merge them, over the 1,000 that moved last; null to a visitor.
+	// Those that wait for the viewer to fix, review or merge them; null to a visitor.
 	NeedsViewerCount *int64 `json:"needsViewerCount,omitempty"`
 	// Those the merge queue holds; null to a visitor.
 	QueuedCount *int64 `json:"queuedCount,omitempty"`
@@ -2617,8 +2689,10 @@ type Organization struct {
 	// Whether users may ask to join by slug. Off, the organization answers like one that doesn't exist. Null for a viewer without org.read.
 	AcceptsJoinRequests *bool `json:"acceptsJoinRequests,omitempty"`
 	// The identity providers its members may sign in with, or null for all of the installation's; null too for a viewer without org.read.
-	Providers []string  `json:"providers,omitempty"`
-	CreatedAt time.Time `json:"createdAt"`
+	Providers []string `json:"providers,omitempty"`
+	// Whether Cobranch may write an overview of each repository without a README, for which it sends parts of the repository's code to the organization's default model. Null for a viewer without org.read.
+	WritesOverviews *bool     `json:"writesOverviews,omitempty"`
+	CreatedAt       time.Time `json:"createdAt"`
 	// Who sees it. It says PUBLIC whatever the installation allows (Query.installation), which turning public access off leaves as it is, counting for nothing until it is allowed again.
 	Visibility OrganizationVisibility `json:"visibility"`
 	// Counts its changes from 1, those of its visibility too: what updateOrganization's, setOrganizationVisibility's and deleteOrganization's expectedVersion name.
@@ -2697,10 +2771,14 @@ type Organization struct {
 	Secrets []*Secret `json:"secrets"`
 	// How each part of the organization's settings stands, in a few counts each; takes org.read. A part that takes a permission of its own is null for a viewer without it.
 	SettingsSummary *OrganizationSettingsSummary `json:"settingsSummary"`
+	// What the organization's work comes to right now, today beginning in the IANA time zone zone, UTC when absent: its moving branches from after on, where the previous page's nextCursor says the next one starts, 50 a page, and with principalID only the branches, moving and landed, whose head that principal wrote. Takes org.read. Branches and mains are those of the repositories the viewer reads.
+	Today *OrganizationToday `json:"today"`
 	// What the organization takes of what its limits cap, with the Git data of each of its repositories the viewer reads; takes org.read. The totals count every repository, those the viewer doesn't read too.
 	Usage *OrganizationUsage `json:"usage"`
 	// How the organization's work stands, and what it did over the days from from to to, both included, written as 2026-11-01, in the IANA time zone zone: to is today there when absent, from the first day of to's month, and zone UTC. At most 92 days; takes org.read. Branches, repositories and issues are those the viewer reads, a viewer who reads no issues gets no count of them, and the days count every task and job run of the organization, as its usage counts every repository.
 	Overview *OrganizationOverview `json:"overview"`
+	// How each of the organization's repositories that the viewer reads stands now, by slug, as Repository.standing says it of one; takes org.view.
+	RepositoryStandings []*ListedRepositoryStanding `json:"repositoryStandings"`
 	// The organization's own webhooks, which get its repositories' events too, never with their headers' values or signing secrets; takes webhooks.manage at the organization.
 	Webhooks []*Webhook `json:"webhooks"`
 }
@@ -2725,6 +2803,8 @@ type OrganizationOverview struct {
 	ReadyBranches int64 `json:"readyBranches"`
 	// Those that are Blocked.
 	BlockedBranches int64 `json:"blockedBranches"`
+	// Those that aren't merged and whose head moved in the last 7 days, whatever the period.
+	MovingBranches int64 `json:"movingBranches"`
 	// The agents with a task running.
 	WorkingAgents int64 `json:"workingAgents"`
 	// The tasks waiting for their agent.
@@ -2750,6 +2830,8 @@ type OrganizationSettings struct {
 	AcceptsJoinRequests bool   `json:"acceptsJoinRequests"`
 	// Null or empty lets members sign in with any of the installation's providers.
 	Providers []string `json:"providers,omitempty"`
+	// Whether Cobranch may write an overview of each repository without a README, for which it sends parts of the repository's code to the organization's default model. A new organization starts with it on. Left out or null, as before.
+	WritesOverviews *bool `json:"writesOverviews,omitempty"`
 	// 1 to 10 uppercase letters and digits, starting with a letter; changing it renames every issue's identifier. Left out or null, as before.
 	IssueKey *string `json:"issueKey,omitempty"`
 }
@@ -2786,6 +2868,17 @@ type OrganizationSpend struct {
 	Agents []*AgentSpend `json:"agents"`
 	// Every model the organization's agents run on, and every other model its tasks' calls asked in the month, by provider and name.
 	Models []*ModelSpend `json:"models"`
+}
+
+// What an organization's work comes to right now, as the viewer sees it.
+type OrganizationToday struct {
+	Moving *MovingBranches `json:"moving"`
+	// The issues whose agents wait for the viewer; null for a viewer who reads no issues.
+	Issues *WaitingIssues  `json:"issues,omitempty"`
+	Landed *LandedBranches `json:"landed"`
+	// Where the main of each repository the viewer reads runs, by the repository's slug.
+	Mains    []*RepositoryMain `json:"mains"`
+	Answered *Answered         `json:"answered"`
 }
 
 // What an organization takes of what its limits cap, with the Git data of each of its repositories the viewer reads.
@@ -3357,7 +3450,7 @@ type Repository struct {
 	Secrets []*Secret `json:"secrets"`
 	// The repository's jobs, the principals its secrets are granted to, by name; takes repo.read. A job becomes a principal when it first queues a run.
 	JobPrincipals []*Grantee `json:"jobPrincipals"`
-	// How the repository stands now: where main runs, and its open branches, running runs and open issues; takes repo.read.
+	// How the repository stands now: where main runs, and its open branches, who works on them, running runs and open issues; takes repo.read.
 	Standing *RepositoryStanding `json:"standing"`
 	// What the repository did over the days from from to to, both included, written as 2026-11-01, in the IANA time zone zone: to is today there when absent, from the 30th day before to, to itself counted, and zone UTC. At most 92 days; takes repo.read.
 	Statistics *RepositoryStatistics `json:"statistics"`
@@ -3420,6 +3513,13 @@ type RepositoryIssueCounts struct {
 	BlockedCount int64 `json:"blockedCount"`
 }
 
+// Where the main of one of an organization's repositories runs.
+type RepositoryMain struct {
+	// The repository's slug.
+	Repository string        `json:"repository"`
+	Main       *MainStanding `json:"main"`
+}
+
 // A reviewer of a repository's pushes, of either level.
 type RepositoryReviewer struct {
 	Level ReviewerLevel `json:"level"`
@@ -3446,6 +3546,10 @@ type RepositoryReviewer struct {
 type RepositoryStanding struct {
 	Main     *MainStanding     `json:"main"`
 	Branches *OpenBranchCounts `json:"branches"`
+	// The 30 of its open branches whose head moved last, of those that moved in the last 7 days, the latest first.
+	Moving []*BranchSummary `json:"moving"`
+	// Who works on it, people and agents alike: whoever wrote the heads of moving, the one whose branch moved last first; while none moves, whoever pushed last.
+	People []*Actor `json:"people"`
 	// The job runs that are running, those that wait or are queued left out.
 	RunningRunCount int64 `json:"runningRunCount"`
 	// Its open issues; null for a viewer who doesn't read them.
@@ -4191,6 +4295,21 @@ type ViewedFiles struct {
 type ViewerUsage struct {
 	// The organizations the viewer created for themselves that still exist, against the most a user may create. Those an administrator created for them count against nobody.
 	Organizations *Usage `json:"organizations"`
+}
+
+// An issue whose agent waits for the viewer, as its drive's needs says.
+type WaitingIssue struct {
+	Issue *Issue `json:"issue"`
+	// What the agent last wrote in the thread of its task, its first 1,000 characters, in Markdown; null unless it waits for an answer.
+	Question *string `json:"question,omitempty"`
+}
+
+// The issues whose agents wait for the viewer.
+type WaitingIssues struct {
+	// All of them.
+	Count int64 `json:"count"`
+	// The 50 of them that changed last, the latest first.
+	Issues []*WaitingIssue `json:"issues"`
 }
 
 // Where Cobranch posts the events of an organization or of a repository, as its manager sees it: never with its headers' values or its signing secret.

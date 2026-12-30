@@ -5,11 +5,14 @@ import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
-import { blameCell, changedFile, changedFiles, changedFilesHeading, codeLines, commitStop, commitStops, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads,
-  fileCard, fileDocument, fileLink, filePicture, fileText, foldDiffCard, logBlock, logLine, logNote, pickCommitStop, relabelLog, terminal, terminalAnswer, terminalCall, terminalChange, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid,
-  terminalSubagent, terminalThought, terminalWords, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow, wholeFileButton } from "../public/assets/lib/ui/code.js";
+import { blameCell, changedFile, changedFiles, changedFilesHeading, codeLines, commitStop, commitStops, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat,
+  diffThread, diffThreads, fileCard, fileDocument, fileLink, filePicture, fileText, findLine, foldDiffCard, logBlock, logCard, logFind, logFold, logLine, logNote, pickCommitStop, relabelLine, terminal, terminalAnswer,
+  terminalCall, terminalChange, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent, terminalThought, terminalWords, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow,
+  wholeFileButton } from "../public/assets/lib/ui/code.js";
+import { searchField } from "../public/assets/lib/ui/forms.js";
 
 const glyph = (name, label) => icon(name, label).outerHTML;
+const found = (line, isCurrent) => { findLine(line, true, isCurrent); return line; };
 const face = () => h("span", { class: "avatar" }, "NL");
 const branch = () => h("a", { href: "/b" }, "rotate-keys");
 const button = (label = "Raw") => h("button", { type: "button" }, label);
@@ -153,6 +156,13 @@ for (const { name, drawn, markup } of [
     markup: `<div class="log"><div class="log-line"><span class="log-label" title="Dec 28, 2026">0:27</span><span class="log-text"><span class="tone-success">ok</span>  auth <span class="log-muted log-italic">(cached)</span></span></div></div>` },
   { name: "a log's line, numbered", drawn: logLine(128, [{ text: "FAIL", style: { tone: "danger", bold: true, underline: true } }]),
     markup: `<div class="log-line"><span class="log-label">128</span><span class="log-text"><span class="tone-danger log-bold log-underline">FAIL</span></span></div>` },
+  { name: "a log without its first lines, whose last holds what its reader looks for", drawn: logBlock(logFold("Show the 88 lines before these", () => {}), found(logLine(89, [{ text: "ok" }]), false), found(logLine(90, [{ text: "FAIL" }]), true)),
+    markup: `<div class="log"><button class="log-fold" type="button">${glyph("chevron-right")}Show the 88 lines before these</button><div class="log-line log-line-found"><span class="log-label">89</span><span class="log-text">ok</span></div>` +
+      `<div class="log-line log-line-found" aria-current="true"><span class="log-label">90</span><span class="log-text">FAIL</span></div></div>` },
+  { name: "the card of a step's log", drawn: logCard("test", "Exited 1", [button("Times")], logBlock(logNote("It logged nothing."))),
+    markup: `<section class="log-card"><header class="log-card-header"><h2 class="log-card-name">test</h2><span class="log-card-words">Exited 1</span><div class="log-card-tools">${button("Times").outerHTML}</div></header><div class="log"><p class="log-note">It logged nothing.</p></div></section>` },
+  { name: "what finds words in a log", drawn: logFind("1 of 2", [button("Next")], () => {}, { value: "FAIL" }),
+    markup: `<div class="log-find"><span class="log-find-count" role="status">1 of 2</span>${button("Next").outerHTML}${searchField("Find in the log", () => {}, { class: "log-find-field", value: "FAIL" }).outerHTML}</div>` },
   { name: "a step without a log", drawn: logBlock(logNote("It logged nothing.")), markup: `<div class="log"><p class="log-note">It logged nothing.</p></div>` },
   { name: "a terminal", drawn: terminal(), markup: `<ol class="terminal"></ol>` },
   { name: "a command", drawn: terminalCommand(at, "go vet ./..."), markup: step("command", `<span class="terminal-prompt"><span class="terminal-sign">$ </span>go vet ./...</span>`) },
@@ -272,9 +282,24 @@ test("a line's comment button hands over the row its box goes under", () => {
   assert.deepEqual(pressed, [unified, split]);
 });
 
+test("a log's line that no longer holds what its reader looks for shows as any other", () => {
+  const line = logLine(1, [{ text: "ok" }]), before = line.outerHTML;
+  findLine(found(line, true), false);
+  assert.equal(line.outerHTML.replace(' class="log-line "', ' class="log-line"'), before);
+});
+
+test("what a log leaves out shows on a press, and what finds in it hears what is typed", () => {
+  const heard = [];
+  logFold("Show the 3 lines before these", () => heard.push("shown")).dispatchEvent({ type: "click" });
+  const input = logFind("", [], (words) => heard.push(words), {}).querySelector("input");
+  input.value = "FAIL";
+  input.dispatchEvent({ type: "input" });
+  assert.deepEqual(heard, ["shown", "FAIL"]);
+});
+
 test("a log's lines take new labels, and a call says when it opens", () => {
   const log = logBlock(logLine("59:59", [{ text: "a" }]), logLine("60:00", [{ text: "b" }]));
-  relabelLog(log, ["0:59:59", "1:00:00"]);
+  log.querySelectorAll(".log-line").forEach((line, i) => relabelLine(line, ["0:59:59", "1:00:00"][i]));
   assert.deepEqual(log.querySelectorAll(".log-label").map((label) => label.textContent), ["0:59:59", "1:00:00"]);
   const heard = [];
   const details = terminalCall(at, tool, { content: terminalAnswer("{}"), toggle: (open) => heard.push(open) }).querySelector("details");

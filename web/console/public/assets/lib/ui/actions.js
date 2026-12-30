@@ -51,10 +51,10 @@ export const settingButton = (name, value, attrs) => ghostButton(h("span", { cla
 export const showSetting = (el, name, value) => el.querySelector(".setting-name").replaceChildren(...settingWords(name, value));
 const settingWords = (name, value) => [name + " ", h("span", { class: "setting-value" }, value)];
 
-// copyingButton is a Ghost button that copies what words say: a press calls copy, which answers a promise, and once it has
-// copied, the button's icon is a check for two seconds.
-export function copyingButton(words, copy, { glyph = "copy", ...options } = {}) {
-  const button = ghostButton(h("span", {}, words), { glyph, ...options, onclick: () => copy().then(() => {
+// copyingButton is a Ghost button, or the one that buttonOf builds, that copies what words say: a press calls copy, which
+// answers a promise, and once it has copied, the button's icon is a check for two seconds.
+export function copyingButton(words, copy, { glyph = "copy", buttonOf = ghostButton, ...options } = {}) {
+  const button = buttonOf(h("span", {}, words), { glyph, ...options, onclick: () => copy().then(() => {
     button.firstChild.replaceWith(icon("check"));
     setTimeout(() => button.firstChild.replaceWith(icon(glyph)), 2000);
   }, () => {}) }); // a browser that refuses the clipboard leaves the button as it is

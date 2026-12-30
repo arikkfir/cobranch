@@ -89,6 +89,9 @@ SELECT
      WHERE b.repo_id = ANY ($5::uuid[]) AND b.archived_at IS NULL AND b.name <> 'main' AND NOT starts_with(b.name, 'cobranch/') AND b.status = 'ready')::bigint AS ready_branch_count,
     (SELECT count(*) FROM branches b
      WHERE b.repo_id = ANY ($5::uuid[]) AND b.archived_at IS NULL AND b.name <> 'main' AND NOT starts_with(b.name, 'cobranch/') AND b.status = 'blocked')::bigint AS blocked_branch_count,
+    (SELECT count(*) FROM branches b
+     WHERE b.repo_id = ANY ($5::uuid[]) AND b.archived_at IS NULL AND b.name <> 'main' AND NOT starts_with(b.name, 'cobranch/')
+       AND b.status IS DISTINCT FROM 'merged' AND b.updated_at >= $6)::bigint AS moving_branch_count,
     (SELECT count(DISTINCT t.agent_id) FROM agent_tasks t WHERE t.org_id = $1 AND t.state = 'running')::bigint AS working_agent_count,
     (SELECT count(*) FROM agent_tasks t WHERE t.org_id = $1 AND t.state = 'queued')::bigint AS queued_task_count
 `
@@ -99,6 +102,7 @@ type OverviewCountsParams struct {
 	Since         time.Time
 	Until         time.Time
 	RepoIDs       []uuid.UUID
+	MovedSince    time.Time
 }
 
 type OverviewCountsRow struct {
@@ -108,14 +112,15 @@ type OverviewCountsRow struct {
 	OpenedIssueCount   int64
 	ReadyBranchCount   int64
 	BlockedBranchCount int64
+	MovingBranchCount  int64
 	WorkingAgentCount  int64
 	QueuedTaskCount    int64
 }
 
 // OverviewCounts counts, as they stand, the organization's members and agents, its open issues and those opened from
 // since until until, among those of the scopes of issue_scope_ids, repositories and single issues, or among all of them
-// without it, the live branches but main of the repositories of repo_ids that are Ready and Blocked, the agents with a task running, and
-// the tasks queued.
+// without it, the live branches but main of the repositories of repo_ids that are Ready and Blocked, and those that
+// aren't merged whose head moved from moved_since on, the agents with a task running, and the tasks queued.
 func (q *Queries) OverviewCounts(ctx context.Context, arg OverviewCountsParams) (OverviewCountsRow, error) {
 	row := q.db.QueryRow(ctx, overviewCounts,
 		arg.OrgID,
@@ -123,6 +128,7 @@ func (q *Queries) OverviewCounts(ctx context.Context, arg OverviewCountsParams) 
 		arg.Since,
 		arg.Until,
 		arg.RepoIDs,
+		arg.MovedSince,
 	)
 	var i OverviewCountsRow
 	err := row.Scan(
@@ -132,6 +138,7 @@ func (q *Queries) OverviewCounts(ctx context.Context, arg OverviewCountsParams) 
 		&i.OpenedIssueCount,
 		&i.ReadyBranchCount,
 		&i.BlockedBranchCount,
+		&i.MovingBranchCount,
 		&i.WorkingAgentCount,
 		&i.QueuedTaskCount,
 	)

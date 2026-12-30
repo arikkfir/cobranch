@@ -67,7 +67,7 @@ function ranOn(at, r) {
 
 // causer is the avatar of who caused a run, by its kind, opening its card: a person, an agent, a job or an API key; its
 // job's for a schedule's run; or nobody's once whoever caused it is gone.
-const causer = (r) => (r.causedBy ? principalFace(r.causedBy, { size: 20 })
+export const causer = (r) => (r.causedBy ? principalFace(r.causedBy, { size: 20 })
   : r.trigger.kind === "schedule" ? people.machineAvatar(r.job.displayName + ", on its schedule", { alone: true })
   : people.principalFace(people.unclaimedAvatar(), { role: "img", "aria-label": "Someone since gone", title: "Someone since gone" }));
 
