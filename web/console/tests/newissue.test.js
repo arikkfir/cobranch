@@ -5,7 +5,10 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { answers, sent, settled, statuses } from "./support/shell.js";
 
+globalThis.IntersectionObserver = class { observe() {} disconnect() {} };
 const { askedOf, newIssueLink, openNewIssue } = await import("../public/assets/lib/newissue.js");
+const { issueContext } = await import("../public/assets/lib/issue.js");
+const { issueCan } = await import("../public/assets/lib/issues.js");
 const { closeMenu } = await import("../public/assets/lib/menu.js");
 const { setMe } = await import("../public/assets/lib/state.js");
 setMe({ id: "u9" });
@@ -214,13 +217,24 @@ test("a label that nobody made yet is made with the issue, by who may, and once 
   assert.deepEqual(sent.map(([, path, { name, labelIDs }]) => [path, name ?? labelIDs]), [[labels, "gifts"], [issues, ["l3"]], [issues, ["l3"]]]);
 });
 
-test("whoever may not make a label is told who may", () => {
-  const el = openNewIssue(pageOf());
-  factOf(el, "Labels").click();
-  const search = body.querySelector(".menu").querySelector("input");
-  search.value = "gifts";
-  search.dispatchEvent({ type: "input" });
-  assert.deepEqual([rows().length, wordsOf(body.querySelector(".menu-note"))], [0, "No label is named “gifts”. Whoever manages issues makes new ones."]);
+test("whoever may not make a label is told who may", async (t) => {
+  const { choices } = pageOf(), managed = { ...web, viewerPermissions: ["issues.read", "issues.write", "issues.manage"] };
+  const epic = { number: 7, identifier: "ACME-7", repository: managed, viewerPermissions: managed.viewerPermissions, version: 1 };
+  const cases = [
+    { name: "from a list", page: pageOf() },
+    { name: "from the page of an epic that they manage alone", page: issueContext({ issue: epic }, { org, can: issueCan(() => false, [managed]), choices: { ...choices, repositories: [managed] } }) },
+  ];
+  for (const { name, page } of cases) {
+    await t.test(name, () => {
+      const el = openNewIssue(page);
+      factOf(el, "Labels").click();
+      const search = body.querySelector(".menu").querySelector("input");
+      search.value = "gifts";
+      search.dispatchEvent({ type: "input" });
+      assert.deepEqual([rows().length, wordsOf(body.querySelector(".menu-note"))], [0, "No label is named “gifts”. Whoever manages issues makes new ones."]);
+      closeMenu();
+    });
+  }
 });
 
 test("a draft with words in it asks before they go, and an empty one closes", async () => {
@@ -234,4 +248,31 @@ test("a draft with words in it asks before they go, and an empty one closes", as
   el.querySelector("[aria-label=Close]").click();
   await settled();
   assert.equal(body.contains(el), false);
+});
+
+test("New issue's address opens it over the issues, and New epic over the epics, with what the address fills in", async (t) => {
+  const { default: draw } = await import("../public/assets/pages/org/issues.js");
+  const shownOrg = { ...org, viewerPermissions: ["org.read"], viewerIssuePermissions: ["issues.read", "issues.write"] }, main = document.createElement("main");
+  const repositories = [web, docs].map((r) => ({ ...r, viewerPermissions: ["issues.read", "issues.write"] }));
+  const viewOf = (id, name) => ({ id, name, builtIn: true, shared: true, definition: { layout: "table", filter: { match: "all", conditions: [] }, groupBy: [], sort: [], properties: ["status"], groupLayout: "grids", emptyGroupsShown: false } });
+  const views = [viewOf("all", "All issues"), viewOf("epics", "Epics")], epics = pageOf().choices.epics.map((e) => ({ ...e, status: e.open ? "todo" : "delivered" }));
+  const from = location.href;
+  t.mock.method(history, "replaceState", (state, title, address) => { location.href = new URL(address, location.href).href; }); // the view names itself
+  body.append(main);
+  t.after(() => { main.remove(); location.href = from; });
+  const cases = [
+    { search: "?epic=7&repository=r2", address: "/acme/issues", title: "A new issue in Acme", filled: ["Epic: ACME-7 Links open", "Repository: docs"] },
+    { search: "?kind=epic&repository=r1", address: "/acme/issues/views/epics", title: "A new epic in Acme", filled: ["Repository: web"] },
+  ];
+  for (const { search, address, title, filled } of cases) {
+    await t.test(search, async () => {
+      Object.assign(answers, { "/orgs/acme/members": { members: [ana] }, "/orgs/acme/agents": { agents: [builder] }, "/orgs/acme/repos": { repositories }, [labels]: { labels: [] }, [issues]: { issues: epics },
+        [issues + "/groups"]: { count: 0, groups: [] }, "/orgs/acme/issue-views": { views }, "/orgs/acme/issue-views/all": views[0], "/orgs/acme/issue-views/epics": views[1] });
+      location.href = "https://cobranch.test/acme/issues/new" + search;
+      await draw({ org: shownOrg, main, can: () => false, sub: "new", rest: [], head: null });
+      const el = body.querySelector("dialog");
+      assert.deepEqual([location.pathname + location.search, wordsOf(el.querySelector(".dialog-title")), facts(el).filter((fact) => /^(Epic|Repository): /.test(fact))], [address, title, filled]);
+      el.close();
+    });
+  }
 });

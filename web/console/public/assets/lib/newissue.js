@@ -219,9 +219,10 @@ function labelsFact(draft) {
 }
 
 // labelsFound are what the labels' menu shows for typed: a labelRow for each label whose name holds it, the
-// organization's and those that draft will make, then the way to make one of that name (make), or who may.
+// organization's and those that draft will make, then the way to make one of that name (make), or who may: whoever
+// manages issues at the organization, not only the epic that New issue opened from.
 function labelsFound({ page: { can, choices }, labels }, typed, { labelRow, make }) {
-  const known = [...choices.labels, ...labels.filter((l) => !l.id)], name = typed.toLowerCase(), mayMake = can("issues.manage");
+  const known = [...choices.labels, ...labels.filter((l) => !l.id)], name = typed.toLowerCase(), mayMake = can("issues.manage", null);
   const found = known.filter((l) => l.name.toLowerCase().includes(name)).map(labelRow);
   if (!known.length && !typed) return [menuNote("No labels yet." + (mayMake ? " Type a name to make the first." : " Whoever manages issues makes them."))];
   if (!typed || known.some((l) => l.name.toLowerCase() === name)) return found;
