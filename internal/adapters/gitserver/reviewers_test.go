@@ -54,6 +54,21 @@ func TestChangedPaths(t *testing.T) {
 	}
 }
 
+// TestChangedPathsOfMain checks that main's changed paths are those that the last push to it changes.
+func TestChangedPathsOfMain(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	dir := clone(t, s.websiteURL(s.base, olivia))
+	commit(t, dir, "README.md", "# Website\n")
+	mustGit(t, dir, "push", "-q", "origin", "HEAD:refs/heads/main")
+	commit(t, dir, "a.txt", "a\n")
+	commit(t, dir, "b.txt", "b\n")
+	mustGit(t, dir, "push", "-q", s.bypassURL(), "HEAD:refs/heads/main")
+	if got, want := changedPaths(t, s, "main"), []string{"a.txt", "b.txt"}; !slices.Equal(got, want) {
+		t.Errorf("main's changed paths = %v, want %v", got, want)
+	}
+}
+
 // commitFeature commits files on branch feature of the clone at dir, each with its own path as its text, on what dir
 // has checked out or, when orphan, on nothing.
 func commitFeature(t *testing.T, dir string, files []string, orphan bool) {

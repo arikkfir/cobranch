@@ -140,7 +140,7 @@ The candidate is the commit `main` would get: `main`'s tip and the branch, merge
 
 A candidate runs what a push of its branch would run. Nobody has to set anything up for it.
 
-- **Jobs.** Each job whose `push` trigger matches the branch's name runs on the candidate. So does each job that those jobs set off through their annotations. A job that runs only on `main` doesn't run.
+- **Jobs.** Each job whose `push` trigger matches the branch's name runs on the candidate. So does each job that those jobs set off through their annotations. A job that runs only on `main` doesn't run, and one whose [`paths`](./jobs.mdx#paths) the merge doesn't touch passes without a run.
 - **Deliveries.** Each of `delivery`'s environments whose `branches` match the branch's name delivers the candidate, into an environment of its own. There, `${branch}` is the candidate's branch, `cobranch/queue/17`, so it never shares a namespace with the branch's own environment. Production, which matches only `main`, never gets a candidate.
 - **Definitions come from the candidate itself,** from its own `/cobranch.yaml`, as for any push. So a change to the jobs on `main` is tested together with the branch.
 - **A run knows it tests a candidate.** Its `/cobranch/event.json` names the branch, its head, and the `main` tip it was merged with.

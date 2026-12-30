@@ -30,11 +30,9 @@ func parseTriggers(name string, node *yaml.Node, line int) (jobs.Triggers, error
 		value := node.Content[i+1]
 		switch node.Content[i].Value {
 		case "push":
-			on.Push = &jobs.PushTrigger{}
-			on.Push.Branches, err = patternsUnder(value, "push", "branches")
+			on.Push, err = pushTrigger(value)
 		case "tag":
-			on.Tag = &jobs.TagTrigger{}
-			on.Tag.Tags, err = patternsUnder(value, "tag", "tags")
+			on.Tag, err = tagTrigger(value)
 		case "annotation":
 			on.Annotation, err = annotationTrigger(name, value)
 		case "review":
@@ -50,16 +48,55 @@ func parseTriggers(name string, node *yaml.Node, line int) (jobs.Triggers, error
 	return on, err
 }
 
-// patternsUnder reads a trigger that takes only a list of branches' or tags' patterns, under key; none, or a null
-// trigger, match every one.
-func patternsUnder(node *yaml.Node, trigger, key string) ([]string, error) {
+// pushTrigger reads trigger push: the branches it follows, every one by default, and the paths a branch's change
+// touches, any by default.
+func pushTrigger(node *yaml.Node) (*jobs.PushTrigger, error) {
+	t := &jobs.PushTrigger{}
 	if isNull(node) {
-		return nil, nil
+		return t, nil
 	}
-	if err := onlyKeys(node, trigger, key); err != nil {
+	if err := onlyKeys(node, "push", "branches", "paths"); err != nil {
 		return nil, err
 	}
-	return patterns(valueOf(node, key), key)
+	var err error
+	if t.Branches, err = patterns(valueOf(node, "branches"), "branches"); err != nil {
+		return nil, err
+	}
+	t.Paths, err = pathPatterns(valueOf(node, "paths"))
+	return t, err
+}
+
+// tagTrigger reads trigger tag: the tags it follows, every one by default.
+func tagTrigger(node *yaml.Node) (*jobs.TagTrigger, error) {
+	t := &jobs.TagTrigger{}
+	if isNull(node) {
+		return t, nil
+	}
+	if err := onlyKeys(node, "tag", "tags"); err != nil {
+		return nil, err
+	}
+	var err error
+	t.Tags, err = patterns(valueOf(node, "tags"), "tags")
+	return t, err
+}
+
+// pathPatterns reads a list of patterns of files' paths from the root, each once; nil when the key is absent. One that
+// starts with / would match no path, so it is refused.
+func pathPatterns(node *yaml.Node) ([]string, error) {
+	if node == nil || isNull(node) {
+		return nil, nil
+	}
+	const message = "paths must be a list of paths from the root, or their patterns such as docs/**/*.md"
+	list, err := patternList(node, "paths", message)
+	if err != nil {
+		return nil, err
+	}
+	for i, p := range list {
+		if strings.HasPrefix(strings.TrimPrefix(p, "!"), "/") {
+			return nil, &SettingsError{Line: node.Content[i].Line, Message: message + ", without a / at their start"}
+		}
+	}
+	return list, nil
 }
 
 // patterns reads a list of branches' or tags' patterns, each once; nil when the key is absent.
@@ -70,9 +107,9 @@ func patterns(node *yaml.Node, key string) ([]string, error) {
 	return patternList(node, key, key+" must be a list of names or patterns such as release/*")
 }
 
-// patternList reads a non-empty list of distinct patterns of branches' or tags' names, or answers message. A pattern
-// that starts with ! excludes the names the rest of it matches (jobs.MatchList), so a bare ! is refused, as it excludes
-// nothing, and so is an unquoted !pattern, which YAML reads as a tag on an empty value.
+// patternList reads a non-empty list of distinct patterns of branches' or tags' names, or of files' paths, or answers
+// message. A pattern that starts with ! excludes what the rest of it matches (jobs.MatchList), so a bare ! is refused,
+// as it excludes nothing, and so is an unquoted !pattern, which YAML reads as a tag on an empty value.
 func patternList(node *yaml.Node, what, message string) ([]string, error) {
 	if node.Kind == yaml.SequenceNode {
 		for _, n := range node.Content {

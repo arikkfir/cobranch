@@ -129,8 +129,8 @@ func pushEvent(ctx context.Context, q *queries.Queries, event jobs.Event, u refU
 }
 
 // queueRuns queues, in the transaction of the change that caused e, a run of each job whose triggers match it, by
-// name, each with its job's annotation set on e's commit: Pending, or Failed with the reason when it can't run, and
-// answers the numbers of the runs it queued. Jobs come from e's branch's head for events on a branch, which must still
+// name, but for those that skip a push's change (jobsToRun), each with its job's annotation set on e's commit: Pending,
+// or Failed with the reason when it can't run, and answers the numbers of the runs it queued. Jobs come from e's branch's head for events on a branch, which must still
 // be e's commit, and from the default branch's head for tags, posted events and schedules, read under the
 // repository's run lock, so a change queued meanwhile is seen. The branches at e's commit get their status worked out
 // again, unless they wait for the push worker, which then does. An organization being deleted gets no run.
@@ -163,11 +163,12 @@ func queueRuns(ctx context.Context, q *queries.Queries, e jobs.Event) ([]int64, 
 	if err != nil {
 		return nil, err
 	}
+	triggered, skippedCount, err := jobsToRun(ctx, q, orgID, e, defined)
+	if err != nil {
+		return nil, err
+	}
 	var queuedRunNumbers []int64
-	for _, job := range defined {
-		if !job.Matches(e) {
-			continue
-		}
+	for _, job := range triggered {
 		number, err := queueRun(ctx, q, newRun{orgID: orgID, event: e, job: job, wait: wait, ceiling: main.Repository.Ceiling})
 		if err != nil {
 			return nil, err
@@ -176,10 +177,69 @@ func queueRuns(ctx context.Context, q *queries.Queries, e jobs.Event) ([]int64, 
 			queuedRunNumbers = append(queuedRunNumbers, number)
 		}
 	}
-	if len(queuedRunNumbers) == 0 {
+	if len(queuedRunNumbers) == 0 && skippedCount == 0 {
 		return nil, nil
 	}
 	return queuedRunNumbers, restatusAt(ctx, q, e.RepoID, e.SHA)
+}
+
+// jobsToRun picks the jobs of defined that e triggers, and counts those of them that skip a push's change instead, whose
+// annotations it sets.
+func jobsToRun(ctx context.Context, q *queries.Queries, orgID uuid.UUID, e jobs.Event, defined []jobs.Job) ([]jobs.Job, int, error) {
+	changedPaths, err := pushedPaths(ctx, q, e)
+	if err != nil {
+		return nil, 0, err
+	}
+	var triggered []jobs.Job
+	skippedCount := 0
+	for _, job := range defined {
+		switch {
+		case !job.Matches(e):
+		case e.Kind == jobs.EventPush && job.SkipsChange(changedPaths):
+			if err := skipRun(ctx, q, orgID, e, job.Name); err != nil {
+				return nil, 0, err
+			}
+			skippedCount++
+		default:
+			triggered = append(triggered, job)
+		}
+	}
+	return triggered, skippedCount, nil
+}
+
+// pushedPaths lists the paths that the change of a push's branch touches at the commit pushed: nil when they aren't
+// known, as once a push that came meanwhile moved the branch on or deleted it, or for another event.
+func pushedPaths(ctx context.Context, q *queries.Queries, e jobs.Event) ([]string, error) {
+	branch, isBranch := git.Branch(e.Ref)
+	if e.Kind != jobs.EventPush || !isBranch {
+		return nil, nil
+	}
+	row, err := q.ReviewedBranch(ctx, e.RepoID, branch)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && row.Head != e.SHA) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("reading the paths branch %s changes: %w", branch, err)
+	}
+	return row.ChangedPaths, nil
+}
+
+// summarySkipped is what a job's annotation says on a commit whose change touches none of the paths it runs for.
+const summarySkipped = "Skipped: the change touches none of its paths"
+
+// skipRun sets the annotation of the job of name Successful on e's commit, in place of a run that would have nothing
+// to check, so that a branch that main requires it of isn't held back, and queues the runs that follow it. What the job
+// or another principal said there already stands.
+func skipRun(ctx context.Context, q *queries.Queries, orgID uuid.UUID, e jobs.Event, name string) error {
+	jobID, err := jobPrincipal(ctx, q, orgID, e.RepoID, name)
+	if err != nil {
+		return err
+	}
+	in := code.AnnotationInput{Name: name, Status: code.AnnotationSuccessful, Summary: summarySkipped}
+	if _, created, err := lockAnnotation(ctx, q, jobID, orgID, e.RepoID, e.SHA, in); err != nil || !created {
+		return err
+	}
+	return annotationRuns(ctx, q, jobID, e.RepoID, e.SHA, name, code.AnnotationSuccessful)
 }
 
 // queueBranchRuns queues, in the transaction of the change that caused e, the runs e triggers on each live branch

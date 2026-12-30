@@ -3,6 +3,7 @@ package gitserver_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -146,6 +147,9 @@ func checkOpenCandidate(t *testing.T, q queueSetup) string {
 	}
 	if status := query[*string](t, q.s.pool, "SELECT status FROM branches WHERE repo_id = $1 AND name = 'cobranch/queue/1'", website); status != nil {
 		t.Errorf("the hidden branch's status = %s, want none", *status)
+	}
+	if paths := changedPaths(t, q.s, "cobranch/queue/1"); !slices.Equal(paths, []string{"feature.txt"}) {
+		t.Errorf("the hidden branch's changed paths = %v, want feature's alone", paths)
 	}
 	if brought := broughtBy(t, q, sha); brought != "" {
 		t.Errorf("candidate #1's commit came with %q, want no branch while it is under test", brought)

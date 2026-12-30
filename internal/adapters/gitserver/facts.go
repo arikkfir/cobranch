@@ -422,20 +422,26 @@ func (s *Server) fileAt(ctx context.Context, dir string, env []string, commit, f
 	return blob, []byte(content), nil
 }
 
-// changes lists the paths that each of updates that moves a branch but the default or a hidden one to a commit changes
-// against the default branch's tip once the push applies, from their merge base, which the reviewers that take the
-// branch's new head read by. Without a default branch, or past git.MaxChangedPaths, a change lists none.
+// changes lists the paths that each of updates that moves a branch to a commit changes against the default branch's tip
+// once the push applies, from their merge base, which the jobs of the push and the reviewers that take the branch's new
+// head read by. A merge queue's candidate merges the default branch's tip, so its paths are those the merge brings. The
+// default branch's own are those that the push changes. Without a default branch before, or past git.MaxChangedPaths,
+// a change lists none.
 func (s *Server) changes(ctx context.Context, dir string, env []string, tips map[string]string, updates []git.RefUpdate) ([]git.Change, error) {
 	main, hasDefault := tips[git.DefaultBranch]
 	var out []git.Change
 	for _, u := range updates {
 		name, ok := git.Branch(u.Name)
-		if !ok || u.New == git.ZeroSHA || name == git.DefaultBranch || git.Hidden(name) {
+		if !ok || u.New == git.ZeroSHA {
 			continue
 		}
+		start, hasStart := main, hasDefault
+		if name == git.DefaultBranch {
+			start, hasStart = u.Old, u.Old != git.ZeroSHA
+		}
 		c := git.Change{Branch: name}
-		if hasDefault {
-			paths, err := s.changedPaths(ctx, dir, env, main, u.New)
+		if hasStart {
+			paths, err := s.changedPaths(ctx, dir, env, start, u.New)
 			if err != nil {
 				return nil, err
 			}
