@@ -1,7 +1,7 @@
 import { readAgents } from "./agents.js";
 import { api } from "./api.js";
 import { consolePages, orgPages } from "./assets.js";
-import { privateSubject } from "./chat.js";
+import { linkedMessage, linkedThread, privateSubject } from "./chat.js";
 import { frame, frameAddress, showPanel } from "./layout.js";
 import { showNothing } from "./pagefailure.js";
 import { leavePreview, previewing } from "./preview.js";
@@ -87,7 +87,7 @@ export function subjectOf(m, ctx, fallback) {
 
 // orgSubject is an organization's conversation, which every page of the organization that names no other has: each
 // viewer's own, private to them.
-const orgSubject = (org, can) => ({ ...privateSubject("org:" + org.slug, org.name, false, "/orgs/" + org.slug + "/conversation", can), pageHref: null });
+const orgSubject = (org, can) => privateSubject("org:" + org.slug, org.name, false, "/orgs/" + org.slug + "/conversation", can);
 
 // An organization's pages, each a module of pages/org/ (its home index.js), and its repositories' pages, in the app
 // shell (lib/layout.js). A page's module draws it into main from its default export, given the organization, main,
@@ -126,6 +126,8 @@ export async function showOrganization(slug, page, sub, rest) {
   // While its pages show, readAgents keeps its agents, which may be newer by now than those this move read.
   if (!agentList || agentsOrg?.slug !== org.slug) setAgents(org, agentList || [], true);
   const can = (p) => org.viewerPermissions.includes(p);
+  // The API's links to what was said in the viewer's conversation about the organization name the organization alone.
+  if (!page && !visitor && (linkedThread() || linkedMessage())) return redirect("/" + org.slug + "/conversation");
   const home = !page && visitor;
   const pageModule = orgPages.get(home ? "repos" : page);
   if (pageModule && pageModule.allowed && !pageModule.allowed(can, sub, org)) return redirect("/" + org.slug);

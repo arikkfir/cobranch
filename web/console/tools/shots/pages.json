@@ -42,6 +42,7 @@
     "/orchard/issues/ORCH-7",
     "/orchard/storefront/branches/orch-6-gift-notes",
     "/orchard/storefront/branches/orch-6-gift-notes?tab=changes",
+    "/orchard/conversation",
     "/orchard/storefront/conversation",
     "/orchard/agents/*/conversation"
   ] },

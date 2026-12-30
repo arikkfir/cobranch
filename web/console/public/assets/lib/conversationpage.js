@@ -8,7 +8,6 @@
 // one (#thread-new), so that a link opens it, and Back the one before it.
 
 import { apiPage } from "./api.js";
-import { orgPages } from "./assets.js";
 import { conversationNotices, followChat, linkedMessage, linkedThread, noConversation, noSubject, startWith, threadBoard, threadPages } from "./chat.js";
 import { h } from "./dom.js";
 import { ago, plural, whenExactly } from "./format.js";
@@ -221,7 +220,7 @@ export function conversationPageHeading(org, kind, name, rest) {
   openedPlaces.set(org.slug + "/" + kind, { note: name, href: location.pathname });
   const latestOfPart = (part) => latestItems(org, part)[0];
   const placeOf = (other) => {
-    if (other === "organization") return orgPages.has("conversation") ? { note: org.name, href: base + org.slug + "/conversation" } : null;
+    if (other === "organization") return { note: org.name, href: base + org.slug + "/conversation" };
     const item = latestOfPart(kinds[other].part);
     return openedPlaces.get(org.slug + "/" + other) ?? (item ? { note: item.name ?? item.key, href: item.href + "/conversation" } : null);
   };

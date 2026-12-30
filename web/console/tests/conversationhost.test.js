@@ -158,7 +158,7 @@ test("whoever wrote the branch's head resolves a review's thread there, which ho
 
 test("where each page has its conversation, which every other has in the pane", async () => {
   const pages = { "org/issues": "beside", "repo/branches": "beside", "repo/archived": "beside", "repo/blob": "over", "repo/tree": "over", "repo/commits": "over", "repo/runs": "over", "repo/environments": "over",
-    "repo/conversation": "page", "org/artifacts": undefined };
+    "org/conversation": "page", "repo/conversation": "page", "org/artifacts": undefined };
   for (const [path, want] of Object.entries(pages)) assert.equal((await import("../public/assets/pages/" + path + ".js")).placement, want, path);
   const { placement: placementOfAgents } = await import("../public/assets/pages/org/agents.js");
   const agent = "0191d2a0-0000-7000-8000-00000000000a";

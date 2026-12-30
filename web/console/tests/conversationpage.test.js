@@ -343,15 +343,14 @@ test("the switch between conversations", async (t) => {
   location.href = "https://cobranch.test/north/storefront/conversation";
   const heading = conversationPageHeading(north, "repository", "storefront", "Only you see it.");
   await settled();
-  await t.test("has none for what the organization doesn't have", () => assert.deepEqual(places(heading), [["Repositorystorefront", "/north/storefront/conversation", "page"]]));
+  await t.test("has none for what the organization doesn't have", () => assert.deepEqual(places(heading), [["OrganizationNorth", "/north/conversation", null], ["Repositorystorefront", "/north/storefront/conversation", "page"]]));
   await t.test("leads back to the repository whose conversation was open last", () => {
     location.href = "https://cobranch.test/north/agents/a1/conversation";
     assert.deepEqual(places(conversationPageHeading(north, "agent", "Builder", "It knows its tasks.")),
-      [["Repositorystorefront", "/north/storefront/conversation", null], ["AgentBuilder", "/north/agents/a1/conversation", "page"]]);
+      [["OrganizationNorth", "/north/conversation", null], ["Repositorystorefront", "/north/storefront/conversation", null], ["AgentBuilder", "/north/agents/a1/conversation", "page"]]);
   });
-  await t.test("leads to the organization's once it has its page", (t) => {
-    t.after(() => orgPages.delete("conversation"));
-    orgPages.set("conversation", {});
-    assert.deepEqual(places(conversationPageHeading(north, "agent", "Builder", "It knows its tasks."))[0], ["OrganizationNorth", "/north/conversation", null]);
+  await t.test("shows the organization's", () => {
+    location.href = "https://cobranch.test/north/conversation";
+    assert.deepEqual(places(conversationPageHeading(north, "organization", "North", "Only you see it."))[0], ["OrganizationNorth", "/north/conversation", "page"]);
   });
 });
