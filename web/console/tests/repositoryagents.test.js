@@ -23,11 +23,12 @@ const everything = ["org.read", "agents.assign"], developer = ["repo.read", "iss
 // drawn is the tab of a repository whose organization has agents and issues, for a viewer who holds permissions at the
 // organization and held on the repository, and what it follows, by path.
 async function drawn(agents, permissions = everything, { issues = [], held = developer } = {}) {
-  Object.assign(answers, { [prefix + "/agents"]: { agents: [...others, ...agents] }, [prefix + "/tasks"]: { tasks: [elsewhere, running, ended] }, [prefix + "/issues"]: { issues },
+  org.viewerIssuePermissions = held.filter((p) => p.startsWith("issues."));
+  Object.assign(answers, { [prefix + "/agents"]: { agents: [...others, ...agents] }, [prefix + "/tasks"]: { tasks: [elsewhere, running, ended] }, [prefix + "/issues"]: { issues: issues.map((issue) => ({ ...issue, viewerPermissions: org.viewerIssuePermissions })) },
     [prefix + "/spend"]: { agents: [{ agent: { id: "a1" }, tasks: 18, spentUSD: "3.10" }] } });
   const main = h("main"), follows = {};
   document.body.append(main);
-  main.replaceChildren(...await showAgents({ org, repo, can: (p) => held.includes(p), orgCan: (p) => permissions.includes(p), again: true, follow: (path, tag, same) => { follows[path] = same; } }));
+  main.replaceChildren(...await showAgents({ org, repo, orgCan: (p) => permissions.includes(p), again: true, follow: (path, tag, same) => { follows[path] = same; } }));
   await settled();
   return { main, follows };
 }
