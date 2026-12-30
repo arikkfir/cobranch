@@ -52,11 +52,13 @@ export const watchLists = (lists, still, signal, options) => watchRead(readTagge
 // again and following them anew. A list the viewer may no longer read stops it too, without changed unless options
 // say a list gone is a change (watchLists), and so does the Console drawing another page, or the page following anew,
 // which abandon the reads in flight. It starts a task later, once the draw that called it has put its elements in the
-// page, so that a part of a page may follow what it read before the page that awaits it shows it.
+// page, so that a part of a page may follow what it read before the page that awaits it shows it. A page that its reader
+// left before it drew follows nothing, and stops nothing that the page shown follows.
 export async function followLists(lists, still, onChange, options = {}) {
   const stop = new AbortController();
-  follows(stop);
   await new Promise((resolve) => setTimeout(resolve));
+  if (!still()) return;
+  follows(stop);
   if (await changeSettled(readTagged, lists, still, stop.signal, options) && still()) onChange();
 }
 

@@ -16,7 +16,7 @@ import { replaceKeeping } from "./keepstate.js";
 import { setupContainers, shownLog } from "./livelog.js";
 import { logReader } from "./logreader.js";
 import { addLogLines, streamedLog, wholeLog } from "./logview.js";
-import { go, render } from "./router.js";
+import { go, render, unlessLeft } from "./router.js";
 import { pickedShower } from "./scroll.js";
 import { deliveryLead, failureText, foundText, logWords, noRootLog, noRoots, noVisitors, rootName, rootStop } from "./sentences/delivery.js";
 import { environmentName } from "./sentences/environments.js";
@@ -36,12 +36,12 @@ let followedPath = null;
 // not. A visitor sees how it stands, what it delivered and where, without its roots.
 export async function deliveryPage(ctx) {
   const { path, at, rest, orgCan, can, root, repo, recrumb } = ctx, deliveryPath = path + "/deliveries/" + rest[1], environmentPath = path + "/environments/" + rest[0];
-  const d = /^[1-9][0-9]*$/.test(rest[1]) ? await api("GET", deliveryPath).catch((err) => {
+  const d = /^[1-9][0-9]*$/.test(rest[1]) ? await unlessLeft(api("GET", deliveryPath).catch((err) => {
     if (err.status !== 404 && err.status !== 400) throw err;
     return null;
-  }) : null;
+  })) : null;
   if (d?.environmentID !== rest[0]) return [emptyCard("search", "No delivery #" + rest[1], "This environment has no delivery with that number.", secondaryButton("All its deliveries", { href: at.environment(rest[0]), "data-nav": "" }), { titleTag: "h1" })];
-  const member = orgCan("org.read"), streamed = !ended(d), read = await readOf(path, d, member && !streamed);
+  const member = orgCan("org.read"), streamed = !ended(d), read = await unlessLeft(readOf(path, d, member && !streamed));
   const target = read.e ? environmentName(read.e) : capitalized(d.target);
   recrumb([{ label: repo.slug, href: root, code: true }, { label: "Delivery", href: root + "/environments" }, { label: target, ...(read.e ? { href: at.environment(d.environmentID) } : {}) },
     { label: String(d.number), windowTitle: "Delivery " + d.number + " to " + target }]);
