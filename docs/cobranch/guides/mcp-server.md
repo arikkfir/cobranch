@@ -172,6 +172,7 @@ A message that names `askedAgentID` asks one of the organization's agents, whose
 | --- | --- |
 | `create_organization`, `get_organization`, `update_organization`, `delete_organization` | Creates an organization; reads one with its settings; changes its name, slug, membership role, sign-in providers, issue key or whether it takes join requests; deletes it with everything it holds |
 | `set_organization_visibility`, `leave_organization` | Turns an organization public or private; leaves it |
+| `get_organization_today`, `list_repository_standings` | What moves and what waits for the caller now, what landed today and where each `main` runs; how each repository stands |
 | `get_organization_overview`, `list_organization_activity`, `list_branches_needing_attention` | How its work stands over a period of days; what happened in its repositories; the branches that need the caller |
 | `get_organization_usage`, `get_organization_spend` | What it takes of its limits; what its agents spent in a month |
 | `get_organization_settings_summary` | How each part of its settings stands, in a few counts: only the parts the caller may open |
@@ -196,7 +197,7 @@ Each takes the permission its operation takes in the REST API, or in the Admin A
 | Tool | What it does |
 | --- | --- |
 | `update_repository`, `delete_repository`, `set_repository_visibility` | Changes a repository's slug, name or description; deletes it with everything it holds; turns it public or private |
-| `get_repository_standing`, `get_repository_statistics` | Where its main runs and what is open now; what it did over a period of days, and who wrote its commits |
+| `get_repository_standing`, `get_repository_statistics` | Where its main runs, what is open now and who works on it; what it did over a period of days, and who wrote its commits |
 | `get_directory_history` | What last changed a directory and each of its entries, as `git log -- path` tells it |
 | `list_repository_access`, `list_repository_roles`, `grant_repository_role`, `revoke_repository_role` | Who holds roles on a repository; the roles it grants; gives or takes one |
 | `list_secrets`, `list_repository_secrets`, `create_secret`, `create_repository_secret` | An organization's or a repository's secrets, by name, and who receives each; adds one |

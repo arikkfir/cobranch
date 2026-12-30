@@ -1,0 +1,104 @@
+---
+title: What moves and what waits
+description: What an organization's work comes to right now, for the page Today and for every list of repositories.
+---
+
+import { Badge } from '@astrojs/starlight/components';
+import { Flow } from './components/index.js';
+
+<Badge text="Proposed 2026-12-30" variant="caution" /> · Part of [Flow](./flow.mdx) · Shares its rules with [a repository's home](./repository-home.mdx) and [branch status](./branch-status.mdx#what-needs-you) · `KFIRS-957`
+
+A person opens Cobranch to learn two things: what waits for them, and what moves without them. Today says both across an organization. A list of repositories says them in a few words beside each name. This page says what they count, and how one light read of every open branch answers all of them.
+
+## Two reads, one count
+
+<Flow
+  id="fig-reads"
+  title="Every open branch is weighed once, and only the branches shown are read in full"
+  label="A light read brings every open branch of the repositories a viewer reads: its status, its checks, its author, when it moved, and whether the viewer reviewed it. The domain weighs each: does it need the viewer, does it move? The counts and the short list of moving branches go to a repository's standing, which the lists of repositories, a repository's home and the public home show. The page of branches that are shown is read in full, with stops, issues and commits, for Today."
+  width={980}
+  nodes={[
+      { id: 'branches', kind: 'store', x: 24, y: 94, w: 200, h: 100, title: 'Every open branch', lines: ['status, checks, author,', 'when it moved,', 'reviewed by the viewer'] },
+      { id: 'weigh', x: 312, y: 94, w: 200, h: 100, title: 'Weighed', lines: ['does it need the viewer?', 'does it move?'], tone: 'accent' },
+      { id: 'standing', x: 620, y: 24, w: 160, h: 84, title: 'The standings', lines: ['counts, and 30', 'that move'] },
+      { id: 'page', x: 620, y: 180, w: 160, h: 84, title: 'A page of 50', lines: ['read in full'] },
+      { id: 'lists', x: 846, y: 24, w: 120, h: 84, title: 'Lists', lines: ['repositories,', 'home, public'], tone: 'success' },
+      { id: 'today', x: 846, y: 180, w: 120, h: 84, title: 'Today', lines: ['and a person'], tone: 'success' },
+    ]}
+  edges={[
+      { from: 'branches', to: 'weigh', label: 'one read' },
+      { points: [[512, 130], [566, 130], [566, 66], [620, 66]] },
+      { points: [[512, 158], [566, 158], [566, 222], [620, 222]] },
+      { from: 'standing', to: 'lists' },
+      { from: 'page', to: 'today' },
+    ]}
+/>
+
+|             | Today                                                                             | The standings                                                                |
+| ----------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Answers     | What the organization's work comes to, for one person                             | How each repository stands, as [its home](./repository-home.mdx) says it     |
+| REST        | `GET /v1/orgs/{org}/today`                                                        | `GET /v1/orgs/{org}/standings`, and `standing` in each row of `GET /v1/home` |
+| GraphQL     | `Organization.today`                                                              | `Organization.repositoryStandings`, `HomeRow.standing`                       |
+| MCP         | `get_organization_today`                                                          | `list_repository_standings`                                                  |
+| Takes       | `org.read`, then `repo.read` and `issues.read` on what it names                   | `org.view`, then `repo.read` on each repository                              |
+| Visitors    | Never reach it                                                                    | Read those of public repositories                                            |
+| Is followed | Yes. Branches, reviews, deliveries, issues and drives of the organization wake it | The same. The home is read as it opens                                       |
+
+## What Today says
+
+| It says                           | Counted from                                                                                                                                                                                                                                                         |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Branches that wait for the viewer | Every open branch that is theirs to fix, to review or to merge, by that need in that order, the latest moved first. One whose jobs still run waits for nobody                                                                                                        |
+| Branches that move                | After those, the other open branches whose head a push moved in the last 7 days, the latest first                                                                                                                                                                    |
+| Issues that wait for the viewer   | Those whose agent [needs a person](./issues.mdx#agents): a plan to approve, a question to answer, work that stopped. Only who may answer it counts them: a person who may write the issue and assign agents. A question comes with its words, up to 1,000 characters |
+| What landed                       | The branches that merged since the day began where the viewer is, live or archived, with [their stops](./branch-status.mdx#the-six-stops), which say when each went live. One pushed to since its merge is open again                                                |
+| Where each `main` runs            | [The repository's standing](./repository-home.mdx#how-it-stands): the worst of the environments that follow `main`                                                                                                                                                   |
+| What the viewer answered          | Since the day began: their reviews, the plans they approved or sent back, their messages that answered an agent, and the branches they merged                                                                                                                        |
+
+- **The branches come 50 a page,** and the next page is named by a cursor that holds the last one's place in the order. A branch that moves between two pages may show on both or on neither, and the next answer corrects it.
+- **The counts cover every page,** so "Three things need you" is true of an organization with thousands of branches.
+- **One person's work is the same read.** With `?principal=`, Today holds only the branches that this person or agent wrote. A person's page asks for it.
+- **A message answers an agent** when the message before it in the thread of the agent's task is the agent's. Asking for changes to a plan counts as the plan's answer, and not again as a message.
+
+## What a standing says to a list
+
+A repository's standing gained what a row of a list shows:
+
+| It says                | Counted from                                                                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Blocked branches       | The open branches that are Blocked                                                                                              |
+| The branches that move | At most 30, the latest moved first: each with its number, its name, its author and its stops. The count says how many there are |
+| Who works on it        | Who wrote the heads of those branches. While none moves, whoever pushed last                                                    |
+| Since when it is live  | When the last of the environments that follow `main` got the commit it holds. Absent unless all of them are live                |
+
+The Month counts the moving branches of the whole organization by the same 7 days.
+
+## Decisions
+
+| #   | Decision                                                                 | Status   | Rejected                                                                                                                 |
+| --- | ------------------------------------------------------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------ |
+| T1  | Every open branch is weighed, in a read that carries only what weighs it | Proposed | A cap on what is weighed, as the 200 branches before: a count would be wrong without saying so                           |
+| T2  | One standing for a repository's home, the lists and the public home      | Proposed | A summary of its own for each list: the same words would be counted by three rules, and drift apart                      |
+| T3  | The standings are a read beside the list of repositories                 | Proposed | More fields in `listRepositories`: every client that only wants names would pay for them                                 |
+| T4  | Today is one read                                                        | Proposed | A read for each part: the page would hold six requests open, and its parts would disagree for a moment after each change |
+| T5  | What waits is listed before what moves, on the same pages                | Proposed | Two lists: a branch that needs its author also moves, and would show twice                                               |
+| T6  | `listOrganizationAttention` stays, and weighs every branch too           | Proposed | Removing it: `/v1` only grows. It lists 20                                                                               |
+| T7  | A question is the last message of the agent in its task's thread         | Proposed | Asking the agent for a summary of its question: it costs a call to a model, and says something the agent didn't          |
+
+## Security and failure modes
+
+| What could go wrong                                             | What holds it                                                                                                                                                                                                                           |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Someone learns of a repository they can't read                  | Branches, mains and standings come only from the repositories where the viewer holds `repo.read`. The counts are made of the same, so none hints at the rest                                                                            |
+| Someone learns of an issue they can't read                      | A branch names only the issues that the viewer reads. The issues that wait are absent, not zero, for one who reads none                                                                                                                 |
+| A visitor learns what is closed to them                         | What needs them and what is queued are absent, never zero, and a branch's stops leave out the queue. The public home answers as to a visitor even to someone signed in, unless the repository is theirs                                 |
+| An organization with thousands of branches makes the pages slow | Measured on 21 repositories with 4,900 open branches, 30,000 archived ones and 100,000 commits, on a machine of 4 cores: Today takes 190 ms, all the standings 85 ms, and the standing of one repository with 3,000 open branches 40 ms |
+| The Git server is down                                          | Neither read asks it: everything is in the database                                                                                                                                                                                     |
+
+## Rollout
+
+Nothing to migrate: both reads use the tables and the indexes that are there. A client of before reads what it read, since the answers only gained fields. To roll back, revert the change.
+
+## Open questions
+
+None.
