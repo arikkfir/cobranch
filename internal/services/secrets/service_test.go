@@ -3,6 +3,7 @@ package secrets_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -138,6 +139,60 @@ func TestReadSecrets(t *testing.T) {
 			return passed(err)
 		}},
 	})
+}
+
+func TestAccess(t *testing.T) {
+	t.Parallel()
+	lint := func(f *fixture, repo string) []secrets.Principal {
+		p := secrets.Principal{ID: f.lint, Kind: auth.KindJob, DisplayName: "lint"}
+		if repo != "" {
+			p.RepoID, p.Repo = f.website, repo
+		}
+		return []secrets.Principal{p}
+	}
+	list := func(ctx context.Context, f *fixture, v secrets.Viewer) ([]secrets.Principal, error) {
+		secretList, err := f.service.List(ctx, v, f.acme, uuid.Nil)
+		if err != nil {
+			return nil, fmt.Errorf("listing the secrets: %w", err)
+		}
+		return secretList[0].Access, nil
+	}
+	access := func(ctx context.Context, f *fixture, v secrets.Viewer) ([]secrets.Principal, error) {
+		return f.service.Access(ctx, v, f.acme, f.npm.ID)
+	}
+	// keeper manages the organization's secrets and reads none of its repositories.
+	keeper := func(f *fixture) secrets.Viewer {
+		role := orgs.Role{ID: uuid.New(), Name: "Keeper", OrgID: f.acme, Permissions: []string{"org.view", "org.read", "secrets.manage"}}
+		f.orgs.RoleList = append(f.orgs.RoleList, role)
+		f.orgs.AddMember(f.acme, f.nia.ID, role.ID)
+		return f.nia
+	}
+	tests := []struct {
+		name     string
+		viewer   func(*fixture) secrets.Viewer
+		read     func(context.Context, *fixture, secrets.Viewer) ([]secrets.Principal, error)
+		wantRepo string
+		wantErr  error
+	}{
+		{name: "a list says who reads each, a job with its repository", viewer: func(f *fixture) secrets.Viewer { return f.olivia }, read: list, wantRepo: "website"},
+		{name: "a list names no repository its viewer doesn't read", viewer: keeper, read: list},
+		{name: "one secret's says it too", viewer: func(f *fixture) secrets.Viewer { return f.olivia }, read: access, wantRepo: "website"},
+		{name: "one secret's names no repository its viewer doesn't read", viewer: func(f *fixture) secrets.Viewer { return f.rita }, read: access},
+		{name: "one secret's, for a Member", viewer: func(f *fixture) secrets.Viewer { return f.max }, read: access, wantErr: auth.ErrForbidden},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			got, err := tt.read(context.Background(), f, tt.viewer(f))
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("error = %v, want %v", err, tt.wantErr)
+			}
+			if want := lint(f, tt.wantRepo); err == nil && !slices.Equal(got, want) {
+				t.Errorf("access = %+v, want %+v", got, want)
+			}
+		})
+	}
 }
 
 func TestCreateSecrets(t *testing.T) {

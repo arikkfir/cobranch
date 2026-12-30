@@ -23,9 +23,9 @@ var (
 func (f *orgFixture) withSecrets() (npm, deploy secrets.Secret) {
 	npm = secrets.Secret{ID: uuid.New(), OrgID: f.acme.ID, Name: "npm", Version: 1, CreatedBy: f.olivia.User.ID, UpdatedBy: f.olivia.User.ID, CreatedAt: now, UpdatedAt: now}
 	deploy = secrets.Secret{ID: uuid.New(), OrgID: f.acme.ID, RepoID: f.website.ID, Name: "deploy", Version: 2, CreatedAt: now, UpdatedAt: now}
-	for s, value := range map[secrets.Secret]string{npm: "npm-token", deploy: "deploy-key"} {
-		f.secretStore.Add(s, []byte("sealed:"+secrets.About(s.ID)+":"+value))
-	}
+	f.secretStore.Add(npm, []byte("sealed:"+secrets.About(npm.ID)+":npm-token"))
+	f.secretStore.Add(deploy, []byte("sealed:"+secrets.About(deploy.ID)+":deploy-key"))
+	f.secretStore.Slugs[f.website.ID] = f.website.Slug
 	f.secretStore.Others[buildJob] = secretstest.Other{OrgID: f.acme.ID, RepoID: f.website.ID, Principal: secrets.Principal{ID: buildJob, Kind: auth.KindJob, DisplayName: "build"}}
 	f.secretStore.Others[scoutAgent] = secretstest.Other{OrgID: f.acme.ID, Principal: secrets.Principal{ID: scoutAgent, Kind: auth.KindAgent, DisplayName: "Scout"}}
 	return npm, deploy
@@ -54,7 +54,7 @@ func ifMatchHeader(tag string) http.Header {
 	return http.Header{"If-Match": []string{tag}}
 }
 
-func TestSecretsAPI(t *testing.T) {
+func TestCreateSecretAPI(t *testing.T) {
 	t.Parallel()
 	runOrgCases(t, []orgCase{
 		{name: "add one to the organization", viewer: olivia, method: "POST", path: fixed("/v1/orgs/acme/secrets"), body: `{"name":"npm","value":"npm-token"}`, wantStatus: 201,
@@ -91,15 +91,29 @@ func TestSecretsAPI(t *testing.T) {
 					t.Errorf("GET of what was added = %d", rec.Code)
 				}
 			}},
-		{name: "list the organization's", viewer: olivia, method: "GET", path: func(f *orgFixture) string { f.withSecrets(); return "/v1/orgs/acme/secrets" }, wantStatus: 200,
+	})
+}
+
+func TestListSecretsAPI(t *testing.T) {
+	t.Parallel()
+	runOrgCases(t, []orgCase{
+		{name: "list the organization's, with who reads each", viewer: olivia, method: "GET", wantStatus: 200,
+			path: func(f *orgFixture) string {
+				npm, _ := f.withSecrets()
+				for _, id := range []uuid.UUID{buildJob, scoutAgent} {
+					f.store.Grant(id, auth.RoleSecretReader, auth.ScopeSecret, npm.ID)
+				}
+				return "/v1/orgs/acme/secrets"
+			},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[SecretList](t, body); len(got.Secrets) != 1 || got.Secrets[0].Name != "npm" || strings.Contains(string(body), "token") {
-					t.Errorf("listed %s", body)
+				want := `"access":[{"displayName":"Scout","kind":"agent","principalID":"` + scoutAgent.String() + `"},{"displayName":"build","kind":"job","principalID":"` + buildJob.String() + `","repository":"website"}]`
+				if got := decode[SecretList](t, body); len(got.Secrets) != 1 || got.Secrets[0].Name != "npm" || strings.Contains(string(body), "token") || !strings.Contains(string(body), want) {
+					t.Errorf("listed %s, want %s", body, want)
 				}
 			}},
 		{name: "list the repository's", viewer: olivia, method: "GET", path: func(f *orgFixture) string { f.withSecrets(); return "/v1/orgs/acme/repos/website/secrets" }, wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[SecretList](t, body); len(got.Secrets) != 1 || got.Secrets[0].Name != "deploy" {
+				if got := decode[SecretList](t, body); len(got.Secrets) != 1 || got.Secrets[0].Name != "deploy" || !strings.Contains(string(body), `"access":[]`) {
 					t.Errorf("listed %s", body)
 				}
 			}},
@@ -119,7 +133,7 @@ func TestSecretAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "get one", viewer: olivia, method: "GET", path: npmPath(""), wantStatus: 200, wantHeader: http.Header{"Etag": []string{`"1"`}},
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				if got := decode[Secret](t, body); got.Name != "npm" || got.CreatedByID == nil || *got.CreatedByID != f.olivia.User.ID {
+				if got := decode[Secret](t, body); got.Name != "npm" || got.CreatedByID == nil || *got.CreatedByID != f.olivia.User.ID || got.Access != nil {
 					t.Errorf("got %s", body)
 				}
 			}},
@@ -188,7 +202,7 @@ func TestSecretAccessAPI(t *testing.T) {
 			}},
 		{name: "list the repository's jobs", viewer: olivia, method: "GET", path: func(f *orgFixture) string { f.withSecrets(); return "/v1/orgs/acme/repos/website/jobs" }, wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[struct{ Jobs []Grantee }](t, body); len(got.Jobs) != 1 || got.Jobs[0].PrincipalID != buildJob || got.Jobs[0].Kind != GranteeKindJob {
+				if got := decode[struct{ Jobs []Grantee }](t, body); len(got.Jobs) != 1 || got.Jobs[0].PrincipalID != buildJob || got.Jobs[0].Kind != GranteeKindJob || got.Jobs[0].Repository == nil || *got.Jobs[0].Repository != "website" {
 					t.Errorf("jobs = %s", body)
 				}
 			}},

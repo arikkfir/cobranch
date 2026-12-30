@@ -192,20 +192,24 @@ func (s *Store) label(secret secrets.Secret) secrets.Label {
 	return l
 }
 
-// Access lists the principals holding a grant on the secret, by display name.
-func (s *Store) Access(ctx context.Context, id uuid.UUID) ([]secrets.Principal, error) {
-	var out []secrets.Principal
+// Access lists the principals holding a grant on each of the organization's secrets that ids names, by display name.
+func (s *Store) Access(ctx context.Context, orgID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID][]secrets.Principal, error) {
+	out := map[uuid.UUID][]secrets.Principal{}
 	for _, g := range s.Orgs.Grants {
-		if g.Scope != auth.ScopeSecret || g.ScopeID != id || slices.ContainsFunc(out, func(p secrets.Principal) bool { return p.ID == g.Principal }) {
+		if g.Scope != auth.ScopeSecret || !slices.Contains(ids, g.ScopeID) || slices.ContainsFunc(out[g.ScopeID], func(p secrets.Principal) bool { return p.ID == g.Principal }) {
 			continue
 		}
-		p, err := s.Principal(ctx, s.Secrets[id].OrgID, g.Principal)
+		p, err := s.Principal(ctx, orgID, g.Principal)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, p)
+		p.RepoID = s.Others[p.ID].RepoID
+		p.Repo = s.Slugs[p.RepoID]
+		out[g.ScopeID] = append(out[g.ScopeID], p)
 	}
-	slices.SortFunc(out, func(a, b secrets.Principal) int { return strings.Compare(a.DisplayName, b.DisplayName) })
+	for _, principals := range out {
+		slices.SortFunc(principals, func(a, b secrets.Principal) int { return strings.Compare(a.DisplayName, b.DisplayName) })
+	}
 	return out, nil
 }
 
@@ -214,7 +218,9 @@ func (s *Store) Jobs(_ context.Context, orgID, repoID uuid.UUID) ([]secrets.Prin
 	var out []secrets.Principal
 	for _, o := range s.Others {
 		if o.OrgID == orgID && o.RepoID == repoID && o.Principal.Kind == auth.KindJob {
-			out = append(out, o.Principal)
+			p := o.Principal
+			p.RepoID, p.Repo = o.RepoID, s.Slugs[o.RepoID]
+			out = append(out, p)
 		}
 	}
 	slices.SortFunc(out, func(a, b secrets.Principal) int { return strings.Compare(a.DisplayName, b.DisplayName) })
