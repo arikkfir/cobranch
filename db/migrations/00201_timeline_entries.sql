@@ -51,10 +51,10 @@ $$;
 -- found ID use the index of branches.
 
 -- What the entries of an event are: an issue's, on the issue; its link to a branch, on the branch too; a push, on each
--- branch it brought to a commit; what happened to a branch or its auto-merge, on the branch; and a waiting delivery's
--- start by a member, on the delivery. An issue shared or unshared gives none, as its subject is whom it is shared with:
--- who may read an issue takes a permission of its own to see. A push that restored a branch gives none beside
--- branch.restored.
+-- branch it brought to a commit, with how many commits the whole push was the first to bring; what happened to a branch or
+-- its auto-merge, on the branch; and a waiting delivery's start by a member, on the delivery. An issue shared or unshared
+-- gives none, as its subject is whom it is shared with: who may read an issue takes a permission of its own to see. A push
+-- that restored a branch gives none beside branch.restored.
 CREATE VIEW timeline_of_events WITH (security_invoker = true) AS
 SELECT e.id AS event_id, i.org_id, i.id AS issue_id, NULL::uuid AS branch_id, NULL::uuid AS delivery_id,
     CASE WHEN e.kind IN ('issue.created', 'issue.imported') OR e.kind LIKE 'issue.drive\_%' THEN 'action' ELSE 'change' END AS type,
@@ -72,9 +72,9 @@ WHERE e.kind IN ('issue.branch_linked', 'issue.branch_unlinked')
 UNION ALL
 SELECT e.id, b.org_id, NULL, b.id, NULL, 'action', e.at, p.id, jsonb_strip_nulls(jsonb_build_object('kind', 'branch.pushed',
     'push', e.details -> 'push', 'head', r.ref ->> 'new', 'previousHead', nullif(r.ref ->> 'old', repeat('0', 40)),
-    'commitCount', (SELECT count(*) FROM commits c WHERE c.first_push_id = (e.details ->> 'push')::uuid AND c.first_branch_id = b.id),
-    'clientID', e.client_id, 'clientName', e.client_name))
-FROM events e CROSS JOIN LATERAL jsonb_array_elements(e.details -> 'refs') r (ref)
+    'commitCount', n.commit_count, 'clientID', e.client_id, 'clientName', e.client_name))
+FROM events e CROSS JOIN LATERAL (SELECT count(*) AS commit_count FROM commits c WHERE c.first_push_id = (e.details ->> 'push')::uuid) n
+CROSS JOIN LATERAL jsonb_array_elements(e.details -> 'refs') r (ref)
 CROSS JOIN LATERAL (SELECT timeline_branch(e.subject_id, substr(r.ref ->> 'name', length('refs/heads/') + 1), e.at) AS id OFFSET 0) f
 JOIN branches b ON b.id = f.id
 LEFT JOIN principals p ON p.id = e.actor_id

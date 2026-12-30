@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -150,6 +151,25 @@ func (f *timelineFixture) livePreview(t *testing.T) uuid.UUID {
 	return b.ID
 }
 
+// liveBranches has Max push sso at d and sso-retries, which adds a commit to it, at e, along with a merge queue's candidate,
+// and has agent Scout start on the issue. It answers the IDs of the two branches and the candidate.
+func (f *timelineFixture) liveBranches(t *testing.T) (sso, retries, candidate uuid.UUID) {
+	t.Helper()
+	ctx, author, shaD, shaE := context.Background(), person("Max", "max@example.com"), strings.Repeat("d", 40), strings.Repeat("e", 40)
+	f.push(t, pushOf(f.website.ID, f.max, "pack-4", []git.RefUpdate{created("sso", shaD), created("sso-retries", shaE), created("cobranch/candidate", shaE)},
+		commit(shaD, author, shaA), commit(shaE, author, shaD)))
+	if err := f.pool.QueryRow(ctx, `SELECT (SELECT id FROM branches WHERE repo_id = $1 AND name = 'sso'), (SELECT id FROM branches WHERE repo_id = $1 AND name = 'sso-retries'),
+		(SELECT id FROM branches WHERE repo_id = $1 AND name = 'cobranch/candidate')`, f.website.ID).Scan(&sso, &retries, &candidate); err != nil {
+		t.Fatal(err)
+	}
+	exec(ctx, t, f.pool, `WITH p AS (INSERT INTO principals (id, kind, display_name, org_id) VALUES (uuidv7(), 'agent', 'Scout', $1) RETURNING id),
+			a AS (INSERT INTO agents (principal_id, org_id, name) SELECT id, $1, 'Scout' FROM p RETURNING principal_id)
+		INSERT INTO agent_tasks (id, org_id, number, agent_id, kind, title, repo_id, issue_id) SELECT uuidv7(), $1, 1, principal_id, 'issue', 'Log in', $2, $3 FROM a`,
+		f.acme.ID, f.website.ID, f.issue.ID)
+	exec(ctx, t, f.pool, "UPDATE agent_tasks SET state = 'running', started_at = now() WHERE issue_id = $1", f.issue.ID)
+	return sso, retries, candidate
+}
+
 // TestTimelinesRecordWhatHappens checks that what happens to an issue, a branch and a delivery leaves an entry on its
 // timeline, by whoever did it, and that a delivery's start and end are on its branch's too.
 func TestTimelinesRecordWhatHappens(t *testing.T) {
@@ -157,6 +177,7 @@ func TestTimelinesRecordWhatHappens(t *testing.T) {
 	f := newTimelineFixture(t)
 	f.live(t)
 	preview := f.livePreview(t)
+	sso, retries, candidate := f.liveBranches(t)
 	main, err := f.s.Subject(context.Background(), f.website.ID, "main")
 	if err != nil {
 		t.Fatal(err)
@@ -167,7 +188,7 @@ func TestTimelinesRecordWhatHappens(t *testing.T) {
 		want    []string
 	}{
 		{"the issue", f.issue.ID, []string{"action issue.created #1 by Olivia", "change issue.branch_linked by Max", "change issue.changed status by Max",
-			"change issue.changed status by Olivia", "change issue.changed status by Olivia"}},
+			"change issue.changed status by Olivia", "change issue.changed status by Olivia", "action issue.task_started #1 by Scout"}},
 		{"the branch", f.branchID, []string{"action branch.pushed at b 1 new by Max", "change issue.branch_linked by Max", "action run.ended succeeded #2 at b by build",
 			"action check.ended failed at b by Nia", "review changes_requested at b by Olivia", "review_comment at b by Olivia", "message by Max",
 			"change branch.description_changed by Max", "action branch.merged at b by Olivia", "action branch.archived at b by Max"}},
@@ -176,6 +197,9 @@ func TestTimelinesRecordWhatHappens(t *testing.T) {
 			"action run.ended cancelled #1 at a by build"}},
 		{"the delivery", f.deliveryID(t, 1), []string{"action delivery.queued #1 at a by production", "action delivery.started #1 at a by production",
 			"action delivery.ended failed #1 at a by production", "action delivery.retry_due by production"}},
+		{"a branch pushed with another", sso, []string{"action branch.pushed at d 2 new by Max"}},
+		{"the other branch", retries, []string{"action branch.pushed at e 2 new by Max"}},
+		{"a merge queue's candidate", candidate, nil},
 		{"the preview's branch", preview, []string{"action branch.pushed at c 1 new by Nia", "action branch.conflicted at c by Cobranch",
 			"action auto_merge.changed on by Olivia", "action auto_merge.changed off at c by Max", "action branch.archived at c by Max",
 			"action run.ended cancelled #4 at c by build", "action delivery.ended cancelled #3 at c by previews", "action branch.restored at c by Max",
@@ -247,6 +271,7 @@ func TestTimelineBackfill(t *testing.T) {
 	f := newTimelineFixture(t)
 	f.live(t)
 	f.livePreview(t)
+	f.liveBranches(t)
 	ctx := context.Background()
 	entries := func() []string {
 		t.Helper()
