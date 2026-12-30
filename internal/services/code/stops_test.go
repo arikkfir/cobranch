@@ -100,6 +100,24 @@ func mergedStops(change func(*BranchStops)) BranchStops {
 	})
 }
 
+// secondPushFacts are those of a branch whose second push isn't worked out yet: its new head has no annotation and no
+// review, and its preview holds the head before, of which its requirements still say check and review.
+func secondPushFacts(check, review Check) StopFacts {
+	return readyFacts(func(f *StopFacts) {
+		f.Status, f.PushPending, f.Checks = StatusProcessing, true, []Check{check, review, threadsCheck(0), issueCheck(true)}
+		f.Annotations, f.Reviews, f.Previews = nil, nil, []EnvironmentFacts{environmentAt("preview", mainHead, Synced, Healthy)}
+	})
+}
+
+// secondPushStops are what a member reads of secondPushFacts, whose base requires approvalCount approvals.
+func secondPushStops(approvalCount int) BranchStops {
+	return readyStops(func(s *BranchStops) {
+		s.At, s.Push.State, s.Preview.State, s.Queue.State = StopPush, StopRunning, StopRunning, StopNotStarted
+		s.Checks = ChecksStop{State: StopNotStarted, Count: 1, RequiredCount: 1, FailedNames: []string{}}
+		s.Review = ReviewStop{State: StopWaiting, RequiredCount: approvalCount}
+	})
+}
+
 // stopsTests are a branch from its push to where its merge runs, and those that stray from the way.
 var stopsTests = []struct {
 	name  string
@@ -110,8 +128,17 @@ var stopsTests = []struct {
 	{"its push not worked out yet", StopFacts{PushedAt: stopsPushedAt, Head: branchHead, Queue: &QueueFacts{}},
 		BranchStops{At: StopPush, Push: PushStop{State: StopRunning, PushedAt: stopsPushedAt}, Checks: noChecks, Preview: PreviewStop{State: StopSkipped, Environments: []StopEnvironment{}},
 			Review: ReviewStop{State: StopSkipped}, Queue: &QueueStop{State: StopNotStarted}, Live: LiveStop{State: StopSkipped, Environments: []StopEnvironment{}}}},
-	{"a second push not worked out yet, whose last checks still stand", readyFacts(func(f *StopFacts) { f.Status = StatusProcessing }), readyStops(func(s *BranchStops) {
+	{"a push that moved its base not worked out yet", readyFacts(func(f *StopFacts) { f.Status, f.PushPending = StatusProcessing, true }), readyStops(func(s *BranchStops) {
 		s.At, s.Push.State, s.Queue.State = StopPush, StopRunning, StopNotStarted
+	})},
+	{"a second push not worked out yet, once the first met every requirement", secondPushFacts(annotatedCheck("ci/test", AnnotationSuccessful), approvedCheck(1, 1)), secondPushStops(1)},
+	{"a second push not worked out yet, while the checks of the first run", secondPushFacts(annotatedCheck("ci/test", AnnotationInProgress), approvedCheck(0, 1)), secondPushStops(1)},
+	{"a second push not worked out yet, while an agent reads the first", secondPushFacts(annotatedCheck("ci/test", AnnotationSuccessful), Check{Kind: CheckReviewer, PrincipalID: stopPeople.dana.ID, Reviewer: ReviewerRunning}), secondPushStops(0)},
+	{"a second push not worked out yet, once the required reviewer approved the first", secondPushFacts(annotatedCheck("ci/test", AnnotationSuccessful), Check{Kind: CheckReviewer, PrincipalID: stopPeople.dana.ID, Reviewer: ReviewerApproved, Met: true}), secondPushStops(0)},
+	{"a push that moved its base not worked out yet, with its required reviewer's approval", readyFacts(func(f *StopFacts) {
+		f.Status, f.PushPending, f.Checks[1] = StatusProcessing, true, Check{Kind: CheckReviewer, PrincipalID: stopPeople.dana.ID, Reviewer: ReviewerApproved, Met: true}
+	}), readyStops(func(s *BranchStops) {
+		s.At, s.Push.State, s.Queue.State, s.Review.RequiredCount = StopPush, StopRunning, StopNotStarted, 0
 	})},
 	{"nothing to merge", readyFacts(func(f *StopFacts) {
 		f.Status, f.CommitCount, f.Annotations, f.Reviews, f.Previews = StatusEmpty, &noCommits, nil, nil, nil

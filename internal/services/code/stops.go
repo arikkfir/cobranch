@@ -132,6 +132,9 @@ type StopFacts struct {
 	// Status and Checks are the branch's as a request to merge, "" and none until a push worked them out.
 	Status BranchStatus
 	Checks []Check
+	// PushPending is whether a push that moved it or its base waits to be worked out, until which Checks are those of
+	// before it.
+	PushPending bool
 	// CommitCount is how many commits it brings, or brought once it merged; nil when unknown.
 	CommitCount *int
 	PushedAt    time.Time
@@ -185,6 +188,9 @@ type QueueFacts struct {
 
 // StopsOf works out a branch's stops from f.
 func StopsOf(f StopFacts) BranchStops {
+	if f.waitsForPush() {
+		f.Checks = headChecks(f)
+	}
 	stops := BranchStops{At: stopAt(f), Push: pushStop(f), Checks: checksStop(f), Preview: previewStop(f), Review: reviewStop(f), Queue: queueStop(f), Live: liveStop(f)}
 	if f.Archived && !f.Merged {
 		for _, state := range []*StopState{&stops.Checks.State, &stops.Preview.State, &stops.Review.State} {
@@ -219,9 +225,33 @@ func stopAt(f StopFacts) Stop {
 	return StopQueue
 }
 
-// waitsForPush is whether the branch waits for a push to be worked out: it is Processing, and nothing it requires runs.
+// waitsForPush is whether the branch waits for a push to be worked out.
 func (f StopFacts) waitsForPush() bool {
-	return !f.Archived && (f.Status == "" || (f.Status == StatusProcessing && !slices.ContainsFunc(f.Checks, Check.pending)))
+	return !f.Archived && (f.Status == "" || f.PushPending)
+}
+
+// headChecks are f's checks as the annotations and the reviews of its head meet them, for a branch that waits for a push:
+// those it has may be of the commit it was at before.
+func headChecks(f StopFacts) []Check {
+	latest := Latest(f.Reviews)
+	checks := make([]Check, 0, len(f.Checks))
+	for _, c := range f.Checks {
+		switch c.Kind {
+		case CheckAnnotation:
+			c.Status = ""
+			if i := slices.IndexFunc(f.Annotations, func(a Annotation) bool { return a.Name == c.Name }); i >= 0 {
+				c.Status = f.Annotations[i].Status
+			}
+			c.Met = c.Status == AnnotationSuccessful
+		case CheckApprovals:
+			c = approvalsCheck(c.Required, latest, f.Authors, nil)
+		case CheckReviewer:
+			c.Reviewer = ""
+			c.Met = slices.ContainsFunc(latest, func(r Review) bool { return approvesAsOther(r, f.Authors) && r.Reviewer.ID == c.PrincipalID })
+		}
+		checks = append(checks, c)
+	}
+	return checks
 }
 
 // isJobCheck is whether c is of an annotation other than a delivery's.
