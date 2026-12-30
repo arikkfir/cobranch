@@ -25,7 +25,8 @@ const repoSubject = (org, repo, orgCan) => privateSubject("repo:" + org.slug + "
 // instead, its allowed(can, orgCan), when it has one, says whether the viewer may open it, and its accepts(rest), when it has one,
 // which parts it shows. Its heading, true or a function of rest, says whether the repository's heading and tabs show
 // above it (a page about one branch, commit or run shows its own instead); its crumbs name it in the breadcrumbs after
-// the repository, and its subject and placement the conversation that shows with it (lib/conversationhost.js). Its told
+// the repository, its list(ctx), when it has one, answers the list that what it shows is one of, to which Escape returns
+// (lib/layout.js frame), and its subject and placement the conversation that shows with it (lib/conversationhost.js). Its told
 // answers what its tab says of it, { note, count }, from how the repository stands (ctx.standing), or, for one with a
 // count(ctx), from the number that answers; a tab whose nav has a glyph is no Tile but that icon beside Clone.
 // A page whose address doesn't hold the name of
@@ -71,7 +72,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
   const headed = pageModule.heading === undefined || (typeof pageModule.heading === "function" ? pageModule.heading(rest) : pageModule.heading);
   const heading = headed ? repositoryHeading(ctx, tabs, tabOf || "") : null, head = heading && heading.el;
   const main = frame({ org, can: orgCan, crumbs: [orgCrumb, { label: repo.slug, href: root, code: true }, ...crumbsOf(pageModule, ctx)],
-    subject: subjectOf(pageModule, ctx, repoSubject(org, repo, orgCan)), head });
+    subject: subjectOf(pageModule, ctx, repoSubject(org, repo, orgCan)), head, list: pageModule.list?.(ctx) });
   const { el: error, fail } = failure();
   const carriedErr = carried;
   if (carriedErr) {

@@ -273,5 +273,8 @@ function keyed(t, e) {
   } else if (e.key === "Enter" && el) {
     const issue = issueOf(t, el);
     if (issue) go(issuePath(t.org, issue));
-  } else if (e.key === "Escape" && t.selection.numbers.size) selectNone(t);
+  } else if (e.key === "Escape" && t.selection.numbers.size) {
+    e.preventDefault();
+    selectNone(t);
+  }
 }

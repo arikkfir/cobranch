@@ -28,6 +28,7 @@ export const under = "branches";
 export const heading = false;
 export const accepts = (rest) => rest.length === 1;
 export const crumbs = ({ rest }) => [{ label: shortSHA(rest[0]), code: true }];
+export const list = ({ root }) => root + "/commits";
 
 // The page follows its annotations and its reviews. A visitor reads only the commits that a live branch or a tag reaches,
 // so one that the API answers 404 for is not public to them, as far as they can tell.

@@ -8,7 +8,7 @@ import { app, answers, asked, hold, resizeWindow, settled, statuses, tellWindow 
 const { branchSubject } = await import("../public/assets/lib/chat.js");
 const { h } = await import("../public/assets/lib/dom.js");
 const { frame, showMove } = await import("../public/assets/lib/layout.js");
-const { closeOverPage, compose, converse, conversationElement, goToThread, openMessage, openThread, setOpen } = await import("../public/assets/lib/conversationhost.js");
+const { closeConversationOver, closeOverPage, compose, converse, conversationElement, goToThread, openMessage, openThread, setOpen } = await import("../public/assets/lib/conversationhost.js");
 const { showShellPage, subjectOf: subjectOfPage } = await import("../public/assets/lib/organization.js");
 const { showHome } = await import("../public/assets/pages/home.js");
 const state = await import("../public/assets/lib/state.js");
@@ -68,6 +68,19 @@ test("the keys open it where only a phone's header shows, and give its button th
   conversationElement().querySelector("button").focus();
   pressKeys();
   assert.deepEqual([isOpen(), document.activeElement === ofPhone], [false, true]);
+});
+
+test("Escape closes a conversation over the page, and leaves one beside it", async (t) => {
+  const cases = [{ name: "one over the page", placement: "over", want: [true, false, true] }, { name: "one beside it", placement: "beside", want: [false, true, false] }, { name: "one that is closed", placement: "over", isClosed: true, want: [false, false, false] }];
+  for (const { name, placement, isClosed, want } of cases) {
+    await t.test(name, async () => {
+      await show(placed("branch:x", placement));
+      setOpen(!isClosed);
+      await settled();
+      if (!isClosed) conversationElement().querySelector("button").focus();
+      assert.deepEqual([closeConversationOver(), isOpen(), buttons().includes(document.activeElement)], want);
+    });
+  }
 });
 
 test("a page without a conversation", async (t) => {

@@ -20,7 +20,11 @@ let drawn = null; // { key, hint, bar, fill, text, stop } of the bar drawn: its 
 let failed = null; // { el, key, isHere } of the notice over the bar that something failed, if any: the key of the subject it is about, and whether its words are in the bar
 let moveCount = 0; // how often the viewer moved on to another page
 let isLeaving = false; // whether they did, and the page there doesn't show yet
-const el = h("div", { class: "app-ask-bar", hidden: true, onkeydown: (e) => { if (e.key === "Escape" && isOpen()) close(); } });
+const el = h("div", { class: "app-ask-bar", hidden: true, onkeydown: (e) => {
+  if (e.key !== "Escape" || !isOpen()) return;
+  e.preventDefault();
+  close();
+} });
 const button = askButton({ hidden: true, "aria-expanded": "false", onclick: () => { setOpen(true); drawn.text.focus(); } });
 
 // askBarElement is what holds the bar, and askBarButton the round button that opens it on a phone.

@@ -1,11 +1,11 @@
 // Tests of the Console's keyboard shortcuts (lib/shortcuts.js): the conversation's is ⌘J on a Mac and Ctrl+J
 // elsewhere, with no other modifier, and the palette's the same with K; and toggleConversation answers it only once a
 // press and only where a toggle of the conversation's shows; ⌘Enter (Ctrl+Enter elsewhere) in a text area sends its form
-// as its button would, and only while it can be sent. Run with `node --test web/console/tests/`.
+// as its button would, and only while it can be sent; and Escape leaves the page only when nothing else takes it. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { conversationKey, conversationKeyARIA, conversationKeyName, focusComposer, focusField, hintSend, paletteKey, paletteKeyARIA, paletteKeyName, sendForm, sendKey, sendKeyARIA, sendKeyName, toggleConversation } from "../public/assets/lib/shortcuts.js";
+import { conversationKey, conversationKeyARIA, conversationKeyName, focusComposer, focusField, hintSend, leavePage, paletteKey, paletteKeyARIA, paletteKeyName, sendForm, sendKey, sendKeyARIA, sendKeyName, toggleConversation } from "../public/assets/lib/shortcuts.js";
 
 const key = (over) => ({ key: "j", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...over });
 
@@ -38,6 +38,21 @@ test("focusField", () => {
     focusField({ ...key({ key: "t" }), target: { closest: () => (isTyped ? {} : null) }, preventDefault: () => { seen.prevented = true; }, ...e });
     delete globalThis.document;
     assert.deepEqual(seen, { prevented: want, focused: want }, name);
+  }
+});
+
+test("leavePage", () => {
+  const cases = [
+    { name: "Escape", want: true }, { name: "another key", e: { key: "Enter" } }, { name: "a held Escape, which closed something", e: { repeat: true } }, { name: "with a modifier", e: { shiftKey: true } },
+    { name: "taken by a menu, a card or a list", e: { defaultPrevented: true } }, { name: "in a field", isTyped: true }, { name: "with a dialog open, which the browser closes", hasDialog: true },
+    { name: "on a page of no list", isLeft: false, wantAsked: true },
+  ];
+  for (const { name, e, isTyped, hasDialog, isLeft = true, want = false, wantAsked = want } of cases) {
+    const seen = { prevented: false, asked: false };
+    globalThis.document = { querySelector: () => (hasDialog ? {} : null) };
+    leavePage({ ...key({ key: "Escape" }), target: { closest: () => (isTyped ? {} : null) }, preventDefault: () => { seen.prevented = true; }, ...e }, () => { seen.asked = true; return isLeft; });
+    delete globalThis.document;
+    assert.deepEqual(seen, { prevented: want, asked: wantAsked }, name);
   }
 });
 

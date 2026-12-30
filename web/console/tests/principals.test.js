@@ -10,7 +10,8 @@ import { agentAvatar, machineAvatar, personAvatar } from "../public/assets/lib/u
 
 const acme = { id: "o1", slug: "acme", name: "Acme" };
 const builder = { id: "a1", name: "Builder", username: "builder", description: "Implements issues" };
-Object.assign(globalThis, { window: globalThis, innerHeight: 900, addEventListener() {} });
+const heard = new Map(); // what the page hears of the window, by the event's type
+Object.assign(globalThis, { window: globalThis, innerHeight: 900, addEventListener: (type, listener) => heard.set(type, listener) });
 document.documentElement.clientWidth = 1440;
 
 test("shownPrincipal reads every shape the API names a principal in", () => {
@@ -198,4 +199,19 @@ test("a mention in a document's frame becomes a Principal, which opens its card 
     t.mock.timers.tick(150);
     rendered.remove(); frame.remove();
   }
+});
+
+test("Escape closes the card alone, and the page hears the next one", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const el = principal({ id: "u1", displayName: "Noa Levi", username: "noa" });
+  document.body.append(el);
+  el.dispatchEvent({ type: "focus" });
+  t.mock.timers.tick(0);
+  const pressed = [1, 2].map(() => {
+    let isTaken = false;
+    heard.get("keydown")({ key: "Escape", preventDefault: () => { isTaken = true; } });
+    return [document.body.querySelectorAll(".principal-card").length, isTaken];
+  });
+  assert.deepEqual(pressed, [[0, true], [0, false]]);
+  el.remove();
 });

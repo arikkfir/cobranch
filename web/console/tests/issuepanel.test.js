@@ -55,6 +55,7 @@ globalThis.fetch = async (url, { method = "GET", headers = {}, body: sent } = {}
 };
 const { changeIssues, issuePanel, labelsPatch } = await import("../public/assets/lib/issuepanel.js");
 const { converse, conversationElement, setOpen } = await import("../public/assets/lib/conversationhost.js");
+const { closeSidePanel } = await import("../public/assets/lib/layout.js");
 const { setMe, unfollow } = await import("../public/assets/lib/state.js");
 setMe({ id: "u1" });
 // The conversation is open, so its header names what it is about.
@@ -446,4 +447,15 @@ test("changeIssues sends a few changes at a time, and answers the failures in th
   });
   assert.deepEqual(failures, [["ACME-9", "no 9"], ["ACME-18", "no 18"]]);
   assert.equal(most, 6);
+});
+
+test("the shell closes the panel, which drops the selection, while it is open on the page shown", async () => {
+  issues = [issueOf(1)];
+  const { panel, selection, el } = await shown([1]);
+  assert.deepEqual([closeSidePanel(), selection.numbers.size], [true, 0]);
+  await panel.show();
+  assert.deepEqual([el.hidden, closeSidePanel()], [true, false]);
+  await shown([1]);
+  body.replaceChildren();
+  assert.equal(closeSidePanel(), false, "one of a page that the viewer left");
 });

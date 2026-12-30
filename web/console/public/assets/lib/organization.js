@@ -99,7 +99,8 @@ const orgSubject = (org, can) => privateSubject("org:" + org.slug, org.name, fal
 // organization's name holds, "always" or on a "phone": lib/island.js); its allowed(can, sub, org), when it has one, says whether the viewer may
 // open it (with sub, the part it shows, "" for its own), which sends anyone else to the organization's home; its crumbs name it in the breadcrumbs after the
 // organization, its heading(ctx), when it has one, draws the heading above it (a page whose views are tabs of its
-// own, lib/tabs.js), which its default export is given too, and its subject and placement the conversation that shows with it
+// own, lib/tabs.js), which its default export is given too, its list(ctx), when it has one, answers the list that what it
+// shows is one of, to which Escape returns (lib/layout.js frame), and its subject and placement the conversation that shows with it
 // (lib/conversationhost.js). Every other part of the route is a repository's slug: no repository takes a page's
 // (repos.ReservedSlugs).
 //
@@ -141,7 +142,7 @@ export async function showOrganization(slug, page, sub, rest) {
   const ctx = { org, can, sub, rest, root: base + org.slug };
   const head = pageModule.heading ? pageModule.heading(ctx) : null;
   const crumbs = home ? [crumb] : [crumb, ...crumbsOf(pageModule, ctx)];
-  const main = frame({ org, can, crumbs, subject: subjectOf(pageModule, ctx, orgSubject(org, can)), head });
+  const main = frame({ org, can, crumbs, subject: subjectOf(pageModule, ctx, orgSubject(org, can)), head, list: pageModule.list?.(ctx) });
   return pageModule.default({ org, main, can, sub, rest, head });
 }
 

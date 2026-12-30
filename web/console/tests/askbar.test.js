@@ -509,6 +509,13 @@ test("on a phone its button opens it, and Close, Escape and a move close it", as
     close();
     assert.deepEqual([...isOpen(), document.activeElement === askBarButton()], [false, false, true], name);
   }
+  const presses = [text(), askBarButton()].map((el, i) => {
+    if (!i) askBarButton().click();
+    const event = { type: "keydown", key: "Escape", bubbles: true };
+    el.dispatchEvent(event);
+    return Boolean(event.defaultPrevented);
+  });
+  assert.deepEqual(presses, [true, false], "the Escape that closes it is its own, and the next one is the page's");
   askBarButton().click();
   text().value = "Start with the limit";
   showMove();

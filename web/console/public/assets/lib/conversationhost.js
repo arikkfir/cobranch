@@ -93,6 +93,16 @@ export function closeOverPage() {
   show();
 }
 
+// closeConversationOver closes the conversation that shows over the page, as its button does, which takes the focus from it, and
+// answers whether one did.
+export function closeConversationOver() {
+  if (host.hidden || placementNow() !== "over") return false;
+  const isFocusIn = host.contains(document.activeElement);
+  setOpen(false);
+  if (isFocusIn) shownToggle()?.focus();
+  return true;
+}
+
 const stop = () => {
   if (drawn) drawn.stop.abort();
   drawn = null;

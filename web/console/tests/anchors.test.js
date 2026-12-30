@@ -126,3 +126,17 @@ test("a page that opened at an anchor goes back to it once its document is drawn
     });
   }
 });
+
+test("the page hears an Escape pressed in a document's frame, and no other key", async (t) => {
+  globalThis.KeyboardEvent = class { constructor(type, options) { Object.assign(this, { type, ...options }); } };
+  for (const { name, key, want } of [{ name: "Escape", key: "Escape", want: [{ type: "keydown", key: "Escape", repeat: false, bubbles: true, cancelable: true }] }, { name: "a letter", key: "t", want: [] }]) {
+    await t.test(name, () => {
+      const { frame } = documentIn(null), handed = [], heard = {};
+      frame.contentDocument.addEventListener = (type, listener) => { heard[type] = listener; };
+      frame.dispatchEvent = (event) => handed.push({ ...event });
+      frame.listeners.load();
+      heard.keydown({ key, repeat: false, target: { closest: () => null } });
+      assert.deepEqual(handed, want);
+    });
+  }
+});

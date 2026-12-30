@@ -161,6 +161,9 @@ function watch() {
   watching = true;
   addEventListener("scroll", closeCard, true);
   addEventListener("pointerdown", (e) => { if (card && !card.contains(e.target)) closeCard(); }, true);
-  addEventListener("keydown", (e) => { if (e.key === "Escape" || e.key === "Enter") closeCard(); }, true);
+  addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && card) e.preventDefault(); // which closes the card alone
+    if (e.key === "Escape" || e.key === "Enter") closeCard();
+  }, true);
   addEventListener("popstate", closeCard);
 }

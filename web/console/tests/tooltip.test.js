@@ -153,6 +153,15 @@ test("Escape closes one thing at a time: the tooltip, the menu, which keeps its 
   el.close();
 });
 
+test("Escape goes on to the page past a tooltip that a mouse at rest shows, and not past the keyboard's", () => {
+  const passes = () => { const event = { type: "keydown", key: "Escape", bubbles: true, defaultPrevented: false }; body.dispatchEvent(event); return !event.defaultPrevented; };
+  point(copy);
+  assert.deepEqual([said(), passes(), said()], ["Copy", true, null]);
+  copy.focus();
+  wait(400);
+  assert.deepEqual([said(), passes(), said()], ["Copy", false, null]);
+});
+
 test("a row whose words are cut says them whole, to a mouse and to the keyboard, unless its title says more", async (t) => {
   const cases = [
     { name: "cut", width: 300, want: "release/2026-12-the-long-one" },
