@@ -18,6 +18,8 @@ import (
 	"cobranch.dev/internal/services/publication/publicationtest"
 	"cobranch.dev/internal/services/repos"
 	"cobranch.dev/internal/services/repos/repostest"
+	"cobranch.dev/internal/services/reviewers"
+	"cobranch.dev/internal/services/reviewers/reviewerstest"
 )
 
 // TestPeriodIn checks which days a period covers, in which zone, and which periods are refused.
@@ -97,6 +99,7 @@ type fixture struct {
 	store                *overviewtest.Store
 	repoStore            *repostest.Store
 	checkStore           *publicationtest.Store
+	reviewerStore        *reviewerstest.Store
 	grants               *orgstest.Store
 	limits               fixedLimits
 	service              *overview.Service
@@ -121,8 +124,10 @@ func newFixture(t *testing.T) *fixture {
 	grants.Grant(f.gus.ID, coder.ID, auth.ScopeRepository, f.website)
 	grants.Grant(f.ona.ID, auth.RoleOwner, auth.ScopeOrganization, f.org)
 	authorizer := auth.NewAuthorizer(grants)
-	f.repoStore, f.checkStore = repostest.NewStore(grants), publicationtest.NewStore(grants)
-	f.service = overview.NewService(f.store, authorizer, repos.NewService(f.repoStore, authorizer).WithLimits(&f.limits), publication.NewService(f.checkStore, authorizer), overviewtest.Branches{f.website: 2})
+	f.repoStore, f.checkStore, f.reviewerStore = repostest.NewStore(grants), publicationtest.NewStore(grants), reviewerstest.NewStore(grants)
+	f.reviewerStore.Slugs[f.website] = "website"
+	f.service = overview.NewService(f.store, authorizer, repos.NewService(f.repoStore, authorizer).WithLimits(&f.limits), publication.NewService(f.checkStore, authorizer),
+		reviewers.NewService(f.reviewerStore, authorizer), overviewtest.Branches{f.website: 2})
 	p, err := overview.PeriodIn("2026-11-01", "2026-11-05", "Asia/Jerusalem", time.Now())
 	if err != nil {
 		t.Fatalf("PeriodIn() error = %v", err)

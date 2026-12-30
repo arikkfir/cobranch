@@ -200,7 +200,7 @@ func closedToVisitors() []leak {
 		"/settings-summary", "/attention", "/activity", "/conversation", "/model-providers", "/models", "/invitations", "/join-requests", "/publication-checks"} {
 		cases = append(cases, closed(http.MethodGet, acme+path))
 	}
-	for _, path := range []string{"/access", "/roles", "/secrets", "/mirrors", "/mirror-connection?url=https://github.com/acme/website", "/publication-checks", "/conversation", "/branches/main/viewed",
+	for _, path := range []string{"/access", "/roles", "/settings-summary", "/secrets", "/mirrors", "/mirror-connection?url=https://github.com/acme/website", "/publication-checks", "/conversation", "/branches/main/viewed",
 		"/deleted-branches/gone"} {
 		cases = append(cases, closed(http.MethodGet, website+path))
 	}

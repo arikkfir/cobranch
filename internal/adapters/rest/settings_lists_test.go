@@ -2,6 +2,7 @@ package rest
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -11,7 +12,8 @@ var settingsLists = []string{"/v1/orgs/acme/members", "/v1/orgs/acme/invitations
 
 // pageLists are the lists and figures of Acme's other pages, and of its menus, that a read may wait on.
 var pageLists = []string{"/v1/orgs/acme/repos", "/v1/orgs/acme/tasks", "/v1/orgs/acme/artifacts", "/v1/orgs/acme/overview",
-	"/v1/orgs/acme/attention", "/v1/orgs/acme/activity", "/v1/orgs/acme/usage", "/v1/orgs/acme/settings-summary"}
+	"/v1/orgs/acme/attention", "/v1/orgs/acme/activity", "/v1/orgs/acme/usage", "/v1/orgs/acme/settings-summary",
+	"/v1/orgs/acme/repos/website/settings-summary"}
 
 func TestFollowedListsTagged(t *testing.T) {
 	t.Parallel()
@@ -19,6 +21,10 @@ func TestFollowedListsTagged(t *testing.T) {
 		t.Run(list, func(t *testing.T) {
 			t.Parallel()
 			stale := http.Header{"If-None-Match": {`"stale"`}}
+			unseen := "organization.not_found"
+			if strings.Contains(list, "/repos/") {
+				unseen = "repository.not_found"
+			}
 			runOrgCases(t, []orgCase{
 				{name: "tagged", viewer: olivia, method: "GET", path: fixed(list), wantStatus: 200, wantTag: `"`},
 				{name: "still the list the caller holds", viewer: olivia, method: "GET", path: fixed(list), wantStatus: 304, wantTag: `"`,
@@ -28,7 +34,7 @@ func TestFollowedListsTagged(t *testing.T) {
 				{name: "another list", viewer: olivia, method: "GET", path: fixed(list + "?waitSeconds=15"), header: stale, wantStatus: 200, wantTag: `"`},
 				{name: "a wait without a tag answers at once", viewer: olivia, method: "GET", path: fixed(list + "?waitSeconds=15"), wantStatus: 200},
 				{name: "a wait past 15 seconds", viewer: olivia, method: "GET", path: fixed(list + "?waitSeconds=16"), header: stale, wantStatus: 400, wantCode: "wait.invalid"},
-				{name: "a wait as an outsider", viewer: nia, method: "GET", path: fixed(list + "?waitSeconds=1"), header: stale, wantStatus: 404, wantCode: "organization.not_found"},
+				{name: "a wait as an outsider", viewer: nia, method: "GET", path: fixed(list + "?waitSeconds=1"), header: stale, wantStatus: 404, wantCode: unseen},
 			})
 		})
 	}

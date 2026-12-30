@@ -103,6 +103,19 @@ func (s *OverviewStore) byJob(ctx context.Context, orgID uuid.UUID, repoIDs []uu
 	return out, nil
 }
 
+// RepositorySettingsCounts counts what the parts of the repository's settings hold of its own now (overview.Store).
+func (s *OverviewStore) RepositorySettingsCounts(ctx context.Context, repoID uuid.UUID) (overview.RepositorySettingsCounts, error) {
+	c, err := s.db.Of(Repositories, repoID).RepositorySettingsCounts(ctx, repoID)
+	if err != nil {
+		return overview.RepositorySettingsCounts{}, fmt.Errorf("counting what the settings of repository %s hold: %w", repoID, err)
+	}
+	return overview.RepositorySettingsCounts{
+		Secrets:  overview.SecretsSummary{SecretCount: c.SecretCount},
+		Mirrors:  overview.MirrorsSummary{MirrorCount: c.MirrorCount, WaitingMirrorCount: c.WaitingMirrorCount, FailingMirrorCount: c.FailingMirrorCount},
+		Webhooks: overview.WebhooksSummary{WebhookCount: c.WebhookCount, FailingWebhookCount: c.FailingWebhookCount},
+	}, nil
+}
+
 // SettingsCounts counts what each part of the organization's settings holds now (overview.Store).
 func (s *OverviewStore) SettingsCounts(ctx context.Context, orgID uuid.UUID) (overview.SettingsCounts, error) {
 	c, err := s.db.In(orgID).SettingsCounts(ctx, orgID, time.Now(), auth.AnonymousRoles)

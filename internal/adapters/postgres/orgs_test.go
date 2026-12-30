@@ -430,6 +430,31 @@ func TestOrgStoreLeave(t *testing.T) {
 	}
 }
 
+func TestOrgStoreCountsRoleHolders(t *testing.T) {
+	t.Parallel()
+	f := newOrgFixture(t)
+	ctx := context.Background()
+	for _, holder := range []struct {
+		kind auth.Kind
+		role uuid.UUID
+	}{{auth.KindAPIKey, auth.RoleMember}, {auth.KindAPIKey, auth.RoleMember}, {auth.KindAgent, auth.RoleMember}, {auth.KindAgent, auth.RoleGuest}} {
+		id := uuid.New()
+		exec(ctx, t, f.pool, "INSERT INTO principals (id, kind, display_name, org_id) VALUES ($1, $2, 'Holder', $3)", id, string(holder.kind), f.acme.ID)
+		exec(ctx, t, f.pool, "INSERT INTO grants (principal_id, role_id, scope, scope_id, source) VALUES ($1, $2, 'organization', $3, 'grant')", id, holder.role, f.acme.ID)
+	}
+	roles, err := f.s.Roles(ctx, f.acme.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]orgs.RoleHolders{"Member": {MemberCount: 1, AgentCount: 1, APIKeyCount: 2}, "Guest": {AgentCount: 1}, "Owner": {MemberCount: 1}}
+	for _, r := range roles {
+		h := want[r.Name]
+		if r.Holders != h || r.HolderCount != h.MemberCount+h.AgentCount+h.APIKeyCount {
+			t.Errorf("%s is held by %d, %+v, want %+v", r.Name, r.HolderCount, r.Holders, h)
+		}
+	}
+}
+
 func TestOrgStoreRolesAndExpiry(t *testing.T) {
 	t.Parallel()
 	f := newOrgFixture(t)
