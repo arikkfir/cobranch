@@ -184,16 +184,17 @@ export function purposeOf(b, now = new Date()) {
   return b.ahead ? { words: ["wants to merge " + inFigures(b.ahead, "commit") + " into ", main] } : { words: ["has nothing to merge into ", main] };
 }
 
-// aheadWords is how far b is from its base: "37 commits ahead of main, 5 behind".
+// aheadWords is how far b is from its base: "37 commits ahead of main, 5 behind", or what it brought once it merged.
 export function aheadWords(b) {
+  if (b.status === "merged") return b.stops.push.commitCount ? inFigures(b.stops.push.commitCount, "commit") + " merged into main" : "Merged into main";
   if (b.ahead === undefined) return "Cobranch is counting what it brings";
   if (!b.ahead) return "Nothing ahead of main";
   return inFigures(b.ahead, "commit") + " ahead of main" + (b.behind ? ", " + b.behind + " behind" : "");
 }
 
-// pushSays is what the part Push says of a branch whose commits it can't list: that nobody counted them yet, or that there are
-// none to merge, which mayArchive may archive.
-export const pushSays = (b, mayArchive) => (b.ahead === undefined ? "Its commits and files show here once Cobranch has worked out the push."
+// pushSays is what the part Push says of a branch whose commits it can't list: that main has them, that nobody counted them yet,
+// or that there are none to merge, which mayArchive may archive.
+export const pushSays = (b, mayArchive) => (b.status === "merged" ? "main has every commit of it." : b.ahead === undefined ? "Its commits and files show here once Cobranch has worked out the push."
   : "main has every commit of it already. Push one more" + (mayArchive ? ", or archive it." : "."));
 
 // checksNote is how the checks on commit sha stand, those that b's base asks for or, of a branch that nothing is asked of, all.

@@ -499,12 +499,12 @@ Generated code can be most of a change: a new REST route or GraphQL field brings
 <Flow
   id="fig-console"
   title="The Console reviews where it shows the change"
-  label="A branch’s change has a page of its own, which shows the diff against main one file at a time with the chat’s threads under their lines, and the viewer’s review beside it; the branch’s page has a Reviews panel with each reviewer’s latest verdict on the head and earlier heads folded, and a Reviewers card that asks each agent for another review; a commit’s page lists its reviews and its diff; the requirements panel names the reviews main requires"
+  label="A branch’s change has a page of its own, which shows the diff against main one file at a time with the chat’s threads under their lines, and the viewer’s review beside it; the branch’s page says in a sentence which reviews main still waits for, and its stop Review shows the review that holds the merge, then how each reviewer stands with the head, and asks an agent for another review; a commit’s page lists its reviews and its diff"
   nodes={[
-      { id: 'branch', x: 16, y: 24, w: 236, h: 100, title: '`…/branches/<branch>`', lines: ['Reviews: each reviewer’s verdict', 'on the head; Reviewers asks', 'each agent for another review'], tone: 'accent' },
+      { id: 'branch', x: 16, y: 24, w: 236, h: 100, title: '`…/branches/<branch>`', lines: ['its stop Review: how each', 'reviewer stands with the head;', 'asks an agent for another review'], tone: 'accent' },
       { id: 'changes', x: 270, y: 24, w: 236, h: 100, title: '`…/<branch>?tab=changes`', lines: ['the diff against `main`, a file at', 'a time, threads under their', 'lines; your review beside it'], tone: 'accent' },
       { id: 'commit', x: 524, y: 24, w: 220, h: 100, title: '`…/commits/<sha>`', lines: ['its reviews; its diff', 'against its parent'], tone: 'accent' },
-      { id: 'reqs', x: 16, y: 168, w: 236, h: 52, title: 'Requirements panel', lines: ['approvals and required reviewers from `main`'] },
+      { id: 'reqs', x: 16, y: 168, w: 236, h: 52, title: 'How it stands, in a sentence', lines: ['the reviews `main` still waits for'] },
       { id: 'chat', x: 270, y: 168, w: 236, h: 52, title: 'The branch’s chat', lines: ['the comments’ threads'], tone: 'ai' },
     ]}
   edges={[

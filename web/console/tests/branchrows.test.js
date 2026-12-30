@@ -92,6 +92,7 @@ test("how each reviewer stands", async (t) => {
     { name: "those who can't approve it", b: branch({ checks: [check(noa, "cannot_approve", { reason: "wrote or pushed this head" }), check(reviewer, "not_reviewing"), { kind: "reviewer", name: "ghost", reviewerState: "missing", met: false }] }),
       want: [["ghost", true, "No one has that username.", "Missing", null], ["noa", true, "Wrote or pushed this head.", "Can’t approve", null], ["reviewer", true, "None of its reviewers takes this branch’s push.", "Doesn’t review it", null]] },
     { name: "one since gone", b: branch({ reviews: [review("r1", undefined, "approved")] }), want: [[null, false, null, "Approved", null]] },
+    { name: "one since gone, and one after them", b: branch({ reviews: [review("r1", undefined, "approved"), review("r2", noa, "neutral")] }), want: [[null, false, null, "Approved", null], ["Noa Levi", false, null, "Commented", null]] },
   ];
   for (const { name, b, want } of cases) await t.test(name, () => assert.deepEqual(standing(b), want));
 });

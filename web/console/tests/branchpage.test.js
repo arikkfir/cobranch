@@ -106,6 +106,10 @@ test("the part Push", async (t) => {
   });
   await t.test("a change that can't be read", async () => assert.deepEqual((await branchPageOf(stoppedAt("push"), { answers: { ...commits, "/diff-counts": new Error("No Git server"), "/diff": new Error("No Git server") } })).texts(".branch-files > a"), ["Read the change"]));
   await t.test("nothing to merge", async () => assert.equal((await branchPageOf(stoppedAt("push", { status: "empty", ahead: 0 }))).texts(".branch-note")[0], "main has every commit of it already. Push one more, or archive it."));
+  await t.test("what it merged", async () => {
+    const page = await branchPageOf(stoppedAt("live", { status: "merged", ahead: 0 }), { search: "?tab=push" });
+    assert.deepEqual([page.note(), page.texts(".branch-note")[0]], ["2 commits merged into main", "main has every commit of it."]);
+  });
 });
 
 test("the part Checks", async (t) => {

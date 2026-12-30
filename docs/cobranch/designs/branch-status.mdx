@@ -488,16 +488,16 @@ A merged branch has done its job, and left on the list it crowds the branches st
 
 <Flow
   id="fig-delete-console"
-  title="The Console offers Archive branch to those who may push, and says so when commits would be left behind"
-  label="On a branch’s page, or its row on the repository’s Branches tab: main offers nothing; a viewer without repo.push, or without repo.bypass on a branch /cobranch.yaml names, sees nothing; a Merged or Empty branch gets Archive branch with a plain confirmation; a branch with commits main lacks gets an Archive branch whose confirmation names how many. Merging archives it as the repository's policy says: at once by default, or, under a wait or never, when Archive it once merged is checked, at the head it merged. Afterwards the branch’s address opens the archived branch’s page, and the Branches tab is drawn without the branch"
+  title="The Console offers Archive it to those who may push, and says so when commits would be left behind"
+  label="On a branch’s page, or its row on the repository’s Branches tab: main offers nothing; a viewer without repo.push, or without repo.bypass on a branch /cobranch.yaml names, sees nothing; a Merged or Empty branch gets Archive it with a plain confirmation; a branch with commits main lacks gets an Archive it whose confirmation names how many. Merging archives it as the repository's policy says: at once by default, or, under a wait or never, when Archive it once merged is checked, at the head it merged. Afterwards the branch’s address opens the archived branch’s page, and the Branches tab is drawn without the branch"
   nodes={[
       { id: 'p', kind: 'pill', x: 210, y: 12, w: 240, h: 30, title: 'A branch’s page, or its row' },
       { id: 'd1', kind: 'decision', x: 130, y: 66, w: 400, h: 92, title: 'Is it a branch but `main`, and does the', lines: ['viewer hold `repo.push`, and `repo.bypass`', 'where `/cobranch.yaml` names it?'] },
       { id: 'none', x: 568, y: 88, w: 176, h: 48, title: 'No Archive', tone: 'muted' },
       { id: 'd2', kind: 'decision', x: 150, y: 188, w: 360, h: 76, title: 'Has it commits', lines: ['`main` lacks?'] },
-      { id: 'plain', x: 16, y: 300, w: 200, h: 64, title: 'Archive branch', lines: ['Merged or Empty: a', 'plain confirmation'], tone: 'accent' },
+      { id: 'plain', x: 16, y: 300, w: 200, h: 64, title: 'Archive it', lines: ['Merged or Empty: a', 'plain confirmation'], tone: 'accent' },
       { id: 'merge', x: 232, y: 300, w: 196, h: 64, title: 'Merge', lines: ['archived as the policy says,', 'or once merged, if checked'], tone: 'accent' },
-      { id: 'danger', x: 524, y: 300, w: 220, h: 64, title: 'Archive branch, which', lines: ['says in its confirmation', 'the commits main lacks'], tone: 'danger' },
+      { id: 'danger', x: 524, y: 300, w: 220, h: 64, title: 'Archive it, which', lines: ['says in its confirmation', 'the commits main lacks'], tone: 'danger' },
       { id: 'gone', x: 16, y: 414, w: 728, h: 52, title: 'The archived branch’s page, or the Branches tab without it', lines: ['who archived it and when, its head, and what it was: its changes, jobs and deliveries; its merge is in `main`’s history'], tone: 'success' },
     ]}
   edges={[
@@ -518,7 +518,7 @@ A merged branch has done its job, and left on the list it crowds the branches st
   A branch of that name pushed again later is a new branch, and its page shows it instead. What the Console says is Archive, since a branch whose ref is removed is [archived](./branch-archiving.mdx#in-the-console) ([ENG-320](https://linear.app/arikkfir/issue/ENG-320)).
 </Flow>
 
-- **A branch's page** offers Archive branch, in its menu, to a viewer who may archive it: a plain confirmation on a Merged or Empty branch, and on any other one that names how many commits `main` lacks. It archives at the head the page shows.
+- **A branch's page** offers Archive it, in its menu and, once it merged, beside its tools, to a viewer who may archive it: a plain confirmation on a Merged or Empty branch, and on any other one that names how many commits `main` lacks. It archives at the head the page shows.
 - **A repository's Branches tab** offers the same on each branch's row, main's excepted, to a viewer who may archive that branch: an archive icon at the row's end, so cleaning up merged branches needs no visit to each one ([ENG-314](https://linear.app/arikkfir/issue/ENG-314)). It asks with the same confirmation, archives at the head the list shows, and draws the list again without the branch.
 - **Merging says what the repository's archive policy does with the branch** ([branch archiving](./branch-archiving.mdx#in-the-console)): under the default, `merged: 0d`, that merging archives it, with nothing to choose. Under a wait or `never` it offers Archive it once merged, unchecked, next to the Merge button. The Console then merges, and archives the branch at the head it merged; a branch that moved in between is kept, and the merge stands.
 - **The branch's address then opens the archived branch's page,** `…/archived/<id>`, since `GET …/branches/{branch}` answers only for a live one: the latest branch archived under that name, which [the archived branch's page](./branch-archiving.mdx#in-the-console) describes.

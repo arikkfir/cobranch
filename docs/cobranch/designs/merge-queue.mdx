@@ -23,7 +23,7 @@ So `main` only ever gets a commit that the queue just ran to the end. Whatever r
   title="Branches join a queue; the first is tested with main merged in, then lands or leaves"
   label="Someone who may merge adds Ready branches to the queue by turning on their auto-merge. The queue keeps them in the order they joined. For the first branch, the Git server builds a candidate: main and the branch merged. The candidate goes on branch cobranch/queue/17, and the jobs and deliveries a push of the branch would run, run on it. Once they all ended, none failed and the annotations main requires passed, main moves to the candidate. If any of them fails, the branch is ejected: its auto-merge goes off and it says why. Either way, the next branch in the queue gets its candidate."
   nodes={[
-      { id: 'add', x: 16, y: 16, w: 208, h: 64, title: 'Ready branches join', lines: ['Queue when ready:', 'auto-merge, `repo.merge`'] },
+      { id: 'add', x: 16, y: 16, w: 208, h: 64, title: 'Ready branches join', lines: ['Merge when ready:', 'auto-merge, `repo.merge`'] },
       { id: 'q', kind: 'store', x: 256, y: 12, w: 200, h: 76, title: 'The queue', lines: ['1 feature/login', '2 fix/typo · 3 add-sso'], tone: 'accent' },
       { id: 'c', x: 488, y: 16, w: 256, h: 64, title: 'A candidate for the first', lines: ['`main` and feature/login', 'merged in one commit'], tone: 'accent' },
       { id: 'run', x: 488, y: 240, w: 256, h: 64, title: 'Its jobs and deliveries run', lines: ['on branch `cobranch/queue/17`, as', 'a push of feature/login would'] },
@@ -164,7 +164,7 @@ Every job and every delivery reports an annotation on the commit it ran on. The 
       { id: 'ctl', name: 'Controller' },
     ]}
   steps={[
-      { from: 'who', to: 'pg', text: 'Queue when ready: auto-merge on, through the REST server', wrap: 190 },
+      { from: 'who', to: 'pg', text: 'Merge when ready: auto-merge on, through the REST server', wrap: 190 },
       { from: 'pg', to: 'pg', text: 'same transaction: Ready, so it joins the queue, 1st; notify', wrap: 230 },
       { from: 'git', to: 'pg', text: 'claim the first branch; still Ready? may Dana still merge?', wrap: 200 },
       { from: 'git', to: 'git', text: 'build the candidate: merge `main`’s tip and the head', wrap: 160 },

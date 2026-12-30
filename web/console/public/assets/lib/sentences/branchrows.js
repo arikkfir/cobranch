@@ -116,7 +116,7 @@ function standsOf({ agent, task, check }, review, head) {
 // newest first. A review whose author is gone has no reviewer.
 export function reviewersIn(b) {
   const reviews = b.commit?.reviews ?? [], checks = (b.checks ?? []).filter((c) => c.kind === "reviewer"), items = reviewersOf(b);
-  const isListed = (id, name) => items.some((item) => (id ? item.reviewer.id === id : item.username === name));
+  const isListed = (id, name) => items.some((item) => (id ? item.reviewer?.id === id : item.username === name));
   for (const c of checks) if (!isListed(c.principalID, c.name)) items.push({ reviewer: { id: c.principalID, displayName: c.name }, agent: c.reviewerKind === "agent", username: c.name, task: null, check: c });
   for (const r of latestReviews(reviews)) if (!r.reviewer || !isListed(r.reviewer.id)) items.push({ reviewer: r.reviewer ?? null, agent: r.reviewerKind === "agent", username: r.reviewer?.username ?? "", task: null, check: null, review: r });
   return items.map((item) => {
