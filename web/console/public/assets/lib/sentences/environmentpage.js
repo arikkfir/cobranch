@@ -8,7 +8,7 @@ import { age, andList, cantStart, capitalized, doingOrState, fromNow, plural, sh
 import { candidateFor, candidateWords } from "../mergequeue.js";
 import { chartOf } from "../releases.js";
 import { environmentName, environmentStanding, liveSince, standingName } from "./environments.js";
-import { countOf, sentence, sentences, unstopped } from "./words.js";
+import { countOf, readyWords, sentence, sentences, unstopped } from "./words.js";
 
 // standingWords is how e stands, as its row ends: what its delivery does while one runs, since when it is live, for one of
 // main or of tags, or that it published its tag, when it holds nothing whose health is known, else its standing.
@@ -92,12 +92,6 @@ export const replaces = (d) => ended(d) && d.state === "succeeded" && !d.dryRun;
 // firstWords is what e's page says in place of deliveries while it has none.
 export const firstWords = (e) => (candidateFor(e.candidate, e.branch) ? "No deliveries yet. The merge queue delivers the candidate's commit here."
   : "No deliveries yet. " + (e.branch ? "A push to " + e.branch : "A tag that its target matches") + " delivers it.");
-
-// readyWords says how much of object o is there, for a kind that counts: "3 of 3 ready", or "1 of 1 done" for one that ends.
-export function readyWords(o) {
-  const [count, of] = (o.readiness || "").split("/");
-  return of ? count + " of " + of + (["Job", "CronJob"].includes(o.kind) ? " done" : " ready") : o.readiness || "";
-}
 
 // objectAmount is readyWords, and how old o is.
 export function objectAmount(o) {
