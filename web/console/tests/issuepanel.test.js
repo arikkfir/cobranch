@@ -286,6 +286,36 @@ test("a change that starts an agent on several issues asks first", async (t) => 
   }
 });
 
+test("Give it to an agent assigns one issue to the agent picked, without a question", async (t) => {
+  const assigns = ["issues.read", "issues.write", "agents.assign"], builder = { id: "a1", name: "Builder", kind: "agent" };
+  const given = (el) => all(el).find((x) => x.tagName === "BUTTON" && x.textContent === "Give it to an agent");
+  t.after(() => { choices.agents = []; });
+  await t.test("the agent picked", async () => {
+    choices.agents = [builder];
+    issues = [issueOf(2)];
+    const { el } = await shown([2], assigns);
+    given(el).click();
+    pick("Builder");
+    await wait();
+    assert.deepEqual(patches, [[2, '"2"', { assigneeID: "a1" }]]);
+    assert.equal(body.querySelectorAll("dialog").length, 0);
+  });
+  const cases = [
+    { name: "a viewer who doesn't assign agents", permissions: ["issues.read", "issues.write"] },
+    { name: "an epic", changes: { kind: "epic" } },
+    { name: "an issue an agent works on", changes: { drive: { state: "working" } } },
+    { name: "an organization without agents", agents: [] },
+  ];
+  for (const c of cases) {
+    await t.test("nothing for " + c.name, async () => {
+      choices.agents = c.agents ?? [builder];
+      issues = [issueOf(2, c.changes)];
+      const { el } = await shown([2], c.permissions ?? assigns);
+      assert.equal(given(el), undefined);
+    });
+  }
+});
+
 test("Give them to an agent is there for whoever may assign one that would start", async (t) => {
   const cases = [
     { name: "a viewer who assigns agents", want: true },

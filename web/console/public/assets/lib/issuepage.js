@@ -28,8 +28,8 @@ const visitorCrumbs = (org, main, issue) => recrumb(main, [{ label: org.name, hr
 // other issues, the branches linked to it and its activity, oldest first, under a notice while its agent waits for the
 // viewer, without its comments, which the
 // conversation holds; beside them, its properties, each changed from its menu for a viewer with issues.write on it, from the
-// version the page shows, the agent that works on it (agentAtWork) or Assign to an agent, and for a member whom it is shared with. An epic's page shows its issues (epicSection), at the page's full
-// width, in place of branches and of Assign to an agent, in the view of viewID; epic is the section that shows them
+// version the page shows, the agent that works on it (agentAtWork) or Give it to an agent, and for a member whom it is shared with. An epic's page shows its issues (epicSection), at the page's full
+// width, in place of branches and of Give it to an agent, in the view of viewID; epic is the section that shows them
 // already, when the page draws itself again, with message, what it has to say. It opens the issue by the number its
 // identifier ends in, so a link made before the organization changed its key still opens it. It follows the issue, its
 // activity, its files, its relations and its branches, and draws itself again once one changes, or once the issue is

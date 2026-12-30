@@ -183,7 +183,7 @@
 
 /* Card: a surface that its shadow alone sets off, without an edge, and without a line under its header. */
 .card { display: flex; flex-direction: column; min-width: 0; border-radius: var(--radius-4xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); overflow: hidden; }
-/* A card in a card, as in the issues' side panel, is a part of it, under a line. */
+/* A card in a card is a part of it, under a line. */
 .card > .card { flex: none; border-top: 1px solid var(--color-border-default); border-radius: 0; box-shadow: none; }
 /* A table alone is a card of its own, so in a card it gives up its shadow, and has the card's corners where it starts or
    ends it, so that the ring of one that scrolls follows them. */

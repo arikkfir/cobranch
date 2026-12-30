@@ -155,6 +155,7 @@ test("the side panel's notice says where the agent stands, and what leads there"
       assert.ok(textOf(notice).includes(c.title + c.says), textOf(notice));
       assert.ok(notice.className.split(" ").includes("notice-" + c.tone), notice.className);
       assert.deepEqual(all(notice).filter((x) => x.className.split(" ").includes("button")).map(textOf), c.actions);
+      assert.equal(all(notice).some((x) => x.className === "notice-beneath"), c.actions.length > 0, "a place for buttons");
     });
   }
   assert.equal(agentNotice(pageOf(directs), null), null, "no agent works on the issue");

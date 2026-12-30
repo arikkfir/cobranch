@@ -100,5 +100,6 @@ export function agentNotice(page, drive) {
   const state = agentStateOf(drive), { tone, icon: glyph } = agentStates[state], isStopped = waitsForResume(drive);
   const [text, action = null] = state === "needs_you" ? needOf(page.org, drive, "xs") : [doingOf(page.org, drive, state)];
   const says = state === "needs_you" && !directsAgents(page.can) ? "waits for a person" : stateWords[state];
-  return noticeWith({ tone, lead: icon(glyph), title: drive.agent.displayName + " " + says, text, beneath: [action, pauseButton(page, drive, { build: isStopped ? secondaryButton : ghostButton, hasIcon: false })].filter(Boolean) });
+  const buttons = [action, pauseButton(page, drive, { build: isStopped ? secondaryButton : ghostButton, hasIcon: false })].filter(Boolean);
+  return noticeWith({ tone, lead: icon(glyph), title: drive.agent.displayName + " " + says, text, beneath: buttons.length ? buttons : null });
 }
