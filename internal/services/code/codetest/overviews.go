@@ -12,13 +12,14 @@ import (
 
 // Overviews is what the Store holds of the written overviews: the repositories that ClaimOverview finds due, each once,
 // in order; what SetOverview recorded, and how long DeferOverview held each that failed, by repository ID; the
-// organizations that write none; and what OverviewFacts answers, by repository ID.
+// organizations that write none; and what OverviewFacts and PublicOverview answer, by repository ID.
 type Overviews struct {
 	Due       []code.OverviewDue
 	Looks     map[uuid.UUID]code.OverviewLook
 	Deferred  map[uuid.UUID]time.Duration
 	TurnedOff map[uuid.UUID]bool
 	Facts     map[uuid.UUID]code.OverviewFacts
+	Public    map[uuid.UUID]*code.OverviewText
 }
 
 // ClaimOverview takes the first of Overviews.Due.
@@ -61,4 +62,9 @@ func (s *Store) OverviewFacts(_ context.Context, repoID uuid.UUID) (code.Overvie
 		return code.OverviewFacts{}, repos.ErrNotFound
 	}
 	return facts, s.Fail
+}
+
+// PublicOverview finds the repository's in Overviews.Public.
+func (s *Store) PublicOverview(_ context.Context, repoID uuid.UUID) (*code.OverviewText, error) {
+	return s.Overviews.Public[repoID], s.Fail
 }

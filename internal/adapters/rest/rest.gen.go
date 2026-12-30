@@ -10464,7 +10464,7 @@ type WrittenOverview struct {
 	// Html The overview rendered as a file's html is. It holds no image, and its links lead to files and directories of the repository alone.
 	Html *string `json:"html,omitempty"`
 
-	// State not_needed, Cobranch found a README on main, or no file; off, the organization has Cobranch write none; no_model, it has no default model; writing, the first one is on its way; written, there is one; failed, the last try wrote nothing, and the overview before it, if there is one, stays; unavailable, the installation runs no Git server.
+	// State not_needed, Cobranch found a README on main, or no file; off, the organization has Cobranch write none; no_model, it has no default model; writing, the first one is on its way; written, there is one; failed, the last try wrote nothing, and the overview before it, if there is one, stays; unavailable, the installation runs no Git server, or a visitor has none to read.
 	State WrittenOverviewState `json:"state"`
 
 	// Text The overview, in Markdown; absent without one, as html, commit and writtenAt are.
@@ -10472,7 +10472,7 @@ type WrittenOverview struct {
 	WrittenAt *time.Time `json:"writtenAt,omitempty"`
 }
 
-// WrittenOverviewState not_needed, Cobranch found a README on main, or no file; off, the organization has Cobranch write none; no_model, it has no default model; writing, the first one is on its way; written, there is one; failed, the last try wrote nothing, and the overview before it, if there is one, stays; unavailable, the installation runs no Git server.
+// WrittenOverviewState not_needed, Cobranch found a README on main, or no file; off, the organization has Cobranch write none; no_model, it has no default model; writing, the first one is on its way; written, there is one; failed, the last try wrote nothing, and the overview before it, if there is one, stays; unavailable, the installation runs no Git server, or a visitor has none to read.
 type WrittenOverviewState string
 
 // WrittenOverviewFailure Why the last try to write an overview wrote nothing; absent unless the viewer has org.manage.
@@ -14026,7 +14026,7 @@ type ServerInterface interface {
 	// CreateRepositoryWebhook Adds a webhook to the repository's settings, which Cobranch posts each event of the repository it names to, with a signing secret Cobranch generates, which the answer holds this once; takes webhooks.manage on the repository. It also takes reading what the webhook's events carry, repo.read where it lives and issues.read there for issue.changed and message.posted; 403 webhook.events_forbidden otherwise. Its posts are those of an organization's webhook (createWebhook), and so are its branches, issues and copied headers. A repository keeps at most 20 webhooks (409 webhook.too_many), and without a secrets key to seal with, the answer is 409 secrets_key.missing.
 	// (POST /orgs/{org}/repos/{repo}/webhooks)
 	CreateRepositoryWebhook(w http.ResponseWriter, r *http.Request, org Org, repo Repo)
-	// GetWrittenOverview The overview that Cobranch wrote of a repository without a README, from the code on main, or why there is none. Takes repo.read. Why the last one failed is absent for a viewer without org.manage. With If-None-Match and wait, it waits up to wait seconds for the overview to change before it answers 304, so a client follows it by asking again with the answer's ETag.
+	// GetWrittenOverview The overview that Cobranch wrote of a repository without a README, from the code on main, or why there is none. Takes repo.read. A visitor reads one once it was searched for secrets, and state unavailable until then. Why the last one failed is absent for a viewer without org.manage. With If-None-Match and wait, it waits up to wait seconds for the overview to change before it answers 304, so a client follows it by asking again with the answer's ETag.
 	// (GET /orgs/{org}/repos/{repo}/written-overview)
 	GetWrittenOverview(w http.ResponseWriter, r *http.Request, org Org, repo Repo, params GetWrittenOverviewParams)
 	// ListReviewers The organization's reviewers, oldest first, each an agent of its own, the pushes it reviews and its instructions for them; takes org.read of the viewer's own, so a visitor gets 404. Each names the repositories it takes today among those the viewer reads. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
@@ -75588,7 +75588,7 @@ type StrictServerInterface interface {
 	// CreateRepositoryWebhook Adds a webhook to the repository's settings, which Cobranch posts each event of the repository it names to, with a signing secret Cobranch generates, which the answer holds this once; takes webhooks.manage on the repository. It also takes reading what the webhook's events carry, repo.read where it lives and issues.read there for issue.changed and message.posted; 403 webhook.events_forbidden otherwise. Its posts are those of an organization's webhook (createWebhook), and so are its branches, issues and copied headers. A repository keeps at most 20 webhooks (409 webhook.too_many), and without a secrets key to seal with, the answer is 409 secrets_key.missing.
 	// (POST /orgs/{org}/repos/{repo}/webhooks)
 	CreateRepositoryWebhook(ctx context.Context, request CreateRepositoryWebhookRequestObject) (CreateRepositoryWebhookResponseObject, error)
-	// GetWrittenOverview The overview that Cobranch wrote of a repository without a README, from the code on main, or why there is none. Takes repo.read. Why the last one failed is absent for a viewer without org.manage. With If-None-Match and wait, it waits up to wait seconds for the overview to change before it answers 304, so a client follows it by asking again with the answer's ETag.
+	// GetWrittenOverview The overview that Cobranch wrote of a repository without a README, from the code on main, or why there is none. Takes repo.read. A visitor reads one once it was searched for secrets, and state unavailable until then. Why the last one failed is absent for a viewer without org.manage. With If-None-Match and wait, it waits up to wait seconds for the overview to change before it answers 304, so a client follows it by asking again with the answer's ETag.
 	// (GET /orgs/{org}/repos/{repo}/written-overview)
 	GetWrittenOverview(ctx context.Context, request GetWrittenOverviewRequestObject) (GetWrittenOverviewResponseObject, error)
 	// ListReviewers The organization's reviewers, oldest first, each an agent of its own, the pushes it reviews and its instructions for them; takes org.read of the viewer's own, so a visitor gets 404. Each names the repositories it takes today among those the viewer reads. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.

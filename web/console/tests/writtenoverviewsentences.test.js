@@ -15,10 +15,10 @@ const said = (text, toModels) => ({ title: "There is no README.md", text, toMode
 test("overviewNotice", async (t) => {
   const byCobranch = (text, toModels = null) => ({ title: "Cobranch wrote this overview", text, byCobranch: true, toModels });
   const cases = [
-    { name: "written", overview: written, want: byCobranch("From the code at 8d10c4e, 40 minutes ago. It follows the code, until a README.md takes its place.") },
+    { name: "written", overview: written, want: byCobranch("By a model, from the code at 8d10c4e, 40 minutes ago. It follows the code, until a README.md takes its place.") },
     { name: "a newer one failed, to who manages the models", overview: { ...written, state: "failed", writtenAt: ago(3 * day), failure }, manages: true,
-      want: byCobranch("From the code at 8d10c4e, 3 days ago. A newer one failed 2 hours ago: Anthropic refused the key.", "Open Models") },
-    { name: "a newer one failed, to anyone else", overview: { ...written, state: "failed" }, want: byCobranch("From the code at 8d10c4e, 40 minutes ago. A newer one failed, and Cobranch tries again by itself.") },
+      want: byCobranch("By a model, from the code at 8d10c4e, 3 days ago. A newer one failed 2 hours ago: Anthropic refused the key.", "Open Models") },
+    { name: "a newer one failed, to anyone else", overview: { ...written, state: "failed" }, want: byCobranch("By a model, from the code at 8d10c4e, 40 minutes ago. A newer one failed, and Cobranch tries again by itself.") },
     { name: "being written", overview: { state: "writing" },
       want: { title: "Cobranch is writing an overview", text: "From the code at 3c91f0e, because there is no README.md. It takes a minute or two, and appears here by itself.", byCobranch: true } },
     { name: "the first one failed, to who manages the models", overview: { state: "failed", failure }, manages: true,

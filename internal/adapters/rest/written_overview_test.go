@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 )
 
@@ -46,6 +47,17 @@ func TestWrittenOverview(t *testing.T) {
 			}},
 		{name: "what the caller holds", viewer: olivia, method: "GET", path: onWrittenOverview(overview), wantStatus: 304,
 			headerFor: func(f *orgFixture) http.Header { return held(olivia, onWrittenOverview(overview))(f) }},
+		{name: "one that was searched for secrets, for a visitor of a public repository", viewer: nia, method: "GET", path: func(f *orgFixture) string {
+			publicAcme(f)
+			f.store.Grant(auth.AnonymousID, auth.RolePublicReader, auth.ScopeRepository, f.website.ID)
+			f.codeStore.Overviews.Public = map[uuid.UUID]*code.OverviewText{f.website.ID: {Markdown: "It launches rockets.", Commit: shaOf("b"), WrittenAt: at}}
+			return onWrittenOverview(overview)(f)
+		}, wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
+			got := decode[WrittenOverview](t, body)
+			if got.State != WrittenOverviewWritten || got.Text == nil || *got.Text != "It launches rockets." || got.Html == nil || got.Failure != nil {
+				t.Errorf("written overview = %s, want the public one", body)
+			}
+		}},
 		{name: "as an outsider", viewer: nia, method: "GET", path: onWrittenOverview(overview), wantStatus: 404, wantCode: "repository.not_found"},
 	})
 }

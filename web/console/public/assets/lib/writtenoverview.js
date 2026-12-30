@@ -2,7 +2,6 @@ import { entryRows } from "./directory.js";
 import { icon } from "./icons.js";
 import { readTagged } from "./live.js";
 import { renderedFrame } from "./markdown.js";
-import { visiting } from "./organization.js";
 import { overviewNotice } from "./sentences/writtenoverview.js";
 import { base } from "./state.js";
 import { secondaryButton } from "./ui/actions.js";
@@ -15,7 +14,7 @@ import { card, cardNote, noticeWith } from "./ui/containers.js";
 // stays as it is, under what the notice says since.
 export async function writtenOverview(ctx, read) {
   const { path, follow } = ctx, address = path + "/written-overview";
-  let { overview, tag } = await readOverview(ctx.org, address);
+  let { overview, tag } = await readOverview(address);
   let notice = noticeOf(ctx, read, overview), body = bodyOf(ctx, read, overview);
   const el = card({}, notice, body);
   const changed = (now) => {
@@ -34,12 +33,10 @@ export async function writtenOverview(ctx, read) {
   return el;
 }
 
-// readOverview reads the overview and its ETag. A visitor reads none, and one that can't be read is left out, as one that
-// an installation can't write: the files are there all the same.
-async function readOverview(org, address) {
-  const none = { overview: { state: "unavailable" }, tag: null };
-  if (visiting(org)) return none;
-  return readTagged(address).then(({ data, tag }) => ({ overview: data, tag }), () => none);
+// readOverview reads the overview and its ETag. One that can't be read is left out, as one that an installation can't
+// write: the files are there all the same.
+function readOverview(address) {
+  return readTagged(address).then(({ data, tag }) => ({ overview: data, tag }), () => ({ overview: { state: "unavailable" }, tag: null }));
 }
 
 function noticeOf({ org, orgCan }, read, overview) {

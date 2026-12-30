@@ -8777,9 +8777,11 @@ paths:
   /orgs/{org}/repos/{repo}/written-overview:
     get:
       operationId: getWrittenOverview
+      x-visitor: true
       summary: >-
         The overview that Cobranch wrote of a repository without a README, from the code on main, or why there is none.
-        Takes repo.read. Why the last one failed is absent for a viewer without org.manage.
+        Takes repo.read. A visitor reads one once it was searched for secrets, and state unavailable until then. Why
+        the last one failed is absent for a viewer without org.manage.
         With If-None-Match and wait, it waits up to wait seconds for the overview to change before it answers 304, so a
         client follows it by asking again with the answer's ETag.
       parameters:
@@ -15144,7 +15146,7 @@ components:
             not_needed, Cobranch found a README on main, or no file; off, the organization has Cobranch write none;
             no_model, it has no default model; writing, the first one is on its way; written, there is one; failed, the last try
             wrote nothing, and the overview before it, if there is one, stays; unavailable, the installation runs no
-            Git server.
+            Git server, or a visitor has none to read.
           enum: [not_needed, off, no_model, writing, written, failed, unavailable]
           x-enum-varnames: [WrittenOverviewNotNeeded, WrittenOverviewOff, WrittenOverviewNoModel, WrittenOverviewWriting, WrittenOverviewWritten, WrittenOverviewFailed, WrittenOverviewUnavailable]
         text:

@@ -1209,6 +1209,18 @@ func (q *Queries) PublishedOrganization(ctx context.Context, orgID uuid.UUID) (P
 	return i, err
 }
 
+const publishedOverview = `-- name: PublishedOverview :one
+SELECT body FROM written_overviews WHERE repo_id = $1
+`
+
+// PublishedOverview reads the overview that Cobranch wrote of the repository; no row before it looked at it.
+func (q *Queries) PublishedOverview(ctx context.Context, repoID uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, publishedOverview, repoID)
+	var body string
+	err := row.Scan(&body)
+	return body, err
+}
+
 const publishedRepository = `-- name: PublishedRepository :one
 SELECT slug, name, description FROM repositories WHERE id = $1
 `

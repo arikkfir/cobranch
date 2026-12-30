@@ -16,7 +16,6 @@ import (
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/orgs"
 	"cobranch.dev/internal/services/publication"
-	"cobranch.dev/internal/services/repos"
 )
 
 // OverviewsPerPass is the most repositories one RefreshOverviews looks at. The rest wait for the next pass.
@@ -72,7 +71,8 @@ const (
 	OverviewWritten OverviewState = "written"
 	// OverviewFailed: the last try wrote nothing; the one before it, if there is one, stays.
 	OverviewFailed OverviewState = "failed"
-	// OverviewUnavailable: the installation runs no Git server, which writes them.
+	// OverviewUnavailable: the installation runs no Git server, which writes them; or the viewer is a visitor, and there
+	// is none for them to read. They don't learn why.
 	OverviewUnavailable OverviewState = "unavailable"
 )
 
@@ -99,12 +99,13 @@ type OverviewFailure struct {
 type OverviewStore interface {
 	// ClaimOverview finds a repository whose overview is to be looked at again, and holds it for lease, so that nobody
 	// else does: one whose main moved, whose organization's default model is another, whose overview is of another
-	// version, or that is to be asked about by now. One with an overview whose main moved comes first, since that
+	// version or wasn't searched for secrets, or that is to be asked about by now. One with an overview whose main moved comes first, since that
 	// overview may have to go. An organization that writes none, or has no default model that counts, has only its
-	// repositories with an overview due, once main moved. It answers false when none is due. It reads across
+	// repositories with an overview due, once main moved or while it wasn't searched. It answers false when none is due. It reads across
 	// organizations.
 	ClaimOverview(ctx context.Context, version int, lease time.Duration) (OverviewDue, bool, error)
-	// SetOverview records what a look at due left, and lets it go; nothing once its organization turned overviews off.
+	// SetOverview records what a look at due left, whose text was searched for secrets, and lets it go; nothing once its
+	// organization turned overviews off.
 	SetOverview(ctx context.Context, due OverviewDue, version int, look OverviewLook) error
 	// DeferOverview holds due for wait, after which it is due again.
 	DeferOverview(ctx context.Context, due OverviewDue, wait time.Duration) error
@@ -112,6 +113,9 @@ type OverviewStore interface {
 	WritesOverviews(ctx context.Context, orgID uuid.UUID) (bool, error)
 	// OverviewFacts finds what is known of the repository's overview.
 	OverviewFacts(ctx context.Context, repoID uuid.UUID) (OverviewFacts, error)
+	// PublicOverview finds the overview that a visitor of the repository reads, one that was searched for secrets; nil
+	// for none.
+	PublicOverview(ctx context.Context, repoID uuid.UUID) (*OverviewText, error)
 }
 
 // OverviewDue is a repository to look at, claimed: its organization, main's head, the organization's default model now,
@@ -165,8 +169,8 @@ type OverviewCleaner interface {
 	Clean(markdown string, pathOf func(path string) string) (string, error)
 }
 
-// WrittenOverview answers the overview that Cobranch wrote of the repository, or why there is none; it takes repo.read
-// of the viewer's own, so a visitor finds none. Why the last try failed is for who may change the organization's models
+// WrittenOverview answers the overview that Cobranch wrote of the repository, or why there is none; it takes repo.read.
+// A visitor reads one that was searched for secrets, and nothing of why there is none. Why the last try failed is for who may change the organization's models
 // (org.manage).
 func (s *Service) WrittenOverview(ctx context.Context, v Viewer, repoID uuid.UUID) (WrittenOverview, error) {
 	ctx, span := tracer.Start(ctx, "code.Service.WrittenOverview", trace.WithAttributes(attribute.String("cobranch.repository.id", repoID.String())))
@@ -179,25 +183,22 @@ func (s *Service) WrittenOverview(ctx context.Context, v Viewer, repoID uuid.UUI
 // writtenOverview is WrittenOverview without its span.
 func (s *Service) writtenOverview(ctx context.Context, v Viewer, repoID uuid.UUID) (WrittenOverview, error) {
 	visiting, err := s.reads(ctx, v, repoID)
-	switch {
-	case err != nil:
+	if err != nil {
 		return WrittenOverview{}, err
-	case visiting:
-		return WrittenOverview{}, repos.ErrNotFound
 	}
 	if _, none := s.objects.(unavailable); none {
 		return WrittenOverview{State: OverviewUnavailable}, nil
+	}
+	if visiting {
+		return s.publicOverview(ctx, repoID)
 	}
 	facts, err := s.store.OverviewFacts(ctx, repoID)
 	if err != nil {
 		return WrittenOverview{}, fmt.Errorf("finding what is known of the overview: %w", err)
 	}
-	out := WrittenOverview{State: facts.state()}
-	if text := facts.text(); text != nil {
-		out.Text, out.Commit, out.WrittenAt = text.Markdown, text.Commit, text.WrittenAt
-		if out.HTML, err = s.renderOverview(ctx, repoID, *text); err != nil {
-			return WrittenOverview{}, err
-		}
+	out, err := s.showOverview(ctx, repoID, facts.state(), facts.text())
+	if err != nil {
+		return WrittenOverview{}, err
 	}
 	if out.State != OverviewFailed {
 		return out, nil
@@ -212,13 +213,28 @@ func (s *Service) writtenOverview(ctx context.Context, v Viewer, repoID uuid.UUI
 	return out, nil
 }
 
-// renderOverview renders text as the README of its commit would be.
-func (s *Service) renderOverview(ctx context.Context, repoID uuid.UUID, text OverviewText) (string, error) {
+// publicOverview is the overview a visitor of the repository reads.
+func (s *Service) publicOverview(ctx context.Context, repoID uuid.UUID) (WrittenOverview, error) {
+	text, err := s.store.PublicOverview(ctx, repoID)
+	switch {
+	case err != nil:
+		return WrittenOverview{}, fmt.Errorf("finding the overview that visitors read: %w", err)
+	case text == nil:
+		return WrittenOverview{State: OverviewUnavailable}, nil
+	}
+	return s.showOverview(ctx, repoID, OverviewWritten, text)
+}
+
+// showOverview is an overview in state with text, nil for none, rendered as the README of its commit would be.
+func (s *Service) showOverview(ctx context.Context, repoID uuid.UUID, state OverviewState, text *OverviewText) (WrittenOverview, error) {
+	if text == nil {
+		return WrittenOverview{State: state}, nil
+	}
 	f, err := s.render(ctx, repoID, text.Commit, File{Commit: text.Commit, Path: "README.md", Kind: KindBlob, Text: text.Markdown})
 	if err != nil {
-		return "", fmt.Errorf("rendering the overview: %w", err)
+		return WrittenOverview{}, fmt.Errorf("rendering the overview: %w", err)
 	}
-	return f.HTML, nil
+	return WrittenOverview{State: state, Text: text.Markdown, HTML: f.HTML, Commit: text.Commit, WrittenAt: text.WrittenAt}, nil
 }
 
 // text is the overview there is; nil for none, also while the organization writes none.
@@ -304,8 +320,8 @@ func (s *Service) refreshOverview(ctx context.Context, due OverviewDue) error {
 }
 
 // lookForOverview says how the overview of the repository due names stands at main's head: whether it needs one,
-// whether the one it has still holds, without the one whose commit left main, and whether the model is to be asked, with
-// what it then reads. AskAfter outlives a README, so nobody has the model asked more often by adding one and removing it.
+// whether the one it has still holds, without one whose commit left main or that holds a secret, and whether the model
+// is to be asked, with what it then reads. AskAfter outlives a README, so nobody has the model asked more often by adding one and removing it.
 func (s *Service) lookForOverview(ctx context.Context, due OverviewDue) (OverviewLook, overviewDigest, error) {
 	objects, err := s.objectReaders.OpenObjects(ctx, due.RepoID)
 	if err != nil {
@@ -319,6 +335,10 @@ func (s *Service) lookForOverview(ctx context.Context, due OverviewDue) (Overvie
 	if len(tree.Entries) == 0 || readme(tree.Entries) != nil {
 		return OverviewLook{AskAfter: due.Last.AskAfter}, overviewDigest{}, nil
 	}
+	scanner, err := s.secretScanner(ctx, due.OrgID)
+	if err != nil {
+		return OverviewLook{}, overviewDigest{}, err
+	}
 	look := due.Last
 	look.Needed, look.Pending = true, false
 	if look.Text != nil {
@@ -326,7 +346,7 @@ func (s *Service) lookForOverview(ctx context.Context, due OverviewDue) (Overvie
 		if err != nil {
 			return OverviewLook{}, overviewDigest{}, fmt.Errorf("asking whether main still holds %s: %w", look.Text.Commit, err)
 		}
-		if !held {
+		if !held || len(scanner.Scan([]byte(look.Text.Markdown))) > 0 {
 			look.Text = nil
 		}
 	}
@@ -334,7 +354,7 @@ func (s *Service) lookForOverview(ctx context.Context, due OverviewDue) (Overvie
 		look.Failure = nil
 		return look, overviewDigest{}, nil
 	}
-	digest, err := s.digestOf(ctx, objects, due)
+	digest, err := readDigest(ctx, objects, due.Head, scanner)
 	if err != nil {
 		return OverviewLook{}, overviewDigest{}, err
 	}
@@ -349,14 +369,15 @@ func (s *Service) lookForOverview(ctx context.Context, due OverviewDue) (Overvie
 	return look, digest, nil
 }
 
-// digestOf reads what the model is to read of the repository due names, without any secret that its organization keeps.
-func (s *Service) digestOf(ctx context.Context, objects ObjectReader, due OverviewDue) (overviewDigest, error) {
-	stored, err := s.secretValues.Values(ctx, due.OrgID, publication.MaxSecretCount, publication.MaxSecretsSize)
+// secretScanner finds what looks like a secret, and the values of those that the organization keeps, in what the model is
+// to read and in what it wrote.
+func (s *Service) secretScanner(ctx context.Context, orgID uuid.UUID) (*publication.Scanner, error) {
+	stored, err := s.secretValues.Values(ctx, orgID, publication.MaxSecretCount, publication.MaxSecretsSize)
 	if err != nil {
-		return overviewDigest{}, fmt.Errorf("opening the organization's secrets, to keep them from the model: %w", err)
+		return nil, fmt.Errorf("opening the organization's secrets, to keep them from the overview: %w", err)
 	}
 	scanner, _ := publication.NewScanner(stored) // one too short to search for is too short to keep a secret
-	return readDigest(ctx, objects, due.Head, scanner)
+	return scanner, nil
 }
 
 // writeOverview asks the model to write the overview of the repository due names from digest, and answers look with it,
@@ -398,7 +419,7 @@ func (s *Service) writeOverview(ctx context.Context, due OverviewDue, look Overv
 var errOverviewUnusable = errors.New("the model's answer can't be shown")
 
 // cleanOverview is the overview that answer holds, without what could lead its reader elsewhere; errOverviewUnusable
-// for one that holds none, or far too much.
+// for one that holds none, far too much, or a secret.
 func (s *Service) cleanOverview(answer string, digest overviewDigest) (string, error) {
 	text, err := s.overviewCleaner.Clean(answer, digest.pathOf)
 	switch {
@@ -408,6 +429,8 @@ func (s *Service) cleanOverview(answer string, digest overviewDigest) (string, e
 		return "", fmt.Errorf("%w: it is empty", errOverviewUnusable)
 	case len(text) > maxOverviewSize:
 		return "", fmt.Errorf("%w: it has %d bytes", errOverviewUnusable, len(text))
+	case len(digest.scanner.Scan([]byte(text))) > 0:
+		return "", fmt.Errorf("%w: it holds what looks like a secret", errOverviewUnusable)
 	}
 	return text, nil
 }

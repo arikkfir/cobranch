@@ -5,7 +5,7 @@ description: A repository without a README gets an overview that Cobranch writes
 
 import { Badge } from '@astrojs/starlight/components';
 
-<Badge text="Proposed 2026-12-30" variant="caution" /> · Part of [Flow](./flow.mdx#the-written-overview) · Fills the place of the README on [a repository's home](./repository-home.mdx) · Works beside [repository icons](./repository-icons.mdx) · `KFIRS-983`, `KFIRS-984`
+<Badge text="Proposed 2026-12-30" variant="caution" /> · Part of [Flow](./flow.mdx#the-written-overview) · Fills the place of the README on [a repository's home](./repository-home.mdx) · Works beside [repository icons](./repository-icons.mdx) · `KFIRS-983`, `KFIRS-984`, `KFIRS-985`
 
 A repository opens on its README. When it has none, Cobranch writes an overview from the code: what the software is, how it is laid out, and how to build, run and test it. The organization's default model writes it, on the organization's own key. The text says that Cobranch wrote it and from which commit, and a README replaces it.
 
@@ -72,7 +72,7 @@ Before it is stored, the answer is written again from the Markdown parser's own 
 - links, whose words stay, except to a file or a directory of the repository,
 - tables and footnotes, which it isn't asked for.
 
-The result is read once more. If anything of these is still in it, the answer is refused. An answer that is empty, or longer than 32 KiB, is refused too.
+The result is read once more. If anything of these is still in it, the answer is refused. An answer that is empty, or longer than 32 KiB, is refused too, and so is one in which the scanner finds a secret or a stored value.
 
 ## What it says of itself
 
@@ -84,7 +84,7 @@ The result is read once more. If anything of these is still in it, the answer is
 | `writing`     | The first text is on its way                                    | That Cobranch is writing one                               |
 | `written`     | It has a text, also when the default model was taken away since | The text, the commit it was written from, and when         |
 | `failed`      | The last try wrote nothing                                      | The last text if there is one, and that a newer one failed |
-| `unavailable` | The installation has no Git server                              | No overview                                                |
+| `unavailable` | The installation has no Git server, or a visitor has none       | No overview                                                |
 
 A failure has one of four reasons: `key_missing`, `key_refused`, `provider_failed` and `answer_unusable`. It names the provider. Only who may change the organization's models (`org.manage`) reads it, since nobody else can do something about it. The provider's own words stay in the log.
 
@@ -92,11 +92,32 @@ A failure has one of four reasons: `key_missing`, `key_refused`, `provider_faile
 
 [A repository's home](./repository-home.mdx) reads the overview only where `main` has no README.
 
-- **A notice stands over the overview,** in the colour that Cobranch keeps for what a model wrote. It says that Cobranch wrote the overview, from which commit and when.
+- **A notice stands over the overview,** in the colour that Cobranch keeps for what a model wrote. It says that Cobranch wrote the overview, by a model, from which commit and when.
 - **Without an overview, the notice stands over `main`'s files.** To who may change the organization's models it says what is missing, with a button that leads there.
 - **The page follows it.** An overview takes the files' place as soon as it is written, without the page being drawn again. When a new look finds the same text, the notice alone changes, so nobody loses their place in what they read.
 
 Figma draws [each state on the page](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo/?node-id=422-19170) and [the switch](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo/?node-id=423-10588). Whoever can't change why there is no overview, a visitor among them, reads that there is no README, and nothing more. So does everyone where it is `unavailable`.
+
+## What visitors read
+
+A visitor of a public repository reads its overview as a member does, under the same notice. They read it only once it was searched for secrets, and learn nothing of why there is none.
+
+```mermaid
+flowchart LR
+  T["An overview:<br/>new, or kept by a look"] --> S{"Does it hold<br/>a secret?"}
+  S -- yes --> X["It goes, for everyone"]
+  S -- no --> M["Stored as searched"]
+  M --> R{"Is the repository<br/>public?"}
+  R -- yes --> V["Visitors read it"]
+  R -- no --> C["The check before<br/>publication reads it"]
+  C -- cleared --> V
+```
+
+- **Each look searches the text,** the one just written and the one it keeps, for what looks like a secret and for the organization's stored values. One that holds any goes, for members too.
+- **The database holds visitors to it.** A row remembers the `written_at` of the text that was last searched, and visitors read a row only while that is its `written_at`. A Git server of the release before knows nothing of this, so a text it writes during an upgrade stays hidden until a new one looks at it.
+- **A text from before is due at once.** A repository that turned public earlier shows its overview after the first look at it, which searches it and asks no model.
+- **[The publication check](./publication-check.mdx#what-a-check-reads) reads it too,** as a field of the repository. A finding there holds back the publication like any other, and a new text makes a check stale. It finds what a look couldn't: the value of a secret that was stored after the look.
+- **A value stored after the repository is public** is searched for at the next look, when `main` moves. The repository's other pages aren't searched for it again either.
 
 ## The switch
 
@@ -107,7 +128,7 @@ The organization's setting `writesOverviews`, in the REST API, GraphQL and MCP, 
 
 ## The API
 
-`GET /orgs/{org}/repos/{repo}/written-overview` answers the state, the text in Markdown and rendered as HTML, its commit, when it was written, and the failure. It takes `repo.read`, answers with an ETag, and can be followed. GraphQL has `Repository.writtenOverview`, and agents have the tool `get_written_overview`, whose description tells them to check what it says against the code. Visitors get none yet.
+`GET /orgs/{org}/repos/{repo}/written-overview` answers the state, the text in Markdown and rendered as HTML, its commit, when it was written, and the failure. It takes `repo.read`, answers with an ETag, and can be followed. GraphQL has `Repository.writtenOverview`, and agents have the tool `get_written_overview`, whose description tells them to check what it says against the code. A visitor's answer is `written` with the text, or `unavailable`.
 
 ## What it costs
 
@@ -121,7 +142,8 @@ A text costs at most one call of 64 KiB, about 16,000 tokens, every six hours. W
 | Code goes to a provider nobody chose                                                  | It goes to the organization's own default model, at the address the installation gave for its provider, and only while the switch is on                                                                              |
 | A file tells the model what to write                                                  | The answer is only ever text on a page, which says that Cobranch wrote it                                                                                                                                            |
 | The answer holds a link or a picture that sends a reader, or their address, somewhere | It is written again without them, and read once more                                                                                                                                                                 |
-| A private repository's text becomes public                                            | The table is closed to visitors, by the database itself. A later slice opens it together with the publication check that reads it, whose version goes up, so no check from before clears a repository any more |
+| A private repository's text becomes public                                            | The database shows visitors the rows of public repositories alone. The publication check reads the text, and its version went up, so no check from before clears a repository any more                         |
+| A text shows a visitor a secret                                                       | Files that hold one are never sent, each text is searched before a visitor may read it, and the database hides one that wasn't                                                                                       |
 | A text outlives what it was written from                                              | It goes when its commit leaves `main`, also when no model is set any more                                                                                                                                            |
 | Cost runs away                                                                        | The six hours, the unchanged digest, the digest's size, and the lease that keeps two servers from one repository                                                                                                     |
 
@@ -137,4 +159,5 @@ A text costs at most one call of 64 KiB, about 16,000 tokens, every six hours. W
 
 - The migration renames `icon_spend` to `repository_spend`. The release before still writes the old name, so it stays as a view. `KFIRS-997` drops the view in a later release.
 - The first pass after the upgrade writes the overview of every repository without a README whose organization has a default model, up to 100 a pass and server. An organization that wants none turns the switch off before.
+- Visitors read the overviews of public repositories from the release that searches them on. The upgrade makes every publication check stale, so a repository about to turn public is checked again.
 - To stop them all, turn the organizations' switches off. Rolling back the release leaves the table unread.

@@ -150,6 +150,10 @@ SELECT slug, name FROM organizations WHERE id = @org_id;
 -- name: PublishedRepository :one
 SELECT slug, name, description FROM repositories WHERE id = @repo_id;
 
+-- PublishedOverview reads the overview that Cobranch wrote of the repository; no row before it looked at it.
+-- name: PublishedOverview :one
+SELECT body FROM written_overviews WHERE repo_id = @repo_id;
+
 -- PublishedArchivedBranches lists a page of the repository's archived branches, by ID: no ref names them any more,
 -- and a visitor reads their names as a live branch's.
 -- name: PublishedArchivedBranches :many
