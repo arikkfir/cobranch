@@ -96,7 +96,7 @@ const cells = [["Text", cell("Production")], ["Link pointed at", cell(h("a", { h
   ["Two lines with agent", cell(cellLed(agentAvatar("Builder", { size: 32 }), cellLines("Builder", "Builds what an issue asks"), { href: "#" }))],
   ["Issue", cell(cellIssue([issueStatusIcon(issueStatuses.in_progress)], issueKey("KF-42"), "Show pushes as they land", [blockedByMark({ blockedBy: ["KF-57"] })]), { wide: true })],
   ["Issue in two lines", cell(cellLed(groupIcon(issueStatuses.in_progress), [cellLines("Show pushes as they land", [issueKey("KF-42"), " ", cellSays("danger", "Blocked by KF-57")]), personAvatar("Noa Levi", { size: 28, alone: true })]), { wide: true })],
-  ["Branch", codeCell(cellBranch(branchStatusIcon({ tone: "neutral" }), h("a", { href: "#" }, "feature/push-worker"), iconButton("copy", "Copy branch name feature/push-worker")))],
+  ["Branch", codeCell(cellBranch(branchStatusIcon({ tone: "neutral" }), h("a", { href: "#" }, "#412"), lineOfStops("The stops of feature/push-worker", upTo(2, "failed"), { size: "mini" }), iconButton("copy", "Copy branch name feature/push-worker")))],
   ["Tags", cell(cellTags([pill("bug", { tone: "danger" }), pill("api", { tone: "info" })]))], ["Progress", cell(shareMeter("Issues delivered", 7 / 12, "7 of 12", { tone: "success", fill: true }))],
   ["Menu", menuCell(valueButton("High", { size: "xs" }))], ["Time", timeCell("35 min ago")], ["Tick", tickCell(checkbox({ "aria-label": "Pick KF-42" }))], ["Actions", actionsCell([ghostButton("Rotate", { size: "xs" }), iconButton("ellipsis", "More")])]];
 // rows are the Table row in each of its states, by the state's name.
@@ -112,7 +112,7 @@ const namesOnPage = () => onPage("Names on its page", tableBody(), [["Default", 
   .map(([name, state]) => ({ name, width: "120px", draggable: "true", resize: () => null, ...state })));
 // issueRow is a row of it, whose issue is named after the row's state.
 const issueRow = (subject, attrs = {}) => tableRow([tickCell(checkbox({ "aria-label": "Pick " + subject, checked: attrs.selected })), cell(cellIssue([issueStatusIcon(issueStatuses.in_progress)], issueKey("KF-42"), subject, [blockedByMark({ blockedBy: ["KF-57"] }, { brief: true })]), { wide: true }),
-  menuCell(valueButton([icon("signal-high"), "High"], { size: "xs" })), cell(cellBranch(branchStatusIcon({ tone: "neutral" }), h("a", { href: "#" }, "feature/push-worker"), iconButton("copy", "Copy branch name feature/push-worker"))), timeCell("35 min ago")], attrs);
+  menuCell(valueButton([icon("signal-high"), "High"], { size: "xs" })), codeCell(cellBranch(branchStatusIcon({ tone: "neutral" }), h("a", { href: "#" }, "#412"), lineOfStops("The stops of feature/push-worker", upTo(3, "agent"), { size: "mini" }), iconButton("copy", "Copy branch name feature/push-worker"))), timeCell("35 min ago")], attrs);
 const rowsOnPage = () => [["Default", {}], ["Pointed at", { "data-held": "hover" }], ["Picked", { selected: true }], ["Focused", { "data-held": "focus" }], ["Dragging", { class: draggedRowClass }], ["Drop before", { class: dropLineClasses.before }], ["Drop after", { class: dropLineClasses.after }]]
   .map(([subject, state]) => issueRow(subject, state));
 // groupsOnPage are its Table group in each state, apart or in a tree, and what stands in the place of rows that load, or
@@ -128,12 +128,12 @@ const groupsOnPage = (tree) => {
 const onBoard = (...parts) => h("div", { class: "specimens-board" }, parts);
 // pushesCard is the Issue card of one issue, with parts in place of its own, and attrs.
 const pushesCard = (parts = {}, attrs = {}) => issueCard({ head: [issueKey("KF-42"), statusIcon("danger", "triangle-alert", "Urgent priority")], subject: "Show pushes before the client returns", marks: [blockedByMark({ blockedBy: ["KF-57"] })],
-  branches: [cardBranch(branchStatusIcon({ tone: "danger" }), h("a", { href: "#" }, "kf-42-pushes"))], person: personAvatar("Noa Levi", { alone: true }), ...parts }, attrs);
+  branches: [cardBranch(branchStatusIcon({ tone: "danger" }), h("a", { href: "#" }, "#412"))], person: personAvatar("Noa Levi", { alone: true }), ...parts }, attrs);
 // everyProperty are the parts of a card that shows all that an issue may have.
 const everyProperty = { head: [issueKey("KF-65"), icon("signal-low", "Low priority"), h("span", { title: "Size" }, "M")], end: issueStatusIcon(issueStatuses.in_progress), subject: "Show what a run cost on its page", epic: cardFact(icon("boxes"), "What agents cost"),
   marks: [blockedByMark({ blockedBy: ["KF-57"] }), agentMark({ drive: { state: "working" } })], labels: [labelPill({ name: "api", color: "blue" }), labelPill({ name: "runs", color: "gray" })],
   facts: [cardFact(icon("folder-git-2"), h("code", {}, "cobranch")), cardFact(icon("user"), "By Arik Kfir"), cardFact(icon("clock"), "Created 21 Dec"), cardFact(icon("clock"), "2 min ago"), cardFact(icon("circle-check"), "Closed 27 Dec")],
-  branches: [...[["info", "kf-65-run-cost"], ["success", "kf-65-prices"]].map(([tone, name]) => cardBranch(branchStatusIcon({ tone }), h("a", { href: "#" }, name))), cardBranch(branchStatusIcon({ tone: "neutral" }), h("span", {}, "kf-65-old")), cardMore("+2 more branches")],
+  branches: [...["info", "success", "neutral"].map((tone, i) => cardBranch(branchStatusIcon({ tone }), h("a", { href: "#" }, "#" + (424 - i)))), cardMore("+2 more branches")],
   person: agentAvatar("Builder", { alone: true }) };
 // cards are the Issue card in each of its states, and with each of what it may hold: the state's name, its attributes and
 // its parts.

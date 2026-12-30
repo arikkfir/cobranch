@@ -386,7 +386,9 @@ a.count:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
 a.cell-led:hover .cell-line { text-decoration: underline; }
 .cell-tags { display: flex; align-items: center; gap: var(--space-4); min-width: 0; overflow: hidden; }
 .cell-branch { display: flex; align-items: center; gap: var(--space-4); }
-.cell-branch > :is(a, span:not(.status-icon)) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cell-branch > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Its room in the column's gap, so the stops beside it keep theirs. */
+.table-on-page .cell-branch > .icon-button { margin-right: calc(-1 * var(--space-12)); }
 .cell-says { color: var(--tone-fg); }
 .cell-issue { container: issue-cell / inline-size; display: flex; align-items: center; gap: var(--space-10); min-width: 0; }
 .cell-issue > .icon { color: var(--color-fg-subtle); }
