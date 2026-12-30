@@ -405,6 +405,32 @@ func sameArchiveError(err, want error) bool {
 	return sameError(err, want)
 }
 
+// TestArchivePolicy checks that whoever reads a repository reads its policy, or that none is known.
+func TestArchivePolicy(t *testing.T) {
+	t.Parallel()
+	policy := code.DefaultArchivePolicy()
+	for _, tc := range []struct {
+		name         string
+		viewer       func(*archivedFixture) code.Viewer
+		policy, want *code.ArchivePolicy
+		wantErr      error
+	}{
+		{name: "whoever reads it", viewer: func(f *archivedFixture) code.Viewer { return f.max }, policy: &policy, want: &policy},
+		{name: "none known", viewer: func(f *archivedFixture) code.Viewer { return f.max }},
+		{name: "whoever doesn't", viewer: func(f *archivedFixture) code.Viewer { return f.nia }, policy: &policy, wantErr: repos.ErrNotFound},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := newArchivedFixture()
+			f.store.Policies = map[uuid.UUID]*code.ArchivePolicy{f.repo: tc.policy}
+			got, err := f.service.ArchivePolicy(t.Context(), tc.viewer(f), f.repo)
+			if got != tc.want || !errors.Is(err, tc.wantErr) {
+				t.Errorf("ArchivePolicy() = %+v, %v, want %+v, %v", got, err, tc.want, tc.wantErr)
+			}
+		})
+	}
+}
+
 // TestBranchesArchivePolicy checks that every branch the repository's policy may archive carries it, on the list and
 // read alone, and that main, a branch main's /cobranch.yaml names, and every branch of a repository whose policy is
 // unknown carry none.
