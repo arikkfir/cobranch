@@ -354,7 +354,7 @@ Every page that says how long a run or a delivery ran also says how long it wait
 
 #### In the Console
 
-A run says "waited 41s · ran 4m 12s" in its page's line and in a branch's Jobs rows. The Jobs table has a Waited column before Duration. A delivery says "waited 1 min · ran 31 s" in its page's line, in its environment's status line and Deliveries rows, and on the Delivery tab. Each says the times the way its page already did. The Steps and Roots cards still say only how long they ran.
+A run says "waited 41s · ran 4m 12s" in its page's line. A row of a repository's Jobs tab ends with the two as well: how long the run ran, over how long it waited. A row of a branch's Jobs tab ends with how long the run ran, or waits until it begins, and says its wait on hover. A delivery says "waited 1 min · ran 31 s" in its page's line, and in its environment's status line and Deliveries rows on the branch's page. A row of the Delivery tab ends with how long the newest delivery ran, and an environment's page says it of each delivery; both say its wait on hover. Each says the times the way its page already did. The Steps and Roots cards still say only how long they ran.
 
 A branch's merge card says them too, while the merge queue tests the branch ([ENG-686](https://linear.app/arikkfir/issue/ENG-686)). The card has a row for each of the candidate's jobs. The row of a job with a run says "waited 41s · ran 4m 12s" after the run's number. The card follows the candidate's runs, so a run that starts or ends shows at once. In between, a run that hasn't ended says its times again every five seconds, as a run's page does. That stops when the card leaves the page.
 
@@ -362,31 +362,15 @@ A branch's page also says how long a push's jobs took in all ([ENG-693](https://
 
 A run that hasn't ended also says how long it likely has left, "about 3m left", after those times, and a run's page says how often its job succeeds ([performance](./performance.mdx), [ENG-691](https://linear.app/arikkfir/issue/ENG-691)).
 
-Figma's screens are `Repository · Jobs · Waited and ran`, `Run · Waited and ran`, `Branch · Jobs · Waited and ran`, `Delivery · Waited and ran`, `Repository · Delivery · Waited and ran`, `Repository · Environment · Waited and ran` and `Branch · Merge queue · Tested`, each with its `· Dark`. They change only text, and add the Jobs table's column. Each pair below is Figma, then the Console at 1440 wide, on a demo repository. The data differs, and the words are the same.
-
-[![The Jobs table, light: Figma, then the Console](./jobs/waited/jobs-light.png)](./jobs/waited/jobs-light.png)
-
-[![The Jobs table, dark: Figma, then the Console](./jobs/waited/jobs-dark.png)](./jobs/waited/jobs-dark.png)
+Figma's screens are `Repository · Jobs · Waited and ran`, `Run · Waited and ran`, `Branch · Jobs · Waited and ran`, `Delivery · Waited and ran`, `Repository · Delivery · Waited and ran`, `Repository · Environment · Waited and ran` and `Branch · Merge queue · Tested`, each with its `· Dark`. They change only text, and add a column to the Jobs table that the Jobs tab had then. The Jobs tab, the Delivery tab and an environment's page have since moved to [the new look](./design-system.mdx#screens), which a branch's Jobs rows follow, so they have no pair here. Each pair below is Figma, then the Console at 1440 wide, on a demo repository. The data differs, and the words are the same.
 
 [![A run's page, light: Figma, then the Console](./jobs/waited/run-light.png)](./jobs/waited/run-light.png)
 
 [![A run's page, dark: Figma, then the Console](./jobs/waited/run-dark.png)](./jobs/waited/run-dark.png)
 
-[![A branch's Jobs tab, light: Figma, then the Console](./jobs/waited/branch-light.png)](./jobs/waited/branch-light.png)
-
-[![A branch's Jobs tab, dark: Figma, then the Console](./jobs/waited/branch-dark.png)](./jobs/waited/branch-dark.png)
-
 [![A delivery's page, light: Figma, then the Console](./jobs/waited/delivery-light.png)](./jobs/waited/delivery-light.png)
 
 [![A delivery's page, dark: Figma, then the Console](./jobs/waited/delivery-dark.png)](./jobs/waited/delivery-dark.png)
-
-[![The Delivery tab, light: Figma, then the Console](./jobs/waited/environments-light.png)](./jobs/waited/environments-light.png)
-
-[![The Delivery tab, dark: Figma, then the Console](./jobs/waited/environments-dark.png)](./jobs/waited/environments-dark.png)
-
-[![An environment's page, light: Figma, then the Console](./jobs/waited/environment-light.png)](./jobs/waited/environment-light.png)
-
-[![An environment's page, dark: Figma, then the Console](./jobs/waited/environment-dark.png)](./jobs/waited/environment-dark.png)
 
 [![A branch's merge card while the queue tests it, light: Figma, then the Console](./merge-queue/in-queue/tested-light.webp)](./merge-queue/in-queue/tested-light.webp)
 
@@ -422,7 +406,7 @@ flowchart TD
   | A member    | The step, since when, how many tries, the next try, whether it is stalled | `startProblem` on a run, a delivery and a delivery's root, REST and GraphQL; the Console                                                                 |
   | An operator | The same, and the error itself                                            | `GET /v1/start-problems` of the Admin API (`installation.manage`), the Back-office's Can't start page, `admin_list_start_problems`, the controller's log |
 
-- **Once stalled, it says so where people look.** A run's job's annotation turns Pending with `Can't start yet: <the step>`, so the branch's Jobs tab says it. The Console's Jobs table and an environment's card show the status Can't start, and the run's or the delivery's page a warning with the tries and the next one. Events `run.stalled` and `delivery.stalled` fire once with `action: stalled`, and once more with `action: resumed` if it then starts; a delivery's names its root when one of its roots is what can't start, and, on `main`, the branches whose merges it carries. One that ends instead says only its end, and a resync says neither, as it says no end.
+- **Once stalled, it says so where people look.** A run's job's annotation turns Pending with `Can't start yet: <the step>`, so the branch's Jobs tab says it. A run's row on a repository's Jobs tab, an environment's row on its Delivery tab and an environment's card show the status Can't start, and the run's or the delivery's page a warning with the tries and the next one. Events `run.stalled` and `delivery.stalled` fire once with `action: stalled`, and once more with `action: resumed` if it then starts; a delivery's names its root when one of its roots is what can't start, and, on `main`, the branches whose merges it carries. One that ends instead says only its end, and a resync says neither, as it says no end.
 
 - **What still waits behind it.** Cobranch doesn't fail the run, so what waits for it keeps waiting. A branch whose required job can't start stays Processing. A merge queue candidate whose run or delivery can't start stays queued until the [merge queue](./merge-queue.mdx)'s own timeout takes it out, as before. A delivery behind a queued one of the same environment waits for it.
 
@@ -468,7 +452,7 @@ flowchart TD
 
 ### In the Console
 
-Figma's screens are `Run · Queued · Can't start`, `Delivery · Queued · Can't start`, `Repository · Jobs · Can't start`, `Repository · Delivery · Can't start`, `Branch · Jobs · Can't start` and `Agent · Task · Can't start`, each with its `· Dark`. They use existing components only: a warning Notice and a Status word. Each pair below is Figma, then the Console at 1440 wide, on a demo repository whose run and delivery have failed to start for 12 minutes; the data differs, the components are the same. The times read in the viewer's locale.
+Figma's screens are `Run · Queued · Can't start`, `Delivery · Queued · Can't start`, `Repository · Jobs · Can't start`, `Repository · Delivery · Can't start`, `Branch · Jobs · Can't start` and `Agent · Task · Can't start`, each with its `· Dark`. They use existing components only: a warning Notice and a Status word. The Jobs and Delivery tabs have since moved to [the new look](./design-system.mdx#screens), which a branch's Jobs rows follow, so they have no pair here. Each pair below is Figma, then the Console at 1440 wide, on a demo repository whose run and delivery have failed to start for 12 minutes; the data differs, the components are the same. The times read in the viewer's locale.
 
 [![A run's page, light: Figma, then the Console](./jobs/cant-start/run-light.png)](./jobs/cant-start/run-light.png)
 
@@ -477,18 +461,6 @@ Figma's screens are `Run · Queued · Can't start`, `Delivery · Queued · Can't
 [![A delivery's page, light: Figma, then the Console](./jobs/cant-start/delivery-light.png)](./jobs/cant-start/delivery-light.png)
 
 [![A delivery's page, dark: Figma, then the Console](./jobs/cant-start/delivery-dark.png)](./jobs/cant-start/delivery-dark.png)
-
-[![The Jobs table, light: Figma, then the Console](./jobs/cant-start/jobs-light.png)](./jobs/cant-start/jobs-light.png)
-
-[![The Jobs table, dark: Figma, then the Console](./jobs/cant-start/jobs-dark.png)](./jobs/cant-start/jobs-dark.png)
-
-[![The Delivery tab, light: Figma, then the Console](./jobs/cant-start/environments-light.png)](./jobs/cant-start/environments-light.png)
-
-[![The Delivery tab, dark: Figma, then the Console](./jobs/cant-start/environments-dark.png)](./jobs/cant-start/environments-dark.png)
-
-[![A branch's Jobs tab, light: Figma, then the Console](./jobs/cant-start/branch-light.png)](./jobs/cant-start/branch-light.png)
-
-[![A branch's Jobs tab, dark: Figma, then the Console](./jobs/cant-start/branch-dark.png)](./jobs/cant-start/branch-dark.png)
 
 An agent's task whose pod has waited for a node for 12 minutes, on a demo agent's task:
 
