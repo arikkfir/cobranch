@@ -42,7 +42,7 @@ const summaries = readStore(0);
 // settingsStanding is what settings open with, el: the sentence and the tiles that say(summary, failed) words, given what
 // load answered last, which reads the API at path unless it is given, or null before it did, and whether that failed, with a
 // tile for each of parts, { part, words, glyph, href, current }. It shows at once what was read last (settled, whether
-// anything was), read reads it again, and show says again what was read, once what say words beside it changed. A tile is the same one across two draws by its address, so the one with the focus
+// anything was), read reads it again, and show has say word it again, once something else that say words changed. A tile is the same one across two draws by its address, so the one with the focus
 // keeps it (lib/keepstate.js).
 export function settingsStanding(path, parts, say, load = () => api("GET", path)) {
   const el = h("div", { class: "settings-standing" });

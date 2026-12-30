@@ -40,7 +40,7 @@ const styledElements = {
 // modulePaths are the paths of the Console's page modules, which it finds by their files' names (lib/assets.js), so that
 // a new page is checked with no line in pages.json. Those of pages/ itself are in pages.json: the router names most of
 // them (lib/router.js).
-const modulePaths = Object.entries({ org: "/acme", repo: "/acme/website" }).flatMap(([directory, parentPath]) =>
+const modulePaths = Object.entries({ org: "/acme", repo: "/acme/website", settings: "/settings" }).flatMap(([directory, parentPath]) =>
   readdirSync(join(import.meta.dirname, "../../public/assets/pages", directory), { recursive: true })
     .filter((file) => file.endsWith(".js")).map((file) => `${parentPath}/${file.slice(0, -".js".length)}`.replace(/\/index$/, "")));
 

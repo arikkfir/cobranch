@@ -293,8 +293,8 @@ export const showRefusal = (el, why) => el.closest(".sentence")?.querySelector("
 // value is what the words stand for, and wordsOf the words for a value, where the two aren't the same. save takes the
 // value picked or typed, then for picks those added and those removed, and answers once it is kept. The word shows what it
 // will be meanwhile, and then a check for two seconds, or goes back to what it was, or to the value that the refusal
-// holds, which somebody else gave it meanwhile (lib/settingvalues.js), or which stands though it wasn't kept, so that picking
-// it again tries again. Without save or opens, for who may not change it, it
+// holds, which somebody else gave it meanwhile (lib/settingvalues.js). A refusal whose isKept is false holds one that stands
+// though it wasn't kept: picking it again tries again. Without save or opens, for who may not change it, it
 // is plain. code sets it as code, and state, saving or saved, is what it starts in, if anything.
 export function editableWord(name, words, { choices, asks, picks, keepOne, why, field, opens, save, code, state, class: layoutClass,
   value = picks ? picks.filter((one) => one.checked).map((one) => one.id) : choices?.find((choice) => choice[1] === words)?.[0] ?? words, wordsOf = (one) => choices?.find((choice) => choice[0] === one)?.[1] ?? one } = {}) {
@@ -322,8 +322,8 @@ export function editableWord(name, words, { choices, asks, picks, keepOne, why, 
     try {
       await save(next, ...parts);
     } catch (err) {
-      isKept = !Object.hasOwn(err, "value");
-      if (!isKept) hold(err.value);
+      isKept = err.isKept ?? true;
+      if (Object.hasOwn(err, "value")) hold(err.value);
       show(words);
       throw err;
     }

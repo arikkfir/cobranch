@@ -78,6 +78,8 @@ consolePages.set("connect", await import("../public/assets/pages/connect.js"));
 tabPages.set("org/agents", new Map([["", await import("../public/assets/pages/org/agents/index.js")]]));
 tabPages.set("org/settings", new Map([["", await import("../public/assets/pages/org/settings/index.js")], ["agents", await import("../public/assets/pages/org/settings/agents.js")]]));
 tabPages.set("repo/settings", new Map([["", await import("../public/assets/pages/repo/settings/index.js")], ["secrets", await import("../public/assets/pages/repo/settings/secrets.js")]]));
+consolePages.set("settings", await import("../public/assets/pages/settings.js"));
+tabPages.set("settings", new Map([["", await import("../public/assets/pages/settings/index.js")]]));
 const { show } = await import("../public/assets/lib/router.js");
 const { setMe } = await import("../public/assets/lib/state.js");
 
@@ -135,6 +137,7 @@ const cases = [
   { name: "an agent's username", at: "/@scout?x=1#message-m1", want: `/acme/agents/${agentID}?x=1#message-m1` },
   { name: "a page only members open, for a visitor", organization: visited, at: "/acme/settings/members?q=ada#y", want: "/acme?q=ada#y" },
   { name: "the home of an installation without public access, signed out", me: null, at: "/?x=1#y", want: "/sign-in?return=%2F%3Fx%3D1%23y" },
+  { name: "a part the viewer's settings don't have", at: "/settings/nothing?x=1#y", want: "/settings?x=1#y" },
   { name: "a service the Console doesn't connect to", at: "/connect/other?x=1#y", want: "/?x=1#y" },
 ];
 

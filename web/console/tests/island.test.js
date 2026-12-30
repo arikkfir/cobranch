@@ -13,7 +13,6 @@ const state = await import("../public/assets/lib/state.js");
 for (const page of ["", "activity", "agents", "artifacts", "issues", "new", "repos", "settings"]) orgPages.set(page, await import("../public/assets/pages/org/" + (page || "index") + ".js"));
 tabPages.set("org/activity", new Map([["month", await import("../public/assets/pages/org/activity/month.js")]]));
 const { issuesView } = await import("../public/assets/lib/viewbar.js");
-const { default: showSettings } = await import("../public/assets/pages/settings.js");
 const { repoItem, standsTail } = await import("../public/assets/pages/org/repos.js");
 
 const everything = ["org.read", "issues.read", "repos.create"];
@@ -310,13 +309,11 @@ test("the viewer's end", async (t) => {
     assert.equal(menu.querySelector(".menu-heading").textContent, "Noa Levi · noa@acme.test");
     assert.deepEqual(menu.querySelectorAll("[aria-pressed]").map((segment) => segment.title), ["Light", "Dark", "System"]);
   });
-  await t.test("each of its rows that leads to a part of Account names one", async () => {
-    Object.assign(answers, { "/me/tokens": { tokens: [] }, "/me/connected-apps": { connectedApps: [] }, "/me/ssh-keys": { sshKeys: [] }, "/me/artifact-access": { grants: [] } });
-    const main = h("main");
-    await showSettings({ main, rest: [] });
+  await t.test("each of its rows that leads to a part of the viewer's settings leads to one there", async () => {
     const { menu } = opened(heldFor(organization()).island.viewer);
-    const parts = menu.querySelectorAll("a").map((a) => a.getAttribute("href").split("#")).filter(([, id]) => id);
-    assert.deepEqual(parts.map(([path, id]) => [path, main.querySelector(`[id="${id}"] h2`)?.textContent]), [["/settings", "Connected apps"], ["/settings", "SSH keys"]]);
+    const parts = menu.querySelectorAll("a").map((a) => a.getAttribute("href").split("/")).filter(([, page, part]) => page === "settings" && part).map(([, , part]) => part);
+    assert.deepEqual(parts, ["connected-apps", "ssh-keys", "preferences"]);
+    for (const part of parts) assert.ok((await import(`../public/assets/pages/settings/${part}.js`)).tab, part);
   });
   await t.test("Sign in, which returns to the address shown as it is pressed", () => {
     state.setMe(null);

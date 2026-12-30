@@ -33,7 +33,7 @@ export default ({ restate }) => {
     problem.el.hidden = true;
     const saving = setTheme(value).catch(() => {
       problem.fail({ title: "Your theme isn’t kept with you", message: "Cobranch couldn’t save it. " + looks[value].at(-1) + " in this browser: choose it again to try once more." });
-      throw Object.assign(new Error(""), { value });
+      throw Object.assign(new Error(""), { value, isKept: false });
     });
     restate();
     return saving;

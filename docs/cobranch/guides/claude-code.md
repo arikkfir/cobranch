@@ -184,7 +184,7 @@ The [design](../designs/claude-code-events.mdx) says why it is built this way, a
 
 The script reads Cobranch's REST API, and the session's connection can't lend it its sign-in. So it reads with a personal token of yours that only reads. Claude still does all its work through the connection.
 
-1. **Make the token.** In the Console, under **Account**, make a personal token named `Claude Code`. Tick only `org.view`, `org.read`, `repo.read` and `issues.read`, and untick everything else: a token acts as you, with only the permissions it has, so these four read what you read and change nothing. Pick when it expires: Cobranch ends every token within a year. The Console shows the token once. Never paste it into a chat.
+1. **Make the token.** In the Console, in your settings under **Tokens** (`/settings/tokens`), make a token named `Claude Code`. Tick only `org.view`, `org.read`, `repo.read` and `issues.read`, and untick everything else: a token acts as you, with only the permissions it has, so these four read what you read and change nothing. Pick when it expires: Cobranch ends every token within a year. The Console shows the token once. Never paste it into a chat.
 2. **Put it where the script finds it:**
 
    | Session | Where |

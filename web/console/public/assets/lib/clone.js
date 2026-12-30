@@ -49,7 +49,7 @@ export function firstPush(org, repo, push) {
     return card({ title }, cardBody([shown, h("div", {}, copyButton(lines, shown))]));
   };
   const signsIn = !config.gitURL ? ["Git signs in with the ", settingsLink("keys on your account", "ssh-keys"), "."]
-    : ["Git asks for a password over HTTPS: a ", settingsLink("personal token", "tokens"), ".", config.gitSSHURL ? [" Or add an SSH ", settingsLink("key to your account"), " once, and clone over SSH."] : null];
+    : ["Git asks for a password over HTTPS: a ", settingsLink("personal token", "tokens"), ".", config.gitSSHURL ? [" Or add an SSH ", settingsLink("key to your account", "ssh-keys"), " once, and clone over SSH."] : null];
   return [...sentence, h("div", { class: "first-push-ways" },
     way("You have code already", "git remote add origin " + url, "git branch -M main", "git push -u origin main"),
     way("You start from nothing", "git clone " + url, `cd ${repo.slug} && git commit --allow-empty -m "chore: start"`, "git push -u origin main")),
