@@ -7,7 +7,8 @@
 # database into an S3 bucket, a migration and rollouts that may take 20 minutes,
 # one host with a path per workload, SSH with the operator's host key, another provider, an autoscaled push worker, no
 # traces, its own limits, the demo data with its seed Job, job pods placed, bounded by a quota and held by the
-# cluster's own policies, reaching the operator's gateway, agents in an image of their own, pulled with a pull secret, and a repository listed to
+# cluster's own policies, reaching the operator's gateway, agents in an image of their own, pulled with a pull secret, their
+# model provider behind an address of the operator's, and a repository listed to
 # deliver into the cluster, its namespaces enforcing a Pod Security level of the operator's.
 set -eu
 chart=chart/cobranch
@@ -49,6 +50,7 @@ helm template cobranch "$chart" --namespace cobranch --set blob.url=s3://cobranc
   --set-json 'jobs.egress.gateway=[{"to":[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"ingress"}},"podSelector":{"matchLabels":{"app.kubernetes.io/name":"traefik"}}}],"ports":[{"protocol":"TCP","port":8443}]}]' \
   --set agents.image=registry.example.com/agents:1.0 --set-json 'agents.resources={"requests":{"cpu":"1","memory":"2Gi"}}' \
   --set agents.maxTurns=100 --set agents.volume.size=20Gi --set agents.volume.storageClass=fast \
+  --set-string agents.providerURLs.anthropic=https://llm-gateway.example.com/anthropic \
   --set 'imagePullSecrets[0].name=registry' \
   --set-json 'delivery.inCluster.repositories=[{"id":"0193a8c2-5c1e-7f20-9d4b-3e1f6a2b7c90"}]' --set delivery.inCluster.podSecurity=baseline \
   --set httpRoute.enabled=true --set 'httpRoute.parentRefs[0].name=gateway' >"$out/external.yaml"
