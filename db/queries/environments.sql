@@ -204,15 +204,19 @@ VALUES (@id, @org_id, @repo_id, @number, @environment_id, @kind, @sha, sqlc.narg
         CASE WHEN @state::text IN ('succeeded', 'failed', 'cancelled') THEN now() END, sqlc.narg(terraform), sqlc.narg(images), sqlc.narg(buckets));
 
 -- EnvironmentsOf lists a repository's live environments, by target and then branch, of one branch when it is named,
--- with their targets' names.
+-- with their targets' names and their branches' numbers: the live branch's of the name, or, while the environment is
+-- torn down, that of the one archived last.
 -- name: EnvironmentsOf :many
-SELECT sqlc.embed(e), t.name AS target_name
+SELECT sqlc.embed(e), t.name AS target_name, (SELECT b.number FROM branches b WHERE b.repo_id = e.repo_id AND b.name = e.branch
+    ORDER BY b.archived_at DESC NULLS FIRST LIMIT 1) AS branch_number
 FROM environments e JOIN delivery_targets t ON t.principal_id = e.target_id
 WHERE e.repo_id = @repo_id AND e.deleted_at IS NULL AND (@branch::text = '' OR e.branch = @branch::text)
 ORDER BY t.name, e.branch;
 
+-- EnvironmentByID finds a live environment, as EnvironmentsOf lists it.
 -- name: EnvironmentByID :one
-SELECT sqlc.embed(e), t.name AS target_name
+SELECT sqlc.embed(e), t.name AS target_name, (SELECT b.number FROM branches b WHERE b.repo_id = e.repo_id AND b.name = e.branch
+    ORDER BY b.archived_at DESC NULLS FIRST LIMIT 1) AS branch_number
 FROM environments e JOIN delivery_targets t ON t.principal_id = e.target_id
 WHERE e.repo_id = @repo_id AND e.id = @id AND e.deleted_at IS NULL;
 

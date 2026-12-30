@@ -1,6 +1,6 @@
 import { api } from "./api.js";
 import { repoPages } from "./assets.js";
-import { privateSubject } from "./chat.js";
+import { linkedMessage, linkedThread, privateSubject } from "./chat.js";
 import { cloneWays } from "./clone.js";
 import { h } from "./dom.js";
 import { plural } from "./format.js";
@@ -60,7 +60,9 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
   // A page shown under another's tab lights that tab, as a branch, a history and a commit light Branches and a file
   // Files.
   const tabOf = pageModule && pageModule.under !== undefined ? pageModule.under : sub;
-  if (!tabs.some(([t]) => t === tabOf) || (pageModule.accepts && !pageModule.accepts(rest))) return redirect("/" + org.slug + "/" + repo.slug);
+  if (!tabs.some(([t]) => t === tabOf) || !allowed(pageModule) || (pageModule.accepts && !pageModule.accepts(rest))) return redirect("/" + org.slug + "/" + repo.slug);
+  // The API's links to what was said in the viewer's conversation about the repository name the repository alone.
+  if (!sub && !visiting(org) && (linkedThread() || linkedMessage())) return redirect("/" + org.slug + "/" + repo.slug + "/conversation");
   const root = base + org.slug + "/" + repo.slug;
   const path = "/orgs/" + org.slug + "/repos/" + repo.slug;
   const at = repoLinks(org, repo);

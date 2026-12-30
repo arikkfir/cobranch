@@ -463,16 +463,19 @@ func (q *Queries) EndDelivery(ctx context.Context, state string, reason string, 
 }
 
 const environmentByID = `-- name: EnvironmentByID :one
-SELECT e.id, e.org_id, e.repo_id, e.target_id, e.branch, e.cluster_secret_id, e.namespace, e.revision, e.synced_at, e.sync_status, e.health, e.paused, e.created_at, e.deleted_at, e.version, e.namespace_labels, e.failure_count, e.failure_reason, e.retry_at, e.observed_at, e.drift_interval_seconds, e.terraform, e.terraform_drift_interval_seconds, e.terraform_observed_at, e.dry_run, e.terraform_drifted, e.kubernetes_drifted, e.service_account, e.images_delivery_id, e.images_drift_interval_seconds, e.images_observed_at, e.images_drifted, e.buckets_drifted, e.buckets_delivery_id, e.buckets_drift_interval_seconds, e.buckets_observed_at, e.tag, e.tag_commit, e.tag_settings_blob, t.name AS target_name
+SELECT e.id, e.org_id, e.repo_id, e.target_id, e.branch, e.cluster_secret_id, e.namespace, e.revision, e.synced_at, e.sync_status, e.health, e.paused, e.created_at, e.deleted_at, e.version, e.namespace_labels, e.failure_count, e.failure_reason, e.retry_at, e.observed_at, e.drift_interval_seconds, e.terraform, e.terraform_drift_interval_seconds, e.terraform_observed_at, e.dry_run, e.terraform_drifted, e.kubernetes_drifted, e.service_account, e.images_delivery_id, e.images_drift_interval_seconds, e.images_observed_at, e.images_drifted, e.buckets_drifted, e.buckets_delivery_id, e.buckets_drift_interval_seconds, e.buckets_observed_at, e.tag, e.tag_commit, e.tag_settings_blob, t.name AS target_name, (SELECT b.number FROM branches b WHERE b.repo_id = e.repo_id AND b.name = e.branch
+    ORDER BY b.archived_at DESC NULLS FIRST LIMIT 1) AS branch_number
 FROM environments e JOIN delivery_targets t ON t.principal_id = e.target_id
 WHERE e.repo_id = $1 AND e.id = $2 AND e.deleted_at IS NULL
 `
 
 type EnvironmentByIDRow struct {
-	Environment Environment
-	TargetName  string
+	Environment  Environment
+	TargetName   string
+	BranchNumber *int32
 }
 
+// EnvironmentByID finds a live environment, as EnvironmentsOf lists it.
 func (q *Queries) EnvironmentByID(ctx context.Context, repoID uuid.UUID, iD uuid.UUID) (EnvironmentByIDRow, error) {
 	row := q.db.QueryRow(ctx, environmentByID, repoID, iD)
 	var i EnvironmentByIDRow
@@ -517,6 +520,7 @@ func (q *Queries) EnvironmentByID(ctx context.Context, repoID uuid.UUID, iD uuid
 		&i.Environment.TagCommit,
 		&i.Environment.TagSettingsBlob,
 		&i.TargetName,
+		&i.BranchNumber,
 	)
 	return i, err
 }
@@ -627,19 +631,22 @@ func (q *Queries) EnvironmentTagSettings(ctx context.Context, id uuid.UUID) (Env
 }
 
 const environmentsOf = `-- name: EnvironmentsOf :many
-SELECT e.id, e.org_id, e.repo_id, e.target_id, e.branch, e.cluster_secret_id, e.namespace, e.revision, e.synced_at, e.sync_status, e.health, e.paused, e.created_at, e.deleted_at, e.version, e.namespace_labels, e.failure_count, e.failure_reason, e.retry_at, e.observed_at, e.drift_interval_seconds, e.terraform, e.terraform_drift_interval_seconds, e.terraform_observed_at, e.dry_run, e.terraform_drifted, e.kubernetes_drifted, e.service_account, e.images_delivery_id, e.images_drift_interval_seconds, e.images_observed_at, e.images_drifted, e.buckets_drifted, e.buckets_delivery_id, e.buckets_drift_interval_seconds, e.buckets_observed_at, e.tag, e.tag_commit, e.tag_settings_blob, t.name AS target_name
+SELECT e.id, e.org_id, e.repo_id, e.target_id, e.branch, e.cluster_secret_id, e.namespace, e.revision, e.synced_at, e.sync_status, e.health, e.paused, e.created_at, e.deleted_at, e.version, e.namespace_labels, e.failure_count, e.failure_reason, e.retry_at, e.observed_at, e.drift_interval_seconds, e.terraform, e.terraform_drift_interval_seconds, e.terraform_observed_at, e.dry_run, e.terraform_drifted, e.kubernetes_drifted, e.service_account, e.images_delivery_id, e.images_drift_interval_seconds, e.images_observed_at, e.images_drifted, e.buckets_drifted, e.buckets_delivery_id, e.buckets_drift_interval_seconds, e.buckets_observed_at, e.tag, e.tag_commit, e.tag_settings_blob, t.name AS target_name, (SELECT b.number FROM branches b WHERE b.repo_id = e.repo_id AND b.name = e.branch
+    ORDER BY b.archived_at DESC NULLS FIRST LIMIT 1) AS branch_number
 FROM environments e JOIN delivery_targets t ON t.principal_id = e.target_id
 WHERE e.repo_id = $1 AND e.deleted_at IS NULL AND ($2::text = '' OR e.branch = $2::text)
 ORDER BY t.name, e.branch
 `
 
 type EnvironmentsOfRow struct {
-	Environment Environment
-	TargetName  string
+	Environment  Environment
+	TargetName   string
+	BranchNumber *int32
 }
 
 // EnvironmentsOf lists a repository's live environments, by target and then branch, of one branch when it is named,
-// with their targets' names.
+// with their targets' names and their branches' numbers: the live branch's of the name, or, while the environment is
+// torn down, that of the one archived last.
 func (q *Queries) EnvironmentsOf(ctx context.Context, repoID uuid.UUID, branch string) ([]EnvironmentsOfRow, error) {
 	rows, err := q.db.Query(ctx, environmentsOf, repoID, branch)
 	if err != nil {
@@ -690,6 +697,7 @@ func (q *Queries) EnvironmentsOf(ctx context.Context, repoID uuid.UUID, branch s
 			&i.Environment.TagCommit,
 			&i.Environment.TagSettingsBlob,
 			&i.TargetName,
+			&i.BranchNumber,
 		); err != nil {
 			return nil, err
 		}

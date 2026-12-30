@@ -105,6 +105,11 @@ export function segmentedControl(name, choices, value, pick, { size = "m", repea
   return control;
 }
 
+// segmentedLinks is a Segmented control whose Segments are links to pages of one kind, named by what they lead to: for
+// each of places its words, then note, what sets it apart, glyph, its href, and whether its page shows.
+export const segmentedLinks = (name, places) => h("nav", { class: "segmented-control", "aria-label": name }, places.map(({ words, note, glyph, href, isShown = false }) =>
+  h("a", { class: "segment segment-m", href, "data-nav": "", "aria-current": isShown ? "page" : null }, icon(glyph), h("span", {}, words), h("span", { class: "segment-count" }, note))));
+
 // chooseSegment shows the Segment at value chosen in control, a Segmented control, for a choice made elsewhere.
 export function chooseSegment(control, value) {
   for (const segment of control.children) segment.setAttribute("aria-pressed", String(segment.getAttribute("value") === String(value)));

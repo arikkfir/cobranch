@@ -187,6 +187,21 @@ WHERE r.repo_id = @repo_id
     OR strpos(lower(regexp_replace(r.ref, '^refs/(heads|tags)/', '')), lower(@query::text)) > 0
     OR left(r.sha, length(@query::text)) = lower(@query::text));
 
+-- RunCounts counts a repository's runs that haven't ended, by state, and those that ended in the last 24 hours, by how.
+-- name: RunCounts :one
+SELECT count(*) FILTER (WHERE r.state = 'waiting') AS waiting_count,
+    count(*) FILTER (WHERE r.state = 'queued') AS queued_count,
+    count(*) FILTER (WHERE r.state = 'running') AS running_count,
+    count(*) FILTER (WHERE r.state = 'succeeded') AS succeeded_count,
+    count(*) FILTER (WHERE r.state = 'failed') AS failed_count,
+    count(*) FILTER (WHERE r.state = 'cancelled') AS cancelled_count
+FROM (
+    SELECT a.state FROM job_runs a WHERE a.repo_id = @repo_id AND a.state IN ('waiting', 'queued', 'running')
+    UNION ALL
+    SELECT e.state FROM job_runs e JOIN repositories p ON p.id = e.repo_id AND p.org_id = e.org_id
+    WHERE e.repo_id = @repo_id AND e.ended_at > now() - interval '24 hours'
+) r;
+
 -- RunByNumber finds one of a repository's runs by number, as RunsOf lists it.
 -- name: RunByNumber :one
 SELECT sqlc.embed(r), j.name AS job_name, p.display_name AS started_by_name, p.username AS started_by_username, c.id AS caused_by_id,

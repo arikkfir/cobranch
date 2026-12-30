@@ -142,6 +142,9 @@ type Environment struct {
 	// Target is the target's principal, named as the target.
 	Target Principal
 	Branch string
+	// BranchNumber is that branch's number in the repository; 0 without a branch, and for the merge queue's hidden
+	// ones, which have none.
+	BranchNumber int
 	// Tag is the tag an environment that delivers tags, which has no Branch, was last given; the push that makes it gives
 	// its first.
 	Tag string

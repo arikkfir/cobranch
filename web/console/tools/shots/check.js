@@ -1,6 +1,6 @@
 // Opens every page of the Console on the local stack (dev/stack.sh), light and dark, and fails when one logs an error,
-// lacks a landmark, draws without styles it should have, scrolls sideways, shows the shell of another width, or holds more
-// requests open than its budget (../README.md, "The check of every page").
+// lacks a landmark, draws without styles it should have, scrolls sideways, shows the shell of another width, holds more
+// requests open than its budget, or follows a list that can't wait (../README.md, "The check of every page").
 //
 //   node web/console/tools/shots/check.js
 //
@@ -8,7 +8,7 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { budgetOf, exceptions, shellLimit } from "./budget.js";
-import { chromium, consoleURL, open, pageSets, schemes, signIn, viewerContext } from "./stack.js";
+import { chromium, consoleURL, idPattern, open, pageSets, schemes, signIn, viewerContext } from "./stack.js";
 
 const openPagesCount = 4;
 // After this many pages that don't draw, each of which takes as long as open waits, the others would tell nothing new.
@@ -60,6 +60,7 @@ const movedPaths = {
   "/acme/website/secrets": "/acme/website/settings/secrets",
   "/orchard/storefront/6": "/orchard/storefront/archived/*",
   "/orchard/storefront/6?tab=changes": "/orchard/storefront/archived/*?tab=changes",
+  "/orchard/storefront/6?tab=environment": "/orchard/storefront/archived/*?tab=environment",
   "/orchard/storefront/6?tab=jobs": "/orchard/storefront/archived/*?tab=jobs",
   "/orchard/tasks/5": "/orchard/agents/*/tasks/5",
   "/orchard/tasks/6": "/orchard/agents/*/tasks/6",
@@ -88,7 +89,7 @@ function unstyledElements(properties) {
 }
 
 // withoutIDs is path with a * for each ID in it, which a stack may make anew.
-const withoutIDs = (path) => path.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "*");
+const withoutIDs = (path) => path.replace(new RegExp(idPattern, "g"), "*");
 
 // styleVariables runs in the page: the custom properties that it and the documents in its frames define, and those they
 // use without a fallback, each with where. One with no value isn't defined: a frame gets every token its style names
@@ -140,6 +141,19 @@ async function shellHoldings(page, heldPaths) {
   return holdings;
 }
 
+// noteListsNotWaiting adds to paths the API's paths of the lists that page follows and that don't wait: each a read that
+// the API says is unchanged before half the wait it asked for is over, which the page asks again at once, for as long as
+// it is open.
+function noteListsNotWaiting(page, paths) {
+  const startedAt = new Map();
+  page.on("request", (request) => startedAt.set(request, Date.now()));
+  page.on("response", (response) => {
+    const { pathname, searchParams } = new URL(response.url());
+    const waitMs = Number(searchParams.get("waitSeconds")) * 1000;
+    if (response.status() === 304 && Date.now() - startedAt.get(response.request()) < waitMs / 2) paths.add(pathname);
+  });
+}
+
 // holdingText says how many requests a page holds, for a line of the run.
 const holdingText = ({ paths, conversationShown }) => paths.length + (conversationShown ? " with its conversation" : "");
 
@@ -149,12 +163,13 @@ const holdingText = ({ paths, conversationShown }) => paths.length + (conversati
 // it has a conversation, one with that opened or closed.
 async function check(browser, { user, storageState, path, colorScheme, paneOpen, shellPaths }) {
   const context = await viewerContext(browser, { storageState, colorScheme, paneOpen });
-  const holdings = [], problems = [];
+  const holdings = [], problems = [], notWaitingPaths = new Set();
   let variables = { definedNames: [], uses: [] };
   try {
     // As after its last try: a page whose modules or stylesheets fail says so at once, rather than load again (index.html).
     await context.addInitScript(() => { if (window === top) sessionStorage.setItem("cobranch.console.tries", "3"); });
     const page = await context.newPage();
+    noteListsNotWaiting(page, notWaitingPaths);
     page.on("pageerror", (err) => problems.push(err.message));
     page.on("console", (message) => {
       const { url } = message.location();
@@ -197,6 +212,7 @@ async function check(browser, { user, storageState, path, colorScheme, paneOpen,
   } finally {
     await context.close();
   }
+  for (const path of notWaitingPaths) problems.push(`follows ${path}, which answers at once instead of waiting for a change`);
   for (const holding of holdings) {
     if (holding.paths.length > holding.budget.limit) problems.push(`holds ${holdingText(holding)}, over its budget of ${holding.budget.limit}: ${holding.paths.join(" ")}`);
   }
