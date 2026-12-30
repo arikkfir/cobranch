@@ -8774,6 +8774,42 @@ paths:
           $ref: "#/components/responses/Problem"
         default:
           $ref: "#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/written-overview:
+    get:
+      operationId: getWrittenOverview
+      summary: >-
+        The overview that Cobranch wrote of a repository without a README, from the code on main, or why there is none.
+        Takes repo.read. Why the last one failed is absent for a viewer without org.manage.
+        With If-None-Match and wait, it waits up to wait seconds for the overview to change before it answers 304, so a
+        client follows it by asking again with the answer's ETag.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/repo"
+        - $ref: "#/components/parameters/ifNoneMatch"
+        - $ref: "#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The overview, or why there is none.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WrittenOverview"
+        "304":
+          description: The overview is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
   /orgs/{org}/repos/{repo}/branches:
     get:
       operationId: listBranches
@@ -15097,6 +15133,54 @@ components:
           type: integer
           format: int64
           description: Those of them that are Blocked.
+    WrittenOverview:
+      type: object
+      description: The overview that Cobranch wrote of a repository without a README, or why there is none.
+      required: [state]
+      properties:
+        state:
+          type: string
+          description: >-
+            not_needed, Cobranch found a README on main, or no file; off, the organization has Cobranch write none;
+            no_model, it has no default model; writing, the first one is on its way; written, there is one; failed, the last try
+            wrote nothing, and the overview before it, if there is one, stays; unavailable, the installation runs no
+            Git server.
+          enum: [not_needed, off, no_model, writing, written, failed, unavailable]
+          x-enum-varnames: [WrittenOverviewNotNeeded, WrittenOverviewOff, WrittenOverviewNoModel, WrittenOverviewWriting, WrittenOverviewWritten, WrittenOverviewFailed, WrittenOverviewUnavailable]
+        text:
+          type: string
+          description: The overview, in Markdown; absent without one, as html, commit and writtenAt are.
+        html:
+          type: string
+          description: >-
+            The overview rendered as a file's html is. It holds no image, and its links lead to files and directories
+            of the repository alone.
+        commit:
+          type: string
+          description: The commit of main it was written from.
+        writtenAt:
+          type: string
+          format: date-time
+        failure:
+          $ref: "#/components/schemas/WrittenOverviewFailure"
+    WrittenOverviewFailure:
+      type: object
+      description: Why the last try to write an overview wrote nothing; absent unless the viewer has org.manage.
+      required: [failedAt, reason, provider]
+      properties:
+        failedAt:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          description: >-
+            key_missing, the model's provider has no key that opens; key_refused, the provider refused the key;
+            provider_failed, it failed, or refused to answer; answer_unusable, the answer can't be shown.
+          enum: [key_missing, key_refused, provider_failed, answer_unusable]
+          x-enum-varnames: [OverviewKeyMissing, OverviewKeyRefused, OverviewProviderFailed, OverviewAnswerUnusable]
+        provider:
+          type: string
+          description: The provider of the model that was asked, such as anthropic.
     RepositoryStatistics:
       type: object
       description: What a repository did over a period of days in a time zone.

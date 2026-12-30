@@ -260,7 +260,7 @@ FROM (SELECT DISTINCT ag.provider::text AS provider, ag.model::text AS model FRO
             UNION ALL
             SELECT NULL, i.provider, i.model, i.input_tokens, i.output_tokens, i.cache_read_tokens, i.cache_write_tokens,
                 i.cost
-            FROM icon_spend i
+            FROM repository_spend i
             WHERE i.org_id = $1 AND i.created_at >= $2 AND i.created_at < $3
         ) s
         GROUP BY s.provider, s.model
@@ -279,8 +279,8 @@ type ModelSpendRow struct {
 	Spent            int64
 }
 
-// ModelSpend answers each model an organization's agents run on, and each other model its tasks' calls or the picks of
-// its repositories' icons asked in [since, until), by provider and name, with what those calls read, of it from the
+// ModelSpend answers each model an organization's agents run on, and each other model its tasks' calls or Cobranch's own
+// about its repositories asked in [since, until), by provider and name, with what those calls read, of it from the
 // provider's cache and to it, wrote and cost and how many tasks made them.
 func (q *Queries) ModelSpend(ctx context.Context, orgID uuid.UUID, since time.Time, until time.Time) ([]ModelSpendRow, error) {
 	rows, err := q.db.Query(ctx, modelSpend, orgID, since, until)

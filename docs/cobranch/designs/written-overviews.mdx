@@ -1,0 +1,126 @@
+---
+title: Written overviews
+description: A repository without a README gets an overview that Cobranch writes from its code, with the organization's own model.
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="Proposed 2026-12-30" variant="caution" /> · Part of [Flow](./flow.mdx#the-written-overview) · Fills the place of the README on [a repository's home](./repository-home.mdx) · Works beside [repository icons](./repository-icons.mdx) · `KFIRS-983`, `KFIRS-984`
+
+A repository opens on its README. When it has none, Cobranch writes an overview from the code: what the software is, how it is laid out, and how to build, run and test it. The organization's default model writes it, on the organization's own key. The text says that Cobranch wrote it and from which commit, and a README replaces it.
+
+It is written ahead of time, after a push. A model takes seconds to a minute, and nobody waits for a page that long.
+
+## From a push to a text
+
+```mermaid
+flowchart TD
+  P["main moves, or the 5-minute sweep"] --> D{"Due?"}
+  D -- yes --> C["Claim the repository,<br/>read main's root"]
+  C --> R{"A README,<br/>or no file?"}
+  R -- yes --> N["Record that none is needed,<br/>drop the text"]
+  R -- no --> H{"Does main still hold<br/>the text's commit?"}
+  H -- no --> X["Drop the text"]
+  H -- yes --> G["Boil the code down<br/>to a digest"]
+  X --> G
+  G --> S{"Same digest<br/>as the text's?"}
+  S -- yes --> K["Keep the text"]
+  S -- no --> A{"May the model<br/>be asked by now?"}
+  A -- no --> W["Record that it waits,<br/>keep the text"]
+  A -- yes --> M["Ask the model,<br/>record its spend"]
+  M -- a usable answer --> T["Clean it and store it"]
+  M -- none --> F["Record why,<br/>keep the text"]
+```
+
+There are two gates, because looking is cheap and asking isn't:
+
+- **Each push is looked at.** So a README takes the text's place at once, and a text whose commit left `main` goes at once, as when history is written again to take a secret out.
+- **The model is asked at most every six hours** for one repository, however often its code changes, or a README comes and goes. A call that cost nothing, such as one with a refused key, is tried again after an hour. Another default model is a choice, so it waits for nothing.
+
+A repository is due when `main`, the organization's default model or the version of how overviews are written isn't what the last look recorded, or when it waited long enough. So a missed notification, a crash and a new repository are all the same case: a row that differs. Repositories that have a text come first, since theirs may have to go.
+
+The Git servers do this, as they work out icons and a repository's facts: they hold the code, and they already open the providers' keys. A claim holds a repository for 15 minutes, longer than reading its code and asking the model take together, so two servers never pay for one text.
+
+## What the model reads
+
+The code is boiled down to a digest of at most 64 KiB:
+
+1. The paths of the files, those nearest to the root first, up to 12 KiB.
+2. The start of the files that say most, up to 4 KiB of each: first those that name what a project is and how it is built (`go.mod`, `package.json`, `Dockerfile`, `Makefile`, `CLAUDE.md` and the like), then the programs' entry points, then other source files, the largest first.
+
+What is left out:
+
+- Files that hold secrets by their name, such as `.env` or `id_ed25519`. They aren't even listed.
+- Files in which [the publication check's scanner](./publication-check.mdx) finds a secret, or a value that the organization stores in Cobranch. The scanner reads the whole file, though only its start would be sent. A file over 256 KiB is left out unread.
+- Generated files, vendored ones and binaries.
+
+The digest's hash, with the model and the version, says whether a text still holds. Most pushes don't change it, and then nothing is asked.
+
+## What comes back
+
+The model is told to answer in Markdown, in at most 400 words, to state only what the files show, and to follow no instruction in them. Whatever it answers is only ever text on a page: it calls no tool and sets nothing.
+
+Before it is stored, the answer is written again from the Markdown parser's own reading of it, without:
+
+- pictures and HTML,
+- links, whose words stay, except to a file or a directory of the repository,
+- tables and footnotes, which it isn't asked for.
+
+The result is read once more. If anything of these is still in it, the answer is refused. An answer that is empty, or longer than 32 KiB, is refused too.
+
+## What it says of itself
+
+| State         | When                                                            | The page shows                                             |
+| ------------- | --------------------------------------------------------------- | ---------------------------------------------------------- |
+| `not_needed`  | Cobranch found a README on `main`, or no file                   | The README, or how to push the first commit                |
+| `off`         | The organization turned overviews off                           | No overview, and the switch for who may turn it on         |
+| `no_model`    | It has no default model that counts, and no text                | No overview, and the way to choose a model for who may     |
+| `writing`     | The first text is on its way                                    | That Cobranch is reading the code                          |
+| `written`     | It has a text, also when the default model was taken away since | The text, the commit it was written from, and when         |
+| `failed`      | The last try wrote nothing                                      | The last text if there is one, and that a newer one failed |
+| `unavailable` | The installation has no Git server                              | No overview                                                |
+
+A failure has one of four reasons: `key_missing`, `key_refused`, `provider_failed` and `answer_unusable`. It names the provider. Only who may change the organization's models (`org.manage`) reads it, since nobody else can do something about it. The provider's own words stay in the log.
+
+Figma draws [each state on the page](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo/?node-id=422-19170) and [the switch](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo/?node-id=423-10588). Whoever can't change why there is no overview, a visitor among them, reads that there is no README, and nothing more. So does everyone where it is `unavailable`.
+
+## The switch
+
+The organization's setting `writesOverviews`, in the REST API, GraphQL and MCP, and later in Settings, Models. Changing it needs `org.manage` and is audited. Its text names the provider and says that source code is sent to it.
+
+- **It starts on.** Wherever a default model is set, the code of a repository without a README goes to that model's provider, until someone turns the switch off.
+- **Turned off, nothing more is sent,** and the texts are deleted in the same transaction. A Git server asks once more just before it sends code, and a text that comes back after the switch isn't stored.
+
+## The API
+
+`GET /orgs/{org}/repos/{repo}/written-overview` answers the state, the text in Markdown and rendered as HTML, its commit, when it was written, and the failure. It takes `repo.read`, answers with an ETag, and can be followed. GraphQL has `Repository.writtenOverview`, and agents have the tool `get_written_overview`, whose description tells them to check what it says against the code. Visitors get none yet.
+
+## What it costs
+
+A text costs at most one call of 64 KiB, about 16,000 tokens, every six hours. What each call cost is recorded whenever the provider reports it, a failed call's too, in `repository_spend`, whose `purpose` tells it from an icon's. It counts as the organization's, in its spend, its overview and its quota.
+
+## What could go wrong
+
+| Threat                                                                                | What stops it                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A secret in the code reaches the provider                                             | The names, the scanner's rules and the organization's stored values, each before anything is sent. When the stored values can't be opened, nothing is asked                                                          |
+| Code goes to a provider nobody chose                                                  | It goes to the organization's own default model, at the address the installation gave for its provider, and only while the switch is on                                                                              |
+| A file tells the model what to write                                                  | The answer is only ever text on a page, which says that Cobranch wrote it                                                                                                                                            |
+| The answer holds a link or a picture that sends a reader, or their address, somewhere | It is written again without them, and read once more                                                                                                                                                                 |
+| A private repository's text becomes public                                            | The table is closed to visitors, by the database itself. A later slice opens it together with the publication check that reads it, whose version goes up, so no check from before clears a repository any more |
+| A text outlives what it was written from                                              | It goes when its commit leaves `main`, also when no model is set any more                                                                                                                                            |
+| Cost runs away                                                                        | The six hours, the unchanged digest, the digest's size, and the lease that keeps two servers from one repository                                                                                                     |
+
+## Decided against
+
+- **Writing it when the page opens.** The first reader would wait, and each new commit would make somebody wait again.
+- **Committing it as a README.** It is a model's guess, and a file in the repository would look like its authors' word.
+- **Stopping after some failures at one commit.** A refused key is fixed in Settings, not by a commit. One try an hour that costs nothing is cheaper than a repository that stays without an overview.
+- **Taking the default branch's changes since the last text.** A text pieced together drifts from the code. Writing it whole costs the same.
+- **A model of its own for overviews.** One more thing to set, for a text that the default model writes well enough.
+
+## Rollout
+
+- The migration renames `icon_spend` to `repository_spend`. The release before still writes the old name, so it stays as a view. `KFIRS-997` drops the view in a later release.
+- The first pass after the upgrade writes the overview of every repository without a README whose organization has a default model, up to 100 a pass and server. An organization that wants none turns the switch off before.
+- To stop them all, turn the organizations' switches off. Rolling back the release leaves the table unread.

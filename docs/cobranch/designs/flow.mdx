@@ -639,50 +639,13 @@ Three reads, because they change, cost and open differently. [A repository's hom
 
 ### The written overview
 
-```mermaid
-flowchart LR
-  A["main moves,<br/>or a sweep"] --> D{"Due?"}
-  D -->|yes| C["Claim the row,<br/>make the digest"]
-  C --> S{"Same digest<br/>as last time?"}
-  S -->|yes| K["Keep the text,<br/>record the head"]
-  S -->|no| M["Ask the model,<br/>record its spend"]
-  M -->|an answer| T["Clean it<br/>and store it"]
-  M -->|none| F["Record the failure,<br/>keep the last text"]
-```
+A repository without a README shows an overview that Cobranch wrote from its code, with the organization's default model. [Written overviews](./written-overviews.mdx) says when one is written, what the model reads, what is taken out of its answer, and what could go wrong. It ships in three slices, closed to visitors until the last:
 
-A repository is **due** when all of this holds: `main` has a commit and no README, its organization has overviews on and a default model that counts, the row's head, model or prompt version isn't today's, some hours passed since the last text, and few enough tries failed at this head. So a missed notification, a crash and a new repository are the same case: a row that differs.
+- **Overviews switch:** the organization's setting, which starts on, a slice before anything is sent.
+- **Overview generator:** the Git servers write the overviews, and the home shows them.
+- **Public overviews:** visitors of a public repository read its overview, once the publication check reads it too.
 
-| State         | When                                  | The page shows                                             |
-| ------------- | ------------------------------------- | ---------------------------------------------------------- |
-| –             | The repository has a README           | The README, and no word of overviews                       |
-| –             | `main` has no commit                  | How to push the first one, and no word of overviews        |
-| `off`         | The organization turned overviews off | No overview, and the switch for who may turn it on         |
-| `none`        | It has no default model that counts   | No overview, and the way to choose a model for who may     |
-| `writing`     | The first text is on its way          | That Cobranch is reading the code                          |
-| `written`     | It has a text                         | The text, the commit it was written from, and when         |
-| `failed`      | The last try got no usable answer     | The last text if there is one, and that a newer one failed |
-| `unavailable` | The installation has no Git server    | No overview                                                |
-
-- **A switch for the organization,** in Settings, Models, with the same in the REST API, GraphQL and MCP: the organization's setting `writesOverviews`. It is audited and needs `org.manage`. Its text names the provider and says that source code is sent to it. Turned off, nothing more is sent, and the texts it wrote are deleted.
-- **It starts on.** Wherever a default model is set, the code of a repository without a README goes to that model's provider from the day Overview generator is installed, until someone turns the switch off.
-- **One writer.** A row is claimed with `INSERT … ON CONFLICT` and a lease. The call's deadline is shorter than the lease, so a slow answer never finds another writer at work.
-- **It doesn't write at every push.** The files are boiled down to a digest: the tree, the manifests, the entry points, the largest files up to a limit. An unchanged digest is an unchanged text.
-- **What it spends is counted** whenever the provider reports it, the failed calls too, beside the icons' spend with its purpose named. It shows as the organization's.
-- **It says what it is:** written by a model, at which commit, and how to add a README, which replaces it.
-
-Figma draws [each state on the page](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo/?node-id=422-19170) and [the switch](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo/?node-id=423-10588). Whoever can't change why there is no overview, a visitor among them, reads that there is no README, and nothing more. So does everyone where it is `unavailable`.
-
-**What could go wrong with it** is the reason it ships in three slices, closed to visitors until the last.
-
-| Threat                                                                                | What stops it                                                                                                                                                                                                              |
-| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A secret in the code reaches the provider                                             | Every file of the digest passes [the scanner's rules](./publication-check.mdx) first, and a file with a finding is left out                                                                                                |
-| Code goes to a provider nobody chose                                                  | It goes to the organization's own default model, at the address the installation gave for its provider, and only while the switch is on. The switch starts on, says so, and ships a slice before the first text is written |
-| A file tells the model what to write                                                  | The answer is only ever text on a page: it calls no tool, starts no task and sets nothing                                                                                                                                  |
-| The answer holds a link or a picture that sends a reader, or their address, somewhere | Pictures and raw HTML are taken out before it is stored. A link stays only if it is relative and its path is in the commit's tree                                                                                          |
-| A private repository's text becomes public                                            | The table is closed to visitors. Public overviews opens it together with the publication check that reads it, whose version goes up, so no check from before clears a repository any more                                  |
-| A text outlives what it was written from                                              | It is deleted when its commit leaves `main`, as when history is rewritten to take a secret out                                                                                                                             |
-| Cost runs away                                                                        | The hours between writings, the unchanged digest, the limit of failures, the digest's size                                                                                                                                 |
+Figma draws [each state on the page](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo/?node-id=422-19170) and [the switch](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo/?node-id=423-10588).
 
 ## Tests and the browser job
 
