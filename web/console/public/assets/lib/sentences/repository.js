@@ -1,7 +1,7 @@
 // What a repository says of itself: how it stands now, on its home and under its tabs, and what it did in the last 30
 // days (docs/cobranch/designs/repository-home.mdx). Each function takes a part of what the API answers.
 
-import { andList, capitalized, dayLabel, fromNow, shortSHA, size } from "../format.js";
+import { andList, capitalized, dayLabel, fromNow, percentOf, shortSHA, size } from "../format.js";
 import { inFigures } from "./words.js";
 
 // moment is when something began, as "since" says it: its time today, yesterday, then its date.
@@ -100,13 +100,13 @@ function shortDuration(seconds) {
 }
 
 // outcomeFigures are what the period's merges, runs and deliveries come to, each a value over its words. What didn't
-// happen, or isn't known, is left out. A share is never rounded up to all of them.
+// happen, or isn't known, is left out.
 export function outcomeFigures({ mergedBranchCount, pushToLiveSeconds, runs, deliveries }) {
   const runCount = runs.successCount + runs.failureCount, deliveryCount = deliveries.successCount + deliveries.failureCount, failedCount = deliveries.failureCount;
   return [
     mergedBranchCount ? [mergedBranchCount.toLocaleString(), mergedBranchCount === 1 ? "branch merged" : "branches merged"] : null,
     pushToLiveSeconds === undefined ? null : [shortDuration(pushToLiveSeconds), "push to live, median"],
-    runCount ? [Math.floor(100 * runs.successCount / runCount) + "%", "of " + inFigures(runCount, "run") + " passed"] : null,
+    runCount ? [percentOf(runs.successCount, runCount), "of " + inFigures(runCount, "run") + " passed"] : null,
     deliveryCount ? [deliveryCount.toLocaleString(), (deliveryCount === 1 ? "delivery" : "deliveries") + ", " + (failedCount || "none") + " failed"] : null,
   ].filter(Boolean);
 }

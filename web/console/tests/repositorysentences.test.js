@@ -115,6 +115,7 @@ test("outcomeFigures", async (t) => {
     { name: "one of each", statistics: { mergedBranchCount: 1, pushToLiveSeconds: 0, runs: { successCount: 1, failureCount: 0 }, deliveries: { successCount: 1, failureCount: 0 } },
       want: [["1", "branch merged"], ["0 s", "push to live, median"], ["100%", "of 1 run passed"], ["1", "delivery, none failed"]] },
     { name: "one failure is never rounded away", statistics: { mergedBranchCount: 0, runs: { successCount: 1999, failureCount: 1 }, deliveries: none }, want: [["99%", "of " + (2000).toLocaleString() + " runs passed"]] },
+    { name: "a share rounds as a job's success rate does", statistics: { mergedBranchCount: 0, runs: { successCount: 2, failureCount: 1 }, deliveries: none }, want: [["67%", "of 3 runs passed"]] },
     { name: "hours to live", statistics: { mergedBranchCount: 0, pushToLiveSeconds: 3.46 * 3600, runs: none, deliveries: none }, want: [["3.5 h", "push to live, median"]] },
     { name: "days to live", statistics: { mergedBranchCount: 0, pushToLiveSeconds: 12.4 * 24 * 3600, runs: none, deliveries: none }, want: [["12 days", "push to live, median"]] },
   ];

@@ -109,15 +109,17 @@ export function timeLeft(estimate, queuedAt, beganAt, units, now = Date.now()) {
   return seconds >= 0 ? "about " + roughly(seconds, units) + " left" : "over its usual " + roughly(estimate.runSeconds, units);
 }
 
+// percentOf is how many of wholeCount partCount are, in whole percents. One that rounds up to all of them, while some
+// are missing, says 99%.
+export const percentOf = (partCount, wholeCount) => Math.min(Math.round(100 * partCount / wholeCount), partCount < wholeCount ? 99 : 100) + "%";
+
 // successRates says how often a job's runs, or a target's deliveries, succeeded over each span of performance, of
 // those that succeeded or failed: "Success rate: 96% of 50 runs in 7 days · 94% of 191 in 30 days · 91% of 563 in 90
 // days". one and many name what it counts. It is null when none ended in any span.
 export function successRates(performance, [one, many]) {
   const spans = (performance || []).map((p) => ({ days: p.days, endedCount: p.successCount + p.failureCount, successCount: p.successCount }));
   if (!spans.some((p) => p.endedCount)) return null;
-  // A rate that rounds up to all of them, while some failed, says 99.
-  const rate = (p) => Math.min(Math.round(100 * p.successCount / p.endedCount), p.successCount < p.endedCount ? 99 : 100) + "%";
-  const counted = (p, i) => (!p.endedCount ? (i ? "none" : "no " + many) : rate(p) + " of " + p.endedCount + (i ? "" : " " + (p.endedCount === 1 ? one : many)));
+  const counted = (p, i) => (!p.endedCount ? (i ? "none" : "no " + many) : percentOf(p.successCount, p.endedCount) + " of " + p.endedCount + (i ? "" : " " + (p.endedCount === 1 ? one : many)));
   return "Success rate: " + spans.map((p, i) => counted(p, i) + " in " + p.days + " days").join(" · ");
 }
 
