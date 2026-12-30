@@ -9,7 +9,7 @@ import { agentStates } from "./issueviews.js";
 import { branchStatusIcon, issueStatuses, issueStatusIcon } from "./statusicons.js";
 import { section, states } from "./specimens.js";
 import { ghostButton, iconButton, secondaryButton, valueButton } from "./ui/actions.js";
-import { card } from "./ui/containers.js";
+import { card, listOf, listRow } from "./ui/containers.js";
 import { actionsCell, actionsColumn, amountCell, amountMeter, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays,
   cellTags, codeCell, draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, historyOf, historyStep, issueCard, limitTone, lineOfStops, lowBars, lowMeter, menuCell, meter, mutedCell,
   noteRow, numberCell, numberedSteps, outcomes, part, partsOf, pickedCardClass, rail, rowOfCounts, shareMeter, statistic, statistics, stopRow, stopRows, table, tableBody, tableRow, takingCellClass, tickCell, tickColumn,
@@ -189,6 +189,8 @@ export const dataSpecimens = () => [
     () => states(["Labelled", ground(h("div", { class: "specimens-fields" }, meters.map(([tone, label, amount, rest, share]) => meter(label, amount, rest, share, { tone })), meter("Preview hours", "310", ", without a limit")))],
       ["Link, pointed at", ground(h("div", { class: "specimens-fields" }, linkedMeter("hover")))], ["Link, focused", ground(h("div", { class: "specimens-fields" }, linkedMeter("focus")))],
       ["Share", ground(h("div", { class: "specimens-fields" }, meters.map(([tone, label, , , share]) => shareMeter(label, share, Math.round(100 * share) + "%", { tone }))))],
+      ["Share, at the end of a row", ground(listOf([["folder-git-2", "Repositories", "12 of 50", 0.24], ["git-branch", "Git data", "8.7 of 10 GiB", 0.87], ["archive", "Run artifacts", "5 of 5 GiB", 1]].map(([glyph, title, meta, share]) =>
+        listRow({ glyph, title, meta }, shareMeter(title, share, Math.round(100 * share) + "%", { tone: limitTone(share), row: true })))))],
       ["Share, as wide as its cell", ground(shareMeter("Issues delivered", 7 / 12, "7 of 12", { tone: "success", fill: true }), shareMeter("Files viewed", 7 / 12, null, { tone: "success", fill: true }))],
       ["Amount", ground(h("div", { class: "specimens-fields" }, amountMeter("Spend of cobranch", "$29.40", 1, { tone: "ai" }), amountMeter("Spend of docs", "$5.10", 0.17, { tone: "ai" }), amountMeter("Job minutes of docs", "150", 0.19)))],
       ["Low, in a narrow column", h("div", { class: "specimens-aside" }, h("div", { class: "specimens-stack" }, lowMeter("Go", 0.71, "71%"), lowMeter("JavaScript", 0.17, "17%")))])),

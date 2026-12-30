@@ -70,6 +70,8 @@ for (const { name, drawn, markup } of [
   { name: "a Meter's share alone, beside its words", drawn: shareMeter("Share of api", 0.42, "42%"), markup: `<span class="meter-share">${trackMarkup("inverse", "Share of api", 42, "42.0")} <span class="meter-words">42%</span></span>` },
   { name: "a Meter's share that takes the width there is, whose page says it", drawn: shareMeter("Files viewed", 1 / 3, null, { tone: "success", fill: true, class: "epic-meter" }),
     markup: `<span class="meter-share meter-share-fill epic-meter">${trackMarkup("success", "Files viewed", 33, "33.3")}</span>` },
+  ...[["warning", " tone-warning"], ["inverse", ""]].map(([tone, inTone]) => ({ name: "a Meter's share at the end of a row, whose words are " + tone, drawn: shareMeter("Git data", 0.87, "87%", { tone, row: true }),
+    markup: `<span class="meter-share meter-share-row">${trackMarkup(tone, "Git data", 87, "87.0")} <span class="meter-words${inTone}">87%</span></span>` })),
   { name: "an amount beside its share of the most", drawn: amountMeter("Spend of docs", "$5.10", 0.17, { tone: "ai", whole: "the most" }),
     markup: `<span class="meter-led"><span class="meter-led-amount">$5.10</span> ${trackMarkup("ai", "Spend of docs", 17, "17.0", " of the most")}</span>` },
   { name: "a row of Counts, one of which leads to what it counts", drawn: rowOfCounts("Now", [{ glyph: "bot", amount: "6", words: "agents", href: "/agents" }, { glyph: "users", amount: "1", words: "person" }]),

@@ -253,6 +253,14 @@ a.meter:hover .meter-label { text-decoration: underline; }
 .meter-share > .meter-track { flex: none; width: 100px; }
 .meter-share-fill > .meter-track { flex: 1 1 100px; width: auto; }
 .meter-words { color: var(--color-fg-muted); font: var(--text-small-medium); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* At the end of a list's row its track is wider, and its words line up with those of the rows around it, in the track's tone
+   once that is amber or red. A phone has room for the words alone. */
+.meter-share-row { gap: var(--space-12); }
+.meter-share-row > .meter-track { width: 240px; }
+.meter-share-row > .meter-words { min-width: 40px; color: var(--tone-fg, var(--color-fg-muted)); text-align: right; }
+@media screen and (max-width: 767px) {
+  .meter-share-row > .meter-track { display: none; }
+}
 /* Meter Kind=Amount: the amount in a column of its own, 62px or as wide as it needs, and a track that fills what is left. */
 .meter-led { display: flex; align-items: center; gap: var(--space-10); min-width: 0; }
 .meter-led-amount { flex: none; min-width: 62px; color: var(--row-fg, var(--color-fg-default)); font: var(--text-small-medium); font-variant-numeric: tabular-nums; white-space: nowrap; }
