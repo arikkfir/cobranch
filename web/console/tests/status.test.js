@@ -43,7 +43,7 @@ for (const { name, drawn, markup } of [
   { name: "a Status icon that says more, which its page lays out", drawn: statusIcon("success", "circle-check", null, { title: "test: Passed", class: "row-lead" }),
     markup: `<span class="status-icon status-icon-16 status-icon-success row-lead" title="test: Passed">${glyph("circle-check")}</span>` },
   ...tones.map((tone) => ({ name: "a Status disc, " + tone, drawn: statusDisc(tone, "check"), markup: `<span class="status-disc status-disc-32 status-disc-${tone}">${glyph("check")}</span>` })),
-  ...[24, 32, 40].map((size) => ({ name: "a Status disc of " + size, drawn: statusDisc("info", "check", { size }), markup: `<span class="status-disc status-disc-${size} status-disc-info">${glyph("check")}</span>` })),
+  ...[24, 28, 32, 40].map((size) => ({ name: "a Status disc of " + size, drawn: statusDisc("info", "check", { size }), markup: `<span class="status-disc status-disc-${size} status-disc-info">${glyph("check")}</span>` })),
   { name: "a Code chip", drawn: codeChip("main", { title: "The default branch", class: "branch-name" }), markup: `<code class="code-chip branch-name" title="The default branch">main</code>` },
   { name: "a Key", drawn: key("⌘K", { class: "menu-key" }), markup: `<kbd class="key menu-key">⌘K</kbd>` },
 ]) {

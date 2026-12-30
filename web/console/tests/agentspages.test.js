@@ -183,8 +183,7 @@ test("what a task that somebody asked in private spent shows nowhere", async () 
 test("the last 24 hours: each thing that happened, with what the agent said of it, kept by words and by whose it is", async () => {
   const main = await drawn(showLastDay);
   assert.equal(wordsOf(main.querySelector("h1")), "Two tasks ended in 24 hours, for $5.42. One plan waits for a yes.");
-  assert.deepEqual(textsOf(main, "h2"), ["Today", "Yesterday"]);
-  assert.equal(main.querySelectorAll("section")[1].hidden, true);
+  assert.deepEqual(textsOf(main, "h2"), ["Today"]);
   assert.equal(wordsOf(main.querySelector(".filters-count")), "8 events");
   const shownNow = () => main.querySelectorAll(".event").filter((row) => !row.hidden).map((row) => wordsOf(row.querySelector(".event-words")));
   type(main, "KF-61");
@@ -196,7 +195,7 @@ test("the last 24 hours: each thing that happened, with what the agent said of i
   press(main, "Reader");
   assert.deepEqual(shownNow(), ["Reader failed on Compare <queues>It reached its cap.", "Reader started Compare <queues>", "Noa gave Reader Compare <queues>"]);
   type(main, "KF-61");
-  assert.deepEqual([shownNow(), main.querySelector(".agents-nothing").hidden], [[], false]);
+  assert.deepEqual([shownNow(), main.querySelector(".feed-nothing").hidden], [[], false]);
 });
 
 test("the last 24 hours: what needs the viewer holds each issue that waits, its question still asked or its plan written before", async () => {
