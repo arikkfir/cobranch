@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/orgsapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/limits"
 	"cobranch.dev/internal/services/overview"
@@ -66,7 +67,7 @@ func TestOrganizationSettingsSummary(t *testing.T) {
 			"models":{"providerCount":2,"brokenProviderCount":1,"usedModelCount":3}}`, false)},
 		{name: "before the first check, without limits", viewer: olivia, method: "GET", path: fixed(path), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[OrganizationSettingsSummary](t, body)
+				got := decode[orgsapi.OrganizationSettingsSummary](t, body)
 				if got.Publication == nil || got.Publication.NewestCheck != nil || got.Usage.NearestLimit != nil {
 					t.Errorf("settings = %s; want a publication without a check, and usage without a limit", body)
 				}

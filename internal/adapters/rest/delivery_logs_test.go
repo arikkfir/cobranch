@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/deliveryapi"
 	"cobranch.dev/internal/adapters/server"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
@@ -47,7 +48,7 @@ func TestDeliveryRootsAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "a Reader reads a delivery's roots, in the order planned", viewer: withRoots(maxReading), method: http.MethodGet,
 			path: fixed(deliveriesPath + "/1/roots"), wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[DeliveryRoots](t, body).Roots
+				got := decode[deliveryapi.DeliveryRoots](t, body).Roots
 				if len(got) != 4 || got[0].Release != nil || got[1].Release != nil || got[0].Name != "network" || got[0].Kind != "terraform" || got[0].State != "failed" ||
 					got[0].Reason != "Terraform failed: terraform plan exited 1: denied" || got[0].DependsOn == nil || len(got[0].DependsOn) != 0 ||
 					got[0].StartedAt == nil || got[0].EndedAt == nil || got[1].Name != "app" || got[1].Kind != "kubernetes" || got[1].State != "skipped" ||
@@ -69,7 +70,7 @@ func TestDeliveryRootsAPI(t *testing.T) {
 			}},
 		{name: "none of a delivery that planned none", viewer: withRoots(maxReading), method: http.MethodGet, path: fixed(deliveriesPath + "/2/roots"),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[DeliveryRoots](t, body); got.Roots == nil || len(got.Roots) != 0 {
+				if got := decode[deliveryapi.DeliveryRoots](t, body); got.Roots == nil || len(got.Roots) != 0 {
 					t.Errorf("roots = %s, want an empty list", body)
 				}
 			}},
@@ -84,15 +85,15 @@ func TestDeliveryLogsAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "a Reader reads its roots' logs, the checkout's first, as written", viewer: withRoots(maxReading), method: http.MethodGet,
 			path: fixed(deliveriesPath + "/1/logs"), wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[DeliveryLogs](t, body).Logs
-				if len(got) != 2 || got[0] != (DeliveryLog{Root: "network", Container: "cobranch-checkout", Text: "checked out\n"}) ||
-					got[1] != (DeliveryLog{Root: "network", Container: "terraform", Text: "Planning\n\x1b[31mError: \x1b[0mdenied �\n"}) {
+				got := decode[deliveryapi.DeliveryLogs](t, body).Logs
+				if len(got) != 2 || got[0] != (deliveryapi.DeliveryLog{Root: "network", Container: "cobranch-checkout", Text: "checked out\n"}) ||
+					got[1] != (deliveryapi.DeliveryLog{Root: "network", Container: "terraform", Text: "Planning\n\x1b[31mError: \x1b[0mdenied �\n"}) {
 					t.Errorf("logs = %s", body)
 				}
 			}},
 		{name: "none of a delivery whose roots haven't started", viewer: withRoots(maxReading), method: http.MethodGet, path: fixed(deliveriesPath + "/2/logs"),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[DeliveryLogs](t, body); got.Logs == nil || len(got.Logs) != 0 {
+				if got := decode[deliveryapi.DeliveryLogs](t, body); got.Logs == nil || len(got.Logs) != 0 {
 					t.Errorf("logs = %s, want an empty list", body)
 				}
 			}},
@@ -120,7 +121,7 @@ func TestDeliveryLogsAPI(t *testing.T) {
 			}},
 		{name: "every log's last line", viewer: withRoots(maxReading), method: http.MethodGet, path: fixed(deliveriesPath + "/1/logs?lineCount=1"),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[DeliveryLogs](t, body).Logs
+				got := decode[deliveryapi.DeliveryLogs](t, body).Logs
 				if len(got) != 2 || got[0].Text != "checked out\n" || got[1].Text != "\x1b[31mError: \x1b[0mdenied �\n" {
 					t.Errorf("logs = %s, want each one's last line", body)
 				}
@@ -141,25 +142,25 @@ func TestDryRunAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "a dry delivery says so", viewer: withRoots(maxReading), method: http.MethodGet, path: fixed(deliveriesPath + "/1"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if d := decode[Delivery](t, body); !d.DryRun {
+				if d := decode[deliveryapi.Delivery](t, body); !d.DryRun {
 					t.Errorf("delivery = %s, want it dry", body)
 				}
 			}},
 		{name: "one that applies doesn't", viewer: withRoots(maxReading), method: http.MethodGet, path: fixed(deliveriesPath + "/3"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if d := decode[Delivery](t, body); d.DryRun {
+				if d := decode[deliveryapi.Delivery](t, body); d.DryRun {
 					t.Errorf("delivery = %s, want it to apply", body)
 				}
 			}},
 		{name: "an environment in dry mode says so", viewer: withRoots(maxReading), method: http.MethodGet, path: fixed(productionPath), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if e := decode[Environment](t, body); !e.DryRun {
+				if e := decode[deliveryapi.Environment](t, body); !e.DryRun {
 					t.Errorf("environment = %s, want it in dry mode", body)
 				}
 			}},
 		{name: "one that applies doesn't", viewer: withRoots(maxReading), method: http.MethodGet, path: fixed(previewPath), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if e := decode[Environment](t, body); e.DryRun {
+				if e := decode[deliveryapi.Environment](t, body); e.DryRun {
 					t.Errorf("environment = %s, want it to apply", body)
 				}
 			}},

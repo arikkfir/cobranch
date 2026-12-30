@@ -826,7 +826,7 @@ Three APIs serve authenticated principals, and callers without a credential only
       { id: 'rest', x: 250, y: 92, w: 210, h: 68, title: 'REST server', lines: ['`/v1/`, OpenAPI 3.1 first,', 'paths follow ownership'] },
       { id: 'adm', x: 250, y: 176, w: 210, h: 68, title: 'Admin server', lines: ['`/v1/`, its own OpenAPI', 'document'] },
       { id: 'svc', x: 530, y: 92, w: 214, h: 68, title: 'One service layer', lines: ['validation, authorization,', 'one catalog of error codes'], tone: 'accent' },
-      { id: 'oas', x: 250, y: 280, w: 210, h: 52, title: '`api/*.yaml`', lines: ['the OpenAPI documents'] },
+      { id: 'oas', x: 250, y: 280, w: 210, h: 52, title: '`api/`', lines: ['the OpenAPI documents'] },
       { id: 'sdks', x: 530, y: 280, w: 214, h: 52, title: 'SDKs', lines: ['Go, Python and TypeScript'] },
     ]}
   edges={[
@@ -1090,7 +1090,7 @@ Metrics are OpenTelemetry's too ([monitoring](./monitoring.mdx)): how long each 
 | Web apps       | TypeScript, React and Vite, static files that Caddy serves                                                                                                                                                     | No Node.js at run time                                             |
 | Web data       | GraphQL Code Generator types, through urql                                                                                                                                                                     | Typed queries; subscriptions for live updates                      |
 | Web components | Headless primitives styled with the [design system's](./design-system.mdx) CSS variables                                                                                                                       | Settled with [ENG-194](https://linear.app/arikkfir/issue/ENG-194)  |
-| SDKs           | Generated from the OpenAPI document: Go, Python, TypeScript                                                                                                                                                    | One contract, three languages                                      |
+| SDKs           | Generated from the OpenAPI documents: Go, Python, TypeScript                                                                                                                                                   | One contract, three languages                                      |
 | Tests          | Table-driven Go tests; integration on a real PostgreSQL, its large objects and a `file://` bucket; end to end on kind with real `git`                                                                          | The push path is only proven end to end                            |
 
 ```
@@ -1100,7 +1100,7 @@ cmd/cobranch/                 the binary: auth-server, graphql-server, rest-serv
 internal/services/            domain logic: organizations, repositories, branches, annotations, events
 internal/adapters/            postgres, blob, git, kube, rest, graphql, oidc
 internal/system/              configuration, telemetry, build information
-api/openapi.yaml              the REST contract
+api/rest/                     the REST contract, a document for each domain
 api/admin.yaml                the Admin API's contract
 api/graphql/                  the GraphQL schema
 db/migrations/                numbered SQL and Go migrations

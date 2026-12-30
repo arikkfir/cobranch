@@ -8,12 +8,13 @@ import (
 	"strings"
 	"time"
 
+	"cobranch.dev/internal/adapters/rest/jobsapi"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/jobs"
 )
 
 // GetRunLogs answers one of the repository's runs' logs, each as UTF-8 text held to the lines the query asks for.
-func (a api) GetRunLogs(ctx context.Context, req GetRunLogsRequestObject) (GetRunLogsResponseObject, error) {
+func (a api) GetRunLogs(ctx context.Context, req jobsapi.GetRunLogsRequestObject) (jobsapi.GetRunLogsResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -26,19 +27,19 @@ func (a api) GetRunLogs(ctx context.Context, req GetRunLogsRequestObject) (GetRu
 	if err != nil {
 		return nil, fail(err, "run")
 	}
-	out := GetRunLogs200JSONResponse{Logs: make([]RunLog, 0, len(logs))}
+	out := jobsapi.GetRunLogs200JSONResponse{Logs: make([]jobsapi.RunLog, 0, len(logs))}
 	for _, l := range logs {
 		var times *[]time.Time
 		if l.Times != nil {
 			times = &l.Times
 		}
-		out.Logs = append(out.Logs, RunLog{Container: l.Container, Text: strings.ToValidUTF8(string(l.Text), "�"), Times: times, Live: l.Live})
+		out.Logs = append(out.Logs, jobsapi.RunLog{Container: l.Container, Text: strings.ToValidUTF8(string(l.Text), "�"), Times: times, Live: l.Live})
 	}
 	return out, nil
 }
 
 // GetRunSteps answers one of the repository's runs' steps, in the order they run.
-func (a api) GetRunSteps(ctx context.Context, req GetRunStepsRequestObject) (GetRunStepsResponseObject, error) {
+func (a api) GetRunSteps(ctx context.Context, req jobsapi.GetRunStepsRequestObject) (jobsapi.GetRunStepsResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -47,17 +48,17 @@ func (a api) GetRunSteps(ctx context.Context, req GetRunStepsRequestObject) (Get
 	if err != nil {
 		return nil, fail(err, "run")
 	}
-	return GetRunSteps200JSONResponse{Steps: mapAll(steps, runStep)}, nil
+	return jobsapi.GetRunSteps200JSONResponse{Steps: mapAll(steps, runStep)}, nil
 }
 
 // runStep is a run's step as the API shows it.
-func runStep(s jobs.Step) RunStep {
-	return RunStep{Name: s.Name, State: RunStepState(s.State), ExitCode: s.ExitCode, Reason: s.Reason, StartedAt: utc(s.StartedAt), EndedAt: utc(s.EndedAt)}
+func runStep(s jobs.Step) jobsapi.RunStep {
+	return jobsapi.RunStep{Name: s.Name, State: jobsapi.RunStepState(s.State), ExitCode: s.ExitCode, Reason: s.Reason, StartedAt: utc(s.StartedAt), EndedAt: utc(s.EndedAt)}
 }
 
 // GetRunLog answers one of a run's containers' logs as UTF-8 text, as its content type says: bytes that aren't UTF-8
 // read as U+FFFD, held to the lines the query asks for, as GetRunLogs has them.
-func (a api) GetRunLog(ctx context.Context, req GetRunLogRequestObject) (GetRunLogResponseObject, error) {
+func (a api) GetRunLog(ctx context.Context, req jobsapi.GetRunLogRequestObject) (jobsapi.GetRunLogResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -71,12 +72,12 @@ func (a api) GetRunLog(ctx context.Context, req GetRunLogRequestObject) (GetRunL
 		return nil, fail(err, "log")
 	}
 	text := []byte(strings.ToValidUTF8(string(l.Text), "�"))
-	return GetRunLog200TextplainCharsetUtf8Response{Body: bytes.NewReader(text), ContentLength: int64(len(text)),
-		Headers: GetRunLog200ResponseHeaders{XContentTypeOptions: "nosniff"}}, nil
+	return jobsapi.GetRunLog200TextplainCharsetUtf8Response{Body: bytes.NewReader(text), ContentLength: int64(len(text)),
+		Headers: jobsapi.GetRunLog200ResponseHeaders{XContentTypeOptions: "nosniff"}}, nil
 }
 
 // GetRunLogStream streams one of the repository's runs while it runs, as server-sent events (code.FollowRunLog).
-func (a api) GetRunLogStream(ctx context.Context, req GetRunLogStreamRequestObject) (GetRunLogStreamResponseObject, error) {
+func (a api) GetRunLogStream(ctx context.Context, req jobsapi.GetRunLogStreamRequestObject) (jobsapi.GetRunLogStreamResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -114,7 +115,7 @@ func runLogEvent(e code.RunLogEvent) (serverEvent, error) {
 		r, err := run(e.Run)
 		return serverEvent{name: string(e.Kind), data: r}, err
 	case code.LogEventSteps:
-		return serverEvent{name: string(e.Kind), data: RunSteps{Steps: mapAll(e.Steps, runStep)}}, nil
+		return serverEvent{name: string(e.Kind), data: jobsapi.RunSteps{Steps: mapAll(e.Steps, runStep)}}, nil
 	case code.LogEventLines:
 		return serverEvent{name: string(e.Kind), id: e.Sent.String(), data: runLogLines(e.Lines)}, nil
 	}
@@ -122,8 +123,8 @@ func runLogEvent(e code.RunLogEvent) (serverEvent, error) {
 }
 
 // runLogLines are a log's new lines as the API shows them: their text as UTF-8, and their times in UTC.
-func runLogLines(l code.LogLines) RunLogLines {
-	out := RunLogLines{Container: l.Container, FromLine: l.FromLine, Lines: make([]string, 0, len(l.Lines)), Times: make([]time.Time, 0, len(l.Lines))}
+func runLogLines(l code.LogLines) jobsapi.RunLogLines {
+	out := jobsapi.RunLogLines{Container: l.Container, FromLine: l.FromLine, Lines: make([]string, 0, len(l.Lines)), Times: make([]time.Time, 0, len(l.Lines))}
 	for _, line := range l.Lines {
 		out.Lines = append(out.Lines, strings.ToValidUTF8(line.Text, "�"))
 		out.Times = append(out.Times, line.At.UTC())

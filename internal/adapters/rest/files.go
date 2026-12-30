@@ -12,6 +12,8 @@ import (
 	"path"
 	"strings"
 
+	"cobranch.dev/internal/adapters/rest/codeapi"
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/git"
 	"cobranch.dev/internal/services/repos"
@@ -66,7 +68,7 @@ func opaque(tag string) string {
 }
 
 // matches reports whether an If-None-Match header names tag: as one of its list, or as *.
-func matches(header *IfNoneMatch, tag string) bool {
+func matches(header *commonapi.IfNoneMatch, tag string) bool {
 	if header == nil {
 		return false
 	}
@@ -79,7 +81,7 @@ func matches(header *IfNoneMatch, tag string) bool {
 }
 
 // refOf is the ref a request names, main when it names none.
-func refOf(ref *Ref) string {
+func refOf(ref *codeapi.Ref) string {
 	if ref == nil {
 		return git.DefaultBranch
 	}
@@ -87,7 +89,7 @@ func refOf(ref *Ref) string {
 }
 
 // ListTags lists the repository's tags.
-func (a api) ListTags(ctx context.Context, req ListTagsRequestObject) (ListTagsResponseObject, error) {
+func (a api) ListTags(ctx context.Context, req codeapi.ListTagsRequestObject) (codeapi.ListTagsResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -96,11 +98,11 @@ func (a api) ListTags(ctx context.Context, req ListTagsRequestObject) (ListTagsR
 	if err != nil {
 		return nil, fail(err, "repository")
 	}
-	return ListTags200JSONResponse{Tags: mapAll(tags, func(t code.Tag) Tag { return Tag{Name: t.Name, Target: t.Target} })}, nil
+	return codeapi.ListTags200JSONResponse{Tags: mapAll(tags, func(t code.Tag) codeapi.Tag { return codeapi.Tag{Name: t.Name, Target: t.Target} })}, nil
 }
 
 // GetTree answers the directory at a path of the commit a ref names, or 304 while the caller holds it.
-func (a api) GetTree(ctx context.Context, req GetTreeRequestObject) (GetTreeResponseObject, error) {
+func (a api) GetTree(ctx context.Context, req codeapi.GetTreeRequestObject) (codeapi.GetTreeResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -115,19 +117,19 @@ func (a api) GetTree(ctx context.Context, req GetTreeRequestObject) (GetTreeResp
 	}
 	tag := etag("tree", tree.Commit, tree.Path, refOf(req.Params.Ref), req.Org, req.Repo)
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetTree304Response{Headers: GetTree304ResponseHeaders{ETag: tag}}, nil
+		return codeapi.GetTree304Response{Headers: codeapi.GetTree304ResponseHeaders{ETag: tag}}, nil
 	}
-	body := Tree{CommitSHA: tree.Commit, Path: tree.Path, Sha: tree.SHA, Entries: mapAll(tree.Entries, entry)}
+	body := codeapi.Tree{CommitSHA: tree.Commit, Path: tree.Path, Sha: tree.SHA, Entries: mapAll(tree.Entries, entry)}
 	if tree.README != nil {
 		readme := fileOf(*tree.README)
 		body.Readme = &readme
 	}
-	return GetTree200JSONResponse{Body: body, Headers: GetTree200ResponseHeaders{ETag: tag}}, nil
+	return codeapi.GetTree200JSONResponse{Body: body, Headers: codeapi.GetTree200ResponseHeaders{ETag: tag}}, nil
 }
 
 // GetTreeCommits answers what last changed the directory at a path of the commit a ref names, or 304 while the caller
 // holds it.
-func (a api) GetTreeCommits(ctx context.Context, req GetTreeCommitsRequestObject) (GetTreeCommitsResponseObject, error) {
+func (a api) GetTreeCommits(ctx context.Context, req codeapi.GetTreeCommitsRequestObject) (codeapi.GetTreeCommitsResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -140,7 +142,7 @@ func (a api) GetTreeCommits(ctx context.Context, req GetTreeCommitsRequestObject
 	if err != nil {
 		return nil, codeFail(err)
 	}
-	body := TreeCommits{CommitSHA: last.Commit, Path: last.Path, Count: last.Count, Entries: last.Entries, Commits: mapAll(last.Commits, commit)}
+	body := codeapi.TreeCommits{CommitSHA: last.Commit, Path: last.Path, Count: last.Count, Entries: last.Entries, Commits: mapAll(last.Commits, commit)}
 	if last.Latest != "" {
 		body.LatestSHA = &last.Latest
 	}
@@ -149,13 +151,13 @@ func (a api) GetTreeCommits(ctx context.Context, req GetTreeCommitsRequestObject
 		return nil, err
 	}
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetTreeCommits304Response{Headers: GetTreeCommits304ResponseHeaders{ETag: tag}}, nil
+		return codeapi.GetTreeCommits304Response{Headers: codeapi.GetTreeCommits304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetTreeCommits200JSONResponse{Body: body, Headers: GetTreeCommits200ResponseHeaders{ETag: tag}}, nil
+	return codeapi.GetTreeCommits200JSONResponse{Body: body, Headers: codeapi.GetTreeCommits200ResponseHeaders{ETag: tag}}, nil
 }
 
 // GetPaths answers the path of every file and symlink in the commit a ref names, or 304 while the caller holds them.
-func (a api) GetPaths(ctx context.Context, req GetPathsRequestObject) (GetPathsResponseObject, error) {
+func (a api) GetPaths(ctx context.Context, req codeapi.GetPathsRequestObject) (codeapi.GetPathsResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -166,15 +168,15 @@ func (a api) GetPaths(ctx context.Context, req GetPathsRequestObject) (GetPathsR
 	}
 	tag := etag("paths", paths.Commit, "", refOf(req.Params.Ref), req.Org, req.Repo)
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetPaths304Response{Headers: GetPaths304ResponseHeaders{ETag: tag}}, nil
+		return codeapi.GetPaths304Response{Headers: codeapi.GetPaths304ResponseHeaders{ETag: tag}}, nil
 	}
-	body := Paths{CommitSHA: paths.Commit, Paths: paths.Paths, Truncated: paths.Truncated}
-	return GetPaths200JSONResponse{Body: body, Headers: GetPaths200ResponseHeaders{ETag: tag}}, nil
+	body := codeapi.Paths{CommitSHA: paths.Commit, Paths: paths.Paths, Truncated: paths.Truncated}
+	return codeapi.GetPaths200JSONResponse{Body: body, Headers: codeapi.GetPaths200ResponseHeaders{ETag: tag}}, nil
 }
 
 // GetBlame answers which commit last changed each line of the file at a path of the commit a ref names, or 304 while
 // the caller holds it.
-func (a api) GetBlame(ctx context.Context, req GetBlameRequestObject) (GetBlameResponseObject, error) {
+func (a api) GetBlame(ctx context.Context, req codeapi.GetBlameRequestObject) (codeapi.GetBlameResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -187,21 +189,23 @@ func (a api) GetBlame(ctx context.Context, req GetBlameRequestObject) (GetBlameR
 	if err != nil {
 		return nil, err
 	}
-	body := Blame{CommitSHA: blame.Commit, Path: blame.Path, Commits: commits,
-		Ranges: mapAll(blame.Ranges, func(r code.BlameRange) BlameRange { return BlameRange{Sha: r.SHA, Start: r.Start, Lines: r.Lines} })}
+	body := codeapi.Blame{CommitSHA: blame.Commit, Path: blame.Path, Commits: commits,
+		Ranges: mapAll(blame.Ranges, func(r code.BlameRange) codeapi.BlameRange {
+			return codeapi.BlameRange{Sha: r.SHA, Start: r.Start, Lines: r.Lines}
+		})}
 	tag, err := bodyTag("blame", body, nil)
 	if err != nil {
 		return nil, err
 	}
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetBlame304Response{Headers: GetBlame304ResponseHeaders{ETag: tag}}, nil
+		return codeapi.GetBlame304Response{Headers: codeapi.GetBlame304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetBlame200JSONResponse{Body: body, Headers: GetBlame200ResponseHeaders{ETag: tag}}, nil
+	return codeapi.GetBlame200JSONResponse{Body: body, Headers: codeapi.GetBlame200ResponseHeaders{ETag: tag}}, nil
 }
 
 // GetMarkdownDiff answers the change of the Markdown file at a path between two commits, rendered as one document,
 // or 304 while the caller holds it.
-func (a api) GetMarkdownDiff(ctx context.Context, req GetMarkdownDiffRequestObject) (GetMarkdownDiffResponseObject, error) {
+func (a api) GetMarkdownDiff(ctx context.Context, req codeapi.GetMarkdownDiffRequestObject) (codeapi.GetMarkdownDiffResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -210,7 +214,7 @@ func (a api) GetMarkdownDiff(ctx context.Context, req GetMarkdownDiffRequestObje
 	if err != nil {
 		return nil, codeFail(err)
 	}
-	body := MarkdownDiff{Path: d.Path, OldPath: d.OldPath, Html: d.HTML, Changed: d.Changed}
+	body := codeapi.MarkdownDiff{Path: d.Path, OldPath: d.OldPath, Html: d.HTML, Changed: d.Changed}
 	if d.Base != "" {
 		body.BaseSHA = &d.Base
 	}
@@ -222,13 +226,13 @@ func (a api) GetMarkdownDiff(ctx context.Context, req GetMarkdownDiffRequestObje
 		return nil, err
 	}
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetMarkdownDiff304Response{Headers: GetMarkdownDiff304ResponseHeaders{ETag: tag}}, nil
+		return codeapi.GetMarkdownDiff304Response{Headers: codeapi.GetMarkdownDiff304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetMarkdownDiff200JSONResponse{Body: body, Headers: GetMarkdownDiff200ResponseHeaders{ETag: tag}}, nil
+	return codeapi.GetMarkdownDiff200JSONResponse{Body: body, Headers: codeapi.GetMarkdownDiff200ResponseHeaders{ETag: tag}}, nil
 }
 
 // DiffHTML answers what changed from one HTML document to another, marked on one document, and keeps nothing.
-func (a api) DiffHTML(ctx context.Context, req DiffHTMLRequestObject) (DiffHTMLResponseObject, error) {
+func (a api) DiffHTML(ctx context.Context, req codeapi.DiffHTMLRequestObject) (codeapi.DiffHTMLResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -237,11 +241,11 @@ func (a api) DiffHTML(ctx context.Context, req DiffHTMLRequestObject) (DiffHTMLR
 	if err != nil {
 		return nil, codeFail(err)
 	}
-	return DiffHTML200JSONResponse{Html: d.HTML, Changed: d.Changed}, nil
+	return codeapi.DiffHTML200JSONResponse{Html: d.HTML, Changed: d.Changed}, nil
 }
 
-func entry(e code.Entry) TreeEntry {
-	out := TreeEntry{Name: e.Name, Path: e.Path, Kind: TreeEntryKind(e.Kind), Mode: e.Mode, Sha: e.SHA}
+func entry(e code.Entry) codeapi.TreeEntry {
+	out := codeapi.TreeEntry{Name: e.Name, Path: e.Path, Kind: codeapi.TreeEntryKind(e.Kind), Mode: e.Mode, Sha: e.SHA}
 	if e.Kind == code.KindBlob || e.Kind == code.KindSymlink {
 		size := e.Size
 		out.Size = &size
@@ -250,7 +254,7 @@ func entry(e code.Entry) TreeEntry {
 }
 
 // GetBlob answers the file or symlink at a path of the commit a ref names, or 304 while the caller holds it.
-func (a api) GetBlob(ctx context.Context, req GetBlobRequestObject) (GetBlobResponseObject, error) {
+func (a api) GetBlob(ctx context.Context, req codeapi.GetBlobRequestObject) (codeapi.GetBlobResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -261,14 +265,14 @@ func (a api) GetBlob(ctx context.Context, req GetBlobRequestObject) (GetBlobResp
 	}
 	tag := etag("blob", f.Commit, f.Path, refOf(req.Params.Ref), req.Org, req.Repo)
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetBlob304Response{Headers: GetBlob304ResponseHeaders{ETag: tag}}, nil
+		return codeapi.GetBlob304Response{Headers: codeapi.GetBlob304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetBlob200JSONResponse{Body: fileOf(f), Headers: GetBlob200ResponseHeaders{ETag: tag}}, nil
+	return codeapi.GetBlob200JSONResponse{Body: fileOf(f), Headers: codeapi.GetBlob200ResponseHeaders{ETag: tag}}, nil
 }
 
 // fileOf is f on the wire: its text unless it is binary, and its HTML when it rendered.
-func fileOf(f code.File) File {
-	out := File{CommitSHA: f.Commit, Path: f.Path, Name: f.Name, Kind: FileKind(f.Kind), Mode: f.Mode, Sha: f.SHA, Size: f.Size,
+func fileOf(f code.File) codeapi.File {
+	out := codeapi.File{CommitSHA: f.Commit, Path: f.Path, Name: f.Name, Kind: codeapi.FileKind(f.Kind), Mode: f.Mode, Sha: f.SHA, Size: f.Size,
 		Binary: f.Binary, Truncated: f.Truncated}
 	if !f.Binary {
 		out.Text = &f.Text
@@ -283,7 +287,7 @@ func fileOf(f code.File) File {
 // answers 304 while the caller holds them: their ETag is their blob's object, which their content fixes. Asked at the
 // full name of the commit it resolves to, as a Markdown document's images are, they never change, so the browser
 // keeps them (rawCache).
-func (a api) GetRaw(ctx context.Context, req GetRawRequestObject) (GetRawResponseObject, error) {
+func (a api) GetRaw(ctx context.Context, req codeapi.GetRawRequestObject) (codeapi.GetRawResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -295,18 +299,18 @@ func (a api) GetRaw(ctx context.Context, req GetRawRequestObject) (GetRawRespons
 	tag, cache := `"`+raw.SHA+`"`, rawCache(refOf(req.Params.Ref), raw.Commit)
 	if matches(req.Params.IfNoneMatch, tag) {
 		_ = raw.Body.Close() // nothing was read, and nothing will be
-		return GetRaw304Response{Headers: GetRaw304ResponseHeaders{ETag: tag, CacheControl: cache}}, nil
+		return codeapi.GetRaw304Response{Headers: codeapi.GetRaw304ResponseHeaders{ETag: tag, CacheControl: cache}}, nil
 	}
 	body := bufio.NewReaderSize(raw.Body, 8192)
 	probe, _ := body.Peek(code.MediaProbe) // a shorter file peeks whole, and a failed read shows as the body's
 	mediaType := code.MediaTypeOf(raw.Path, probe, int64(len(probe)) < raw.Size)
-	headers := GetRaw200ResponseHeaders{ETag: tag, CacheControl: cache, ContentSecurityPolicy: rawPolicy, XContentTypeOptions: "nosniff",
+	headers := codeapi.GetRaw200ResponseHeaders{ETag: tag, CacheControl: cache, ContentSecurityPolicy: rawPolicy, XContentTypeOptions: "nosniff",
 		CrossOriginResourcePolicy: "same-site"}
 	if mediaType == code.MediaBinary || (req.Params.Download != nil && *req.Params.Download) {
 		disposition := mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(raw.Path)})
 		headers.ContentDisposition = &disposition
 	}
-	return GetRaw200AsteriskResponse{Body: readCloser{Reader: body, Closer: raw.Body}, Headers: headers, ContentType: contentType(mediaType), ContentLength: raw.Size}, nil
+	return codeapi.GetRaw200AsteriskResponse{Body: readCloser{Reader: body, Closer: raw.Body}, Headers: headers, ContentType: contentType(mediaType), ContentLength: raw.Size}, nil
 }
 
 // rawCache is the Cache-Control of raw bytes asked at ref, which resolved to commit: kept for a year when ref is the

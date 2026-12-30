@@ -114,7 +114,7 @@ Cobranch is a product of its own, not part of the Kfirs hub ([the product](./pro
 
 | Job | What it does |
 | --- | --- |
-| `build` | Fails when `go generate` changes the checkout, builds the binaries and runs one. Beside that, step `api-contract` fails when `api/openapi.yaml` breaks a client of `main`'s ([below](#the-rest-contract)) |
+| `build` | Fails when `go generate` changes the checkout, builds the binaries and runs one. Beside that, step `api-contract` fails when the REST contract breaks a client of `main`'s ([below](#the-rest-contract)) |
 | `go-lint` | golangci-lint with the house rules' linters, then `go vet` |
 | `node-lint` | Node's tests of the Console's scripts and the Claude Code plugin's mod |
 | `test-database`, `test-servers`, `test-others` | One group of the packages each (`ci/test.sh`), with the race detector, against a PostgreSQL sidecar that keeps its data in memory. `test-others` fetches OpenCode first, which its adapter's tests run against a scripted model |
@@ -132,7 +132,45 @@ A job that names `cloud.google` is [signed in to Google](./job-cloud-access.mdx)
 
 ### The REST contract
 
-`/v1` only grows ([versions](./architecture.mdx#pagination-versions-and-writes)), and step `api-contract` of job `build` holds that. It compares the branch's `api/openapi.yaml` with that of the commit where the branch left `main`, using [oasdiff](https://github.com/oasdiff/oasdiff), pinned by its image, and names each break in its log (`ci/api-contract.sh`).
+The REST API is one API under `/v1`, written as a document for each domain: `api/rest/issues.yaml`, `code.yaml`, `webhooks.yaml` and so on, 16 of them. Each holds its domain's operations and the schemas that they alone use. What two domains use is in `common.yaml`, the only document that the others refer to. So a change to one domain opens, generates and compiles that domain alone ([KFIRS-1063](https://cobranch.app/kfirs/issues/KFIRS-1063)).
+
+<Flow
+  id="fig-rest-contract"
+  title="A document and a package for each domain, and one contract for whoever calls"
+  label="Each domain's document of api/rest, such as issues.yaml and code.yaml, refers to common.yaml. oapi-codegen writes a package from each: issuesapi, codeapi and commonapi. Package rest implements them all and serves them at one address, /v1. Package api joins the documents into one contract, which the REST server reads what each operation admits from, and the MCP server its tools"
+  groups={[
+      { x: 8, y: 8, w: 176, h: 268, label: '`api/rest/`' },
+      { x: 244, y: 8, w: 200, h: 268, label: '`internal/adapters/rest/`' },
+    ]}
+  nodes={[
+      { id: 'issues', x: 24, y: 40, w: 144, h: 44, title: '`issues.yaml`' },
+      { id: 'code', x: 24, y: 104, w: 144, h: 44, title: '`code.yaml`', lines: ['and 14 more'] },
+      { id: 'common', x: 24, y: 208, w: 144, h: 52, title: '`common.yaml`', lines: ['what two domains use'] },
+      { id: 'issuesapi', x: 260, y: 40, w: 168, h: 44, title: '`issuesapi`' },
+      { id: 'codeapi', x: 260, y: 104, w: 168, h: 44, title: '`codeapi`', lines: ['and 14 more'] },
+      { id: 'commonapi', x: 260, y: 208, w: 168, h: 52, title: '`commonapi`', lines: ['the shared types'] },
+      { id: 'rest', x: 528, y: 72, w: 216, h: 52, title: 'Package `rest`', lines: ['implements all, at `/v1`'], tone: 'accent' },
+      { id: 'contract', x: 528, y: 300, w: 216, h: 60, title: 'Package `api`', lines: ['joins them into one contract', 'for the REST and MCP servers'] },
+    ]}
+  edges={[
+      { from: 'issues', to: 'issuesapi' },
+      { from: 'code', to: 'codeapi' },
+      { from: 'common', to: 'commonapi' },
+      { from: 'issuesapi', to: 'rest' },
+      { from: 'codeapi', to: 'rest' },
+      { from: 'code', to: 'common', from_side: 'bottom', to_side: 'top', dashed: true, label: 'refer to' },
+      { from: 'codeapi', to: 'commonapi', from_side: 'bottom', to_side: 'top', dashed: true, label: 'import' },
+      { points: [[96, 276], [96, 330], [528, 330]], label: 'embedded in the binary', label_at: [310, 322] },
+    ]}
+/>
+
+- **A new schema goes in its domain's document,** and moves to `common.yaml` once a second domain uses it. The generator refuses a reference to any other document, and Go would refuse the import cycles that such references make.
+- **A shared parameter's key is its `x-go-name`** in lower camel case, such as `roleID`. oapi-codegen names the type after the key when another document refers to it, and after `x-go-name` in the document itself, so where the two differ the code doesn't compile, or takes another type.
+- **The binary embeds the documents and joins them as it starts** (`api.REST`), which takes under half a second. A path or a schema in two documents fails the tests. The SDKs will be generated from the joined contract.
+- **The harness's client is a package for each domain too** (`restclient/chatsclient` and seven more), limited to the calls it makes.
+- **Why not one package in many files:** oapi-codegen writes one file for a run, and each run declares the same names, such as `ServerInterface`. A script that cuts its output into files would be ours to keep, and Go would still compile every domain on each change.
+
+`/v1` only grows ([versions](./architecture.mdx#pagination-versions-and-writes)), and step `api-contract` of job `build` holds that. It compares the branch's documents with those of the commit where the branch left `main`, using [oasdiff](https://github.com/oasdiff/oasdiff), pinned by its image, and names each break in its log (`ci/api-contract.sh`). It compares all of them together, and what a schema holds rather than its name, so an operation or a schema may move between documents.
 
 | A branch may | It may not |
 | --- | --- |

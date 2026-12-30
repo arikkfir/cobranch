@@ -15,6 +15,8 @@ import (
 	"github.com/google/uuid"
 
 	"cobranch.dev/internal/adapters/markdown"
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/issuesapi"
 	"cobranch.dev/internal/services/agents/agentstest"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/issues"
@@ -69,7 +71,7 @@ func TestCreateIssueAPI(t *testing.T) {
 		{name: "a member creates one", viewer: developer, method: http.MethodPost, path: fixed("/v1/orgs/acme/issues"),
 			bodyOf: onWebsite(`{"repositoryID":"$repo","title":"Show pushes","description":"**Now**","priority":"urgent","status":"todo","estimate":"s"}`), wantStatus: 201,
 			wantHeader: http.Header{"Location": {"/v1/orgs/acme/issues/1"}, "Etag": {`"1-ACME-vrq6uzm"`}}, check: func(t *testing.T, f *orgFixture, body []byte) {
-				i := decode[Issue](t, body)
+				i := decode[commonapi.Issue](t, body)
 				if i.Identifier != "ACME-1" || i.Number != 1 || i.Status != "todo" || i.Estimate != "s" || i.Priority != "urgent" || i.CreatedBy == nil ||
 					i.CreatedBy.Id != f.max.User.ID || i.DescriptionFormat != "markdown" || i.DescriptionHTML == nil || !strings.Contains(*i.DescriptionHTML, "<strong>Now</strong>") {
 					t.Errorf("issue = %s", body)
@@ -77,7 +79,7 @@ func TestCreateIssueAPI(t *testing.T) {
 			}},
 		{name: "one in MDX, which the Console renders", viewer: developer, method: http.MethodPost, path: fixed("/v1/orgs/acme/issues"),
 			bodyOf: onWebsite(`{"repositoryID":"$repo","title":"Show pushes","description":"<Aside>**Now**</Aside>"}`), wantStatus: 201, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if i := decode[Issue](t, body); i.DescriptionFormat != "mdx" || i.DescriptionHTML != nil {
+				if i := decode[commonapi.Issue](t, body); i.DescriptionFormat != "mdx" || i.DescriptionHTML != nil {
 					t.Errorf("issue = %s, want MDX with no HTML", body)
 				}
 			}},
@@ -108,7 +110,7 @@ func TestImportIssueAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "an owner imports one", viewer: olivia, method: http.MethodPost, path: fixed("/v1/orgs/acme/issues/import"), bodyOf: importBody("42"), wantStatus: 201,
 			wantHeader: http.Header{"Location": {"/v1/orgs/acme/issues/42"}, "Etag": {`"1-ACME"`}}, check: func(t *testing.T, f *orgFixture, body []byte) {
-				i := decode[Issue](t, body)
+				i := decode[commonapi.Issue](t, body)
 				closed := time.Date(2026, 1, 4, 3, 4, 5, 0, time.UTC)
 				if i.Identifier != "ACME-42" || i.CreatedBy == nil || i.CreatedBy.Id != f.max.User.ID || !i.CreatedAt.Equal(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)) ||
 					i.ClosedAt == nil || !i.ClosedAt.Equal(closed) || !i.UpdatedAt.Equal(closed) {
@@ -137,7 +139,7 @@ func issuesListed(want ...string) func(t *testing.T, f *orgFixture, body []byte)
 	return func(t *testing.T, _ *orgFixture, body []byte) {
 		t.Helper()
 		got := []string{}
-		for _, i := range decode[struct{ Issues []Issue }](t, body).Issues {
+		for _, i := range decode[struct{ Issues []commonapi.Issue }](t, body).Issues {
 			got = append(got, i.Identifier)
 		}
 		if strings.Join(got, ",") != strings.Join(want, ",") {
@@ -182,7 +184,7 @@ func TestEpicOrderAPI(t *testing.T) {
 		return func(t *testing.T, _ *orgFixture, body []byte) {
 			t.Helper()
 			var got []int
-			for _, i := range decode[struct{ Issues []Issue }](t, body).Issues {
+			for _, i := range decode[struct{ Issues []commonapi.Issue }](t, body).Issues {
 				got = append(got, i.Number)
 			}
 			if !slices.Equal(got, want) {
@@ -247,7 +249,7 @@ func TestEpicsAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "a member creates an epic", viewer: withIssues(maxim), method: http.MethodPost, path: fixed("/v1/orgs/acme/issues"),
 			bodyOf: onWebsite(`{"repositoryID":"$repo","title":"Accounts","kind":"epic"}`), wantStatus: 201, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if i := decode[Issue](t, body); i.Kind != "epic" || i.Epic != nil || i.Progress != nil {
+				if i := decode[commonapi.Issue](t, body); i.Kind != "epic" || i.Epic != nil || i.Progress != nil {
 					t.Errorf("issue = %s, want an epic without progress", body)
 				}
 			}},
@@ -257,8 +259,8 @@ func TestEpicsAPI(t *testing.T) {
 			bodyOf: onWebsite(`{"repositoryID":"$repo","title":"Sign up","epicNumber":1}`), wantStatus: 400, wantCode: "epic.invalid"},
 		{name: "an epic with its progress", viewer: withEpics(maxim), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/4"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				i := decode[Issue](t, body)
-				if i.Status != "in_progress" || i.StatusOrigin != IssueStatusOriginIssues || i.Progress == nil || *i.Progress != (EpicProgress{IssueCount: 2, DeliveredCount: 1}) {
+				i := decode[commonapi.Issue](t, body)
+				if i.Status != "in_progress" || i.StatusOrigin != commonapi.IssueStatusOriginIssues || i.Progress == nil || *i.Progress != (commonapi.EpicProgress{IssueCount: 2, DeliveredCount: 1}) {
 					t.Errorf("issue = %s, want it in progress by its issues, 1 of 2 delivered", body)
 				}
 			}},
@@ -272,7 +274,7 @@ func TestEpicsAPI(t *testing.T) {
 			body: `{"epicNumber":6}`, header: mergePatchAt("*"), wantStatus: 200, check: bodyHolds(`"identifier":"ACME-6"`)},
 		{name: "a merge patch out of its epic", viewer: withEpics(maxim), method: http.MethodPatch, path: fixed("/v1/orgs/acme/issues/1"),
 			body: `{"epicNumber":null}`, header: mergePatchAt("*"), wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if i := decode[Issue](t, body); i.Epic != nil || i.Repository == nil {
+				if i := decode[commonapi.Issue](t, body); i.Epic != nil || i.Repository == nil {
 					t.Errorf("issue = %s, want it in no epic", body)
 				}
 			}},
@@ -318,7 +320,7 @@ func TestListIssuesAPI(t *testing.T) {
 		{name: "every issue, newest first", viewer: withIssues(maxim), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues"), wantStatus: 200,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
 				issuesListed("ACME-3", "ACME-2", "ACME-1")(t, f, body)
-				list := decode[struct{ Issues []Issue }](t, body).Issues
+				list := decode[struct{ Issues []commonapi.Issue }](t, body).Issues
 				if list[2].Repository == nil || list[2].Repository.Slug != "website" || list[0].DescriptionHTML != nil || list[0].Branch != nil || list[0].Group != nil {
 					t.Errorf("issues = %s", body)
 				}
@@ -350,7 +352,7 @@ func TestListIssuesAPI(t *testing.T) {
 		{name: "grouped by status, each issue naming its group", viewer: withIssues(maxim), method: http.MethodGet,
 			path: fixed("/v1/orgs/acme/issues?groupBy=status"), wantStatus: 200, check: func(t *testing.T, f *orgFixture, body []byte) {
 				issuesListed("ACME-1", "ACME-3", "ACME-2")(t, f, body)
-				if list := decode[struct{ Issues []Issue }](t, body).Issues; list[0].Group == nil || strings.Join(*list[0].Group, ",") != "backlog" {
+				if list := decode[struct{ Issues []commonapi.Issue }](t, body).Issues; list[0].Group == nil || strings.Join(*list[0].Group, ",") != "backlog" {
 					t.Errorf("issues = %s, want ACME-1 in group backlog", body)
 				}
 			}},
@@ -396,14 +398,14 @@ func TestListIssueGroupsAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "by status", viewer: withIssues(maxim), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/groups?groupBy=status"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[IssueGroups](t, body)
+				got := decode[issuesapi.IssueGroups](t, body)
 				if got.Count != 3 || len(got.Groups) != 3 || got.Groups[0].Value != "backlog" || got.Groups[0].Count != 1 || got.Groups[2].Value != "delivered" {
 					t.Errorf("groups = %s", body)
 				}
 			}},
 		{name: "by assignee, then status, naming the assignee", viewer: withIssues(maxim), method: http.MethodGet,
 			path: fixed("/v1/orgs/acme/issues/groups?groupBy=assignee,status"), wantStatus: 200, check: func(t *testing.T, f *orgFixture, body []byte) {
-				got := decode[IssueGroups](t, body)
+				got := decode[issuesapi.IssueGroups](t, body)
 				if len(got.Groups) != 2 || got.Groups[0].Principal == nil || got.Groups[0].Principal.Id != f.max.User.ID || got.Groups[1].Value != "none" ||
 					got.Groups[1].Count != 2 || got.Groups[1].Groups == nil || len(*got.Groups[1].Groups) != 2 {
 					t.Errorf("groups = %s, want Max's, then nobody's in two statuses", body)
@@ -411,14 +413,14 @@ func TestListIssueGroupsAPI(t *testing.T) {
 			}},
 		{name: "a view's grouping", viewer: withIssues(maxim), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/groups?view=board"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[IssueGroups](t, body); len(got.GroupBy) != 1 || got.GroupBy[0] != "status" || got.Count != 3 {
+				if got := decode[issuesapi.IssueGroups](t, body); len(got.GroupBy) != 1 || got.GroupBy[0] != "status" || got.Count != 3 {
 					t.Errorf("groups = %s", body)
 				}
 			}},
 		{name: "a filter's issues alone", viewer: withIssues(maxim), method: http.MethodGet,
 			path: fixed("/v1/orgs/acme/issues/groups?" + filtered(`{"conditions":[{"property":"status","operator":"is","values":["todo"]}]}`)), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[IssueGroups](t, body); got.Count != 1 || len(got.Groups) != 0 || len(got.GroupBy) != 0 {
+				if got := decode[issuesapi.IssueGroups](t, body); got.Count != 1 || len(got.Groups) != 0 || len(got.GroupBy) != 0 {
 					t.Errorf("groups = %s, want one issue and no groups", body)
 				}
 			}},
@@ -435,7 +437,7 @@ func TestIssuesOfARepositoryAPI(t *testing.T) {
 	groupsCounted := func(want int) func(t *testing.T, f *orgFixture, body []byte) {
 		return func(t *testing.T, _ *orgFixture, body []byte) {
 			t.Helper()
-			if got := decode[IssueGroups](t, body); got.Count != want || len(got.Groups) != want {
+			if got := decode[issuesapi.IssueGroups](t, body); got.Count != want || len(got.Groups) != want {
 				t.Errorf("groups = %s, want %d issues, each in a status of its own", body, want)
 			}
 		}
@@ -463,7 +465,7 @@ func TestPreviewIssueDescriptionAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "Markdown, rendered as an issue's, kept nowhere", viewer: developer, method: http.MethodPost, path: path,
 			body: `{"description":"**Now**, before [the next](ACME-4)"}`, wantStatus: 200, check: func(t *testing.T, f *orgFixture, body []byte) {
-				p := decode[IssueDescriptionPreview](t, body)
+				p := decode[issuesapi.IssueDescriptionPreview](t, body)
 				if p.DescriptionFormat != "markdown" || p.DescriptionHTML == nil || !strings.Contains(*p.DescriptionHTML, "<strong>Now</strong>") ||
 					!strings.Contains(*p.DescriptionHTML, `href="/acme/issues/ACME-4"`) {
 					t.Errorf("preview = %s", body)
@@ -474,13 +476,13 @@ func TestPreviewIssueDescriptionAPI(t *testing.T) {
 			}},
 		{name: "MDX, which the Console renders", viewer: developer, method: http.MethodPost, path: path,
 			body: `{"description":"<Aside>**Now**</Aside>"}`, wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if p := decode[IssueDescriptionPreview](t, body); p.DescriptionFormat != "mdx" || p.DescriptionHTML != nil {
+				if p := decode[issuesapi.IssueDescriptionPreview](t, body); p.DescriptionFormat != "mdx" || p.DescriptionHTML != nil {
 					t.Errorf("preview = %s, want MDX with no HTML", body)
 				}
 			}},
 		{name: "empty", viewer: developer, method: http.MethodPost, path: path, body: `{"description":""}`, wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if p := decode[IssueDescriptionPreview](t, body); p.DescriptionFormat != "markdown" || p.DescriptionHTML != nil {
+				if p := decode[issuesapi.IssueDescriptionPreview](t, body); p.DescriptionFormat != "markdown" || p.DescriptionHTML != nil {
 					t.Errorf("preview = %s, want Markdown with no HTML", body)
 				}
 			}},
@@ -498,8 +500,8 @@ func TestGetIssueAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "one, rendered, its links beside it", viewer: withIssues(maxim), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/3"),
 			wantStatus: 200, wantHeader: http.Header{"Etag": {`"1-ACME-vrq6uzm"`}, "Cache-Control": {"private, no-cache"}}, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if i := decode[Issue](t, body); i.DescriptionHTML == nil || !strings.Contains(*i.DescriptionHTML, `href="/acme/issues/ACME-4"`) ||
-					i.StatusOrigin != IssueStatusOriginHand {
+				if i := decode[commonapi.Issue](t, body); i.DescriptionHTML == nil || !strings.Contains(*i.DescriptionHTML, `href="/acme/issues/ACME-4"`) ||
+					i.StatusOrigin != commonapi.IssueStatusOriginHand {
 					t.Errorf("issue = %s", body)
 				}
 			}},
@@ -518,8 +520,8 @@ func TestUpdateIssueAPI(t *testing.T) {
 		{name: "a merge patch", viewer: withIssues(maxim), method: http.MethodPatch, path: fixed("/v1/orgs/acme/issues/1"),
 			body: `{"status":"in_progress","estimate":"l","assigneeID":null}`, header: mergePatchAt(`"1-ACME"`), wantStatus: 200,
 			wantHeader: http.Header{"Etag": {`"2-ACME-vrq6uzm"`}}, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				i := decode[Issue](t, body)
-				if i.Status != "in_progress" || i.StatusOrigin != IssueStatusOriginHand || i.Estimate != "l" || i.Assignee != nil || i.Repository == nil ||
+				i := decode[commonapi.Issue](t, body)
+				if i.Status != "in_progress" || i.StatusOrigin != commonapi.IssueStatusOriginHand || i.Estimate != "l" || i.Assignee != nil || i.Repository == nil ||
 					i.Title != "Show pushes" || i.Priority != "high" || i.Version != 2 {
 					t.Errorf("issue = %s", body)
 				}
@@ -530,7 +532,7 @@ func TestUpdateIssueAPI(t *testing.T) {
 			body: `{"statusOrigin":"branches"}`, header: mergePatchAt("*"), wantStatus: 400, wantCode: "statusOrigin.read_only"},
 		{name: "a merge patch that assigns", viewer: withIssues(maxim), method: http.MethodPatch, path: fixed("/v1/orgs/acme/issues/2"),
 			body: `{"status":"todo","estimate":"none"}`, header: mergePatchAt("*"), wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if i := decode[Issue](t, body); i.ClosedAt != nil || i.Estimate != "none" {
+				if i := decode[commonapi.Issue](t, body); i.ClosedAt != nil || i.Estimate != "none" {
 					t.Errorf("issue = %s, want it open, with no estimate", body)
 				}
 			}},
@@ -566,14 +568,14 @@ func TestIssueActivityAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "its activity", viewer: withIssues(maxim), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/1/activity"), wantStatus: 200,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				events := decode[struct{ Events []IssueEvent }](t, body).Events
+				events := decode[struct{ Events []issuesapi.IssueEvent }](t, body).Events
 				if len(events) != 1 || events[0].Kind != "issue.created" || events[0].Actor == nil || events[0].Actor.Id != f.max.User.ID {
 					t.Errorf("events = %s", body)
 				}
 			}},
 		{name: "a task's start", viewer: withTaskStart(withIssues(maxim)), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/1/activity"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				events := decode[struct{ Events []IssueEvent }](t, body).Events
+				events := decode[struct{ Events []issuesapi.IssueEvent }](t, body).Events
 				if len(events) != 2 || events[1].Kind != "issue.task_started" || events[1].Task == nil || events[1].Task.Number != 318 ||
 					events[1].Task.Branch == nil || *events[1].Task.Branch != "feature/push-worker" {
 					t.Errorf("events = %s", body)
@@ -590,16 +592,16 @@ func TestIssueActivityAPIBranchMoves(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "the moves its branches made", viewer: withBranchMoves(withIssues(maxim)), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/1/activity"),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				events := decode[struct{ Events []IssueEvent }](t, body).Events
+				events := decode[struct{ Events []issuesapi.IssueEvent }](t, body).Events
 				if len(events) != 3 {
 					t.Fatalf("events = %s, want 3", body)
 				}
 				for i, want := range []struct {
 					repository, branch *string
-					event              IssueEventCauseEvent
-				}{{new("website"), new("acme-1-login"), IssueEventCauseEventReviewed}, {nil, nil, IssueEventCauseEventMerged}} {
+					event              issuesapi.IssueEventCauseEvent
+				}{{new("website"), new("acme-1-login"), issuesapi.IssueEventCauseEventReviewed}, {nil, nil, issuesapi.IssueEventCauseEventMerged}} {
 					e := events[i+1]
-					if e.StatusOrigin == nil || *e.StatusOrigin != IssueStatusOriginBranches || e.Cause == nil || e.Cause.Event != want.event ||
+					if e.StatusOrigin == nil || *e.StatusOrigin != commonapi.IssueStatusOriginBranches || e.Cause == nil || e.Cause.Event != want.event ||
 						!equalPtr(e.Cause.Repository, want.repository) || !equalPtr(e.Cause.Branch, want.branch) {
 						t.Errorf("event %d = %+v, want %s by the branches, of %v/%v", i+1, e, want.event, want.repository, want.branch)
 					}
@@ -651,13 +653,13 @@ func TestIssueKeyAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "an organization's issue key", viewer: olivia, method: http.MethodGet, path: fixed("/v1/orgs/acme"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if o := decode[Organization](t, body); o.IssueKey == nil || *o.IssueKey != "ACME" {
+				if o := decode[commonapi.Organization](t, body); o.IssueKey == nil || *o.IssueKey != "ACME" {
 					t.Errorf("organization = %s", body)
 				}
 			}},
 		{name: "an owner changes it", viewer: olivia, method: http.MethodPatch, path: fixed("/v1/orgs/acme"), body: `{"issueKey":"AC"}`, header: ifMatchHeader("*"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if o := decode[Organization](t, body); o.IssueKey == nil || *o.IssueKey != "AC" {
+				if o := decode[commonapi.Organization](t, body); o.IssueKey == nil || *o.IssueKey != "AC" {
 					t.Errorf("organization = %s", body)
 				}
 			}},
@@ -693,7 +695,7 @@ func withPartOf(viewer func(f *orgFixture) *auth.Authentication) func(f *orgFixt
 func wantLinks(want ...string) func(t *testing.T, f *orgFixture, body []byte) {
 	return func(t *testing.T, _ *orgFixture, body []byte) {
 		got := []string{}
-		for _, i := range decode[struct{ Issues []BranchIssue }](t, body).Issues {
+		for _, i := range decode[struct{ Issues []commonapi.BranchIssue }](t, body).Issues {
 			got = append(got, i.Identifier+" "+string(i.Verb)+" by "+string(i.LinkOrigin))
 		}
 		if !slices.Equal(got, want) {
@@ -717,20 +719,20 @@ func branchLinkChanges() []orgCase {
 	return []orgCase{
 		{name: "a member links a branch", viewer: withLinks(maxim), method: http.MethodPut, path: fixed(fix), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[BranchIssue](t, body); got != (BranchIssue{Number: 3, Identifier: "ACME-3", Title: "Write docs", Status: "in_progress",
-					Priority: "none", Verb: Fixes, LinkOrigin: LinkOriginHand, VerbOrigin: VerbOriginText}) {
+				if got := decode[commonapi.BranchIssue](t, body); got != (commonapi.BranchIssue{Number: 3, Identifier: "ACME-3", Title: "Write docs", Status: "in_progress",
+					Priority: "none", Verb: commonapi.LinkVerbFixes, LinkOrigin: commonapi.LinkOriginHand, VerbOrigin: commonapi.VerbOriginText}) {
 					t.Errorf("link = %s", body)
 				}
 			}},
 		{name: "a member links a branch as part of an issue", viewer: withLinks(maxim), method: http.MethodPut, path: fixed(fix), body: `{"verb":"part-of"}`,
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[BranchIssue](t, body); got.Verb != PartOf || got.LinkOrigin != LinkOriginHand || got.VerbOrigin != VerbOriginHand {
+				if got := decode[commonapi.BranchIssue](t, body); got.Verb != commonapi.LinkVerbPartOf || got.LinkOrigin != commonapi.LinkOriginHand || got.VerbOrigin != commonapi.VerbOriginHand {
 					t.Errorf("link = %s, want part of ACME-3, by hand", body)
 				}
 			}},
 		{name: "a member sets a link's verb", viewer: withLinks(maxim), method: http.MethodPut, path: fixed(branches + "feature/issues/1"),
 			body: `{"verb":"part-of"}`, wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[BranchIssue](t, body); got.Identifier != "ACME-1" || got.Verb != PartOf || got.VerbOrigin != VerbOriginHand {
+				if got := decode[commonapi.BranchIssue](t, body); got.Identifier != "ACME-1" || got.Verb != commonapi.LinkVerbPartOf || got.VerbOrigin != commonapi.VerbOriginHand {
 					t.Errorf("link = %s, want part of ACME-1, set by hand", body)
 				}
 			}},
@@ -768,44 +770,44 @@ func branchLinkReads() []orgCase {
 			wantStatus: 404, wantCode: "branch.not_found"},
 		{name: "an issue's branches", viewer: withLinks(maxim), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/1/branches"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[struct{ Branches []IssueBranch }](t, body).Branches
-				if len(got) != 1 || got[0].Name != "feature" || got[0].Repository.Slug != "website" || got[0].Verb != Fixes ||
-					got[0].LinkOrigin != LinkOriginHand || got[0].VerbOrigin != VerbOriginText || got[0].Deleted {
+				got := decode[struct{ Branches []issuesapi.IssueBranch }](t, body).Branches
+				if len(got) != 1 || got[0].Name != "feature" || got[0].Repository.Slug != "website" || got[0].Verb != commonapi.LinkVerbFixes ||
+					got[0].LinkOrigin != commonapi.LinkOriginHand || got[0].VerbOrigin != commonapi.VerbOriginText || got[0].Deleted {
 					t.Errorf("branches = %s", body)
 				}
 			}},
 		{name: "an issue shows the live branch linked to it last", viewer: withLinks(maxim), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/1"),
 			wantStatus: 200, wantTag: `"2-ACME-b`, check: func(t *testing.T, f *orgFixture, body []byte) {
-				if b := decode[Issue](t, body).Branch; b == nil || b.Name != "feature" || b.Repository.Slug != "website" || b.Repository.Id != f.website.ID {
+				if b := decode[commonapi.Issue](t, body).Branch; b == nil || b.Name != "feature" || b.Repository.Slug != "website" || b.Repository.Id != f.website.ID {
 					t.Errorf("ACME-1 = %s, want website's feature", body)
 				}
 			}},
 		{name: "an issue shows its branches with how far each got", viewer: withLinks(maxim), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/1"),
 			wantStatus: 200, wantTag: `"2-ACME-b`, check: func(t *testing.T, f *orgFixture, body []byte) {
-				got := decode[Issue](t, body).Branches
-				if len(got) != 1 || got[0].Name != "feature" || got[0].Repository.Id != f.website.ID || got[0].Deleted || got[0].Stage != BranchStageActive {
+				got := decode[commonapi.Issue](t, body).Branches
+				if len(got) != 1 || got[0].Name != "feature" || got[0].Repository.Id != f.website.ID || got[0].Deleted || got[0].Stage != commonapi.BranchStageActive {
 					t.Errorf("ACME-1 = %s, want website's feature, active", body)
 				}
 			}},
 		{name: "a branch shows its issues", viewer: withPartOf(olivia), method: http.MethodGet, path: fixed(branches + "feature"),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				b := decode[Branch](t, body)
-				if b.Issues == nil || len(*b.Issues) != 2 || (*b.Issues)[0].Identifier != "ACME-1" || (*b.Issues)[1].Verb != PartOf {
+				b := decode[commonapi.Branch](t, body)
+				if b.Issues == nil || len(*b.Issues) != 2 || (*b.Issues)[0].Identifier != "ACME-1" || (*b.Issues)[1].Verb != commonapi.LinkVerbPartOf {
 					t.Errorf("feature = %s, want it fixing ACME-1 and part of ACME-3", body)
 				}
 			}},
 		{name: "a token without issues.read sees no issue", viewer: withLinks(oliviaToken("repo.read")), method: http.MethodGet,
 			path: fixed(branches + "feature"), wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if b := decode[Branch](t, body); b.Issues == nil || len(*b.Issues) != 0 {
+				if b := decode[commonapi.Branch](t, body); b.Issues == nil || len(*b.Issues) != 0 {
 					t.Errorf("feature = %s, want no issue", body)
 				}
 			}},
 		{name: "the link in the activity", viewer: withLinks(maxim), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/1/activity"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				events := decode[struct{ Events []IssueEvent }](t, body).Events
+				events := decode[struct{ Events []issuesapi.IssueEvent }](t, body).Events
 				if len(events) != 3 || events[1].Kind != "issue.branch_linked" || events[1].Branch == nil || events[1].Branch.Name == nil ||
-					*events[1].Branch.Name != "feature" || *events[1].Branch.Repository != "website" || events[1].Branch.Origin != LinkOriginHand ||
-					events[1].Branch.Verb == nil || *events[1].Branch.Verb != Fixes || events[2].Changes[0].Field != "status" {
+					*events[1].Branch.Name != "feature" || *events[1].Branch.Repository != "website" || events[1].Branch.Origin != commonapi.LinkOriginHand ||
+					events[1].Branch.Verb == nil || *events[1].Branch.Verb != commonapi.LinkVerbFixes || events[2].Changes[0].Field != "status" {
 					t.Errorf("events = %s", body)
 				}
 			}},
@@ -843,9 +845,9 @@ func unrelated(t *testing.T, f *orgFixture, _ []byte) {
 }
 
 // relationsOf reads the relations a list of an issue's relations answers.
-func relationsOf(t *testing.T, body []byte) []IssueRelation {
+func relationsOf(t *testing.T, body []byte) []issuesapi.IssueRelation {
 	t.Helper()
-	return decode[struct{ Relations []IssueRelation }](t, body).Relations
+	return decode[struct{ Relations []issuesapi.IssueRelation }](t, body).Relations
 }
 
 func TestIssueRelationsAPI(t *testing.T) {
@@ -861,7 +863,7 @@ func TestIssueRelationsAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "a member relates two issues", viewer: withIssues(maxim), method: http.MethodPut, path: fixed("/v1/orgs/acme/issues/1/relations/blocks/3"),
 			wantStatus: 200, check: func(t *testing.T, f *orgFixture, body []byte) {
-				r := decode[IssueRelation](t, body)
+				r := decode[issuesapi.IssueRelation](t, body)
 				if r.Kind != "blocks" || r.Issue.Number != 3 || r.Issue.Identifier != "ACME-3" || r.Issue.Status != "todo" || r.CreatedBy == nil ||
 					r.CreatedBy.Id != f.max.User.ID {
 					t.Errorf("relation = %s", body)
@@ -875,13 +877,13 @@ func TestIssueRelationsAPI(t *testing.T) {
 			}},
 		{name: "an issue names what blocks it", viewer: withRelations(maxim), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/3"), wantStatus: 200,
 			wantHeader: http.Header{"Etag": {`"1-ACME-x1ehorkx-vrq6uzm"`}}, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if i := decode[Issue](t, body); !slices.Equal(i.BlockedBy, []string{"ACME-1"}) {
+				if i := decode[commonapi.Issue](t, body); !slices.Equal(i.BlockedBy, []string{"ACME-1"}) {
 					t.Errorf("ACME-3 = %s, want it blocked by ACME-1", body)
 				}
 			}},
 		{name: "the same relation again", viewer: withRelations(maxim), method: http.MethodPut, path: fixed("/v1/orgs/acme/issues/3/relations/blocked_by/1"),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if r := decode[IssueRelation](t, body); r.Kind != "blocked_by" || r.Issue.Number != 1 {
+				if r := decode[issuesapi.IssueRelation](t, body); r.Kind != "blocked_by" || r.Issue.Number != 1 {
 					t.Errorf("relation = %s", body)
 				}
 			}},
@@ -899,7 +901,7 @@ func TestIssueRelationsActivityAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "the relation in the activity", viewer: withRelations(maxim), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/3/activity"),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				events := decode[struct{ Events []IssueEvent }](t, body).Events
+				events := decode[struct{ Events []issuesapi.IssueEvent }](t, body).Events
 				if len(events) != 2 || events[1].Kind != "issue.relation_added" || events[1].Relation == nil || events[1].Relation.Kind != "blocked_by" ||
 					events[1].Relation.Identifier != "ACME-1" {
 					t.Errorf("events = %s", body)
@@ -1006,7 +1008,7 @@ func TestBranchWaitsOnItsIssues(t *testing.T) {
 			f.issues.WithNotifier(notifier)
 			rec := waitThrough(t, f, viewer, path, notifier, f.website.ID, func(ctx context.Context) { tt.change(ctx, t, f) })
 			var identifiers []string
-			if list := decode[Branch](t, rec.Body.Bytes()).Issues; list != nil {
+			if list := decode[commonapi.Branch](t, rec.Body.Bytes()).Issues; list != nil {
 				for _, i := range *list {
 					identifiers = append(identifiers, i.Identifier)
 				}
@@ -1114,7 +1116,7 @@ func TestIssueAccessAPI(t *testing.T) {
 				if again := f.callWith(&f.max, http.MethodGet, access, "", http.Header{"If-None-Match": {rec.Header().Get("ETag")}}); again.Code != http.StatusNotModified {
 					t.Errorf("access again = %d, want 304", again.Code)
 				}
-				if grants := decode[IssueAccess](t, rec.Body.Bytes()).Grants; len(grants) != 1 || grants[0].PrincipalID != f.max.User.ID ||
+				if grants := decode[issuesapi.IssueAccess](t, rec.Body.Bytes()).Grants; len(grants) != 1 || grants[0].PrincipalID != f.max.User.ID ||
 					grants[0].Role != "editor" || grants[0].DisplayName != "Max" || grants[0].Kind != "user" {
 					t.Errorf("access = %d %s, want Max its editor", rec.Code, rec.Body)
 				}
@@ -1126,7 +1128,7 @@ func TestIssueAccessAPI(t *testing.T) {
 			wantStatus: 403, wantCode: "auth.forbidden"},
 		{name: "its reader reads it", viewer: shared("reader"), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/1"), wantStatus: 200,
 			wantHeader: http.Header{"Etag": {`"1-ACME-r-v6nqesz"`}}, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if i := decode[Issue](t, body); i.Repository != nil || !slices.Equal(i.ViewerPermissions, []string{"issues.read"}) {
+				if i := decode[commonapi.Issue](t, body); i.Repository != nil || !slices.Equal(i.ViewerPermissions, []string{"issues.read"}) {
 					t.Errorf("issue = %s, want it without its repository, only to read", body)
 				}
 			}},

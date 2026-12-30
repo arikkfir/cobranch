@@ -21,7 +21,7 @@
   <div class="facts">
     <div class="fact"><b>Runs as</b>Deployment, 2 replicas; reads <code>pods/log</code> in the job namespaces</div>
     <div class="fact"><b>Wiring</b><code>cmd/cobranch/server.go</code> (<code>restServer</code>)</div>
-    <div class="fact"><b>Contract</b><code>api/openapi.yaml</code>: 181 paths, 248 operations → <code>rest.gen.go</code> (57k)</div>
+    <div class="fact"><b>Contract</b><code>api/rest/</code>, a document for each of 16 domains: 263 paths, 357 operations → a package each, such as <code>issuesapi</code> (11k)</div>
     <div class="fact"><b>Transport</b><code>adapters/rest</code>: 7.2k hand-written lines, a file per area</div>
     <div class="fact"><b>Also built from the contract</b><code>adapters/restclient</code>, the client the agent's harness uses</div>
     <div class="fact"><b>Talks to</b><a href="postgresql.html">PostgreSQL</a>, <a href="git-server.html">git-server</a> (internal port), the object store, job pods, GitHub's API for GitHub mirrors</div>
@@ -77,7 +77,7 @@
 <script>
 flow("d1",[[["c","act","Console, scripts,\nruns, agents"]],
  [["cors","adp","server.AllowOrigin"],["h","adp","server.Handler\nhealth, span, timing"],["a","adp","server.Authenticate"]],
- [["gen","adp","rest.gen.go\nstrict server"],["api","adp","adapters/rest\na file per area"]],
+ [["gen","adp","issuesapi and the rest\na strict server each"],["api","adp","adapters/rest\na file per area"]],
  [["svc","svc","11 services\nauthorize, then act"]],
  [["st","adp","postgres stores"],["gi","adp","gitinternal\nwith the viewer's token"],["lg","adp","blob.Logs\njobcluster"]],
  [["pg","store","PostgreSQL","postgresql"],["git","adp","git-server","git-server"],["pod","act","object store\njob pods"]]],

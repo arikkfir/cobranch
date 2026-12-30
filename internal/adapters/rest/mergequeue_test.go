@@ -7,6 +7,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/codeapi"
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/code/codetest"
@@ -41,7 +43,7 @@ func TestGetMergeQueueAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "the queue and its candidate", viewer: queued(olivia), method: "GET", path: fixed(mergeQueuePath), wantStatus: 200,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				got := decode[MergeQueue](t, body)
+				got := decode[codeapi.MergeQueue](t, body)
 				if len(got.Branches) != 1 || got.Branches[0].Name != "feature" || got.Branches[0].Position != 1 || got.Branches[0].Holder.Id != f.olivia.User.ID {
 					t.Errorf("branches = %s, want feature first, held by Olivia", body)
 				}
@@ -62,14 +64,14 @@ func TestGetMergeQueueAPI(t *testing.T) {
 			wantCode: "repository.not_found"},
 		{name: "a branch shows its place", viewer: queued(olivia), method: "GET", path: fixed("/v1/orgs/acme/repos/website/branches/feature"),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[Branch](t, body)
+				got := decode[commonapi.Branch](t, body)
 				if q := got.AutoMerge.Queue; q == nil || q.Position != 1 || q.Candidate == nil || q.Candidate.Number != 3 || q.Candidate.Branch != "cobranch/queue/3" {
 					t.Errorf("feature = %s, want it first with candidate #3", body)
 				}
 			}},
 		{name: "main shows the queue it requires", viewer: queued(olivia), method: "GET", path: fixed("/v1/orgs/acme/repos/website/branches/main"),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if r := decode[Branch](t, body).Requirements; r == nil || r.MergeQueue == nil || r.MergeQueue.TimeoutSeconds != 3600 {
+				if r := decode[commonapi.Branch](t, body).Requirements; r == nil || r.MergeQueue == nil || r.MergeQueue.TimeoutSeconds != 3600 {
 					t.Errorf("main = %s, want it to require the merge queue, with a timeout of an hour", body)
 				}
 			}},
@@ -81,8 +83,8 @@ func TestGetMergeQueueAPI(t *testing.T) {
 			return &f.olivia
 		}, method: "GET", path: fixed("/v1/orgs/acme/repos/website/branches/feature"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				e := decode[Branch](t, body).AutoMergeEnded
-				if e == nil || e.Reason != AutoMergeEndedReasonEjected || e.Candidate == nil || e.Candidate.Number != 3 || e.Annotation == nil || *e.Annotation != "ci/build" {
+				e := decode[commonapi.Branch](t, body).AutoMergeEnded
+				if e == nil || e.Reason != commonapi.AutoMergeEndedReasonEjected || e.Candidate == nil || e.Candidate.Number != 3 || e.Annotation == nil || *e.Annotation != "ci/build" {
 					t.Errorf("feature = %s, want it ejected for ci/build on candidate #3", body)
 				}
 			}},

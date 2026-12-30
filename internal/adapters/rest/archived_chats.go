@@ -1,16 +1,17 @@
 package rest
 
 import (
+	"cobranch.dev/internal/adapters/rest/chatsapi"
 	"context"
 )
 
 // ListArchivedChatThreads lists a page of an archived branch's chat, and links the next.
-func (a api) ListArchivedChatThreads(ctx context.Context, req ListArchivedChatThreadsRequestObject) (ListArchivedChatThreadsResponseObject, error) {
+func (a api) ListArchivedChatThreads(ctx context.Context, req chatsapi.ListArchivedChatThreadsRequestObject) (chatsapi.ListArchivedChatThreadsResponseObject, error) {
 	v, subj, err := a.archivedChat(ctx, req.Org, req.Repo, req.ArchivedBranchID)
 	if err != nil {
 		return nil, err
 	}
-	out := ListArchivedChatThreads200JSONResponse{}
+	out := chatsapi.ListArchivedChatThreads200JSONResponse{}
 	out.Body.Threads, out.Body.UpdatesCursor, out.Headers.Link, err = a.chatPage(ctx, v, subj, req.Params.Cursor, req.Params.Limit)
 	if err != nil {
 		return nil, err
@@ -19,7 +20,7 @@ func (a api) ListArchivedChatThreads(ctx context.Context, req ListArchivedChatTh
 }
 
 // StartArchivedChatThread starts a thread on an archived branch's chat for the viewer.
-func (a api) StartArchivedChatThread(ctx context.Context, req StartArchivedChatThreadRequestObject) (StartArchivedChatThreadResponseObject, error) {
+func (a api) StartArchivedChatThread(ctx context.Context, req chatsapi.StartArchivedChatThreadRequestObject) (chatsapi.StartArchivedChatThreadResponseObject, error) {
 	v, subj, err := a.archivedChat(ctx, req.Org, req.Repo, req.ArchivedBranchID)
 	if err != nil {
 		return nil, err
@@ -28,11 +29,11 @@ func (a api) StartArchivedChatThread(ctx context.Context, req StartArchivedChatT
 	if err != nil {
 		return nil, err
 	}
-	return StartArchivedChatThread201JSONResponse{Body: body, Headers: StartArchivedChatThread201ResponseHeaders{ETag: tag, Location: location}}, nil
+	return chatsapi.StartArchivedChatThread201JSONResponse{Body: body, Headers: chatsapi.StartArchivedChatThread201ResponseHeaders{ETag: tag, Location: location}}, nil
 }
 
 // GetArchivedChatThread answers one of an archived branch's chat threads with its messages.
-func (a api) GetArchivedChatThread(ctx context.Context, req GetArchivedChatThreadRequestObject) (GetArchivedChatThreadResponseObject, error) {
+func (a api) GetArchivedChatThread(ctx context.Context, req chatsapi.GetArchivedChatThreadRequestObject) (chatsapi.GetArchivedChatThreadResponseObject, error) {
 	v, subj, err := a.archivedChat(ctx, req.Org, req.Repo, req.ArchivedBranchID)
 	if err != nil {
 		return nil, err
@@ -42,13 +43,13 @@ func (a api) GetArchivedChatThread(ctx context.Context, req GetArchivedChatThrea
 		return nil, err
 	}
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetArchivedChatThread304Response{Headers: GetArchivedChatThread304ResponseHeaders{ETag: tag}}, nil
+		return chatsapi.GetArchivedChatThread304Response{Headers: chatsapi.GetArchivedChatThread304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetArchivedChatThread200JSONResponse{Body: body, Headers: GetArchivedChatThread200ResponseHeaders{ETag: tag}}, nil
+	return chatsapi.GetArchivedChatThread200JSONResponse{Body: body, Headers: chatsapi.GetArchivedChatThread200ResponseHeaders{ETag: tag}}, nil
 }
 
 // UpdateArchivedChatThread resolves one of an archived branch's chat threads, or opens it again.
-func (a api) UpdateArchivedChatThread(ctx context.Context, req UpdateArchivedChatThreadRequestObject) (UpdateArchivedChatThreadResponseObject, error) {
+func (a api) UpdateArchivedChatThread(ctx context.Context, req chatsapi.UpdateArchivedChatThreadRequestObject) (chatsapi.UpdateArchivedChatThreadResponseObject, error) {
 	v, subj, err := a.archivedChat(ctx, req.Org, req.Repo, req.ArchivedBranchID)
 	if err != nil {
 		return nil, err
@@ -57,11 +58,11 @@ func (a api) UpdateArchivedChatThread(ctx context.Context, req UpdateArchivedCha
 	if err != nil {
 		return nil, err
 	}
-	return UpdateArchivedChatThread200JSONResponse{Body: body, Headers: UpdateArchivedChatThread200ResponseHeaders{ETag: tag}}, nil
+	return chatsapi.UpdateArchivedChatThread200JSONResponse{Body: body, Headers: chatsapi.UpdateArchivedChatThread200ResponseHeaders{ETag: tag}}, nil
 }
 
 // PostArchivedChatMessage posts a message to one of an archived branch's chat threads for the viewer.
-func (a api) PostArchivedChatMessage(ctx context.Context, req PostArchivedChatMessageRequestObject) (PostArchivedChatMessageResponseObject, error) {
+func (a api) PostArchivedChatMessage(ctx context.Context, req chatsapi.PostArchivedChatMessageRequestObject) (chatsapi.PostArchivedChatMessageResponseObject, error) {
 	v, subj, err := a.archivedChat(ctx, req.Org, req.Repo, req.ArchivedBranchID)
 	if err != nil {
 		return nil, err
@@ -70,11 +71,11 @@ func (a api) PostArchivedChatMessage(ctx context.Context, req PostArchivedChatMe
 	if err != nil {
 		return nil, err
 	}
-	return PostArchivedChatMessage201JSONResponse{Body: body, Headers: PostArchivedChatMessage201ResponseHeaders{ETag: tag, Location: location}}, nil
+	return chatsapi.PostArchivedChatMessage201JSONResponse{Body: body, Headers: chatsapi.PostArchivedChatMessage201ResponseHeaders{ETag: tag, Location: location}}, nil
 }
 
 // GetArchivedChatMessage answers one of the messages of one of an archived branch's chat threads.
-func (a api) GetArchivedChatMessage(ctx context.Context, req GetArchivedChatMessageRequestObject) (GetArchivedChatMessageResponseObject, error) {
+func (a api) GetArchivedChatMessage(ctx context.Context, req chatsapi.GetArchivedChatMessageRequestObject) (chatsapi.GetArchivedChatMessageResponseObject, error) {
 	v, subj, err := a.archivedChat(ctx, req.Org, req.Repo, req.ArchivedBranchID)
 	if err != nil {
 		return nil, err
@@ -84,13 +85,13 @@ func (a api) GetArchivedChatMessage(ctx context.Context, req GetArchivedChatMess
 		return nil, err
 	}
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetArchivedChatMessage304Response{Headers: GetArchivedChatMessage304ResponseHeaders{ETag: tag}}, nil
+		return chatsapi.GetArchivedChatMessage304Response{Headers: chatsapi.GetArchivedChatMessage304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetArchivedChatMessage200JSONResponse{Body: body, Headers: GetArchivedChatMessage200ResponseHeaders{ETag: tag}}, nil
+	return chatsapi.GetArchivedChatMessage200JSONResponse{Body: body, Headers: chatsapi.GetArchivedChatMessage200ResponseHeaders{ETag: tag}}, nil
 }
 
 // EditArchivedChatMessage changes the body of one of the viewer's messages on an archived branch's chat.
-func (a api) EditArchivedChatMessage(ctx context.Context, req EditArchivedChatMessageRequestObject) (EditArchivedChatMessageResponseObject, error) {
+func (a api) EditArchivedChatMessage(ctx context.Context, req chatsapi.EditArchivedChatMessageRequestObject) (chatsapi.EditArchivedChatMessageResponseObject, error) {
 	v, subj, err := a.archivedChat(ctx, req.Org, req.Repo, req.ArchivedBranchID)
 	if err != nil {
 		return nil, err
@@ -99,11 +100,11 @@ func (a api) EditArchivedChatMessage(ctx context.Context, req EditArchivedChatMe
 	if err != nil {
 		return nil, err
 	}
-	return EditArchivedChatMessage200JSONResponse{Body: body, Headers: EditArchivedChatMessage200ResponseHeaders{ETag: tag}}, nil
+	return chatsapi.EditArchivedChatMessage200JSONResponse{Body: body, Headers: chatsapi.EditArchivedChatMessage200ResponseHeaders{ETag: tag}}, nil
 }
 
 // DeleteArchivedChatMessage deletes a message of an archived branch's chat, keeping its place in its thread.
-func (a api) DeleteArchivedChatMessage(ctx context.Context, req DeleteArchivedChatMessageRequestObject) (DeleteArchivedChatMessageResponseObject, error) {
+func (a api) DeleteArchivedChatMessage(ctx context.Context, req chatsapi.DeleteArchivedChatMessageRequestObject) (chatsapi.DeleteArchivedChatMessageResponseObject, error) {
 	v, subj, err := a.archivedChat(ctx, req.Org, req.Repo, req.ArchivedBranchID)
 	if err != nil {
 		return nil, err
@@ -111,11 +112,11 @@ func (a api) DeleteArchivedChatMessage(ctx context.Context, req DeleteArchivedCh
 	if err := a.deleteMessage(ctx, v, subj, req.ThreadID, req.MessageID, req.Params.IfMatch); err != nil {
 		return nil, err
 	}
-	return DeleteArchivedChatMessage204Response{}, nil
+	return chatsapi.DeleteArchivedChatMessage204Response{}, nil
 }
 
 // ListArchivedChatUpdates lists the changes to an archived branch's chat after a cursor, waiting for one when there is none yet.
-func (a api) ListArchivedChatUpdates(ctx context.Context, req ListArchivedChatUpdatesRequestObject) (ListArchivedChatUpdatesResponseObject, error) {
+func (a api) ListArchivedChatUpdates(ctx context.Context, req chatsapi.ListArchivedChatUpdatesRequestObject) (chatsapi.ListArchivedChatUpdatesResponseObject, error) {
 	v, subj, err := a.archivedChat(ctx, req.Org, req.Repo, req.ArchivedBranchID)
 	if err != nil {
 		return nil, err
@@ -124,5 +125,5 @@ func (a api) ListArchivedChatUpdates(ctx context.Context, req ListArchivedChatUp
 	if err != nil {
 		return nil, err
 	}
-	return ListArchivedChatUpdates200JSONResponse{Updates: updates, UpdatesCursor: after}, nil
+	return chatsapi.ListArchivedChatUpdates200JSONResponse{Updates: updates, UpdatesCursor: after}, nil
 }

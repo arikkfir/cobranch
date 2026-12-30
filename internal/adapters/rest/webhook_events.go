@@ -11,12 +11,13 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/webhooksapi"
 	"cobranch.dev/internal/services/webhooks"
 )
 
 // ListOrganizationWebhookEvents reads the organization's events of the kinds asked for after the cursor or since the
 // time, its repositories' among them, and links the next read when this one is full.
-func (a api) ListOrganizationWebhookEvents(ctx context.Context, req ListOrganizationWebhookEventsRequestObject) (ListOrganizationWebhookEventsResponseObject,
+func (a api) ListOrganizationWebhookEvents(ctx context.Context, req webhooksapi.ListOrganizationWebhookEventsRequestObject) (webhooksapi.ListOrganizationWebhookEventsResponseObject,
 	error) {
 	if err := a.webhooksServed(); err != nil {
 		return nil, err
@@ -34,12 +35,12 @@ func (a api) ListOrganizationWebhookEvents(ctx context.Context, req ListOrganiza
 	if err != nil {
 		return nil, err
 	}
-	return ListOrganizationWebhookEvents200JSONResponse{Body: body, Headers: ListOrganizationWebhookEvents200ResponseHeaders{Link: link}}, nil
+	return webhooksapi.ListOrganizationWebhookEvents200JSONResponse{Body: body, Headers: webhooksapi.ListOrganizationWebhookEvents200ResponseHeaders{Link: link}}, nil
 }
 
 // ListRepositoryWebhookEvents reads the repository's events of the kinds asked for after the cursor or since the time,
 // or only those of one of its branches, and links the next read when this one is full.
-func (a api) ListRepositoryWebhookEvents(ctx context.Context, req ListRepositoryWebhookEventsRequestObject) (ListRepositoryWebhookEventsResponseObject, error) {
+func (a api) ListRepositoryWebhookEvents(ctx context.Context, req webhooksapi.ListRepositoryWebhookEventsRequestObject) (webhooksapi.ListRepositoryWebhookEventsResponseObject, error) {
 	if err := a.webhooksServed(); err != nil {
 		return nil, err
 	}
@@ -56,12 +57,12 @@ func (a api) ListRepositoryWebhookEvents(ctx context.Context, req ListRepository
 	if err != nil {
 		return nil, err
 	}
-	return ListRepositoryWebhookEvents200JSONResponse{Body: body, Headers: ListRepositoryWebhookEvents200ResponseHeaders{Link: link}}, nil
+	return webhooksapi.ListRepositoryWebhookEvents200JSONResponse{Body: body, Headers: webhooksapi.ListRepositoryWebhookEvents200ResponseHeaders{Link: link}}, nil
 }
 
 // webhookEventsQuery is an events read's parameters as the request carries them.
 type webhookEventsQuery struct {
-	kinds          []WebhookEventKind
+	kinds          []webhooksapi.WebhookEventKind
 	branch, cursor *string
 	since          *time.Time
 	limit, wait    *int
@@ -70,9 +71,9 @@ type webhookEventsQuery struct {
 // webhookEvents reads the events q asks for of the organization (repoID uuid.Nil) or of one of its repositories, kind
 // naming which for a 404, as the API answers them, and the link to the next read when this one is full. A read from a
 // cursor or a time waits up to q's wait for an event when it finds none yet.
-func (a api) webhookEvents(ctx context.Context, v webhooks.Viewer, orgID, repoID uuid.UUID, kind string, q webhookEventsQuery) (WebhookEventPage, *string,
+func (a api) webhookEvents(ctx context.Context, v webhooks.Viewer, orgID, repoID uuid.UUID, kind string, q webhookEventsQuery) (webhooksapi.WebhookEventPage, *string,
 	error) {
-	query := webhooks.EventQuery{Kinds: mapAll(q.kinds, func(k WebhookEventKind) webhooks.Kind { return webhooks.Kind(k) }), Branch: deref(q.branch),
+	query := webhooks.EventQuery{Kinds: mapAll(q.kinds, func(k webhooksapi.WebhookEventKind) webhooks.Kind { return webhooks.Kind(k) }), Branch: deref(q.branch),
 		Since: deref(q.since), Limit: deref(q.limit)}
 	if q.since != nil && q.since.IsZero() {
 		// Year 1's first moment is Go's zero time, which the service reads as no time: the nanosecond after it is as old.
@@ -81,23 +82,23 @@ func (a api) webhookEvents(ctx context.Context, v webhooks.Viewer, orgID, repoID
 	if q.wait != nil {
 		// The seconds are checked before they become a duration, which a huge number would overflow.
 		if *q.wait < 0 || *q.wait > int(maxWait/time.Second) {
-			return WebhookEventPage{}, nil, refuse(http.StatusBadRequest, "wait.invalid", "A read waits 0 to 15 seconds for an event.")
+			return webhooksapi.WebhookEventPage{}, nil, refuse(http.StatusBadRequest, "wait.invalid", "A read waits 0 to 15 seconds for an event.")
 		}
 		query.Wait = time.Duration(*q.wait) * time.Second
 	}
 	if q.cursor != nil {
 		cursor, err := webhookEventCursor(*q.cursor)
 		if err != nil {
-			return WebhookEventPage{}, nil, err
+			return webhooksapi.WebhookEventPage{}, nil, err
 		}
 		query.Cursor = cursor
 	}
 	page, err := a.webhooks.Events(ctx, v, orgID, repoID, query)
 	if err != nil {
-		return WebhookEventPage{}, nil, webhookEventsFail(err, kind)
+		return webhooksapi.WebhookEventPage{}, nil, webhookEventsFail(err, kind)
 	}
 	cursor := webhookEventCursorString(page.Cursor)
-	body := WebhookEventPage{Events: nonNil(page.Events), Cursor: cursor, Truncated: page.Truncated}
+	body := webhooksapi.WebhookEventPage{Events: nonNil(page.Events), Cursor: cursor, Truncated: page.Truncated}
 	if !page.Full {
 		return body, nil, nil
 	}

@@ -9,6 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/agentsapi"
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/services/agents"
 )
 
@@ -33,13 +35,13 @@ type Models interface {
 	Spend(ctx context.Context, v agents.Viewer, orgID uuid.UUID, since, until time.Time) (agents.Report, error)
 }
 
-func modelProvider(p agents.ModelProvider) ModelProvider {
-	return ModelProvider{Name: p.Name, SecretID: optionalID(p.SecretID), SecretName: optional(p.SecretName), Broken: p.Broken(),
+func modelProvider(p agents.ModelProvider) agentsapi.ModelProvider {
+	return agentsapi.ModelProvider{Name: p.Name, SecretID: optionalID(p.SecretID), SecretName: optional(p.SecretName), Broken: p.Broken(),
 		CreatedBy: agentPrincipal(p.CreatedBy), CreatedAt: p.CreatedAt.UTC(), UpdatedAt: p.UpdatedAt.UTC(), Version: p.Version}
 }
 
 // taggedProvider is p as the API shows it, with its ETag.
-func taggedProvider(p agents.ModelProvider) (ModelProvider, string, error) {
+func taggedProvider(p agents.ModelProvider) (agentsapi.ModelProvider, string, error) {
 	body := modelProvider(p)
 	tag, err := versionTag(p.Version, body)
 	return body, tag, err
@@ -77,7 +79,7 @@ func putPrecondition(ifMatchHeader, ifNoneMatch *string, what string) (int64, er
 
 // ListModelProviders lists the providers the organization added, and those the installation knows; with If-None-Match
 // and wait, it waits up to wait seconds for the list to change before it answers 304.
-func (a api) ListModelProviders(ctx context.Context, req ListModelProvidersRequestObject) (ListModelProvidersResponseObject, error) {
+func (a api) ListModelProviders(ctx context.Context, req agentsapi.ListModelProvidersRequestObject) (agentsapi.ListModelProvidersResponseObject, error) {
 	v, orgID, _, err := a.agentOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -92,25 +94,25 @@ func (a api) ListModelProviders(ctx context.Context, req ListModelProvidersReque
 	}, func(ctx context.Context) (<-chan []agents.ModelProvider, error) {
 		lists, err := a.agents.FollowModelProviders(ctx, v, orgID)
 		return lists, fail(err, "organization")
-	}, func(list []agents.ModelProvider) (ListModelProvidersResponseObject, bool, error) {
+	}, func(list []agents.ModelProvider) (agentsapi.ListModelProvidersResponseObject, bool, error) {
 		return a.modelProviders(list, req.Params.IfNoneMatch)
 	})
 }
 
 // modelProviders is list as ListModelProviders answers it: 304 while it is the one tag names, which it says.
-func (a api) modelProviders(list []agents.ModelProvider, tag *IfNoneMatch) (ListModelProvidersResponseObject, bool, error) {
-	body := ModelProviderList{ModelProviders: mapAll(list, modelProvider), AvailableProviders: nonNil(a.agents.ProviderNames())}
+func (a api) modelProviders(list []agents.ModelProvider, tag *commonapi.IfNoneMatch) (agentsapi.ListModelProvidersResponseObject, bool, error) {
+	body := agentsapi.ModelProviderList{ModelProviders: mapAll(list, modelProvider), AvailableProviders: nonNil(a.agents.ProviderNames())}
 	return listAnswer("model_providers", body, tag,
-		func(etag string) ListModelProvidersResponseObject {
-			return ListModelProviders200JSONResponse{Body: body, Headers: ListModelProviders200ResponseHeaders{ETag: etag}}
+		func(etag string) agentsapi.ListModelProvidersResponseObject {
+			return agentsapi.ListModelProviders200JSONResponse{Body: body, Headers: agentsapi.ListModelProviders200ResponseHeaders{ETag: etag}}
 		},
-		func(etag string) ListModelProvidersResponseObject {
-			return ListModelProviders304Response{Headers: ListModelProviders304ResponseHeaders{ETag: etag}}
+		func(etag string) agentsapi.ListModelProvidersResponseObject {
+			return agentsapi.ListModelProviders304Response{Headers: agentsapi.ListModelProviders304ResponseHeaders{ETag: etag}}
 		})
 }
 
 // GetModelProvider answers a provider the organization added.
-func (a api) GetModelProvider(ctx context.Context, req GetModelProviderRequestObject) (GetModelProviderResponseObject, error) {
+func (a api) GetModelProvider(ctx context.Context, req agentsapi.GetModelProviderRequestObject) (agentsapi.GetModelProviderResponseObject, error) {
 	v, orgID, _, err := a.agentOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -124,13 +126,13 @@ func (a api) GetModelProvider(ctx context.Context, req GetModelProviderRequestOb
 		return nil, err
 	}
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetModelProvider304Response{Headers: GetModelProvider304ResponseHeaders{ETag: tag}}, nil
+		return agentsapi.GetModelProvider304Response{Headers: agentsapi.GetModelProvider304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetModelProvider200JSONResponse{Body: body, Headers: GetModelProvider200ResponseHeaders{ETag: tag}}, nil
+	return agentsapi.GetModelProvider200JSONResponse{Body: body, Headers: agentsapi.GetModelProvider200ResponseHeaders{ETag: tag}}, nil
 }
 
 // SetModelProvider adds a provider to the organization with the secret its API key is in, or names another secret.
-func (a api) SetModelProvider(ctx context.Context, req SetModelProviderRequestObject) (SetModelProviderResponseObject, error) {
+func (a api) SetModelProvider(ctx context.Context, req agentsapi.SetModelProviderRequestObject) (agentsapi.SetModelProviderResponseObject, error) {
 	v, orgID, slug, err := a.agentOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -148,13 +150,13 @@ func (a api) SetModelProvider(ctx context.Context, req SetModelProviderRequestOb
 		return nil, err
 	}
 	if created {
-		return SetModelProvider201JSONResponse{Body: body, Headers: SetModelProvider201ResponseHeaders{ETag: tag, Location: providerPath(slug, p.Name)}}, nil
+		return agentsapi.SetModelProvider201JSONResponse{Body: body, Headers: agentsapi.SetModelProvider201ResponseHeaders{ETag: tag, Location: providerPath(slug, p.Name)}}, nil
 	}
-	return SetModelProvider200JSONResponse{Body: body, Headers: SetModelProvider200ResponseHeaders{ETag: tag}}, nil
+	return agentsapi.SetModelProvider200JSONResponse{Body: body, Headers: agentsapi.SetModelProvider200ResponseHeaders{ETag: tag}}, nil
 }
 
 // RemoveModelProvider removes a provider no agent runs on from the organization.
-func (a api) RemoveModelProvider(ctx context.Context, req RemoveModelProviderRequestObject) (RemoveModelProviderResponseObject, error) {
+func (a api) RemoveModelProvider(ctx context.Context, req agentsapi.RemoveModelProviderRequestObject) (agentsapi.RemoveModelProviderResponseObject, error) {
 	v, orgID, _, err := a.agentOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -166,11 +168,11 @@ func (a api) RemoveModelProvider(ctx context.Context, req RemoveModelProviderReq
 	if err := a.agents.RemoveModelProvider(ctx, v, orgID, req.Provider, match); err != nil {
 		return nil, fail(err, "model_provider")
 	}
-	return RemoveModelProvider204Response{}, nil
+	return agentsapi.RemoveModelProvider204Response{}, nil
 }
 
 // SetAgentModel puts an agent on a model of a provider the organization added, or on none.
-func (a api) SetAgentModel(ctx context.Context, req SetAgentModelRequestObject) (SetAgentModelResponseObject, error) {
+func (a api) SetAgentModel(ctx context.Context, req agentsapi.SetAgentModelRequestObject) (agentsapi.SetAgentModelResponseObject, error) {
 	v, orgID, _, err := a.agentOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -187,11 +189,11 @@ func (a api) SetAgentModel(ctx context.Context, req SetAgentModelRequestObject) 
 	if err != nil {
 		return nil, err
 	}
-	return SetAgentModel200JSONResponse{Body: body, Headers: SetAgentModel200ResponseHeaders{ETag: tag}}, nil
+	return agentsapi.SetAgentModel200JSONResponse{Body: body, Headers: agentsapi.SetAgentModel200ResponseHeaders{ETag: tag}}, nil
 }
 
 // SetAgentImage names the container image an agent's tasks run in, or the installation's.
-func (a api) SetAgentImage(ctx context.Context, req SetAgentImageRequestObject) (SetAgentImageResponseObject, error) {
+func (a api) SetAgentImage(ctx context.Context, req agentsapi.SetAgentImageRequestObject) (agentsapi.SetAgentImageResponseObject, error) {
 	v, orgID, _, err := a.agentOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -208,11 +210,11 @@ func (a api) SetAgentImage(ctx context.Context, req SetAgentImageRequestObject) 
 	if err != nil {
 		return nil, err
 	}
-	return SetAgentImage200JSONResponse{Body: body, Headers: SetAgentImage200ResponseHeaders{ETag: tag}}, nil
+	return agentsapi.SetAgentImage200JSONResponse{Body: body, Headers: agentsapi.SetAgentImage200ResponseHeaders{ETag: tag}}, nil
 }
 
 // SetAgentSecrets names the secrets an agent's tasks receive.
-func (a api) SetAgentSecrets(ctx context.Context, req SetAgentSecretsRequestObject) (SetAgentSecretsResponseObject, error) {
+func (a api) SetAgentSecrets(ctx context.Context, req agentsapi.SetAgentSecretsRequestObject) (agentsapi.SetAgentSecretsResponseObject, error) {
 	v, orgID, _, err := a.agentOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -229,5 +231,5 @@ func (a api) SetAgentSecrets(ctx context.Context, req SetAgentSecretsRequestObje
 	if err != nil {
 		return nil, err
 	}
-	return SetAgentSecrets200JSONResponse{Body: body, Headers: SetAgentSecrets200ResponseHeaders{ETag: tag}}, nil
+	return agentsapi.SetAgentSecrets200JSONResponse{Body: body, Headers: agentsapi.SetAgentSecrets200ResponseHeaders{ETag: tag}}, nil
 }

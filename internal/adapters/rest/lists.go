@@ -6,12 +6,13 @@ import (
 	"net/http"
 	"time"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/services/orgs"
 )
 
 // listWait is how long a read of a list waits for it to change, as wait asks: none unless tag names the list the
 // caller holds, and wait.invalid past maxWait.
-func listWait(wait *WaitForChange, tag *IfNoneMatch) (time.Duration, error) {
+func listWait(wait *commonapi.WaitForChange, tag *commonapi.IfNoneMatch) (time.Duration, error) {
 	if wait == nil {
 		return 0, nil
 	}
@@ -110,7 +111,7 @@ func paired[A, B, T any](ctx context.Context, as <-chan A, bs <-chan B, join fun
 
 // listAnswer is a list's body as a read answers it: ok with the body's ETag, or notModified while tag names it, which
 // it says.
-func listAnswer[R any](kind string, body any, tag *IfNoneMatch, ok, notModified func(etag string) R) (R, bool, error) {
+func listAnswer[R any](kind string, body any, tag *commonapi.IfNoneMatch, ok, notModified func(etag string) R) (R, bool, error) {
 	etag, err := bodyTag(kind, body, nil)
 	if err != nil {
 		var none R
@@ -124,7 +125,7 @@ func listAnswer[R any](kind string, body any, tag *IfNoneMatch, ok, notModified 
 
 // orgList reads what a read of one of the organization at slug's lists needs: the viewer, the organization they may
 // read, and how long the read waits for the list to change.
-func (a api) orgList(ctx context.Context, slug string, wait *WaitForChange, tag *IfNoneMatch) (orgs.Viewer, orgs.Organization, time.Duration, error) {
+func (a api) orgList(ctx context.Context, slug string, wait *commonapi.WaitForChange, tag *commonapi.IfNoneMatch) (orgs.Viewer, orgs.Organization, time.Duration, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return orgs.Viewer{}, orgs.Organization{}, 0, err

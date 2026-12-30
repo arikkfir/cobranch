@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/orgsapi"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/git"
 	"cobranch.dev/internal/services/mirrors"
@@ -45,7 +46,7 @@ func websiteActivity(f *orgFixture) []code.Activity {
 func wantActivity(want ...string) func(*testing.T, *orgFixture, []byte) {
 	return func(t *testing.T, _ *orgFixture, body []byte) {
 		var got []string
-		for _, a := range decode[struct{ Activity []Activity }](t, body).Activity {
+		for _, a := range decode[struct{ Activity []orgsapi.Activity }](t, body).Activity {
 			got = append(got, string(a.Kind))
 		}
 		if !slices.Equal(got, want) {
@@ -60,7 +61,7 @@ func TestOrganizationActivity(t *testing.T) {
 		{name: "list, newest first, with what each kind names", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/activity"), wantStatus: 200,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
 				wantActivity("reviewed", "delivered", "merged", "pushed")(t, f, body)
-				list := decode[struct{ Activity []Activity }](t, body).Activity
+				list := decode[struct{ Activity []orgsapi.Activity }](t, body).Activity
 				reviewed, delivered, merged, pushed := list[0], list[1], list[2], list[3]
 				if reviewed.Actor.Id != f.max.User.ID || reviewed.Actor.Kind != "user" || reviewed.Repository != "website" || reviewed.Sha == nil ||
 					*reviewed.Sha != shaOf("d") || reviewed.ReviewState == nil || *reviewed.ReviewState != "approved" || reviewed.Branch == nil ||
@@ -101,7 +102,7 @@ func TestOrganizationAttention(t *testing.T) {
 		{name: "list the branches that need the viewer", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/attention"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
 				var got []string
-				for _, b := range decode[struct{ Branches []AttentionBranch }](t, body).Branches {
+				for _, b := range decode[struct{ Branches []orgsapi.AttentionBranch }](t, body).Branches {
 					got = append(got, string(b.Need)+" "+b.Repository+" "+b.Branch.Name)
 					if b.Branch.Status == nil || b.Branch.Commit == nil {
 						t.Errorf("branch %s = %+v, want its status and head commit", b.Branch.Name, b.Branch)
@@ -113,7 +114,7 @@ func TestOrganizationAttention(t *testing.T) {
 			}},
 		{name: "list as one who reads no repository", viewer: maxim, method: "GET", path: fixed("/v1/orgs/acme/attention"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[struct{ Branches []AttentionBranch }](t, body).Branches; len(got) != 0 {
+				if got := decode[struct{ Branches []orgsapi.AttentionBranch }](t, body).Branches; len(got) != 0 {
 					t.Errorf("attention = %+v, want none", got)
 				}
 			}},

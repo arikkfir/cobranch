@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"cobranch.dev/internal/adapters/rest/agentsapi"
 	"cobranch.dev/internal/services/agents"
 )
 
@@ -50,7 +51,7 @@ func (f *orgFixture) withScoutOnModel(t *testing.T) {
 // wantProvider checks that the answer is anthropic at version, with providerKey's name shown or not.
 func wantProvider(version int64, named bool) func(*testing.T, *orgFixture, []byte) {
 	return func(t *testing.T, f *orgFixture, body []byte) {
-		p := decode[ModelProvider](t, body)
+		p := decode[agentsapi.ModelProvider](t, body)
 		if p.Name != "anthropic" || p.Version != version || p.Broken || p.SecretID == nil || *p.SecretID != f.providerKey ||
 			(p.SecretName != nil) != named || p.CreatedBy == nil || p.CreatedBy.Id != f.olivia.User.ID {
 			t.Errorf("provider = %s", body)
@@ -66,14 +67,14 @@ func TestModelProviders(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "list", viewer: maxim, method: "GET", path: onProvider(t, fixed(providers)), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[ModelProviderList](t, body)
+				got := decode[agentsapi.ModelProviderList](t, body)
 				if !slices.Equal(got.AvailableProviders, []string{"anthropic", "openai"}) || len(got.ModelProviders) != 1 || got.ModelProviders[0].SecretName != nil {
 					t.Errorf("providers = %s", body)
 				}
 			}},
 		{name: "list none", viewer: maxim, method: "GET", path: fixed(providers), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[ModelProviderList](t, body); got.ModelProviders == nil || len(got.ModelProviders) != 0 {
+				if got := decode[agentsapi.ModelProviderList](t, body); got.ModelProviders == nil || len(got.ModelProviders) != 0 {
 					t.Errorf("providers = %s", body)
 				}
 			}},
@@ -115,13 +116,13 @@ func TestAgentModel(t *testing.T) {
 		{name: "pick", viewer: olivia, method: "PUT", path: onProvider(t, model), header: matchHeader(`"1"`), body: `{"provider":"anthropic","model":"a-model"}`,
 			wantStatus: 200, wantTag: `"2-`,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if a := decode[Agent](t, body); a.Provider == nil || *a.Provider != "anthropic" || a.Model == nil || *a.Model != "a-model" || a.Version != 2 {
+				if a := decode[agentsapi.Agent](t, body); a.Provider == nil || *a.Provider != "anthropic" || a.Model == nil || *a.Model != "a-model" || a.Version != 2 {
 					t.Errorf("agent = %s", body)
 				}
 			}},
 		{name: "pick none", viewer: olivia, method: "PUT", path: onModel(t, model), header: matchHeader("*"), body: `{}`, wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if a := decode[Agent](t, body); a.Provider != nil || a.Model != nil {
+				if a := decode[agentsapi.Agent](t, body); a.Provider != nil || a.Model != nil {
 					t.Errorf("agent = %s", body)
 				}
 			}},
@@ -147,13 +148,13 @@ func TestAgentImage(t *testing.T) {
 		{name: "name", viewer: olivia, method: "PUT", path: image, header: matchHeader(`"1"`), body: `{"image":"ghcr.io/acme/site-tools:1.4"}`,
 			wantStatus: 200, wantTag: `"2-`,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if a := decode[Agent](t, body); a.Image == nil || *a.Image != "ghcr.io/acme/site-tools:1.4" || a.Version != 2 {
+				if a := decode[agentsapi.Agent](t, body); a.Image == nil || *a.Image != "ghcr.io/acme/site-tools:1.4" || a.Version != 2 {
 					t.Errorf("agent = %s", body)
 				}
 			}},
 		{name: "the installation's", viewer: olivia, method: "PUT", path: image, header: matchHeader("*"), body: `{"image":""}`, wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if a := decode[Agent](t, body); a.Image != nil {
+				if a := decode[agentsapi.Agent](t, body); a.Image != nil {
 					t.Errorf("agent = %s", body)
 				}
 			}},
@@ -174,13 +175,13 @@ func TestAgentSecrets(t *testing.T) {
 				return `{"secrets":{"NPM_TOKEN":"` + f.providerKey.String() + `","DEPLOY_KEY":"` + f.deployKey.String() + `"}}`
 			},
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				if a := decode[Agent](t, body); len(a.Secrets) != 2 || a.Secrets["NPM_TOKEN"] != f.providerKey || a.Secrets["DEPLOY_KEY"] != f.deployKey {
+				if a := decode[agentsapi.Agent](t, body); len(a.Secrets) != 2 || a.Secrets["NPM_TOKEN"] != f.providerKey || a.Secrets["DEPLOY_KEY"] != f.deployKey {
 					t.Errorf("agent = %s", body)
 				}
 			}},
 		{name: "name none", viewer: olivia, method: "PUT", path: secretsOf, header: matchHeader("*"), body: `{"secrets":{}}`, wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if a := decode[Agent](t, body); a.Secrets == nil || len(a.Secrets) != 0 {
+				if a := decode[agentsapi.Agent](t, body); a.Secrets == nil || len(a.Secrets) != 0 {
 					t.Errorf("agent = %s", body)
 				}
 			}},

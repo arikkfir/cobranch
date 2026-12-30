@@ -1,0 +1,805 @@
+# The REST contract's operations on jobs and their runs. common.yaml says how the documents make one contract.
+openapi: 3.1.0
+info:
+  title: Cobranch API, jobs
+  version: v1
+paths:
+  /orgs/{org}/repos/{repo}/jobs:
+    get:
+      operationId: listRepositoryJobs
+      x-visitor: true
+      summary: The repository's jobs, the principals its secrets are granted to, by name; takes repo.read. A job becomes a principal when it first queues a run.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+      responses:
+        "200":
+          description: The jobs.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jobs]
+                properties:
+                  jobs:
+                    type: array
+                    items:
+                      $ref: "common.yaml#/components/schemas/Grantee"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/runs:
+    get:
+      operationId: listRuns
+      x-visitor: true
+      summary: >-
+        A page of the repository's runs of its jobs, newest first, those its filters keep; the first page counts them
+        all, and says how the repository's runs stand. Takes repo.read. With If-None-Match and wait, it waits up to
+        wait seconds for the page to change before it answers 304, so a client follows the page by asking again with
+        the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - name: sha
+          in: query
+          description: Only the runs at this commit, by its full name; none for a visitor while no live branch or tag reaches it.
+          x-go-name: SHA
+          schema:
+            type: string
+        - name: job
+          in: query
+          description: Only the runs of the job of this name.
+          schema:
+            type: string
+            maxLength: 255
+        - name: branch
+          in: query
+          description: Only the runs on the branch of this name.
+          schema:
+            type: string
+            maxLength: 255
+        - name: branchID
+          in: query
+          description: Only the runs on the branch of this ID, live or archived, which tells it from another of its name archived before it; those on its name queued since its creation and before another branch took the name.
+          schema:
+            type: string
+            format: uuid
+        - name: state
+          in: query
+          description: Only the runs in one of these states; repeat it for each.
+          explode: true
+          schema:
+            type: array
+            items:
+              $ref: "common.yaml#/components/schemas/RunState"
+        - name: q
+          in: query
+          description: >-
+            Only the runs whose job's name or branch or tag holds this text, ignoring case, or whose commit's name starts
+            with it: up to 200 characters, on one line.
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          description: Where the page starts, as the previous page's Link names it; the newest run when left out. Opaque.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: How many runs the page holds at most.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The page's runs, newest first.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Link:
+              description: The next page, as rel="next" (RFC 8288), relative to this page's URL; absent after the last page.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [runs]
+                properties:
+                  runs:
+                    type: array
+                    items:
+                      $ref: "common.yaml#/components/schemas/Run"
+                  total:
+                    type: integer
+                    description: How many runs the filters keep, on every page; on the first page alone.
+                  counts:
+                    $ref: "#/components/schemas/RunCounts"
+        "304":
+          description: The page is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/runs/{number}:
+    get:
+      operationId: getRun
+      x-visitor: true
+      summary: One of the repository's runs by its number; takes repo.read.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/runNumber"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The run.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Run"
+        "304":
+          description: The run is still the version If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/runs/{number}/id-token:
+    get:
+      operationId: getRunIDToken
+      summary: Issues a running run a short-lived ID token that says what it is, for an audience; takes that run's own token.
+      description: >-
+        A JSON Web Token signed by the installation, from the issuer of the run's organization, which says the run's
+        organization, repository, job, ref, commit and trigger, and is valid for ten minutes: what the run proves
+        itself with to a system outside Cobranch that was told to trust that issuer. Only the run itself may ask, with
+        its run token, while it runs, and only a pod's or a script's run: any other caller, a member who reads the run
+        included, is answered 404. A run is issued at most 60 an hour, and 429 past them. An installation whose REST
+        API has no public URL answers 404 issuer.not_found, one without a secrets key 409 secrets_key.missing, and one
+        whose first signing key isn't made yet 409 id_token.no_key.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/runNumber"
+        - name: audience
+          in: query
+          required: true
+          description: Whom the token is for, as the system that will verify it expects, such as a cloud's federation provider; the token's aud.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      responses:
+        "200":
+          description: The token, which is never stored.
+          headers:
+            Cache-Control:
+              description: no-store, so that nothing between the run and Cobranch keeps the token.
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunIDToken"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        "429":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/runs/{number}/cancel:
+    post:
+      operationId: cancelRun
+      summary: Cancels one of the repository's runs that hasn't ended, for the viewer, whose job's annotation then fails naming them; takes jobs.run. A run that has ended answers 409 run.ended.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/runNumber"
+      responses:
+        "200":
+          description: The run, cancelled.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Run"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/runs/{number}/start:
+    post:
+      operationId: startRun
+      summary: Queues one of the repository's runs that waits for a member, its tip pushed from outside the organization, for the viewer; takes jobs.run. A run that doesn't wait answers 409 run.not_waiting.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/runNumber"
+      responses:
+        "202":
+          description: The run, queued; Location names it, where it reports how it goes.
+          headers:
+            Location:
+              description: The run's URL.
+              required: true
+              schema:
+                type: string
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Run"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/runs/{number}/rerun:
+    post:
+      operationId: rerunRun
+      summary: Runs one of the repository's ended runs again, as the next attempt of its definition at its commit and ref, for the viewer; takes jobs.run. It supersedes nothing. A run that hasn't ended, or another run of its job at its commit that hasn't, answers 409 run.active.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/runNumber"
+      responses:
+        "201":
+          description: The new run; Location names it.
+          headers:
+            Location:
+              description: The new run's URL.
+              required: true
+              schema:
+                type: string
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Run"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/runs/{number}/logs:
+    get:
+      operationId: getRunLogs
+      x-visitor: true
+      summary: >-
+        One of the repository's runs' logs, the checkout's first and then by container, with the values the run masks
+        hidden: as the controller kept them once it ended, from its pod while it runs, when they are live and grow;
+        takes repo.read. A run that never started a pod, such as a webhook's, has none.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/runNumber"
+        - $ref: "common.yaml#/components/parameters/fromLine"
+        - $ref: "common.yaml#/components/parameters/lineCount"
+      responses:
+        "200":
+          description: The run's logs.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunLogs"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/runs/{number}/logs/{container}:
+    get:
+      operationId: getRunLog
+      x-visitor: true
+      summary: >-
+        One of a run's containers' logs as text, with the values the run masks hidden and bytes that aren't UTF-8 read as
+        U+FFFD, as getRunLogs reads them; takes repo.read. A container that hasn't logged answers 404.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/runNumber"
+        - name: container
+          in: path
+          required: true
+          description: The container's name, such as main for a script's, or cobranch-checkout for the checkout's.
+          schema:
+            type: string
+        - $ref: "common.yaml#/components/parameters/fromLine"
+        - $ref: "common.yaml#/components/parameters/lineCount"
+      responses:
+        "200":
+          description: The log.
+          headers:
+            X-Content-Type-Options:
+              description: nosniff, so no browser takes the log for another type.
+              required: true
+              schema:
+                type: string
+          content:
+            "text/plain; charset=utf-8":
+              schema:
+                type: string
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/runs/{number}/log-stream:
+    get:
+      operationId: getRunLogStream
+      x-visitor: true
+      summary: >-
+        Streams one of the repository's runs while it runs, as server-sent events; takes repo.read. Event `state` holds
+        the run as getRun answers it: the stream sends it at once, and again each time the run changes. Event `steps`
+        holds the run's steps as getRunSteps answers them: once its pod is there, and again each time a container
+        starts or ends. Event `lines` holds new lines of one log, a RunLogLines, at most every tenth of a second for
+        each log. Its ID counts the lines sent of each log, such as `cobranch-checkout:14,main:120`. Event `end` holds
+        the run as it ended, and the stream closes after it. A run that already ended answers `state` and `end` at
+        once: read its logs with getRunLogs. A comment every 15 seconds keeps the connection open. A stream lasts an
+        hour at most, and ends at once when the server stops: open it again with the last ID. A caller holds 10 streams
+        open at most, past which it answers 429 (`log_stream.limit`).
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/runNumber"
+        - name: Last-Event-ID
+          in: header
+          required: false
+          description: >-
+            The ID of the last `lines` event the client received. The stream skips the lines it counts, and sends each
+            log's lines after them.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The run's events, until it ends.
+          headers:
+            Cache-Control:
+              description: no-store, so nothing keeps the stream.
+              required: true
+              schema:
+                type: string
+            X-Accel-Buffering:
+              description: no, so a proxy in front of the server passes each event on at once.
+              required: true
+              schema:
+                type: string
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "429":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/runs/{number}/steps:
+    get:
+      operationId: getRunSteps
+      x-visitor: true
+      summary: >-
+        One of the repository's runs' steps, its pod's containers in the order they run (the checkout's, the job's init
+        containers', then its containers'): as the controller kept them once it ended, from its pod while it runs; takes
+        repo.read. A run that never started a pod, such as a webhook's, has none.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/runNumber"
+      responses:
+        "200":
+          description: The run's steps.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunSteps"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/runs/{number}/artifacts:
+    get:
+      operationId: listRunArtifacts
+      x-visitor: true
+      summary: The artifacts one of the repository's runs kept, by name, each a directory of its job's as one tar archive; takes repo.read. A run keeps them as it ends, so a running run lists none.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/runNumber"
+      responses:
+        "200":
+          description: The run's artifacts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunArtifacts"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: registerRunArtifact
+      summary: Registers an artifact a running run is about to upload, or again with another size, and answers where to put its archive; takes that run's own token.
+      description: >-
+        The answer's uploadURL is a short-lived URL of the installation's object store, which takes the archive in one
+        PUT. An installation whose store signs no URLs answers none, and takes the archive at Location's content,
+        with the same token. The run keeps the artifact as it ends, when the archive is there at the size registered. Any caller but
+        the run itself, while it runs, is answered 404, and an artifact the run kept already 409 artifact.kept.
+        An archive that would bring the registered archives over the organization's limit of run artifacts is answered
+        409 limit.run_artifacts, and over the installation's 409 limit.run_artifacts_total: the detail says what is kept,
+        what this one adds and the limit.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/runNumber"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewRunArtifact"
+      responses:
+        "201":
+          description: The artifact is registered.
+          headers:
+            Location:
+              description: The artifact.
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunArtifactUpload"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/runs/{number}/artifacts/{artifact}:
+    get:
+      operationId: getRunArtifact
+      x-visitor: true
+      summary: An artifact one of the repository's runs kept, and where to download its archive; takes repo.read.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/runNumber"
+        - $ref: "#/components/parameters/runArtifactName"
+      responses:
+        "200":
+          description: The artifact.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunArtifact"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/runs/{number}/artifacts/{artifact}/content:
+    get:
+      operationId: getRunArtifactContent
+      x-visitor: true
+      summary: The tar archive of an artifact one of the repository's runs kept; takes repo.read. An installation whose object store signs URLs redirects to one, and any other answers the archive.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/runNumber"
+        - $ref: "#/components/parameters/runArtifactName"
+      responses:
+        "200":
+          description: The archive.
+          headers:
+            Content-Disposition:
+              description: attachment, named after the artifact.
+              required: true
+              schema:
+                type: string
+          content:
+            application/x-tar:
+              schema:
+                type: string
+                format: binary
+        "302":
+          description: The archive is at Location, a short-lived URL of the object store.
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    put:
+      operationId: uploadRunArtifact
+      summary: Takes the tar archive of an artifact a running run registered, in an installation whose object store signs no URLs; takes that run's own token. A body that isn't the size registered answers 409 artifact.size_mismatch, and nothing is kept.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/runNumber"
+        - $ref: "#/components/parameters/runArtifactName"
+      requestBody:
+        required: true
+        content:
+          application/x-tar:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "204":
+          description: The archive is written.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+components:
+  parameters:
+    runNumber:
+      name: number
+      in: path
+      required: true
+      description: The run's number in its repository.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    runArtifactName:
+      name: artifact
+      in: path
+      required: true
+      description: The artifact's name among its run's.
+      schema:
+        type: string
+        pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
+  schemas:
+    RunLogs:
+      type: object
+      required: [logs]
+      properties:
+        logs:
+          type: array
+          items:
+            $ref: "#/components/schemas/RunLog"
+    RunLog:
+      type: object
+      description: One of a run's containers' logs, with the values the run masks hidden.
+      required: [container, text, live]
+      properties:
+        container:
+          type: string
+        text:
+          type: string
+          description: The log, its bytes that aren't UTF-8 replaced.
+        times:
+          type: array
+          description: >-
+            When each line of text was logged, one per line, its lines being text split at its newlines with a last newline
+            ending the last line; absent for a log kept before logs kept their times.
+          items:
+            type: string
+            format: date-time
+        live:
+          type: boolean
+          description: Whether it was read from the running pod, and grows until the run ends.
+    RunLogLines:
+      type: object
+      description: New lines of one of a run's logs, with the values the run masks hidden, as getRunLogStream sends them.
+      required: [container, fromLine, lines, times]
+      properties:
+        container:
+          type: string
+        fromLine:
+          type: integer
+          description: The number of the first of lines in the log, counted from 1.
+        lines:
+          type: array
+          description: The new lines, each whole and without its newline, their bytes that aren't UTF-8 replaced.
+          items:
+            type: string
+        times:
+          type: array
+          description: When each of lines was logged, one per line.
+          items:
+            type: string
+            format: date-time
+    RunSteps:
+      type: object
+      required: [steps]
+      properties:
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/RunStep"
+    RunStep:
+      type: object
+      description: One of a run's pod's containers, as it stood when the run ended, or stands while it runs.
+      required: [name, state, exitCode, reason]
+      properties:
+        name:
+          type: string
+          description: The container's name, such as cobranch-checkout for the checkout's or main for a script's.
+        state:
+          type: string
+          enum: [waiting, running, succeeded, failed]
+          description: Where it stands; one still waiting once its run ended never ran.
+        exitCode:
+          type: integer
+          format: int32
+          description: How it exited, once it ended; 0 until then.
+        reason:
+          type: string
+          description: What the cluster says of why it ended or waits, such as OOMKilled or ImagePullBackOff; empty when it says nothing more than its state.
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+    RunArtifacts:
+      type: object
+      required: [artifacts]
+      properties:
+        artifacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/RunArtifact"
+    RunArtifact:
+      type: object
+      description: A directory a run kept, as one tar archive.
+      required: [name, sizeBytes, createdAt, held]
+      properties:
+        name:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+          description: The archive's size.
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: When Cobranch deletes it, its job's retention or the installation's after createdAt; absent while a delivery holds it, and in an installation that keeps it for ever.
+        held:
+          type: boolean
+          description: Whether a delivery uses it, which keeps it past its retention.
+        downloadURL:
+          type: string
+          description: A short-lived URL that answers the archive, with no credential; only getRunArtifact answers one, and only where the object store signs URLs. getRunArtifactContent answers the archive anywhere.
+    NewRunArtifact:
+      type: object
+      required: [name, sizeBytes]
+      properties:
+        name:
+          type: string
+          pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
+          description: Its name, one of the artifacts the run's job keeps.
+        sizeBytes:
+          type: integer
+          format: int64
+          minimum: 1
+          description: The size of the archive the run is about to upload, within the installation's largest.
+        saveOnFailures:
+          type: boolean
+          default: false
+          deprecated: true
+          description: Ignored. The run's job says whether it is kept when the run fails too, as it says how long it is kept.
+    RunArtifactUpload:
+      type: object
+      properties:
+        uploadURL:
+          type: string
+          description: A short-lived URL that takes the archive in one PUT, with no credential; absent where uploadRunArtifact takes it.
+    RunIDToken:
+      type: object
+      description: An ID token issued to a run.
+      required: [token, expiresAt]
+      properties:
+        token:
+          type: string
+          description: The token, a JSON Web Token in its compact form.
+        expiresAt:
+          type: string
+          format: date-time
+          description: When it stops being valid.
+    RunCounts:
+      type: object
+      description: How a repository's runs stand, whatever the filters keep; on the first page of its runs alone.
+      required: [waitingCount, queuedCount, runningCount, succeededCount, failedCount, cancelledCount]
+      properties:
+        waitingCount:
+          type: integer
+          description: How many wait for a member to start them.
+        queuedCount:
+          type: integer
+          description: How many are queued.
+        runningCount:
+          type: integer
+          description: How many run now.
+        succeededCount:
+          type: integer
+          description: How many ended in the last 24 hours and succeeded.
+        failedCount:
+          type: integer
+          description: How many ended in the last 24 hours and failed.
+        cancelledCount:
+          type: integer
+          description: How many were cancelled in the last 24 hours.

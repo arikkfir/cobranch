@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/restclient/agentsclient"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/harness"
 )
@@ -79,7 +80,7 @@ func follow(t *testing.T, a *api, chat harness.Chat, message uuid.UUID) {
 // TestWorkInAConversation reads the task of a conversation: where it talks.
 func TestWorkInAConversation(t *testing.T) {
 	t.Parallel()
-	a := &api{conversation: &MyTaskConversation{AgentID: ptr(agentID)}}
+	a := &api{conversation: &agentsclient.MyTaskConversation{AgentID: ptr(agentID)}}
 	c, _ := client(t, a)
 	w, err := c.Work(context.Background())
 	if err != nil || w.Conversation == nil || *w.Conversation != (agents.Conversation{AgentID: agentID}) || w.BranchArchived {
@@ -102,12 +103,12 @@ func TestWorkInADrive(t *testing.T) {
 	driveID := uuid.New()
 	for _, tt := range []struct {
 		name  string
-		drive *MyTaskDrive
+		drive *agentsclient.MyTaskDrive
 		want  *agents.WorkDrive
 	}{
 		{name: "none"},
-		{name: "before any work", drive: &MyTaskDrive{Id: driveID}, want: &agents.WorkDrive{ID: driveID}},
-		{name: "at work", drive: &MyTaskDrive{Id: driveID, BranchTaskNumber: ptr(int64(5))}, want: &agents.WorkDrive{ID: driveID, BranchTaskNumber: 5}},
+		{name: "before any work", drive: &agentsclient.MyTaskDrive{Id: driveID}, want: &agents.WorkDrive{ID: driveID}},
+		{name: "at work", drive: &agentsclient.MyTaskDrive{Id: driveID, BranchTaskNumber: ptr(int64(5))}, want: &agents.WorkDrive{ID: driveID, BranchTaskNumber: 5}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()

@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/reposapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 )
@@ -30,18 +31,18 @@ func TestWrittenOverview(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "one written, and a newer one that failed, for who may change the models", viewer: olivia, method: "GET", path: onWrittenOverview(overview), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[WrittenOverview](t, body)
-				if got.State != WrittenOverviewFailed || got.Text == nil || *got.Text != "See [the server](./cmd/server/)." || got.Commit == nil || *got.Commit != shaOf("b") ||
+				got := decode[reposapi.WrittenOverview](t, body)
+				if got.State != reposapi.WrittenOverviewStateFailed || got.Text == nil || *got.Text != "See [the server](./cmd/server/)." || got.Commit == nil || *got.Commit != shaOf("b") ||
 					got.WrittenAt == nil || !got.WrittenAt.Equal(at) || got.Html == nil || !strings.Contains(*got.Html, `href="/acme/website/tree/`) {
 					t.Errorf("written overview = %s", body)
 				}
-				if got.Failure == nil || *got.Failure != (WrittenOverviewFailure{FailedAt: at.Add(time.Hour), Reason: OverviewKeyRefused, Provider: "anthropic"}) {
+				if got.Failure == nil || *got.Failure != (reposapi.WrittenOverviewFailure{FailedAt: at.Add(time.Hour), Reason: reposapi.WrittenOverviewFailureReasonKeyRefused, Provider: "anthropic"}) {
 					t.Errorf("written overview = %s, want the failure of a refused key", body)
 				}
 			}},
 		{name: "the same for who may not", viewer: maxReading, method: "GET", path: onWrittenOverview(overview), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[WrittenOverview](t, body); got.State != WrittenOverviewFailed || got.Text == nil || got.Failure != nil {
+				if got := decode[reposapi.WrittenOverview](t, body); got.State != reposapi.WrittenOverviewStateFailed || got.Text == nil || got.Failure != nil {
 					t.Errorf("written overview = %s, want it without its failure", body)
 				}
 			}},
@@ -53,8 +54,8 @@ func TestWrittenOverview(t *testing.T) {
 			f.codeStore.Overviews.Public = map[uuid.UUID]*code.OverviewText{f.website.ID: {Markdown: "It launches rockets.", Commit: shaOf("b"), WrittenAt: at}}
 			return onWrittenOverview(overview)(f)
 		}, wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-			got := decode[WrittenOverview](t, body)
-			if got.State != WrittenOverviewWritten || got.Text == nil || *got.Text != "It launches rockets." || got.Html == nil || got.Failure != nil {
+			got := decode[reposapi.WrittenOverview](t, body)
+			if got.State != reposapi.WrittenOverviewStateWritten || got.Text == nil || *got.Text != "It launches rockets." || got.Html == nil || got.Failure != nil {
 				t.Errorf("written overview = %s, want the public one", body)
 			}
 		}},

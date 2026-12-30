@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"testing"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 )
@@ -54,7 +55,7 @@ func TestSetAnnotationAPI(t *testing.T) {
 		{name: "a Developer sets one, its name escaped", viewer: maxDeveloping, method: http.MethodPut, path: fixed(buildPath), header: fresh,
 			body: `{"status":"in_progress","summary":"Building","link":"https://ci.example.com/8"}`, wantStatus: 200,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				a := decode[Annotation](t, body)
+				a := decode[commonapi.Annotation](t, body)
 				if a.Name != "ci/build" || a.Status != "in_progress" || a.Summary != "Building" || a.Link != "https://ci.example.com/8" ||
 					a.Principal == nil || a.Principal.Id != f.max.User.ID || a.Principal.DisplayName != "Max" || a.CompletedAt != nil {
 					t.Errorf("annotation = %s", body)
@@ -62,13 +63,13 @@ func TestSetAnnotationAPI(t *testing.T) {
 			}},
 		{name: "with its status alone", viewer: maxDeveloping, method: http.MethodPut, path: fixed(buildPath), header: fresh, body: `{"status":"successful"}`, wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if a := decode[Annotation](t, body); a.Summary != "" || a.Link != "" || a.CompletedAt == nil {
+				if a := decode[commonapi.Annotation](t, body); a.Summary != "" || a.Link != "" || a.CompletedAt == nil {
 					t.Errorf("annotation = %s", body)
 				}
 			}},
 		{name: "its principal changes the version it read", viewer: oliviaAnnotated, method: http.MethodPut, path: fixed(buildPath), body: `{"status":"successful"}`,
 			header: atFirst, wantStatus: 200, wantHeader: http.Header{"Etag": {`"2"`}}, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if a := decode[Annotation](t, body); a.Version != 2 {
+				if a := decode[commonapi.Annotation](t, body); a.Version != 2 {
 					t.Errorf("annotation = %s, want version 2", body)
 				}
 			}},
@@ -91,7 +92,7 @@ func TestSetAnnotationAPI(t *testing.T) {
 		{name: "another principal's is refused, naming them", viewer: then(oliviaAnnotated, maxDeveloping), method: http.MethodPut, path: fixed(buildPath), header: fresh,
 			body: `{"status":"successful"}`, wantStatus: 409, wantCode: "annotation.taken",
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if p := decode[Problem](t, body); p.Detail == nil || *p.Detail != "Olivia set annotation ci/build on this commit; only they change it." {
+				if p := decode[commonapi.Problem](t, body); p.Detail == nil || *p.Detail != "Olivia set annotation ci/build on this commit; only they change it." {
 					t.Errorf("problem = %s", body)
 				}
 			}},
@@ -117,7 +118,7 @@ func TestListAnnotationsAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "a Reader lists them", viewer: then(oliviaAnnotated, maxReading), method: http.MethodGet, path: fixed(path), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[struct{ Annotations []Annotation }](t, body).Annotations
+				got := decode[struct{ Annotations []commonapi.Annotation }](t, body).Annotations
 				if len(got) != 1 || got[0].Name != "ci/build" || got[0].Status != "failed" || got[0].CompletedAt == nil {
 					t.Errorf("annotations = %s", body)
 				}
@@ -164,13 +165,13 @@ func TestCommitsCarryAnnotations(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "a commit with its annotations", viewer: oliviaAnnotated, method: http.MethodGet, path: fixed("/v1/orgs/acme/repos/website/commits/" + shaOf("c")),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if c := decode[Commit](t, body); len(c.Annotations) != 1 || c.Annotations[0].Name != "ci/build" {
+				if c := decode[commonapi.Commit](t, body); len(c.Annotations) != 1 || c.Annotations[0].Name != "ci/build" {
 					t.Errorf("commit = %s", body)
 				}
 			}},
 		{name: "a commit without any lists none", viewer: olivia, method: http.MethodGet, path: fixed("/v1/orgs/acme/repos/website/commits/" + shaOf("b")),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if c := decode[Commit](t, body); c.Annotations == nil || len(c.Annotations) != 0 {
+				if c := decode[commonapi.Commit](t, body); c.Annotations == nil || len(c.Annotations) != 0 {
 					t.Errorf("commit = %s", body)
 				}
 			}},

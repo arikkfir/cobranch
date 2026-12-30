@@ -8,12 +8,13 @@ import (
 	"slices"
 	"strings"
 
+	"cobranch.dev/internal/adapters/rest/codeapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 )
 
 // GetViewedFiles answers the viewer's Viewed marks on the branch, or 304 while the caller holds them.
-func (a api) GetViewedFiles(ctx context.Context, req GetViewedFilesRequestObject) (GetViewedFilesResponseObject, error) {
+func (a api) GetViewedFiles(ctx context.Context, req codeapi.GetViewedFilesRequestObject) (codeapi.GetViewedFilesResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -24,14 +25,14 @@ func (a api) GetViewedFiles(ctx context.Context, req GetViewedFilesRequestObject
 	}
 	tag := viewedTag(marks)
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetViewedFiles304Response{Headers: GetViewedFiles304ResponseHeaders{ETag: tag}}, nil
+		return codeapi.GetViewedFiles304Response{Headers: codeapi.GetViewedFiles304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetViewedFiles200JSONResponse{Body: viewedOf(marks), Headers: GetViewedFiles200ResponseHeaders{ETag: tag}}, nil
+	return codeapi.GetViewedFiles200JSONResponse{Body: viewedOf(marks), Headers: codeapi.GetViewedFiles200ResponseHeaders{ETag: tag}}, nil
 }
 
 // UpdateViewedFiles changes the viewer's Viewed marks on the branch as the merge patch names, while they are still
 // those If-Match names.
-func (a api) UpdateViewedFiles(ctx context.Context, req UpdateViewedFilesRequestObject) (UpdateViewedFilesResponseObject, error) {
+func (a api) UpdateViewedFiles(ctx context.Context, req codeapi.UpdateViewedFilesRequestObject) (codeapi.UpdateViewedFilesResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -44,7 +45,7 @@ func (a api) UpdateViewedFiles(ctx context.Context, req UpdateViewedFilesRequest
 	if err != nil {
 		return nil, failViewed(err)
 	}
-	return UpdateViewedFiles200JSONResponse{Body: viewedOf(marks), Headers: UpdateViewedFiles200ResponseHeaders{ETag: viewedTag(marks)}}, nil
+	return codeapi.UpdateViewedFiles200JSONResponse{Body: viewedOf(marks), Headers: codeapi.UpdateViewedFiles200ResponseHeaders{ETag: viewedTag(marks)}}, nil
 }
 
 // viewedTag is the marks' ETag: their digest, quoted.
@@ -53,12 +54,12 @@ func viewedTag(marks []code.ViewedFile) string {
 }
 
 // viewedOf is marks as the API shows them, by path.
-func viewedOf(marks []code.ViewedFile) ViewedFiles {
-	files := make(map[string]ViewedMark, len(marks))
+func viewedOf(marks []code.ViewedFile) codeapi.ViewedFiles {
+	files := make(map[string]codeapi.ViewedMark, len(marks))
 	for _, m := range marks {
-		files[m.Path] = ViewedMark{Object: optional(m.Object), ViewedAt: m.ViewedAt}
+		files[m.Path] = codeapi.ViewedMark{Object: optional(m.Object), ViewedAt: m.ViewedAt}
 	}
-	return ViewedFiles{Files: files}
+	return codeapi.ViewedFiles{Files: files}
 }
 
 // viewedMatch is the tag of the marks If-Match names: code.AnyViewed for *, a refusal with 428 without the header,
@@ -81,7 +82,7 @@ func viewedMatch(header *string) (string, error) {
 // viewedChanges are the changes patch names, by path, so that a patch changes the marks in the same order every time:
 // a path given null takes its mark off, and any other marks it at the object it names, none for a file the branch
 // deletes.
-func viewedChanges(patch *ViewedFilesPatch) []code.ViewedChange {
+func viewedChanges(patch *codeapi.ViewedFilesPatch) []code.ViewedChange {
 	if patch == nil || patch.Files == nil {
 		return nil
 	}

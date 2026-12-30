@@ -6,11 +6,12 @@ import (
 	"net/http"
 	"strings"
 
+	"cobranch.dev/internal/adapters/rest/codeapi"
 	"cobranch.dev/internal/services/code"
 )
 
 // GetBranchDiff answers a branch's change as a request to merge into its base, or 304 while the caller holds it.
-func (a api) GetBranchDiff(ctx context.Context, req GetBranchDiffRequestObject) (GetBranchDiffResponseObject, error) {
+func (a api) GetBranchDiff(ctx context.Context, req codeapi.GetBranchDiffRequestObject) (codeapi.GetBranchDiffResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -25,13 +26,13 @@ func (a api) GetBranchDiff(ctx context.Context, req GetBranchDiffRequestObject) 
 	}
 	tag := diffTag(d, filter)
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetBranchDiff304Response{Headers: GetBranchDiff304ResponseHeaders{ETag: tag}}, nil
+		return codeapi.GetBranchDiff304Response{Headers: codeapi.GetBranchDiff304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetBranchDiff200JSONResponse{Body: diff(d), Headers: GetBranchDiff200ResponseHeaders{ETag: tag}}, nil
+	return codeapi.GetBranchDiff200JSONResponse{Body: diff(d), Headers: codeapi.GetBranchDiff200ResponseHeaders{ETag: tag}}, nil
 }
 
 // GetBranchDiffCounts answers how much a branch's change changes, without its files, or 304 while the caller holds it.
-func (a api) GetBranchDiffCounts(ctx context.Context, req GetBranchDiffCountsRequestObject) (GetBranchDiffCountsResponseObject, error) {
+func (a api) GetBranchDiffCounts(ctx context.Context, req codeapi.GetBranchDiffCountsRequestObject) (codeapi.GetBranchDiffCountsResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -42,14 +43,14 @@ func (a api) GetBranchDiffCounts(ctx context.Context, req GetBranchDiffCountsReq
 	}
 	tag := etag("diff-counts", c.Head, c.Base, c.BaseTip, "", "")
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetBranchDiffCounts304Response{Headers: GetBranchDiffCounts304ResponseHeaders{ETag: tag}}, nil
+		return codeapi.GetBranchDiffCounts304Response{Headers: codeapi.GetBranchDiffCounts304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetBranchDiffCounts200JSONResponse{Body: DiffCounts{Base: optional(c.Base), BaseTip: optional(c.BaseTip), Head: c.Head,
-		FileCount: c.Files, Additions: c.Additions, Deletions: c.Deletions}, Headers: GetBranchDiffCounts200ResponseHeaders{ETag: tag}}, nil
+	return codeapi.GetBranchDiffCounts200JSONResponse{Body: codeapi.DiffCounts{Base: optional(c.Base), BaseTip: optional(c.BaseTip), Head: c.Head,
+		FileCount: c.Files, Additions: c.Additions, Deletions: c.Deletions}, Headers: codeapi.GetBranchDiffCounts200ResponseHeaders{ETag: tag}}, nil
 }
 
 // GetCommitDiff answers a commit's change against its first parent, or 304 while the caller holds it.
-func (a api) GetCommitDiff(ctx context.Context, req GetCommitDiffRequestObject) (GetCommitDiffResponseObject, error) {
+func (a api) GetCommitDiff(ctx context.Context, req codeapi.GetCommitDiffRequestObject) (codeapi.GetCommitDiffResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -64,9 +65,9 @@ func (a api) GetCommitDiff(ctx context.Context, req GetCommitDiffRequestObject) 
 	}
 	tag := diffTag(d, filter)
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetCommitDiff304Response{Headers: GetCommitDiff304ResponseHeaders{ETag: tag}}, nil
+		return codeapi.GetCommitDiff304Response{Headers: codeapi.GetCommitDiff304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetCommitDiff200JSONResponse{Body: diff(d), Headers: GetCommitDiff200ResponseHeaders{ETag: tag}}, nil
+	return codeapi.GetCommitDiff200JSONResponse{Body: diff(d), Headers: codeapi.GetCommitDiff200ResponseHeaders{ETag: tag}}, nil
 }
 
 // diffFail is fail for a diff of kind: the code's reads' answers for a ref Git doesn't hold or a missing Git server,
@@ -80,7 +81,7 @@ func diffFail(err error, kind string) error {
 
 // diffFilter is what a request holds its diff to: the paths it names, none when it names none, and whitespace changes
 // left out when it asks to ignore them; a whitespace the API doesn't know is refused.
-func diffFilter(paths *DiffPaths, whitespace *string) (code.DiffFilter, error) {
+func diffFilter(paths *codeapi.DiffPaths, whitespace *string) (code.DiffFilter, error) {
 	var filter code.DiffFilter
 	if paths != nil {
 		filter.Paths = *paths
@@ -103,24 +104,24 @@ func diffTag(d code.Diff, filter code.DiffFilter) string {
 }
 
 // diff is d as the API shows it.
-func diff(d code.Diff) Diff {
-	return Diff{Base: optional(d.Base), BaseTip: optional(d.BaseTip), Head: d.Head, Files: mapAll(d.Files, fileDiff),
+func diff(d code.Diff) codeapi.Diff {
+	return codeapi.Diff{Base: optional(d.Base), BaseTip: optional(d.BaseTip), Head: d.Head, Files: mapAll(d.Files, fileDiff),
 		FilesLeftOut: d.FilesLeftOut, Additions: d.Additions, Deletions: d.Deletions}
 }
 
-func fileDiff(f code.FileDiff) FileDiff {
-	return FileDiff{Status: FileDiffStatus(f.Status), Path: f.Path, OldPath: optional(f.OldPath), OldMode: optional(f.OldMode),
+func fileDiff(f code.FileDiff) codeapi.FileDiff {
+	return codeapi.FileDiff{Status: codeapi.FileDiffStatus(f.Status), Path: f.Path, OldPath: optional(f.OldPath), OldMode: optional(f.OldMode),
 		Mode: optional(f.Mode), OldObject: optional(f.OldObject), Object: optional(f.Object), Binary: f.Binary, Additions: f.Additions, Deletions: f.Deletions, Truncated: f.Truncated,
 		Generated: f.Generated, Hunks: mapAll(f.Hunks, hunk)}
 }
 
-func hunk(h code.Hunk) Hunk {
-	return Hunk{OldStart: h.OldStart, OldLines: h.OldLines, NewStart: h.NewStart, NewLines: h.NewLines, Section: h.Section,
+func hunk(h code.Hunk) codeapi.Hunk {
+	return codeapi.Hunk{OldStart: h.OldStart, OldLines: h.OldLines, NewStart: h.NewStart, NewLines: h.NewLines, Section: h.Section,
 		Lines: mapAll(h.Lines, diffLine)}
 }
 
-func diffLine(l code.DiffLine) DiffLine {
-	out := DiffLine{Kind: DiffLineKind(l.Kind), Text: l.Text}
+func diffLine(l code.DiffLine) codeapi.DiffLine {
+	out := codeapi.DiffLine{Kind: codeapi.DiffLineKind(l.Kind), Text: l.Text}
 	if l.Kind != code.LineAdded {
 		out.OldLine = &l.Old
 	}

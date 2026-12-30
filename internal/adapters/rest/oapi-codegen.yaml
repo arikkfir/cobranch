@@ -1,10 +1,14 @@
-# oapi-codegen's settings for rest.gen.go: the models and a strict server on the standard library's routing.
-package: rest
-output: rest.gen.go
+# oapi-codegen's settings for each domain's package: the models of its document of api/rest/ and a strict server on the
+# standard library's routing. generate.go names the packages.
+import-mapping:
+  common.yaml: cobranch.dev/internal/adapters/rest/commonapi
 generate:
   models: true
   std-http-server: true
   strict-server: true
+compatibility:
+  # A constant is named for its type in every package, so that no other enum of its document decides its name.
+  always-prefix-enum-values: true
 output-options:
   # A merge patch tells a null (clear the field) from a field left out (keep it).
   nullable-type: true

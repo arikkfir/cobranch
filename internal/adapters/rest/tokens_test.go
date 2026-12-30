@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/accountapi"
 	"cobranch.dev/internal/services/auth"
 )
 
@@ -129,7 +130,7 @@ func tokenPath(token uuid.UUID) string { return "/v1/me/tokens/" + token.String(
 // checkTokens checks that body lists the token the case starts with, as its user sees it.
 func checkTokens(t *testing.T, _ *auth.Service, _ auth.Authentication, body []byte) {
 	t.Helper()
-	got := decode[struct{ Tokens []PersonalToken }](t, body)
+	got := decode[struct{ Tokens []accountapi.PersonalToken }](t, body)
 	if len(got.Tokens) != 1 || got.Tokens[0].Name != "Old laptop" || len(got.Tokens[0].Hint) != 4 || !slices.Equal(got.Tokens[0].Permissions, auth.DefaultTokenPermissions) ||
 		got.Tokens[0].LastUsedAt != nil {
 		t.Errorf("tokens = %s", body)
@@ -140,7 +141,7 @@ func checkTokens(t *testing.T, _ *auth.Service, _ auth.Authentication, body []by
 func checkCreated(permissions []string, expiresAt time.Time) func(t *testing.T, service *auth.Service, alice auth.Authentication, body []byte) {
 	return func(t *testing.T, service *auth.Service, alice auth.Authentication, body []byte) {
 		t.Helper()
-		got := decode[PersonalTokenCreated](t, body)
+		got := decode[accountapi.PersonalTokenCreated](t, body)
 		if !slices.Equal(got.Token.Permissions, permissions) || !got.Token.ExpiresAt.Equal(expiresAt) || !strings.HasSuffix(got.Secret, got.Token.Hint) || got.Token.Version != 1 {
 			t.Errorf("created = %s, want %v ending %v, at version 1", body, permissions, expiresAt)
 		}
@@ -154,7 +155,7 @@ func checkCreated(permissions []string, expiresAt time.Time) func(t *testing.T, 
 // checkChanged checks that body and the service hold the token the case starts with, with its new permissions at version 2.
 func checkChanged(t *testing.T, service *auth.Service, alice auth.Authentication, body []byte) {
 	t.Helper()
-	got := decode[PersonalToken](t, body)
+	got := decode[accountapi.PersonalToken](t, body)
 	want := []string{"org.read", "repo.read"}
 	if got.Name != "Old laptop" || !slices.Equal(got.Permissions, want) || got.Version != 2 {
 		t.Errorf("changed = %s, want %v at version 2", body, want)

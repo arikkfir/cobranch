@@ -9,6 +9,9 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/orgsapi"
+	"cobranch.dev/internal/adapters/rest/reposapi"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
@@ -39,24 +42,24 @@ func TestOrganizationOverview(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "every day of the period, in its zone", viewer: olivia, method: "GET", path: onOverview(overviewDays), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[OrganizationOverview](t, body)
+				got := decode[orgsapi.OrganizationOverview](t, body)
 				if got.From != "2026-11-01" || got.To != "2026-11-03" || got.Zone != "Asia/Jerusalem" || len(got.Days) != 3 ||
-					got.Days[1] != (OverviewDay{Date: "2026-11-02", Tasks: 3, SpentUSD: "1.75", JobMinutes: 12, Jobs: 2}) || got.Days[0].SpentUSD != "0.00" {
+					got.Days[1] != (orgsapi.OverviewDay{Date: "2026-11-02", Tasks: 3, SpentUSD: "1.75", JobMinutes: 12, Jobs: 2}) || got.Days[0].SpentUSD != "0.00" {
 					t.Fatalf("overview = %s", body)
 				}
-				if got.Totals != (OverviewFigures{Tasks: 3, SpentUSD: "1.75", JobMinutes: 12, Jobs: 2}) || got.Members != 2 || got.Repositories != 1 ||
+				if got.Totals != (orgsapi.OverviewFigures{Tasks: 3, SpentUSD: "1.75", JobMinutes: 12, Jobs: 2}) || got.Members != 2 || got.Repositories != 1 ||
 					got.ReadyBranches != 1 || got.BlockedBranches != 1 || got.MovingBranches != 3 || got.WorkingAgents != 1 || got.QueuedTasks != 2 ||
-					got.Issues == nil || *got.Issues != (OverviewIssues{OpenCount: 5, OpenedCount: 1}) {
+					got.Issues == nil || *got.Issues != (orgsapi.OverviewIssues{OpenCount: 5, OpenedCount: 1}) {
 					t.Errorf("overview = %s", body)
 				}
-				want := OverviewRepository{Repository: "website", Commits: 4, Merged: 1, Tasks: 1, SpentUSD: "1.50", JobMinutes: 12, Jobs: 2}
+				want := orgsapi.OverviewRepository{Repository: "website", Commits: 4, Merged: 1, Tasks: 1, SpentUSD: "1.50", JobMinutes: 12, Jobs: 2}
 				if len(got.ByRepository) != 1 || got.ByRepository[0] != want {
 					t.Errorf("by repository = %+v, want %+v", got.ByRepository, want)
 				}
 			}},
 		{name: "this month so far in UTC by default", viewer: maxim, method: "GET", path: onOverview("/v1/orgs/acme/overview"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[OrganizationOverview](t, body)
+				got := decode[orgsapi.OrganizationOverview](t, body)
 				last, err := time.Parse("2006-01-02", got.To)
 				if err != nil {
 					t.Fatalf("overview = %s: %v", body, err)
@@ -92,16 +95,16 @@ func TestOrganizationOverviewShares(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "of a period with tasks and runs", viewer: olivia, method: "GET", path: onOverview(overviewDays), wantStatus: 200,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				got := decode[OrganizationOverview](t, body)
-				if got.Outcomes != (TaskOutcomes{SucceededCount: 1, FailedCount: 1, CappedCount: 1, ActiveCount: 1}) ||
+				got := decode[orgsapi.OrganizationOverview](t, body)
+				if got.Outcomes != (commonapi.TaskOutcomes{SucceededCount: 1, FailedCount: 1, CappedCount: 1, ActiveCount: 1}) ||
 					len(got.ByAgent) != 1 || got.ByAgent[0].Agent.Id != f.scout.ID || got.ByAgent[0].Tasks != 3 || got.ByAgent[0].SpentUSD != "1.75" ||
-					!slices.Equal(got.ByJob, []OverviewJob{{Repository: "website", Name: "build", JobMinutes: 12, Jobs: 2}}) {
+					!slices.Equal(got.ByJob, []orgsapi.OverviewJob{{Repository: "website", Name: "build", JobMinutes: 12, Jobs: 2}}) {
 					t.Errorf("overview = %s", body)
 				}
 			}},
 		{name: "of one where nothing happened yet", viewer: olivia, method: "GET", path: fixed(overviewDays), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[OrganizationOverview](t, body); got.ByAgent == nil || got.ByJob == nil || got.Outcomes != (TaskOutcomes{}) {
+				if got := decode[orgsapi.OrganizationOverview](t, body); got.ByAgent == nil || got.ByJob == nil || got.Outcomes != (commonapi.TaskOutcomes{}) {
 					t.Errorf("overview = %s, want empty lists", body)
 				}
 			}},
@@ -144,30 +147,30 @@ func TestRepositoryStanding(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "where main runs, and what is open", viewer: olivia, method: "GET", path: onFigures(standing), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[RepositoryStanding](t, body)
-				if got.Main.State != LivenessDelivering || got.Main.Commit == nil || *got.Main.Commit != shaOf("c") || len(got.Main.Environments) != 2 {
+				got := decode[commonapi.RepositoryStanding](t, body)
+				if got.Main.State != commonapi.LivenessDelivering || got.Main.Commit == nil || *got.Main.Commit != shaOf("c") || len(got.Main.Environments) != 2 {
 					t.Fatalf("standing = %s", body)
 				}
 				demo, production := got.Main.Environments[0], got.Main.Environments[1]
-				if demo.State != LivenessDelivering || demo.Since != nil || demo.Delivery != nil || production.State != LivenessLive || production.Target.DisplayName != "production" ||
+				if demo.State != commonapi.LivenessDelivering || demo.Since != nil || demo.Delivery != nil || production.State != commonapi.LivenessLive || production.Target.DisplayName != "production" ||
 					production.Since == nil || production.Delivery == nil || production.Delivery.Number != 28 || production.Delivery.State != "succeeded" {
 					t.Errorf("standing = %s", body)
 				}
 				if b := got.Branches; b.OpenCount != 2 || b.BlockedCount != 1 || b.MovingCount != 1 || b.NeedsViewerCount == nil || *b.NeedsViewerCount != 1 || b.QueuedCount == nil || *b.QueuedCount != 0 {
 					t.Errorf("standing = %s", body)
 				}
-				if len(got.Moving) != 1 || got.Moving[0].Name != "feature/login" || got.Moving[0].Repository != "website" || got.Moving[0].Status != BranchStatusProcessing ||
+				if len(got.Moving) != 1 || got.Moving[0].Name != "feature/login" || got.Moving[0].Repository != "website" || got.Moving[0].Status != commonapi.BranchStatusProcessing ||
 					got.Moving[0].Author == nil || len(got.People) != 1 || got.People[0] != *got.Moving[0].Author {
 					t.Errorf("standing = %s", body)
 				}
-				if got.Main.LiveSince != nil || got.RunningRunCount != 2 || got.Issues == nil || *got.Issues != (RepositoryIssueCounts{OpenCount: 6, BlockedCount: 1}) {
+				if got.Main.LiveSince != nil || got.RunningRunCount != 2 || got.Issues == nil || *got.Issues != (commonapi.RepositoryIssueCounts{OpenCount: 6, BlockedCount: 1}) {
 					t.Errorf("standing = %s", body)
 				}
 			}},
 		{name: "of a repository nothing was pushed to", viewer: olivia, method: "GET", path: fixed(standing), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[RepositoryStanding](t, body)
-				if got.Main.State != LivenessUndelivered || got.Main.Commit != nil || !strings.Contains(string(body), `"environments":[]`) {
+				got := decode[commonapi.RepositoryStanding](t, body)
+				if got.Main.State != commonapi.LivenessUndelivered || got.Main.Commit != nil || !strings.Contains(string(body), `"environments":[]`) {
 					t.Errorf("standing = %s", body)
 				}
 			}},
@@ -183,13 +186,13 @@ func TestRepositoryStatistics(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "every day of the period, and who wrote its commits", viewer: olivia, method: "GET", path: onFigures(days), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[RepositoryStatistics](t, body)
+				got := decode[reposapi.RepositoryStatistics](t, body)
 				if got.From != "2026-11-01" || got.To != "2026-11-03" || got.Zone != "UTC" || !slices.Equal(got.Days,
-					[]CommitDay{{Date: "2026-11-01"}, {Date: "2026-11-02", PeopleCommitCount: 3, AgentCommitCount: 2}, {Date: "2026-11-03"}}) {
+					[]reposapi.CommitDay{{Date: "2026-11-01"}, {Date: "2026-11-02", PeopleCommitCount: 3, AgentCommitCount: 2}, {Date: "2026-11-03"}}) {
 					t.Fatalf("statistics = %s", body)
 				}
-				if got.MergedBranchCount != 31 || got.PushToLiveSeconds == nil || *got.PushToLiveSeconds != 2520 || got.Runs != (Outcomes{SuccessCount: 1053, FailureCount: 67}) ||
-					got.Deliveries != (Outcomes{SuccessCount: 27, FailureCount: 1}) || got.GitDataBytes != 84<<20 {
+				if got.MergedBranchCount != 31 || got.PushToLiveSeconds == nil || *got.PushToLiveSeconds != 2520 || got.Runs != (reposapi.Outcomes{SuccessCount: 1053, FailureCount: 67}) ||
+					got.Deliveries != (reposapi.Outcomes{SuccessCount: 27, FailureCount: 1}) || got.GitDataBytes != 84<<20 {
 					t.Errorf("statistics = %s", body)
 				}
 				if got.People.Count != 1 || got.People.Latest[0].DisplayName != "Olivia" || got.Agents.Count != 1 || got.Agents.Latest[0].DisplayName != "Scout" {
@@ -203,7 +206,7 @@ func TestRepositoryStatistics(t *testing.T) {
 			}},
 		{name: "the last 30 days by default, with nothing in them", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/repos/website/statistics"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[RepositoryStatistics](t, body)
+				got := decode[reposapi.RepositoryStatistics](t, body)
 				if len(got.Days) != 30 || got.Days[29].Date != got.To || got.PushToLiveSeconds != nil || got.People.Latest == nil || got.Facts != nil {
 					t.Errorf("statistics = %s", body)
 				}

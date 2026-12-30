@@ -8,6 +8,9 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/accountapi"
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/orgsapi"
 	"cobranch.dev/internal/adapters/server"
 	"cobranch.dev/internal/services/auth"
 )
@@ -33,8 +36,8 @@ type Sessions interface {
 }
 
 // problem is a Problem for the request ctx belongs to.
-func problem(ctx context.Context, status int, code, detail string) Problem {
-	p := Problem{Type: "about:blank", Title: http.StatusText(status), Status: status, Code: code, RequestID: server.RequestID(ctx)}
+func problem(ctx context.Context, status int, code, detail string) commonapi.Problem {
+	p := commonapi.Problem{Type: "about:blank", Title: http.StatusText(status), Status: status, Code: code, RequestID: server.RequestID(ctx)}
 	if detail != "" {
 		p.Detail = &detail
 	}
@@ -42,31 +45,31 @@ func problem(ctx context.Context, status int, code, detail string) Problem {
 }
 
 // unauthenticated is the problem of an operation that needs a signed-in viewer and has Anonymous.
-func unauthenticated(ctx context.Context) ProblemApplicationProblemPlusJSONResponse {
-	return ProblemApplicationProblemPlusJSONResponse(problem(ctx, http.StatusUnauthorized, "auth.unauthenticated", "Sign in first."))
+func unauthenticated(ctx context.Context) commonapi.ProblemApplicationProblemPlusJSONResponse {
+	return commonapi.ProblemApplicationProblemPlusJSONResponse(problem(ctx, http.StatusUnauthorized, "auth.unauthenticated", "Sign in first."))
 }
 
 // user is u as the API shows them, holding permissions at the installation.
-func user(u auth.User, permissions []string) User {
-	emails := make([]Email, 0, len(u.Emails))
+func user(u auth.User, permissions []string) accountapi.User {
+	emails := make([]accountapi.Email, 0, len(u.Emails))
 	for _, e := range u.Emails {
-		emails = append(emails, Email{Email: e.Email, Verified: e.Verified})
+		emails = append(emails, accountapi.Email{Email: e.Email, Verified: e.Verified})
 	}
-	return User{Id: u.ID, DisplayName: u.DisplayName, Username: optional(u.Username), Version: u.Version, Emails: emails, Permissions: nonNil(permissions)}
+	return accountapi.User{Id: u.ID, DisplayName: u.DisplayName, Username: optional(u.Username), Version: u.Version, Emails: emails, Permissions: nonNil(permissions)}
 }
 
 // taggedUser is u as the API shows them, holding permissions at the installation, with their ETag.
-func taggedUser(u auth.User, permissions []string) (User, string, error) {
+func taggedUser(u auth.User, permissions []string) (accountapi.User, string, error) {
 	body := user(u, permissions)
 	tag, err := versionTag(u.Version, body)
 	return body, tag, err
 }
 
 // GetMe answers who the request's credential signs in, with what they hold at the installation.
-func (a api) GetMe(ctx context.Context, req GetMeRequestObject) (GetMeResponseObject, error) {
+func (a api) GetMe(ctx context.Context, req accountapi.GetMeRequestObject) (accountapi.GetMeResponseObject, error) {
 	v, ok := auth.Viewer(ctx)
 	if !ok {
-		return GetMe401ApplicationProblemPlusJSONResponse{unauthenticated(ctx)}, nil
+		return accountapi.GetMe401ApplicationProblemPlusJSONResponse{ProblemApplicationProblemPlusJSONResponse: unauthenticated(ctx)}, nil
 	}
 	permissions, err := a.orgs.Permissions(ctx, v.User)
 	if err != nil {
@@ -77,16 +80,16 @@ func (a api) GetMe(ctx context.Context, req GetMeRequestObject) (GetMeResponseOb
 		return nil, err
 	}
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetMe304Response{Headers: GetMe304ResponseHeaders{ETag: tag}}, nil
+		return accountapi.GetMe304Response{Headers: accountapi.GetMe304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetMe200JSONResponse{Body: body, Headers: GetMe200ResponseHeaders{ETag: tag}}, nil
+	return accountapi.GetMe200JSONResponse{Body: body, Headers: accountapi.GetMe200ResponseHeaders{ETag: tag}}, nil
 }
 
 // UpdateMe changes what the body names about the viewer, their username, and keeps the rest.
-func (a api) UpdateMe(ctx context.Context, req UpdateMeRequestObject) (UpdateMeResponseObject, error) {
+func (a api) UpdateMe(ctx context.Context, req accountapi.UpdateMeRequestObject) (accountapi.UpdateMeResponseObject, error) {
 	v, ok := auth.Viewer(ctx)
 	if !ok {
-		return UpdateMe401ApplicationProblemPlusJSONResponse(unauthenticated(ctx)), nil
+		return accountapi.UpdateMe401ApplicationProblemPlusJSONResponse(unauthenticated(ctx)), nil
 	}
 	match, err := versionMatch(req.Params.IfMatch, auth.AnyVersion)
 	if err != nil {
@@ -109,59 +112,59 @@ func (a api) UpdateMe(ctx context.Context, req UpdateMeRequestObject) (UpdateMeR
 	if err != nil {
 		return nil, err
 	}
-	return UpdateMe200JSONResponse{Body: body, Headers: UpdateMe200ResponseHeaders{ETag: tag}}, nil
+	return accountapi.UpdateMe200JSONResponse{Body: body, Headers: accountapi.UpdateMe200ResponseHeaders{ETag: tag}}, nil
 }
 
 // CheckUsername answers whether a person or an agent holds a username, without saying who.
-func (a api) CheckUsername(ctx context.Context, req CheckUsernameRequestObject) (CheckUsernameResponseObject, error) {
+func (a api) CheckUsername(ctx context.Context, req orgsapi.CheckUsernameRequestObject) (orgsapi.CheckUsernameResponseObject, error) {
 	v, ok := auth.Viewer(ctx)
 	if !ok {
-		return CheckUsername401ApplicationProblemPlusJSONResponse(unauthenticated(ctx)), nil
+		return orgsapi.CheckUsername401ApplicationProblemPlusJSONResponse(unauthenticated(ctx)), nil
 	}
 	username, taken, err := a.sessions.UsernameTaken(ctx, v, req.Username)
 	if err != nil {
 		return nil, fail(err, "username")
 	}
-	return CheckUsername200JSONResponse{Username: username, Taken: taken}, nil
+	return orgsapi.CheckUsername200JSONResponse{Username: username, Taken: taken}, nil
 }
 
 // ListMySessions lists the viewer's live sessions, newest first, marking the request's own.
-func (a api) ListMySessions(ctx context.Context, _ ListMySessionsRequestObject) (ListMySessionsResponseObject, error) {
+func (a api) ListMySessions(ctx context.Context, _ accountapi.ListMySessionsRequestObject) (accountapi.ListMySessionsResponseObject, error) {
 	v, ok := auth.Viewer(ctx)
 	if !ok {
-		return ListMySessions401ApplicationProblemPlusJSONResponse{unauthenticated(ctx)}, nil
+		return accountapi.ListMySessions401ApplicationProblemPlusJSONResponse{ProblemApplicationProblemPlusJSONResponse: unauthenticated(ctx)}, nil
 	}
 	all, err := a.sessions.Sessions(ctx, v.User.ID)
 	if err != nil {
 		return nil, fmt.Errorf("listing the sessions: %w", err)
 	}
-	sessions := make([]Session, 0, len(all))
+	sessions := make([]accountapi.Session, 0, len(all))
 	for _, s := range all {
 		expires := s.ExpiresAt
 		if s.IdleExpiresAt.Before(expires) {
 			expires = s.IdleExpiresAt
 		}
-		sessions = append(sessions, Session{Id: s.ID, CreatedAt: s.CreatedAt, LastSeenAt: s.LastSeenAt, ExpiresAt: expires,
+		sessions = append(sessions, accountapi.Session{Id: s.ID, CreatedAt: s.CreatedAt, LastSeenAt: s.LastSeenAt, ExpiresAt: expires,
 			UserAgent: s.UserAgent, Ip: s.IP, Current: s.ID == v.Session.ID})
 	}
-	return ListMySessions200JSONResponse{Sessions: sessions}, nil
+	return accountapi.ListMySessions200JSONResponse{Sessions: sessions}, nil
 }
 
 // RevokeMySession revokes one of the viewer's sessions.
-func (a api) RevokeMySession(ctx context.Context, req RevokeMySessionRequestObject) (RevokeMySessionResponseObject, error) {
+func (a api) RevokeMySession(ctx context.Context, req accountapi.RevokeMySessionRequestObject) (accountapi.RevokeMySessionResponseObject, error) {
 	v, ok := auth.Viewer(ctx)
 	if !ok {
-		return RevokeMySession401ApplicationProblemPlusJSONResponse{unauthenticated(ctx)}, nil
+		return accountapi.RevokeMySession401ApplicationProblemPlusJSONResponse{ProblemApplicationProblemPlusJSONResponse: unauthenticated(ctx)}, nil
 	}
 	err := a.sessions.Revoke(ctx, v.User.ID, req.Id)
 	if errors.Is(err, auth.ErrForbidden) {
 		return nil, refuse(http.StatusForbidden, "app.forbidden", "An app never manages its person's sessions or tokens.")
 	}
 	if errors.Is(err, auth.ErrNotFound) {
-		return RevokeMySession404ApplicationProblemPlusJSONResponse(problem(ctx, http.StatusNotFound, "session.not_found", "You have no such session.")), nil
+		return accountapi.RevokeMySession404ApplicationProblemPlusJSONResponse(problem(ctx, http.StatusNotFound, "session.not_found", "You have no such session.")), nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("revoking the session: %w", err)
 	}
-	return RevokeMySession204Response{}, nil
+	return accountapi.RevokeMySession204Response{}, nil
 }

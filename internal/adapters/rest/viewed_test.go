@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"cobranch.dev/internal/adapters/rest/codeapi"
 	"cobranch.dev/internal/services/code"
 )
 
@@ -72,7 +73,7 @@ func TestViewedFilesAPI(t *testing.T) {
 func wantViewed(want map[string]string) func(t *testing.T, f *orgFixture, body []byte) {
 	return func(t *testing.T, _ *orgFixture, body []byte) {
 		t.Helper()
-		got := decode[ViewedFiles](t, body)
+		got := decode[codeapi.ViewedFiles](t, body)
 		if len(got.Files) != len(want) {
 			t.Fatalf("got %s, want %v", body, want)
 		}

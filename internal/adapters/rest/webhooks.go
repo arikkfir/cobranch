@@ -10,6 +10,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/webhooksapi"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/webhooks"
 )
@@ -35,9 +37,9 @@ func WithWebhooks(service Webhooks) Option {
 }
 
 // webhook is w as the API shows it, never with its headers' values or its signing secret.
-func webhook(w webhooks.Webhook) Webhook {
-	out := Webhook{Id: w.ID, OrgID: w.OrgID, Url: w.URL, Events: mapAll(w.Events, func(k webhooks.Kind) WebhookEventKind { return WebhookEventKind(k) }),
-		Branches: nonNil(w.Branches), Issues: nonNil(w.Issues), BodyFormat: WebhookBodyFormat(w.BodyFormat), HeaderNames: nonNil(w.HeaderNames), SigningSecretHint: w.SigningSecretHint,
+func webhook(w webhooks.Webhook) webhooksapi.Webhook {
+	out := webhooksapi.Webhook{Id: w.ID, OrgID: w.OrgID, Url: w.URL, Events: mapAll(w.Events, func(k webhooks.Kind) webhooksapi.WebhookEventKind { return webhooksapi.WebhookEventKind(k) }),
+		Branches: nonNil(w.Branches), Issues: nonNil(w.Issues), BodyFormat: webhooksapi.WebhookBodyFormat(w.BodyFormat), HeaderNames: nonNil(w.HeaderNames), SigningSecretHint: w.SigningSecretHint,
 		Version: w.Version, CreatedAt: w.CreatedAt.UTC(), UpdatedAt: w.UpdatedAt.UTC()}
 	for to, from := range map[**uuid.UUID]uuid.UUID{&out.RepositoryID: w.RepoID, &out.CreatedByID: w.CreatedBy, &out.UpdatedByID: w.UpdatedBy} {
 		if from != uuid.Nil {
@@ -48,7 +50,7 @@ func webhook(w webhooks.Webhook) Webhook {
 }
 
 // listedWebhook is w as a list shows it, with how its last call went and since when it fails.
-func listedWebhook(w webhooks.Webhook) Webhook {
+func listedWebhook(w webhooks.Webhook) webhooksapi.Webhook {
 	out := webhook(w)
 	if !w.FailingSince.IsZero() {
 		at := w.FailingSince.UTC()
@@ -58,7 +60,7 @@ func listedWebhook(w webhooks.Webhook) Webhook {
 	if last == nil {
 		return out
 	}
-	out.LastDelivery = &WebhookLastDelivery{State: WebhookDeliveryState(last.State), AttemptedAt: last.AttemptedAt.UTC(), Reason: optional(last.Reason)}
+	out.LastDelivery = &webhooksapi.WebhookLastDelivery{State: webhooksapi.WebhookDeliveryState(last.State), AttemptedAt: last.AttemptedAt.UTC(), Reason: optional(last.Reason)}
 	if !last.DueAt.IsZero() {
 		at := last.DueAt.UTC()
 		out.LastDelivery.DueAt = &at
@@ -70,14 +72,14 @@ func listedWebhook(w webhooks.Webhook) Webhook {
 }
 
 // signedWebhook is s as the API shows it: once, when the webhook is added or its signing secret replaced.
-func signedWebhook(s webhooks.Signed) SignedWebhook {
-	return SignedWebhook{Webhook: webhook(s.Webhook), SigningSecret: s.SigningSecret}
+func signedWebhook(s webhooks.Signed) webhooksapi.SignedWebhook {
+	return webhooksapi.SignedWebhook{Webhook: webhook(s.Webhook), SigningSecret: s.SigningSecret}
 }
 
 // webhookDelivery is d as the API shows it, with only the times and answer it has.
-func webhookDelivery(d webhooks.Delivery) WebhookDelivery {
-	out := WebhookDelivery{Id: d.ID, EventID: d.EventID, EventKind: WebhookEventKind(d.EventKind), Event: d.Event,
-		State: WebhookDeliveryState(d.State), QueuedAt: d.QueuedAt.UTC(), AttemptCount: d.AttemptCount}
+func webhookDelivery(d webhooks.Delivery) webhooksapi.WebhookDelivery {
+	out := webhooksapi.WebhookDelivery{Id: d.ID, EventID: d.EventID, EventKind: webhooksapi.WebhookEventKind(d.EventKind), Event: d.Event,
+		State: webhooksapi.WebhookDeliveryState(d.State), QueuedAt: d.QueuedAt.UTC(), AttemptCount: d.AttemptCount}
 	for to, from := range map[**time.Time]time.Time{&out.DueAt: d.DueAt, &out.AttemptedAt: d.AttemptedAt, &out.EndedAt: d.EndedAt} {
 		if !from.IsZero() {
 			at := from.UTC()
@@ -94,11 +96,11 @@ func webhookDelivery(d webhooks.Delivery) WebhookDelivery {
 }
 
 // webhookInput is what a new webhook's body asks for.
-func webhookInput(body *NewWebhook) webhooks.Input {
+func webhookInput(body *webhooksapi.NewWebhook) webhooks.Input {
 	if body == nil {
 		return webhooks.Input{}
 	}
-	in := webhooks.Input{URL: body.Url, Events: mapAll(body.Events, func(k WebhookEventKind) webhooks.Kind { return webhooks.Kind(k) })}
+	in := webhooks.Input{URL: body.Url, Events: mapAll(body.Events, func(k webhooksapi.WebhookEventKind) webhooks.Kind { return webhooks.Kind(k) })}
 	if body.BodyFormat != nil {
 		in.BodyFormat = webhooks.BodyFormat(*body.BodyFormat)
 	}
@@ -109,7 +111,9 @@ func webhookInput(body *NewWebhook) webhooks.Input {
 		in.Issues = append([]int{}, *body.Issues...)
 	}
 	if body.Headers != nil {
-		in.Headers = mapAll(*body.Headers, func(h WebhookHeader) webhooks.Header { return webhookHeader(h.Name, h.Value, h.FromWebhookID) })
+		in.Headers = mapAll(*body.Headers, func(h webhooksapi.WebhookHeader) webhooks.Header {
+			return webhookHeader(h.Name, h.Value, h.FromWebhookID)
+		})
 	}
 	return in
 }
@@ -130,16 +134,18 @@ func webhookHeader(name string, value *string, fromWebhookID *uuid.UUID) webhook
 // webhookChange is what a webhook's replacement asks for; a header without a value keeps the one it has. A
 // replacement names every header it keeps, so one that leaves out headers, rather than naming none, is refused: it
 // would drop them all. Branches or issues it leaves out stay as the webhook watches them.
-func webhookChange(body *ReplaceWebhookJSONRequestBody) (webhooks.Input, error) {
+func webhookChange(body *webhooksapi.ReplaceWebhookJSONRequestBody) (webhooks.Input, error) {
 	if body == nil {
 		return webhooks.Input{}, nil
 	}
 	if body.Headers == nil {
 		return webhooks.Input{}, refuse(http.StatusBadRequest, "webhook.headers_invalid", "A webhook's change names its headers: [] for none.")
 	}
-	in := webhooks.Input{URL: body.Url, Events: mapAll(body.Events, func(k WebhookEventKind) webhooks.Kind { return webhooks.Kind(k) }),
+	in := webhooks.Input{URL: body.Url, Events: mapAll(body.Events, func(k webhooksapi.WebhookEventKind) webhooks.Kind { return webhooks.Kind(k) }),
 		BodyFormat: webhooks.BodyFormat(body.BodyFormat),
-		Headers:    mapAll(body.Headers, func(h WebhookHeaderChange) webhooks.Header { return webhookHeader(h.Name, h.Value, h.FromWebhookID) }),
+		Headers: mapAll(body.Headers, func(h webhooksapi.WebhookHeaderChange) webhooks.Header {
+			return webhookHeader(h.Name, h.Value, h.FromWebhookID)
+		}),
 	}
 	if body.Branches != nil {
 		in.Branches = append([]string{}, *body.Branches...)
@@ -181,7 +187,7 @@ func webhookFail(err error, kind string) error {
 
 // webhookMatch is the version of a webhook that If-Match names, webhooks.AnyVersion for *, refusing with 428 a change
 // that names none.
-func webhookMatch(header *IfMatchWebhook) (int64, error) {
+func webhookMatch(header *webhooksapi.IfMatchWebhook) (int64, error) {
 	match, err := ifMatch(header)
 	switch {
 	case err != nil:
@@ -204,8 +210,8 @@ func (a api) webhooksServed() error {
 
 // listWebhooks reads the place's webhooks, or 304 while the caller holds them, after waiting for them to change as
 // waits asks.
-func listWebhooks[R any](ctx context.Context, a api, v webhooks.Viewer, orgID, repoID uuid.UUID, kind string, waits time.Duration, tag *IfNoneMatch,
-	ok func(WebhookList, string) R, notModified func(string) R) (R, error) {
+func listWebhooks[R any](ctx context.Context, a api, v webhooks.Viewer, orgID, repoID uuid.UUID, kind string, waits time.Duration, tag *commonapi.IfNoneMatch,
+	ok func(webhooksapi.WebhookList, string) R, notModified func(string) R) (R, error) {
 	return readList(ctx, waits, func(ctx context.Context) ([]webhooks.Webhook, error) {
 		list, err := a.webhooks.List(ctx, v, orgID, repoID)
 		return list, webhookFail(err, kind)
@@ -213,14 +219,14 @@ func listWebhooks[R any](ctx context.Context, a api, v webhooks.Viewer, orgID, r
 		lists, err := a.webhooks.FollowList(ctx, v, orgID, repoID)
 		return lists, webhookFail(err, kind)
 	}, func(list []webhooks.Webhook) (R, bool, error) {
-		body := WebhookList{Webhooks: nonNil(mapAll(list, listedWebhook))}
+		body := webhooksapi.WebhookList{Webhooks: nonNil(mapAll(list, listedWebhook))}
 		return listAnswer("webhooks", body, tag, func(etag string) R { return ok(body, etag) }, notModified)
 	})
 }
 
 // ListWebhooks lists the organization's own webhooks; with If-None-Match and wait, it waits up to wait seconds for the
 // list to change before it answers 304.
-func (a api) ListWebhooks(ctx context.Context, req ListWebhooksRequestObject) (ListWebhooksResponseObject, error) {
+func (a api) ListWebhooks(ctx context.Context, req webhooksapi.ListWebhooksRequestObject) (webhooksapi.ListWebhooksResponseObject, error) {
 	if err := a.webhooksServed(); err != nil {
 		return nil, err
 	}
@@ -229,16 +235,16 @@ func (a api) ListWebhooks(ctx context.Context, req ListWebhooksRequestObject) (L
 		return nil, err
 	}
 	return listWebhooks(ctx, a, v, org.ID, uuid.Nil, "organization", waits, req.Params.IfNoneMatch,
-		func(body WebhookList, etag string) ListWebhooksResponseObject {
-			return ListWebhooks200JSONResponse{Body: body, Headers: ListWebhooks200ResponseHeaders{ETag: etag}}
-		}, func(etag string) ListWebhooksResponseObject {
-			return ListWebhooks304Response{Headers: ListWebhooks304ResponseHeaders{ETag: etag}}
+		func(body webhooksapi.WebhookList, etag string) webhooksapi.ListWebhooksResponseObject {
+			return webhooksapi.ListWebhooks200JSONResponse{Body: body, Headers: webhooksapi.ListWebhooks200ResponseHeaders{ETag: etag}}
+		}, func(etag string) webhooksapi.ListWebhooksResponseObject {
+			return webhooksapi.ListWebhooks304Response{Headers: webhooksapi.ListWebhooks304ResponseHeaders{ETag: etag}}
 		})
 }
 
 // ListRepositoryWebhooks lists the repository's own webhooks, or 304 while the caller holds them, after waiting for
 // them to change as wait asks.
-func (a api) ListRepositoryWebhooks(ctx context.Context, req ListRepositoryWebhooksRequestObject) (ListRepositoryWebhooksResponseObject, error) {
+func (a api) ListRepositoryWebhooks(ctx context.Context, req webhooksapi.ListRepositoryWebhooksRequestObject) (webhooksapi.ListRepositoryWebhooksResponseObject, error) {
 	if err := a.webhooksServed(); err != nil {
 		return nil, err
 	}
@@ -255,16 +261,16 @@ func (a api) ListRepositoryWebhooks(ctx context.Context, req ListRepositoryWebho
 		return nil, err
 	}
 	return listWebhooks(ctx, a, v, repo.OrgID, repo.ID, "repository", waits, req.Params.IfNoneMatch,
-		func(body WebhookList, etag string) ListRepositoryWebhooksResponseObject {
-			return ListRepositoryWebhooks200JSONResponse{Body: body, Headers: ListRepositoryWebhooks200ResponseHeaders{ETag: etag}}
-		}, func(etag string) ListRepositoryWebhooksResponseObject {
-			return ListRepositoryWebhooks304Response{Headers: ListRepositoryWebhooks304ResponseHeaders{ETag: etag}}
+		func(body webhooksapi.WebhookList, etag string) webhooksapi.ListRepositoryWebhooksResponseObject {
+			return webhooksapi.ListRepositoryWebhooks200JSONResponse{Body: body, Headers: webhooksapi.ListRepositoryWebhooks200ResponseHeaders{ETag: etag}}
+		}, func(etag string) webhooksapi.ListRepositoryWebhooksResponseObject {
+			return webhooksapi.ListRepositoryWebhooks304Response{Headers: webhooksapi.ListRepositoryWebhooks304ResponseHeaders{ETag: etag}}
 		})
 }
 
 // CreateWebhook adds a webhook to the organization's settings, and answers its signing secret, which no later read
 // shows.
-func (a api) CreateWebhook(ctx context.Context, req CreateWebhookRequestObject) (CreateWebhookResponseObject, error) {
+func (a api) CreateWebhook(ctx context.Context, req webhooksapi.CreateWebhookRequestObject) (webhooksapi.CreateWebhookResponseObject, error) {
 	if err := a.webhooksServed(); err != nil {
 		return nil, err
 	}
@@ -280,13 +286,13 @@ func (a api) CreateWebhook(ctx context.Context, req CreateWebhookRequestObject) 
 	if err != nil {
 		return nil, webhookFail(err, "organization")
 	}
-	return CreateWebhook201JSONResponse{Body: signedWebhook(s),
-		Headers: CreateWebhook201ResponseHeaders{ETag: webhookTag(s.Webhook), Location: webhookLocation(req.Org, s.Webhook)}}, nil
+	return webhooksapi.CreateWebhook201JSONResponse{Body: signedWebhook(s),
+		Headers: webhooksapi.CreateWebhook201ResponseHeaders{ETag: webhookTag(s.Webhook), Location: webhookLocation(req.Org, s.Webhook)}}, nil
 }
 
 // CreateRepositoryWebhook adds a webhook to the repository's settings, and answers its signing secret, which no later
 // read shows.
-func (a api) CreateRepositoryWebhook(ctx context.Context, req CreateRepositoryWebhookRequestObject) (CreateRepositoryWebhookResponseObject, error) {
+func (a api) CreateRepositoryWebhook(ctx context.Context, req webhooksapi.CreateRepositoryWebhookRequestObject) (webhooksapi.CreateRepositoryWebhookResponseObject, error) {
 	if err := a.webhooksServed(); err != nil {
 		return nil, err
 	}
@@ -302,13 +308,13 @@ func (a api) CreateRepositoryWebhook(ctx context.Context, req CreateRepositoryWe
 	if err != nil {
 		return nil, webhookFail(err, "repository")
 	}
-	return CreateRepositoryWebhook201JSONResponse{Body: signedWebhook(s),
-		Headers: CreateRepositoryWebhook201ResponseHeaders{ETag: webhookTag(s.Webhook), Location: webhookLocation(req.Org, s.Webhook)}}, nil
+	return webhooksapi.CreateRepositoryWebhook201JSONResponse{Body: signedWebhook(s),
+		Headers: webhooksapi.CreateRepositoryWebhook201ResponseHeaders{ETag: webhookTag(s.Webhook), Location: webhookLocation(req.Org, s.Webhook)}}, nil
 }
 
 // GetWebhook answers one of the organization's webhooks, its repositories' included, or 304 while the caller holds
 // its version.
-func (a api) GetWebhook(ctx context.Context, req GetWebhookRequestObject) (GetWebhookResponseObject, error) {
+func (a api) GetWebhook(ctx context.Context, req webhooksapi.GetWebhookRequestObject) (webhooksapi.GetWebhookResponseObject, error) {
 	if err := a.webhooksServed(); err != nil {
 		return nil, err
 	}
@@ -326,14 +332,14 @@ func (a api) GetWebhook(ctx context.Context, req GetWebhookRequestObject) (GetWe
 	}
 	tag := webhookTag(w)
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetWebhook304Response{Headers: GetWebhook304ResponseHeaders{ETag: tag}}, nil
+		return webhooksapi.GetWebhook304Response{Headers: webhooksapi.GetWebhook304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetWebhook200JSONResponse{Body: webhook(w), Headers: GetWebhook200ResponseHeaders{ETag: tag}}, nil
+	return webhooksapi.GetWebhook200JSONResponse{Body: webhook(w), Headers: webhooksapi.GetWebhook200ResponseHeaders{ETag: tag}}, nil
 }
 
 // ReplaceWebhook replaces a webhook's URL, events, body format and headers; a header named without a value keeps the
 // value it has.
-func (a api) ReplaceWebhook(ctx context.Context, req ReplaceWebhookRequestObject) (ReplaceWebhookResponseObject, error) {
+func (a api) ReplaceWebhook(ctx context.Context, req webhooksapi.ReplaceWebhookRequestObject) (webhooksapi.ReplaceWebhookResponseObject, error) {
 	if err := a.webhooksServed(); err != nil {
 		return nil, err
 	}
@@ -357,11 +363,11 @@ func (a api) ReplaceWebhook(ctx context.Context, req ReplaceWebhookRequestObject
 	if err != nil {
 		return nil, webhookFail(err, "webhook")
 	}
-	return ReplaceWebhook200JSONResponse{Body: webhook(w), Headers: ReplaceWebhook200ResponseHeaders{ETag: webhookTag(w)}}, nil
+	return webhooksapi.ReplaceWebhook200JSONResponse{Body: webhook(w), Headers: webhooksapi.ReplaceWebhook200ResponseHeaders{ETag: webhookTag(w)}}, nil
 }
 
 // DeleteWebhook deletes a webhook and its deliveries.
-func (a api) DeleteWebhook(ctx context.Context, req DeleteWebhookRequestObject) (DeleteWebhookResponseObject, error) {
+func (a api) DeleteWebhook(ctx context.Context, req webhooksapi.DeleteWebhookRequestObject) (webhooksapi.DeleteWebhookResponseObject, error) {
 	if err := a.webhooksServed(); err != nil {
 		return nil, err
 	}
@@ -380,12 +386,12 @@ func (a api) DeleteWebhook(ctx context.Context, req DeleteWebhookRequestObject) 
 	if err := a.webhooks.Delete(ctx, v, org.ID, req.WebhookID, match); err != nil {
 		return nil, webhookFail(err, "webhook")
 	}
-	return DeleteWebhook204Response{}, nil
+	return webhooksapi.DeleteWebhook204Response{}, nil
 }
 
 // ReplaceWebhookSigningSecret gives a webhook a new signing secret, and answers it once; the old one stops signing at
 // once.
-func (a api) ReplaceWebhookSigningSecret(ctx context.Context, req ReplaceWebhookSigningSecretRequestObject) (ReplaceWebhookSigningSecretResponseObject, error) {
+func (a api) ReplaceWebhookSigningSecret(ctx context.Context, req webhooksapi.ReplaceWebhookSigningSecretRequestObject) (webhooksapi.ReplaceWebhookSigningSecretResponseObject, error) {
 	if err := a.webhooksServed(); err != nil {
 		return nil, err
 	}
@@ -401,13 +407,13 @@ func (a api) ReplaceWebhookSigningSecret(ctx context.Context, req ReplaceWebhook
 	if err != nil {
 		return nil, webhookFail(err, "webhook")
 	}
-	return ReplaceWebhookSigningSecret200JSONResponse{Body: signedWebhook(s),
-		Headers: ReplaceWebhookSigningSecret200ResponseHeaders{ETag: webhookTag(s.Webhook)}}, nil
+	return webhooksapi.ReplaceWebhookSigningSecret200JSONResponse{Body: signedWebhook(s),
+		Headers: webhooksapi.ReplaceWebhookSigningSecret200ResponseHeaders{ETag: webhookTag(s.Webhook)}}, nil
 }
 
 // ListWebhookDeliveries lists a page of a webhook's deliveries, newest first, and links the next; 304 while the caller
 // holds it, after waiting for it to change as wait asks.
-func (a api) ListWebhookDeliveries(ctx context.Context, req ListWebhookDeliveriesRequestObject) (ListWebhookDeliveriesResponseObject, error) {
+func (a api) ListWebhookDeliveries(ctx context.Context, req webhooksapi.ListWebhookDeliveriesRequestObject) (webhooksapi.ListWebhookDeliveriesResponseObject, error) {
 	if err := a.webhooksServed(); err != nil {
 		return nil, err
 	}
@@ -432,14 +438,14 @@ func (a api) ListWebhookDeliveries(ctx context.Context, req ListWebhookDeliverie
 	}, func(ctx context.Context) (<-chan webhooks.DeliveryPage, error) {
 		pages, err := a.webhooks.FollowDeliveries(ctx, v, org.ID, req.WebhookID, before, limit)
 		return pages, webhookFail(err, "webhook")
-	}, func(page webhooks.DeliveryPage) (ListWebhookDeliveriesResponseObject, bool, error) {
-		body := WebhookDeliveryList{Deliveries: nonNil(mapAll(page.Deliveries, webhookDelivery))}
+	}, func(page webhooks.DeliveryPage) (webhooksapi.ListWebhookDeliveriesResponseObject, bool, error) {
+		body := webhooksapi.WebhookDeliveryList{Deliveries: nonNil(mapAll(page.Deliveries, webhookDelivery))}
 		link := nextDeliveries(page.Next, req.Params.Limit)
 		return listAnswer("webhook-deliveries", body, req.Params.IfNoneMatch,
-			func(etag string) ListWebhookDeliveriesResponseObject {
-				return ListWebhookDeliveries200JSONResponse{Body: body, Headers: ListWebhookDeliveries200ResponseHeaders{ETag: etag, Link: link}}
-			}, func(etag string) ListWebhookDeliveriesResponseObject {
-				return ListWebhookDeliveries304Response{Headers: ListWebhookDeliveries304ResponseHeaders{ETag: etag}}
+			func(etag string) webhooksapi.ListWebhookDeliveriesResponseObject {
+				return webhooksapi.ListWebhookDeliveries200JSONResponse{Body: body, Headers: webhooksapi.ListWebhookDeliveries200ResponseHeaders{ETag: etag, Link: link}}
+			}, func(etag string) webhooksapi.ListWebhookDeliveriesResponseObject {
+				return webhooksapi.ListWebhookDeliveries304Response{Headers: webhooksapi.ListWebhookDeliveries304ResponseHeaders{ETag: etag}}
 			})
 	})
 }

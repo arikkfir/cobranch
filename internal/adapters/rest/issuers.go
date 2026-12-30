@@ -8,6 +8,9 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/deliveryapi"
+	"cobranch.dev/internal/adapters/rest/jobsapi"
+	"cobranch.dev/internal/adapters/rest/orgsapi"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/idtokens"
 )
@@ -28,7 +31,7 @@ var errNoIssuers = refuse(http.StatusNotFound, "issuer.not_found", "This install
 
 // GetIssuerDiscovery answers the OpenID Provider metadata of the issuer of the organization with the path's ID, to
 // anyone, whether or not an organization has it.
-func (a api) GetIssuerDiscovery(ctx context.Context, request GetIssuerDiscoveryRequestObject) (GetIssuerDiscoveryResponseObject, error) {
+func (a api) GetIssuerDiscovery(ctx context.Context, request orgsapi.GetIssuerDiscoveryRequestObject) (orgsapi.GetIssuerDiscoveryResponseObject, error) {
 	if a.idTokens == nil {
 		return nil, errNoIssuers
 	}
@@ -39,13 +42,13 @@ func (a api) GetIssuerDiscovery(ctx context.Context, request GetIssuerDiscoveryR
 	if err != nil {
 		return nil, fmt.Errorf("reading the metadata of issuer %s: %w", request.OrgID, err)
 	}
-	return GetIssuerDiscovery200JSONResponse{Issuer: d.Issuer, JwksUri: d.JWKSURI, ResponseTypesSupported: d.ResponseTypesSupported,
+	return orgsapi.GetIssuerDiscovery200JSONResponse{Issuer: d.Issuer, JwksUri: d.JWKSURI, ResponseTypesSupported: d.ResponseTypesSupported,
 		SubjectTypesSupported: d.SubjectTypesSupported, IdTokenSigningAlgValuesSupported: d.IDTokenSigningAlgValuesSupported,
 		ClaimsSupported: d.ClaimsSupported}, nil
 }
 
 // GetIssuerKeys answers the installation's published ID token keys, to anyone, under any organization's issuer.
-func (a api) GetIssuerKeys(ctx context.Context, request GetIssuerKeysRequestObject) (GetIssuerKeysResponseObject, error) {
+func (a api) GetIssuerKeys(ctx context.Context, request orgsapi.GetIssuerKeysRequestObject) (orgsapi.GetIssuerKeysResponseObject, error) {
 	if a.idTokens == nil {
 		return nil, errNoIssuers
 	}
@@ -56,15 +59,15 @@ func (a api) GetIssuerKeys(ctx context.Context, request GetIssuerKeysRequestObje
 	if err != nil {
 		return nil, fmt.Errorf("reading the keys of issuer %s: %w", request.OrgID, err)
 	}
-	keys := make([]JSONWebKey, 0, len(set.Keys))
+	keys := make([]orgsapi.JSONWebKey, 0, len(set.Keys))
 	for _, k := range set.Keys {
-		keys = append(keys, JSONWebKey{Kty: k.KeyType, Use: k.Use, Alg: k.Algorithm, Kid: k.KeyID, N: k.Modulus, E: k.Exponent})
+		keys = append(keys, orgsapi.JSONWebKey{Kty: k.KeyType, Use: k.Use, Alg: k.Algorithm, Kid: k.KeyID, N: k.Modulus, E: k.Exponent})
 	}
-	return GetIssuerKeys200JSONResponse{Keys: keys}, nil
+	return orgsapi.GetIssuerKeys200JSONResponse{Keys: keys}, nil
 }
 
 // GetRunIDToken issues the run the request comes from an ID token for the audience it names, never to be cached.
-func (a api) GetRunIDToken(ctx context.Context, req GetRunIDTokenRequestObject) (GetRunIDTokenResponseObject, error) {
+func (a api) GetRunIDToken(ctx context.Context, req jobsapi.GetRunIDTokenRequestObject) (jobsapi.GetRunIDTokenResponseObject, error) {
 	if _, err := viewer(ctx); err != nil {
 		return nil, err
 	}
@@ -77,13 +80,13 @@ func (a api) GetRunIDToken(ctx context.Context, req GetRunIDTokenRequestObject) 
 	if err != nil {
 		return nil, idTokenFail(err, "run")
 	}
-	return GetRunIDToken200JSONResponse{Body: RunIDToken{Token: token.Signed, ExpiresAt: token.ExpiresAt.UTC()},
-		Headers: GetRunIDToken200ResponseHeaders{CacheControl: "no-store"}}, nil
+	return jobsapi.GetRunIDToken200JSONResponse{Body: jobsapi.RunIDToken{Token: token.Signed, ExpiresAt: token.ExpiresAt.UTC()},
+		Headers: jobsapi.GetRunIDToken200ResponseHeaders{CacheControl: "no-store"}}, nil
 }
 
 // GetDeliveryIDToken issues the delivery the request comes from an ID token for the audience it names, never to be
 // cached.
-func (a api) GetDeliveryIDToken(ctx context.Context, req GetDeliveryIDTokenRequestObject) (GetDeliveryIDTokenResponseObject, error) {
+func (a api) GetDeliveryIDToken(ctx context.Context, req deliveryapi.GetDeliveryIDTokenRequestObject) (deliveryapi.GetDeliveryIDTokenResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -96,8 +99,8 @@ func (a api) GetDeliveryIDToken(ctx context.Context, req GetDeliveryIDTokenReque
 	if err != nil {
 		return nil, idTokenFail(err, "delivery")
 	}
-	return GetDeliveryIDToken200JSONResponse{Body: DeliveryIDToken{Token: token.Signed, ExpiresAt: token.ExpiresAt.UTC()},
-		Headers: GetDeliveryIDToken200ResponseHeaders{CacheControl: "no-store"}}, nil
+	return deliveryapi.GetDeliveryIDToken200JSONResponse{Body: deliveryapi.DeliveryIDToken{Token: token.Signed, ExpiresAt: token.ExpiresAt.UTC()},
+		Headers: deliveryapi.GetDeliveryIDToken200ResponseHeaders{CacheControl: "no-store"}}, nil
 }
 
 // idTokenFail maps what a run or a delivery, holder, asking for an ID token is refused with to problems, and leaves

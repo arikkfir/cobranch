@@ -7,12 +7,13 @@ import (
 	"strconv"
 	"strings"
 
+	"cobranch.dev/internal/adapters/rest/accountapi"
 	"cobranch.dev/internal/services/auth"
 )
 
 // preferencesOf is p as the API shows them.
-func preferencesOf(p auth.Preferences) Preferences {
-	return Preferences{Theme: Theme(p.Theme), Version: p.Version}
+func preferencesOf(p auth.Preferences) accountapi.Preferences {
+	return accountapi.Preferences{Theme: accountapi.Theme(p.Theme), Version: p.Version}
 }
 
 // preferencesTag is the preferences' ETag: their version, quoted, "0" before the first change.
@@ -50,7 +51,7 @@ func failPreferences(err error) error {
 }
 
 // GetMyPreferences answers the viewer's preferences, or 304 while the caller holds them.
-func (a api) GetMyPreferences(ctx context.Context, req GetMyPreferencesRequestObject) (GetMyPreferencesResponseObject, error) {
+func (a api) GetMyPreferences(ctx context.Context, req accountapi.GetMyPreferencesRequestObject) (accountapi.GetMyPreferencesResponseObject, error) {
 	v, ok := auth.Viewer(ctx)
 	if !ok {
 		return nil, errUnauthenticated
@@ -61,13 +62,13 @@ func (a api) GetMyPreferences(ctx context.Context, req GetMyPreferencesRequestOb
 	}
 	tag := preferencesTag(p)
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetMyPreferences304Response{Headers: GetMyPreferences304ResponseHeaders{ETag: tag}}, nil
+		return accountapi.GetMyPreferences304Response{Headers: accountapi.GetMyPreferences304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetMyPreferences200JSONResponse{Body: preferencesOf(p), Headers: GetMyPreferences200ResponseHeaders{ETag: tag}}, nil
+	return accountapi.GetMyPreferences200JSONResponse{Body: preferencesOf(p), Headers: accountapi.GetMyPreferences200ResponseHeaders{ETag: tag}}, nil
 }
 
 // UpdateMyPreferences changes the viewer's preferences the merge patch names.
-func (a api) UpdateMyPreferences(ctx context.Context, req UpdateMyPreferencesRequestObject) (UpdateMyPreferencesResponseObject, error) {
+func (a api) UpdateMyPreferences(ctx context.Context, req accountapi.UpdateMyPreferencesRequestObject) (accountapi.UpdateMyPreferencesResponseObject, error) {
 	v, ok := auth.Viewer(ctx)
 	if !ok {
 		return nil, errUnauthenticated
@@ -85,5 +86,5 @@ func (a api) UpdateMyPreferences(ctx context.Context, req UpdateMyPreferencesReq
 	if err != nil {
 		return nil, failPreferences(err)
 	}
-	return UpdateMyPreferences200JSONResponse{Body: preferencesOf(p), Headers: UpdateMyPreferences200ResponseHeaders{ETag: preferencesTag(p)}}, nil
+	return accountapi.UpdateMyPreferences200JSONResponse{Body: preferencesOf(p), Headers: accountapi.UpdateMyPreferences200ResponseHeaders{ETag: preferencesTag(p)}}, nil
 }

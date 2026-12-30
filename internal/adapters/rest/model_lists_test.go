@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"cobranch.dev/internal/adapters/rest/agentsapi"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/live/livetest"
 )
@@ -50,7 +51,7 @@ func TestModelListsWaitForAChange(t *testing.T) {
 			}
 		}, names: func(t *testing.T, body []byte) []string {
 			var out []string
-			for _, p := range decode[ModelProviderList](t, body).ModelProviders {
+			for _, p := range decode[agentsapi.ModelProviderList](t, body).ModelProviders {
 				out = append(out, p.Name)
 			}
 			return out
@@ -61,7 +62,7 @@ func TestModelListsWaitForAChange(t *testing.T) {
 			}
 		}, names: func(t *testing.T, body []byte) []string {
 			var out []string
-			for _, m := range decode[ModelList](t, body).Models {
+			for _, m := range decode[agentsapi.ModelList](t, body).Models {
 				if m.Default {
 					out = append(out, m.Name+" (default)")
 					continue

@@ -14,6 +14,9 @@ import (
 	"github.com/google/uuid"
 
 	"cobranch.dev/internal/adapters/markdown"
+	"cobranch.dev/internal/adapters/rest/accountapi"
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/orgsapi"
 	"cobranch.dev/internal/adapters/server"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/agents/agentstest"
@@ -371,21 +374,21 @@ func TestOrganizations(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "me carries the installation permissions", viewer: nia, method: "GET", path: fixed("/v1/me"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if u := decode[User](t, body); len(u.Permissions) != 1 || u.Permissions[0] != "orgs.create" {
+				if u := decode[accountapi.User](t, body); len(u.Permissions) != 1 || u.Permissions[0] != "orgs.create" {
 					t.Errorf("me = %+v", u)
 				}
 			}},
 		{name: "my organizations as anonymous", method: "GET", path: fixed("/v1/me/organizations"), wantStatus: 401, wantCode: "auth.unauthenticated"},
 		{name: "my organizations", viewer: maxim, method: "GET", path: fixed("/v1/me/organizations"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[struct{ Organizations []Organization }](t, body)
+				got := decode[struct{ Organizations []commonapi.Organization }](t, body)
 				if len(got.Organizations) != 1 || got.Organizations[0].Slug != "acme" || got.Organizations[0].ViewerPermissions[0] != "agents.assign" {
 					t.Errorf("organizations = %s", body)
 				}
 			}},
 		{name: "create", viewer: nia, method: "POST", path: fixed("/v1/orgs"), body: `{"slug":"initech","name":"Initech"}`, wantStatus: 201,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if o := decode[Organization](t, body); o.Slug != "initech" || o.Providers != nil || len(o.ViewerPermissions) == 0 {
+				if o := decode[commonapi.Organization](t, body); o.Slug != "initech" || o.Providers != nil || len(o.ViewerPermissions) == 0 {
 					t.Errorf("organization = %s", body)
 				}
 			}},
@@ -395,7 +398,7 @@ func TestOrganizations(t *testing.T) {
 		{name: "create without a body", viewer: nia, method: "POST", path: fixed("/v1/orgs"), wantStatus: 400, wantCode: "request.invalid"},
 		{name: "get by an old slug", viewer: maxim, method: "GET", path: fixed("/v1/orgs/acme-corp"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if o := decode[Organization](t, body); o.Slug != "acme" {
+				if o := decode[commonapi.Organization](t, body); o.Slug != "acme" {
 					t.Errorf("organization = %s", body)
 				}
 			}},
@@ -408,7 +411,7 @@ func TestOrganizations(t *testing.T) {
 			check: withoutSettings},
 		{name: "update", viewer: olivia, method: "PATCH", path: fixed("/v1/orgs/acme"), body: `{"name":"Acme Inc","acceptsJoinRequests":false,"providers":["google"]}`, header: ifMatchHeader(`"1"`), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if o := decode[Organization](t, body); o.Name != "Acme Inc" || o.Slug != "acme" || o.AcceptsJoinRequests == nil || *o.AcceptsJoinRequests || o.Providers == nil || (*o.Providers)[0] != "google" {
+				if o := decode[commonapi.Organization](t, body); o.Name != "Acme Inc" || o.Slug != "acme" || o.AcceptsJoinRequests == nil || *o.AcceptsJoinRequests || o.Providers == nil || (*o.Providers)[0] != "google" {
 					t.Errorf("organization = %s", body)
 				}
 			}},
@@ -418,7 +421,7 @@ func TestOrganizations(t *testing.T) {
 			check: writingOverviews(true)},
 		{name: "update clears the providers with an empty list", viewer: olivia, method: "PATCH", path: fixed("/v1/orgs/acme"), body: `{"providers":[]}`, header: ifMatchHeader("*"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if o := decode[Organization](t, body); o.Providers != nil {
+				if o := decode[commonapi.Organization](t, body); o.Providers != nil {
 					t.Errorf("organization = %s", body)
 				}
 			}},
@@ -446,7 +449,7 @@ func TestOrganizationIssuePermissions(t *testing.T) {
 func withIssuePermissions(permissions ...string) func(*testing.T, *orgFixture, []byte) {
 	return func(t *testing.T, _ *orgFixture, body []byte) {
 		t.Helper()
-		o := decode[Organization](t, body)
+		o := decode[commonapi.Organization](t, body)
 		if o.ViewerIssuePermissions == nil || !slices.Equal(slices.Sorted(slices.Values(*o.ViewerIssuePermissions)), permissions) {
 			t.Errorf("organization = %s, want issue permissions %v", body, permissions)
 		}
@@ -456,7 +459,7 @@ func withIssuePermissions(permissions ...string) func(*testing.T, *orgFixture, [
 // writingOverviews checks whether the organization answered lets Cobranch write overviews, and that it still takes join requests.
 func writingOverviews(want bool) func(t *testing.T, _ *orgFixture, body []byte) {
 	return func(t *testing.T, _ *orgFixture, body []byte) {
-		o := decode[Organization](t, body)
+		o := decode[commonapi.Organization](t, body)
 		if o.WritesOverviews == nil || *o.WritesOverviews != want || o.AcceptsJoinRequests == nil || !*o.AcceptsJoinRequests {
 			t.Errorf("organization = %s, want writesOverviews %t and the rest as before", body, want)
 		}
@@ -475,7 +478,7 @@ func withoutSettings(t *testing.T, _ *orgFixture, body []byte) {
 			t.Errorf("organization shows %s: %s", setting, body)
 		}
 	}
-	if o := decode[Organization](t, body); o.Name != "Acme" || !slices.Equal(o.ViewerPermissions, []string{"org.view"}) {
+	if o := decode[commonapi.Organization](t, body); o.Name != "Acme" || !slices.Equal(o.ViewerPermissions, []string{"org.view"}) {
 		t.Errorf("organization = %s", body)
 	}
 }
@@ -485,7 +488,7 @@ func TestOrganizationVersions(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "get names its version", viewer: maxim, method: "GET", path: fixed("/v1/orgs/acme"), wantStatus: 200, wantTag: `"1-`,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if o := decode[Organization](t, body); o.Version != 1 {
+				if o := decode[commonapi.Organization](t, body); o.Version != 1 {
 					t.Errorf("version = %d, want 1", o.Version)
 				}
 			}},
@@ -526,14 +529,14 @@ func TestMembersAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "members", viewer: maxim, method: "GET", path: fixed("/v1/orgs/acme/members"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[struct{ Members []Member }](t, body)
+				got := decode[struct{ Members []orgsapi.Member }](t, body)
 				if len(got.Members) != 2 || len(got.Members[0].Roles) != 1 || got.Members[0].Email != nil {
 					t.Errorf("members = %s, want two, without emails for a Member", body)
 				}
 			}},
 		{name: "members as their manager", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/members"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[struct{ Members []Member }](t, body)
+				got := decode[struct{ Members []orgsapi.Member }](t, body)
 				if len(got.Members) != 2 || got.Members[0].Email == nil || *got.Members[0].Email == "" {
 					t.Errorf("members = %s, want their emails for an Owner", body)
 				}
@@ -552,7 +555,7 @@ func TestInvitationsAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "invite", viewer: olivia, method: "POST", path: fixed("/v1/orgs/acme/invitations"), body: `{"email":"New@Example.com"}`, wantStatus: 201,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if i := decode[Invitation](t, body); i.Email != "new@example.com" || i.RoleID != auth.RoleMember || i.OrgSlug != "acme" {
+				if i := decode[commonapi.Invitation](t, body); i.Email != "new@example.com" || i.RoleID != auth.RoleMember || i.OrgSlug != "acme" {
 					t.Errorf("invitation = %s", body)
 				}
 			}},
@@ -563,7 +566,7 @@ func TestInvitationsAPI(t *testing.T) {
 		{name: "invite a member", viewer: olivia, method: "POST", path: fixed("/v1/orgs/acme/invitations"), body: `{"email":"max@example.com"}`, wantStatus: 409, wantCode: "member.exists"},
 		{name: "list", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/invitations"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[struct{ Invitations []Invitation }](t, body); len(got.Invitations) != 1 {
+				if got := decode[struct{ Invitations []commonapi.Invitation }](t, body); len(got.Invitations) != 1 {
 					t.Errorf("invitations = %s", body)
 				}
 			}},
@@ -572,14 +575,14 @@ func TestInvitationsAPI(t *testing.T) {
 		{name: "cancel nothing", viewer: olivia, method: "DELETE", path: func(*orgFixture) string { return "/v1/orgs/acme/invitations/" + uuid.New().String() }, wantStatus: 404, wantCode: "invitation.not_found"},
 		{name: "mine", viewer: nia, method: "GET", path: fixed("/v1/me/invitations"), wantStatus: 200,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				if got := decode[struct{ Invitations []Invitation }](t, body); len(got.Invitations) != 1 || got.Invitations[0].Id != f.invitation.ID ||
-					!reflect.DeepEqual(got.Invitations[0].InvitedBy, &Principal{Id: f.olivia.User.ID, DisplayName: "Olivia", Username: new("olivia")}) {
+				if got := decode[struct{ Invitations []commonapi.Invitation }](t, body); len(got.Invitations) != 1 || got.Invitations[0].Id != f.invitation.ID ||
+					!reflect.DeepEqual(got.Invitations[0].InvitedBy, &commonapi.Principal{Id: f.olivia.User.ID, DisplayName: "Olivia", Username: new("olivia")}) {
 					t.Errorf("invitations = %s", body)
 				}
 			}},
 		{name: "accept", viewer: nia, method: "POST", path: func(f *orgFixture) string { return "/v1/me/invitations/" + f.invitation.ID.String() + "/accept" }, wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if o := decode[Organization](t, body); o.Slug != "acme" || len(o.ViewerPermissions) == 0 {
+				if o := decode[commonapi.Organization](t, body); o.Slug != "acme" || len(o.ViewerPermissions) == 0 {
 					t.Errorf("organization = %s", body)
 				}
 			}},
@@ -605,7 +608,7 @@ func TestJoinRequestsAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "ask", viewer: nia, method: "POST", path: fixed("/v1/orgs/acme/join-requests"), body: `{"note":"Let me in"}`, wantStatus: 201,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if r := decode[JoinRequest](t, body); r.Note != "Let me in" || r.UserName != "Nia" || r.OrgSlug != "acme" {
+				if r := decode[commonapi.JoinRequest](t, body); r.Note != "Let me in" || r.UserName != "Nia" || r.OrgSlug != "acme" {
 					t.Errorf("request = %s", body)
 				}
 			}},
@@ -619,13 +622,13 @@ func TestJoinRequestsAPI(t *testing.T) {
 		{name: "ask twice", viewer: nia, method: "POST", path: func(f *orgFixture) string { ask(f); return "/v1/orgs/acme/join-requests" }, body: `{}`, wantStatus: 409, wantCode: "join_request.exists"},
 		{name: "mine", viewer: nia, method: "GET", path: func(f *orgFixture) string { ask(f); return "/v1/me/join-requests" }, wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[struct{ JoinRequests []JoinRequest }](t, body); len(got.JoinRequests) != 1 {
+				if got := decode[struct{ JoinRequests []commonapi.JoinRequest }](t, body); len(got.JoinRequests) != 1 {
 					t.Errorf("requests = %s", body)
 				}
 			}},
 		{name: "list", viewer: olivia, method: "GET", path: func(f *orgFixture) string { ask(f); return "/v1/orgs/acme/join-requests" }, wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[struct{ JoinRequests []JoinRequest }](t, body); len(got.JoinRequests) != 1 || got.JoinRequests[0].UserName != "Nia" {
+				if got := decode[struct{ JoinRequests []commonapi.JoinRequest }](t, body); len(got.JoinRequests) != 1 || got.JoinRequests[0].UserName != "Nia" {
 					t.Errorf("requests = %s", body)
 				}
 			}},

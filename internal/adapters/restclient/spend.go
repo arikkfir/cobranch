@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"cobranch.dev/internal/adapters/restclient/agentsclient"
 	"cobranch.dev/internal/services/agents"
 )
 
@@ -12,7 +13,7 @@ import (
 // so far (models.Meter): agents.ErrEnded once the task has ended, and harness.ErrRefused once its token acts no more,
 // as it does from then on. A repeat of the report counts once, so a retry after an answer that got lost is safe.
 func (c *API) RecordSpend(ctx context.Context, u agents.Usage) (agents.Spend, error) {
-	resp, err := c.api.RecordMyTaskSpendWithResponse(ctx, taskUsage(u))
+	resp, err := c.api.agents.RecordMyTaskSpendWithResponse(ctx, taskUsage(u))
 	if err != nil {
 		return agents.Spend{}, fmt.Errorf("reporting call %s: %w", u.ID, err)
 	}
@@ -37,8 +38,8 @@ func (c *API) RecordSpend(ctx context.Context, u agents.Usage) (agents.Spend, er
 }
 
 // taskUsage is the report of call u, leaving out the counts that are 0, and its cost unless its provider said it.
-func taskUsage(u agents.Usage) TaskUsage {
-	out := TaskUsage{Id: u.ID, Model: u.Model, InputTokens: u.InputTokens, CacheReadTokens: nonZero(u.CacheReadTokens),
+func taskUsage(u agents.Usage) agentsclient.TaskUsage {
+	out := agentsclient.TaskUsage{Id: u.ID, Model: u.Model, InputTokens: u.InputTokens, CacheReadTokens: nonZero(u.CacheReadTokens),
 		CacheWriteTokens: nonZero(u.CacheWriteTokens), CacheWrite1hTokens: nonZero(u.CacheWrite1hTokens), OutputTokens: u.OutputTokens,
 		ReasoningTokens: nonZero(u.ReasoningTokens)}
 	if u.ProviderCost != nil {

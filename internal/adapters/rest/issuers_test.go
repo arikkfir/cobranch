@@ -11,6 +11,10 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/deliveryapi"
+	"cobranch.dev/internal/adapters/rest/jobsapi"
+	"cobranch.dev/internal/adapters/rest/orgsapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/code/codetest"
@@ -73,7 +77,7 @@ func TestIssuers(t *testing.T) {
 				tt.check(t, rec.Body.Bytes())
 				return
 			}
-			var p Problem
+			var p commonapi.Problem
 			if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil || p.Code != tt.wantCode {
 				t.Errorf("GET %s refused with %q (%v), want %q", tt.path, p.Code, err, tt.wantCode)
 			}
@@ -85,7 +89,7 @@ func TestIssuers(t *testing.T) {
 func checkDiscovery(t *testing.T, body []byte) {
 	t.Helper()
 	const issuer = "https://api.example.com/v1/oidc/orgs/0193a8c2-5c1e-7f20-9d4b-3e1f6a2b7c90"
-	var d IssuerDiscovery
+	var d orgsapi.IssuerDiscovery
 	if err := json.Unmarshal(body, &d); err != nil {
 		t.Fatal(err)
 	}
@@ -97,11 +101,11 @@ func checkDiscovery(t *testing.T, body []byte) {
 // checkKeySet fails the test unless body is a JSON Web Key Set holding the one key fakeIDTokens publishes.
 func checkKeySet(t *testing.T, body []byte) {
 	t.Helper()
-	var set JSONWebKeySet
+	var set orgsapi.JSONWebKeySet
 	if err := json.Unmarshal(body, &set); err != nil {
 		t.Fatal(err)
 	}
-	want := JSONWebKey{Kty: "RSA", Use: "sig", Alg: "RS256", Kid: "key-1", N: "bW9k", E: "AQAB"}
+	want := orgsapi.JSONWebKey{Kty: "RSA", Use: "sig", Alg: "RS256", Kid: "key-1", N: "bW9k", E: "AQAB"}
 	if len(set.Keys) != 1 || set.Keys[0] != want {
 		t.Errorf("keys = %+v, want %+v", set.Keys, want)
 	}
@@ -164,7 +168,7 @@ func TestRunIDTokenAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "a run gets its token, never cached", viewer: asRunningRun, method: http.MethodGet, path: fixed(runsPath + "/4/id-token?audience=sts.example"),
 			wantStatus: 200, wantHeader: http.Header{"Cache-Control": {"no-store"}}, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[RunIDToken](t, body)
+				got := decode[jobsapi.RunIDToken](t, body)
 				if got.Token != "token for sts.example" || !got.ExpiresAt.Equal(time.Date(2026, 12, 7, 7, 10, 0, 0, time.UTC)) || got.ExpiresAt.Location() != time.UTC {
 					t.Errorf("token = %s", body)
 				}
@@ -209,7 +213,7 @@ func TestDeliveryIDTokenAPI(t *testing.T) {
 		{name: "a delivery gets its token, never cached", viewer: signingTerraform(false, false), method: http.MethodGet,
 			path: fixed(path + "?audience=sts.example"), wantStatus: 200, wantHeader: http.Header{"Cache-Control": {"no-store"}},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[DeliveryIDToken](t, body)
+				got := decode[deliveryapi.DeliveryIDToken](t, body)
 				if got.Token != "token for sts.example" || got.ExpiresAt.Location() != time.UTC {
 					t.Errorf("token = %s", body)
 				}

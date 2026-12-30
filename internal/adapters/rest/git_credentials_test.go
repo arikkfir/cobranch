@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/codeapi"
 	"cobranch.dev/internal/services/auth"
 )
 
@@ -92,7 +93,7 @@ func TestCreateGitCredentialAPI(t *testing.T) {
 // checkGitCredential fails t unless rec answers viewer a Git credential for website's Git URL, never to be cached.
 func checkGitCredential(t *testing.T, rec *httptest.ResponseRecorder, viewer *auth.Authentication) {
 	t.Helper()
-	got := decode[GitCredential](t, rec.Body.Bytes())
+	got := decode[codeapi.GitCredential](t, rec.Body.Bytes())
 	if got.Url != "https://git.example.com/git/acme/website.git" || got.Username != viewer.User.ID.String() || !auth.ValidSecret(auth.PrefixGitCredential, got.Password) ||
 		!got.ExpiresAt.Equal(now.Add(auth.GitCredentialLifetime)) || rec.Header().Get("Cache-Control") != "no-store" {
 		t.Errorf("answer = %s, Cache-Control %q; want the credential for website's Git URL, never cached", rec.Body, rec.Header().Get("Cache-Control"))

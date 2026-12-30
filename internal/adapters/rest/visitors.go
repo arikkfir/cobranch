@@ -20,9 +20,9 @@ import (
 
 // admission is who an operation admits: a caller with a credential who holds something of their own in the
 // organization its path names, if it names one, the default; a visitor too, for a read of what an organization or a
-// repository makes public (x-visitor in api/openapi.yaml); anyone signed in, member or not, for asking to join
+// repository makes public (x-visitor in api/rest/); anyone signed in, member or not, for asking to join
 // (outsidersReach); or anyone, for an operation that reads nothing of an organization's, such as the version (an empty
-// security in api/openapi.yaml).
+// security in api/rest/).
 type admission int
 
 // The admissions.
@@ -54,7 +54,7 @@ var reviewsReach = []string{"submitReview", "startChatThread", "postChatMessage"
 	"postArchivedChatMessage", "updateArchivedChatThread", "startIssueChatThread", "postIssueChatMessage", "updateIssueChatThread",
 	"appendTranscript", "recordMyTaskSpend", "previewIssueDescription", "diffHTML"}
 
-// operationAdmissions is what each operation of api/openapi.yaml admits (readAdmissions), read once: every handler
+// operationAdmissions is what each operation of api/rest/ admits (readAdmissions), read once: every handler
 // the server builds holds its operations to the same document, which takes a tenth of a second to read.
 var operationAdmissions = sync.OnceValues(readAdmissions)
 
@@ -64,7 +64,7 @@ var costlyPatterns = sync.OnceValues(func() (map[string]bool, error) { return re
 // reviewPatterns are the patterns the operations in reviewsReach are served at, read once, as operationAdmissions.
 var reviewPatterns = sync.OnceValues(func() (map[string]bool, error) { return readPatterns(reviewsReach) })
 
-// readPatterns reads the patterns of the operations operationIDs names from api/openapi.yaml.
+// readPatterns reads the patterns of the operations operationIDs names from api/rest/.
 func readPatterns(operationIDs []string) (map[string]bool, error) {
 	spec, err := contract.REST()
 	if err != nil {
@@ -81,7 +81,7 @@ func readPatterns(operationIDs []string) (map[string]bool, error) {
 	return patterns, nil
 }
 
-// readAdmissions reads what each operation of api/openapi.yaml admits, by the pattern its route is served at
+// readAdmissions reads what each operation of api/rest/ admits, by the pattern its route is served at
 // ("GET /v1/orgs/{org}", as http.Request.Pattern names it): those it leaves out admit a caller with a credential
 // alone.
 func readAdmissions() (map[string]admission, error) {
@@ -124,7 +124,7 @@ func handlerName(operationID string) string {
 // (auth.RefuseReadOnlyApps), but asking for a Git credential, which it gets to read with alone, and a review's token
 // from every one but a review's own (reviewsReach). Without the OpenAPI document every operation takes a credential,
 // and a review changes nothing.
-func (a api) admit(ctx context.Context, preview previewer) MiddlewareFunc {
+func (a api) admit(ctx context.Context, preview previewer) middleware {
 	admissions, err := operationAdmissions()
 	if err != nil {
 		slog.ErrorContext(ctx, "Reading which operations visitors reach failed: every operation takes a credential", "error", err)

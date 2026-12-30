@@ -10,6 +10,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/issuesapi"
 	"cobranch.dev/internal/services/issues"
 )
 
@@ -25,11 +27,11 @@ type IssueViews interface {
 }
 
 // issueViewOf is view as the API shows it.
-func issueViewOf(view issues.View) IssueView {
-	out := IssueView{Id: view.Key(), Name: view.Name, Shared: view.Shared, BuiltIn: view.BuiltIn != "", Pinned: view.Pinned,
+func issueViewOf(view issues.View) issuesapi.IssueView {
+	out := issuesapi.IssueView{Id: view.Key(), Name: view.Name, Shared: view.Shared, BuiltIn: view.BuiltIn != "", Pinned: view.Pinned,
 		Definition: definitionOf(view.Definition), Version: view.Version}
 	if p := view.Owner; p != nil {
-		out.Owner = &Principal{Id: p.ID, DisplayName: p.DisplayName, Username: optional(p.Username)}
+		out.Owner = &commonapi.Principal{Id: p.ID, DisplayName: p.DisplayName, Username: optional(p.Username)}
 	}
 	if !view.CreatedAt.IsZero() {
 		createdAt, updatedAt := view.CreatedAt.UTC(), view.UpdatedAt.UTC()
@@ -39,25 +41,25 @@ func issueViewOf(view issues.View) IssueView {
 }
 
 // definitionOf is d as the API shows it.
-func definitionOf(d issues.Definition) IssueViewDefinition {
-	layout := IssueViewDefinitionLayout(d.Layout)
+func definitionOf(d issues.Definition) issuesapi.IssueViewDefinition {
+	layout := issuesapi.IssueViewDefinitionLayout(d.Layout)
 	filter := issueFilter(d.Filter)
-	groupBy := []IssueGroupProperty{}
+	groupBy := []issuesapi.IssueGroupProperty{}
 	for _, p := range d.GroupBy {
-		groupBy = append(groupBy, IssueGroupProperty(p))
+		groupBy = append(groupBy, issuesapi.IssueGroupProperty(p))
 	}
 	sort := sortNames(d.Sort)
-	properties := []IssueViewDefinitionProperties{}
+	properties := []issuesapi.IssueViewDefinitionProperties{}
 	for _, p := range d.Properties {
-		properties = append(properties, IssueViewDefinitionProperties(p))
+		properties = append(properties, issuesapi.IssueViewDefinitionProperties(p))
 	}
-	groupLayout := IssueViewDefinitionGroupLayout(d.GroupLayout)
-	return IssueViewDefinition{Layout: &layout, Filter: &filter, GroupBy: &groupBy, Sort: &sort, Properties: &properties, GroupLayout: &groupLayout,
+	groupLayout := issuesapi.IssueViewDefinitionGroupLayout(d.GroupLayout)
+	return issuesapi.IssueViewDefinition{Layout: &layout, Filter: &filter, GroupBy: &groupBy, Sort: &sort, Properties: &properties, GroupLayout: &groupLayout,
 		EmptyGroupsShown: &d.EmptyGroupsShown}
 }
 
 // patchOf is the parts of a definition the API names, for the domain; it fills p's.
-func patchOf(d IssueViewDefinition, p *issues.ViewPatch) {
+func patchOf(d issuesapi.IssueViewDefinition, p *issues.ViewPatch) {
 	if d.Layout != nil {
 		layout := issues.Layout(*d.Layout)
 		p.Layout = &layout
@@ -143,7 +145,7 @@ func failView(err error) error {
 }
 
 // ListIssueViews lists the views of the organization's issues that the viewer reads.
-func (a api) ListIssueViews(ctx context.Context, req ListIssueViewsRequestObject) (ListIssueViewsResponseObject, error) {
+func (a api) ListIssueViews(ctx context.Context, req issuesapi.ListIssueViewsRequestObject) (issuesapi.ListIssueViewsResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -156,11 +158,11 @@ func (a api) ListIssueViews(ctx context.Context, req ListIssueViewsRequestObject
 	if err != nil {
 		return nil, failView(err)
 	}
-	return ListIssueViews200JSONResponse{Views: mapAll(views, issueViewOf)}, nil
+	return issuesapi.ListIssueViews200JSONResponse{Views: mapAll(views, issueViewOf)}, nil
 }
 
 // CreateIssueView saves a view of the organization's issues, owned by the viewer.
-func (a api) CreateIssueView(ctx context.Context, req CreateIssueViewRequestObject) (CreateIssueViewResponseObject, error) {
+func (a api) CreateIssueView(ctx context.Context, req issuesapi.CreateIssueViewRequestObject) (issuesapi.CreateIssueViewResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -183,11 +185,11 @@ func (a api) CreateIssueView(ctx context.Context, req CreateIssueViewRequestObje
 		return nil, failView(err)
 	}
 	location := BaseURL + "/orgs/" + url.PathEscape(org.Slug) + "/issue-views/" + view.Key()
-	return CreateIssueView201JSONResponse{Body: issueViewOf(view), Headers: CreateIssueView201ResponseHeaders{ETag: issueViewTag(view), Location: location}}, nil
+	return issuesapi.CreateIssueView201JSONResponse{Body: issueViewOf(view), Headers: issuesapi.CreateIssueView201ResponseHeaders{ETag: issueViewTag(view), Location: location}}, nil
 }
 
 // GetIssueView answers one of the views of the organization's issues, or 304 while the caller holds it.
-func (a api) GetIssueView(ctx context.Context, req GetIssueViewRequestObject) (GetIssueViewResponseObject, error) {
+func (a api) GetIssueView(ctx context.Context, req issuesapi.GetIssueViewRequestObject) (issuesapi.GetIssueViewResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -202,13 +204,13 @@ func (a api) GetIssueView(ctx context.Context, req GetIssueViewRequestObject) (G
 	}
 	tag := issueViewTag(view)
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetIssueView304Response{Headers: GetIssueView304ResponseHeaders{ETag: tag}}, nil
+		return issuesapi.GetIssueView304Response{Headers: issuesapi.GetIssueView304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetIssueView200JSONResponse{Body: issueViewOf(view), Headers: GetIssueView200ResponseHeaders{ETag: tag}}, nil
+	return issuesapi.GetIssueView200JSONResponse{Body: issueViewOf(view), Headers: issuesapi.GetIssueView200ResponseHeaders{ETag: tag}}, nil
 }
 
 // UpdateIssueView changes the fields the merge patch names, and the parts of the definition it names.
-func (a api) UpdateIssueView(ctx context.Context, req UpdateIssueViewRequestObject) (UpdateIssueViewResponseObject, error) {
+func (a api) UpdateIssueView(ctx context.Context, req issuesapi.UpdateIssueViewRequestObject) (issuesapi.UpdateIssueViewResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -229,11 +231,11 @@ func (a api) UpdateIssueView(ctx context.Context, req UpdateIssueViewRequestObje
 	if err != nil {
 		return nil, failView(err)
 	}
-	return UpdateIssueView200JSONResponse{Body: issueViewOf(view), Headers: UpdateIssueView200ResponseHeaders{ETag: issueViewTag(view)}}, nil
+	return issuesapi.UpdateIssueView200JSONResponse{Body: issueViewOf(view), Headers: issuesapi.UpdateIssueView200ResponseHeaders{ETag: issueViewTag(view)}}, nil
 }
 
 // DeleteIssueView deletes one of the organization's saved views.
-func (a api) DeleteIssueView(ctx context.Context, req DeleteIssueViewRequestObject) (DeleteIssueViewResponseObject, error) {
+func (a api) DeleteIssueView(ctx context.Context, req issuesapi.DeleteIssueViewRequestObject) (issuesapi.DeleteIssueViewResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -249,11 +251,11 @@ func (a api) DeleteIssueView(ctx context.Context, req DeleteIssueViewRequestObje
 	if err := a.issues.DeleteView(ctx, v, org.ID, req.View, version); err != nil {
 		return nil, failView(err)
 	}
-	return DeleteIssueView204Response{}, nil
+	return issuesapi.DeleteIssueView204Response{}, nil
 }
 
 // PinIssueView pins one of the organization's saved views for the viewer.
-func (a api) PinIssueView(ctx context.Context, req PinIssueViewRequestObject) (PinIssueViewResponseObject, error) {
+func (a api) PinIssueView(ctx context.Context, req issuesapi.PinIssueViewRequestObject) (issuesapi.PinIssueViewResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -266,11 +268,11 @@ func (a api) PinIssueView(ctx context.Context, req PinIssueViewRequestObject) (P
 	if err != nil {
 		return nil, failView(err)
 	}
-	return PinIssueView200JSONResponse{Body: issueViewOf(view), Headers: PinIssueView200ResponseHeaders{ETag: issueViewTag(view)}}, nil
+	return issuesapi.PinIssueView200JSONResponse{Body: issueViewOf(view), Headers: issuesapi.PinIssueView200ResponseHeaders{ETag: issueViewTag(view)}}, nil
 }
 
 // UnpinIssueView takes one of the organization's saved views off the viewer's pins.
-func (a api) UnpinIssueView(ctx context.Context, req UnpinIssueViewRequestObject) (UnpinIssueViewResponseObject, error) {
+func (a api) UnpinIssueView(ctx context.Context, req issuesapi.UnpinIssueViewRequestObject) (issuesapi.UnpinIssueViewResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -282,5 +284,5 @@ func (a api) UnpinIssueView(ctx context.Context, req UnpinIssueViewRequestObject
 	if err := a.issues.Unpin(ctx, v, org.ID, req.View); err != nil {
 		return nil, failView(err)
 	}
-	return UnpinIssueView204Response{}, nil
+	return issuesapi.UnpinIssueView204Response{}, nil
 }

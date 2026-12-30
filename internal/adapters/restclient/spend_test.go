@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/restclient/agentsclient"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/harness"
 )
@@ -20,16 +21,16 @@ import (
 // spendAPI is the REST API's report of a task's spend, as the token cba_valid alone, with its answers scripted.
 type spendAPI struct {
 	mu  sync.Mutex
-	got []TaskUsage
+	got []agentsclient.TaskUsage
 	// status and body are its next answer; 0 records the report and answers what the task spent.
 	status int
-	body   TaskSpend
+	body   agentsclient.TaskSpend
 }
 
 func (a *spendAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	var in TaskUsage
+	var in agentsclient.TaskUsage
 	switch {
 	case r.Method != http.MethodPost || r.URL.Path != "/v1/me/task/spend":
 		problem(w, http.StatusNotFound, "route.not_found", "No such route.")
@@ -52,22 +53,22 @@ func TestRecordSpend(t *testing.T) {
 	tt := []struct {
 		name    string
 		status  int
-		body    TaskSpend
+		body    agentsclient.TaskSpend
 		token   string
 		want    agents.Spend
 		wantErr error
 		wantAny bool
 	}{
-		{name: "under its cap", body: TaskSpend{SpentUSD: "0.45", InputTokens: 100_000, CacheReadTokens: 60_000, CacheWriteTokens: 5_000, OutputTokens: 10_000,
+		{name: "under its cap", body: agentsclient.TaskSpend{SpentUSD: "0.45", InputTokens: 100_000, CacheReadTokens: 60_000, CacheWriteTokens: 5_000, OutputTokens: 10_000,
 			Cap: ptr("1.00")}, want: agents.Spend{Spent: 450_000, InputTokens: 100_000, CacheReadTokens: 60_000, CacheWriteTokens: 5_000, OutputTokens: 10_000, Cap: 1_000_000}},
-		{name: "with no cap", body: TaskSpend{SpentUSD: "0.45", InputTokens: 100_000, OutputTokens: 10_000},
+		{name: "with no cap", body: agentsclient.TaskSpend{SpentUSD: "0.45", InputTokens: 100_000, OutputTokens: 10_000},
 			want: agents.Spend{Spent: 450_000, InputTokens: 100_000, OutputTokens: 10_000}},
-		{name: "the call that ends it", body: TaskSpend{SpentUSD: "1.01", InputTokens: 100_000, OutputTokens: 10_000, Cap: ptr("1.00"), Ended: true},
+		{name: "the call that ends it", body: agentsclient.TaskSpend{SpentUSD: "1.01", InputTokens: 100_000, OutputTokens: 10_000, Cap: ptr("1.00"), Ended: true},
 			want: agents.Spend{Spent: 1_010_000, InputTokens: 100_000, OutputTokens: 10_000, Cap: 1_000_000, Ended: true}},
 		{name: "once it ended", status: http.StatusConflict, wantErr: agents.ErrEnded},
 		{name: "a token that acts no more", token: "cba_spent", wantErr: harness.ErrRefused},
 		{name: "a failure", status: http.StatusBadRequest, wantAny: true},
-		{name: "an amount it can't read", body: TaskSpend{SpentUSD: "lots"}, wantAny: true},
+		{name: "an amount it can't read", body: agentsclient.TaskSpend{SpentUSD: "lots"}, wantAny: true},
 	}
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
@@ -80,15 +81,12 @@ func TestRecordSpend(t *testing.T) {
 			if tc.token != "" {
 				write(t, file, tc.token)
 			}
-			c, err := newClient(srv.URL, file, &retrier{client: srv.Client(), backoff: time.Millisecond})
-			if err != nil {
-				t.Fatal(err)
-			}
+			c := newClient(srv.URL, file, &retrier{client: srv.Client(), backoff: time.Millisecond})
 			got, err := c.RecordSpend(context.Background(), call)
 			switch {
 			case tc.wantAny && err == nil, !tc.wantAny && !errors.Is(err, tc.wantErr), got != tc.want:
 				t.Fatalf("RecordSpend() = %+v, %v; want %+v, %v", got, err, tc.want, tc.wantErr)
-			case err == nil && (len(a.got) != 1 || a.got[0] != TaskUsage{Id: call.ID, Model: "test-model", InputTokens: 100_000, OutputTokens: 10_000}):
+			case err == nil && (len(a.got) != 1 || a.got[0] != agentsclient.TaskUsage{Id: call.ID, Model: "test-model", InputTokens: 100_000, OutputTokens: 10_000}):
 				t.Errorf("the API was sent %+v, want the call", a.got)
 			}
 		})

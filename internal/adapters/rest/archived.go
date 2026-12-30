@@ -11,13 +11,15 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/codeapi"
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/repos"
 )
 
 // ArchiveBranch archives a branch for the viewer at the head If-Match names, and names the archived branch.
-func (a api) ArchiveBranch(ctx context.Context, req ArchiveBranchRequestObject) (ArchiveBranchResponseObject, error) {
+func (a api) ArchiveBranch(ctx context.Context, req codeapi.ArchiveBranchRequestObject) (codeapi.ArchiveBranchResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -35,12 +37,12 @@ func (a api) ArchiveBranch(ctx context.Context, req ArchiveBranchRequestObject) 
 		return nil, archiveFail(err)
 	}
 	location := archivedBranchPath(req.Org, req.Repo, id)
-	return ArchiveBranch204Response{Headers: ArchiveBranch204ResponseHeaders{Location: &location}}, nil
+	return codeapi.ArchiveBranch204Response{Headers: codeapi.ArchiveBranch204ResponseHeaders{Location: &location}}, nil
 }
 
 // RestoreBranch restores an archived branch for the viewer, under the name its body gives or its own, and names the
 // live branch.
-func (a api) RestoreBranch(ctx context.Context, req RestoreBranchRequestObject) (RestoreBranchResponseObject, error) {
+func (a api) RestoreBranch(ctx context.Context, req codeapi.RestoreBranchRequestObject) (codeapi.RestoreBranchResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -58,7 +60,7 @@ func (a api) RestoreBranch(ctx context.Context, req RestoreBranchRequestObject) 
 		return nil, restoreFail(err)
 	}
 	location := BaseURL + "/orgs/" + url.PathEscape(req.Org) + "/repos/" + url.PathEscape(req.Repo) + "/branches/" + url.PathEscape(name)
-	return RestoreBranch201JSONResponse{Body: RestoredBranch{Id: req.ArchivedBranchID, Name: name}, Headers: RestoreBranch201ResponseHeaders{Location: location}}, nil
+	return codeapi.RestoreBranch201JSONResponse{Body: codeapi.RestoredBranch{Id: req.ArchivedBranchID, Name: name}, Headers: codeapi.RestoreBranch201ResponseHeaders{Location: location}}, nil
 }
 
 // restoreFail is fail for restorings: 409 for a restoring Cobranch won't make, under a name a live branch has
@@ -103,7 +105,7 @@ const (
 
 // GetDeletedBranch finds the branch of a name archived last, as a deleted branch: deprecated, the archived branch its
 // Link names takes its place.
-func (a api) GetDeletedBranch(ctx context.Context, req GetDeletedBranchRequestObject) (GetDeletedBranchResponseObject, error) {
+func (a api) GetDeletedBranch(ctx context.Context, req codeapi.GetDeletedBranchRequestObject) (codeapi.GetDeletedBranchResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -118,25 +120,25 @@ func (a api) GetDeletedBranch(ctx context.Context, req GetDeletedBranchRequestOb
 	}
 	deprecation, sunset := deletedBranchDeprecation, deletedBranchSunset
 	link := "<" + archivedBranchPath(req.Org, req.Repo, b.ID) + `>; rel="successor-version"`
-	return GetDeletedBranch200JSONResponse{Body: deletedBranch(b),
-		Headers: GetDeletedBranch200ResponseHeaders{Deprecation: &deprecation, Sunset: &sunset, Link: &link}}, nil
+	return codeapi.GetDeletedBranch200JSONResponse{Body: deletedBranch(b),
+		Headers: codeapi.GetDeletedBranch200ResponseHeaders{Deprecation: &deprecation, Sunset: &sunset, Link: &link}}, nil
 }
 
 // deletedBranch is b as the deprecated route shows it.
-func deletedBranch(b code.ArchivedBranch) DeletedBranch {
-	out := DeletedBranch{Name: b.Name, Head: b.Head, CreatedAt: b.CreatedAt.UTC(), DeletedAt: b.ArchivedAt.UTC(), DeletedBy: principal(b.ArchivedBy)}
+func deletedBranch(b code.ArchivedBranch) codeapi.DeletedBranch {
+	out := codeapi.DeletedBranch{Name: b.Name, Head: b.Head, CreatedAt: b.CreatedAt.UTC(), DeletedAt: b.ArchivedAt.UTC(), DeletedBy: principal(b.ArchivedBy)}
 	if b.Commit != nil {
 		c := commit(*b.Commit)
 		out.Commit = &c
 	}
 	if m := b.Merge; m != nil {
-		out.Merge = &BranchMerge{Head: m.Head, By: principal(m.By), At: m.At.UTC()}
+		out.Merge = &commonapi.BranchMerge{Head: m.Head, By: principal(m.By), At: m.At.UTC()}
 	}
 	return out
 }
 
 // GetNumberedBranch finds one of the repository's branches by its number, live or archived.
-func (a api) GetNumberedBranch(ctx context.Context, req GetNumberedBranchRequestObject) (GetNumberedBranchResponseObject, error) {
+func (a api) GetNumberedBranch(ctx context.Context, req codeapi.GetNumberedBranchRequestObject) (codeapi.GetNumberedBranchResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -149,13 +151,13 @@ func (a api) GetNumberedBranch(ctx context.Context, req GetNumberedBranchRequest
 	if err != nil {
 		return nil, fail(err, "branch")
 	}
-	return GetNumberedBranch200JSONResponse{Number: req.Number, Id: b.ID, Name: b.Name, Archived: b.Archived}, nil
+	return codeapi.GetNumberedBranch200JSONResponse{Number: req.Number, Id: b.ID, Name: b.Name, Archived: b.Archived}, nil
 }
 
 // archivedBranch is b as the API shows it.
-func archivedBranch(b code.ArchivedBranch) ArchivedBranch {
-	out := ArchivedBranch{Id: b.ID, Number: int32(b.Number), Name: b.Name, Head: b.Head, CreatedAt: b.CreatedAt.UTC(), ArchivedAt: b.ArchivedAt.UTC(),
-		ArchivedBy: principal(b.ArchivedBy), Cause: ArchiveCause(b.Cause), AheadCount: b.Ahead, Merged: b.Merged()}
+func archivedBranch(b code.ArchivedBranch) codeapi.ArchivedBranch {
+	out := codeapi.ArchivedBranch{Id: b.ID, Number: int32(b.Number), Name: b.Name, Head: b.Head, CreatedAt: b.CreatedAt.UTC(), ArchivedAt: b.ArchivedAt.UTC(),
+		ArchivedBy: principal(b.ArchivedBy), Cause: codeapi.ArchiveCause(b.Cause), AheadCount: b.Ahead, Merged: b.Merged()}
 	if b.Base != "" {
 		out.Base = &b.Base
 	}
@@ -164,7 +166,7 @@ func archivedBranch(b code.ArchivedBranch) ArchivedBranch {
 		out.Commit = &c
 	}
 	if m := b.Merge; m != nil {
-		out.Merge = &BranchMerge{Head: m.Head, By: principal(m.By), At: m.At.UTC()}
+		out.Merge = &commonapi.BranchMerge{Head: m.Head, By: principal(m.By), At: m.At.UTC()}
 	}
 	if b.AutoMergeEnded != nil {
 		ended := autoMergeEnded(*b.AutoMergeEnded)
@@ -198,7 +200,7 @@ func (a api) followArchivedBranch(ctx context.Context, v repos.Viewer, repo repo
 
 // GetArchivedBranch reads one of the repository's archived branches by its ID, with the issues it worked on; with
 // If-None-Match and wait, once either changes.
-func (a api) GetArchivedBranch(ctx context.Context, req GetArchivedBranchRequestObject) (GetArchivedBranchResponseObject, error) {
+func (a api) GetArchivedBranch(ctx context.Context, req codeapi.GetArchivedBranchRequestObject) (codeapi.GetArchivedBranchResponseObject, error) {
 	v, repo, waits, err := a.codeList(ctx, req.Org, req.Repo, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -212,7 +214,7 @@ func (a api) GetArchivedBranch(ctx context.Context, req GetArchivedBranchRequest
 		return shownArchivedBranch{b, links}, failIssue(err)
 	}, func(ctx context.Context) (<-chan shownArchivedBranch, error) {
 		return a.followArchivedBranch(ctx, v, repo, req.ArchivedBranchID)
-	}, func(branchView shownArchivedBranch) (GetArchivedBranchResponseObject, bool, error) {
+	}, func(branchView shownArchivedBranch) (codeapi.GetArchivedBranchResponseObject, bool, error) {
 		out := archivedBranch(branchView.branch)
 		linked := mapAll(branchView.links, branchIssue)
 		out.Issues = &linked
@@ -225,15 +227,15 @@ func (a api) GetArchivedBranch(ctx context.Context, req GetArchivedBranchRequest
 		// Its head leads, as a live branch's ETag's does, so the tag names the branch a deletion for good expects.
 		etag := `"` + branchView.branch.Head + "-" + strings.Trim(digest, `"`) + `"`
 		if matches(req.Params.IfNoneMatch, etag) {
-			return GetArchivedBranch304Response{Headers: GetArchivedBranch304ResponseHeaders{ETag: etag}}, true, nil
+			return codeapi.GetArchivedBranch304Response{Headers: codeapi.GetArchivedBranch304ResponseHeaders{ETag: etag}}, true, nil
 		}
-		return GetArchivedBranch200JSONResponse{Body: out, Headers: GetArchivedBranch200ResponseHeaders{ETag: etag}}, false, nil
+		return codeapi.GetArchivedBranch200JSONResponse{Body: out, Headers: codeapi.GetArchivedBranch200ResponseHeaders{ETag: etag}}, false, nil
 	})
 }
 
 // DeleteArchivedBranch deletes one of the repository's archived branches for good for the viewer, at the head If-Match
 // names.
-func (a api) DeleteArchivedBranch(ctx context.Context, req DeleteArchivedBranchRequestObject) (DeleteArchivedBranchResponseObject, error) {
+func (a api) DeleteArchivedBranch(ctx context.Context, req codeapi.DeleteArchivedBranchRequestObject) (codeapi.DeleteArchivedBranchResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -253,7 +255,7 @@ func (a api) DeleteArchivedBranch(ctx context.Context, req DeleteArchivedBranchR
 	if err := a.code.DeleteArchivedBranch(ctx, v, repo.ID, req.ArchivedBranchID, head); err != nil {
 		return nil, deleteArchivedFail(err)
 	}
-	return DeleteArchivedBranch204Response{}, nil
+	return codeapi.DeleteArchivedBranch204Response{}, nil
 }
 
 // deleteArchivedFail is fail for deletions for good: 412 for an archived branch at another head than If-Match named,
@@ -271,7 +273,7 @@ func deleteArchivedFail(err error) error {
 
 // ListArchivedBranches lists a page of the repository's archived branches that the query keeps, and links the next;
 // with If-None-Match and wait, once the page changes.
-func (a api) ListArchivedBranches(ctx context.Context, req ListArchivedBranchesRequestObject) (ListArchivedBranchesResponseObject, error) {
+func (a api) ListArchivedBranches(ctx context.Context, req codeapi.ListArchivedBranchesRequestObject) (codeapi.ListArchivedBranchesResponseObject, error) {
 	v, repo, waits, err := a.codeList(ctx, req.Org, req.Repo, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -286,8 +288,8 @@ func (a api) ListArchivedBranches(ctx context.Context, req ListArchivedBranchesR
 	}, func(ctx context.Context) (<-chan code.ArchivedPage, error) {
 		pages, err := a.code.FollowArchivedBranches(ctx, v, repo.ID, filter, before, limit)
 		return pages, fail(err, "repository")
-	}, func(page code.ArchivedPage) (ListArchivedBranchesResponseObject, bool, error) {
-		out := ListArchivedBranches200JSONResponse{}
+	}, func(page code.ArchivedPage) (codeapi.ListArchivedBranchesResponseObject, bool, error) {
+		out := codeapi.ListArchivedBranches200JSONResponse{}
 		out.Body.Branches = mapAll(page.Branches, archivedBranch)
 		out.Body.ArchivedCount = page.ArchivedCount
 		if page.Next != (code.ArchivedCursor{}) {
@@ -299,7 +301,7 @@ func (a api) ListArchivedBranches(ctx context.Context, req ListArchivedBranchesR
 			return nil, false, err
 		}
 		if matches(req.Params.IfNoneMatch, etag) {
-			return ListArchivedBranches304Response{Headers: ListArchivedBranches304ResponseHeaders{ETag: etag}}, true, nil
+			return codeapi.ListArchivedBranches304Response{Headers: codeapi.ListArchivedBranches304ResponseHeaders{ETag: etag}}, true, nil
 		}
 		out.Headers.ETag = etag
 		return out, false, nil
@@ -307,7 +309,7 @@ func (a api) ListArchivedBranches(ctx context.Context, req ListArchivedBranchesR
 }
 
 // archivedQuery is the page of archived branches p asks for: what it keeps, where it starts and how long it is.
-func archivedQuery(p ListArchivedBranchesParams) (code.ArchivedFilter, code.ArchivedCursor, int, error) {
+func archivedQuery(p codeapi.ListArchivedBranchesParams) (code.ArchivedFilter, code.ArchivedCursor, int, error) {
 	filter := code.ArchivedFilter{Merged: p.Merged}
 	if p.Name != nil {
 		filter.NamePart = *p.Name
@@ -343,7 +345,7 @@ func archivedQuery(p ListArchivedBranchesParams) (code.ArchivedFilter, code.Arch
 
 // archivedNext is the query of the page of archived branches after the one that ends at next, kept and as long as p
 // asked.
-func archivedNext(p ListArchivedBranchesParams, next code.ArchivedCursor) url.Values {
+func archivedNext(p codeapi.ListArchivedBranchesParams, next code.ArchivedCursor) url.Values {
 	q := url.Values{"cursor": {strconv.FormatInt(next.At.UnixMicro(), 10) + "." + next.ID.String()}}
 	if p.Name != nil {
 		q.Set("name", *p.Name)

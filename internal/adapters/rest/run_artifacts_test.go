@@ -10,6 +10,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/jobsapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/jobs"
@@ -87,7 +89,7 @@ func refusedBy(holder string) func(*testing.T, *orgFixture, []byte) {
 	return func(t *testing.T, _ *orgFixture, body []byte) {
 		t.Helper()
 		want := "This " + holder + " keeps 3 B of run artifacts, and this one adds 3 B: over its limit of 5 B. It wasn't kept; artifacts make room as they expire, and an administrator can raise the limit."
-		if got := decode[Problem](t, body); got.Detail == nil || *got.Detail != want {
+		if got := decode[commonapi.Problem](t, body); got.Detail == nil || *got.Detail != want {
 			t.Errorf("problem = %s, want detail %q", body, want)
 		}
 	}
@@ -96,7 +98,7 @@ func refusedBy(holder string) func(*testing.T, *orgFixture, []byte) {
 // keptImage checks a list of run #1's artifacts: image alone, which expires the installation's day after it was kept.
 func keptImage(t *testing.T, _ *orgFixture, body []byte) {
 	t.Helper()
-	got := decode[RunArtifacts](t, body).Artifacts
+	got := decode[jobsapi.RunArtifacts](t, body).Artifacts
 	if len(got) != 1 || got[0].Name != "image" || got[0].SizeBytes != 3 || got[0].DownloadURL != nil || got[0].Held ||
 		got[0].ExpiresAt == nil || !got[0].ExpiresAt.Equal(time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)) {
 		t.Errorf("artifacts = %s", body)
@@ -111,13 +113,13 @@ func TestRunArtifactsAPI(t *testing.T) {
 		{name: "a run registers where the store signs", viewer: withArtifacts(true, nil), method: http.MethodPost, path: fixed(own),
 			body: `{"name":"report","sizeBytes":3,"saveOnFailures":true}`, wantStatus: 201,
 			wantHeader: http.Header{"Location": {own + "/report"}}, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[RunArtifactUpload](t, body); got.UploadURL == nil || *got.UploadURL != "https://store.example/report?PUT" {
+				if got := decode[jobsapi.RunArtifactUpload](t, body); got.UploadURL == nil || *got.UploadURL != "https://store.example/report?PUT" {
 					t.Errorf("upload = %s", body)
 				}
 			}},
 		{name: "a run registers where the store signs none", viewer: withArtifacts(false, nil), method: http.MethodPost, path: fixed(own),
 			body: `{"name":"report","sizeBytes":3}`, wantStatus: 201, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[RunArtifactUpload](t, body); got.UploadURL != nil {
+				if got := decode[jobsapi.RunArtifactUpload](t, body); got.UploadURL != nil {
 					t.Errorf("upload = %s, want no URL", body)
 				}
 			}},
@@ -144,7 +146,7 @@ func TestRunArtifactsAPI(t *testing.T) {
 			check: keptImage},
 		{name: "one, with its URL where the store signs", viewer: withArtifacts(true, maxReading), method: http.MethodGet, path: fixed(kept + "/image"),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[RunArtifact](t, body); got.DownloadURL == nil || *got.DownloadURL != "https://store.example/image?GET" {
+				if got := decode[jobsapi.RunArtifact](t, body); got.DownloadURL == nil || *got.DownloadURL != "https://store.example/image?GET" {
 					t.Errorf("artifact = %s", body)
 				}
 			}},

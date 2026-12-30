@@ -9,13 +9,15 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/codeapi"
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/code/codetest"
 )
 
 // commitNames lists the first letters of commits' names.
-func commitNames(commits []Commit) []string {
+func commitNames(commits []commonapi.Commit) []string {
 	var out []string
 	for _, c := range commits {
 		out = append(out, c.Sha[:1])
@@ -25,7 +27,7 @@ func commitNames(commits []Commit) []string {
 
 // commitPage is a page of a branch's history.
 type commitPage struct {
-	Commits []Commit
+	Commits []commonapi.Commit
 	Total   *int
 }
 
@@ -96,7 +98,7 @@ func TestBranchArchivePolicyAPI(t *testing.T) {
 			}},
 		{name: "the branches, main without the policy", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/repos/website/branches"), wantStatus: 200,
 			before: weekAfterMerging, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				for _, b := range decode[struct{ Branches []Branch }](t, body).Branches {
+				for _, b := range decode[struct{ Branches []commonapi.Branch }](t, body).Branches {
 					if (b.ArchivePolicy == nil) != (b.Name == "main") {
 						t.Errorf("%s's archivePolicy = %+v", b.Name, b.ArchivePolicy)
 					}
@@ -110,7 +112,7 @@ func TestBranchesAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "the branches, main first", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/repos/website/branches"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[struct{ Branches []Branch }](t, body).Branches
+				got := decode[struct{ Branches []commonapi.Branch }](t, body).Branches
 				if len(got) != 3 || got[0].Name != "main" || got[0].Commit == nil || got[0].Commit.Sha != shaOf("c") || got[1].Name != "feature" ||
 					got[2].Name != "feature/login" {
 					t.Errorf("branches = %s", body)
@@ -140,7 +142,7 @@ func TestBranchesAPI(t *testing.T) {
 		{name: "a branch named with a slash, escaped, that no push has worked out", viewer: olivia, method: "GET",
 			path: fixed("/v1/orgs/acme/repos/website/branches/feature%2Flogin"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if b := decode[Branch](t, body); b.Name != "feature/login" || b.Status == nil || *b.Status != BranchStatusProcessing || b.Ahead != nil ||
+				if b := decode[commonapi.Branch](t, body); b.Name != "feature/login" || b.Status == nil || *b.Status != commonapi.BranchStatusProcessing || b.Ahead != nil ||
 					b.SettingsError == nil || *b.SettingsError != "/cobranch.yaml line 3: jobs is a map of jobs by name" {
 					t.Errorf("feature/login = %s, want it processing, with no facts and its file's error", body)
 				}
@@ -273,7 +275,7 @@ func TestCommitAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "a commit with its push", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/repos/website/commits/" + shaOf("c")), wantStatus: 200,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				c := decode[Commit](t, body)
+				c := decode[commonapi.Commit](t, body)
 				if c.Sha != shaOf("c") || !slices.Equal(c.Parents, []string{shaOf("b")}) || c.Push == nil || c.Push.Id != f.push.ID ||
 					c.Push.Pusher == nil || c.Push.Pusher.DisplayName != "Olivia" || c.Push.Transport != "https" ||
 					!slices.Equal(c.Push.Branches, []string{"main", "feature"}) || c.Author.Principal == nil || c.Author.Principal.Id != f.olivia.User.ID {
@@ -288,7 +290,7 @@ func TestCommitAPI(t *testing.T) {
 			}},
 		{name: "a commit no branch brought leaves its branch out", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/repos/website/commits/" + shaOf("c")),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if decode[Commit](t, body).Branch != nil || strings.Contains(string(body), `"branch"`) {
+				if decode[commonapi.Commit](t, body).Branch != nil || strings.Contains(string(body), `"branch"`) {
 					t.Errorf("commit = %s, want no branch", body)
 				}
 			}},
@@ -354,7 +356,7 @@ func broughtBy(branch code.CommitBranch) func(f *orgFixture) {
 // cameWith checks that the commit answered came with the branch of id and name, archived or not.
 func cameWith(id uuid.UUID, name string, archived bool) func(t *testing.T, f *orgFixture, body []byte) {
 	return func(t *testing.T, _ *orgFixture, body []byte) {
-		if b := decode[Commit](t, body).Branch; b == nil || b.Id != id || b.Name != name || b.Archived != archived {
+		if b := decode[commonapi.Commit](t, body).Branch; b == nil || b.Id != id || b.Name != name || b.Archived != archived {
 			t.Errorf("commit = %s, want it brought by %s %s, archived %t", body, name, id, archived)
 		}
 	}
@@ -369,7 +371,7 @@ func asked(method code.MergeMethod, bypass bool) func(t *testing.T, f *orgFixtur
 		if len(f.objects.Merges) != 1 || f.objects.Merges[0] != want {
 			t.Errorf("the Git server was asked for %+v, want %+v", f.objects.Merges, want)
 		}
-		if got := decode[MergeResult](t, body); got != (MergeResult{Base: "main", Head: shaOf("d"), CommitSHA: shaOf("d")}) {
+		if got := decode[codeapi.MergeResult](t, body); got != (codeapi.MergeResult{Base: "main", Head: shaOf("d"), CommitSHA: shaOf("d")}) {
 			t.Errorf("merge = %s, want main at feature's head", body)
 		}
 	}

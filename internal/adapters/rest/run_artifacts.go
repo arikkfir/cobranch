@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strconv"
 
+	"cobranch.dev/internal/adapters/rest/jobsapi"
 	"cobranch.dev/internal/services/code"
 )
 
@@ -14,7 +15,7 @@ func runArtifactLocation(org, repo string, number int64, name string) string {
 }
 
 // ListRunArtifacts answers the artifacts one of the repository's runs kept.
-func (a api) ListRunArtifacts(ctx context.Context, req ListRunArtifactsRequestObject) (ListRunArtifactsResponseObject, error) {
+func (a api) ListRunArtifacts(ctx context.Context, req jobsapi.ListRunArtifactsRequestObject) (jobsapi.ListRunArtifactsResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -23,11 +24,11 @@ func (a api) ListRunArtifacts(ctx context.Context, req ListRunArtifactsRequestOb
 	if err != nil {
 		return nil, fail(err, "run")
 	}
-	return ListRunArtifacts200JSONResponse{Artifacts: mapAll(artifacts, runArtifact)}, nil
+	return jobsapi.ListRunArtifacts200JSONResponse{Artifacts: mapAll(artifacts, runArtifact)}, nil
 }
 
 // RegisterRunArtifact registers an artifact the run the request comes from is about to upload, and answers where.
-func (a api) RegisterRunArtifact(ctx context.Context, req RegisterRunArtifactRequestObject) (RegisterRunArtifactResponseObject, error) {
+func (a api) RegisterRunArtifact(ctx context.Context, req jobsapi.RegisterRunArtifactRequestObject) (jobsapi.RegisterRunArtifactResponseObject, error) {
 	if _, err := viewer(ctx); err != nil {
 		return nil, err
 	}
@@ -40,7 +41,7 @@ func (a api) RegisterRunArtifact(ctx context.Context, req RegisterRunArtifactReq
 	if err != nil {
 		return nil, fail(err, "run")
 	}
-	out := RegisterRunArtifact201JSONResponse{Headers: RegisterRunArtifact201ResponseHeaders{
+	out := jobsapi.RegisterRunArtifact201JSONResponse{Headers: jobsapi.RegisterRunArtifact201ResponseHeaders{
 		Location: runArtifactLocation(req.Org, req.Repo, req.Number, req.Body.Name)}}
 	if uploadURL != "" {
 		out.Body.UploadURL = &uploadURL
@@ -49,7 +50,7 @@ func (a api) RegisterRunArtifact(ctx context.Context, req RegisterRunArtifactReq
 }
 
 // UploadRunArtifact writes the archive of an artifact the run the request comes from registered.
-func (a api) UploadRunArtifact(ctx context.Context, req UploadRunArtifactRequestObject) (UploadRunArtifactResponseObject, error) {
+func (a api) UploadRunArtifact(ctx context.Context, req jobsapi.UploadRunArtifactRequestObject) (jobsapi.UploadRunArtifactResponseObject, error) {
 	if _, err := viewer(ctx); err != nil {
 		return nil, err
 	}
@@ -60,11 +61,11 @@ func (a api) UploadRunArtifact(ctx context.Context, req UploadRunArtifactRequest
 	if err := a.code.WriteRunArtifact(ctx, repo.ID, req.Number, req.Artifact, req.Body); err != nil {
 		return nil, fail(err, "artifact")
 	}
-	return UploadRunArtifact204Response{}, nil
+	return jobsapi.UploadRunArtifact204Response{}, nil
 }
 
 // GetRunArtifact answers an artifact a run kept, with a URL of the object store that answers its archive, if it signs one.
-func (a api) GetRunArtifact(ctx context.Context, req GetRunArtifactRequestObject) (GetRunArtifactResponseObject, error) {
+func (a api) GetRunArtifact(ctx context.Context, req jobsapi.GetRunArtifactRequestObject) (jobsapi.GetRunArtifactResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -77,11 +78,11 @@ func (a api) GetRunArtifact(ctx context.Context, req GetRunArtifactRequestObject
 	if signedURL != "" {
 		out.DownloadURL = &signedURL
 	}
-	return GetRunArtifact200JSONResponse(out), nil
+	return jobsapi.GetRunArtifact200JSONResponse(out), nil
 }
 
 // GetRunArtifactContent answers the archive of an artifact a run kept: a redirect to the object store, or the archive.
-func (a api) GetRunArtifactContent(ctx context.Context, req GetRunArtifactContentRequestObject) (GetRunArtifactContentResponseObject, error) {
+func (a api) GetRunArtifactContent(ctx context.Context, req jobsapi.GetRunArtifactContentRequestObject) (jobsapi.GetRunArtifactContentResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -91,17 +92,17 @@ func (a api) GetRunArtifactContent(ctx context.Context, req GetRunArtifactConten
 		return nil, fail(err, "artifact")
 	}
 	if signedURL != "" {
-		return GetRunArtifactContent302Response{Headers: GetRunArtifactContent302ResponseHeaders{Location: signedURL}}, nil
+		return jobsapi.GetRunArtifactContent302Response{Headers: jobsapi.GetRunArtifactContent302ResponseHeaders{Location: signedURL}}, nil
 	}
 	_, body, err := a.code.OpenRunArtifact(ctx, v, repo.ID, req.Number, req.Artifact)
 	if err != nil {
 		return nil, fail(err, "artifact")
 	}
-	return GetRunArtifactContent200ApplicationxTarResponse{Body: body, ContentLength: artifact.Size,
-		Headers: GetRunArtifactContent200ResponseHeaders{ContentDisposition: `attachment; filename="` + artifact.Name + `.tar"`}}, nil
+	return jobsapi.GetRunArtifactContent200ApplicationxTarResponse{Body: body, ContentLength: artifact.Size,
+		Headers: jobsapi.GetRunArtifactContent200ResponseHeaders{ContentDisposition: `attachment; filename="` + artifact.Name + `.tar"`}}, nil
 }
 
 // runArtifact is a as the API shows it.
-func runArtifact(a code.RunArtifact) RunArtifact {
-	return RunArtifact{Name: a.Name, SizeBytes: a.Size, CreatedAt: a.CreatedAt.UTC(), ExpiresAt: utc(a.ExpiresAt), Held: a.Held}
+func runArtifact(a code.RunArtifact) jobsapi.RunArtifact {
+	return jobsapi.RunArtifact{Name: a.Name, SizeBytes: a.Size, CreatedAt: a.CreatedAt.UTC(), ExpiresAt: utc(a.ExpiresAt), Held: a.Held}
 }

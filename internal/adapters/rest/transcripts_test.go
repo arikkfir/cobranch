@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"cobranch.dev/internal/adapters/rest/agentsapi"
 	"cobranch.dev/internal/adapters/server"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/auth"
@@ -59,7 +60,7 @@ func appended(n int, body string) func(f *orgFixture) string {
 func wantEntries(seqs ...int) func(t *testing.T, f *orgFixture, body []byte) {
 	return func(t *testing.T, _ *orgFixture, body []byte) {
 		t.Helper()
-		page := decode[struct{ Entries []TranscriptEntry }](t, body)
+		page := decode[struct{ Entries []agentsapi.TranscriptEntry }](t, body)
 		got := []int{}
 		for _, e := range page.Entries {
 			got = append(got, e.Seq)
@@ -75,7 +76,7 @@ func TestMyTask(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "a task token's", viewer: working(2), method: "GET", path: fixed("/v1/me/task"), wantStatus: 200,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				mine := decode[MyTask](t, body)
+				mine := decode[agentsapi.MyTask](t, body)
 				if mine.OrganizationSlug != "acme" || mine.Task.Number != 2 || mine.Task.Agent.Id != f.scout.ID || mine.AgentInstructions != "Be brief." ||
 					mine.AgentEmail != agents.Email(f.scout.ID) || mine.IssueNumber != nil || mine.IssueKey != nil || mine.Drive != nil {
 					t.Errorf("my task = %s", body)
@@ -83,7 +84,7 @@ func TestMyTask(t *testing.T) {
 			}},
 		{name: "an issue's task's", viewer: withScoutsIssue(working(4)), method: "GET", path: fixed("/v1/me/task"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if mine := decode[MyTask](t, body); mine.Task.Number != 4 || mine.IssueNumber == nil || *mine.IssueNumber != 1 ||
+				if mine := decode[agentsapi.MyTask](t, body); mine.Task.Number != 4 || mine.IssueNumber == nil || *mine.IssueNumber != 1 ||
 					mine.IssueKey == nil || *mine.IssueKey != "ACME" || mine.Drive == nil || mine.Drive.BranchTaskNumber != nil {
 					t.Errorf("my task = %s", body)
 				}
@@ -99,14 +100,14 @@ func TestTranscriptAPI(t *testing.T) {
 		{name: "append", viewer: working(1), method: "POST", path: path, body: `{"seq":1,"kind":"input","body":{"text":"Tidy up","n":12345678901234567890}}`,
 			wantStatus: 201, wantTag: `"1-`, wantHeader: http.Header{"Location": {"/v1/orgs/acme/tasks/1/transcript/1"}},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				e := decode[TranscriptEntry](t, body)
+				e := decode[agentsapi.TranscriptEntry](t, body)
 				if e.Seq != 1 || e.Kind != "input" || string(e.Body) != `{"text":"Tidy up","n":12345678901234567890}` {
 					t.Errorf("entry = %s", body)
 				}
 			}},
 		{name: "append again", viewer: working(1), method: "POST", path: path, bodyOf: appended(1, `{"seq":1,"kind":"result","body":{}}`),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if e := decode[TranscriptEntry](t, body); e.Kind != "turn" {
+				if e := decode[agentsapi.TranscriptEntry](t, body); e.Kind != "turn" {
 					t.Errorf("entry = %s, want the one there", body)
 				}
 			}},

@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 
+	"cobranch.dev/internal/adapters/rest/codeapi"
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/services/code"
 )
 
@@ -14,7 +16,7 @@ import (
 var errAutoMergeOff = refuse(http.StatusNotFound, "auto_merge.off", "The branch's auto-merge is off.")
 
 // GetAutoMerge reads the branch's auto-merge while it is on, or 304 while the caller holds it.
-func (a api) GetAutoMerge(ctx context.Context, req GetAutoMergeRequestObject) (GetAutoMergeResponseObject, error) {
+func (a api) GetAutoMerge(ctx context.Context, req codeapi.GetAutoMergeRequestObject) (codeapi.GetAutoMergeResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -25,14 +27,14 @@ func (a api) GetAutoMerge(ctx context.Context, req GetAutoMergeRequestObject) (G
 	}
 	etag := autoMergeTag(am)
 	if matches(req.Params.IfNoneMatch, etag) {
-		return GetAutoMerge304Response{Headers: GetAutoMerge304ResponseHeaders{ETag: etag}}, nil
+		return codeapi.GetAutoMerge304Response{Headers: codeapi.GetAutoMerge304ResponseHeaders{ETag: etag}}, nil
 	}
-	return GetAutoMerge200JSONResponse{Body: autoMerge(am), Headers: GetAutoMerge200ResponseHeaders{ETag: etag}}, nil
+	return codeapi.GetAutoMerge200JSONResponse{Body: autoMerge(am), Headers: codeapi.GetAutoMerge200ResponseHeaders{ETag: etag}}, nil
 }
 
 // EnableAutoMerge turns the branch's auto-merge on for the viewer: a new one under If-None-Match *, or the one
 // If-Match names, which they take over or change the method of.
-func (a api) EnableAutoMerge(ctx context.Context, req EnableAutoMergeRequestObject) (EnableAutoMergeResponseObject, error) {
+func (a api) EnableAutoMerge(ctx context.Context, req codeapi.EnableAutoMergeRequestObject) (codeapi.EnableAutoMergeResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -50,13 +52,13 @@ func (a api) EnableAutoMerge(ctx context.Context, req EnableAutoMergeRequestObje
 		return nil, autoMergeFail(err)
 	}
 	if version == 0 {
-		return EnableAutoMerge201JSONResponse{Body: autoMerge(am), Headers: EnableAutoMerge201ResponseHeaders{ETag: autoMergeTag(am)}}, nil
+		return codeapi.EnableAutoMerge201JSONResponse{Body: autoMerge(am), Headers: codeapi.EnableAutoMerge201ResponseHeaders{ETag: autoMergeTag(am)}}, nil
 	}
-	return EnableAutoMerge200JSONResponse{Body: autoMerge(am), Headers: EnableAutoMerge200ResponseHeaders{ETag: autoMergeTag(am)}}, nil
+	return codeapi.EnableAutoMerge200JSONResponse{Body: autoMerge(am), Headers: codeapi.EnableAutoMerge200ResponseHeaders{ETag: autoMergeTag(am)}}, nil
 }
 
 // DisableAutoMerge turns the branch's auto-merge off while it is still the one If-Match names.
-func (a api) DisableAutoMerge(ctx context.Context, req DisableAutoMergeRequestObject) (DisableAutoMergeResponseObject, error) {
+func (a api) DisableAutoMerge(ctx context.Context, req codeapi.DisableAutoMergeRequestObject) (codeapi.DisableAutoMergeResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -72,7 +74,7 @@ func (a api) DisableAutoMerge(ctx context.Context, req DisableAutoMergeRequestOb
 	if err := a.code.DisableAutoMerge(ctx, v, repo.ID, req.BranchName, version); err != nil {
 		return nil, autoMergeFail(err)
 	}
-	return DisableAutoMerge204Response{}, nil
+	return codeapi.DisableAutoMerge204Response{}, nil
 }
 
 // autoMergeFail answers a read or a change of an auto-merge that failed: 404 auto_merge.off for one that is off, 412
@@ -89,7 +91,7 @@ func autoMergeFail(err error) error {
 
 // autoMergePrecondition is the version of the auto-merge a change names: 0, a new one, for If-None-Match *, and the
 // one If-Match names otherwise; neither is refused with 428, and both with 400.
-func autoMergePrecondition(ifMatchHeader *IfMatchAutoMerge, ifNoneMatch *IfNoneMatchAutoMerge) (int64, error) {
+func autoMergePrecondition(ifMatchHeader *codeapi.IfMatchAutoMerge, ifNoneMatch *codeapi.IfNoneMatchAutoMerge) (int64, error) {
 	match, err := autoMergeMatch(ifMatchHeader)
 	none := ifNoneMatch != nil && strings.TrimSpace(*ifNoneMatch) != ""
 	switch {
@@ -109,7 +111,7 @@ func autoMergePrecondition(ifMatchHeader *IfMatchAutoMerge, ifNoneMatch *IfNoneM
 
 // autoMergeMatch is the version of the auto-merge If-Match names: 0 without the header, code.AnyAutoMerge for *, and a
 // refusal with 412 for a tag that names no version, a weak one included, since If-Match compares strongly.
-func autoMergeMatch(header *IfMatchAutoMerge) (int64, error) {
+func autoMergeMatch(header *codeapi.IfMatchAutoMerge) (int64, error) {
 	if header == nil || strings.TrimSpace(*header) == "" {
 		return 0, nil
 	}
@@ -132,25 +134,25 @@ func autoMergeTag(am code.AutoMerge) string {
 }
 
 // autoMerge is am as the API shows it.
-func autoMerge(am code.AutoMerge) AutoMerge {
+func autoMerge(am code.AutoMerge) commonapi.AutoMerge {
 	holder := am.Holder
-	out := AutoMerge{Holder: *principal(&holder), Since: am.Since.UTC(), Version: am.Version}
+	out := commonapi.AutoMerge{Holder: *principal(&holder), Since: am.Since.UTC(), Version: am.Version}
 	if am.Method != "" {
-		method := MergeMethod(am.Method)
+		method := commonapi.MergeMethod(am.Method)
 		out.Method = &method
 	}
 	if q := am.Queue; q != nil {
-		out.Queue = &QueuePlace{Position: q.Position}
+		out.Queue = &commonapi.QueuePlace{Position: q.Position}
 		if c := q.Candidate; c != nil {
-			out.Queue.Candidate = &QueuedCandidate{Number: c.Number, Branch: c.Branch, Commit: c.Commit, Base: c.Base, Since: c.Since.UTC()}
+			out.Queue.Candidate = &commonapi.QueuedCandidate{Number: c.Number, Branch: c.Branch, Commit: c.Commit, Base: c.Base, Since: c.Since.UTC()}
 		}
 	}
 	return out
 }
 
 // autoMergeEnded is why an auto-merge went off as the API shows it.
-func autoMergeEnded(ended code.AutoMergeEnded) AutoMergeEnded {
-	out := AutoMergeEnded{Reason: AutoMergeEndedReason(ended.Reason), At: ended.At.UTC(), By: principal(ended.By)}
+func autoMergeEnded(ended code.AutoMergeEnded) commonapi.AutoMergeEnded {
+	out := commonapi.AutoMergeEnded{Reason: commonapi.AutoMergeEndedReason(ended.Reason), At: ended.At.UTC(), By: principal(ended.By)}
 	if ended.Head != "" {
 		out.Head = &ended.Head
 	}
@@ -158,7 +160,7 @@ func autoMergeEnded(ended code.AutoMergeEnded) AutoMergeEnded {
 		out.Message = &ended.Message
 	}
 	if c := ended.Candidate; c != nil {
-		out.Candidate = &EndedCandidate{Number: c.Number, Commit: c.Commit}
+		out.Candidate = &commonapi.EndedCandidate{Number: c.Number, Commit: c.Commit}
 	}
 	out.Annotation = optional(ended.Annotation)
 	return out

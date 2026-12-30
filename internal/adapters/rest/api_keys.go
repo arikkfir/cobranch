@@ -6,20 +6,21 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/orgsapi"
 	"cobranch.dev/internal/services/orgs"
 )
 
 // apiKey is k as the API shows it.
-func apiKey(k orgs.APIKey) APIKey {
-	out := APIKey{Id: k.ID, OrgID: k.OrgID, Name: k.Name, CreatedAt: k.CreatedAt, Roles: nonNil(mapAll(k.Roles, role)), Secrets: nonNil(mapAll(k.Secrets, apiKeySecret))}
+func apiKey(k orgs.APIKey) orgsapi.APIKey {
+	out := orgsapi.APIKey{Id: k.ID, OrgID: k.OrgID, Name: k.Name, CreatedAt: k.CreatedAt, Roles: nonNil(mapAll(k.Roles, role)), Secrets: nonNil(mapAll(k.Secrets, apiKeySecret))}
 	if k.CreatedBy != uuid.Nil {
 		out.CreatedByID = &k.CreatedBy
 	}
 	return out
 }
 
-func apiKeySecret(s orgs.Secret) APIKeySecret {
-	return APIKeySecret{Id: s.ID, Hint: s.Hint, CreatedAt: s.CreatedAt, ExpiresAt: timeOrNil(s.ExpiresAt), LastUsedAt: timeOrNil(s.LastUsedAt), RevokedAt: timeOrNil(s.RevokedAt)}
+func apiKeySecret(s orgs.Secret) orgsapi.APIKeySecret {
+	return orgsapi.APIKeySecret{Id: s.ID, Hint: s.Hint, CreatedAt: s.CreatedAt, ExpiresAt: timeOrNil(s.ExpiresAt), LastUsedAt: timeOrNil(s.LastUsedAt), RevokedAt: timeOrNil(s.RevokedAt)}
 }
 
 // timeOrNil is t, or nil for the zero time, which the API leaves out.
@@ -44,7 +45,7 @@ func expiry(expiresAt *time.Time, neverExpires *bool) orgs.Expiry {
 
 // ListAPIKeys lists the organization's API keys; with If-None-Match and wait, it waits up to wait seconds for the list
 // to change before it answers 304.
-func (a api) ListAPIKeys(ctx context.Context, req ListAPIKeysRequestObject) (ListAPIKeysResponseObject, error) {
+func (a api) ListAPIKeys(ctx context.Context, req orgsapi.ListAPIKeysRequestObject) (orgsapi.ListAPIKeysResponseObject, error) {
 	v, org, waits, err := a.orgList(ctx, req.Org, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -55,19 +56,19 @@ func (a api) ListAPIKeys(ctx context.Context, req ListAPIKeysRequestObject) (Lis
 	}, func(ctx context.Context) (<-chan []orgs.APIKey, error) {
 		lists, err := a.orgs.FollowAPIKeys(ctx, v, org.ID)
 		return lists, fail(err, "organization")
-	}, func(list []orgs.APIKey) (ListAPIKeysResponseObject, bool, error) {
-		out := ListAPIKeys200JSONResponse{}
+	}, func(list []orgs.APIKey) (orgsapi.ListAPIKeysResponseObject, bool, error) {
+		out := orgsapi.ListAPIKeys200JSONResponse{}
 		out.Body.ApiKeys = nonNil(mapAll(list, apiKey))
 		return listAnswer("api_keys", out.Body, req.Params.IfNoneMatch,
-			func(etag string) ListAPIKeysResponseObject { out.Headers.ETag = etag; return out },
-			func(etag string) ListAPIKeysResponseObject {
-				return ListAPIKeys304Response{Headers: ListAPIKeys304ResponseHeaders{ETag: etag}}
+			func(etag string) orgsapi.ListAPIKeysResponseObject { out.Headers.ETag = etag; return out },
+			func(etag string) orgsapi.ListAPIKeysResponseObject {
+				return orgsapi.ListAPIKeys304Response{Headers: orgsapi.ListAPIKeys304ResponseHeaders{ETag: etag}}
 			})
 	})
 }
 
 // CreateAPIKey makes an API key and shows its first secret once.
-func (a api) CreateAPIKey(ctx context.Context, req CreateAPIKeyRequestObject) (CreateAPIKeyResponseObject, error) {
+func (a api) CreateAPIKey(ctx context.Context, req orgsapi.CreateAPIKeyRequestObject) (orgsapi.CreateAPIKeyResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -81,11 +82,11 @@ func (a api) CreateAPIKey(ctx context.Context, req CreateAPIKeyRequestObject) (C
 	if err != nil {
 		return nil, fail(err, "role")
 	}
-	return CreateAPIKey201JSONResponse{ApiKey: apiKey(key), Secret: secret}, nil
+	return orgsapi.CreateAPIKey201JSONResponse{ApiKey: apiKey(key), Secret: secret}, nil
 }
 
 // RotateAPIKey gives the key a new secret and shows it once.
-func (a api) RotateAPIKey(ctx context.Context, req RotateAPIKeyRequestObject) (RotateAPIKeyResponseObject, error) {
+func (a api) RotateAPIKey(ctx context.Context, req orgsapi.RotateAPIKeyRequestObject) (orgsapi.RotateAPIKeyResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -102,11 +103,11 @@ func (a api) RotateAPIKey(ctx context.Context, req RotateAPIKeyRequestObject) (R
 	if err != nil {
 		return nil, fail(err, "api_key")
 	}
-	return RotateAPIKey201JSONResponse{ApiKey: apiKey(key), Secret: secret}, nil
+	return orgsapi.RotateAPIKey201JSONResponse{ApiKey: apiKey(key), Secret: secret}, nil
 }
 
 // RevokeAPIKeySecret revokes one of the key's secrets.
-func (a api) RevokeAPIKeySecret(ctx context.Context, req RevokeAPIKeySecretRequestObject) (RevokeAPIKeySecretResponseObject, error) {
+func (a api) RevokeAPIKeySecret(ctx context.Context, req orgsapi.RevokeAPIKeySecretRequestObject) (orgsapi.RevokeAPIKeySecretResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -118,11 +119,11 @@ func (a api) RevokeAPIKeySecret(ctx context.Context, req RevokeAPIKeySecretReque
 	if err := a.orgs.RevokeSecret(ctx, v, org.ID, req.KeyID, req.SecretID); err != nil {
 		return nil, fail(err, "secret")
 	}
-	return RevokeAPIKeySecret204Response{}, nil
+	return orgsapi.RevokeAPIKeySecret204Response{}, nil
 }
 
 // DeleteAPIKey deletes an API key with its secrets and grants.
-func (a api) DeleteAPIKey(ctx context.Context, req DeleteAPIKeyRequestObject) (DeleteAPIKeyResponseObject, error) {
+func (a api) DeleteAPIKey(ctx context.Context, req orgsapi.DeleteAPIKeyRequestObject) (orgsapi.DeleteAPIKeyResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -134,11 +135,11 @@ func (a api) DeleteAPIKey(ctx context.Context, req DeleteAPIKeyRequestObject) (D
 	if err := a.orgs.DeleteAPIKey(ctx, v, org.ID, req.KeyID); err != nil {
 		return nil, fail(err, "api_key")
 	}
-	return DeleteAPIKey204Response{}, nil
+	return orgsapi.DeleteAPIKey204Response{}, nil
 }
 
 // GrantAPIKeyRole gives an API key another role at the organization.
-func (a api) GrantAPIKeyRole(ctx context.Context, req GrantAPIKeyRoleRequestObject) (GrantAPIKeyRoleResponseObject, error) {
+func (a api) GrantAPIKeyRole(ctx context.Context, req orgsapi.GrantAPIKeyRoleRequestObject) (orgsapi.GrantAPIKeyRoleResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -150,11 +151,11 @@ func (a api) GrantAPIKeyRole(ctx context.Context, req GrantAPIKeyRoleRequestObje
 	if err := a.orgs.GrantKeyRole(ctx, v, org.ID, req.KeyID, req.Body.RoleID); err != nil {
 		return nil, fail(err, "api_key")
 	}
-	return GrantAPIKeyRole204Response{}, nil
+	return orgsapi.GrantAPIKeyRole204Response{}, nil
 }
 
 // RevokeAPIKeyRole takes a role from an API key at the organization.
-func (a api) RevokeAPIKeyRole(ctx context.Context, req RevokeAPIKeyRoleRequestObject) (RevokeAPIKeyRoleResponseObject, error) {
+func (a api) RevokeAPIKeyRole(ctx context.Context, req orgsapi.RevokeAPIKeyRoleRequestObject) (orgsapi.RevokeAPIKeyRoleResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -166,5 +167,5 @@ func (a api) RevokeAPIKeyRole(ctx context.Context, req RevokeAPIKeyRoleRequestOb
 	if err := a.orgs.RevokeKeyRole(ctx, v, org.ID, req.KeyID, req.RoleID); err != nil {
 		return nil, fail(err, "grant")
 	}
-	return RevokeAPIKeyRole204Response{}, nil
+	return orgsapi.RevokeAPIKeyRole204Response{}, nil
 }

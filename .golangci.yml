@@ -61,6 +61,10 @@ linters:
       - path: \.resolvers\.go$
         linters: [revive]
         text: unused-parameter
+      # The server answers what its own contract deprecates, until its sunset.
+      - path: ^internal/adapters/rest/
+        linters: [staticcheck]
+        text: "SA1019: cobranch.dev/internal/adapters/rest/"
 formatters:
   enable:
     - gofmt

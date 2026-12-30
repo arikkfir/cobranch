@@ -10,6 +10,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/publicationapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/publication"
 )
@@ -74,9 +76,9 @@ func TestPublicationAPIStart(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "start one", viewer: olivia, method: "POST", path: fixed(checksPath), wantStatus: 202,
 			checkAnswer: func(t *testing.T, f *orgFixture, rec *httptest.ResponseRecorder) {
-				got := decode[PublicationCheck](t, rec.Body.Bytes())
-				if got.State != PublicationCheckStatePending || got.RepositoryID == nil || *got.RepositoryID != f.website.ID || got.CreatedByID == nil || *got.CreatedByID != f.olivia.User.ID ||
-					len(got.Sources) != 8 || got.Sources[0] != PublicationCheckSourcesGit || got.Sources[7] != PublicationCheckSourcesArtifacts || got.Clean ||
+				got := decode[commonapi.PublicationCheck](t, rec.Body.Bytes())
+				if got.State != commonapi.PublicationCheckStatePending || got.RepositoryID == nil || *got.RepositoryID != f.website.ID || got.CreatedByID == nil || *got.CreatedByID != f.olivia.User.ID ||
+					len(got.Sources) != 8 || got.Sources[0] != commonapi.PublicationCheckSourcesGit || got.Sources[7] != commonapi.PublicationCheckSourcesArtifacts || got.Clean ||
 					got.Refs != nil || got.ScannedAt != nil {
 					t.Errorf("started %s", rec.Body)
 				}
@@ -92,7 +94,7 @@ func TestPublicationAPIStart(t *testing.T) {
 				f.publicationStore.Add(publication.Check{ID: scannedID, OrgID: f.acme.ID, RepoID: f.website.ID, State: publication.StateScanning})
 			},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[PublicationCheck](t, body); got.Id != scannedID || got.State != PublicationCheckStateScanning {
+				if got := decode[commonapi.PublicationCheck](t, body); got.Id != scannedID || got.State != commonapi.PublicationCheckStateScanning {
 					t.Errorf("started %s, want the unfinished check", body)
 				}
 			}},
@@ -115,15 +117,15 @@ func TestPublicationAPIList(t *testing.T) {
 		{name: "the first page", viewer: olivia, before: withTwo, method: "GET", path: fixed(checksPath + "?limit=1"), wantStatus: 200,
 			wantHeader: http.Header{"Link": []string{`<` + second + `>; rel="next"`}},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[struct{ Checks []PublicationCheck }](t, body).Checks
-				if len(got) != 1 || got[0].Id != newer || got[0].State != PublicationCheckStateFailed || got[0].Reason == nil || *got[0].Reason != "it broke" {
+				got := decode[struct{ Checks []commonapi.PublicationCheck }](t, body).Checks
+				if len(got) != 1 || got[0].Id != newer || got[0].State != commonapi.PublicationCheckStateFailed || got[0].Reason == nil || *got[0].Reason != "it broke" {
 					t.Errorf("the page is %s", body)
 				}
 			}},
 		{name: "the page its Link names", viewer: olivia, before: withTwo, method: "GET", path: fixed(checksPath + second), wantStatus: 200,
 			wantHeader: http.Header{"Link": nil},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[struct{ Checks []PublicationCheck }](t, body).Checks
+				got := decode[struct{ Checks []commonapi.PublicationCheck }](t, body).Checks
 				if len(got) != 1 || got[0].Id != scannedID || got[0].FindingCount != 2 || got[0].OpenFindingCount != 2 || got[0].Clean {
 					t.Errorf("the page is %s", body)
 				}
@@ -153,8 +155,8 @@ func TestPublicationAPIRead(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "read one", viewer: olivia, before: withCheck, method: "GET", path: fixed(scannedPath), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[PublicationReport](t, body)
-				if got.Check.Id != scannedID || got.Check.State != PublicationCheckStateDone || got.Check.FinishedAt == nil || got.Check.Refs == nil ||
+				got := decode[publicationapi.PublicationReport](t, body)
+				if got.Check.Id != scannedID || got.Check.State != commonapi.PublicationCheckStateDone || got.Check.FinishedAt == nil || got.Check.Refs == nil ||
 					len(got.Findings) != 2 || got.Findings[0].Rule == nil || *got.Findings[0].Rule != "private-key" || got.Findings[0].Decision != nil ||
 					got.Findings[1].SecretName == nil || *got.Findings[1].SecretName != "token" || got.Findings[1].Path != nil {
 					t.Errorf("read %s", body)
@@ -182,22 +184,22 @@ func TestPublicationAPIRead(t *testing.T) {
 // and in an issue, each naming its row by ID and number, and its field or where in it, without a SHA.
 func checkRowsReport(t *testing.T, body []byte) {
 	t.Helper()
-	got := decode[PublicationReport](t, body)
+	got := decode[publicationapi.PublicationReport](t, body)
 	if got.Check.ScannedAt == nil || !got.Check.ScannedAt.Equal(now.Add(-time.Hour)) || got.Check.RunCount != 4 || got.Check.LogCount != 6 ||
 		got.Check.SkippedLogCount != 1 || got.Check.IssueCount != 2 || got.Check.CommentCount != 5 || got.Check.ArtifactCount != 1 ||
 		len(got.Findings) != 3 {
 		t.Fatalf("read %s", body)
 	}
 	for i, want := range []struct {
-		object PublicationFindingObject
+		object publicationapi.PublicationFindingObject
 		id     uuid.UUID
 		number int64
 		field  string
 		path   string
 	}{
-		{PublicationFindingObjectLog, rowsRun, 12, "", "build"},
-		{PublicationFindingObjectIssue, rowsIssue, 7, "description", ""},
-		{PublicationFindingObjectArtifact, rowsArtifact, 3, "body", ""},
+		{publicationapi.PublicationFindingObjectLog, rowsRun, 12, "", "build"},
+		{publicationapi.PublicationFindingObjectIssue, rowsIssue, 7, "description", ""},
+		{publicationapi.PublicationFindingObjectArtifact, rowsArtifact, 3, "body", ""},
 	} {
 		f := got.Findings[i]
 		if f.Object != want.object || f.ObjectSHA != nil || f.ObjectID == nil || *f.ObjectID != want.id || f.ObjectNumber == nil ||
@@ -214,8 +216,8 @@ func TestPublicationAPIDecide(t *testing.T) {
 		{name: "fix one", viewer: olivia, before: withCheck, method: "PATCH", path: fixed(keyPath), body: `{"decision":"fixed"}`, header: mergePatchAt(`"1"`),
 			wantStatus: 200, wantHeader: http.Header{"Etag": []string{`"2"`}},
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				got := decode[PublicationFinding](t, body)
-				if got.Decision == nil || *got.Decision != PublicationFindingDecisionFixed || got.DecidedByID == nil || *got.DecidedByID != f.olivia.User.ID ||
+				got := decode[publicationapi.PublicationFinding](t, body)
+				if got.Decision == nil || *got.Decision != publicationapi.PublicationFindingDecisionFixed || got.DecidedByID == nil || *got.DecidedByID != f.olivia.User.ID ||
 					got.DecidedAt == nil {
 					t.Errorf("decided %s", body)
 				}
@@ -223,7 +225,7 @@ func TestPublicationAPIDecide(t *testing.T) {
 		{name: "take a decision back", viewer: olivia, before: withCheck, method: "PATCH", path: fixed(keyPath), body: `{"decision":null}`, header: mergePatchAt(`*`),
 			wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[PublicationFinding](t, body); got.Decision != nil || got.DecidedByID != nil {
+				if got := decode[publicationapi.PublicationFinding](t, body); got.Decision != nil || got.DecidedByID != nil {
 					t.Errorf("decided %s", body)
 				}
 			}},
@@ -269,9 +271,9 @@ func TestPublicationAPIOrganization(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "start one", viewer: olivia, before: withCheck, method: "POST", path: fixed(ownChecksPath), wantStatus: 202,
 			checkAnswer: func(t *testing.T, _ *orgFixture, rec *httptest.ResponseRecorder) {
-				got := decode[PublicationCheck](t, rec.Body.Bytes())
-				if got.State != PublicationCheckStatePending || got.RepositoryID != nil || len(got.Sources) != 1 ||
-					got.Sources[0] != PublicationCheckSourcesOrganization || got.Stale || got.Cleared {
+				got := decode[commonapi.PublicationCheck](t, rec.Body.Bytes())
+				if got.State != commonapi.PublicationCheckStatePending || got.RepositoryID != nil || len(got.Sources) != 1 ||
+					got.Sources[0] != commonapi.PublicationCheckSourcesOrganization || got.Stale || got.Cleared {
 					t.Errorf("started %s", rec.Body)
 				}
 				if location := rec.Header().Get("Location"); location != ownChecksPath+"/"+got.Id.String() {
@@ -282,15 +284,15 @@ func TestPublicationAPIOrganization(t *testing.T) {
 		{name: "start one from outside", viewer: nia, method: "POST", path: fixed(ownChecksPath), wantStatus: 404, wantCode: "organization.not_found"},
 		{name: "list them, none of website's", viewer: olivia, before: withOwnCheck, method: "GET", path: fixed(ownChecksPath), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[struct{ Checks []PublicationCheck }](t, body).Checks
+				got := decode[struct{ Checks []commonapi.PublicationCheck }](t, body).Checks
 				if len(got) != 1 || got[0].Id != ownCheck || got[0].RepositoryID != nil || !got[0].Stale || got[0].Clean || got[0].Cleared {
 					t.Errorf("the page is %s", body)
 				}
 			}},
 		{name: "read one", viewer: olivia, before: withOwnCheck, method: "GET", path: fixed(ownCheckPath), wantStatus: 200,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				got := decode[PublicationReport](t, body)
-				if len(got.Findings) != 1 || got.Findings[0].Object != PublicationFindingObjectOrganization || got.Findings[0].ObjectID == nil ||
+				got := decode[publicationapi.PublicationReport](t, body)
+				if len(got.Findings) != 1 || got.Findings[0].Object != publicationapi.PublicationFindingObjectOrganization || got.Findings[0].ObjectID == nil ||
 					*got.Findings[0].ObjectID != f.acme.ID || orEmpty(got.Findings[0].Field) != "name" {
 					t.Errorf("read %s", body)
 				}

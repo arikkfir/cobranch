@@ -1,0 +1,1828 @@
+# The REST contract's operations on environments and deliveries. common.yaml says how the documents make one contract.
+openapi: 3.1.0
+info:
+  title: Cobranch API, delivery
+  version: v1
+paths:
+  /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/deliveries:
+    get:
+      operationId: listArchivedBranchDeliveries
+      x-visitor: true
+      summary: >-
+        A page of the archived branch's deliveries, newest first, of the kinds the query names: those to every
+        environment it had, whatever became of them, queued before another branch took its name, so the teardowns its
+        archiving queued are among them; takes repo.read. Each is read by its number as any delivery is. With
+        If-None-Match and wait, it waits up to wait seconds for the page to change before it answers 304, so a client
+        follows the page by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/archivedBranchID"
+        - name: kind
+          in: query
+          description: Only the deliveries of these kinds, as kind=deliver&kind=teardown; every kind when left out.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              $ref: "common.yaml#/components/schemas/DeliveryKind"
+        - name: cursor
+          in: query
+          description: Where the page starts, as the previous page's Link names it; the newest delivery when left out. Opaque.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: How many deliveries the page holds at most.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The page's deliveries, newest first.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Link:
+              description: The next page, as rel="next" (RFC 8288), relative to this page's URL; absent after the last page.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deliveries]
+                properties:
+                  deliveries:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Delivery"
+        "304":
+          description: The page is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/environments:
+    get:
+      operationId: listEnvironments
+      x-visitor: true
+      summary: The repository's environments, by target and then branch, each with its newest delivery; takes repo.read. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - name: branch
+          in: query
+          description: Only the environments of this branch, by its short name.
+          schema:
+            type: string
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The environments.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [environments]
+                properties:
+                  environments:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Environment"
+        "304":
+          description: The environments are still those If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/environments/{environment}:
+    get:
+      operationId: getEnvironment
+      x-visitor: true
+      summary: One of the repository's environments, with its newest delivery; takes repo.read. With If-None-Match and wait, it waits up to wait seconds for the environment to change before it answers 304, so a client follows the environment by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/environmentID"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The environment.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Environment"
+        "304":
+          description: The environment is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/environments/{environment}/objects:
+    get:
+      operationId: listEnvironmentObjects
+      x-visitor: true
+      summary: What one of the repository's environments holds, in the order its last apply applied it, each with its health as last read; takes repo.read. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/environmentID"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The environment's objects.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [objects]
+                properties:
+                  objects:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/EnvironmentObject"
+        "304":
+          description: The objects are still those If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/environments/{environment}/releases:
+    get:
+      operationId: listEnvironmentReleases
+      x-visitor: true
+      summary: >-
+        The Helm releases one of the repository's environments holds, by namespace and name, each as the delivery that
+        last installed or upgraded it recorded it, with its chart's notes; takes repo.read. A visitor reads none, since a
+        chart's notes may print what its values hold. With If-None-Match and wait, it waits up to wait seconds for them to
+        change before it answers 304, so a client follows them by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/environmentID"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The environment's releases.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [releases]
+                properties:
+                  releases:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/EnvironmentRelease"
+        "304":
+          description: The releases are still those If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/targets:
+    get:
+      operationId: listDeliveryTargets
+      x-visitor: true
+      summary: The targets the repository's default branch's /cobranch.yaml declares, in its order; takes repo.read. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The targets; none without the file or a delivery key in it.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [targets]
+                properties:
+                  targets:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DeliveryTarget"
+        "304":
+          description: The targets are still those If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/environments/{environment}/deliveries:
+    get:
+      operationId: listDeliveries
+      x-visitor: true
+      summary: A page of one of the repository's environments' deliveries, newest first; takes repo.read. With If-None-Match and wait, it waits up to wait seconds for the page to change before it answers 304, so a client follows the page by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/environmentID"
+        - name: kind
+          in: query
+          description: Only the deliveries of these kinds, as kind=deliver&kind=teardown; every kind when left out.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              $ref: "common.yaml#/components/schemas/DeliveryKind"
+        - name: cursor
+          in: query
+          description: Where the page starts, as the previous page's Link names it; the newest delivery when left out. Opaque.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: How many deliveries the page holds at most.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The page's deliveries, newest first.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Link:
+              description: The next page, as rel="next" (RFC 8288), relative to this page's URL; absent after the last page.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deliveries]
+                properties:
+                  deliveries:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Delivery"
+        "304":
+          description: The page is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/environments/{environment}/redeliver:
+    post:
+      operationId: redeliver
+      summary: Queues a delivery of the head of one of the repository's environments' branch, or of the tag an environment of tags was last given, for the viewer, superseding its deliveries that haven't started applying; takes delivery.run. A paused environment answers 409 environment.paused.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/environmentID"
+      responses:
+        "202":
+          description: The delivery, queued; Location names it, where it reports how it goes.
+          headers:
+            Location:
+              description: The delivery's URL.
+              required: true
+              schema:
+                type: string
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Delivery"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/environments/{environment}/pause:
+    post:
+      operationId: pauseEnvironment
+      summary: Pauses one of the repository's environments for the viewer, which then takes no delivery until resumed, cancelling those that haven't started applying; takes delivery.run. A paused environment answers 409 environment.paused.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/environmentID"
+      responses:
+        "200":
+          description: The environment, paused.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Environment"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/environments/{environment}/resume:
+    post:
+      operationId: resumeEnvironment
+      summary: Resumes one of the repository's paused environments for the viewer and queues a delivery of its branch's head, or of the tag it was last given; takes delivery.run. One that isn't paused answers 409 environment.not_paused.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/environmentID"
+      responses:
+        "200":
+          description: The environment, resumed, with the delivery it queued as its newest.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Environment"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/deliveries/{number}:
+    get:
+      operationId: getDelivery
+      x-visitor: true
+      summary: One of the repository's deliveries by its number; takes repo.read.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/deliveryNumber"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The delivery.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Delivery"
+        "304":
+          description: The delivery is still the one If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/deliveries/{number}/roots:
+    get:
+      operationId: listDeliveryRoots
+      x-visitor: true
+      summary: >-
+        The roots one of the repository's deliveries runs, each in a pod of its own, in the order it planned them; takes
+        repo.read. A delivery that hasn't planned its roots yet has none, and a visitor reads none, since a root's reason
+        says what its command, or the target's cluster, answered.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/deliveryNumber"
+      responses:
+        "200":
+          description: The delivery's roots.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryRoots"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/deliveries/{number}/logs:
+    get:
+      operationId: getDeliveryLogs
+      x-visitor: true
+      summary: >-
+        The logs of one of the repository's deliveries' roots, by root in the order the delivery planned them, each
+        root's preparation first and its own container last, with the values the delivery masks hidden and the escape
+        sequences a terminal reads as the command wrote them: as the controller kept them once the root ended, from its
+        pod while it runs, when they are live and grow; takes repo.read. A root that never started a pod has none, and a visitor reads none.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/deliveryNumber"
+        - $ref: "common.yaml#/components/parameters/fromLine"
+        - $ref: "common.yaml#/components/parameters/lineCount"
+      responses:
+        "200":
+          description: The delivery's roots' logs.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryLogs"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/deliveries/{number}/logs/{root}/{container}:
+    get:
+      operationId: getDeliveryLog
+      x-visitor: true
+      summary: >-
+        The log of one container of one of a delivery's roots as text, bytes that aren't UTF-8 read as U+FFFD, as
+        getDeliveryLogs reads them; takes repo.read. A container that hasn't logged answers 404, as every one does to a
+        visitor.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/deliveryNumber"
+        - name: root
+          in: path
+          required: true
+          description: The root's name among the delivery's roots; `*` for the one root of a delivery to a target that lists none.
+          schema:
+            type: string
+        - name: container
+          in: path
+          required: true
+          description: The container's name, such as terraform for a Terraform root's command, render for a Kubernetes root's render, or cobranch-checkout for the checkout's.
+          schema:
+            type: string
+        - $ref: "common.yaml#/components/parameters/fromLine"
+        - $ref: "common.yaml#/components/parameters/lineCount"
+      responses:
+        "200":
+          description: The log.
+          headers:
+            X-Content-Type-Options:
+              description: nosniff, so no browser takes the log for another type.
+              required: true
+              schema:
+                type: string
+          content:
+            "text/plain; charset=utf-8":
+              schema:
+                type: string
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/deliveries/{number}/log-stream:
+    get:
+      operationId: getDeliveryLogStream
+      x-visitor: true
+      summary: >-
+        Streams one of the repository's deliveries while it runs, as server-sent events; takes repo.read. Event `state`
+        holds the delivery as getDelivery answers it: the stream sends it at once, and again each time the delivery
+        changes. Event `roots` holds the delivery's roots as listDeliveryRoots answers them: at once, and again each
+        time a root changes. Event `lines` holds new lines of one log of one root, a DeliveryLogLines, at most every
+        tenth of a second for each log. The stream follows the pod of each root while the root runs or applies, several
+        at once. Once a root ended, it sends the lines the controller kept of each log it didn't follow. The ID of a
+        `lines` event counts the lines sent of each log, by root and container, such as
+        `network/cobranch-checkout:14,network/terraform:120`. Event `end` holds the delivery as it ended, and the stream
+        closes after it. A delivery that already ended answers `state` and `end` at once: read its logs with
+        getDeliveryLogs. A visitor gets `state` and `end` alone, as a visitor reads no roots and no logs. A comment every
+        15 seconds keeps the connection open. A stream lasts an hour at most, and ends at once when the server stops:
+        open it again with the last ID. A caller holds 10 streams open at most, past which it answers 429
+        (`log_stream.limit`).
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/deliveryNumber"
+        - name: Last-Event-ID
+          in: header
+          required: false
+          description: >-
+            The ID of the last `lines` event the client received. The stream skips the lines it counts, and sends each
+            log's lines after them.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The delivery's events, until it ends.
+          headers:
+            Cache-Control:
+              description: no-store, so nothing keeps the stream.
+              required: true
+              schema:
+                type: string
+            X-Accel-Buffering:
+              description: no, so a proxy in front of the server passes each event on at once.
+              required: true
+              schema:
+                type: string
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "429":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/deliveries/{number}/start:
+    post:
+      operationId: startDelivery
+      summary: Queues one of the repository's deliveries that waits for a member, its tip pushed from outside the organization, for the viewer; takes delivery.run. A delivery that doesn't wait answers 409 delivery.not_waiting.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/deliveryNumber"
+      responses:
+        "202":
+          description: The delivery, queued; Location names it, where it reports how it goes.
+          headers:
+            Location:
+              description: The delivery's URL.
+              required: true
+              schema:
+                type: string
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Delivery"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/deliveries/{number}/manifests:
+    post:
+      operationId: uploadManifests
+      summary: Keeps the render of one root of one of the repository's deliveries, as that root's pod uploads it, once, while the root runs; takes the delivery's own token, which only its pods hold. The controller then applies it. A delivery that doesn't render, that runs no such root, or whose root has its render, answers 409 delivery.not_rendering; a render past 16 MiB, 413 render.too_large.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/deliveryNumber"
+        - name: root
+          in: query
+          description: The name of the root this render is of, among the delivery's roots; `*` for the one root of a delivery to a target that lists none. Without it the render is the whole delivery's, which the one pod of a delivery that an older version started uploads.
+          schema:
+            type: string
+            maxLength: 40
+      requestBody:
+        required: true
+        description: What `cobranch render` printed for the delivery, one stream of YAML documents, each one object; at most 16 MiB.
+        content:
+          application/yaml:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "201":
+          description: The render is kept; Location names it.
+          headers:
+            Location:
+              description: The render's URL.
+              required: true
+              schema:
+                type: string
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        "413":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/deliveries/{number}/id-token:
+    get:
+      operationId: getDeliveryIDToken
+      summary: Issues a delivery that runs Terraform roots or image roots a short-lived ID token that says what it is, for an audience; takes that delivery's own token.
+      description: >-
+        A JSON Web Token signed by the installation, from the issuer of the delivery's organization, which says the
+        delivery's organization, repository, branch, commit, environment, Terraform workspace and action (plan, apply
+        or destroy), and is valid for ten minutes: what the delivery's Terraform roots prove themselves with to a
+        system outside Cobranch that was told to trust that issuer, and what its image roots exchange for a
+        registry's password. Only the delivery itself may ask, with its
+        delivery token, while it runs Terraform roots or image roots: any other caller, a member who reads the delivery included, is
+        answered 404. A delivery is issued at most 60 an hour, and 429 past them. An installation whose REST API has
+        no public URL answers 404 issuer.not_found, one without a secrets key 409 secrets_key.missing, and one whose
+        first signing key isn't made yet 409 id_token.no_key.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/deliveryNumber"
+        - name: audience
+          in: query
+          required: true
+          description: Whom the token is for, as the system that will verify it expects, such as a cloud's federation provider; the token's aud.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      responses:
+        "200":
+          description: The token, which is never stored.
+          headers:
+            Cache-Control:
+              description: no-store, so that nothing between the delivery and Cobranch keeps the token.
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryIDToken"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        "429":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/deliveries/{number}/releases:
+    post:
+      operationId: reportDeliveryRelease
+      summary: Keeps what the pod of one of the repository's deliveries reports of the release of one of its Helm roots once Helm is done, over what it reported of that root before; takes the delivery's own token, which only its pod holds. The controller then records the release and the objects it holds. A delivery that ended, or that runs no Helm root of that name now, answers 409 delivery.not_running_release.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/deliveryNumber"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryReleaseInput"
+      responses:
+        "201":
+          description: The report is kept; Location names the delivery's roots.
+          headers:
+            Location:
+              description: The URL of the delivery's roots.
+              required: true
+              schema:
+                type: string
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/deliveries/{number}/terraform-roots:
+    get:
+      operationId: listDeliveryTerraformRoots
+      summary: What the pod of one of the repository's deliveries reported of its Terraform roots, in the order it runs them; takes repo.read. Empty for a delivery that runs none, or whose pod reported nothing yet.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/deliveryNumber"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The delivery's Terraform roots.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [roots]
+                properties:
+                  roots:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DeliveryTerraformRoot"
+        "304":
+          description: The roots are still those If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: reportDeliveryTerraformRoot
+      summary: Keeps what the pod of one of the repository's deliveries reports of one of its Terraform roots, over what it reported of that root before; takes the delivery's own token, which only its pod holds. A delivery that ended, or that runs no root of that name, answers 409 delivery.not_running_terraform.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/deliveryNumber"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryTerraformRootInput"
+      responses:
+        "201":
+          description: The report is kept; Location names the delivery's Terraform roots.
+          headers:
+            Location:
+              description: The URL of the delivery's Terraform roots.
+              required: true
+              schema:
+                type: string
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/deliveries/{number}/image-roots:
+    get:
+      operationId: listDeliveryImageRoots
+      summary: What the pods of one of the repository's deliveries reported of its image roots, in the order it planned them; takes repo.read. Empty for a delivery that copies none, or whose pods reported nothing yet.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/deliveryNumber"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The delivery's image roots.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [roots]
+                properties:
+                  roots:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DeliveryImageRoot"
+        "304":
+          description: The roots are still those If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: reportDeliveryImageRoot
+      summary: Keeps what the pod of one of the repository's deliveries reports of one of its image roots, over what it reported of that root before; takes the delivery's own token, which only its pods hold. A delivery that no longer runs its roots, or that copies no root of that name, answers 409 delivery.not_copying_image.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/deliveryNumber"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryImageRootInput"
+      responses:
+        "201":
+          description: The report is kept; Location names the delivery's image roots.
+          headers:
+            Location:
+              description: The URL of the delivery's image roots.
+              required: true
+              schema:
+                type: string
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/deliveries/{number}/bucket-roots:
+    get:
+      operationId: listDeliveryBucketRoots
+      summary: What the pods of one of the repository's deliveries reported of its bucket roots, in the order it planned them; takes repo.read. Empty for a delivery that publishes none, or whose pods reported nothing yet.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/deliveryNumber"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The delivery's bucket roots.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [roots]
+                properties:
+                  roots:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DeliveryBucketRoot"
+        "304":
+          description: The roots are still those If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: reportDeliveryBucketRoot
+      summary: Keeps what the pod of one of the repository's deliveries reports of one of its bucket roots, over what it reported of that root before; takes the delivery's own token, which only its pods hold. A delivery that no longer runs its roots, or that publishes no root of that name, answers 409 delivery.not_publishing_bucket.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/deliveryNumber"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryBucketRootInput"
+      responses:
+        "201":
+          description: The report is kept; Location names the delivery's bucket roots.
+          headers:
+            Location:
+              description: The URL of the delivery's bucket roots.
+              required: true
+              schema:
+                type: string
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+components:
+  parameters:
+    environmentID:
+      name: environment
+      in: path
+      required: true
+      description: The environment's ID.
+      schema:
+        type: string
+        format: uuid
+    deliveryNumber:
+      name: number
+      in: path
+      required: true
+      description: The delivery's number in its repository.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+  schemas:
+    DeliveryIDToken:
+      type: object
+      description: An ID token issued to a delivery.
+      required: [token, expiresAt]
+      properties:
+        token:
+          type: string
+          description: The token, a JSON Web Token in its compact form.
+        expiresAt:
+          type: string
+          format: date-time
+          description: When it stops being valid.
+    Environment:
+      type: object
+      description: A target of the repository and one of its live branches, delivered to the target's cluster in a namespace of its own; a target that delivers tags has one environment, of no branch, for all of them. Its sync and health are as the controller last read them.
+      required: [id, target, namespace, renders, sync, state, health, paused, dryRun, createdAt, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        target:
+          $ref: "common.yaml#/components/schemas/Principal"
+        branch:
+          type: string
+          description: The branch's short name; absent for an environment that delivers tags, which has no branch.
+        branchNumber:
+          type: integer
+          format: int32
+          description: The running number in the repository, such as 412 for kfirs/website#412, of the live branch of its name, or, while the environment is torn down, of the one archived last; absent for an environment that delivers tags, and for a candidate of the merge queue.
+        tag:
+          type: string
+          description: The tag an environment that delivers tags was last given, which its next delivery runs; absent for a branch's environment. An environment has exactly one of branch and tag.
+        clusterSecretID:
+          type: string
+          format: uuid
+          description: The ID of the secret that holds its cluster's kubeconfig; absent for the installation's own cluster, and to a visitor, from whom the cluster stays private.
+        clusterName:
+          type: string
+          description: The name of that secret, for a viewer who holds secrets.manage where it lives; absent otherwise.
+        namespace:
+          type: string
+        url:
+          type: string
+          description: Where it answers, its target's url in the default branch's /cobranch.yaml with its variables expanded; absent when the target has none.
+        renders:
+          type: array
+          description: The roots its branch's head renders for it, in order; empty while its target or its /cobranch.yaml is gone, or its roots can't be planned.
+          items:
+            $ref: "#/components/schemas/Render"
+        revision:
+          type: string
+          description: The commit of its last successful delivery; absent before one.
+        syncedAt:
+          type: string
+          format: date-time
+          description: When a delivery last succeeded; absent before one.
+        sync:
+          $ref: "#/components/schemas/EnvironmentSync"
+        state:
+          type: string
+          description: Where its reconciliation stands. sync, its cluster holds its branch's newest commit as rendered; drift, a newer commit waits, its cluster differs from the render, or a failed delivery waits for its next try; error, its deliveries failed until the controller gave up, and only a new commit or a redelivery tries again; paused, it takes no delivery until resumed.
+          enum: [sync, drift, error, paused]
+        failureReason:
+          type: string
+          description: Why its last delivery failed, while it is in drift after a failure or in error; absent otherwise, and to a visitor.
+        retryAt:
+          type: string
+          format: date-time
+          description: When the controller tries its failed delivery again; absent unless one waits for its next try.
+        observedAt:
+          type: string
+          format: date-time
+          description: When the controller last compared its cluster with its render, or delivered to it; absent before either.
+        health:
+          $ref: "common.yaml#/components/schemas/EnvironmentHealth"
+        paused:
+          type: boolean
+          description: A paused environment takes no delivery until resumed.
+        dryRun:
+          type: boolean
+          description: Whether it is in dry mode, as its target's dryRun in the default branch's /cobranch.yaml last had it. Its deliveries observe its roots and apply nothing.
+        candidate:
+          $ref: "common.yaml#/components/schemas/CandidateRef"
+        latestDelivery:
+          $ref: "#/components/schemas/Delivery"
+        createdAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+          description: Counts its changes from 1. Its ETag is this number and a digest of how it reads, which its newest delivery, its target's name and its revision shape too, in quotes.
+    Render:
+      type: object
+      description: A root a delivery renders.
+      required: [kind, path]
+      properties:
+        kind:
+          type: string
+          description: How it renders. helm renders the chart there, kustomize builds the kustomization there, and manifests reads every manifest under it.
+          enum: [helm, kustomize, manifests]
+        path:
+          type: string
+          description: The directory, relative to the repository, with its variables expanded. Empty for a Helm root whose chart isn't the commit's.
+        chart:
+          $ref: "#/components/schemas/RenderChart"
+    RenderChart:
+      type: object
+      description: The chart a Helm root installs when it isn't the commit's, but a chart repository's or an OCI registry's.
+      required: [name, version]
+      properties:
+        name:
+          type: string
+          description: The chart's name in its chart repository, or its oci:// address in a registry.
+        repository:
+          type: string
+          description: The chart repository's https:// address. Absent for a registry's chart, whose address names its registry.
+        version:
+          type: string
+          description: The chart's version as the file names it. An exact version, or a range of versions that Helm resolves to the newest it admits.
+    DeliveryImageRootState:
+      type: string
+      description: Where a delivery stands with one of its image roots. copying, its pod copies the source to the destinations that lack it; published, it copied to at least one; unchanged, every destination held the source's digest already; pending, a dry delivery found a destination that lacks it; failed, its copy failed.
+      enum: [copying, published, unchanged, pending, failed]
+    DeliveryImageDestination:
+      type: object
+      description: One destination of an image root, as its pod reported it.
+      required: [reference, digest, state]
+      properties:
+        reference:
+          type: string
+          description: The destination's reference, such as registry.example.com/acme/api:3b7d0c4.
+          maxLength: 512
+        digest:
+          type: string
+          description: The digest the destination holds now, sha256 and 64 hexadecimal digits; empty for one that holds no image.
+        state:
+          type: string
+          description: What the pod did or found there. copied, it copied the source there; present, the source's digest was there already; missing, a dry delivery found no image; differs, a dry delivery found another digest.
+          enum: [copied, present, missing, differs]
+        replacedDigest:
+          type: string
+          description: The digest a copy found there and wrote over, sha256 and 64 hexadecimal digits; left out when it found no image, or copied nothing.
+    DeliveryImageRootInput:
+      type: object
+      description: What a delivery's pod reports of one of its image roots.
+      required: [name, state, source]
+      properties:
+        name:
+          type: string
+          description: The root's name in /cobranch.yaml.
+        state:
+          $ref: "#/components/schemas/DeliveryImageRootState"
+        source:
+          type: string
+          description: "The image it copies, as the delivery planned it: a reference, or `artifact <name> of run #<number>` for one a job kept."
+          maxLength: 512
+        sourceDigest:
+          type: string
+          description: The digest the source's registry answered for the source, or an artifact's layout names; left out until it did.
+        destinations:
+          type: array
+          description: Its destinations, at most 20.
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/DeliveryImageDestination"
+    DeliveryImageRoot:
+      type: object
+      description: One of a delivery's image roots, as its pod last reported it.
+      required: [name, state, source, sourceDigest, destinations, reportedAt]
+      properties:
+        name:
+          type: string
+          description: The root's name in /cobranch.yaml.
+        state:
+          $ref: "#/components/schemas/DeliveryImageRootState"
+        source:
+          type: string
+          description: "The image it copies: a reference, or `artifact <name> of run #<number>` for one a job kept as an artifact."
+        sourceDigest:
+          type: string
+          description: The digest the source's registry answered for the source, or an artifact's layout names; empty until it did.
+        destinations:
+          type: array
+          description: Its destinations.
+          items:
+            $ref: "#/components/schemas/DeliveryImageDestination"
+        reportedAt:
+          type: string
+          format: date-time
+          description: When its pod last reported it.
+    DeliveryBucketRootState:
+      type: string
+      description: Where a delivery stands with one of its bucket roots. publishing, its pod writes the files whose objects are missing or differ, and deletes the objects its artifact lacks where the root says so; published, it wrote or deleted at least one; unchanged, it did neither; pending, a dry delivery found one it would write or delete; failed, its sync failed, and what it wrote stays.
+      enum: [publishing, published, unchanged, pending, failed]
+    DeliveryBucketObjectState:
+      type: string
+      description: What the pod did or found at an object. written, it wrote the file there; unchanged, the object was as the file is, content and headers; deleted, it deleted an object the artifact holds no file for; missing, a dry delivery found none; differs, a dry delivery found another; extra, a dry delivery found one the artifact holds no file for.
+      enum: [written, unchanged, deleted, missing, differs, extra]
+    DeliveryBucketObject:
+      type: object
+      description: One object of a bucket root, as its pod reported it.
+      required: [key, state]
+      properties:
+        key:
+          type: string
+          description: The object's key in the bucket, such as bundles/3b7d0c4.tar.gz.
+          maxLength: 1024
+        state:
+          $ref: "#/components/schemas/DeliveryBucketObjectState"
+    DeliveryBucketObjectCounts:
+      type: object
+      description: How many objects of a bucket root its pod found in each state, by the state; a state with none may be left out.
+      additionalProperties:
+        type: integer
+        minimum: 0
+    DeliveryBucketRootInput:
+      type: object
+      description: What a delivery's pod reports of one of its bucket roots.
+      required: [name, state, source, destination]
+      properties:
+        name:
+          type: string
+          description: The root's name in /cobranch.yaml.
+        state:
+          $ref: "#/components/schemas/DeliveryBucketRootState"
+        source:
+          type: string
+          description: "The artifact it publishes, as the delivery planned it: `artifact <name> of run #<number>`."
+          maxLength: 1024
+        bucket:
+          type: string
+          description: The bucket's name among those its environment names; left out by a delivery from when an environment named one bucket alone.
+          maxLength: 40
+        destination:
+          type: string
+          description: Where its files go, the bucket's URL and the root's prefix, such as gs://example-bucket/site/.
+          maxLength: 1024
+        counts:
+          $ref: "#/components/schemas/DeliveryBucketObjectCounts"
+        objects:
+          type: array
+          description: Its objects, at most 1000, those it wrote or would write first; counts counts them all.
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/DeliveryBucketObject"
+    DeliveryBucketRoot:
+      type: object
+      description: One of a delivery's bucket roots, as its pod last reported it.
+      required: [name, state, source, destination, counts, objects, reportedAt]
+      properties:
+        name:
+          type: string
+          description: The root's name in /cobranch.yaml.
+        state:
+          $ref: "#/components/schemas/DeliveryBucketRootState"
+        source:
+          type: string
+          description: "The artifact it publishes: `artifact <name> of run #<number>`."
+        bucket:
+          type: string
+          description: The bucket's name among those its environment names; left out by a delivery from when an environment named one bucket alone.
+        destination:
+          type: string
+          description: Where its files go, the bucket's URL and the root's prefix, such as gs://example-bucket/site/.
+        counts:
+          $ref: "#/components/schemas/DeliveryBucketObjectCounts"
+        objects:
+          type: array
+          description: Its objects, the first 1000 of them, those it wrote or would write first; counts counts them all.
+          items:
+            $ref: "#/components/schemas/DeliveryBucketObject"
+        reportedAt:
+          type: string
+          format: date-time
+          description: When its pod last reported it.
+    DeliveryTerraformRootState:
+      type: string
+      description: Where a delivery stands with one of its Terraform roots. unchanged, its plan holds no changes; planned, its plan holds some; applying and applied, the plan's apply; destroying and destroyed, a teardown's destroy; failed, its plan, apply or destroy failed.
+      enum: [unchanged, planned, applying, applied, destroying, destroyed, failed]
+    DeliveryTerraformResource:
+      type: object
+      description: A resource a Terraform root's plan touches. The plan's values are never reported.
+      required: [address, actions, attributes]
+      properties:
+        address:
+          type: string
+          description: The resource's address in the root, such as aws_instance.web or module.network.google_compute_network.this.
+          maxLength: 1024
+        actions:
+          type: array
+          description: What the plan does to it, in the order Terraform does it; create, update or delete, and a replacement both delete and create.
+          maxItems: 2
+          items:
+            type: string
+            maxLength: 1024
+        attributes:
+          type: array
+          description: The names of its top-level attributes that change; at most 50.
+          maxItems: 50
+          items:
+            type: string
+            maxLength: 1024
+        result:
+          $ref: "#/components/schemas/DeliveryTerraformResult"
+        error:
+          type: string
+          description: Terraform's error for a resource whose apply failed, when it reported one for it; absent otherwise.
+          maxLength: 4096
+    DeliveryTerraformResult:
+      type: string
+      description: How the apply of a Terraform root's plan ended for a resource the plan touches; absent before the apply ended. applied, the apply did all the plan does to it; failed, Terraform reported an error for it, or stopped between its actions; unreached, the apply failed before it got to it.
+      enum: [applied, failed, unreached]
+    DeliveryTerraformOutput:
+      type: object
+      description: An output of a Terraform root.
+      required: [name, sensitive]
+      properties:
+        name:
+          type: string
+          description: Its name in the root.
+          maxLength: 1024
+        sensitive:
+          type: boolean
+          description: Whether Terraform marks it sensitive; its value is never reported then.
+        value:
+          type: string
+          description: Its value as text, a string as it is and anything else as JSON, cut at 4096 bytes; absent for a sensitive one.
+          maxLength: 4096
+    DeliveryReleaseInput:
+      type: object
+      description: What a delivery's pod reports of the release of one of its Helm roots once Helm is done.
+      required: [root, revision, changes, objects]
+      properties:
+        root:
+          type: string
+          description: The Helm root's name among the delivery's roots.
+          maxLength: 64
+        revision:
+          type: integer
+          minimum: 0
+          description: The release's revision Helm reached, or found it at; 0 when the cluster holds none.
+        status:
+          type: string
+          maxLength: 32
+          description: Helm's status of that revision, such as deployed.
+        chart:
+          type: string
+          maxLength: 1024
+          description: The name of the chart that revision was made from, as its Chart.yaml has it.
+        chartVersion:
+          type: string
+          maxLength: 1024
+          description: The version of that chart, as its Chart.yaml has it.
+        notes:
+          type: string
+          maxLength: 65536
+          description: What Helm rendered from that chart's NOTES.txt for the revision, cut to 64 KiB; empty for a chart without one, and for an uninstall.
+        chartDigest:
+          type: string
+          maxLength: 128
+          description: The digest of the chart the revision was made with, which the controller compares with the next commit's.
+        valuesDigest:
+          type: string
+          maxLength: 128
+          description: The digest of the merged values the revision was made with, which the controller compares with the next commit's.
+        changes:
+          type: array
+          description: What a dry run found the release would change; empty when nothing, and for a delivery that isn't dry.
+          maxItems: 500
+          items:
+            type: string
+            maxLength: 1024
+        objects:
+          type: array
+          description: The objects the release holds, its manifest's and its chart's CRDs, or, for an uninstall, those it held.
+          maxItems: 5000
+          items:
+            $ref: "#/components/schemas/DeliveryReleaseObject"
+    DeliveryReleaseObject:
+      type: object
+      description: An object a Helm release holds.
+      required: [version, kind, name]
+      properties:
+        group:
+          type: string
+          description: Its API group; empty for the core group.
+        version:
+          type: string
+          description: Its API version.
+        kind:
+          type: string
+          description: Its kind.
+        namespace:
+          type: string
+          description: Its namespace; empty for an object of the cluster's.
+        name:
+          type: string
+          description: Its name.
+        action:
+          type: string
+          description: What the revision the pod made did to it, by its manifest and the revision before's, or pruned when its uninstall deleted it; left out by a pod that made none, and for an object an uninstall left, as Helm leaves CRDs and what a resource policy keeps.
+          enum: [created, configured, unchanged, pruned]
+    DeliveryTerraformRootInput:
+      type: object
+      description: What a delivery's pod reports of one of its Terraform roots.
+      required: [name, state]
+      properties:
+        name:
+          type: string
+          description: The root's name in /cobranch.yaml.
+        state:
+          $ref: "#/components/schemas/DeliveryTerraformRootState"
+        addCount:
+          type: integer
+          minimum: 0
+          description: How many resources its plan creates.
+        changeCount:
+          type: integer
+          minimum: 0
+          description: How many resources its plan changes.
+        destroyCount:
+          type: integer
+          minimum: 0
+          description: How many resources its plan destroys.
+        resources:
+          type: array
+          description: The resources its plan touches; at most 500, though the counts say how many it touches.
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/DeliveryTerraformResource"
+        outputs:
+          type: array
+          description: The root's outputs, once it holds what its commit says; at most 100.
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/DeliveryTerraformOutput"
+    DeliveryTerraformRoot:
+      type: object
+      description: One of a delivery's Terraform roots, as its pod last reported it.
+      required: [name, state, addCount, changeCount, destroyCount, resources, outputs, reportedAt]
+      properties:
+        name:
+          type: string
+          description: The root's name in /cobranch.yaml.
+        state:
+          $ref: "#/components/schemas/DeliveryTerraformRootState"
+        addCount:
+          type: integer
+          description: How many resources its plan creates.
+        changeCount:
+          type: integer
+          description: How many resources its plan changes.
+        destroyCount:
+          type: integer
+          description: How many resources its plan destroys.
+        resources:
+          type: array
+          description: The resources its plan touches, at most 500, each with how the plan's apply ended for it once it ended.
+          items:
+            $ref: "#/components/schemas/DeliveryTerraformResource"
+        outputs:
+          type: array
+          description: The root's outputs, at most 100, as its pod read them once the root held what its commit says, after an apply that succeeded or a plan that holds no changes; none before, and none of a root that failed.
+          items:
+            $ref: "#/components/schemas/DeliveryTerraformOutput"
+        reportedAt:
+          type: string
+          format: date-time
+          description: When its pod last reported it.
+    EnvironmentObject:
+      type: object
+      description: An object an environment holds, as its last apply applied it, with its health as the controller last read it.
+      required: [version, kind, namespace, name, health, message]
+      properties:
+        group:
+          type: string
+          description: Its API group; absent for the core group.
+        version:
+          type: string
+        kind:
+          type: string
+        namespace:
+          type: string
+          description: Its namespace; empty for an object of the whole cluster.
+        name:
+          type: string
+        health:
+          $ref: "common.yaml#/components/schemas/EnvironmentHealth"
+        message:
+          type: string
+          description: Why it has its health, as kstatus words it; may be empty.
+        readiness:
+          type: string
+          description: How many of its replicas, pods or completions are ready, as 2/2; absent for a kind that counts none.
+        createdAt:
+          type: string
+          format: date-time
+          description: When its cluster created it; absent before a health read found it.
+        delivery:
+          type: integer
+          format: int64
+          description: The number of the delivery whose apply recorded it; absent once that delivery is gone.
+        root:
+          type: string
+          description: The name of the root whose apply last held it, * for the one root of a delivery to a target that lists none; absent for one applied before roots applied apart.
+    DeliveryTarget:
+      type: object
+      description: A target the default branch's /cobranch.yaml declares under delivery. Its namespace and url keep their variables.
+      required: [name, branches, tags, namespace]
+      properties:
+        name:
+          type: string
+        branches:
+          type: array
+          description: The branch patterns it delivers; empty for a target that delivers tags.
+          items:
+            type: string
+        tags:
+          type: array
+          description: The tag patterns it delivers, to its one environment; empty for a target that delivers branches.
+          items:
+            type: string
+        reachableFrom:
+          type: string
+          description: The branch that must reach a tag's commit for the target to deliver the tag; absent when any tag's commit is delivered.
+        clusterSecretID:
+          type: string
+          format: uuid
+          description: The ID of the secret that holds its cluster's kubeconfig; absent for the installation's own cluster, and to a visitor, from whom the cluster stays private.
+        clusterName:
+          type: string
+          description: The name of that secret, for a viewer who holds secrets.manage where it lives; absent otherwise.
+        namespace:
+          type: string
+        url:
+          type: string
+          description: Where its environments answer; absent without one.
+    EnvironmentSync:
+      type: string
+      description: Whether the environment's cluster holds its branch's newest commit.
+      enum: [synced, out_of_sync]
+    Delivery:
+      type: object
+      description: One delivery of an environment, numbered in its repository. Its target's annotation on its commit, delivery/<target>, says how it goes.
+      required: [id, number, environmentID, target, kind, subject, trigger, state, reason, dryRun, queuedAt, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int64
+          description: Counts the repository's deliveries from 1.
+        environmentID:
+          type: string
+          format: uuid
+          description: Its environment's ID.
+        target:
+          type: string
+          description: Its environment's target's name.
+        branch:
+          type: string
+          description: Its environment's branch; absent for a delivery of a tag.
+        tag:
+          type: string
+          description: The tag it delivers, for an environment that delivers tags; absent for a branch's delivery. A delivery has exactly one of branch and tag.
+        kind:
+          $ref: "common.yaml#/components/schemas/DeliveryKind"
+        sha:
+          type: string
+          description: The commit it delivers; absent for a teardown.
+        subject:
+          type: string
+          description: The first line of that commit's message; empty for a teardown, and to a visitor while no live branch or tag reaches the commit.
+        trigger:
+          type: string
+          description: What queued it. The controller's own are drift, for an environment whose cluster it found differing from its render, retry, the next try of a failed delivery, and schedule, the teardown of an environment whose branch or target is gone.
+          enum: [push, redeliver, resume, schedule, drift, retry]
+        push:
+          type: string
+          format: uuid
+          description: The push that queued it; absent for any other.
+        state:
+          $ref: "common.yaml#/components/schemas/DeliveryState"
+        reason:
+          type: string
+          description: Why it waits, failed or was cancelled; while it renders, what its roots are doing where that isn't rendering, such as publishing files or copying images; and for a dry delivery that succeeded, what would change; empty otherwise, and to a visitor, since it says what the target's cluster answered and so may name the cluster and the secret that holds its kubeconfig.
+        startProblem:
+          description: Its start, which the controller tried and failed, and tries again, while the delivery is queued; absent without one, once it starts, and to a visitor.
+          allOf:
+            - $ref: "common.yaml#/components/schemas/StartProblem"
+        dryRun:
+          type: boolean
+          description: Whether it observes its roots and applies nothing, as its environment's dry mode had it when it started.
+        startedBy:
+          $ref: "common.yaml#/components/schemas/Principal"
+        queuedAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+        estimate:
+          description: >-
+            What to estimate its end from, while it is queued or runs: how its target did over the fewest of 7, 30 and
+            90 days in which 5 of its deliveries succeeded. Such a delivery usually waits waitSeconds and then runs
+            runSeconds. Absent otherwise, for a resync, a teardown and a dry delivery, while fewer of its target's
+            deliveries succeeded in 90 days, and in the answer to a request that changes a delivery or queues one.
+          allOf:
+            - $ref: "common.yaml#/components/schemas/Performance"
+        performance:
+          type: array
+          description: How its target did over 7, 30 and 90 days, in that order. Only a delivery read by its number, or the one its log stream sends, carries it, and never a resync, a teardown or a dry delivery.
+          items:
+            $ref: "common.yaml#/components/schemas/Performance"
+        version:
+          type: integer
+          format: int64
+          description: Counts its changes from 1. Its ETag is this number and a digest of how it reads, which the names of its target and of who started it and how its target did shape too, in quotes.
+    DeliveryRoots:
+      type: object
+      required: [roots]
+      properties:
+        roots:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeliveryRoot"
+    DeliveryRoot:
+      type: object
+      description: One of the roots a delivery runs, each in a pod of its own, a root of its commit's /cobranch.yaml; or, after them, a root of the environment's that the delivery didn't run but pruned the objects of, as its commit dropped it or its render no longer holds it, a Kubernetes root that succeeded without starting.
+      required: [name, kind, dependsOn, state, reason, objects]
+      properties:
+        name:
+          type: string
+          description: Its name in /cobranch.yaml; `*` for the one root of a delivery to a target that lists none.
+        kind:
+          type: string
+          description: What runs it. Terraform runs in the root's directory; kubernetes is a render of manifests; helm is Helm, which installs the root's chart as a release; image is a copy of an image to the environment's registry; bucket is an upload of an artifact's files to the environment's bucket.
+          enum: [terraform, kubernetes, helm, image, bucket]
+        dependsOn:
+          type: array
+          description: The names of the roots that must succeed before it starts.
+          items:
+            type: string
+        state:
+          type: string
+          description: Where it stands. It waits for the roots it depends on, or for room; runs in its pod; applies, for a Kubernetes root whose render is in; and is skipped when a root it depends on didn't succeed.
+          enum: [waiting, running, applying, succeeded, failed, skipped]
+        reason:
+          type: string
+          description: Why it failed or was skipped, or what it waits for; empty otherwise.
+        startProblem:
+          description: Its start, which the controller tried and failed, and tries again, while the root waits, or its pod, which the cluster hasn't started, while it runs; absent without one.
+          allOf:
+            - $ref: "common.yaml#/components/schemas/StartProblem"
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+        release:
+          $ref: "#/components/schemas/DeliveryRootRelease"
+        objects:
+          type: array
+          description: The objects a Kubernetes or Helm root's apply touched, each with what it did to it, those it pruned last, or those a Helm root's uninstall, or a teardown's Kubernetes root, deleted; empty for another kind of root, before the root applies, and for a dry delivery, which applies nothing.
+          items:
+            $ref: "#/components/schemas/DeliveryRootObject"
+    DeliveryRootObject:
+      type: object
+      description: An object one of a delivery's roots touched, and what its apply did to it.
+      required: [group, version, kind, namespace, name, action]
+      properties:
+        group:
+          type: string
+          description: Its API group; empty for the core group.
+        version:
+          type: string
+          description: Its API version.
+        kind:
+          type: string
+          description: Its kind.
+        namespace:
+          type: string
+          description: Its namespace; empty for an object of the cluster's.
+        name:
+          type: string
+          description: Its name.
+        action:
+          $ref: "#/components/schemas/DeliveryObjectAction"
+    DeliveryObjectAction:
+      type: string
+      description: What a delivery's apply did to an object. created, it made it; configured, it changed it; unchanged, it found it as the render holds it; pruned, it deleted it, or found it gone, once the render held it no longer, Helm uninstalled its release or the environment was torn down. A Kubernetes root's apply says what the cluster answered; a Helm root's compares its release's manifest with the revision before, as Helm applies every object of a revision.
+      enum: [created, configured, unchanged, pruned]
+    DeliveryRootRelease:
+      type: object
+      description: >-
+        The Helm release a Helm root installs, upgrades or uninstalls, with what its pod reported of it once Helm was done;
+        only a Helm root has one. Before its pod reports, and when it ended without reporting, it has only its name,
+        namespace and uninstalled.
+      required: [name, namespace, uninstalled]
+      properties:
+        name:
+          type: string
+          description: The release's name.
+        namespace:
+          type: string
+          description: The namespace Helm keeps the release in.
+        uninstalled:
+          type: boolean
+          description: Whether the delivery uninstalls the release, as its commit no longer declares the root.
+        revision:
+          type: integer
+          description: The revision Helm reached, or for an uninstall or a dry run the one the release was at; absent when there is none.
+        status:
+          type: string
+          description: Helm's status of that revision, such as deployed, failed or uninstalled.
+        chart:
+          type: string
+          description: The name of the chart that revision was made from.
+        chartVersion:
+          type: string
+          description: The version of that chart.
+        notes:
+          type: string
+          description: What Helm rendered from that chart's NOTES.txt for the revision, as Helm stores it with the revision; absent when empty.
+        changes:
+          type: array
+          description: What a dry run found an install, upgrade or uninstall would change; absent when nothing.
+          items:
+            type: string
+    EnvironmentRelease:
+      type: object
+      description: A Helm release an environment holds, as the delivery that last installed or upgraded it recorded it.
+      required: [name, namespace, root, revision, status]
+      properties:
+        name:
+          type: string
+          description: The release's name.
+        namespace:
+          type: string
+          description: The namespace Helm keeps the release in.
+        root:
+          type: string
+          description: The root of /cobranch.yaml that delivers it.
+        revision:
+          type: integer
+          description: The revision the delivery made or found deployed.
+        status:
+          type: string
+          description: Helm's status of that revision, such as deployed; empty for a release recorded before deliveries reported it.
+        chart:
+          type: string
+          description: The name of the chart that revision was made from; absent for a release recorded before deliveries reported it.
+        chartVersion:
+          type: string
+          description: The version of that chart.
+        notes:
+          type: string
+          description: What Helm rendered from that chart's NOTES.txt for the revision; absent when empty.
+        delivery:
+          type: integer
+          format: int64
+          description: The number of the delivery that recorded it; absent once that delivery is gone.
+    DeliveryLogs:
+      type: object
+      required: [logs]
+      properties:
+        logs:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeliveryLog"
+    DeliveryLog:
+      type: object
+      description: The log of one container of a delivery's root's pod, with the values the delivery masks hidden and the escape sequences a terminal reads as the command wrote them.
+      required: [root, container, text, live]
+      properties:
+        root:
+          type: string
+          description: The root's name.
+        container:
+          type: string
+        text:
+          type: string
+          description: The log, its bytes that aren't UTF-8 replaced.
+        live:
+          type: boolean
+          description: Whether it was read from the running pod, and grows until the root ends.
+    DeliveryLogLines:
+      type: object
+      description: New lines of one log of one of a delivery's roots, with the values the delivery masks hidden, as getDeliveryLogStream sends them.
+      required: [root, container, fromLine, lines]
+      properties:
+        root:
+          type: string
+          description: The root's name.
+        container:
+          type: string
+        fromLine:
+          type: integer
+          description: The number of the first of lines in the log, counted from 1.
+        lines:
+          type: array
+          description: >-
+            The new lines, each whole and without its newline, with the escape sequences a terminal reads as the command
+            wrote them, their bytes that aren't UTF-8 replaced.
+          items:
+            type: string

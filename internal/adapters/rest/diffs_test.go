@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"cobranch.dev/internal/adapters/rest/codeapi"
 	"cobranch.dev/internal/services/code"
 )
 
@@ -18,7 +19,7 @@ import (
 // as status:path:+additions-deletions, and that its body holds each of raw.
 func files(base, tip, head string, want []string, raw ...string) func(t *testing.T, f *orgFixture, body []byte) {
 	return func(t *testing.T, _ *orgFixture, body []byte) {
-		d := decode[Diff](t, body)
+		d := decode[codeapi.Diff](t, body)
 		var got []string
 		for _, f := range d.Files {
 			got = append(got, string(f.Status)+":"+f.Path+":+"+strconv.Itoa(f.Additions)+"-"+strconv.Itoa(f.Deletions))
@@ -38,7 +39,7 @@ func files(base, tip, head string, want []string, raw ...string) func(t *testing
 func generatedFiles(want ...string) func(t *testing.T, f *orgFixture, body []byte) {
 	return func(t *testing.T, _ *orgFixture, body []byte) {
 		var got []string
-		for _, f := range decode[Diff](t, body).Files {
+		for _, f := range decode[codeapi.Diff](t, body).Files {
 			if f.Generated {
 				got = append(got, f.Path)
 			}
@@ -134,10 +135,10 @@ func TestDiffCountsAPI(t *testing.T) {
 	const feature = "/v1/orgs/acme/repos/website/branches/feature/diff-counts"
 	runOrgCases(t, []orgCase{
 		{name: "a branch's files and lines, without them", viewer: olivia, method: "GET", path: fixed(feature), wantStatus: 200,
-			check: diffCounted(DiffCounts{Base: optional(shaOf("c")), BaseTip: optional(shaOf("c")), Head: shaOf("d"), FileCount: 7, Additions: 2, Deletions: 6})},
+			check: diffCounted(codeapi.DiffCounts{Base: optional(shaOf("c")), BaseTip: optional(shaOf("c")), Head: shaOf("d"), FileCount: 7, Additions: 2, Deletions: 6})},
 		{name: "a branch with nothing to merge counts none", viewer: olivia, method: "GET",
 			path: fixed("/v1/orgs/acme/repos/website/branches/feature%2Flogin/diff-counts"), wantStatus: 200,
-			check: diffCounted(DiffCounts{Base: optional(shaOf("c")), BaseTip: optional(shaOf("c")), Head: shaOf("c")})},
+			check: diffCounted(codeapi.DiffCounts{Base: optional(shaOf("c")), BaseTip: optional(shaOf("c")), Head: shaOf("c")})},
 		{name: "main merges into nothing", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/repos/website/branches/main/diff-counts"),
 			wantStatus: 400, wantCode: "branch.default"},
 		{name: "a branch that isn't", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/repos/website/branches/gone/diff-counts"),
@@ -149,9 +150,9 @@ func TestDiffCountsAPI(t *testing.T) {
 }
 
 // diffCounted checks that a diff's counts are want.
-func diffCounted(want DiffCounts) func(t *testing.T, f *orgFixture, body []byte) {
+func diffCounted(want codeapi.DiffCounts) func(t *testing.T, f *orgFixture, body []byte) {
 	return func(t *testing.T, _ *orgFixture, body []byte) {
-		got := decode[DiffCounts](t, body)
+		got := decode[codeapi.DiffCounts](t, body)
 		if text(got.Base) != text(want.Base) || text(got.BaseTip) != text(want.BaseTip) || got.Head != want.Head || got.FileCount != want.FileCount ||
 			got.Additions != want.Additions || got.Deletions != want.Deletions {
 			t.Errorf("counts = %s, want %+v", body, want)

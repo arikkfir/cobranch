@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/artifactsapi"
 	"cobranch.dev/internal/adapters/stacktest"
 )
 
@@ -31,7 +32,7 @@ func TestVisitorsReadArtifacts(t *testing.T) {
 	s.check(t, cases)
 	t.Run("a visitor lists the public artifact alone, without its task", func(t *testing.T) {
 		for _, path := range []string{"/v1/orgs/acme/artifacts", websitePath + "/artifacts"} {
-			var page struct{ Artifacts []Artifact }
+			var page struct{ Artifacts []artifactsapi.Artifact }
 			decodeInto(t, s.call("anyone", http.MethodGet, path), &page)
 			if len(page.Artifacts) != 1 || page.Artifacts[0].Id != plan || page.Artifacts[0].TaskNumber != nil {
 				t.Errorf("%s: %+v, want the plan alone, without its task", path, page.Artifacts)
@@ -40,9 +41,11 @@ func TestVisitorsReadArtifacts(t *testing.T) {
 	})
 	t.Run("a member alone reads the task that wrote it", func(t *testing.T) {
 		for caller, written := range map[string]bool{"anyone": false, "nia": false, "max": true} {
-			var a Artifact
+			var a artifactsapi.Artifact
 			decodeInto(t, s.call(caller, http.MethodGet, acme+plan.String()), &a)
-			var versions struct{ Versions []ArtifactVersion }
+			var versions struct {
+				Versions []artifactsapi.ArtifactVersion
+			}
 			decodeInto(t, s.call(caller, http.MethodGet, acme+plan.String()+"/versions"), &versions)
 			if (a.TaskNumber != nil) != written || len(versions.Versions) != 1 || (versions.Versions[0].TaskNumber != nil) != written {
 				t.Errorf("%s: %+v, versions %+v; want the task shown: %t", caller, a, versions.Versions, written)
@@ -70,13 +73,13 @@ func checkArtifactPlace(t *testing.T, s *leakStack, path string, plan uuid.UUID)
 	} {
 		for _, at := range []string{path + plan.String(), websitePath + "/artifacts"} {
 			var got struct {
-				Artifact
-				Artifacts []Artifact
+				artifactsapi.Artifact
+				Artifacts []artifactsapi.Artifact
 			}
 			decodeInto(t, s.call(caller, http.MethodGet, at), &got)
 			a, isListed := got.Artifact, len(got.Artifacts) > 0
 			if isListed {
-				a = got.Artifacts[slices.IndexFunc(got.Artifacts, func(a Artifact) bool { return a.Id == plan })]
+				a = got.Artifacts[slices.IndexFunc(got.Artifacts, func(a artifactsapi.Artifact) bool { return a.Id == plan })]
 			}
 			var identifiers []string
 			if a.Issues != nil {

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"cobranch.dev/internal/adapters/rest/chatsapi"
+	"cobranch.dev/internal/adapters/rest/orgsapi"
 	"cobranch.dev/internal/adapters/stacktest"
 )
 
@@ -40,13 +42,13 @@ func TestPrincipalAddresses(t *testing.T) {
 			if tt.wantStatus != http.StatusOK {
 				return
 			}
-			var got Profile
+			var got orgsapi.Profile
 			decodeInto(t, rec, &got)
 			var slugs []string
 			for _, org := range got.Organizations {
 				slugs = append(slugs, org.Slug)
 			}
-			if got.Kind != ProfileKindUser || got.Username != strings.ToLower(tt.username) || got.DisplayName == "" || !slices.Equal(slugs, tt.wantOrgs) || slices.ContainsFunc(got.Organizations, namesNoRole) {
+			if got.Kind != orgsapi.ProfileKindUser || got.Username != strings.ToLower(tt.username) || got.DisplayName == "" || !slices.Equal(slugs, tt.wantOrgs) || slices.ContainsFunc(got.Organizations, namesNoRole) {
 				t.Errorf("profile %+v, want %s, a person, in %v, with what they hold in each", got, tt.username, tt.wantOrgs)
 			}
 		})
@@ -65,7 +67,7 @@ func TestPrincipalAddresses(t *testing.T) {
 }
 
 // namesNoRole is whether a profile says nothing of what its person holds at the organization.
-func namesNoRole(org ProfileOrganization) bool {
+func namesNoRole(org orgsapi.ProfileOrganization) bool {
 	return len(org.Roles) == 0 || org.Roles[0].Name == ""
 }
 
@@ -78,7 +80,7 @@ func TestMentionsThroughTheAPI(t *testing.T) {
 	s.Exec(t, `UPDATE chat_messages SET body = 'Thanks @olivia, and @nia' WHERE id = $1`, message)
 	path := websitePath + "/branches/feature/chat/threads/" + thread.String() + "/messages/" + message.String()
 	for _, caller := range []string{"max", "anyone"} {
-		var m ChatMessage
+		var m chatsapi.ChatMessage
 		decodeInto(t, s.call(caller, http.MethodGet, path), &m)
 		if !strings.Contains(m.Html, `<a href="/@olivia" class="mention" data-username="olivia" data-kind="user" data-id="`+stacktest.Olivia.String()+`">Olivia`) ||
 			!strings.Contains(m.Html, "and @nia") {
@@ -102,7 +104,7 @@ func TestCitationsThroughTheAPI(t *testing.T) {
 	want := `After <a href="/acme/website/` + number + `" title="main">#` + number + `</a>, not #9999; see <a href="/acme/website/` +
 		number + `">acme/website#` + number + `</a>`
 	for _, caller := range []string{"max", "anyone"} {
-		var m ChatMessage
+		var m chatsapi.ChatMessage
 		decodeInto(t, s.call(caller, http.MethodGet, path), &m)
 		if !strings.Contains(m.Html, want) {
 			t.Errorf("%s reads %s, want it to hold %s", caller, m.Html, want)

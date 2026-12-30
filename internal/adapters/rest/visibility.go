@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"cobranch.dev/internal/adapters/rest/installationapi"
+	"cobranch.dev/internal/adapters/rest/publicationapi"
 	"cobranch.dev/internal/services/orgs"
 	"cobranch.dev/internal/services/repos"
 )
@@ -29,14 +31,14 @@ func WithGitSSHURL(gitSSHURL string) Option {
 func WithTaskLimits(turnCount int, timeout time.Duration) Option {
 	return func(o *options) {
 		if turnCount > 0 && timeout > 0 {
-			o.taskLimits = &TaskLimits{TurnCount: turnCount, TimeoutSeconds: int64((timeout + time.Second - 1) / time.Second)}
+			o.taskLimits = &installationapi.TaskLimits{TurnCount: turnCount, TimeoutSeconds: int64((timeout + time.Second - 1) / time.Second)}
 		}
 	}
 }
 
 // GetInstallation answers what the installation allows of public access, where its Console and Git server answer and
 // what ends its agents' tasks, or 304 while it is what If-None-Match names.
-func (a api) GetInstallation(ctx context.Context, req GetInstallationRequestObject) (GetInstallationResponseObject, error) {
+func (a api) GetInstallation(ctx context.Context, req installationapi.GetInstallationRequestObject) (installationapi.GetInstallationResponseObject, error) {
 	if _, err := viewer(ctx); err != nil {
 		return nil, err
 	}
@@ -44,15 +46,15 @@ func (a api) GetInstallation(ctx context.Context, req GetInstallationRequestObje
 	if err != nil {
 		return nil, fmt.Errorf("reading what the installation allows: %w", err)
 	}
-	out := GetInstallation200JSONResponse{Body: Installation{PublicAccess: InstallationPublicAccess(installation.PublicAccess),
+	out := installationapi.GetInstallation200JSONResponse{Body: installationapi.Installation{PublicAccess: installationapi.InstallationPublicAccess(installation.PublicAccess),
 		ConsoleURL: urlText(a.consoleURL), GitURL: urlText(a.gitURL), TaskLimits: a.taskLimits}}
 	if a.gitURL != nil && a.gitSSHURL != "" {
 		out.Body.GitSSHURL = &a.gitSSHURL
 	}
 	answer, _, err := listAnswer("installation", out.Body, req.Params.IfNoneMatch,
-		func(etag string) GetInstallationResponseObject { out.Headers.ETag = etag; return out },
-		func(etag string) GetInstallationResponseObject {
-			return GetInstallation304Response{Headers: GetInstallation304ResponseHeaders{ETag: etag}}
+		func(etag string) installationapi.GetInstallationResponseObject { out.Headers.ETag = etag; return out },
+		func(etag string) installationapi.GetInstallationResponseObject {
+			return installationapi.GetInstallation304Response{Headers: installationapi.GetInstallation304ResponseHeaders{ETag: etag}}
 		})
 	return answer, err
 }
@@ -67,7 +69,7 @@ func urlText(u *url.URL) *string {
 }
 
 // SetOrganizationVisibility turns the organization public or private, from the version If-Match names.
-func (a api) SetOrganizationVisibility(ctx context.Context, req SetOrganizationVisibilityRequestObject) (SetOrganizationVisibilityResponseObject, error) {
+func (a api) SetOrganizationVisibility(ctx context.Context, req publicationapi.SetOrganizationVisibilityRequestObject) (publicationapi.SetOrganizationVisibilityResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -92,12 +94,12 @@ func (a api) SetOrganizationVisibility(ctx context.Context, req SetOrganizationV
 	if err != nil {
 		return nil, err
 	}
-	return SetOrganizationVisibility200JSONResponse{Body: apiOrganization, Headers: SetOrganizationVisibility200ResponseHeaders{ETag: tag}}, nil
+	return publicationapi.SetOrganizationVisibility200JSONResponse{Body: apiOrganization, Headers: publicationapi.SetOrganizationVisibility200ResponseHeaders{ETag: tag}}, nil
 }
 
 // SetRepositoryVisibility turns the repository public or private, while it is still the one If-Match names: its ETag
 // as GetRepository answers it to the same viewer.
-func (a api) SetRepositoryVisibility(ctx context.Context, req SetRepositoryVisibilityRequestObject) (SetRepositoryVisibilityResponseObject, error) {
+func (a api) SetRepositoryVisibility(ctx context.Context, req publicationapi.SetRepositoryVisibilityRequestObject) (publicationapi.SetRepositoryVisibilityResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -126,7 +128,7 @@ func (a api) SetRepositoryVisibility(ctx context.Context, req SetRepositoryVisib
 	if err != nil {
 		return nil, err
 	}
-	return SetRepositoryVisibility200JSONResponse{Body: body, Headers: SetRepositoryVisibility200ResponseHeaders{ETag: tag}}, nil
+	return publicationapi.SetRepositoryVisibility200JSONResponse{Body: body, Headers: publicationapi.SetRepositoryVisibility200ResponseHeaders{ETag: tag}}, nil
 }
 
 // tagMatch answers nil while If-Match names current, the ETag of what kind names as the caller reads it now, or *: a

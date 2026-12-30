@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/issuesapi"
 	"cobranch.dev/internal/adapters/stacktest"
 
 	"github.com/google/uuid"
@@ -41,9 +43,9 @@ func TestVisitorsReadIssues(t *testing.T) {
 	t.Run("a filter by relations counts the issues a visitor reads alone", func(t *testing.T) { checkHiddenRelationFilter(t, s, acme) })
 	t.Run("a visitor's groups count website's issues alone", func(t *testing.T) { checkVisitorsGroups(t, s, acme) })
 	t.Run("a visitor reads an issue's branches", func(t *testing.T) {
-		var issue Issue
+		var issue commonapi.Issue
 		decodeInto(t, s.call("anyone", http.MethodGet, acme+"/issues/2"), &issue)
-		var branches struct{ Branches []IssueBranch }
+		var branches struct{ Branches []issuesapi.IssueBranch }
 		decodeInto(t, s.call("anyone", http.MethodGet, acme+"/issues/2/branches"), &branches)
 		if issue.Branch == nil || issue.Branch.Name != "feature" || len(branches.Branches) != 2 ||
 			len(issue.Branches) != 2 || issue.Branches[0].Name != "feature" || !issue.Branches[1].Deleted {
@@ -62,7 +64,7 @@ func visitorsReadRelations(t *testing.T, s *leakStack) {
 			WHERE org.slug = 'acme' AND i.number = 1 AND o.number = $2`, kind, other)
 	}
 	for caller, want := range map[string][]string{"anyone": {"ACME-2"}, "nia": {"ACME-2"}, "max": {"ACME-2"}, "olivia": {"ACME-2", "ACME-4"}} {
-		var list struct{ Relations []IssueRelation }
+		var list struct{ Relations []issuesapi.IssueRelation }
 		decodeInto(t, s.call(caller, http.MethodGet, "/v1/orgs/acme/issues/1/relations"), &list)
 		var identifiers []string
 		for _, r := range list.Relations {
@@ -79,7 +81,7 @@ func visitorsReadRelations(t *testing.T, s *leakStack) {
 func checkVisitorsList(t *testing.T, s *leakStack, acme string) {
 	t.Helper()
 	for _, caller := range []string{"anyone", "nia", "max", "olivia"} {
-		var page struct{ Issues []Issue }
+		var page struct{ Issues []commonapi.Issue }
 		decodeInto(t, s.call(caller, http.MethodGet, acme+"/issues"), &page)
 		var numbers []int
 		for _, i := range page.Issues {
@@ -100,7 +102,7 @@ func checkHiddenRepositoryFilter(t *testing.T, s *leakStack, acme string) {
 	t.Helper()
 	filter := url.QueryEscape(`{"conditions":[{"property":"repository","operator":"is","values":["` + stacktest.Handbook.String() + `"]}]}`)
 	for caller, want := range map[string]int{"anyone": 0, "nia": 0, "max": 0, "olivia": 3} {
-		var page struct{ Issues []Issue }
+		var page struct{ Issues []commonapi.Issue }
 		decodeInto(t, s.call(caller, http.MethodGet, acme+"/issues?filter="+filter), &page)
 		if len(page.Issues) != want {
 			t.Errorf("%s: %d issues about handbook, want %d", caller, len(page.Issues), want)
@@ -112,7 +114,7 @@ func checkHiddenRepositoryFilter(t *testing.T, s *leakStack, acme string) {
 // visitorsReadRelations, ACME-1 relates to ACME-2, website's, and to ACME-4, handbook's, which a visitor doesn't read.
 func checkHiddenRelationFilter(t *testing.T, s *leakStack, acme string) {
 	t.Helper()
-	var hidden Issue
+	var hidden commonapi.Issue
 	decodeInto(t, s.call("olivia", http.MethodGet, acme+"/issues/4"), &hidden)
 	for _, tc := range []struct {
 		filter string
@@ -123,7 +125,7 @@ func checkHiddenRelationFilter(t *testing.T, s *leakStack, acme string) {
 		{`{"conditions":[{"property":"relations","operator":"is_set"}]}`, map[string][]int{"anyone": {2, 1}, "nia": {2, 1}, "olivia": {4, 2, 1}}},
 	} {
 		for caller, want := range tc.want {
-			var page struct{ Issues []Issue }
+			var page struct{ Issues []commonapi.Issue }
 			decodeInto(t, s.call(caller, http.MethodGet, acme+"/issues?filter="+url.QueryEscape(tc.filter)), &page)
 			var numbers []int
 			for _, i := range page.Issues {
@@ -140,7 +142,7 @@ func checkHiddenRelationFilter(t *testing.T, s *leakStack, acme string) {
 func checkVisitorsGroups(t *testing.T, s *leakStack, acme string) {
 	t.Helper()
 	for _, caller := range []string{"anyone", "nia"} {
-		var groups IssueGroups
+		var groups issuesapi.IssueGroups
 		decodeInto(t, s.call(caller, http.MethodGet, acme+"/issues/groups?groupBy=repository"), &groups)
 		if groups.Count != 5 || len(groups.Groups) != 1 || groups.Groups[0].Repository == nil || groups.Groups[0].Repository.Slug != "website" {
 			t.Errorf("%s: groups %+v, want website's 5 issues alone", caller, groups)

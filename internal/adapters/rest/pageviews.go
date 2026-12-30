@@ -9,6 +9,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
 
+	"cobranch.dev/internal/adapters/rest/installationapi"
 	"cobranch.dev/internal/system/telemetry"
 )
 
@@ -45,7 +46,7 @@ type options struct {
 	consoleURL *url.URL
 	gitSSHURL  string
 	// taskLimits are what ends the installation's agents' tasks, which getInstallation names; nil names none.
-	taskLimits *TaskLimits
+	taskLimits *installationapi.TaskLimits
 	// restURL is the REST API's public URL, which upload passwords' addresses start with.
 	restURL *url.URL
 }
@@ -83,7 +84,7 @@ func newPageMetrics(mp metric.MeterProvider) pageMetrics {
 // longer than ten minutes, of at most 1000 reads. It skips the others rather than refuse the report, so a Console that
 // names a page this server doesn't know yet, as a newer release does while the servers roll, loses only that page's
 // views. It takes no credential, since the sign-in page reports too, and records nothing of who viewed what.
-func (a api) ReportPageViews(ctx context.Context, req ReportPageViewsRequestObject) (ReportPageViewsResponseObject, error) {
+func (a api) ReportPageViews(ctx context.Context, req installationapi.ReportPageViewsRequestObject) (installationapi.ReportPageViewsResponseObject, error) {
 	if req.Body == nil || len(req.Body.Views) == 0 || len(req.Body.Views) > 20 {
 		return nil, refuse(http.StatusBadRequest, "request.invalid", "A report holds 1 to 20 page views.")
 	}
@@ -95,5 +96,5 @@ func (a api) ReportPageViews(ctx context.Context, req ReportPageViewsRequestObje
 		a.pages.duration.Record(ctx, float64(v.DurationMs)/1000, attrs)
 		a.pages.reads.Record(ctx, int64(v.GitReads), attrs)
 	}
-	return ReportPageViews204Response{}, nil
+	return installationapi.ReportPageViews204Response{}, nil
 }

@@ -6,16 +6,17 @@ import (
 	"fmt"
 	"net/http"
 
+	"cobranch.dev/internal/adapters/rest/accountapi"
 	"cobranch.dev/internal/services/auth"
 )
 
 // sshKey is k as its user sees it.
-func sshKey(k auth.Credential) SSHKey {
-	return SSHKey{Id: k.ID, Name: k.Name, PublicKey: k.PublicKey, Fingerprint: k.Hint, CreatedAt: k.CreatedAt, LastUsedAt: timeOrNil(k.LastUsedAt)}
+func sshKey(k auth.Credential) accountapi.SSHKey {
+	return accountapi.SSHKey{Id: k.ID, Name: k.Name, PublicKey: k.PublicKey, Fingerprint: k.Hint, CreatedAt: k.CreatedAt, LastUsedAt: timeOrNil(k.LastUsedAt)}
 }
 
 // ListMySSHKeys lists the viewer's SSH keys, newest first.
-func (a api) ListMySSHKeys(ctx context.Context, _ ListMySSHKeysRequestObject) (ListMySSHKeysResponseObject, error) {
+func (a api) ListMySSHKeys(ctx context.Context, _ accountapi.ListMySSHKeysRequestObject) (accountapi.ListMySSHKeysResponseObject, error) {
 	v, ok := auth.Viewer(ctx)
 	if !ok {
 		return nil, errUnauthenticated
@@ -24,11 +25,11 @@ func (a api) ListMySSHKeys(ctx context.Context, _ ListMySSHKeysRequestObject) (L
 	if err != nil {
 		return nil, fmt.Errorf("listing the SSH keys: %w", err)
 	}
-	return ListMySSHKeys200JSONResponse{SshKeys: nonNil(mapAll(keys, sshKey))}, nil
+	return accountapi.ListMySSHKeys200JSONResponse{SshKeys: nonNil(mapAll(keys, sshKey))}, nil
 }
 
 // AddMySSHKey adds an SSH key for the viewer, from their session.
-func (a api) AddMySSHKey(ctx context.Context, req AddMySSHKeyRequestObject) (AddMySSHKeyResponseObject, error) {
+func (a api) AddMySSHKey(ctx context.Context, req accountapi.AddMySSHKeyRequestObject) (accountapi.AddMySSHKeyResponseObject, error) {
 	v, ok := auth.Viewer(ctx)
 	if !ok {
 		return nil, errUnauthenticated
@@ -44,11 +45,11 @@ func (a api) AddMySSHKey(ctx context.Context, req AddMySSHKeyRequestObject) (Add
 	if err != nil {
 		return nil, fail(err, "ssh_key")
 	}
-	return AddMySSHKey201JSONResponse(sshKey(key)), nil
+	return accountapi.AddMySSHKey201JSONResponse(sshKey(key)), nil
 }
 
 // DeleteMySSHKey deletes one of the viewer's SSH keys, from their session.
-func (a api) DeleteMySSHKey(ctx context.Context, req DeleteMySSHKeyRequestObject) (DeleteMySSHKeyResponseObject, error) {
+func (a api) DeleteMySSHKey(ctx context.Context, req accountapi.DeleteMySSHKeyRequestObject) (accountapi.DeleteMySSHKeyResponseObject, error) {
 	v, ok := auth.Viewer(ctx)
 	if !ok {
 		return nil, errUnauthenticated
@@ -63,5 +64,5 @@ func (a api) DeleteMySSHKey(ctx context.Context, req DeleteMySSHKeyRequestObject
 	if err != nil {
 		return nil, fmt.Errorf("deleting the SSH key: %w", err)
 	}
-	return DeleteMySSHKey204Response{}, nil
+	return accountapi.DeleteMySSHKey204Response{}, nil
 }

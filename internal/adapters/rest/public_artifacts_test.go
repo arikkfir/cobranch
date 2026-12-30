@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"cobranch.dev/internal/adapters/rest/artifactsapi"
 	"cobranch.dev/internal/services/artifacts"
 	"cobranch.dev/internal/services/auth"
 )
@@ -28,7 +29,7 @@ func TestPublicArtifactAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "open one to everyone", viewer: olivia, method: "PATCH", path: artifactPath(t, planID, ""), body: `{"publicAccess":"view"}`,
 			header: ifMatchHeader(`"1"`), wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[Artifact](t, body); val(got.PublicAccess) != ArtifactPublicAccessView {
+				if got := decode[artifactsapi.Artifact](t, body); val(got.PublicAccess) != artifactsapi.ArtifactPublicAccessView {
 					t.Errorf("opened %s", body)
 				}
 			}},
@@ -42,8 +43,8 @@ func TestPublicArtifactAPI(t *testing.T) {
 			}},
 		{name: "someone from elsewhere reads a public one", viewer: nia, method: "GET", path: publicPlan(t, ""), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[Artifact](t, body)
-				if val(got.PublicAccess) != ArtifactPublicAccessView || got.Permissions == nil ||
+				got := decode[artifactsapi.Artifact](t, body)
+				if val(got.PublicAccess) != artifactsapi.ArtifactPublicAccessView || got.Permissions == nil ||
 					strings.Join(*got.Permissions, ",") != "artifacts.list,artifacts.read" {
 					t.Errorf("got %s", body)
 				}

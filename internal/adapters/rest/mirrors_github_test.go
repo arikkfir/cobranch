@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/mirrorsapi"
 	"cobranch.dev/internal/services/auth/authtest"
 	"cobranch.dev/internal/services/mirrors"
 	"cobranch.dev/internal/services/mirrors/mirrorstest"
@@ -32,10 +33,10 @@ func connectionPath(remote string) func(*orgFixture) string {
 func TestMirrorsAPIConnect(t *testing.T) {
 	t.Parallel()
 	authorize := "https://github.com/login/oauth/authorize?" + url.Values{"client_id": {"Iv23liTest"}, "state": {"settings"}}.Encode()
-	wantConnection := func(want MirrorConnection) func(*testing.T, *orgFixture, []byte) {
+	wantConnection := func(want mirrorsapi.MirrorConnection) func(*testing.T, *orgFixture, []byte) {
 		return func(t *testing.T, _ *orgFixture, body []byte) {
 			t.Helper()
-			got := decode[MirrorConnection](t, body)
+			got := decode[mirrorsapi.MirrorConnection](t, body)
 			if got.Host != want.Host || got.Installed != want.Installed || orEmpty(got.Repository) != orEmpty(want.Repository) ||
 				orEmpty(got.ConnectURL) != orEmpty(want.ConnectURL) {
 				t.Errorf("connection = %s, want %+v", body, want)
@@ -45,15 +46,15 @@ func TestMirrorsAPIConnect(t *testing.T) {
 	before := func(f *orgFixture) { withGitHub(f) }
 	runOrgCases(t, []orgCase{
 		{name: "a GitHub repository the App is installed on", viewer: olivia, before: before, method: "GET", path: connectionPath("https://github.com/acme/site"),
-			wantStatus: 200, check: wantConnection(MirrorConnection{Host: MirrorConnectionHostGitHub, Installed: true, Repository: optional("acme/site"),
+			wantStatus: 200, check: wantConnection(mirrorsapi.MirrorConnection{Host: mirrorsapi.MirrorConnectionHostGitHub, Installed: true, Repository: optional("acme/site"),
 				ConnectURL: optional(authorize)})},
 		{name: "a GitHub repository the App isn't installed on", viewer: olivia, before: before, method: "GET", path: connectionPath("https://github.com/acme/docs"),
-			wantStatus: 200, check: wantConnection(MirrorConnection{Host: MirrorConnectionHostGitHub, Repository: optional("acme/docs"),
+			wantStatus: 200, check: wantConnection(mirrorsapi.MirrorConnection{Host: mirrorsapi.MirrorConnectionHostGitHub, Repository: optional("acme/docs"),
 				ConnectURL: optional("https://github.com/apps/cobranch-test/installations/new?state=settings")})},
 		{name: "another host's remote", viewer: olivia, before: before, method: "GET", path: connectionPath("https://code.example.com/w.git"),
-			wantStatus: 200, check: wantConnection(MirrorConnection{Host: MirrorConnectionHostGit})},
+			wantStatus: 200, check: wantConnection(mirrorsapi.MirrorConnection{Host: mirrorsapi.MirrorConnectionHostGit})},
 		{name: "a GitHub repository while the installation has no App", viewer: olivia, before: withMirror, method: "GET",
-			path: connectionPath("https://github.com/acme/site"), wantStatus: 200, check: wantConnection(MirrorConnection{Host: MirrorConnectionHostGit})},
+			path: connectionPath("https://github.com/acme/site"), wantStatus: 200, check: wantConnection(mirrorsapi.MirrorConnection{Host: mirrorsapi.MirrorConnectionHostGit})},
 		{name: "a remote that is none", viewer: olivia, before: before, method: "GET", path: connectionPath("http://github.com/acme/site"),
 			wantStatus: 400, wantCode: "mirror.url_invalid"},
 		{name: "as a Reader", viewer: maxim, before: before, method: "GET", path: connectionPath("https://github.com/acme/site"),
@@ -87,9 +88,9 @@ func TestMirrorsAPIAddOnGitHub(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "add one", viewer: olivia, before: before, method: "POST", path: fixed(mirrorsPath), body: onSite, wantStatus: 201,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[Mirror](t, body)
-				if got.Host != MirrorHostGitHub || got.Url != "https://github.com/acme/site.git" || got.Username != mirrors.GitHubUsername || got.SecretID != nil ||
-					!got.CredentialGranted || got.Visibility != MirrorVisibilityPrivate {
+				got := decode[mirrorsapi.Mirror](t, body)
+				if got.Host != mirrorsapi.MirrorHostGitHub || got.Url != "https://github.com/acme/site.git" || got.Username != mirrors.GitHubUsername || got.SecretID != nil ||
+					!got.CredentialGranted || got.Visibility != mirrorsapi.MirrorVisibilityPrivate {
 					t.Errorf("created %s", body)
 				}
 			}},

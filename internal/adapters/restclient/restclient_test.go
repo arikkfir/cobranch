@@ -19,6 +19,10 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/restclient/agentsclient"
+	"cobranch.dev/internal/adapters/restclient/chatsclient"
+	"cobranch.dev/internal/adapters/restclient/issuesclient"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/harness"
 )
@@ -26,20 +30,20 @@ import (
 // api is the REST API's calls that the harness makes, over a transcript in memory, as the token cba_valid alone.
 type api struct {
 	mu      sync.Mutex
-	entries []TranscriptEntry
+	entries []agentsclient.TranscriptEntry
 	tokens  []string
 	// unavailable is how many calls answer 503 before the API answers.
 	unavailable int
 	// chats are the chat calls it took, each its method, its escaped path and its body.
 	chats []string
 	// conversation is the private conversation the token's task talks in; nil for none.
-	conversation *MyTaskConversation
+	conversation *agentsclient.MyTaskConversation
 	// branchArchived is whether the branch the token's task works on is archived.
 	branchArchived bool
 	// drive is the drive the token's task is of; nil for none.
-	drive *MyTaskDrive
+	drive *agentsclient.MyTaskDrive
 	// notes are the notes of the drive of ACME-12; nil for none.
-	notes *DriveNotes
+	notes *issuesclient.DriveNotes
 }
 
 var agentID, assignerID = uuid.New(), uuid.New()
@@ -55,15 +59,15 @@ func (a *api) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Header.Get("Authorization") != "Bearer cba_valid":
 		problem(w, http.StatusUnauthorized, "auth.unauthenticated", "The token is not valid.")
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/me/task":
-		answer(w, http.StatusOK, MyTask{OrganizationSlug: "acme", AgentInstructions: "Be brief.", AgentEmail: "scout@agents.example", IssueNumber: ptr(int64(12)), IssueKey: ptr("ACME"),
-			Task: Task{Number: 7, Title: "Sweep", State: "running", Agent: Principal{Id: agentID, DisplayName: "Scout"},
-				AssignedBy: &Principal{Id: assignerID, DisplayName: "Olivia"}, RepositorySlug: ptr("website"), Branch: ptr("tidy"),
+		answer(w, http.StatusOK, agentsclient.MyTask{OrganizationSlug: "acme", AgentInstructions: "Be brief.", AgentEmail: "scout@agents.example", IssueNumber: ptr(int64(12)), IssueKey: ptr("ACME"),
+			Task: agentsclient.Task{Number: 7, Title: "Sweep", State: "running", Agent: commonapi.Principal{Id: agentID, DisplayName: "Scout"},
+				AssignedBy: &commonapi.Principal{Id: assignerID, DisplayName: "Olivia"}, RepositorySlug: ptr("website"), Branch: ptr("tidy"),
 				Sha: ptr("0123456789abcdef0123456789abcdef01234567"), CreatedAt: time.Unix(10, 0).UTC(), StartedAt: ptr(time.Unix(20, 0).UTC())},
 			Conversation: a.conversation, BranchArchived: ptr(a.branchArchived), Drive: a.drive})
 	case strings.Contains(r.URL.Path, "/chat") || strings.Contains(r.URL.Path, "/conversation"):
 		a.chat(w, r)
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/orgs/acme/issues/12/drive":
-		answer(w, http.StatusOK, Drive{State: "working", Notes: a.notes})
+		answer(w, http.StatusOK, issuesclient.Drive{State: "working", Notes: a.notes})
 	case r.Method == http.MethodPost && r.URL.Path == "/v1/orgs/acme/issues/12/files":
 		a.issueFile(w, r)
 	case strings.HasSuffix(r.URL.Path, "/versions/0/raw"):
@@ -88,7 +92,7 @@ func (a *api) list(w http.ResponseWriter, r *http.Request) {
 
 // append records the next entry, or answers the one already numbered as it is.
 func (a *api) append(w http.ResponseWriter, r *http.Request) {
-	var in TranscriptEntryInput
+	var in agentsclient.TranscriptEntryInput
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		problem(w, http.StatusBadRequest, "body.invalid", err.Error())
 		return
@@ -97,7 +101,7 @@ func (a *api) append(w http.ResponseWriter, r *http.Request) {
 	case in.Seq <= len(a.entries):
 		answer(w, http.StatusOK, a.entries[in.Seq-1])
 	case in.Seq == len(a.entries)+1:
-		e := TranscriptEntry{Seq: in.Seq, Kind: in.Kind, Body: in.Body, CreatedAt: time.Now().UTC()}
+		e := agentsclient.TranscriptEntry{Seq: in.Seq, Kind: in.Kind, Body: in.Body, CreatedAt: time.Now().UTC()}
 		a.entries = append(a.entries, e)
 		answer(w, http.StatusCreated, e)
 	default:
@@ -114,7 +118,7 @@ func answer(w http.ResponseWriter, status int, body any) {
 func problem(w http.ResponseWriter, status int, code, detail string) {
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(Problem{Status: status, Code: code, Title: http.StatusText(status), Detail: &detail}) // as above
+	_ = json.NewEncoder(w).Encode(commonapi.Problem{Status: status, Code: code, Title: http.StatusText(status), Detail: &detail}) // as above
 }
 
 func ptr[T any](v T) *T { return &v }
@@ -126,10 +130,7 @@ func client(t *testing.T, a *api) (*API, string) {
 	t.Cleanup(srv.Close)
 	file := filepath.Join(t.TempDir(), "token")
 	write(t, file, "cba_valid\n")
-	c, err := newClient(srv.URL+"/", file, &retrier{client: srv.Client(), backoff: time.Millisecond})
-	if err != nil {
-		t.Fatal(err)
-	}
+	c := newClient(srv.URL+"/", file, &retrier{client: srv.Client(), backoff: time.Millisecond})
 	return c, file
 }
 
@@ -159,14 +160,14 @@ func TestNotesTask(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct {
 		name        string
-		notes       *DriveNotes
+		notes       *issuesclient.DriveNotes
 		issueNumber int64
 		want        int64
 		wantErr     string
 	}{
 		{name: "no notes", issueNumber: 12},
-		{name: "a task's", issueNumber: 12, notes: &DriveNotes{ArtifactID: uuid.New(), TaskNumber: ptr(int64(7))}, want: 7},
-		{name: "those of a task that is gone", issueNumber: 12, notes: &DriveNotes{ArtifactID: uuid.New()}},
+		{name: "a task's", issueNumber: 12, notes: &issuesclient.DriveNotes{ArtifactID: uuid.New(), TaskNumber: ptr(int64(7))}, want: 7},
+		{name: "those of a task that is gone", issueNumber: 12, notes: &issuesclient.DriveNotes{ArtifactID: uuid.New()}},
 		{name: "an issue without a drive", issueNumber: 13, wantErr: "404"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -277,14 +278,14 @@ func (a *api) chat(w http.ResponseWriter, r *http.Request) {
 			{"cursor": "u3", "kind": "message.edited", "thread": map[string]any{"id": threadID}}}})
 	case r.Method == http.MethodGet:
 		at := time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC)
-		answer(w, http.StatusOK, ChatThread{Id: threadID, CreatedAt: at, Messages: &[]ChatMessage{
-			{Id: uuid.New(), ThreadID: threadID, Body: "Please sweep.", Author: &Principal{Id: assignerID, DisplayName: "Olivia"}, CreatedAt: at},
-			{Id: uuid.New(), ThreadID: threadID, Body: "On it.", Author: &Principal{Id: agentID, DisplayName: "Scout"}, CreatedAt: at, TaskNumber: ptr(int64(7))},
+		answer(w, http.StatusOK, chatsclient.ChatThread{Id: threadID, CreatedAt: at, Messages: &[]chatsclient.ChatMessage{
+			{Id: uuid.New(), ThreadID: threadID, Body: "Please sweep.", Author: &commonapi.Principal{Id: assignerID, DisplayName: "Olivia"}, CreatedAt: at},
+			{Id: uuid.New(), ThreadID: threadID, Body: "On it.", Author: &commonapi.Principal{Id: agentID, DisplayName: "Scout"}, CreatedAt: at, TaskNumber: ptr(int64(7))},
 			{Id: uuid.New(), ThreadID: threadID, CreatedAt: at, DeletedAt: &at}}})
 	case strings.HasSuffix(r.URL.Path, "/messages"):
-		answer(w, http.StatusCreated, ChatMessage{Id: uuid.New(), ThreadID: threadID})
+		answer(w, http.StatusCreated, chatsclient.ChatMessage{Id: uuid.New(), ThreadID: threadID})
 	default:
-		answer(w, http.StatusCreated, ChatThread{Id: threadID})
+		answer(w, http.StatusCreated, chatsclient.ChatThread{Id: threadID})
 	}
 }
 

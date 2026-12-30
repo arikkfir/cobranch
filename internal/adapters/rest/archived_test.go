@@ -10,6 +10,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/codeapi"
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/code/codetest"
@@ -58,7 +60,7 @@ func withArchivedLink(viewer func(f *orgFixture) *auth.Authentication) func(f *o
 func wantArchived(names ...string) func(t *testing.T, f *orgFixture, body []byte) {
 	return func(t *testing.T, _ *orgFixture, body []byte) {
 		var got []string
-		for _, b := range decode[struct{ Branches []ArchivedBranch }](t, body).Branches {
+		for _, b := range decode[struct{ Branches []codeapi.ArchivedBranch }](t, body).Branches {
 			got = append(got, b.Name)
 		}
 		if !slices.Equal(got, names) {
@@ -115,28 +117,28 @@ func TestGetArchivedBranchAPI(t *testing.T) {
 		{name: "who archived it, why, and what it had", viewer: withArchived(olivia), method: "GET", path: fixed(one), wantStatus: 200,
 			wantTag: `"` + shaOf("a") + "-",
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				got := decode[ArchivedBranch](t, body)
+				got := decode[codeapi.ArchivedBranch](t, body)
 				if got.Id != archivedID(1) || got.Name != "fix/one" || got.Head != shaOf("a") || !got.ArchivedAt.Equal(now.Add(time.Hour)) ||
-					got.ArchivedBy == nil || got.ArchivedBy.Id != f.olivia.User.ID || got.Cause != ArchiveCauseRequest || got.Base == nil ||
+					got.ArchivedBy == nil || got.ArchivedBy.Id != f.olivia.User.ID || got.Cause != codeapi.ArchiveCauseRequest || got.Base == nil ||
 					*got.Base != shaOf("c") || got.AheadCount == nil || *got.AheadCount != 2 || got.Merged || got.Merge != nil {
 					t.Errorf("fix/one = %s", body)
 				}
 			}},
 		{name: "one a push archived after its auto-merge merged it", viewer: withArchived(olivia), method: "GET", path: fixed(two), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[ArchivedBranch](t, body)
-				if got.Cause != ArchiveCausePush || !got.Merged || got.Merge == nil || got.Merge.Head != shaOf("d") || got.ArchivedBy != nil {
+				got := decode[codeapi.ArchivedBranch](t, body)
+				if got.Cause != codeapi.ArchiveCausePush || !got.Merged || got.Merge == nil || got.Merge.Head != shaOf("d") || got.ArchivedBy != nil {
 					t.Errorf("feature/two = %s", body)
 				}
-				if e := got.AutoMergeEnded; e == nil || e.Reason != AutoMergeEndedReasonMerged || e.By == nil || e.Head == nil || *e.Head != shaOf("d") {
+				if e := got.AutoMergeEnded; e == nil || e.Reason != commonapi.AutoMergeEndedReasonMerged || e.By == nil || e.Head == nil || *e.Head != shaOf("d") {
 					t.Errorf("feature/two's autoMergeEnded = %s, want merged by its auto-merge, for Olivia", body)
 				}
 			}},
 		{name: "the issue it worked on", viewer: withArchived(withIssues(withArchivedLink(olivia))), method: "GET", path: fixed(two), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[ArchivedBranch](t, body)
-				if got.Issues == nil || len(*got.Issues) != 1 || (*got.Issues)[0].Identifier != "ACME-1" || (*got.Issues)[0].Verb != Fixes ||
-					(*got.Issues)[0].LinkOrigin != LinkOriginName {
+				got := decode[codeapi.ArchivedBranch](t, body)
+				if got.Issues == nil || len(*got.Issues) != 1 || (*got.Issues)[0].Identifier != "ACME-1" || (*got.Issues)[0].Verb != commonapi.LinkVerbFixes ||
+					(*got.Issues)[0].LinkOrigin != commonapi.LinkOriginName {
 					t.Errorf("feature/two's issues = %s, want it fixing ACME-1, linked by its name", body)
 				}
 			}},
@@ -145,7 +147,7 @@ func TestGetArchivedBranchAPI(t *testing.T) {
 			headerFor: held(withArchived(withIssues(withArchivedLink(olivia))), fixed(two))},
 		{name: "no issue for a viewer who reads none", viewer: withArchived(withIssues(withArchivedLink(oliviaToken("repo.read")))), method: "GET",
 			path: fixed(two), wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[ArchivedBranch](t, body); got.Issues == nil || len(*got.Issues) != 0 {
+				if got := decode[codeapi.ArchivedBranch](t, body); got.Issues == nil || len(*got.Issues) != 0 {
 					t.Errorf("feature/two's issues = %s, want none", body)
 				}
 			}},
@@ -166,9 +168,9 @@ func TestGetArchivedBranchAPI(t *testing.T) {
 func TestGetNumberedBranchAPI(t *testing.T) {
 	t.Parallel()
 	const numbers = "/v1/orgs/acme/repos/website/branch-numbers/"
-	want := func(want NumberedBranch) func(t *testing.T, f *orgFixture, body []byte) {
+	want := func(want codeapi.NumberedBranch) func(t *testing.T, f *orgFixture, body []byte) {
 		return func(t *testing.T, _ *orgFixture, body []byte) {
-			if got := decode[NumberedBranch](t, body); got != want {
+			if got := decode[codeapi.NumberedBranch](t, body); got != want {
 				t.Errorf("answered %s, want %+v", body, want)
 			}
 		}
@@ -176,21 +178,21 @@ func TestGetNumberedBranchAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "a live branch", viewer: withArchived(olivia), method: "GET", path: fixed(numbers + "2"), wantStatus: 200,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				want(NumberedBranch{Number: 2, Id: codetest.BranchID(f.website.ID, "feature"), Name: "feature"})(t, f, body)
+				want(codeapi.NumberedBranch{Number: 2, Id: codetest.BranchID(f.website.ID, "feature"), Name: "feature"})(t, f, body)
 			}},
 		{name: "an archived branch", viewer: withArchived(olivia), method: "GET", path: fixed(numbers + "12"), wantStatus: 200,
-			check: want(NumberedBranch{Number: 12, Id: archivedID(2), Name: "feature/two", Archived: true})},
+			check: want(codeapi.NumberedBranch{Number: 12, Id: archivedID(2), Name: "feature/two", Archived: true})},
 		{name: "a number no branch has", viewer: withArchived(olivia), method: "GET", path: fixed(numbers + "99"), wantStatus: 404, wantCode: "branch.not_found"},
 		{name: "no number", viewer: olivia, method: "GET", path: fixed(numbers + "feature"), wantStatus: 400},
 		{name: "the number a live branch carries", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/repos/website/branches/feature"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[Branch](t, body); got.Number != 2 {
+				if got := decode[commonapi.Branch](t, body); got.Number != 2 {
 					t.Errorf("feature is #%d, want #2", got.Number)
 				}
 			}},
 		{name: "the number an archived branch carries", viewer: withArchived(olivia), method: "GET", wantStatus: 200,
 			path: fixed("/v1/orgs/acme/repos/website/archived-branches/" + archivedID(1).String()), check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[ArchivedBranch](t, body); got.Number != 11 {
+				if got := decode[codeapi.ArchivedBranch](t, body); got.Number != 11 {
 					t.Errorf("fix/one is #%d, want #11", got.Number)
 				}
 			}},
@@ -238,7 +240,7 @@ func TestDeleteArchivedBranchAPI(t *testing.T) {
 		{name: "while agent tasks work on it", viewer: atWork, method: "DELETE", path: fixed(one), header: anyHead, wantStatus: 409,
 			wantCode: code.DeleteTasksAtWork, check: func(t *testing.T, f *orgFixture, body []byte) {
 				const want = "2 tasks are at work on fix/one: #3 Fix the login (Builder), #5 Write the docs (Scribe). Delete it once they end."
-				if p := decode[Problem](t, body); p.Detail == nil || *p.Detail != want {
+				if p := decode[commonapi.Problem](t, body); p.Detail == nil || *p.Detail != want {
 					t.Errorf("answered %s, want %q", body, want)
 				}
 				deleted(false)(t, f, body)
@@ -264,7 +266,7 @@ func TestDeletedBranchAPI(t *testing.T) {
 			wantHeader: http.Header{"Deprecation": {deletedBranchDeprecation}, "Sunset": {deletedBranchSunset},
 				"Link": {"</v1/orgs/acme/repos/website/archived-branches/" + archivedID(1).String() + `>; rel="successor-version"`}},
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				got := decode[DeletedBranch](t, body)
+				got := decode[codeapi.DeletedBranch](t, body)
 				if got.Name != "fix/one" || got.Head != shaOf("a") || !got.DeletedAt.Equal(now.Add(time.Hour)) || got.DeletedBy == nil ||
 					got.DeletedBy.Id != f.olivia.User.ID || got.Merge != nil {
 					t.Errorf("fix/one = %s", body)
@@ -287,7 +289,7 @@ func restored(n int, branch, head string, bypass bool) func(t *testing.T, f *org
 		if len(f.objects.Restorings) != 1 || f.objects.Restorings[0] != want {
 			t.Errorf("the Git server was asked for %+v, want %+v", f.objects.Restorings, want)
 		}
-		if got := decode[RestoredBranch](t, body); got.Id != archivedID(n) || got.Name != branch {
+		if got := decode[codeapi.RestoredBranch](t, body); got.Id != archivedID(n) || got.Name != branch {
 			t.Errorf("answered %s, want %s as %s", body, archivedID(n), branch)
 		}
 	}

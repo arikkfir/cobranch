@@ -7,11 +7,13 @@ import (
 	"strconv"
 	"strings"
 
+	"cobranch.dev/internal/adapters/rest/codeapi"
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/services/code"
 )
 
 // DescribeBranch replaces the branch's description for the viewer, while it is still at the version If-Match names.
-func (a api) DescribeBranch(ctx context.Context, req DescribeBranchRequestObject) (DescribeBranchResponseObject, error) {
+func (a api) DescribeBranch(ctx context.Context, req codeapi.DescribeBranchRequestObject) (codeapi.DescribeBranchResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -30,12 +32,12 @@ func (a api) DescribeBranch(ctx context.Context, req DescribeBranchRequestObject
 	if err != nil {
 		return nil, fail(err, "branch")
 	}
-	return DescribeBranch200JSONResponse{Body: branchDescription(d), Headers: DescribeBranch200ResponseHeaders{ETag: descriptionTag(d)}}, nil
+	return codeapi.DescribeBranch200JSONResponse{Body: branchDescription(d), Headers: codeapi.DescribeBranch200ResponseHeaders{ETag: descriptionTag(d)}}, nil
 }
 
 // branchDescription is d as the API shows it.
-func branchDescription(d code.BranchDescription) BranchDescription {
-	return BranchDescription{Description: d.Markdown, DescriptionHTML: d.HTML, Version: d.Version}
+func branchDescription(d code.BranchDescription) commonapi.BranchDescription {
+	return commonapi.BranchDescription{Description: d.Markdown, DescriptionHTML: d.HTML, Version: d.Version}
 }
 
 // descriptionTag is d's ETag: its version, quoted.
@@ -46,7 +48,7 @@ func descriptionTag(d code.BranchDescription) string {
 // descriptionMatch is the version of the description If-Match names: code.AnyDescription for *, a refusal with 428
 // without the header, and with 412 for a tag that names no version, a weak one included, since If-Match compares
 // strongly.
-func descriptionMatch(header *IfMatchDescription) (int64, error) {
+func descriptionMatch(header *codeapi.IfMatchDescription) (int64, error) {
 	if header == nil || strings.TrimSpace(*header) == "" {
 		return 0, refuse(http.StatusPreconditionRequired, "precondition.required",
 			"Name the version of the description you changed in If-Match, quoted, or * for whichever is there.")

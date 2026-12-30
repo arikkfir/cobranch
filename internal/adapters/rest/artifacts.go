@@ -13,6 +13,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/artifactsapi"
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/services/artifacts"
 	"cobranch.dev/internal/services/code"
 )
@@ -52,11 +54,11 @@ var artifactTypes = map[string][2]string{
 }
 
 // artifactPrincipal is p as the API names it, nil for nobody.
-func artifactPrincipal(p artifacts.Principal) *Principal {
+func artifactPrincipal(p artifacts.Principal) *commonapi.Principal {
 	if p.ID == uuid.Nil {
 		return nil
 	}
-	return &Principal{Id: p.ID, DisplayName: p.DisplayName, Username: optional(p.Username)}
+	return &commonapi.Principal{Id: p.ID, DisplayName: p.DisplayName, Username: optional(p.Username)}
 }
 
 // taskNumber is a task's number, nil for none.
@@ -68,23 +70,23 @@ func taskNumber(n int64) *int64 {
 }
 
 // artifact is a as the API shows it: to a caller who may only list it, its ID, organization, title, kind and owner.
-func artifact(a artifacts.Artifact) Artifact {
-	out := Artifact{Id: a.ID, OrgID: a.OrgID, Owner: artifactPrincipal(a.Owner), Title: a.Title, Kind: ArtifactKind(a.Kind)}
+func artifact(a artifacts.Artifact) artifactsapi.Artifact {
+	out := artifactsapi.Artifact{Id: a.ID, OrgID: a.OrgID, Owner: artifactPrincipal(a.Owner), Title: a.Title, Kind: commonapi.ArtifactKind(a.Kind)}
 	if a.Permissions != nil {
 		out.Permissions = &a.Permissions
 	}
 	if a.Withheld() {
 		return out
 	}
-	repoAccess, orgAccess, audience := ArtifactReach(a.RepositoryAccess), ArtifactReach(a.OrganizationAccess), ArtifactAudience(a.Audience())
-	publicAccess := ArtifactPublicAccess(a.PublicAccess)
+	repoAccess, orgAccess, audience := artifactsapi.ArtifactReach(a.RepositoryAccess), artifactsapi.ArtifactReach(a.OrganizationAccess), artifactsapi.ArtifactAudience(a.Audience())
+	publicAccess := artifactsapi.ArtifactPublicAccess(a.PublicAccess)
 	createdAt, updatedAt := a.CreatedAt.UTC(), a.UpdatedAt.UTC()
 	out.Summary, out.RepositoryAccess, out.OrganizationAccess, out.PublicAccess, out.Audience = &a.Summary, &repoAccess, &orgAccess, &publicAccess, &audience
 	out.Agent, out.TaskNumber, out.Branch, out.Head, out.MediaType = artifactPrincipal(a.Agent), taskNumber(a.TaskNumber), &a.Branch, &a.Head, &a.MediaType
 	out.Version, out.CreatedBy, out.CreatedAt, out.UpdatedBy, out.UpdatedAt = &a.Version, artifactPrincipal(a.CreatedBy), &createdAt,
 		artifactPrincipal(a.UpdatedBy), &updatedAt
 	if a.RepoID != uuid.Nil {
-		out.Repository = &ArtifactRepository{Id: a.RepoID, Slug: a.RepoSlug}
+		out.Repository = &artifactsapi.ArtifactRepository{Id: a.RepoID, Slug: a.RepoSlug}
 	}
 	if a.BranchNumber != 0 {
 		out.BranchNumber = &a.BranchNumber
@@ -96,13 +98,13 @@ func artifact(a artifacts.Artifact) Artifact {
 	return out
 }
 
-func artifactIssue(i artifacts.Issue) ArtifactIssue {
-	return ArtifactIssue{Number: i.Number, Identifier: i.Identifier, Title: i.Title, Status: IssueStatus(i.Status)}
+func artifactIssue(i artifacts.Issue) artifactsapi.ArtifactIssue {
+	return artifactsapi.ArtifactIssue{Number: i.Number, Identifier: i.Identifier, Title: i.Title, Status: commonapi.IssueStatus(i.Status)}
 }
 
 // artifactVersion is ver as the API shows it, with its body and HTML only when it has them.
-func artifactVersion(ver artifacts.Version) ArtifactVersion {
-	out := ArtifactVersion{Id: ver.ID, ArtifactID: ver.ArtifactID, Number: ver.Number, MediaType: ver.MediaType, Size: ver.Size,
+func artifactVersion(ver artifacts.Version) artifactsapi.ArtifactVersion {
+	out := artifactsapi.ArtifactVersion{Id: ver.ID, ArtifactID: ver.ArtifactID, Number: ver.Number, MediaType: ver.MediaType, Size: ver.Size,
 		Author: artifactPrincipal(ver.Author), TaskNumber: taskNumber(ver.TaskNumber), Note: ver.Note, CreatedAt: ver.CreatedAt.UTC()}
 	if ver.Body != "" {
 		out.Body = &ver.Body
@@ -113,9 +115,9 @@ func artifactVersion(ver artifacts.Version) ArtifactVersion {
 	return out
 }
 
-func artifactGrant(g artifacts.Grant) ArtifactGrant {
-	return ArtifactGrant{PrincipalID: g.Principal.ID, Kind: ArtifactGrantKind(g.Principal.Kind), DisplayName: g.Principal.DisplayName,
-		Username: optional(g.Principal.Username), Role: ArtifactRole(g.Role)}
+func artifactGrant(g artifacts.Grant) artifactsapi.ArtifactGrant {
+	return artifactsapi.ArtifactGrant{PrincipalID: g.Principal.ID, Kind: artifactsapi.ArtifactGrantKind(g.Principal.Kind), DisplayName: g.Principal.DisplayName,
+		Username: optional(g.Principal.Username), Role: artifactsapi.ArtifactRole(g.Role)}
 }
 
 // artifactTag is a's ETag: its version, which a change made from it names, and a digest of all that a shows, since the
@@ -158,7 +160,7 @@ func artifactFail(err error, kind string) error {
 
 // artifactMatch is the version of an artifact that If-Match names, by the version its ETag starts with
 // (artifactTag), artifacts.AnyVersion for *, refusing with 428 a change that names none.
-func artifactMatch(header *IfMatchArtifact) (int64, error) {
+func artifactMatch(header *artifactsapi.IfMatchArtifact) (int64, error) {
 	if header != nil {
 		version, _, _ := strings.Cut(*header, "-")
 		header = &version
@@ -185,7 +187,7 @@ func orNone[T ~string](s *T) T {
 
 // ListArtifacts lists the repository's artifacts that the caller reads, or 304 while the caller holds them, after
 // waiting for them to change as wait asks.
-func (a api) ListArtifacts(ctx context.Context, req ListArtifactsRequestObject) (ListArtifactsResponseObject, error) {
+func (a api) ListArtifacts(ctx context.Context, req artifactsapi.ListArtifactsRequestObject) (artifactsapi.ListArtifactsResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -205,19 +207,19 @@ func (a api) ListArtifacts(ctx context.Context, req ListArtifactsRequestObject) 
 	}, func(ctx context.Context) (<-chan []artifacts.Artifact, error) {
 		lists, err := a.artifacts.FollowList(ctx, v, repo.OrgID, repo.ID, kind)
 		return lists, artifactFail(err, "repository")
-	}, func(list []artifacts.Artifact) (ListArtifactsResponseObject, bool, error) {
-		out := ListArtifacts200JSONResponse{Body: ArtifactList{Artifacts: nonNil(mapAll(list, artifact))}}
+	}, func(list []artifacts.Artifact) (artifactsapi.ListArtifactsResponseObject, bool, error) {
+		out := artifactsapi.ListArtifacts200JSONResponse{Body: artifactsapi.ArtifactList{Artifacts: nonNil(mapAll(list, artifact))}}
 		return listAnswer("artifacts", out.Body, req.Params.IfNoneMatch,
-			func(etag string) ListArtifactsResponseObject { out.Headers.ETag = etag; return out },
-			func(etag string) ListArtifactsResponseObject {
-				return ListArtifacts304Response{Headers: ListArtifacts304ResponseHeaders{ETag: etag}}
+			func(etag string) artifactsapi.ListArtifactsResponseObject { out.Headers.ETag = etag; return out },
+			func(etag string) artifactsapi.ListArtifactsResponseObject {
+				return artifactsapi.ListArtifacts304Response{Headers: artifactsapi.ListArtifacts304ResponseHeaders{ETag: etag}}
 			})
 	})
 }
 
 // ListOrganizationArtifacts lists the organization's artifacts that the caller may list or read, or, with
 // If-None-Match and wait, once they change.
-func (a api) ListOrganizationArtifacts(ctx context.Context, req ListOrganizationArtifactsRequestObject) (ListOrganizationArtifactsResponseObject, error) {
+func (a api) ListOrganizationArtifacts(ctx context.Context, req artifactsapi.ListOrganizationArtifactsRequestObject) (artifactsapi.ListOrganizationArtifactsResponseObject, error) {
 	v, org, waits, err := a.orgList(ctx, req.Org, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -232,19 +234,22 @@ func (a api) ListOrganizationArtifacts(ctx context.Context, req ListOrganization
 	}, func(ctx context.Context) (<-chan []artifacts.Artifact, error) {
 		lists, err := a.artifacts.FollowOrganization(ctx, v, org.ID, f)
 		return lists, artifactFail(err, "organization")
-	}, func(list []artifacts.Artifact) (ListOrganizationArtifactsResponseObject, bool, error) {
-		out := ListOrganizationArtifacts200JSONResponse{}
+	}, func(list []artifacts.Artifact) (artifactsapi.ListOrganizationArtifactsResponseObject, bool, error) {
+		out := artifactsapi.ListOrganizationArtifacts200JSONResponse{}
 		out.Body.Artifacts = nonNil(mapAll(list, artifact))
 		return listAnswer("artifacts", out.Body, req.Params.IfNoneMatch,
-			func(etag string) ListOrganizationArtifactsResponseObject { out.Headers.ETag = etag; return out },
-			func(etag string) ListOrganizationArtifactsResponseObject {
-				return ListOrganizationArtifacts304Response{Headers: ListOrganizationArtifacts304ResponseHeaders{ETag: etag}}
+			func(etag string) artifactsapi.ListOrganizationArtifactsResponseObject {
+				out.Headers.ETag = etag
+				return out
+			},
+			func(etag string) artifactsapi.ListOrganizationArtifactsResponseObject {
+				return artifactsapi.ListOrganizationArtifacts304Response{Headers: artifactsapi.ListOrganizationArtifacts304ResponseHeaders{ETag: etag}}
 			})
 	})
 }
 
 // artifactInput is what b makes.
-func artifactInput(b NewArtifact) artifacts.Input {
+func artifactInput(b artifactsapi.NewArtifact) artifacts.Input {
 	in := artifacts.Input{Title: b.Title, Summary: orNone(b.Summary), Kind: artifacts.Kind(b.Kind),
 		RepositoryAccess: artifacts.Reach(orNone(b.RepositoryAccess)), OrganizationAccess: artifacts.Reach(orNone(b.OrganizationAccess)),
 		Branch: orNone(b.Branch), MediaType: string(b.MediaType), Body: b.Body, Note: orNone(b.Note)}
@@ -256,7 +261,7 @@ func artifactInput(b NewArtifact) artifacts.Input {
 
 // CreateOrganizationArtifact makes an artifact attached to no repository with its first version, or answers the one
 // the body's ID made.
-func (a api) CreateOrganizationArtifact(ctx context.Context, req CreateOrganizationArtifactRequestObject) (CreateOrganizationArtifactResponseObject, error) {
+func (a api) CreateOrganizationArtifact(ctx context.Context, req artifactsapi.CreateOrganizationArtifactRequestObject) (artifactsapi.CreateOrganizationArtifactResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -275,14 +280,14 @@ func (a api) CreateOrganizationArtifact(ctx context.Context, req CreateOrganizat
 	}
 	location := artifactLocation(req.Org, newArtifact.ID)
 	if !created {
-		return CreateOrganizationArtifact200JSONResponse{Body: artifact(newArtifact), Headers: CreateOrganizationArtifact200ResponseHeaders{ETag: tag, Location: location}}, nil
+		return artifactsapi.CreateOrganizationArtifact200JSONResponse{Body: artifact(newArtifact), Headers: artifactsapi.CreateOrganizationArtifact200ResponseHeaders{ETag: tag, Location: location}}, nil
 	}
-	return CreateOrganizationArtifact201JSONResponse{Body: artifact(newArtifact), Headers: CreateOrganizationArtifact201ResponseHeaders{ETag: tag, Location: location}}, nil
+	return artifactsapi.CreateOrganizationArtifact201JSONResponse{Body: artifact(newArtifact), Headers: artifactsapi.CreateOrganizationArtifact201ResponseHeaders{ETag: tag, Location: location}}, nil
 }
 
 // CreateArtifact makes an artifact attached to the repository with its first version, or answers the one the body's
 // ID made.
-func (a api) CreateArtifact(ctx context.Context, req CreateArtifactRequestObject) (CreateArtifactResponseObject, error) {
+func (a api) CreateArtifact(ctx context.Context, req artifactsapi.CreateArtifactRequestObject) (artifactsapi.CreateArtifactResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -301,13 +306,13 @@ func (a api) CreateArtifact(ctx context.Context, req CreateArtifactRequestObject
 	}
 	location := artifactLocation(req.Org, newArtifact.ID)
 	if !created {
-		return CreateArtifact200JSONResponse{Body: artifact(newArtifact), Headers: CreateArtifact200ResponseHeaders{ETag: tag, Location: location}}, nil
+		return artifactsapi.CreateArtifact200JSONResponse{Body: artifact(newArtifact), Headers: artifactsapi.CreateArtifact200ResponseHeaders{ETag: tag, Location: location}}, nil
 	}
-	return CreateArtifact201JSONResponse{Body: artifact(newArtifact), Headers: CreateArtifact201ResponseHeaders{ETag: tag, Location: location}}, nil
+	return artifactsapi.CreateArtifact201JSONResponse{Body: artifact(newArtifact), Headers: artifactsapi.CreateArtifact201ResponseHeaders{ETag: tag, Location: location}}, nil
 }
 
 // GetArtifact answers one of the organization's artifacts, or 304 while the caller holds its ETag.
-func (a api) GetArtifact(ctx context.Context, req GetArtifactRequestObject) (GetArtifactResponseObject, error) {
+func (a api) GetArtifact(ctx context.Context, req artifactsapi.GetArtifactRequestObject) (artifactsapi.GetArtifactResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -325,13 +330,13 @@ func (a api) GetArtifact(ctx context.Context, req GetArtifactRequestObject) (Get
 		return nil, err
 	}
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetArtifact304Response{Headers: GetArtifact304ResponseHeaders{ETag: tag}}, nil
+		return artifactsapi.GetArtifact304Response{Headers: artifactsapi.GetArtifact304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetArtifact200JSONResponse{Body: artifact(foundArtifact), Headers: GetArtifact200ResponseHeaders{ETag: tag}}, nil
+	return artifactsapi.GetArtifact200JSONResponse{Body: artifact(foundArtifact), Headers: artifactsapi.GetArtifact200ResponseHeaders{ETag: tag}}, nil
 }
 
 // UpdateArtifact changes the fields the merge patch names.
-func (a api) UpdateArtifact(ctx context.Context, req UpdateArtifactRequestObject) (UpdateArtifactResponseObject, error) {
+func (a api) UpdateArtifact(ctx context.Context, req artifactsapi.UpdateArtifactRequestObject) (artifactsapi.UpdateArtifactResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -366,11 +371,11 @@ func (a api) UpdateArtifact(ctx context.Context, req UpdateArtifactRequestObject
 	if err != nil {
 		return nil, err
 	}
-	return UpdateArtifact200JSONResponse{Body: artifact(updatedArtifact), Headers: UpdateArtifact200ResponseHeaders{ETag: tag}}, nil
+	return artifactsapi.UpdateArtifact200JSONResponse{Body: artifact(updatedArtifact), Headers: artifactsapi.UpdateArtifact200ResponseHeaders{ETag: tag}}, nil
 }
 
 // DeleteArtifact deletes an artifact, its versions and every grant on it.
-func (a api) DeleteArtifact(ctx context.Context, req DeleteArtifactRequestObject) (DeleteArtifactResponseObject, error) {
+func (a api) DeleteArtifact(ctx context.Context, req artifactsapi.DeleteArtifactRequestObject) (artifactsapi.DeleteArtifactResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -386,11 +391,11 @@ func (a api) DeleteArtifact(ctx context.Context, req DeleteArtifactRequestObject
 	if err := a.artifacts.Delete(ctx, v, org.ID, req.ArtifactID, match); err != nil {
 		return nil, artifactFail(err, "artifact")
 	}
-	return DeleteArtifact204Response{}, nil
+	return artifactsapi.DeleteArtifact204Response{}, nil
 }
 
 // ListArtifactVersions lists an artifact's versions, newest first, without their bodies.
-func (a api) ListArtifactVersions(ctx context.Context, req ListArtifactVersionsRequestObject) (ListArtifactVersionsResponseObject, error) {
+func (a api) ListArtifactVersions(ctx context.Context, req artifactsapi.ListArtifactVersionsRequestObject) (artifactsapi.ListArtifactVersionsResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -403,11 +408,11 @@ func (a api) ListArtifactVersions(ctx context.Context, req ListArtifactVersionsR
 	if err != nil {
 		return nil, artifactFail(err, "artifact")
 	}
-	return ListArtifactVersions200JSONResponse{Versions: nonNil(mapAll(list, artifactVersion))}, nil
+	return artifactsapi.ListArtifactVersions200JSONResponse{Versions: nonNil(mapAll(list, artifactVersion))}, nil
 }
 
 // AddArtifactVersion adds an artifact's next version, or answers the one the body's ID added.
-func (a api) AddArtifactVersion(ctx context.Context, req AddArtifactVersionRequestObject) (AddArtifactVersionResponseObject, error) {
+func (a api) AddArtifactVersion(ctx context.Context, req artifactsapi.AddArtifactVersionRequestObject) (artifactsapi.AddArtifactVersionResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -434,13 +439,13 @@ func (a api) AddArtifactVersion(ctx context.Context, req AddArtifactVersionReque
 	}
 	location := versionLocation(req.Org, req.ArtifactID, ver.Number)
 	if !added {
-		return AddArtifactVersion200JSONResponse{Body: artifactVersion(ver), Headers: AddArtifactVersion200ResponseHeaders{ETag: tag, Location: location}}, nil
+		return artifactsapi.AddArtifactVersion200JSONResponse{Body: artifactVersion(ver), Headers: artifactsapi.AddArtifactVersion200ResponseHeaders{ETag: tag, Location: location}}, nil
 	}
-	return AddArtifactVersion201JSONResponse{Body: artifactVersion(ver), Headers: AddArtifactVersion201ResponseHeaders{ETag: tag, Location: location}}, nil
+	return artifactsapi.AddArtifactVersion201JSONResponse{Body: artifactVersion(ver), Headers: artifactsapi.AddArtifactVersion201ResponseHeaders{ETag: tag, Location: location}}, nil
 }
 
 // GetArtifactVersion answers a version of an artifact with its body, or 304 while the caller holds it.
-func (a api) GetArtifactVersion(ctx context.Context, req GetArtifactVersionRequestObject) (GetArtifactVersionResponseObject, error) {
+func (a api) GetArtifactVersion(ctx context.Context, req artifactsapi.GetArtifactVersionRequestObject) (artifactsapi.GetArtifactVersionResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -455,14 +460,14 @@ func (a api) GetArtifactVersion(ctx context.Context, req GetArtifactVersionReque
 	}
 	tag := artifactVersionTag(ver)
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetArtifactVersion304Response{Headers: GetArtifactVersion304ResponseHeaders{ETag: tag}}, nil
+		return artifactsapi.GetArtifactVersion304Response{Headers: artifactsapi.GetArtifactVersion304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetArtifactVersion200JSONResponse{Body: artifactVersion(ver), Headers: GetArtifactVersion200ResponseHeaders{ETag: tag}}, nil
+	return artifactsapi.GetArtifactVersion200JSONResponse{Body: artifactVersion(ver), Headers: artifactsapi.GetArtifactVersion200ResponseHeaders{ETag: tag}}, nil
 }
 
 // GetArtifactVersionRaw answers a version's body as its format, sandboxed so it runs nothing, or 304 while the caller
 // holds it.
-func (a api) GetArtifactVersionRaw(ctx context.Context, req GetArtifactVersionRawRequestObject) (GetArtifactVersionRawResponseObject, error) {
+func (a api) GetArtifactVersionRaw(ctx context.Context, req artifactsapi.GetArtifactVersionRawRequestObject) (artifactsapi.GetArtifactVersionRawResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -479,19 +484,19 @@ func (a api) GetArtifactVersionRaw(ctx context.Context, req GetArtifactVersionRa
 	tag := artifactVersionTag(ver)
 	if matches(req.Params.IfNoneMatch, tag) {
 		_ = body.Close() // nothing was read, and nothing will be
-		return GetArtifactVersionRaw304Response{Headers: GetArtifactVersionRaw304ResponseHeaders{ETag: tag, CacheControl: cache}}, nil
+		return artifactsapi.GetArtifactVersionRaw304Response{Headers: artifactsapi.GetArtifactVersionRaw304ResponseHeaders{ETag: tag, CacheControl: cache}}, nil
 	}
 	media := artifactTypes[ver.MediaType]
 	if foundArtifact.Kind == artifacts.KindFile {
 		media = [2]string{contentType(ver.MediaType), ""}
 	}
-	headers := GetArtifactVersionRaw200ResponseHeaders{ETag: tag, CacheControl: cache, ContentSecurityPolicy: artifactPolicy,
+	headers := artifactsapi.GetArtifactVersionRaw200ResponseHeaders{ETag: tag, CacheControl: cache, ContentSecurityPolicy: artifactPolicy,
 		XContentTypeOptions: "nosniff", CrossOriginResourcePolicy: "same-site"}
 	if ver.MediaType == code.MediaBinary || (req.Params.Download != nil && *req.Params.Download) {
 		disposition := mime.FormatMediaType("attachment", map[string]string{"filename": fileName(foundArtifact.Title) + media[1]})
 		headers.ContentDisposition = &disposition
 	}
-	return GetArtifactVersionRaw200AsteriskResponse{Body: body, Headers: headers, ContentType: media[0], ContentLength: ver.Size}, nil
+	return artifactsapi.GetArtifactVersionRaw200AsteriskResponse{Body: body, Headers: headers, ContentType: media[0], ContentLength: ver.Size}, nil
 }
 
 // fileName is a file's name for title: its path separators and control characters dashes, "artifact" for none.
@@ -509,7 +514,7 @@ func fileName(title string) string {
 }
 
 // GetArtifactAccess answers who reaches an artifact.
-func (a api) GetArtifactAccess(ctx context.Context, req GetArtifactAccessRequestObject) (GetArtifactAccessResponseObject, error) {
+func (a api) GetArtifactAccess(ctx context.Context, req artifactsapi.GetArtifactAccessRequestObject) (artifactsapi.GetArtifactAccessResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -522,13 +527,13 @@ func (a api) GetArtifactAccess(ctx context.Context, req GetArtifactAccessRequest
 	if err != nil {
 		return nil, artifactFail(err, "artifact")
 	}
-	return GetArtifactAccess200JSONResponse{RepositoryAccess: ArtifactReach(access.RepositoryAccess),
-		OrganizationAccess: ArtifactReach(access.OrganizationAccess), PublicAccess: ArtifactPublicAccess(access.PublicAccess),
+	return artifactsapi.GetArtifactAccess200JSONResponse{RepositoryAccess: artifactsapi.ArtifactReach(access.RepositoryAccess),
+		OrganizationAccess: artifactsapi.ArtifactReach(access.OrganizationAccess), PublicAccess: artifactsapi.ArtifactPublicAccess(access.PublicAccess),
 		Grants: nonNil(mapAll(access.Grants, artifactGrant)), MemberCount: access.MemberCount, AgentCount: access.AgentCount}, nil
 }
 
 // ShareArtifact gives a principal a role on an artifact.
-func (a api) ShareArtifact(ctx context.Context, req ShareArtifactRequestObject) (ShareArtifactResponseObject, error) {
+func (a api) ShareArtifact(ctx context.Context, req artifactsapi.ShareArtifactRequestObject) (artifactsapi.ShareArtifactResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -540,11 +545,11 @@ func (a api) ShareArtifact(ctx context.Context, req ShareArtifactRequestObject) 
 	if err := a.artifacts.Share(ctx, v, org.ID, req.ArtifactID, req.Body.PrincipalID, artifacts.Role(req.Body.Role)); err != nil {
 		return nil, artifactFail(err, "artifact")
 	}
-	return ShareArtifact204Response{}, nil
+	return artifactsapi.ShareArtifact204Response{}, nil
 }
 
 // UnshareArtifact takes every role a principal holds on an artifact itself.
-func (a api) UnshareArtifact(ctx context.Context, req UnshareArtifactRequestObject) (UnshareArtifactResponseObject, error) {
+func (a api) UnshareArtifact(ctx context.Context, req artifactsapi.UnshareArtifactRequestObject) (artifactsapi.UnshareArtifactResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -556,11 +561,11 @@ func (a api) UnshareArtifact(ctx context.Context, req UnshareArtifactRequestObje
 	if err := a.artifacts.Unshare(ctx, v, org.ID, req.ArtifactID, req.PrincipalID); err != nil {
 		return nil, artifactFail(err, "grant")
 	}
-	return UnshareArtifact204Response{}, nil
+	return artifactsapi.UnshareArtifact204Response{}, nil
 }
 
 // ListMyArtifactAccess lists who lists or reads every artifact the caller owns.
-func (a api) ListMyArtifactAccess(ctx context.Context, _ ListMyArtifactAccessRequestObject) (ListMyArtifactAccessResponseObject, error) {
+func (a api) ListMyArtifactAccess(ctx context.Context, _ artifactsapi.ListMyArtifactAccessRequestObject) (artifactsapi.ListMyArtifactAccessResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -569,11 +574,11 @@ func (a api) ListMyArtifactAccess(ctx context.Context, _ ListMyArtifactAccessReq
 	if err != nil {
 		return nil, artifactFail(err, "grant")
 	}
-	return ListMyArtifactAccess200JSONResponse{Grants: nonNil(mapAll(grants, artifactGrant))}, nil
+	return artifactsapi.ListMyArtifactAccess200JSONResponse{Grants: nonNil(mapAll(grants, artifactGrant))}, nil
 }
 
 // ShareMyArtifacts gives a principal lister or viewer on the caller.
-func (a api) ShareMyArtifacts(ctx context.Context, req ShareMyArtifactsRequestObject) (ShareMyArtifactsResponseObject, error) {
+func (a api) ShareMyArtifacts(ctx context.Context, req artifactsapi.ShareMyArtifactsRequestObject) (artifactsapi.ShareMyArtifactsResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -581,11 +586,11 @@ func (a api) ShareMyArtifacts(ctx context.Context, req ShareMyArtifactsRequestOb
 	if err := a.artifacts.ShareMine(ctx, v, req.Body.PrincipalID, artifacts.Role(req.Body.Role)); err != nil {
 		return nil, artifactFail(err, "principal")
 	}
-	return ShareMyArtifacts204Response{}, nil
+	return artifactsapi.ShareMyArtifacts204Response{}, nil
 }
 
 // UnshareMyArtifacts takes every role a principal holds on the caller.
-func (a api) UnshareMyArtifacts(ctx context.Context, req UnshareMyArtifactsRequestObject) (UnshareMyArtifactsResponseObject, error) {
+func (a api) UnshareMyArtifacts(ctx context.Context, req artifactsapi.UnshareMyArtifactsRequestObject) (artifactsapi.UnshareMyArtifactsResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -593,5 +598,5 @@ func (a api) UnshareMyArtifacts(ctx context.Context, req UnshareMyArtifactsReque
 	if err := a.artifacts.UnshareMine(ctx, v, req.PrincipalID); err != nil {
 		return nil, artifactFail(err, "grant")
 	}
-	return UnshareMyArtifacts204Response{}, nil
+	return artifactsapi.UnshareMyArtifacts204Response{}, nil
 }

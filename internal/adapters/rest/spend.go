@@ -9,6 +9,8 @@ import (
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
+	"cobranch.dev/internal/adapters/rest/agentsapi"
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/orgs"
 )
@@ -33,11 +35,11 @@ func parseUSD(s, field, code string) (agents.USD, error) {
 	return u, nil
 }
 
-func model(m agents.Model) Model {
-	out := Model{Provider: m.Provider, Name: m.Name, InputPrice: usd(m.Prices.Input), CacheReadPrice: usd(m.Prices.CacheRead),
+func model(m agents.Model) agentsapi.Model {
+	out := agentsapi.Model{Provider: m.Provider, Name: m.Name, InputPrice: usd(m.Prices.Input), CacheReadPrice: usd(m.Prices.CacheRead),
 		CacheWritePrice: usd(m.Prices.CacheWrite), OutputPrice: usd(m.Prices.Output), MaxInputTokens: optionalCount(m.MaxInputTokens),
 		MaxOutputTokens: optionalCount(m.MaxOutputTokens), Listed: m.Listed, Default: m.IsDefault,
-		Agents: make([]Principal, 0, len(m.Agents)), CreatedAt: m.UpdatedAt.UTC(), UpdatedAt: m.UpdatedAt.UTC(), Version: m.Version}
+		Agents: make([]commonapi.Principal, 0, len(m.Agents)), CreatedAt: m.UpdatedAt.UTC(), UpdatedAt: m.UpdatedAt.UTC(), Version: m.Version}
 	if !m.DeprecationDate.IsZero() {
 		out.DeprecationDate = &openapi_types.Date{Time: m.DeprecationDate}
 	}
@@ -56,7 +58,7 @@ func optionalCount(n int64) *int64 {
 }
 
 // taggedModel is m as the API shows it, with its ETag.
-func taggedModel(m agents.Model) (Model, string, error) {
+func taggedModel(m agents.Model) (agentsapi.Model, string, error) {
 	body := model(m)
 	tag, err := versionTag(m.Version, body)
 	return body, tag, err
@@ -64,7 +66,7 @@ func taggedModel(m agents.Model) (Model, string, error) {
 
 // ListModels lists the organization's models, each with the agents on it; with If-None-Match and wait, it waits up to
 // wait seconds for the list to change before it answers 304.
-func (a api) ListModels(ctx context.Context, req ListModelsRequestObject) (ListModelsResponseObject, error) {
+func (a api) ListModels(ctx context.Context, req agentsapi.ListModelsRequestObject) (agentsapi.ListModelsResponseObject, error) {
 	v, orgID, _, err := a.agentOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -79,25 +81,25 @@ func (a api) ListModels(ctx context.Context, req ListModelsRequestObject) (ListM
 	}, func(ctx context.Context) (<-chan []agents.Model, error) {
 		lists, err := a.agents.FollowModels(ctx, v, orgID)
 		return lists, fail(err, "organization")
-	}, func(list []agents.Model) (ListModelsResponseObject, bool, error) {
+	}, func(list []agents.Model) (agentsapi.ListModelsResponseObject, bool, error) {
 		return listedModels(list, req.Params.IfNoneMatch)
 	})
 }
 
 // listedModels is list as ListModels answers it: 304 while it is the one tag names, which it says.
-func listedModels(list []agents.Model, tag *IfNoneMatch) (ListModelsResponseObject, bool, error) {
-	body := ModelList{Models: mapAll(list, model)}
+func listedModels(list []agents.Model, tag *commonapi.IfNoneMatch) (agentsapi.ListModelsResponseObject, bool, error) {
+	body := agentsapi.ModelList{Models: mapAll(list, model)}
 	return listAnswer("models", body, tag,
-		func(etag string) ListModelsResponseObject {
-			return ListModels200JSONResponse{Body: body, Headers: ListModels200ResponseHeaders{ETag: etag}}
+		func(etag string) agentsapi.ListModelsResponseObject {
+			return agentsapi.ListModels200JSONResponse{Body: body, Headers: agentsapi.ListModels200ResponseHeaders{ETag: etag}}
 		},
-		func(etag string) ListModelsResponseObject {
-			return ListModels304Response{Headers: ListModels304ResponseHeaders{ETag: etag}}
+		func(etag string) agentsapi.ListModelsResponseObject {
+			return agentsapi.ListModels304Response{Headers: agentsapi.ListModels304ResponseHeaders{ETag: etag}}
 		})
 }
 
 // GetModel answers one of the organization's models.
-func (a api) GetModel(ctx context.Context, req GetModelRequestObject) (GetModelResponseObject, error) {
+func (a api) GetModel(ctx context.Context, req agentsapi.GetModelRequestObject) (agentsapi.GetModelResponseObject, error) {
 	v, orgID, _, err := a.agentOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -111,15 +113,15 @@ func (a api) GetModel(ctx context.Context, req GetModelRequestObject) (GetModelR
 		return nil, err
 	}
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetModel304Response{Headers: GetModel304ResponseHeaders{ETag: tag}}, nil
+		return agentsapi.GetModel304Response{Headers: agentsapi.GetModel304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetModel200JSONResponse{Body: body, Headers: GetModel200ResponseHeaders{ETag: tag}}, nil
+	return agentsapi.GetModel200JSONResponse{Body: body, Headers: agentsapi.GetModel200ResponseHeaders{ETag: tag}}, nil
 }
 
 // SetModel makes one of the organization's models its default, or stops it being; the catalog sets the rest. A client
 // written before the catalog may still send the model's prices, which must be the catalog's, or add a model under
 // If-None-Match: *: both are refused, announcing their end.
-func (a api) SetModel(ctx context.Context, req SetModelRequestObject) (SetModelResponseObject, error) {
+func (a api) SetModel(ctx context.Context, req agentsapi.SetModelRequestObject) (agentsapi.SetModelResponseObject, error) {
 	v, orgID, _, err := a.agentOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -138,7 +140,7 @@ func (a api) SetModel(ctx context.Context, req SetModelRequestObject) (SetModelR
 		}
 		if !catalogs {
 			deprecation, sunset := catalogDeprecation, catalogSunset
-			return SetModel400ApplicationProblemPlusJSONResponse{Headers: SetModel400ResponseHeaders{Deprecation: &deprecation, Sunset: &sunset},
+			return agentsapi.SetModel400ApplicationProblemPlusJSONResponse{Headers: agentsapi.SetModel400ResponseHeaders{Deprecation: &deprecation, Sunset: &sunset},
 				Body: problem(ctx, http.StatusBadRequest, "model.price_read_only", "The installation's catalog sets a model's prices: send default alone.")}, nil
 		}
 	}
@@ -151,7 +153,7 @@ func (a api) SetModel(ctx context.Context, req SetModelRequestObject) (SetModelR
 	if err != nil {
 		return nil, err
 	}
-	return SetModel200JSONResponse{Body: body, Headers: SetModel200ResponseHeaders{ETag: tag}}, nil
+	return agentsapi.SetModel200JSONResponse{Body: body, Headers: agentsapi.SetModel200ResponseHeaders{ETag: tag}}, nil
 }
 
 // modelMatch is the model an If-Match header names: at its version, or at any version for *, and as its whole ETag when
@@ -175,7 +177,7 @@ func modelMatch(header *string) (agents.ModelMatch, error) {
 // addModel answers an add of a model (If-None-Match: *), which a client written before the catalog sends: 412 for one
 // of the organization's models, as before, and otherwise 409 model.catalog_kept, announcing the end of adding, as the
 // installation's catalog adds an organization's models.
-func (a api) addModel(ctx context.Context, v agents.Viewer, orgID uuid.UUID, req SetModelRequestObject) (SetModelResponseObject, error) {
+func (a api) addModel(ctx context.Context, v agents.Viewer, orgID uuid.UUID, req agentsapi.SetModelRequestObject) (agentsapi.SetModelResponseObject, error) {
 	if _, err := putPrecondition(req.Params.IfMatch, req.Params.IfNoneMatch, "model"); err != nil {
 		return nil, err
 	}
@@ -187,7 +189,7 @@ func (a api) addModel(ctx context.Context, v agents.Viewer, orgID uuid.UUID, req
 		return nil, fail(err, "model")
 	}
 	deprecation, sunset := catalogDeprecation, catalogSunset
-	return SetModel409ApplicationProblemPlusJSONResponse{Headers: SetModel409ResponseHeaders{Deprecation: &deprecation, Sunset: &sunset},
+	return agentsapi.SetModel409ApplicationProblemPlusJSONResponse{Headers: agentsapi.SetModel409ResponseHeaders{Deprecation: &deprecation, Sunset: &sunset},
 		Body: problem(ctx, http.StatusConflict, "model.catalog_kept",
 			"The installation's catalog adds an organization's models: adding their provider brings them.")}, nil
 }
@@ -223,7 +225,7 @@ const (
 
 // RemoveModel answers 409 model.catalog_kept for one of the organization's models: deprecated, as the installation's
 // catalog keeps them, and a provider's removal takes its models with it.
-func (a api) RemoveModel(ctx context.Context, req RemoveModelRequestObject) (RemoveModelResponseObject, error) {
+func (a api) RemoveModel(ctx context.Context, req agentsapi.RemoveModelRequestObject) (agentsapi.RemoveModelResponseObject, error) {
 	v, orgID, _, err := a.agentOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -232,14 +234,14 @@ func (a api) RemoveModel(ctx context.Context, req RemoveModelRequestObject) (Rem
 		return nil, fail(err, "model")
 	}
 	deprecation, sunset := catalogDeprecation, catalogSunset
-	return RemoveModel409ApplicationProblemPlusJSONResponse{Headers: RemoveModel409ResponseHeaders{Deprecation: &deprecation, Sunset: &sunset},
+	return agentsapi.RemoveModel409ApplicationProblemPlusJSONResponse{Headers: agentsapi.RemoveModel409ResponseHeaders{Deprecation: &deprecation, Sunset: &sunset},
 		Body: problem(ctx, http.StatusConflict, "model.catalog_kept",
 			"The installation's catalog keeps an organization's models: removing their provider removes them.")}, nil
 }
 
 // RecordMyTaskSpend records a call of the model of the task the request's task token works, and answers what the task
 // spent.
-func (a api) RecordMyTaskSpend(ctx context.Context, req RecordMyTaskSpendRequestObject) (RecordMyTaskSpendResponseObject, error) {
+func (a api) RecordMyTaskSpend(ctx context.Context, req agentsapi.RecordMyTaskSpendRequestObject) (agentsapi.RecordMyTaskSpendResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -252,13 +254,13 @@ func (a api) RecordMyTaskSpend(ctx context.Context, req RecordMyTaskSpendRequest
 	if err != nil {
 		return nil, fail(err, "task")
 	}
-	return RecordMyTaskSpend200JSONResponse{SpentUSD: usd(spend.Spent), InputTokens: spend.InputTokens, CacheReadTokens: spend.CacheReadTokens,
+	return agentsapi.RecordMyTaskSpend200JSONResponse{SpentUSD: usd(spend.Spent), InputTokens: spend.InputTokens, CacheReadTokens: spend.CacheReadTokens,
 		CacheWriteTokens: spend.CacheWriteTokens, OutputTokens: spend.OutputTokens, Cap: optionalUSD(spend.Cap), Ended: spend.Ended}, nil
 }
 
 // usage is the call a report describes, its absent counts 0, refusing a cost that isn't an amount with 400
 // spend.cost_invalid.
-func usage(b TaskUsage) (agents.Usage, error) {
+func usage(b agentsapi.TaskUsage) (agents.Usage, error) {
 	u := agents.Usage{ID: b.Id, Model: b.Model, InputTokens: b.InputTokens, CacheReadTokens: deref(b.CacheReadTokens),
 		CacheWriteTokens: deref(b.CacheWriteTokens), CacheWrite1hTokens: deref(b.CacheWrite1hTokens), OutputTokens: b.OutputTokens,
 		ReasoningTokens: deref(b.ReasoningTokens)}

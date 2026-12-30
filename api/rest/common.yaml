@@ -1,0 +1,2580 @@
+# What the documents of Cobranch's REST contract share: each other document here holds one domain's operations and what they
+# alone use, and everything that two domains use is in this one, the only one they refer to
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/repository.mdx, "The REST contract"). Written first:
+# internal/adapters/rest generates its server from them, and the SDKs will be generated from them too, joined
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/architecture.mdx, "API conventions").
+#
+# A shared parameter's key is its x-go-name in lower camel case: the other documents' code names its type after the key.
+openapi: 3.1.0
+info:
+  title: Cobranch API
+  version: v1
+  description: >-
+    The REST surface of Cobranch, the surface of its SDKs. Every operation takes a credential, a bearer token or the
+    session cookie, but those that say otherwise: an operation with an empty `security` takes none and reads nothing of
+    an organization's, and one marked `x-visitor` also answers a visitor, a caller with no credential or one who holds
+    nothing of their own in the organization, with what the organization and its repositories make public. Without a
+    credential, any other operation answers 401, and a visitor with one finds it missing, 404. A signed-in caller who
+    may make an organization or one of its repositories public previews it as a visitor with header
+    `Cobranch-Preview`, `{org}` or `{org}/{repo}`: the operations marked `x-visitor` answer as they will to a visitor
+    once it is public, any other answers 403 (`preview.read_only`), one who may not preview it gets 403
+    (`preview.forbidden`), and every answer varies by the header. A visitor's address makes so many requests of a server
+    a minute, and fewer costly reads (a diff, blame, a tree's last commits, a run's logs); past either, an operation
+    answers 429 (`rate.limited`) with `Retry-After`, the seconds until it may ask again.
+  license:
+    name: GNU Affero General Public License v3.0
+    identifier: AGPL-3.0-only
+servers:
+  - url: /v1
+paths: {}
+components:
+  parameters:
+    archivedBranchID:
+      name: archivedBranchID
+      in: path
+      required: true
+      description: The archived branch's ID.
+      schema:
+        type: string
+        format: uuid
+    fromLine:
+      name: fromLine
+      in: query
+      description: >-
+        The number of the first line to answer of the log, or of each log, counted from 1; without it the answer ends at
+        the log's last line.
+      schema:
+        type: integer
+        minimum: 1
+    lineCount:
+      name: lineCount
+      in: query
+      description: >-
+        How many lines to answer of the log, or of each log, at most: from fromLine, or else its last ones; every line
+        when left out.
+      schema:
+        type: integer
+        minimum: 1
+    number:
+      name: number
+      in: path
+      required: true
+      description: The issue's number in its organization, such as 42 for ACME-42.
+      schema:
+        type: integer
+    SHA:
+      name: sha
+      in: path
+      required: true
+      description: The commit's full name, in lowercase hexadecimal.
+      x-go-name: SHA
+      schema:
+        type: string
+    branchName:
+      name: branch
+      in: path
+      required: true
+      description: The branch's name, without refs/heads/, such as feature/login; a slash in it travels escaped, as feature%2Flogin.
+      x-go-name: BranchName
+      schema:
+        type: string
+    ifMatchOrganization:
+      name: If-Match
+      in: header
+      description: The ETag of the organization the change or deletion was decided on, which refuses with 412 one changed meanwhile; * names whichever is there.
+      schema:
+        type: string
+    ifMatchRepository:
+      name: If-Match
+      in: header
+      description: The ETag of the repository the change or deletion was decided on, which refuses with 412 one changed meanwhile; * names whichever is there.
+      schema:
+        type: string
+    org:
+      name: org
+      in: path
+      required: true
+      description: The organization's slug, or an old slug of its.
+      schema:
+        type: string
+    repo:
+      name: repo
+      in: path
+      required: true
+      description: The repository's slug in its organization, or an old slug of its.
+      schema:
+        type: string
+    principalID:
+      name: principal
+      in: path
+      required: true
+      description: One of the organization's members, API keys, jobs or agents, by principal ID.
+      x-go-name: PrincipalID
+      schema:
+        type: string
+        format: uuid
+    roleID:
+      name: role
+      in: path
+      required: true
+      description: A role's ID, among the organization's roles.
+      x-go-name: RoleID
+      schema:
+        type: string
+        format: uuid
+    artifactID:
+      name: artifactID
+      in: path
+      required: true
+      description: One of the organization's artifacts, by ID.
+      schema:
+        type: string
+        format: uuid
+    id:
+      name: id
+      in: path
+      required: true
+      description: The ID of the object the path names, such as an invitation or a session, as its list answers it.
+      schema:
+        type: string
+        format: uuid
+    ifNoneMatch:
+      name: If-None-Match
+      in: header
+      description: The ETag of the answer the caller holds; while it is still theirs, the answer is 304.
+      schema:
+        type: string
+    waitForChange:
+      name: waitSeconds
+      in: query
+      description: How many seconds to wait for the list to change while it is still the one If-None-Match names; at most 15, so a server that stops lets every wait end first.
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 15
+        default: 0
+    agentID:
+      name: agent
+      in: path
+      required: true
+      description: One of the organization's agents, by its principal ID.
+      x-go-name: AgentID
+      schema:
+        type: string
+        format: uuid
+  headers:
+    ETag:
+      description: A strong entity tag of the answer.
+      required: true
+      schema:
+        type: string
+    Location:
+      description: Where what the request made is, relative to the API's base.
+      required: true
+      schema:
+        type: string
+  responses:
+    Problem:
+      description: An error, as problem details (RFC 9457).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    Organization:
+      type: object
+      description: An organization, with what the viewer may do there. Its settings (membershipRoleID, acceptsJoinRequests, providers, issueKey and writesOverviews) are left out for a viewer without org.read there.
+      required: [id, slug, name, createdAt, visibility, version, viewerPermissions]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          description: The current slug; a request by an old one gets the organization with this one.
+        name:
+          type: string
+        membershipRoleID:
+          type: string
+          format: uuid
+          description: The role everyone who joins gets; left out for a viewer without org.read.
+        acceptsJoinRequests:
+          type: boolean
+          description: Whether users may ask to join by slug; left out for a viewer without org.read.
+        providers:
+          type: array
+          description: The identity providers its members may sign in with; absent beside membershipRoleID, all of the installation's.
+          items:
+            type: string
+        issueKey:
+          type: string
+          description: The key its issues' identifiers start with, such as ACME in ACME-42; left out for a viewer without org.read.
+        writesOverviews:
+          type: boolean
+          description: >-
+            Whether Cobranch may write an overview of each repository without a README, for which it sends parts of the
+            repository's code to the organization's default model; left out for a viewer without org.read.
+        createdAt:
+          type: string
+          format: date-time
+        visibility:
+          type: string
+          enum: [private, public]
+          description: >-
+            Who sees it. Public, everyone, while the installation allows public access (getInstallation): it says
+            public whatever the installation allows, which turning public access off leaves as it is, counting for
+            nothing until it is allowed again.
+        version:
+          type: integer
+          format: int64
+          description: Counts its changes, those of its visibility too; its ETag, which changing or deleting it names in If-Match.
+        viewerPermissions:
+          type: array
+          description: The permissions the viewer holds at the organization.
+          items:
+            type: string
+        viewerIssuePermissions:
+          type: array
+          description: >-
+            Which of issues.read, issues.write and issues.manage the viewer holds at the organization or on at least one
+            of its repositories, whose viewerPermissions say which, and issues.read also for one who reads single issues
+            alone; left out of a list of organizations.
+          items:
+            type: string
+    Role:
+      type: object
+      description: A role granted at the organization, built in or its own.
+      required: [id, name, description, permissions, builtIn]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        permissions:
+          type: array
+          items:
+            type: string
+        builtIn:
+          type: boolean
+        orgID:
+          type: string
+          format: uuid
+          description: The organization a custom role belongs to; absent on a built-in role.
+        holderCount:
+          type: integer
+          description: How many principals (members, API keys, agents) hold it at the organization; only on the organization's list of roles.
+        holders:
+          $ref: "#/components/schemas/RoleHolders"
+    RoleHolders:
+      type: object
+      description: Who holds a role at the organization, counted by kind; only on the organization's list of roles.
+      required: [memberCount, agentCount, apiKeyCount]
+      properties:
+        memberCount:
+          type: integer
+        agentCount:
+          type: integer
+        apiKeyCount:
+          type: integer
+    Repository:
+      type: object
+      description: One of an organization's Git repositories, with what the viewer may do there. Every repository opens on main, its default branch, which nobody changes.
+      required: [id, orgID, slug, name, description, objectFormat, visibility, createdAt, viewerPermissions]
+      properties:
+        id:
+          type: string
+          format: uuid
+        orgID:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          description: The current slug; a request by an old one gets the repository with this one.
+        name:
+          type: string
+        description:
+          type: string
+        objectFormat:
+          type: string
+          enum: [sha1, sha256]
+          description: The hash its history's objects are named by.
+        visibility:
+          type: string
+          enum: [private, internal, public]
+          description: >-
+            Who reaches it, as its grants say. Private, its creator and the organization's Owners; internal, someone
+            else too; public, everyone, while the installation allows public access and its organization is public too.
+            It says public whatever the installation allows (getInstallation).
+        createdByID:
+          type: string
+          format: uuid
+          description: Who created it; absent once they are gone.
+        createdAt:
+          type: string
+          format: date-time
+        viewerPermissions:
+          type: array
+          description: The permissions the viewer holds on the repository.
+          items:
+            type: string
+        summary:
+          $ref: "#/components/schemas/RepositorySummary"
+    RepositorySummary:
+      type: object
+      description: A repository summed up for its organization's list, which alone answers it.
+      required: [openBranches, readyBranches, mainStatus, working]
+      properties:
+        openBranches:
+          type: integer
+          description: Its live branches but main and those merged already.
+        readyBranches:
+          type: integer
+          description: Those of its open branches that are Ready.
+        lastPushAt:
+          type: string
+          format: date-time
+          description: When its last push was recorded; absent before its first.
+        mainStatus:
+          type: string
+          enum: [none, running, failing, passing]
+          description: How main stands by the annotations on its head. Failing when one failed, running when one is pending or in progress, passing when every one succeeded, none without any or without main.
+        working:
+          type: boolean
+          description: Whether one of its job runs or deliveries is running now, on any branch.
+        icon:
+          type: string
+          description: >-
+            The name of its icon, one of the Console's, which its organization's default model picked from its README on
+            main. Absent while it has none, for the Console's folder.
+    Usage:
+      type: object
+      description: What a user or an organization takes of what one limit caps, against the limit that applies.
+      required: [amount, limit]
+      properties:
+        amount:
+          type: integer
+          format: int64
+          description: How many it holds, or the bytes it stores.
+        limit:
+          type: integer
+          format: int64
+          description: The most it may hold or store; 0 caps nothing.
+    RepositoryStanding:
+      type: object
+      description: How a repository stands now, as the viewer sees it.
+      required: [main, branches, moving, people, runningRunCount]
+      properties:
+        main:
+          $ref: "#/components/schemas/MainStanding"
+        branches:
+          $ref: "#/components/schemas/OpenBranchCounts"
+        moving:
+          type: array
+          description: The 30 of its open branches whose head moved last, of those that moved in the last 7 days, the latest first.
+          items:
+            $ref: "#/components/schemas/BranchSummary"
+        people:
+          type: array
+          description: >-
+            Who works on it, people and agents alike: whoever wrote the heads of moving, the one whose branch moved last
+            first; while none moves, whoever pushed last.
+          items:
+            $ref: "#/components/schemas/Actor"
+        runningRunCount:
+          type: integer
+          format: int64
+          description: The job runs that are running, those that wait or are queued left out.
+        issues:
+          $ref: "#/components/schemas/RepositoryIssueCounts"
+    BranchSummary:
+      type: object
+      description: A branch, live or archived, with how far it got, as a list that shows no more of it names it.
+      required: [id, repository, number, name, status, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        repository:
+          type: string
+          description: The slug of the repository it is of.
+        number:
+          type: integer
+          description: Its own number in its repository, which it keeps for good.
+        name:
+          type: string
+          description: Its name, without refs/heads/.
+        status:
+          $ref: "#/components/schemas/BranchStatus"
+        author:
+          description: Who wrote its head; absent when no principal matches the author.
+          allOf:
+            - $ref: "#/components/schemas/Actor"
+        updatedAt:
+          type: string
+          format: date-time
+          description: When a push last moved its head.
+        stops:
+          $ref: "#/components/schemas/BranchStops"
+    MainStanding:
+      type: object
+      description: The repository's default branch, and where it runs.
+      required: [state, environments]
+      properties:
+        commit:
+          type: string
+          description: The commit it is at; absent before its first.
+        state:
+          $ref: "#/components/schemas/Liveness"
+        liveSince:
+          type: string
+          format: date-time
+          description: >-
+            When the last of its environments got the commit it holds; absent unless state is live, and once that isn't
+            known any more.
+        environments:
+          type: array
+          description: The environments that follow it, but those in dry mode, by target.
+          items:
+            $ref: "#/components/schemas/MainEnvironment"
+    Liveness:
+      type: string
+      description: >-
+        How far an environment that follows main got with it, and for main the worst of its environments. failed, its
+        newest delivery failed; unhealthy, its objects aren't all well; delivering, a delivery or the rollout after it is
+        on its way; undelivered, it got no commit yet, or no environment follows main; live, it runs its commit well.
+      enum: [failed, unhealthy, delivering, undelivered, live]
+    MainEnvironment:
+      type: object
+      description: An environment that follows main.
+      required: [id, target, state, health, paused]
+      properties:
+        id:
+          type: string
+          format: uuid
+        target:
+          $ref: "#/components/schemas/Principal"
+        state:
+          $ref: "#/components/schemas/Liveness"
+        commit:
+          type: string
+          description: The commit it holds; absent before its first delivery.
+        since:
+          type: string
+          format: date-time
+          description: When a delivery brought that commit there; absent when that isn't known any more.
+        health:
+          $ref: "#/components/schemas/EnvironmentHealth"
+        paused:
+          type: boolean
+          description: A paused environment takes no delivery until resumed.
+        delivery:
+          $ref: "#/components/schemas/MainDelivery"
+    MainDelivery:
+      type: object
+      description: The newest delivery to an environment that follows main, but those cancelled and the dry ones; absent before one.
+      required: [number, kind, commit, state]
+      properties:
+        number:
+          type: integer
+          format: int64
+          description: Counts the repository's deliveries from 1.
+        kind:
+          $ref: "#/components/schemas/DeliveryKind"
+        commit:
+          type: string
+          description: The commit it delivers.
+        state:
+          $ref: "#/components/schemas/DeliveryState"
+        endedAt:
+          type: string
+          format: date-time
+          description: When it succeeded or failed; absent while it is on its way.
+    OpenBranchCounts:
+      type: object
+      description: The repository's live branches, but main, that aren't merged.
+      required: [openCount, blockedCount, movingCount]
+      properties:
+        openCount:
+          type: integer
+          format: int64
+          description: All of them.
+        blockedCount:
+          type: integer
+          format: int64
+          description: Those that are Blocked.
+        movingCount:
+          type: integer
+          format: int64
+          description: Those whose head moved in the last 7 days; the others are quiet.
+        needsViewerCount:
+          type: integer
+          format: int64
+          description: Those that wait for the viewer to fix, review or merge them, as listOrganizationAttention says why; absent to a visitor.
+        queuedCount:
+          type: integer
+          format: int64
+          description: Those the merge queue holds; absent to a visitor.
+    RepositoryIssueCounts:
+      type: object
+      description: The repository's issues that are open, epics left out; absent for a viewer who doesn't read them.
+      required: [openCount, blockedCount]
+      properties:
+        openCount:
+          type: integer
+          format: int64
+        blockedCount:
+          type: integer
+          format: int64
+          description: Those of them that are Blocked.
+    TaskOutcomes:
+      type: object
+      description: "How a span's tasks stand now: each succeeded, failed, was cancelled or has yet to end."
+      required: [succeededCount, failedCount, cappedCount, cancelledCount, activeCount]
+      properties:
+        succeededCount:
+          type: integer
+          format: int64
+        failedCount:
+          type: integer
+          format: int64
+          description: Those that failed, cappedCount's among them.
+        cappedCount:
+          type: integer
+          format: int64
+          description: Those that failed on spending the most their agent let them.
+        cancelledCount:
+          type: integer
+          format: int64
+        activeCount:
+          type: integer
+          format: int64
+          description: Those still queued, running or waiting.
+    SecretsSummary:
+      type: object
+      description: An organization's secrets.
+      required: [secretCount]
+      properties:
+        secretCount:
+          type: integer
+          format: int64
+          description: The organization's own secrets, its repositories' left out.
+    WebhooksSummary:
+      type: object
+      description: An organization's webhooks.
+      required: [webhookCount, failingWebhookCount]
+      properties:
+        webhookCount:
+          type: integer
+          format: int64
+          description: The organization's own webhooks, its repositories' left out.
+        failingWebhookCount:
+          type: integer
+          format: int64
+          description: "Those whose newest event that was tried has not been delivered: given up on, or still being tried again."
+    ReviewersSummary:
+      type: object
+      description: An organization's reviewers.
+      required: [reviewerCount, requiredReviewerCount]
+      properties:
+        reviewerCount:
+          type: integer
+          format: int64
+          description: The organization's own reviewers, those its repositories declare left out.
+        requiredReviewerCount:
+          type: integer
+          format: int64
+          description: Those whose agent's approval is required wherever they review.
+    PublicationSummary:
+      type: object
+      description: What stands between an organization and being public.
+      properties:
+        newestCheck:
+          $ref: "#/components/schemas/PublicationCheck"
+          description: The newest check of what publishing the organization would make public of its own; absent before the first.
+    Actor:
+      type: object
+      description: Who did something, by its principal; a principal deleted since keeps only its ID.
+      required: [id, displayName, kind]
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        username:
+          type: string
+          description: The username that names them installation-wide, a person's or an agent's; absent for any other principal and for one that holds none.
+        kind:
+          type: string
+          description: The principal's kind, such as user, agent, job, api_key or target; empty once it is gone.
+    Branch:
+      type: object
+      description: >-
+        One of a repository's live branches and the commit it is at. Every branch but main is a request to merge into
+        its base, main, and carries its status; main carries none of base, status, ahead and behind, and its checks are empty.
+      required: [id, number, name, head, createdAt, updatedAt, checks]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Names the branch for good, archived too; a branch pushed again under its name is another.
+        number:
+          type: integer
+          format: int32
+          description: Its running number in the repository, such as 412 for kfirs/website#412, which it keeps for good, archived too.
+        name:
+          type: string
+          description: Its name, without refs/heads/.
+        head:
+          type: string
+          description: The object it is at.
+        commit:
+          $ref: "#/components/schemas/Commit"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          description: When a push last moved it.
+        base:
+          type: string
+          description: The branch it merges into, main.
+        status:
+          $ref: "#/components/schemas/BranchStatus"
+        checks:
+          type: array
+          description: >-
+            How it meets its base's merge requirements, as its status last worked them out: each required annotation,
+            and reviews when required. Empty for main.
+          items:
+            $ref: "#/components/schemas/BranchCheck"
+        ahead:
+          type: integer
+          description: How many commits it has that its base lacks; left out until a push works it out.
+        behind:
+          type: integer
+          description: How many commits its base has that it lacks; left out until a push works it out.
+        requirements:
+          $ref: "#/components/schemas/MergeRequirements"
+        merge:
+          $ref: "#/components/schemas/BranchMerge"
+        issues:
+          type: array
+          description: >-
+            The issues it works on, for getBranch: those it fixes first, then those it is part of, each by number. It
+            leaves out the issues the viewer doesn't read. A list of branches leaves it out.
+          items:
+            $ref: "#/components/schemas/BranchIssue"
+        settingsError:
+          type: string
+          description: >-
+            Why the /cobranch.yaml at its head doesn't parse, with the line at fault: its jobs run nothing until it
+            does. Left out when it parses, or there is none.
+        archivePolicy:
+          $ref: "#/components/schemas/ArchivePolicy"
+        aiReview:
+          $ref: "#/components/schemas/AIReview"
+        reviewTasks:
+          type: array
+          description: >-
+            The latest review task of each agent reviewing its head, by the agents' names; empty when none has one, and
+            left out of main, whose pushes are never reviewed, and for a visitor, who reads no agent's work.
+          items:
+            $ref: "#/components/schemas/ReviewTask"
+        manualJobs:
+          type: array
+          items:
+            type: string
+          description: The jobs the /cobranch.yaml at its head declares with a manual trigger, which a member with jobs.run starts on it, by name.
+        description:
+          $ref: "#/components/schemas/BranchDescription"
+        autoMerge:
+          $ref: "#/components/schemas/AutoMerge"
+        autoMergeEnded:
+          $ref: "#/components/schemas/AutoMergeEnded"
+        stops:
+          $ref: "#/components/schemas/BranchStops"
+    BranchStops:
+      type: object
+      description: >-
+        How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its
+        preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the
+        one they are told in. main has none, and a visitor reads none of an archived branch whose head main doesn't hold.
+      required: [at, push, checks, preview, review, live]
+      properties:
+        at:
+          type: string
+          enum: [push, checks, preview, review, queue, live]
+          description: >-
+            The stop it stands at: the first with a requirement it doesn't meet, queue once it is Ready, and live once it
+            merged.
+        push:
+          $ref: "#/components/schemas/PushStop"
+        checks:
+          $ref: "#/components/schemas/ChecksStop"
+        preview:
+          $ref: "#/components/schemas/PreviewStop"
+        review:
+          $ref: "#/components/schemas/ReviewStop"
+        queue:
+          $ref: "#/components/schemas/QueueStop"
+        live:
+          $ref: "#/components/schemas/LiveStop"
+    StopState:
+      type: string
+      description: >-
+        How one of a branch's stops stands: nothing happened at it yet, a machine or an agent is at work on it, it waits
+        for a person, it went wrong, the branch passed it, or the branch doesn't go through it.
+      enum: [not_started, running, waiting, failed, done, skipped]
+    PushStop:
+      type: object
+      description: >-
+        What a branch brings. It is done once the branch has a commit its base lacks, running until Cobranch works a push
+        out, and waiting while its base requires a linked issue it doesn't have.
+      required: [state, pushedAt, issueMissing]
+      properties:
+        state:
+          $ref: "#/components/schemas/StopState"
+        commitCount:
+          type: integer
+          description: >-
+            How many commits its base lacks, or lacked when it merged; left out until a push works it out, and for a merge
+            Cobranch recorded before it counted them.
+        pushedAt:
+          type: string
+          format: date-time
+          description: When a push last moved it, which archiving or restoring it doesn't.
+        issueMissing:
+          type: boolean
+          description: Whether its base requires a linked issue and it has none.
+    ChecksStop:
+      type: object
+      description: >-
+        The annotations on a branch's head and those its base requires, the deliveries' left out. While its base requires
+        any, they alone decide the state: a failed one it doesn't require is named, and holds nothing back.
+      required: [state, count, passedCount, runningCount, requiredCount, requiredPassedCount, failedNames]
+      properties:
+        state:
+          $ref: "#/components/schemas/StopState"
+        count:
+          type: integer
+          description: How many there are, a required one that hasn't reported included.
+        passedCount:
+          type: integer
+        runningCount:
+          type: integer
+          description: How many run, or wait to.
+        requiredCount:
+          type: integer
+        requiredPassedCount:
+          type: integer
+        failedNames:
+          type: array
+          items:
+            type: string
+          description: Which failed, such as ci/test, the required ones first, each by name.
+    StopEnvironment:
+      type: object
+      description: An environment a branch, or its merge, runs in.
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: The name of its target in /cobranch.yaml, such as production.
+        url:
+          type: string
+          description: Where it answers; left out when its target names no URL.
+    PreviewStop:
+      type: object
+      description: >-
+        The environments a branch is delivered to before it merges. It is done once each of them is at its head, waiting
+        while a member paused one before it, and skipped when it has none.
+      required: [state, environments, paused, tornDown]
+      properties:
+        state:
+          $ref: "#/components/schemas/StopState"
+        environments:
+          type: array
+          items:
+            $ref: "#/components/schemas/StopEnvironment"
+        paused:
+          type: boolean
+          description: Whether a member paused one that isn't at the branch's head.
+        tornDown:
+          type: boolean
+          description: Whether it had environments, and they are gone or going.
+    ReviewStop:
+      type: object
+      description: >-
+        What the reviews of a branch's head say. It is done once what its base requires of them is met, failed when
+        someone asked for changes, running while an agent reads it, waiting for a review or for its comments to be
+        resolved, and skipped when its base requires no review and nobody reviewed it.
+      required: [state, approvalCount, requiredCount, openThreadCount]
+      properties:
+        state:
+          $ref: "#/components/schemas/StopState"
+        approvalCount:
+          type: integer
+          description: How many approvals count, its author's and its pusher's left out.
+        requiredCount:
+          type: integer
+          description: How many its base requires.
+        openThreadCount:
+          type: integer
+          description: How many of its review comments wait to be resolved; 0 while its base doesn't require it.
+        by:
+          description: >-
+            Who its state is about, the latest of them: who approved it once it is done, who asked for changes once it
+            failed, and the agent that reads it while it runs, which a visitor doesn't read. Left out otherwise.
+          allOf:
+            - $ref: "#/components/schemas/Principal"
+    QueueStop:
+      type: object
+      description: >-
+        A branch's way through its base's merge queue. It is running in the queue, waiting while the branch is Ready and
+        its auto-merge is off, failed when the queue took it out at the head it is at, done once it merged, and skipped
+        when it was archived without a merge. Left out for a visitor until the branch merged.
+      required: [state, autoMergeOn, testing]
+      properties:
+        state:
+          $ref: "#/components/schemas/StopState"
+        autoMergeOn:
+          type: boolean
+        position:
+          type: integer
+          description: Its place in the queue, from 1; left out outside it.
+        since:
+          type: string
+          format: date-time
+          description: When it entered the queue; left out outside it.
+        testing:
+          type: boolean
+          description: Whether the queue runs its jobs on main with it now.
+        message:
+          type: string
+          description: Why the queue took it out; left out unless it failed.
+        mergedBy:
+          $ref: "#/components/schemas/Principal"
+        mergedAt:
+          type: string
+          format: date-time
+          description: When it merged; left out before.
+    LiveStop:
+      type: object
+      description: >-
+        The environments that follow a branch's base, where its merge runs. Not started until it merges, it is then
+        running until each of them held the merge, waiting while a member paused one that doesn't, failed when a delivery
+        to one gave up or its workloads fail, and done from then on. It is skipped when no environment follows its base.
+      required: [state, environments, paused]
+      properties:
+        state:
+          $ref: "#/components/schemas/StopState"
+        environments:
+          type: array
+          items:
+            $ref: "#/components/schemas/StopEnvironment"
+        paused:
+          type: boolean
+          description: Whether a member paused one of them before it held the merge.
+        since:
+          type: string
+          format: date-time
+          description: >-
+            When each of them held its merge; left out before, and for a branch that merged before Cobranch recorded it.
+    AutoMerge:
+      type: object
+      description: >-
+        A branch's auto-merge while it is on: the branch joins main's merge queue the moment it is Ready, and the queue
+        merges it for its holder. Left out of a branch while it is off, and of every branch a visitor reads.
+      required: [holder, since, version]
+      properties:
+        holder:
+          $ref: "#/components/schemas/Principal"
+        method:
+          $ref: "#/components/schemas/MergeMethod"
+          deprecated: true
+          description: Deprecated. The merge queue merges every branch with a merge commit, so it is merge or left out.
+        since:
+          type: string
+          format: date-time
+          description: When its holder turned it on, or took it over.
+        version:
+          type: integer
+          format: int64
+          description: Names it as it is now, its ETag; versions never repeat, across an auto-merge turned off and on again.
+        queue:
+          $ref: "#/components/schemas/QueuePlace"
+    QueuePlace:
+      type: object
+      description: >-
+        A branch's place in its base's merge queue, while the base requires one and the branch stands Ready; left out
+        otherwise.
+      required: [position]
+      properties:
+        position:
+          type: integer
+          description: Its place in the queue, from 1.
+        candidate:
+          $ref: "#/components/schemas/QueuedCandidate"
+    QueuedCandidate:
+      type: object
+      description: The candidate the merge queue tests of its first branch; left out of every other branch, and until it is built.
+      required: [number, branch, commit, base, since]
+      properties:
+        number:
+          type: integer
+          format: int64
+          description: Counts the repository's candidates from 1.
+        branch:
+          type: string
+          description: The hidden branch the candidate is on, such as cobranch/queue/17.
+        commit:
+          type: string
+          description: The candidate's merge commit.
+        base:
+          type: string
+          description: The tip of main that the candidate merges the branch into.
+        since:
+          type: string
+          format: date-time
+          description: When it was built.
+    AutoMergeEnded:
+      type: object
+      description: >-
+        Why and when a branch's auto-merge last went off, until someone turns it on again; left out of a branch whose
+        auto-merge never went off, and of every branch a visitor reads. An archived branch has it as it stood when it was
+        archived: reason merged, by its holder, for a branch its auto-merge merged.
+      required: [reason, at]
+      properties:
+        reason:
+          type: string
+          description: >-
+            merged, by auto-merge, for its holder; merged_by_hand, by someone's push or Merge; turned_off, by someone
+            holding repo.merge, or by a person who paused the agent that held it, or closed or reassigned its issue;
+            pushed, by someone who may not merge the branch; holder_cannot_merge, when the merge came
+            and its holder no longer held repo.merge, was suspended or gone, or when its holder was deleted; refused, when the merge was refused for
+            good, such as by a main whose new /cobranch.yaml doesn't parse; archived, with the branch; ejected, by the
+            merge queue, when an annotation failed on the branch's candidate, required or not, the candidate ran past the
+            queue's timeout, or the branch conflicts with main.
+          enum: [merged, merged_by_hand, turned_off, pushed, holder_cannot_merge, refused, archived, ejected]
+        at:
+          type: string
+          format: date-time
+        by:
+          $ref: "#/components/schemas/Principal"
+        head:
+          type: string
+          description: The head the merge took in, the push moved the branch to, or the merge was refused or archived at.
+        message:
+          type: string
+          description: The refusal, why the holder could not merge, or why the merge queue ejected the branch; left out otherwise.
+        candidate:
+          $ref: "#/components/schemas/EndedCandidate"
+        annotation:
+          type: string
+          description: The annotation that failed on the candidate, for an ejection it caused; left out otherwise.
+    EndedCandidate:
+      type: object
+      description: >-
+        The merge queue's candidate of the branch that landed or was ejected; left out when the queue built none, such
+        as for a conflict.
+      required: [number, commit]
+      properties:
+        number:
+          type: integer
+          format: int64
+        commit:
+          type: string
+          description: The candidate's merge commit.
+    CandidateRef:
+      type: object
+      description: >-
+        The merge queue's candidate that a run or an environment on its hidden branch is of; left out of any other.
+        Cobranch keeps it after the hidden branch is gone.
+      required: [number, branch]
+      properties:
+        number:
+          type: integer
+          format: int64
+        branch:
+          type: string
+          description: The name of the queued branch the candidate tests.
+    AIReview:
+      type: object
+      deprecated: true
+      description: >-
+        Deprecated, and always left out: Cobranch has no built-in reviewer, and a branch's reviewTasks list the review
+        task of each agent reviewing its head. Was the AI reviewer's latest task for a branch's head.
+      required: [taskNumber, state]
+      properties:
+        taskNumber:
+          type: integer
+          format: int64
+          description: The task's number among its organization's tasks.
+        state:
+          type: string
+          description: >-
+            waiting, for a member to ask for it, when the head was pushed from outside the organization; queued;
+            running; succeeded, with its review submitted; failed, without one, for its reason; cancelled, superseded
+            by a newer push, the branch's deletion or a request for another review.
+          enum: [waiting, queued, running, succeeded, failed, cancelled]
+        reason:
+          type: string
+          description: Why it waits, failed or was cancelled; left out otherwise.
+    ReviewTask:
+      type: object
+      description: >-
+        An agent's latest review task for a branch's head, an agent task of kind review, queued as a reviewer taking
+        the head names the agent, or as a member asked it for another review. Its review, once it submits one, is among
+        the head's.
+      required: [agent, taskNumber, state]
+      properties:
+        agent:
+          $ref: "#/components/schemas/Principal"
+        taskNumber:
+          type: integer
+          format: int64
+          description: The task's number among its organization's tasks.
+        state:
+          type: string
+          description: >-
+            waiting, for a member to ask for it, when the head was pushed from outside the organization; queued;
+            running; succeeded, with its review submitted; failed, without one, for its reason, such as an agent
+            without a model or without repo.read and reviews.submit on the repository; cancelled, superseded by a newer
+            push, the branch's deletion or a request for another review.
+          enum: [waiting, queued, running, succeeded, failed, cancelled]
+        reason:
+          type: string
+          description: Why it waits, failed or was cancelled; left out otherwise.
+    BranchIssue:
+      type: object
+      description: An issue a branch works on, with its link. The link says whether the branch fixes the issue or is part of it, and what set each.
+      required: [number, identifier, title, status, priority, verb, linkOrigin, verbOrigin]
+      properties:
+        number:
+          type: integer
+        identifier:
+          type: string
+          description: Its organization's issue key and its number, such as ACME-42.
+        title:
+          type: string
+          description: Its subject line, one line of Markdown.
+        status:
+          $ref: "#/components/schemas/IssueStatus"
+        priority:
+          $ref: "#/components/schemas/IssuePriority"
+        verb:
+          $ref: "#/components/schemas/LinkVerb"
+        linkOrigin:
+          $ref: "#/components/schemas/LinkOrigin"
+        verbOrigin:
+          $ref: "#/components/schemas/VerbOrigin"
+    LinkVerb:
+      type: string
+      description: >-
+        What a branch does for an issue it works on: it fixes the issue, or it is part of the work on it, which more
+        branches finish. Only a branch that fixes an issue takes it to merged and delivered.
+      enum: [fixes, part-of]
+    LinkOrigin:
+      type: string
+      description: >-
+        What made a branch's link to an issue: its name, its description, or a person by hand. A link by the
+        description goes when the description stops naming the issue. A link by hand stands.
+      enum: [name, description, hand]
+    VerbOrigin:
+      type: string
+      description: Who set a link's verb, the branch's text or a person by hand. The text never changes a verb set by hand.
+      enum: [text, hand]
+    BranchStage:
+      type: string
+      description: >-
+        How far a branch linked to an issue got, which moves the issue: the issue is as far as its least advanced branch.
+        active is live and not merged. reviewed got a review since its last merge, from someone other than its head's
+        author or pusher; a job's review doesn't count. merged was merged into main. delivered was merged, and every
+        environment that follows main is Healthy at a commit that holds the merge, or none follows main. abandoned was
+        archived without a merge. A merged branch with new commits is active until they get a review, and archived it is
+        merged or delivered again.
+      enum: [active, reviewed, merged, delivered, abandoned]
+    BranchMerge:
+      type: object
+      description: >-
+        The last merge recorded of a branch into its base, which a push made; left out when none was. The branch is
+        merged while its head is the merge's.
+      required: [head, at]
+      properties:
+        head:
+          type: string
+          description: The head it brought into the base.
+        by:
+          $ref: "#/components/schemas/Principal"
+        at:
+          type: string
+          format: date-time
+          description: When Cobranch recorded the push.
+    BranchDescription:
+      type: object
+      description: >-
+        What a branch says of itself, as a pull request's description does: what it changes and why, in Markdown. Only
+        reading one branch answers it, live or archived; main has none.
+      required: [description, descriptionHTML, version]
+      properties:
+        description:
+          type: string
+          description: The description as written, in Markdown; empty for none.
+        descriptionHTML:
+          type: string
+          description: The description rendered and sanitized, its relative links leading to the branch's files; empty for none.
+        version:
+          type: integer
+          format: int64
+          description: Counts its changes, 0 for a branch never described; a change names it in If-Match, quoted, as the description's ETag does.
+    MergeMethod:
+      type: string
+      description: >-
+        How a merge moves its base: with a merge commit, Merge branch '<name>', authored and committed by the requester,
+        or by a fast-forward, which writes nothing, and which only a merge past the merge queue makes. Left out, a merge
+        commit.
+      enum: [merge, fast_forward]
+    ArchivePolicy:
+      type: object
+      description: >-
+        When Cobranch archives a branch by itself, by the repository's policy: the archive key of main's
+        /cobranch.yaml, a merged branch at once and the others never without it. A wait left out is never, and a
+        policy that archives nothing leaves both out. A branch the policy doesn't apply to leaves it out: main, one
+        main's file names under branches, and every branch while main's file doesn't parse. A branch an agent task
+        works on waits for the task.
+      properties:
+        mergedAfterSeconds:
+          type: integer
+          format: int64
+          description: How long after its merge a branch merged at its head is archived; 0 at once.
+        inactiveAfterSeconds:
+          type: integer
+          format: int64
+          description: How long after its last push, message in its conversation or review of its head any other branch is archived.
+    BranchStatus:
+      type: string
+      description: >-
+        Where a branch stands as a request to merge into its base, the first that holds: processing while the push
+        worker hasn't worked out its last push, a required annotation on its head is pending or in progress, a required
+        agent's review task for its head is open, or any review task for its head is while its approvals fall short;
+        blocked when it has commits to merge and a requirement holds them back, a required person's approval among
+        them; empty when it has none; merged when a merge took its head into its base; ready otherwise.
+      enum: [processing, blocked, empty, merged, ready]
+    BranchCheck:
+      type: object
+      description: One of a branch's merge requirements and how it stands.
+      required: [kind, met]
+      properties:
+        kind:
+          type: string
+          description: >-
+            annotation, an annotation its head must carry, Successful; approvals, approvals of its head, people's, agents' and API keys' besides its author's and its
+            pusher's; reviewer, a person or an agent whose own approval of its head is required, as the base names
+            their username under reviews.reviewers or as a required reviewer of the organization's takes the head;
+            threads, every thread that a review's comment started in its chat resolved, which the base requires unless
+            its requires.resolvedThreads is false; issue, an issue linked to it, with either verb, which the base
+            requires when its requires.linkedIssue is true: it says whether one is linked, never which;
+            linear_history, up_to_date, changes_requested and ai are deprecated: Cobranch works out none of them any
+            more, since every merge goes through main's merge queue, which brings main in and lands merge commits, and
+            a branch shows them only until its status is worked out again.
+          enum: [annotation, linear_history, approvals, reviewer, threads, issue, changes_requested, ai, up_to_date]
+        name:
+          type: string
+          description: The required annotation's name, for annotation; the username, as required, for reviewer.
+        principalID:
+          type: string
+          format: uuid
+          description: For reviewer, the person or agent who holds the username; left out when nobody does, or when an agent of another organization does.
+        reviewerKind:
+          type: string
+          description: For reviewer, whether principalID is a person (user) or an agent; left out with it.
+          enum: [user, agent]
+        agentID:
+          type: string
+          format: uuid
+          description: For reviewer, principalID again when it is an agent's; left out for a person.
+        status:
+          $ref: "#/components/schemas/AnnotationStatus"
+        count:
+          type: integer
+          description: For approvals, the approvals that count; for threads, the review comments' threads that are open.
+        required:
+          type: integer
+          description: For approvals, how many the base requires.
+        reviewerState:
+          $ref: "#/components/schemas/ReviewerCheckState"
+          description: >-
+            For reviewer, how the agent's approval stands; for approvals that fall short, the state of an open review
+            task of the head (waiting, queued or running), which keeps the branch Processing.
+        aiState:
+          $ref: "#/components/schemas/AICheckState"
+          deprecated: true
+          description: Deprecated, and always left out, as kind ai is.
+        reason:
+          type: string
+          description: >-
+            For reviewer, why they can't approve the head (cannot_approve): they wrote or pushed this head, are
+            suspended, or lack reviews.submit on the repository; or why the agent's task for the head failed or was
+            cancelled.
+        met:
+          type: boolean
+    ReviewerCheckState:
+      type: string
+      description: >-
+        For reviewer, how a required person's or agent's approval of the head stands: waiting, queued or running, an
+        agent's review task for the head, which keeps the branch Processing; approved, the one that meets it;
+        changes_requested or not_approved, their latest review of the head; unreviewed, neither a task nor a review of
+        the head, which for a person blocks the branch until they review it; failed or cancelled, an agent's task for
+        the head, with the reason; not_reviewing, none of the agent's reviewers takes the branch's head; missing,
+        nobody holds the username; cannot_approve, they can't approve the head, with the reason.
+      enum: [waiting, queued, running, approved, changes_requested, not_approved, unreviewed, failed, cancelled, not_reviewing, missing, cannot_approve]
+    AICheckState:
+      type: string
+      deprecated: true
+      description: >-
+        Deprecated: how the built-in reviewer's approval stood for kind ai, which Cobranch works out no more.
+      enum: [waiting, queued, running, approved, changes_requested, not_approved, unreviewed, failed, cancelled, no_model, suspended, off, missing]
+    MergeRequirements:
+      type: object
+      description: What a merge into a branch needs, as main's /cobranch.yaml names it under branches; left out of a branch it doesn't name, but main, which always has its merge queue.
+      required: [annotations, linearHistory, resolvedThreads, linkedIssue]
+      properties:
+        annotations:
+          type: array
+          description: The annotations the incoming head must carry, Successful.
+          items:
+            type: string
+        linearHistory:
+          type: boolean
+          description: Whether no merge commit may come in by a push; never true of main, whose merge queue lands merge commits.
+        resolvedThreads:
+          type: boolean
+          description: >-
+            Whether a merge waits for every thread that a review's comment started in the incoming branch's chat to be
+            resolved; true unless the file's requires.resolvedThreads is false.
+        linkedIssue:
+          type: boolean
+          description: >-
+            Whether a merge needs the incoming branch linked to an issue, by its name, its description or by hand,
+            with either verb; false unless the file's requires.linkedIssue is true.
+        reviews:
+          $ref: "#/components/schemas/ReviewRequirements"
+        mergeQueue:
+          $ref: "#/components/schemas/MergeQueueRequirement"
+    MergeQueueRequirement:
+      type: object
+      description: >-
+        Main's merge queue, which every merge into main goes through; left out of every other branch. Only the queue,
+        or a push by someone holding repo.bypass, moves main.
+      required: [timeoutSeconds]
+      properties:
+        timeoutSeconds:
+          type: integer
+          description: How long a candidate may take before the queue ejects its branch.
+    ReviewRequirements:
+      type: object
+      description: >-
+        The reviews a merge needs of the incoming head, when /cobranch.yaml requires them: at least approvals latest
+        reviews approving it, people's, agents' and API keys' besides its author's and its pusher's, and the latest
+        review of each person or agent whose username reviewers names approving it, which counts toward approvals too. An empty reviews block
+        requires one approval, and reviewers alone none beyond theirs.
+      required: [approvals, reviewers, requiresAIReview]
+      properties:
+        approvals:
+          type: integer
+          minimum: 0
+          maximum: 10
+        reviewers:
+          type: array
+          description: The people and agents whose own approval is required, by their usernames as main's /cobranch.yaml writes them; at most 20.
+          items:
+            type: string
+        requiresAIReview:
+          type: boolean
+          deprecated: true
+          description: "Deprecated, and always false: Cobranch has no built-in reviewer."
+    Commit:
+      type: object
+      description: A commit a push brought, as the push recorded it. A branch's commit leaves it out while the branch's head is no commit a push recorded.
+      required: [sha, tree, parents, message, author, committer, signature, annotations, reviews]
+      properties:
+        sha:
+          type: string
+        tree:
+          type: string
+        parents:
+          type: array
+          description: "Its parents' names, in Git's order: history follows all of them, or the first alone, as asked."
+          items:
+            type: string
+        message:
+          type: string
+        author:
+          $ref: "#/components/schemas/Person"
+        committer:
+          $ref: "#/components/schemas/Person"
+        signature:
+          type: string
+          description: Its signature as written, not checked yet; empty for an unsigned commit.
+        annotations:
+          type: array
+          description: The annotations principals set on it, by name.
+          items:
+            $ref: "#/components/schemas/Annotation"
+        reviews:
+          type: array
+          description: The reviews submitted of it, in the order they were; each reviewer's latest is the one that counts.
+          items:
+            $ref: "#/components/schemas/Review"
+        push:
+          $ref: "#/components/schemas/Push"
+        branch:
+          $ref: "#/components/schemas/CommitBranch"
+        landing:
+          $ref: "#/components/schemas/CommitLanding"
+    CommitLanding:
+      type: object
+      description: >-
+        How a commit came into main: with the push that moved main to commitSHA, as part of its branch's merge. Its
+        branch needn't be the one that held the commit first. A commit read by itself, in a history or in a blame has
+        it, while main holds the commit.
+      required: [at, commitSHA, commitCount, approvals]
+      properties:
+        at:
+          type: string
+          format: date-time
+          description: When main moved.
+        by:
+          description: Who merged it, or pushed it to main; absent once they are gone.
+          allOf:
+            - $ref: "#/components/schemas/Actor"
+        commitSHA:
+          type: string
+          description: The commit main came to, the merge commit, or the branch's head when it merged by a fast-forward.
+        branch:
+          description: The branch whose merge brought it; absent for a commit pushed to main itself, for one a push of several merges doesn't tell the branch of, and once the branch was deleted for good.
+          allOf:
+            - $ref: "#/components/schemas/CommitBranch"
+        commitCount:
+          type: integer
+          description: How many of main's commits came with that push, the merge commits of the branches it merged left out.
+        approvals:
+          type: array
+          description: The approvals that counted at the head merged, the oldest first; none when the push merged no branch, and for a visitor once main no longer holds that head.
+          items:
+            $ref: "#/components/schemas/CommitApproval"
+        liveSince:
+          type: string
+          format: date-time
+          description: Since when every environment that follows main holds the merge; absent until one does, for a merge nobody recorded the delivery of, and once the branch was deleted for good.
+    CommitApproval:
+      type: object
+      description: A review that approved a merge's head, with who submitted it and when.
+      required: [by, at]
+      properties:
+        by:
+          $ref: "#/components/schemas/Actor"
+        at:
+          type: string
+          format: date-time
+    CommitBranch:
+      type: object
+      description: >-
+        The branch that brought a commit, live or archived, where the conversation and the reviews behind it are. A
+        commit's branch is the one the push that first brought the commit brought it to, and its landing's the one
+        whose merge brought it into main. A live one is read at branches/{name}, an archived one at
+        archived-branches/{archivedBranchID}. A commit leaves it out when its first push moved no branch to it, as a
+        tag's commits, or when the branch was deleted for good.
+      required: [number, id, name, archived]
+      properties:
+        number:
+          type: integer
+          format: int32
+          description: Its running number in the repository.
+        id:
+          type: string
+          format: uuid
+          description: The branch's ID, which outlives its name.
+        name:
+          type: string
+          description: Its name, without refs/heads/; an archived branch's name may belong to a live one by now.
+        archived:
+          type: boolean
+          description: Whether it is archived.
+        issues:
+          type: array
+          description: >-
+            The issues it works on that the viewer reads, those it fixes first, each by number. Only the branches of a
+            commit read by itself, in a history or in a blame have them.
+          items:
+            $ref: "#/components/schemas/RelatedIssue"
+    Person:
+      type: object
+      description: A commit's author or committer as the commit writes them.
+      required: [name, email, at, zone]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        at:
+          type: string
+          format: date-time
+        zone:
+          type: string
+          description: The zone the commit wrote its time in, such as +0200.
+        principal:
+          $ref: "#/components/schemas/Principal"
+    IssueStatus:
+      type: string
+      description: >-
+        Where an issue stands. Blocked means its work waits for something: a person or an agent sets it, and the next
+        stage of a linked branch moves the issue on. Merged means its work is in main and waits for its delivery.
+        Delivered, canceled and duplicate close it. An issue is a duplicate while it duplicates another, which its relation sets: a change to
+        duplicate is refused with 400 status.duplicate.
+      enum: [backlog, todo, in_progress, blocked, in_review, merged, delivered, canceled, duplicate]
+    IssueStatusOrigin:
+      type: string
+      description: >-
+        Who set an issue's status last: a person by hand, its branches, or an epic's issues. Only Cobranch sets it: a
+        change that sends status sets it to hand, and a change that sends statusOrigin is refused with 400
+        statusOrigin.read_only. A status set by hand holds until a branch linked to the issue changes stage, or a link
+        changes. An epic's holds until one of its issues changes status, joins it or leaves it. Canceled set by hand
+        holds for good.
+      enum: [hand, branches, issues]
+    IssueKind:
+      type: string
+      description: >-
+        What an issue is: an issue, or an epic, which holds the issues of one large piece of work. An epic has a title,
+        a description, comments and the rest of what an issue has, but no branches, no epic of its own, and a status
+        that follows its issues. It is set when the issue is created, issue when left out, and never changes.
+      enum: [issue, epic]
+    IssueEpic:
+      type: object
+      description: >-
+        The epic an issue is in; absent for none, for an epic itself, and for a viewer who doesn't read the epic.
+      required: [id, number, identifier, title, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+        identifier:
+          type: string
+          description: Its organization's issue key and its number, such as ACME-7.
+        title:
+          type: string
+          description: Its subject line, one line of Markdown.
+        status:
+          $ref: "#/components/schemas/IssueStatus"
+    EpicProgress:
+      type: object
+      description: >-
+        How far an epic is, over its issues that the viewer reads, without the Canceled and the Duplicate; absent when
+        there is none to count, and for an issue.
+      required: [issueCount, deliveredCount]
+      properties:
+        issueCount:
+          type: integer
+          description: How many issues it holds.
+        deliveredCount:
+          type: integer
+          description: How many of them are Delivered.
+    RelatedIssue:
+      type: object
+      description: An issue that something else names, the other issue of a relation, or one that the branch behind a commit works on.
+      required: [number, identifier, title, status]
+      properties:
+        number:
+          type: integer
+        identifier:
+          type: string
+          description: Its organization's issue key and its number, such as ACME-17.
+        title:
+          type: string
+          description: Its subject line, one line of Markdown.
+        status:
+          $ref: "#/components/schemas/IssueStatus"
+    IssuePriority:
+      type: string
+      description: How urgent an issue is.
+      enum: [none, urgent, high, medium, low]
+    IssueEstimate:
+      type: string
+      description: How big an issue is, as a size from xs to xl, or none.
+      enum: [none, xs, s, m, l, xl]
+    IssueDescriptionFormat:
+      type: string
+      description: What an issue's description is written in. Nobody picks it. It is mdx when a tag outside code names one of Cobranch's components (Aside, Badge, Card, CardGrid, Steps, Tabs, TabItem, Flow or Sequence), and markdown otherwise.
+      enum: [markdown, mdx]
+    Issue:
+      type: object
+      description: A piece of the organization's work, named by its organization's issue key and its number.
+      required: [id, kind, number, identifier, title, description, descriptionFormat, status, statusOrigin, priority, estimate, branches, labels, blockedBy, createdAt, updatedAt, version, viewerPermissions]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/IssueKind"
+        number:
+          type: integer
+        identifier:
+          type: string
+          description: Its organization's issue key and its number, such as ACME-42; a changed key renames it.
+        title:
+          type: string
+          description: Its subject line, one line of Markdown.
+        description:
+          type: string
+          description: Markdown, or MDX when it uses one of Cobranch's components, as descriptionFormat says.
+        descriptionFormat:
+          $ref: "#/components/schemas/IssueDescriptionFormat"
+        descriptionHTML:
+          type: string
+          description: A Markdown description rendered, as the Console shows it; getIssue, createIssue and updateIssue answer it, a list doesn't, nor an empty description. An MDX description has none, because the Console renders it in the browser.
+        status:
+          $ref: "#/components/schemas/IssueStatus"
+        statusOrigin:
+          $ref: "#/components/schemas/IssueStatusOrigin"
+        priority:
+          $ref: "#/components/schemas/IssuePriority"
+        estimate:
+          $ref: "#/components/schemas/IssueEstimate"
+        assignee:
+          $ref: "#/components/schemas/Principal"
+        task:
+          $ref: "#/components/schemas/IssueTask"
+        drive:
+          $ref: "#/components/schemas/IssueDrive"
+        repository:
+          $ref: "#/components/schemas/IssueRepository"
+        branch:
+          $ref: "#/components/schemas/IssueLiveBranch"
+        branches:
+          type: array
+          description: >-
+            The branches linked to it, in the repositories the viewer reads: the live ones first, and of each kind the one
+            linked last first.
+          items:
+            $ref: "#/components/schemas/IssueBranchSummary"
+        epic:
+          $ref: "#/components/schemas/IssueEpic"
+        progress:
+          $ref: "#/components/schemas/EpicProgress"
+        labels:
+          type: array
+          description: The organization's labels it carries, by name.
+          items:
+            $ref: "#/components/schemas/IssueLabel"
+        blockedBy:
+          type: array
+          description: >-
+            The identifiers of the open issues that block it, of those the viewer reads, by number. They don't change
+            its status.
+          items:
+            type: string
+        createdBy:
+          $ref: "#/components/schemas/Principal"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        closedAt:
+          type: string
+          format: date-time
+          description: When it was last closed; absent while it is open.
+        version:
+          type: integer
+          format: int64
+          description: Counts its changes from 1; its ETag.
+        viewerPermissions:
+          type: array
+          description: >-
+            Which of issues.read, issues.write and issues.manage the viewer holds on it: on the issue itself, on its
+            repository or at the organization.
+          items:
+            type: string
+        group:
+          type: array
+          description: >-
+            In a grouped list, the value of each group the list lists it under, one for each level of the grouping, as
+            listIssueGroups names the groups; absent elsewhere.
+          items:
+            type: string
+    IssueTask:
+      type: object
+      description: The task an issue's agent assignee works on it in, the newest its assignment gave the agent, by its number among the organization's tasks; absent when no agent is assigned, for a viewer who doesn't read the repository the task works in, and to a visitor, who reads no agent's work.
+      required: [number, state]
+      properties:
+        number:
+          type: integer
+          format: int64
+        state:
+          $ref: "#/components/schemas/TaskState"
+    IssueDrive:
+      type: object
+      description: Where the agent that works on an issue stands, as getIssueDrive says in full; absent when none does, and to a visitor, who reads no agent's work.
+      required: [state, paused]
+      properties:
+        state:
+          $ref: "#/components/schemas/DriveState"
+        needs:
+          $ref: "#/components/schemas/DriveNeed"
+        paused:
+          type: boolean
+          description: Whether a person paused it, which leaves its state as it is.
+        waitingPlan:
+          type: integer
+          description: The number of the plan that waits for a person's answer; absent for none.
+    DriveState:
+      type: string
+      description: >-
+        Where a drive stands: planning, while its agent writes a plan and can't push; needs_you, while it waits for a
+        person; working on what its approved plan says; asleep, with nothing left to do now; or ended.
+      enum: [planning, needs_you, working, asleep, ended]
+    DriveNeed:
+      type: string
+      description: >-
+        What a drive in needs_you waits for: approval of its plan, or the changes a person wants; the answer to a
+        question its task asked in its thread; or for a person to resume it, after its task ended before its work did.
+      enum: [approval, answer, resume]
+    IssueRepository:
+      type: object
+      description: The repository an issue belongs to; absent for a viewer who doesn't read it.
+      required: [id, slug, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+    IssueLiveBranch:
+      type: object
+      description: The live branch linked to an issue last, of those in repositories the viewer reads; absent for none.
+      required: [repository, name]
+      properties:
+        repository:
+          type: object
+          required: [id, slug]
+          properties:
+            id:
+              type: string
+              format: uuid
+            slug:
+              type: string
+        name:
+          type: string
+    IssueBranchSummary:
+      type: object
+      description: A branch linked to an issue, as the issue shows it, with how far it got. A deleted branch stays linked.
+      required: [number, repository, name, deleted, stage]
+      properties:
+        number:
+          type: integer
+          format: int32
+          description: Its running number in its repository, which it keeps for good, deleted too.
+        repository:
+          type: object
+          required: [id, slug]
+          properties:
+            id:
+              type: string
+              format: uuid
+            slug:
+              type: string
+        name:
+          type: string
+        status:
+          $ref: "#/components/schemas/BranchStatus"
+        deleted:
+          type: boolean
+        stage:
+          $ref: "#/components/schemas/BranchStage"
+        stops:
+          $ref: "#/components/schemas/BranchStops"
+    IssueLabel:
+      type: object
+      description: A label as an issue shows it.
+      required: [id, name, color]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        color:
+          $ref: "#/components/schemas/LabelColor"
+    LabelColor:
+      type: string
+      description: A label's colour, which the Console draws in its tones of both themes.
+      enum: [gray, blue, green, yellow, red]
+    Principal:
+      type: object
+      description: Who is behind a commit's author or committer, a push, an annotation, a review, a merge or a deletion, who an issue is assigned to, created it or changed it, and the agent of a review task; absent from a person until the push worker maps their email, and from the rest once its principal is gone.
+      required: [id, displayName]
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        username:
+          type: string
+          description: The username that names them installation-wide, a person's or an agent's; absent for any other principal and for one that holds none.
+    Push:
+      type: object
+      description: The push that first brought a commit; getCommit alone answers it.
+      required: [id, transport, at, branches]
+      properties:
+        id:
+          type: string
+          format: uuid
+        pusher:
+          $ref: "#/components/schemas/Principal"
+        transport:
+          type: string
+          description: How the push came; api for a merge or a branch deletion asked of Cobranch.
+          enum: [https, ssh, api]
+        at:
+          type: string
+          format: date-time
+          description: When Cobranch recorded it.
+        branches:
+          type: array
+          description: The branches it moved, without refs/heads/, in the order it moved them; one it deleted isn't among them.
+          items:
+            type: string
+    ChatAnchor:
+      type: object
+      description: Points a thread at lines startLine to endLine of the file at path of a commit; it stays there when the branch moves on.
+      required: [sha, path, startLine, endLine]
+      properties:
+        sha:
+          type: string
+          description: The commit's full name, in lowercase hexadecimal.
+        path:
+          type: string
+          description: The file's path from the repository's root, as names separated by /.
+        startLine:
+          type: integer
+          minimum: 1
+        endLine:
+          type: integer
+          minimum: 1
+          description: The last line, at or after startLine.
+    Annotation:
+      type: object
+      description: A principal's verdict on a commit, such as ci/build passing. It belongs to the commit, so every branch at that commit shows it; a commit holds at most one of each name, which only its principal changes.
+      required: [id, name, status, summary, link, createdAt, updatedAt, startedAt, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          $ref: "#/components/schemas/AnnotationStatus"
+        summary:
+          type: string
+          description: What it says. A visitor reads a target's, delivery/<target>, empty, as its delivery's reason, and any other without the secrets it names, nor the repository a grant on one may be made on.
+        link:
+          type: string
+          description: Where its details are; empty without one.
+        principal:
+          $ref: "#/components/schemas/Principal"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+          description: When its run started, when it was set or when it last went back from failed or successful to pending or in_progress.
+        completedAt:
+          type: string
+          format: date-time
+          description: When it reached failed or successful; absent while it runs.
+        version:
+          type: integer
+          format: int64
+          description: Counts its changes from 1. Its ETag is this number in quotes, which If-Match names to refuse a change made meanwhile.
+    Run:
+      type: object
+      description: One run of a repository's job, at a commit and ref, for the event that queued it, of the job's definition as it was then. Its job's annotation on the commit says how it goes.
+      required: [id, number, job, sha, ref, trigger, attempt, definition, idTokensIssued, state, reason, queuedAt, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int64
+          description: Counts the repository's runs from 1.
+        job:
+          $ref: "#/components/schemas/Principal"
+        sha:
+          type: string
+        ref:
+          type: string
+          description: The branch or tag it runs on, in full.
+        trigger:
+          $ref: "#/components/schemas/RunTrigger"
+        causeRun:
+          type: integer
+          format: int64
+          description: The number of the run whose annotation triggered it; absent for any other.
+        attempt:
+          type: integer
+          format: int32
+          description: Counts the runs of its definition at its commit, from 1 for the run its trigger queued; a re-run is the next attempt.
+        rerunOf:
+          type: integer
+          format: int64
+          description: The number of the run its attempts started from; absent for a first attempt.
+        definition:
+          $ref: "#/components/schemas/Job"
+        candidate:
+          $ref: "#/components/schemas/CandidateRef"
+        taskNumber:
+          type: integer
+          format: int64
+          description: >-
+            The number of the agent's task the run of a job that names an agent is, in its organization, whose
+            transcript stands in for its logs; absent for any other run, until its task is assigned, and to a visitor, who reads no
+            agent's work.
+        idTokensIssued:
+          type: integer
+          format: int32
+          description: How many ID tokens it was issued.
+        idTokenAudiences:
+          type: array
+          description: The audiences it was issued ID tokens for, in order; absent in a list of runs, for a run issued none, and to a visitor.
+          items:
+            type: string
+        state:
+          $ref: "#/components/schemas/RunState"
+        reason:
+          type: string
+          description: Why it waits, failed or was cancelled, or how it succeeded; what its job said of itself stands in place of how it succeeded, and before why it failed. Empty while it runs, unless its pod waits. A visitor reads it without the secrets it names, nor the repository a grant on one may be made on.
+        startProblem:
+          description: Its start, which the controller tried and failed, and tries again, while the run is queued, or its pod, which the cluster hasn't started, while it runs; absent without one.
+          allOf:
+            - $ref: "#/components/schemas/StartProblem"
+        startedBy:
+          description: Who started it from Waiting, or re-ran it; absent for any other run.
+          allOf:
+            - $ref: "#/components/schemas/Principal"
+        causedBy:
+          description: >-
+            Who caused it, with their kind: who started or re-ran it, or else who pushed, annotated, reviewed or posted
+            the event that queued it, such as a person, an agent, a job or an API key; absent for a schedule's run, or
+            once they are gone.
+          allOf:
+            - $ref: "#/components/schemas/Actor"
+        queuedAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+        stepsStartedAt:
+          type: string
+          format: date-time
+          description: When its first step started. The run waits until then, in its queue and then for its pod. Absent until then, and for a run of a webhook or an agent, which has no steps.
+        endedAt:
+          type: string
+          format: date-time
+        estimate:
+          description: >-
+            What to estimate its end from, while it is queued or runs: how its job did over the fewest of 7, 30 and 90
+            days in which 5 of its runs succeeded. Such a run usually waits waitSeconds and then runs runSeconds.
+            Absent otherwise, while fewer of its job's runs succeeded in 90 days, and in the answer to a request that
+            changes a run or queues one.
+          allOf:
+            - $ref: "#/components/schemas/Performance"
+        performance:
+          type: array
+          description: How its job did over 7, 30 and 90 days, in that order. Only a run read by its number, or the one its log stream sends, carries it.
+          items:
+            $ref: "#/components/schemas/Performance"
+        version:
+          type: integer
+          format: int64
+          description: Counts its changes from 1. Its ETag is this number and a digest of how it reads, which how its job did shapes too, in quotes.
+    Performance:
+      type: object
+      description: >-
+        How a job's runs, or a target's deliveries, that ended in their last days did, by days in UTC. One that was
+        cancelled counts as neither a success nor a failure. A target's deliveries are those that render a commit and
+        apply it: a resync, a teardown and a dry delivery aren't counted.
+      required: [days, successCount, failureCount]
+      properties:
+        days:
+          type: integer
+          format: int32
+          description: How many days before today it counts from, 7, 30 or 90; today counts too.
+        successCount:
+          type: integer
+          format: int32
+        failureCount:
+          type: integer
+          format: int32
+        waitSeconds:
+          type: number
+          format: double
+          description: How long those that succeeded waited before they began, on average; absent when none succeeded.
+        runSeconds:
+          type: number
+          format: double
+          description: How long those that succeeded ran once they began, on average; absent when none succeeded.
+    RunState:
+      type: string
+      description: Where a run stands. Waiting runs wait for a member to start them; queued ones for the controller.
+      enum: [waiting, queued, running, succeeded, failed, cancelled]
+    RunTrigger:
+      type: object
+      description: The event that queued a run.
+      required: [kind, sha, ref]
+      properties:
+        kind:
+          type: string
+          enum: [push, tag, annotation, review, event, schedule, manual]
+        sha:
+          type: string
+        ref:
+          type: string
+        name:
+          type: string
+          description: The annotation's name, the posted event's, or the job's, for a schedule or a manual start.
+        state:
+          type: string
+          description: The annotation's status, or the review's state.
+        actorID:
+          type: string
+          format: uuid
+          description: Who caused it.
+        push:
+          type: string
+          format: uuid
+          description: The push that caused it, for a push or a tag.
+        data:
+          description: What a posted event carries, any JSON; a run reads it in event.json.
+        slot:
+          type: string
+          format: date-time
+          description: The minute a schedule fired for.
+    Job:
+      type: object
+      description: A job as /cobranch.yaml declared it.
+      required: [name, kind, "on", permissions, checkout]
+      properties:
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [pod, script, webhook, agent]
+        "on":
+          $ref: "#/components/schemas/JobTriggers"
+        pod:
+          type: object
+          description: A Kubernetes pod spec, for a pod.
+          additionalProperties: true
+        script:
+          type: string
+          description: A Bash script, for a script.
+        image:
+          type: string
+          description: The image a script runs in; the installation's when empty.
+        webhook:
+          $ref: "#/components/schemas/JobWebhook"
+        agent:
+          $ref: "#/components/schemas/JobAgent"
+        secrets:
+          type: object
+          description: The environment variables a run receives secrets in, each with the secret's ID.
+          additionalProperties:
+            type: string
+            format: uuid
+        permissions:
+          type: array
+          description: What a run's token may do, within the repository's job ceiling.
+          items:
+            type: string
+        timeout:
+          type: string
+          description: How long a run may take, such as 30m0s; the installation's default when absent.
+        checkout:
+          type: boolean
+        artifacts:
+          type: array
+          description: The directories a run keeps as run artifacts, for a pod or a script.
+          items:
+            $ref: "#/components/schemas/JobArtifact"
+        takes:
+          type: array
+          description: The run artifacts of the file's other jobs a run takes, for a pod or a script.
+          items:
+            $ref: "#/components/schemas/JobTakenArtifact"
+        cloud:
+          $ref: "#/components/schemas/JobCloud"
+        queue:
+          type: string
+          description: >-
+            The queue of the repository the job's runs wait their turn in, one run of the queue at a time, in the order
+            they joined it; absent for a job whose newer run supersedes its older.
+    JobCloud:
+      type: object
+      description: >-
+        The clouds a job's runs find themselves signed in to, for a pod or a script: Cobranch keeps one of the run's ID
+        tokens fresh in its pod, with the cloud's own credential file, which the cloud's tools read.
+      properties:
+        google:
+          $ref: "#/components/schemas/JobGoogleCloud"
+    JobGoogleCloud:
+      type: object
+      description: The Google Cloud identity a job's runs take, with no key.
+      required: [provider]
+      properties:
+        provider:
+          type: string
+          description: >-
+            The workload identity pool provider that trusts the installation's ID tokens, by its resource name:
+            projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>.
+        serviceAccount:
+          type: string
+          description: The email of the service account the runs act as; absent to act as the federated identity.
+    JobTakenArtifact:
+      type: object
+      description: >-
+        A run artifact a job's run takes: the run waits for the latest run of the job that keeps it at the same
+        commit, and starts with its files in a directory.
+      required: [name, job, target, required]
+      properties:
+        name:
+          type: string
+          description: The artifact's name.
+        job:
+          type: string
+          description: The job that keeps it.
+        target:
+          type: string
+          description: The directory, an absolute path, where the run's pod mounts a volume that holds its files.
+        required:
+          type: boolean
+          description: Whether the run fails when no run kept it; otherwise it starts with an empty directory.
+    JobArtifact:
+      type: object
+      description: A directory a job's run keeps as one archive, a run artifact.
+      required: [name, source, required]
+      properties:
+        name:
+          type: string
+          description: The artifact's name, one among its repository's jobs' artifacts.
+        source:
+          type: string
+          description: The directory, an absolute path, where the run's pod mounts an empty volume, or a directory of the workspace, kept as the run leaves it.
+        sizeBytes:
+          type: integer
+          format: int64
+          description: The volume's size, or the most the archive of a directory of the workspace may be; the installation's default when absent.
+        saveOnFailures:
+          type: boolean
+          description: Whether it is kept when the run fails too.
+        retention:
+          type: string
+          description: How long it is kept, such as 72h0m0s; the installation's default when absent.
+        required:
+          type: boolean
+          description: Whether the run fails when it can't be kept, its directory empty or its upload failed.
+    JobAgent:
+      type: object
+      description: >-
+        The agent a job's runs are tasks of, by its name, the repository's first and then the organization's, and what
+        each run asks of it after its own instructions. Its image, model and secrets are the agent's own.
+      required: [name]
+      properties:
+        name:
+          type: string
+        instructions:
+          type: string
+    JobWebhook:
+      type: object
+      required: [url, signingSecretID]
+      properties:
+        url:
+          type: string
+        signingSecretID:
+          type: string
+          format: uuid
+    JobTriggers:
+      type: object
+      description: What triggers a job; an absent trigger never does.
+      properties:
+        push:
+          $ref: "#/components/schemas/RefPatterns"
+        tag:
+          $ref: "#/components/schemas/RefPatterns"
+        annotation:
+          type: object
+          required: [names, statuses]
+          properties:
+            names:
+              type: array
+              items:
+                type: string
+            statuses:
+              type: array
+              items:
+                type: string
+            branches:
+              type: array
+              items:
+                type: string
+        review:
+          type: object
+          required: [states]
+          properties:
+            states:
+              type: array
+              items:
+                type: string
+            branches:
+              type: array
+              items:
+                type: string
+        event:
+          type: object
+          required: [names]
+          properties:
+            names:
+              type: array
+              items:
+                type: string
+        schedule:
+          type: array
+          items:
+            type: object
+            required: [cron]
+            properties:
+              cron:
+                type: string
+        manual:
+          type: object
+    RefPatterns:
+      type: object
+      description: The branches or tags a push or tag trigger fires for, by name or pattern; every one when none is listed.
+      properties:
+        branches:
+          type: array
+          items:
+            type: string
+        tags:
+          type: array
+          items:
+            type: string
+    DeliveryKind:
+      type: string
+      description: What a delivery does. deliver renders a commit and applies it; resync applies the last render again, once the cluster drifted from it; teardown deletes what the environment holds.
+      enum: [deliver, resync, teardown]
+    EnvironmentHealth:
+      type: string
+      description: The worst of the environment's objects' health; unknown until a delivery reads it.
+      enum: [healthy, progressing, unknown, missing, degraded]
+    DeliveryState:
+      type: string
+      description: Where a delivery stands. Waiting deliveries wait for a member to start them; queued ones for the controller. A teardown is deleting until what its environment held is gone. A superseded one is cancelled, saying by which.
+      enum: [waiting, queued, rendering, applying, deleting, succeeded, failed, cancelled]
+    StartProblem:
+      type: object
+      description: >-
+        A start the controller tried and failed, of a queued run, a queued delivery or a waiting root of a delivery,
+        which stays as it is and is tried again: 15 seconds after it first failed, then twice as long after each
+        failure, up to an hour, for as long as it waits; it never fails for it. Its cause is often the installation's, so
+        it names the step that failed and never what the cluster answered, which operators read (the Admin API's
+        start-problems). A running run's pod, a running root's or a running or waiting task's, that the cluster took and
+        hasn't started (no node for it, an image it can't pull, a container it can't create) says so the same way, with
+        attemptCount 0 and retryAt when it fails if its pod still waits.
+      required: [reason, since, attemptCount, retryAt, stalled]
+      properties:
+        reason:
+          type: string
+          description: The step that failed, in Cobranch's words, such as "Cobranch couldn't prepare this organization's job namespace", or what its pod waits for, such as "The cluster has no node for its pod"; a run's, a delivery's or a root's reason says the same.
+        since:
+          type: string
+          format: date-time
+          description: When the start first failed, of the failures in a row, or when its pod was first seen waiting.
+        attemptCount:
+          type: integer
+          description: How many times it failed in a row; 0 for a pod that waits, which the cluster starts by itself.
+        retryAt:
+          type: string
+          format: date-time
+          description: When it is tried again, or when a pod that still waits fails its run, root or task.
+        stalled:
+          type: boolean
+          description: Whether it has failed, or its pod has waited, for ten minutes, which is when event run.stalled, delivery.stalled or task.stalled says so, once, and when a list says it can't start.
+    AnnotationStatus:
+      type: string
+      description: Where an annotation stands, in any order its principal sets them.
+      enum: [pending, in_progress, failed, successful]
+    Review:
+      type: object
+      description: A principal's verdict on a commit, with what they wrote. It belongs to the commit, so every branch at that commit shows it, and it is never changed.
+      required: [id, sha, state, body, html, byPerson, reviewerKind, submittedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        sha:
+          type: string
+          description: The commit reviewed.
+        state:
+          $ref: "#/components/schemas/ReviewState"
+        body:
+          type: string
+          description: Its Markdown.
+        html:
+          type: string
+          description: >-
+            Its body rendered as GitHub-flavoured Markdown, sanitized as a README is, its relative links leading to the
+            files of the commit it reviewed; empty when it has no body, or where the installation renders no Markdown.
+        reviewer:
+          $ref: "#/components/schemas/Principal"
+        byPerson:
+          type: boolean
+          description: Whether its reviewer is a person.
+        reviewerKind:
+          type: string
+          description: >-
+            Its reviewer's kind, such as user, agent, api_key or job; empty once they are gone. Approvals by people,
+            agents and API keys count towards a branch's required approvals, besides its head's author's and pusher's;
+            jobs' don't.
+        submittedAt:
+          type: string
+          format: date-time
+    ReviewState:
+      type: string
+      description: >-
+        A review's verdict: approved; changes_requested, which holds back a branch whose base requires reviews until
+        its reviewer submits another; or neutral, a comment that takes back its reviewer's earlier verdict.
+      enum: [approved, changes_requested, neutral]
+    Invitation:
+      type: object
+      description: An invitation to an email, which only a user holding it, verified, accepts.
+      required: [id, orgID, orgSlug, orgName, email, roleID, roleName, createdAt, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        orgID:
+          type: string
+          format: uuid
+        orgSlug:
+          type: string
+        orgName:
+          type: string
+        email:
+          type: string
+        roleID:
+          type: string
+          format: uuid
+        roleName:
+          type: string
+          description: The role's name; empty once a custom role it offered is gone.
+        invitedBy:
+          description: Who made the invitation; absent once they are gone.
+          allOf:
+            - $ref: "#/components/schemas/Principal"
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+    App:
+      type: object
+      description: An app a person let act as them through OAuth, as its client document names it.
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          description: The URL of the app's client document, which is its client ID.
+        name:
+          type: string
+          description: The name its client document gave it.
+    ConnectedApp:
+      type: object
+      description: >-
+        An app a person let act as them through OAuth: what it may do (read; read and write; or read, write and run the
+        installation), where (every organization of the person's, those they join later included, or only those
+        listed), when they approved it and when it last acted.
+      required: [id, app, redirectURI, access, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The person's grant to the app.
+        app:
+          $ref: "#/components/schemas/App"
+        redirectURI:
+          type: string
+          description: Where the app has the person sent back after they approve it; a loopback address for an app on their own computer.
+        access:
+          type: string
+          enum: [read, write, administer]
+          description: read for reading alone; write for reading and writing; administer for running the installation too, which only an administrator gives.
+        organizationIDs:
+          type: array
+          description: >-
+            The organizations the app acts in, when the person picked them; left out for every organization of theirs.
+            An organization's list names only that organization.
+          items:
+            type: string
+            format: uuid
+        person:
+          $ref: "#/components/schemas/Principal"
+        createdAt:
+          type: string
+          format: date-time
+          description: When the person approved the app.
+        lastUsedAt:
+          type: string
+          format: date-time
+          description: When the app last acted, to within a minute; left out until it first does.
+    PublicationCheck:
+      type: object
+      description: >-
+        A check of what publishing a repository would make public: its whole Git history, and everything else of its a
+        visitor would read, what it says of itself, its annotations, its runs and the logs kept of them, its issues with
+        their labels and comments, its reviews and branch chats, and its deliveries and environments, scanned for
+        credential patterns and for the values of the organization's stored secrets; or of what publishing an
+        organization would of its own content, what it says of itself. It is clean, and lets the publication go ahead,
+        once it is done, recorded every finding, and a person has fixed or dismissed each; and it lets the repository or
+        the organization be made public once it is current too, nothing it read having changed since.
+      required: [id, orgID, state, sources, fileCount, skippedFileCount, commitCount, tagCount, annotationCount, runCount, logCount, skippedLogCount, issueCount, labelCount, commentCount, reviewCount, deliveryCount, environmentCount, artifactCount, searchedSecretCount, unsearchedSecretCount, findingCount, openFindingCount, truncated, clean, stale, cleared, version, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        orgID:
+          type: string
+          format: uuid
+        repositoryID:
+          type: string
+          format: uuid
+          description: The repository it checks; absent for a check of the organization's own content.
+        state:
+          type: string
+          enum: [pending, scanning, done, failed]
+          description: Where the check stands, waiting for the scan, being scanned, scanned with its findings recorded, or failed after a few attempts, with its reason.
+        reason:
+          type: string
+          description: Why the check failed, or why its last attempt did and it tries again; absent otherwise.
+        sources:
+          type: array
+          description: >-
+            What the check reads: git is the repository's whole Git history, every file, commit message and annotated
+            tag its refs reach, and their names; repository its slug, name and description, and its archived branches'
+            names; annotations the annotations on its commits;
+            jobs its runs, what triggered each, its job's definition, why it and its steps ended, and the logs kept of
+            them; issues the issues attached to it, their labels and the messages of their chats; reviews its reviews,
+            the messages of its branches' chats, their threads included, and its branches' descriptions; deliveries
+            its deliveries and environments; artifacts the artifacts marked public, their titles and summaries and
+            every version's body and note; organization what the organization says of itself, its slug and name, all
+            a check of its own content reads.
+          items:
+            type: string
+            enum: [git, repository, annotations, jobs, issues, reviews, deliveries, artifacts, organization]
+        refs:
+          type: object
+          description: The commit or tag each of the repository's refs named when it was scanned, by the ref's full name; absent before.
+          additionalProperties:
+            type: string
+        fileCount:
+          type: integer
+          description: How many files it read, each version once.
+        skippedFileCount:
+          type: integer
+          description: How many files it didn't read, binary ones and those over 16 MiB.
+        commitCount:
+          type: integer
+          description: How many commit messages it read.
+        tagCount:
+          type: integer
+          description: How many annotated tags' messages it read.
+        annotationCount:
+          type: integer
+          description: How many annotations it read.
+        runCount:
+          type: integer
+          description: How many runs it read.
+        logCount:
+          type: integer
+          description: How many of the logs kept of the runs it read, one for each of a run's containers.
+        skippedLogCount:
+          type: integer
+          description: How many it didn't read, those over 16 MiB.
+        issueCount:
+          type: integer
+          description: How many issues it read.
+        labelCount:
+          type: integer
+          description: How many of the labels the issues bear it read.
+        commentCount:
+          type: integer
+          description: How many messages of the issues' and the branches' chats it read.
+        reviewCount:
+          type: integer
+          description: How many reviews it read.
+        deliveryCount:
+          type: integer
+          description: How many deliveries it read.
+        environmentCount:
+          type: integer
+          description: How many environments it read.
+        artifactCount:
+          type: integer
+          description: How many artifacts marked public it read, each with every one of its versions.
+        searchedSecretCount:
+          type: integer
+          description: How many of the organization's stored secrets, its repositories' included, it searched for by value, as they are and in base64, hex and URL encoding.
+        unsearchedSecretCount:
+          type: integer
+          description: How many it couldn't, shorter than 8 bytes, which ordinary text holds too often to tell.
+        findingCount:
+          type: integer
+          description: How many findings it recorded.
+        openFindingCount:
+          type: integer
+          description: How many of them nobody decided yet.
+        truncated:
+          type: boolean
+          description: Whether it found more than the 1000 findings a check records; such a check is never clean.
+        clean:
+          type: boolean
+          description: Whether the check lets the publication go ahead, done, not truncated, with every finding decided.
+        stale:
+          type: boolean
+          description: Whether what it reads changed after its scan began to read, so that it no longer vouches for what is there now.
+        cleared:
+          type: boolean
+          description: Whether it lets the repository or the organization be made public, clean and current, having read everything a visitor would read with nothing of it changed since.
+        version:
+          type: integer
+          format: int64
+          description: Its version, which every change of its own bumps.
+        createdByID:
+          type: string
+          format: uuid
+          description: Who started it, a person or a mirror; absent once they are gone.
+        createdAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+          description: When its last scan began; absent before.
+        scannedAt:
+          type: string
+          format: date-time
+          description: When the scan it is done with began to read; what changed in the repository after isn't in it. Absent before, and for a check done before checks read more than the Git history.
+        finishedAt:
+          type: string
+          format: date-time
+          description: When it was done or failed; absent before.
+    Grantee:
+      type: object
+      description: A principal holding a grant, by name.
+      required: [principalID, kind, displayName]
+      properties:
+        principalID:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [user, api_key, job, agent, target, mirror]
+        displayName:
+          type: string
+        username:
+          type: string
+          description: The username that names them installation-wide, a person's or an agent's; absent for any other principal and for one that holds none.
+        repository:
+          type: string
+          description: The slug of the repository that a job, a delivery target, a mirror or a repository's agent belongs to; absent for any other principal, and where the viewer doesn't read the repository.
+    ArtifactKind:
+      type: string
+      description: >-
+        What an artifact is for, which picks its icon and its filter, never its format; file is a file of any kind, which
+        addIssueFile alone makes, and which has one version.
+      enum: [document, diagram, report, page, file]
+    JoinRequest:
+      type: object
+      description: A user's request to join an organization, waiting for a member manager.
+      required: [id, orgID, orgSlug, orgName, userID, userName, note, createdAt, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        orgID:
+          type: string
+          format: uuid
+        orgSlug:
+          type: string
+        orgName:
+          type: string
+        userID:
+          type: string
+          format: uuid
+        userName:
+          type: string
+        userUsername:
+          type: string
+          description: The requester's username; absent for one who holds none.
+        note:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+    Problem:
+      type: object
+      description: Problem details (RFC 9457), with Cobranch's stable error code and the request's ID.
+      required: [type, title, status, code, requestID]
+      properties:
+        type:
+          type: string
+          description: A URI that names the problem's type; "about:blank" when the status says it all.
+        title:
+          type: string
+          description: A short summary of the problem's type.
+        status:
+          type: integer
+          description: The HTTP status code.
+        detail:
+          type: string
+          description: What went wrong with this request.
+        code:
+          type: string
+          description: The stable error code, such as route.not_found.
+        requestID:
+          type: string
+          description: The request's ID, which the response's X-Request-Id header names too.
+    TaskState:
+      type: string
+      description: Where a task stands. Queued tasks wait for the controller; waiting ones for an answer in their thread.
+      enum: [queued, running, waiting, succeeded, failed, cancelled]

@@ -16,6 +16,9 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/codeapi"
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/reviewsapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/git"
@@ -137,42 +140,42 @@ type Code interface {
 	FollowActivity(ctx context.Context, v code.Viewer, orgID uuid.UUID, before code.ActivityCursor, limit int) (<-chan code.ActivityPage, error)
 }
 
-func principal(p *code.Principal) *Principal {
+func principal(p *code.Principal) *commonapi.Principal {
 	if p == nil {
 		return nil
 	}
-	return &Principal{Id: p.ID, DisplayName: p.DisplayName, Username: optional(p.Username)}
+	return &commonapi.Principal{Id: p.ID, DisplayName: p.DisplayName, Username: optional(p.Username)}
 }
 
 // actor is who did something, with their kind, as the API shows them; nil for nobody.
-func actor(a *code.Actor) *Actor {
+func actor(a *code.Actor) *commonapi.Actor {
 	if a == nil {
 		return nil
 	}
-	return &Actor{Id: a.ID, DisplayName: a.DisplayName, Username: optional(a.Username), Kind: a.Kind}
+	return &commonapi.Actor{Id: a.ID, DisplayName: a.DisplayName, Username: optional(a.Username), Kind: a.Kind}
 }
 
-func person(p code.Person) Person {
-	return Person{Name: p.Name, Email: p.Email, At: p.At.UTC(), Zone: p.Zone, Principal: principal(p.Principal)}
+func person(p code.Person) commonapi.Person {
+	return commonapi.Person{Name: p.Name, Email: p.Email, At: p.At.UTC(), Zone: p.Zone, Principal: principal(p.Principal)}
 }
 
 // commit is c as the API shows it, with its annotations and reviews; a list's commits come without their pushes, and
 // commitsWithIssues adds what its branches work on.
-func commit(c code.Commit) Commit {
-	out := Commit{Sha: c.SHA, Tree: c.Tree, Parents: nonNil(c.Parents), Message: c.Message, Author: person(c.Author),
+func commit(c code.Commit) commonapi.Commit {
+	out := commonapi.Commit{Sha: c.SHA, Tree: c.Tree, Parents: nonNil(c.Parents), Message: c.Message, Author: person(c.Author),
 		Committer: person(c.Committer), Signature: c.Signature, Annotations: mapAll(c.Annotations, annotation),
 		Reviews: mapAll(c.Reviews, review)}
 	out.Branch, out.Landing = commitBranch(c.Branch), commitLanding(c.Landing)
 	return out
 }
 
-func review(r code.Review) Review {
-	return Review{Id: r.ID, Sha: r.SHA, State: ReviewState(r.State), Body: r.Body, Html: r.HTML, Reviewer: principal(r.Reviewer),
+func review(r code.Review) commonapi.Review {
+	return commonapi.Review{Id: r.ID, Sha: r.SHA, State: commonapi.ReviewState(r.State), Body: r.Body, Html: r.HTML, Reviewer: principal(r.Reviewer),
 		ByPerson: r.ReviewerKind == auth.KindUser, ReviewerKind: string(r.ReviewerKind), SubmittedAt: r.SubmittedAt.UTC()}
 }
 
-func annotation(a code.Annotation) Annotation {
-	out := Annotation{Id: a.ID, Name: a.Name, Status: AnnotationStatus(a.Status), Summary: a.Summary, Link: a.Link, Principal: principal(a.Principal),
+func annotation(a code.Annotation) commonapi.Annotation {
+	out := commonapi.Annotation{Id: a.ID, Name: a.Name, Status: commonapi.AnnotationStatus(a.Status), Summary: a.Summary, Link: a.Link, Principal: principal(a.Principal),
 		CreatedAt: a.CreatedAt.UTC(), UpdatedAt: a.UpdatedAt.UTC(), StartedAt: a.StartedAt.UTC(), Version: a.Version}
 	if a.CompletedAt != nil {
 		at := a.CompletedAt.UTC()
@@ -183,30 +186,30 @@ func annotation(a code.Annotation) Annotation {
 
 // branch is b as the API shows it: every branch but main with its base, status, checks and facts, any branch
 // /cobranch.yaml names with what a merge into it needs, and any branch merged with its last merge.
-func branch(b code.Branch) Branch {
-	out := Branch{Id: b.ID, Number: int32(b.Number), Name: b.Name, Head: b.Head, CreatedAt: b.CreatedAt, UpdatedAt: b.UpdatedAt, Checks: mapAll(b.Checks, check)}
+func branch(b code.Branch) commonapi.Branch {
+	out := commonapi.Branch{Id: b.ID, Number: int32(b.Number), Name: b.Name, Head: b.Head, CreatedAt: b.CreatedAt, UpdatedAt: b.UpdatedAt, Checks: mapAll(b.Checks, check)}
 	if b.Commit != nil {
 		c := commit(*b.Commit)
 		out.Commit = &c
 	}
 	if b.Base != "" {
-		status := BranchStatus(b.Status)
+		status := commonapi.BranchStatus(b.Status)
 		out.Base, out.Status = &b.Base, &status
 	}
 	if b.Facts != nil {
 		out.Ahead, out.Behind = &b.Facts.Ahead, &b.Facts.Behind
 	}
 	if r := b.Requirements; r != nil {
-		out.Requirements = &MergeRequirements{Annotations: nonNil(r.Annotations), LinearHistory: r.LinearHistory, ResolvedThreads: r.ResolvedThreads, LinkedIssue: r.LinkedIssue}
+		out.Requirements = &commonapi.MergeRequirements{Annotations: nonNil(r.Annotations), LinearHistory: r.LinearHistory, ResolvedThreads: r.ResolvedThreads, LinkedIssue: r.LinkedIssue}
 		if r.Reviews != nil {
-			out.Requirements.Reviews = &ReviewRequirements{Approvals: r.Reviews.Approvals, Reviewers: nonNil(r.Reviews.Reviewers)}
+			out.Requirements.Reviews = &commonapi.ReviewRequirements{Approvals: r.Reviews.Approvals, Reviewers: nonNil(r.Reviews.Reviewers)}
 		}
 		if q := r.MergeQueue; q != nil {
-			out.Requirements.MergeQueue = &MergeQueueRequirement{TimeoutSeconds: int(q.Timeout / time.Second)}
+			out.Requirements.MergeQueue = &commonapi.MergeQueueRequirement{TimeoutSeconds: int(q.Timeout / time.Second)}
 		}
 	}
 	if m := b.Merge; m != nil {
-		out.Merge = &BranchMerge{Head: m.Head, By: principal(m.By), At: m.At.UTC()}
+		out.Merge = &commonapi.BranchMerge{Head: m.Head, By: principal(m.By), At: m.At.UTC()}
 	}
 	if len(b.ManualJobs) > 0 {
 		out.ManualJobs = &b.ManualJobs
@@ -216,7 +219,7 @@ func branch(b code.Branch) Branch {
 	}
 	out.ArchivePolicy = archivePolicy(b.ArchivePolicy)
 	if b.ReviewTasks != nil {
-		tasks := make([]ReviewTask, 0, len(b.ReviewTasks))
+		tasks := make([]commonapi.ReviewTask, 0, len(b.ReviewTasks))
 		for _, t := range b.ReviewTasks {
 			tasks = append(tasks, reviewTask(t))
 		}
@@ -242,39 +245,39 @@ const (
 )
 
 // archivePolicy is p as the API shows it: nil for none, whether none applies or main's /cobranch.yaml doesn't parse.
-func archivePolicy(p *code.ArchivePolicy) *ArchivePolicy {
+func archivePolicy(p *code.ArchivePolicy) *commonapi.ArchivePolicy {
 	if p == nil {
 		return nil
 	}
-	return &ArchivePolicy{MergedAfterSeconds: p.MergedAfterSeconds, InactiveAfterSeconds: p.InactiveAfterSeconds}
+	return &commonapi.ArchivePolicy{MergedAfterSeconds: p.MergedAfterSeconds, InactiveAfterSeconds: p.InactiveAfterSeconds}
 }
 
 // check is one of a branch's checks as the API shows it, each field only where its kind has it.
-func check(c code.Check) BranchCheck {
-	out := BranchCheck{Kind: BranchCheckKind(c.Kind), Met: c.Met}
+func check(c code.Check) commonapi.BranchCheck {
+	out := commonapi.BranchCheck{Kind: commonapi.BranchCheckKind(c.Kind), Met: c.Met}
 	switch c.Kind {
 	case code.CheckAnnotation:
 		out.Name = &c.Name
 		if c.Status != "" {
-			status := AnnotationStatus(c.Status)
+			status := commonapi.AnnotationStatus(c.Status)
 			out.Status = &status
 		}
 	case code.CheckApprovals:
 		out.Count, out.Required = &c.Count, &c.Required
 		if c.Reviewer != "" {
-			state := ReviewerCheckState(c.Reviewer)
+			state := commonapi.ReviewerCheckState(c.Reviewer)
 			out.ReviewerState = &state
 		}
 	case code.CheckReviewer:
 		out.Name = &c.Name
 		if c.PrincipalID != uuid.Nil {
-			kind := BranchCheckReviewerKind(c.ReviewerKind)
+			kind := commonapi.BranchCheckReviewerKind(c.ReviewerKind)
 			out.PrincipalID, out.ReviewerKind = &c.PrincipalID, &kind
 		}
 		if c.PrincipalID != uuid.Nil && c.ReviewerKind == auth.KindAgent {
 			out.AgentID = &c.PrincipalID
 		}
-		state := ReviewerCheckState(c.Reviewer)
+		state := commonapi.ReviewerCheckState(c.Reviewer)
 		out.ReviewerState = &state
 		if c.Reason != "" {
 			out.Reason = &c.Reason
@@ -300,7 +303,7 @@ func (a api) codeRepo(ctx context.Context, v repos.Viewer, orgSlug, slug string)
 
 // codeList reads what a read of one of a repository's lists of code needs: the viewer, the repository whose code the
 // path names, and how long the read waits for the list to change.
-func (a api) codeList(ctx context.Context, orgSlug, slug string, wait *WaitForChange, tag *IfNoneMatch) (repos.Viewer, repos.Repository, time.Duration, error) {
+func (a api) codeList(ctx context.Context, orgSlug, slug string, wait *commonapi.WaitForChange, tag *commonapi.IfNoneMatch) (repos.Viewer, repos.Repository, time.Duration, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return repos.Viewer{}, repos.Repository{}, 0, err
@@ -315,7 +318,7 @@ func (a api) codeList(ctx context.Context, orgSlug, slug string, wait *WaitForCh
 
 // ListBranches lists the repository's live branches, or 304 while the caller holds them, after waiting for them to
 // change as wait asks.
-func (a api) ListBranches(ctx context.Context, req ListBranchesRequestObject) (ListBranchesResponseObject, error) {
+func (a api) ListBranches(ctx context.Context, req codeapi.ListBranchesRequestObject) (codeapi.ListBranchesResponseObject, error) {
 	v, repo, waits, err := a.codeList(ctx, req.Org, req.Repo, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -326,20 +329,20 @@ func (a api) ListBranches(ctx context.Context, req ListBranchesRequestObject) (L
 	}, func(ctx context.Context) (<-chan []code.Branch, error) {
 		lists, err := a.code.FollowBranches(ctx, v, repo.ID)
 		return lists, fail(err, "repository")
-	}, func(list []code.Branch) (ListBranchesResponseObject, bool, error) {
-		out := ListBranches200JSONResponse{}
+	}, func(list []code.Branch) (codeapi.ListBranchesResponseObject, bool, error) {
+		out := codeapi.ListBranches200JSONResponse{}
 		out.Body.Branches = mapAll(list, branch)
 		return listAnswer("branches", out.Body, req.Params.IfNoneMatch,
-			func(etag string) ListBranchesResponseObject { out.Headers.ETag = etag; return out },
-			func(etag string) ListBranchesResponseObject {
-				return ListBranches304Response{Headers: ListBranches304ResponseHeaders{ETag: etag}}
+			func(etag string) codeapi.ListBranchesResponseObject { out.Headers.ETag = etag; return out },
+			func(etag string) codeapi.ListBranchesResponseObject {
+				return codeapi.ListBranches304Response{Headers: codeapi.ListBranches304ResponseHeaders{ETag: etag}}
 			})
 	})
 }
 
 // GetBranch finds one of the repository's live branches, with the issues it works on, or 304 while the caller holds
 // it, after waiting for it to change as wait asks. Its ETag starts with its head, which a deletion's If-Match names.
-func (a api) GetBranch(ctx context.Context, req GetBranchRequestObject) (GetBranchResponseObject, error) {
+func (a api) GetBranch(ctx context.Context, req codeapi.GetBranchRequestObject) (codeapi.GetBranchResponseObject, error) {
 	v, repo, waits, err := a.codeList(ctx, req.Org, req.Repo, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -353,7 +356,7 @@ func (a api) GetBranch(ctx context.Context, req GetBranchRequestObject) (GetBran
 		return shownBranch{b, links}, failIssue(err)
 	}, func(ctx context.Context) (<-chan shownBranch, error) {
 		return a.followBranch(ctx, v, repo, req.BranchName)
-	}, func(branchView shownBranch) (GetBranchResponseObject, bool, error) {
+	}, func(branchView shownBranch) (codeapi.GetBranchResponseObject, bool, error) {
 		out := branch(branchView.branch)
 		linked := mapAll(branchView.links, branchIssue)
 		out.Issues = &linked
@@ -367,9 +370,9 @@ func (a api) GetBranch(ctx context.Context, req GetBranchRequestObject) (GetBran
 		}
 		etag := `"` + branchView.branch.Head + "-" + strings.Trim(digest, `"`) + `"`
 		if matches(req.Params.IfNoneMatch, etag) {
-			return GetBranch304Response{Headers: GetBranch304ResponseHeaders{ETag: etag}}, true, nil
+			return codeapi.GetBranch304Response{Headers: codeapi.GetBranch304ResponseHeaders{ETag: etag}}, true, nil
 		}
-		return GetBranch200JSONResponse{Body: out, Headers: GetBranch200ResponseHeaders{ETag: etag}}, false, nil
+		return codeapi.GetBranch200JSONResponse{Body: out, Headers: codeapi.GetBranch200ResponseHeaders{ETag: etag}}, false, nil
 	})
 }
 
@@ -394,7 +397,7 @@ func (a api) followBranch(ctx context.Context, v repos.Viewer, repo repos.Reposi
 }
 
 // MergeBranch merges a branch into its base for the viewer.
-func (a api) MergeBranch(ctx context.Context, req MergeBranchRequestObject) (MergeBranchResponseObject, error) {
+func (a api) MergeBranch(ctx context.Context, req codeapi.MergeBranchRequestObject) (codeapi.MergeBranchResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -417,14 +420,14 @@ func (a api) MergeBranch(ctx context.Context, req MergeBranchRequestObject) (Mer
 	if err != nil {
 		return nil, mergeFail(err)
 	}
-	return MergeBranch200JSONResponse(MergeResult{Base: mergeResult.Base, Head: mergeResult.Head, CommitSHA: mergeResult.Commit}), nil
+	return codeapi.MergeBranch200JSONResponse(codeapi.MergeResult{Base: mergeResult.Base, Head: mergeResult.Head, CommitSHA: mergeResult.Commit}), nil
 }
 
 // headIfMatch is the head an archiving's If-Match names, alone or as the start of the branch's ETag: "" for *, which
 // archives the branch wherever it is; a refusal
 // with 428 without the header, and with 412 for a tag that names no commit, a weak one included, since If-Match
 // compares strongly.
-func headIfMatch(header *IfMatchBranch) (string, error) {
+func headIfMatch(header *codeapi.IfMatchBranch) (string, error) {
 	if header == nil || strings.TrimSpace(*header) == "" {
 		return "", refuse(http.StatusPreconditionRequired, "precondition.required",
 			"Name the head you saw in If-Match to archive the branch, quoted, or * to archive it wherever it is.")
@@ -463,7 +466,7 @@ func mergeFail(err error) error {
 
 // ListCommits lists a page of history, links the next, and answers 304 while the caller holds the page, after waiting
 // for it to change as wait asks.
-func (a api) ListCommits(ctx context.Context, req ListCommitsRequestObject) (ListCommitsResponseObject, error) {
+func (a api) ListCommits(ctx context.Context, req codeapi.ListCommitsRequestObject) (codeapi.ListCommitsResponseObject, error) {
 	v, repo, waits, err := a.codeList(ctx, req.Org, req.Repo, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -475,7 +478,7 @@ func (a api) ListCommits(ctx context.Context, req ListCommitsRequestObject) (Lis
 	}, func(ctx context.Context) (<-chan code.Page, error) {
 		pages, err := a.code.FollowHistory(ctx, v, repo.ID, q)
 		return pages, historyFail(err)
-	}, func(page code.Page) (ListCommitsResponseObject, bool, error) {
+	}, func(page code.Page) (codeapi.ListCommitsResponseObject, bool, error) {
 		commits, err := a.commitsWithIssues(ctx, v, repo, page.Commits)
 		if err != nil {
 			return nil, false, err
@@ -497,8 +500,8 @@ func historyFail(err error) error {
 
 // historyAnswer is a page of the history q asks for, with its commits as the API shows them, as a read answers it, with
 // the link to its next page: 304, which it says, while tag names it.
-func historyAnswer(tag *IfNoneMatch, q code.HistoryQuery, page code.Page, commits []Commit) (ListCommitsResponseObject, bool, error) {
-	out := ListCommits200JSONResponse{}
+func historyAnswer(tag *commonapi.IfNoneMatch, q code.HistoryQuery, page code.Page, commits []commonapi.Commit) (codeapi.ListCommitsResponseObject, bool, error) {
+	out := codeapi.ListCommits200JSONResponse{}
 	out.Body.Commits, out.Body.Total = commits, page.Total
 	if page.Next != "" {
 		next := url.Values{"branch": {q.Branch}, "cursor": {page.Next}}
@@ -525,14 +528,14 @@ func historyAnswer(tag *IfNoneMatch, q code.HistoryQuery, page code.Page, commit
 		return nil, false, err
 	}
 	if matches(tag, etag) {
-		return ListCommits304Response{Headers: ListCommits304ResponseHeaders{ETag: etag}}, true, nil
+		return codeapi.ListCommits304Response{Headers: codeapi.ListCommits304ResponseHeaders{ETag: etag}}, true, nil
 	}
 	out.Headers.ETag = etag
 	return out, false, nil
 }
 
 // historyQuery is the history a listing's parameters ask for: main's when they name no branch.
-func historyQuery(p ListCommitsParams) code.HistoryQuery {
+func historyQuery(p codeapi.ListCommitsParams) code.HistoryQuery {
 	q := code.HistoryQuery{Branch: git.DefaultBranch}
 	if p.Branch != nil {
 		q.Branch = *p.Branch
@@ -574,7 +577,7 @@ func bodyTag(kind string, body any, link *string) (string, error) {
 }
 
 // GetCommit answers one of the repository's commits, with the push that first brought it and how it came into main.
-func (a api) GetCommit(ctx context.Context, req GetCommitRequestObject) (GetCommitResponseObject, error) {
+func (a api) GetCommit(ctx context.Context, req codeapi.GetCommitRequestObject) (codeapi.GetCommitResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -592,12 +595,12 @@ func (a api) GetCommit(ctx context.Context, req GetCommitRequestObject) (GetComm
 		return nil, err
 	}
 	out := commits[0]
-	out.Push = &Push{Id: p.ID, Pusher: principal(p.Pusher), Transport: PushTransport(p.Transport), At: p.At.UTC(), Branches: nonNil(p.Branches)}
-	return GetCommit200JSONResponse(out), nil
+	out.Push = &commonapi.Push{Id: p.ID, Pusher: principal(p.Pusher), Transport: commonapi.PushTransport(p.Transport), At: p.At.UTC(), Branches: nonNil(p.Branches)}
+	return codeapi.GetCommit200JSONResponse(out), nil
 }
 
 // ListAnnotations lists the annotations on one of the repository's commits.
-func (a api) ListAnnotations(ctx context.Context, req ListAnnotationsRequestObject) (ListAnnotationsResponseObject, error) {
+func (a api) ListAnnotations(ctx context.Context, req codeapi.ListAnnotationsRequestObject) (codeapi.ListAnnotationsResponseObject, error) {
 	v, repo, waits, err := a.codeList(ctx, req.Org, req.Repo, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -608,20 +611,20 @@ func (a api) ListAnnotations(ctx context.Context, req ListAnnotationsRequestObje
 	}, func(ctx context.Context) (<-chan []code.Annotation, error) {
 		lists, err := a.code.FollowAnnotations(ctx, v, repo.ID, req.SHA)
 		return lists, fail(err, "commit")
-	}, func(list []code.Annotation) (ListAnnotationsResponseObject, bool, error) {
-		out := ListAnnotations200JSONResponse{}
+	}, func(list []code.Annotation) (codeapi.ListAnnotationsResponseObject, bool, error) {
+		out := codeapi.ListAnnotations200JSONResponse{}
 		out.Body.Annotations = mapAll(list, annotation)
 		return listAnswer("annotations", out.Body, req.Params.IfNoneMatch,
-			func(etag string) ListAnnotationsResponseObject { out.Headers.ETag = etag; return out },
-			func(etag string) ListAnnotationsResponseObject {
-				return ListAnnotations304Response{Headers: ListAnnotations304ResponseHeaders{ETag: etag}}
+			func(etag string) codeapi.ListAnnotationsResponseObject { out.Headers.ETag = etag; return out },
+			func(etag string) codeapi.ListAnnotationsResponseObject {
+				return codeapi.ListAnnotations304Response{Headers: codeapi.ListAnnotations304ResponseHeaders{ETag: etag}}
 			})
 	})
 }
 
 // ListReviews lists a page of the reviews submitted of one of the repository's commits, links the next, and answers
 // 304 while the caller holds the page, after waiting for it to change as wait asks.
-func (a api) ListReviews(ctx context.Context, req ListReviewsRequestObject) (ListReviewsResponseObject, error) {
+func (a api) ListReviews(ctx context.Context, req reviewsapi.ListReviewsRequestObject) (reviewsapi.ListReviewsResponseObject, error) {
 	v, repo, waits, err := a.codeList(ctx, req.Org, req.Repo, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -639,15 +642,15 @@ func (a api) ListReviews(ctx context.Context, req ListReviewsRequestObject) (Lis
 	}, func(ctx context.Context) (<-chan code.ReviewPage, error) {
 		pages, err := a.code.FollowReviews(ctx, v, repo.ID, req.SHA, q)
 		return pages, fail(err, "commit")
-	}, func(page code.ReviewPage) (ListReviewsResponseObject, bool, error) {
+	}, func(page code.ReviewPage) (reviewsapi.ListReviewsResponseObject, bool, error) {
 		return reviewsAnswer(page, q, req.Params.IfNoneMatch)
 	})
 }
 
 // reviewsAnswer is a page of reviews as ListReviews answers it: with its next page's link and its ETag, or 304 while
 // tag names it, which it says.
-func reviewsAnswer(page code.ReviewPage, q code.ReviewQuery, tag *IfNoneMatch) (ListReviewsResponseObject, bool, error) {
-	out := ListReviews200JSONResponse{}
+func reviewsAnswer(page code.ReviewPage, q code.ReviewQuery, tag *commonapi.IfNoneMatch) (reviewsapi.ListReviewsResponseObject, bool, error) {
+	out := reviewsapi.ListReviews200JSONResponse{}
 	out.Body.Reviews = mapAll(page.Reviews, review)
 	if page.Next != "" {
 		next := url.Values{"cursor": {page.Next}}
@@ -662,14 +665,14 @@ func reviewsAnswer(page code.ReviewPage, q code.ReviewQuery, tag *IfNoneMatch) (
 		return nil, false, err
 	}
 	if matches(tag, etag) {
-		return ListReviews304Response{Headers: ListReviews304ResponseHeaders{ETag: etag}}, true, nil
+		return reviewsapi.ListReviews304Response{Headers: reviewsapi.ListReviews304ResponseHeaders{ETag: etag}}, true, nil
 	}
 	out.Headers.ETag = etag
 	return out, false, nil
 }
 
 // SubmitReview submits the viewer's review of one of the repository's commits.
-func (a api) SubmitReview(ctx context.Context, req SubmitReviewRequestObject) (SubmitReviewResponseObject, error) {
+func (a api) SubmitReview(ctx context.Context, req reviewsapi.SubmitReviewRequestObject) (reviewsapi.SubmitReviewResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -683,13 +686,13 @@ func (a api) SubmitReview(ctx context.Context, req SubmitReviewRequestObject) (S
 		return nil, fail(err, "commit")
 	}
 	location := "../../reviews/" + r.ID.String()
-	return SubmitReview201JSONResponse{Body: review(r), Headers: SubmitReview201ResponseHeaders{Location: &location}}, nil
+	return reviewsapi.SubmitReview201JSONResponse{Body: review(r), Headers: reviewsapi.SubmitReview201ResponseHeaders{Location: &location}}, nil
 }
 
 // RequestReview asks one of the agents reviewing the branch's head, by name, or without one the only one, for another
 // review of it: 202 with the review, whose task Location names; 404 agent.not_found for a name no agent has, and 400
 // review.agent_required without a name for a head that more than one agent reviews.
-func (a api) RequestReview(ctx context.Context, req RequestReviewRequestObject) (RequestReviewResponseObject, error) {
+func (a api) RequestReview(ctx context.Context, req codeapi.RequestReviewRequestObject) (codeapi.RequestReviewResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -713,13 +716,13 @@ func (a api) RequestReview(ctx context.Context, req RequestReviewRequestObject) 
 		return nil, fail(err, "branch")
 	}
 	location := "/v1/orgs/" + url.PathEscape(req.Org) + "/tasks/" + strconv.FormatInt(r.TaskNumber, 10)
-	return RequestReview202JSONResponse{Body: reviewTask(r), Headers: RequestReview202ResponseHeaders{Location: location}}, nil
+	return codeapi.RequestReview202JSONResponse{Body: reviewTask(r), Headers: codeapi.RequestReview202ResponseHeaders{Location: location}}, nil
 }
 
 // reviewTask is an agent's review task for a branch's head as the API shows it.
-func reviewTask(t code.ReviewTask) ReviewTask {
-	out := ReviewTask{Agent: Principal{Id: t.Agent.ID, DisplayName: t.Agent.DisplayName, Username: optional(t.Agent.Username)},
-		TaskNumber: t.TaskNumber, State: ReviewTaskState(t.State)}
+func reviewTask(t code.ReviewTask) commonapi.ReviewTask {
+	out := commonapi.ReviewTask{Agent: commonapi.Principal{Id: t.Agent.ID, DisplayName: t.Agent.DisplayName, Username: optional(t.Agent.Username)},
+		TaskNumber: t.TaskNumber, State: commonapi.ReviewTaskState(t.State)}
 	if t.Reason != "" {
 		out.Reason = &t.Reason
 	}
@@ -727,7 +730,7 @@ func reviewTask(t code.ReviewTask) ReviewTask {
 }
 
 // reviewInput is the review a request submits.
-func reviewInput(body *SubmitReviewJSONRequestBody) code.ReviewInput {
+func reviewInput(body *reviewsapi.SubmitReviewJSONRequestBody) code.ReviewInput {
 	in := code.ReviewInput{State: code.ReviewState(body.State)}
 	if body.Body != nil {
 		in.Body = *body.Body
@@ -752,7 +755,7 @@ func reviewInput(body *SubmitReviewJSONRequestBody) code.ReviewInput {
 }
 
 // GetReview answers one of the repository's reviews, or 304 while the caller holds it.
-func (a api) GetReview(ctx context.Context, req GetReviewRequestObject) (GetReviewResponseObject, error) {
+func (a api) GetReview(ctx context.Context, req reviewsapi.GetReviewRequestObject) (reviewsapi.GetReviewResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -765,20 +768,20 @@ func (a api) GetReview(ctx context.Context, req GetReviewRequestObject) (GetRevi
 	if err != nil {
 		return nil, fail(err, "review")
 	}
-	out := GetReview200JSONResponse{Body: review(r)}
+	out := reviewsapi.GetReview200JSONResponse{Body: review(r)}
 	tag, err := bodyTag("review", out.Body, nil)
 	if err != nil {
 		return nil, err
 	}
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetReview304Response{Headers: GetReview304ResponseHeaders{ETag: tag}}, nil
+		return reviewsapi.GetReview304Response{Headers: reviewsapi.GetReview304ResponseHeaders{ETag: tag}}, nil
 	}
 	out.Headers.ETag = tag
 	return out, nil
 }
 
 // SetAnnotation sets an annotation on one of the repository's commits for the viewer, or changes the viewer's own.
-func (a api) SetAnnotation(ctx context.Context, req SetAnnotationRequestObject) (SetAnnotationResponseObject, error) {
+func (a api) SetAnnotation(ctx context.Context, req codeapi.SetAnnotationRequestObject) (codeapi.SetAnnotationResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -802,11 +805,11 @@ func (a api) SetAnnotation(ctx context.Context, req SetAnnotationRequestObject) 
 	if err != nil {
 		return nil, fail(err, "commit")
 	}
-	return SetAnnotation200JSONResponse{Body: annotation(set), Headers: SetAnnotation200ResponseHeaders{ETag: annotationTag(set)}}, nil
+	return codeapi.SetAnnotation200JSONResponse{Body: annotation(set), Headers: codeapi.SetAnnotation200ResponseHeaders{ETag: annotationTag(set)}}, nil
 }
 
 // DeleteAnnotation deletes an annotation from one of the repository's commits.
-func (a api) DeleteAnnotation(ctx context.Context, req DeleteAnnotationRequestObject) (DeleteAnnotationResponseObject, error) {
+func (a api) DeleteAnnotation(ctx context.Context, req codeapi.DeleteAnnotationRequestObject) (codeapi.DeleteAnnotationResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -825,7 +828,7 @@ func (a api) DeleteAnnotation(ctx context.Context, req DeleteAnnotationRequestOb
 	if err := a.code.DeleteAnnotation(ctx, v, repo.ID, req.SHA, req.Name, match); err != nil {
 		return nil, fail(err, "annotation")
 	}
-	return DeleteAnnotation204Response{}, nil
+	return codeapi.DeleteAnnotation204Response{}, nil
 }
 
 // annotationTag is a's ETag: its version, quoted.
