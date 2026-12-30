@@ -218,8 +218,8 @@ function drawnConversation() {
 }
 function drawnData() {
   const { actionsCell, amountCell, amountMeter, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell,
-    draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, historyOf, historyStep, issueCard, lineOfStops, lowBars, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps, part,
-    partsOf, pickedCardClass, rail, rowOfCounts, shareMeter, statistic, statistics, stopRow, stopRows, table, tableBody, tableRow, takingCellClass, tickCell, tickColumn, timeCell } = data;
+    draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, historyOf, historyStep, issueCard, lineOfStops, lowBars, lowMeter, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps,
+    part, partsOf, pickedCardClass, rail, rowOfCounts, shareMeter, statistic, statistics, stopRow, stopRows, table, tableBody, tableRow, takingCellClass, tickCell, tickColumn, timeCell } = data;
   const states = ["done", "live", "now", "agent", "needs-you", "failed", "next"].map((state) => ({ state, word: "Stop", note: "Now" }));
   const went = ["Push", "Live"].map((word, i) => ({ state: i ? "next" : "done", word }));
   return [...["large", "medium", "numbered", "vertical", "small", "mini", "row"].map((size) => lineOfStops("Steps", states, { size })),
@@ -227,7 +227,7 @@ function drawnData() {
     stopRows("Environments", ["Push", "Live"], [...["neutral", "info", "success", "warning", "danger"].map((tone) => stopRow({ glyph: "box", tone, title: "main", href: "/", meta: "main", stops: went, words: "Live" }))], { pickedOnPhone: true }),
     partsOf(part({ glyph: "box", name: "api", href: "/", kind: "Deployment", mark: actions.ghostButton("Notes", { size: "xs" }), why: "It can't start.", amount: "1 of 2", standing: "Unwell" })),
     historyOf("Deliveries", ["holds", "past", "now", "failed", "never"].map((state) => historyStep({ state, title: "Show pushes", href: "/", code: "9f3c2e1", words: "an hour ago", took: "22 s" }))),
-    meter("Storage", "43", " of 50 GiB", 0.86), shareMeter("Storage", 0.86, "86%", { fill: true }), amountMeter("Spend", "$4.10", 0.4), rowOfCounts("Now", [{ glyph: "bot", amount: "6", words: "agents", href: "/agents" }]), figure("Open issues", "9", "2 blocked", { large: true }), statistics(statistic("31", "branches merged")), lowBars("Commits", "3 commits", [{ name: "Today", amount: 3, says: "3 commits" }]),
+    meter("Storage", "43", " of 50 GiB", 0.86), shareMeter("Storage", 0.86, "86%", { fill: true }), amountMeter("Spend", "$4.10", 0.4), lowMeter("Go", 0.71, "71%"), rowOfCounts("Now", [{ glyph: "bot", amount: "6", words: "agents", href: "/agents" }]), figure("Open issues", "9", "2 blocked", { large: true }), statistics(statistic("31", "branches merged")), lowBars("Commits", "3 commits", [{ name: "Today", amount: 3, says: "3 commits" }]),
     ...[[1, 0, 2], [0, 0, 3]].map((amounts) => bars("Tasks", "3", "in 3 days", amounts.map((amount) => ({ name: "Today", amount, says: amount + " tasks" })))),
     bars("Commits", "3", "in 2 days", [[1, 0], [1, 1]].map((amounts) => ({ name: "Today", amounts, says: "Some" })), { stack: [{ tone: "inverse", words: "2 by people" }, { tone: "ai", words: "1 by agents", agent: true }] }),
     table("Runs", [{ name: "Spend", sorted: "descending", sort() {}, resize() {} }], tableBody([tableRow([], { selected: true }), tableRow([], { muted: true }), ...[draggedRowClass, ...Object.values(dropLineClasses)].map((state) => tableRow([], { class: state }))]), { fixed: true, cut: true }),

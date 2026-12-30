@@ -115,6 +115,7 @@ type Store interface {
 	AutoMergeStore
 	MergeQueueReader
 	IconStore
+	FactsStore
 }
 
 // Service serves a repository's code to the viewers who read it: every operation checks repo.read through the
@@ -129,8 +130,9 @@ type Service struct {
 	artifacts runArtifacts
 	// rootLogs reads running roots' logs; nil in a Service that reads none.
 	rootLogs LiveRootLogs
-	// objectReaders opens repositories' objects, iconKeys their organizations' providers' keys and iconModels asks
-	// their default models, for the repositories' icons; nil in a Service that picks none.
+	// objectReaders opens repositories' objects, for their facts and their icons; nil in a Service that works out
+	// neither. For the icons, iconKeys opens their organizations' providers' keys and iconModels asks their default
+	// models; nil in a Service that picks none.
 	objectReaders ObjectReaders
 	iconKeys      SecretOpener
 	iconModels    ModelAsker

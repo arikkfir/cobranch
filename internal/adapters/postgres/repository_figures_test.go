@@ -402,6 +402,10 @@ func TestVisitorsReadRepositoryFigures(t *testing.T) {
 			if _, err := store.AuthorDays(ctx, tt.repoID, juneDays(t)); err != nil {
 				t.Errorf("AuthorDays() error = %v", err)
 			}
+			facts, err := store.RepositoryFacts(ctx, tt.repoID)
+			if err != nil || (facts != nil) != tt.reads {
+				t.Errorf("RepositoryFacts() = %+v, %v; want facts: %t", facts, err, tt.reads)
+			}
 		})
 	}
 }

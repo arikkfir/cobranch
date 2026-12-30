@@ -6956,6 +6956,31 @@ type LabelPatch struct {
 	Name *string `json:"name,omitempty"`
 }
 
+// Language A programming language, and how much is written in it.
+type Language struct {
+	// Bytes The bytes of the files written in it.
+	Bytes int64 `json:"bytes"`
+
+	// Name Its name, such as Go or JavaScript.
+	Name string `json:"name"`
+}
+
+// LatestTag The repository's newest tag; absent without tags.
+type LatestTag struct {
+	// CreatedAt The date of an annotated tag, else its commit's.
+	CreatedAt time.Time `json:"createdAt"`
+	Name      string    `json:"name"`
+}
+
+// License A license that a file at the repository's root holds.
+type License struct {
+	// Path The file, such as LICENSE.
+	Path string `json:"path"`
+
+	// SpdxID The license's SPDX identifier, such as MIT; absent when Cobranch doesn't recognize the file's text.
+	SpdxID *string `json:"spdxID,omitempty"`
+}
+
 // LinkBranchInput The verb to set on a branch's link to an issue.
 type LinkBranchInput struct {
 	// Verb What a branch does for an issue it works on: it fixes the issue, or it is part of the work on it, which more branches finish. Only a branch that fixes an issue takes it to merged and delivered.
@@ -8740,6 +8765,27 @@ type RepositoryAccess struct {
 // RepositoryAccessKind defines model for RepositoryAccess.Kind.
 type RepositoryAccessKind string
 
+// RepositoryFacts What the code of the repository's main says of itself now, whatever the period. Cobranch works it out soon after each push; absent before it first did, as for a repository without commits.
+type RepositoryFacts struct {
+	// Commit The commit of main it was worked out at.
+	Commit string `json:"commit"`
+
+	// CommitCount The commits main's history holds, merges included.
+	CommitCount int64 `json:"commitCount"`
+
+	// FirstCommitAt When the first of them was written, as it says itself.
+	FirstCommitAt time.Time `json:"firstCommitAt"`
+
+	// Languages The programming languages main is written in, the one with the most bytes first, without prose, data and generated files.
+	Languages []Language `json:"languages"`
+
+	// LatestTag The repository's newest tag; absent without tags.
+	LatestTag *LatestTag `json:"latestTag,omitempty"`
+
+	// Licenses What the license files at main's root hold, by path; empty without such a file.
+	Licenses []License `json:"licenses"`
+}
+
 // RepositoryGrant A role that reaches a repository, with the permissions it gives there.
 type RepositoryGrant struct {
 	// Role A role granted at the organization, built in or its own.
@@ -8865,6 +8911,9 @@ type RepositoryStatistics struct {
 
 	// Deliveries How job runs or deliveries ended over the period's days in UTC. One that was cancelled counts in neither.
 	Deliveries Outcomes `json:"deliveries"`
+
+	// Facts What the code of the repository's main says of itself now, whatever the period. Cobranch works it out soon after each push; absent before it first did, as for a repository without commits.
+	Facts *RepositoryFacts `json:"facts,omitempty"`
 
 	// From The period's first day, such as 2026-11-01.
 	From string `json:"from"`
@@ -13641,7 +13690,7 @@ type ServerInterface interface {
 	// GetRepositoryStanding How the repository stands now: main's commit and how far each environment that follows it got with it, how many branches are open and which of them moved in the last week, how many job runs are running, and its open issues. Takes repo.read. The issues are absent for a viewer who doesn't read them, and to a visitor so are the merge queue's length and how many branches need the viewer. With If-None-Match and wait, it waits up to wait seconds for the standing to change before it answers 304, so a client follows the standing by asking again with the answer's ETag.
 	// (GET /orgs/{org}/repos/{repo}/standing)
 	GetRepositoryStanding(w http.ResponseWriter, r *http.Request, org Org, repo Repo, params GetRepositoryStandingParams)
-	// GetRepositoryStatistics What the repository did over a period of days in a time zone, the last 30 by default: the branches it merged, how long a push took to go live, how its job runs and its deliveries ended, the commits of each day by people, by agents and by automation, and who wrote them; and the size of its Git data now. Takes repo.read.
+	// GetRepositoryStatistics What the repository did over a period of days in a time zone, the last 30 by default: the branches it merged, how long a push took to go live, how its job runs and its deliveries ended, the commits of each day by people, by agents and by automation, and who wrote them; and what it is now: its languages, its licenses, how many commits it has, its latest tag and the size of its Git data. Takes repo.read.
 	// (GET /orgs/{org}/repos/{repo}/statistics)
 	GetRepositoryStatistics(w http.ResponseWriter, r *http.Request, org Org, repo Repo, params GetRepositoryStatisticsParams)
 	// ListTags The repository's tags, by name, each with the object it names; takes repo.read.
@@ -74629,7 +74678,7 @@ type StrictServerInterface interface {
 	// GetRepositoryStanding How the repository stands now: main's commit and how far each environment that follows it got with it, how many branches are open and which of them moved in the last week, how many job runs are running, and its open issues. Takes repo.read. The issues are absent for a viewer who doesn't read them, and to a visitor so are the merge queue's length and how many branches need the viewer. With If-None-Match and wait, it waits up to wait seconds for the standing to change before it answers 304, so a client follows the standing by asking again with the answer's ETag.
 	// (GET /orgs/{org}/repos/{repo}/standing)
 	GetRepositoryStanding(ctx context.Context, request GetRepositoryStandingRequestObject) (GetRepositoryStandingResponseObject, error)
-	// GetRepositoryStatistics What the repository did over a period of days in a time zone, the last 30 by default: the branches it merged, how long a push took to go live, how its job runs and its deliveries ended, the commits of each day by people, by agents and by automation, and who wrote them; and the size of its Git data now. Takes repo.read.
+	// GetRepositoryStatistics What the repository did over a period of days in a time zone, the last 30 by default: the branches it merged, how long a push took to go live, how its job runs and its deliveries ended, the commits of each day by people, by agents and by automation, and who wrote them; and what it is now: its languages, its licenses, how many commits it has, its latest tag and the size of its Git data. Takes repo.read.
 	// (GET /orgs/{org}/repos/{repo}/statistics)
 	GetRepositoryStatistics(ctx context.Context, request GetRepositoryStatisticsRequestObject) (GetRepositoryStatisticsResponseObject, error)
 	// ListTags The repository's tags, by name, each with the object it names; takes repo.read.
