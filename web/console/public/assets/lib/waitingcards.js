@@ -7,6 +7,7 @@ import { issueHref } from "./agentfeed.js";
 import { api } from "./api.js";
 import { h } from "./dom.js";
 import { ago } from "./format.js";
+import { isTakenOut } from "./mergequeue.js";
 import { authorFace, principalFace } from "./principal.js";
 import { repoLinks } from "./repository.js";
 import { branchNeed, broughtWords, issueNeed } from "./sentences/today.js";
@@ -44,13 +45,13 @@ const tabOf = (need, at) => (need === "review" || (need === "fix" && at === "rev
 // about it (press): its words, its icon and send, which answers the API's promise. A branch has its number and its
 // repository beside its name, and an issue its subject.
 export function waitingBranch(org, { repository, branch, need }) {
-  const { needs, tone, more, act } = branchNeed(branch, need, diffCounts.get(diffOf(org, repository, branch))), number = "#" + branch.number, links = repoLinks(org, { slug: repository });
+  const { needs, tone, more, act } = branchNeed(branch, need, diffCounts.get(diffOf(org, repository, branch))), number = "#" + branch.number, links = repoLinks(org, { slug: repository }), isMerge = need === "merge" && !isTakenOut(branch.stops);
   const autoMerge = "/orgs/" + org.slug + "/repos/" + repository + "/branches/" + encodeURIComponent(branch.name) + "/auto-merge";
   return {
     name: branch.name, href: links.branchPage(branch.name), number, repository, needs, tone, brief: more, more: need === "review" ? () => broughtBy(org, repository, branch) : () => more, at: branch.updatedAt,
-    glyph: { fix: "octagon-alert", review: "eye", merge: "git-merge" }[need], face: (size) => (branch.commit ? authorFace(branch.commit.author, { size }) : null), stops: (size) => branchStops(number, branch.stops, { size }),
-    lead: need === "merge" ? null : { words: act, href: links.branchPage(branch.name, tabOf(need, branch.stops.at)) },
-    press: need === "merge" ? { words: act, glyph: "git-merge", send: () => api("PUT", autoMerge, {}, { "If-None-Match": "*" }) } : null,
+    glyph: isMerge ? "git-merge" : need === "review" ? "eye" : "octagon-alert", face: (size) => (branch.commit ? authorFace(branch.commit.author, { size }) : null), stops: (size) => branchStops(number, branch.stops, { size }),
+    lead: isMerge ? null : { words: act, href: links.branchPage(branch.name, tabOf(need, branch.stops.at)) },
+    press: isMerge ? { words: act, glyph: "git-merge", send: () => api("PUT", autoMerge, {}, { "If-None-Match": "*" }) } : null,
   };
 }
 export function waitingIssue(org, waiting) {

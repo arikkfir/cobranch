@@ -114,6 +114,15 @@ test("a row offers what settles its branch, where it waits for the viewer", asyn
     [["first", false, 1], ["second", false, 1], ["mergeable", true, 2], ["reviewed", true, 2], ["review-later", false, 1], ["draft", false, 1]]);
 });
 
+test("the first branch to merge has the primary button, and one that the queue took out has none", async () => {
+  const takenOut = branch("out", noa, "ready", "queue", "failed");
+  answers["/branches"] = { branches: [main, takenOut, ...some] };
+  answers["/attention"] = { branches: [{ repository: "web", branch: { id: "out" }, need: "merge" }, ...needs] };
+  const el = await branchesAt(""), endsOf = (name) => el.querySelectorAll(".stop-row").find((row) => row.querySelector(".stop-row-name").textContent === name).querySelector(".stop-row-ends").children;
+  assert.equal(endsOf("out")[0].textContent, "See why");
+  assert.match(endsOf("mergeable")[0].className, /button-primary/);
+});
+
 test("what stands in place of the list", async (t) => {
   const cases = [
     { name: "main alone", branches: [main], archivedCount: 0, want: "Only main" },

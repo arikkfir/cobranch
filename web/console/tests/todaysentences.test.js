@@ -53,6 +53,12 @@ each("branchNeed of one to merge", [
   { name: "with nothing to meet", b: stopped("queue", { checks: none, review: { approvalCount: 0 } }), want: "" },
 ], ({ b }) => { const { more, ...need } = branchNeed(b, "merge"); assert.deepEqual(need, { needs: "Ready, and yours to merge.", tone: "success", act: "Merge" }); return more; });
 
+each("branchNeed of one that the queue took out", [
+  { name: "for a job", more: { autoMergeEnded: { reason: "ejected", annotation: "test" } }, message: "test failed on candidate #17", want: "Its check test failed with main merged in." },
+  { name: "for the timeout", message: "candidate #17 ran past the queue's timeout, 1h", want: "Candidate #17 ran past the queue's timeout, 1h." },
+  { name: "for a conflict", more: { name: "feature/login" }, message: "feature/login and main both change go.mod: merge main into feature/login, resolve them, and push it again", want: "feature/login and main both change go.mod: merge main into feature/login, resolve them, and push it again." },
+], ({ message, more: own }) => { const { more, ...need } = branchNeed(stopped("queue", { queue: { state: "failed", message } }, own), "merge"); assert.deepEqual(need, { needs: "Taken out of the merge queue.", tone: "danger", act: "See why" }); return more; });
+
 each("branchNeed of one to review", [
   { name: "before its diff is read", want: "2 commits." },
   { name: "once it is", counts: { additions: 74, deletions: 12, fileCount: 5 }, want: "2 commits, 86 lines changed in 5 files." },
@@ -71,7 +77,7 @@ each("branchNeed of one to fix", [
   { name: "nobody's approval", b: stopped("review", { review: { state: "waiting", approvalCount: 0, requiredCount: 1 } }), want: ["It needs an approval.", "Yours doesn’t count on what you wrote.", "See the review"] },
   { name: "one approval of three", b: stopped("review", { review: { state: "waiting", approvalCount: 1, requiredCount: 3 } }), want: ["It needs two approvals more.", "Yours doesn’t count on what you wrote.", "See the review"] },
   { name: "a comment", b: stopped("review", { review: { state: "waiting", approvalCount: 1, requiredCount: 1 } }, waits(1)), want: ["One comment waits for an answer.", "", "See the review"] },
-  { name: "taken out of the queue", b: stopped("queue", { queue: { state: "failed" } }), want: ["Taken out of the merge queue.", "", "Open"] },
+  { name: "taken out of the queue", b: stopped("queue", { queue: { state: "failed" } }), want: ["Taken out of the merge queue.", "", "See why"] },
 ], ({ b }) => { const { needs, more, act, tone } = branchNeed(b, "fix"); assert.equal(tone, "danger"); return [needs, more, act]; });
 
 const issue = (needs, assignee = { displayName: "Builder" }) => ({ assignee, drive: { state: "needs_you", needs } });

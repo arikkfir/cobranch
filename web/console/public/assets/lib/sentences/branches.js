@@ -3,7 +3,7 @@
 
 import { autoMergedFor, autoMergedHow } from "../automerge.js";
 import { andList, capitalized, fromNow, monthDay, plural } from "../format.js";
-import { candidateWords, ejectedWhy, timeoutWords } from "../mergequeue.js";
+import { candidateWords, ejectedWhy, isTakenOut, timeoutWords } from "../mergequeue.js";
 import { waitSaid } from "./merging.js";
 import { mainStanding } from "./repository.js";
 import { landedWords, movingWords } from "./today.js";
@@ -34,7 +34,7 @@ export function branchWords(b, need) {
 }
 function saysOf({ autoMerge, autoMergeEnded, stops }, need, says) {
   if (autoMerge?.queue?.candidate) return "First in line, at test as " + candidateWords(autoMerge.queue.candidate);
-  if (stops.at === "queue" && stops.queue?.state === "failed" && autoMergeEnded) return "Taken out: " + ejectedWhy(autoMergeEnded);
+  if (isTakenOut(stops) && autoMergeEnded) return "Taken out: " + ejectedWhy(autoMergeEnded);
   return need === "review" ? "Needs your review" : says;
 }
 
