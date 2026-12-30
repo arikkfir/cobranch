@@ -7,8 +7,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import "./support/dom.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
-import { card, cardBody, cardFootnote, cardNote, cardSection, emptyState, eventRow, eventsOf, fact, factsOf, failure, hero, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageHero, panel,
-  panelButtons, panelSection, rowAside, sectionHeader, settingsCard, statusSentence, waysForward, well } from "../public/assets/lib/ui/containers.js";
+import { card, cardBody, cardFootnote, cardNote, cardSection, coverCard, coverCards, emptyState, eventRow, eventsOf, fact, factsOf, failure, hero, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageHero,
+  panel, panelButtons, panelSection, rowAside, sectionHeader, settingsCard, statusSentence, waysForward, well } from "../public/assets/lib/ui/containers.js";
 import { askBar, askBarNotice, askBarSearch, askButton } from "../public/assets/lib/ui/askbar.js";
 import * as conversation from "../public/assets/lib/ui/conversation.js";
 import * as data from "../public/assets/lib/ui/data.js";
@@ -141,13 +141,13 @@ test("only what is an agent's, or an agent does, is violet", () => {
   assert.deepEqual(violet, []);
 });
 
-// classesOf are the classes of el and of all it holds.
-const classesOf = (el) => [...el.className.split(" "), ...el.children.flatMap(classesOf)];
+// classesOf are the classes of el and of all it holds, a drawing's markup included.
+const classesOf = (el) => [...el.outerHTML.matchAll(/ class="([^"]*)"/g)].flatMap(([, classes]) => classes.split(" "));
 
 // drawnActions, drawnForms, drawnStatusAndPeople, drawnContainers, drawnConversation, drawnData, drawnOverlays, drawnShell, drawnAskBar and drawnPalette are what the builders
 // of a family draw, in every type, size, tone and state that changes a class.
 function drawnActions() {
-  const { iconButton, link, segmentedControl, facet, facets, tile, filterChip, showBusy } = actions;
+  const { iconButton, link, segmentedControl, segmentedLinks, facet, facets, tile, filterChip, showBusy } = actions;
   const buttons = Object.entries(actions).filter(([name]) => name.endsWith("Button") && name !== "iconButton").map(([, build]) => build);
   const busy = buttons[0]("Save");
   showBusy(busy);
@@ -155,6 +155,7 @@ function drawnActions() {
     ...["ghost", "soft", "outlined", "inverse", "primary"].flatMap((type) => [40, 36, 32, 28, 24].map((size) => iconButton("x", "Close", { type, size }))),
     ...[false, true].map((inSentence) => link("See all", "/", { inSentence })),
     ...["m", "s"].map((size) => segmentedControl("State", [{ value: "active", words: "Active", count: 1 }], "active", () => {}, { size })),
+    segmentedLinks("Whose conversation", [{ words: "Agent", note: "Builder", glyph: "bot", href: "/a" }]),
     facet("Ready", { count: 1 }), facets("Settings", [{ words: "General", href: "/" }]), tile("Changes", "6 files"),
     ...["neutral", "warning"].map((tone) => filterChip(["Status", "is", "Todo"], { tone, open() {}, remove() {} }))];
 }
@@ -177,26 +178,32 @@ function drawnStatusAndPeople() {
 function drawnContainers() {
   const { table, tableBody } = data;
   return [...["neutral", "info", "success", "warning", "danger", "ai"].flatMap((tone) => [notice(tone, "Not saved", "Try again."), card({}, statusSentence(tone, "check", "Ready.", "Every check passed."))]), failure().el,
-    noticeWith({ tone: "ai", title: "It waits", beneath: well("a: b", { code: true }) }), hero("Two branches wait.", "The rest waits too.", { over: "Today", waits: true, actions: "Review" }), pageHero("Nothing is here.", "It was moved.", "Back", "Next try"),
+    noticeWith({ tone: "ai", title: "It waits", beneath: well("a: b", { code: true }) }), hero("Two branches wait.", "The rest waits too.", { over: "Today", waits: true, actions: "Review" }), leadSentence("Two are open.", [{ words: "One waits", href: "/", waits: true, code: true }]), pageHero("Nothing is here.", "It was moved.", "Back", "Next try"),
     pageHeader({ lead: personAvatar("Noa Levi", { size: 40 }), title: "feature/push-worker", code: true, number: 7, description: "4 commits", cut: true, actions: "Merge" }), sectionHeader("Webhooks", "Who hears.", "Add"), panel({ title: "Sign in", actions: "Sign out" }, panelSection("Ask to join", panelButtons("Ask"))),
     settingsCard({ title: "General", about: "What it is called.", actions: "Check", foot: "It asks first.", footAction: "Delete" }),
     card({ title: "Commits", meta: "4 ahead", actions: "Add" }, table("Commits", [], tableBody([]))), card({}, notice("info", "Read this"), card({}, cardSection("Objects"), cardBody("Words"), cardNote("None yet."), cardFootnote("Declared on main."))),
-    listOf([listRow({ glyph: "git-branch", title: "main", code: true, meta: principal(null, "Noa Levi"), wrapped: true }, rowAside("9f3c2e1", { code: true })), listRow({ picture: "/a.png", title: "a.png", line: true })], { flush: true }),
+    listOf([listRow({ glyph: "git-branch", title: "main", code: true, meta: principal(null, "Noa Levi"), wrapped: true }, rowAside("9f3c2e1", { code: true })), listRow({ picture: "/a.png", title: "a.png", line: true })], { flush: true }), listOf(listRow({ title: "Load test", words: "By the hour" }, ...["word", "time"].map((width) => rowAside("now", { width }))), { onPage: true }),
+    coverCards([...["document", "diagram", "report", "page", "file", "listed"].map((kind) => coverCard({ kind, title: "Load test", href: "/a", text: "By the hour" }))]),
     factsOf(fact("Namespace", "main", { code: true }), fact("Status", mixedValue())), eventsOf([eventRow({ name: "Noa Levi", when: { words: "now" } }, " started it")]), card({ title: "Queue" }, emptyState("clock", "No tasks", "They wait here.")), waysForward(emptyState("plus", "Create one", "Start empty.", "New"))];
 }
 function drawnConversation() {
-  const { answering, artifactCard, askMenu, askMenuNobody, askMenuNote, askMenuRow, asMention, composer, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages, conversationThreads,
-    markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, showAsked, statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines, threadMessages } = conversation;
+  const { answering, artifactCard, askMenu, askMenuNobody, askMenuNote, askMenuRow, asMention, composer, composerNote, composerSend, composerText, conversationColumns, conversationEmpty, conversationFrame, conversationHeading, conversationMessages,
+    conversationThreads, markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, openThread, openThreadFoot, openThreadHeader, showAsked, showOnPhone, statusReply, thread, threadAnchor, threadCount, threadEnd, threadFold,
+    threadFoot, threadItem, threadLines, threadList, threadMessages, threadRow, threadRows } = conversation;
   const linked = message({ name: "Noa", agent: {}, actions: ["Copy"], onLine: true }, messageDeleted("Deleted."), messageForm("", [], () => {}), messageAsked("Builder", "#7", "Working"));
   markLinked(linked, true);
   const anchor = threadAnchor({ lines: threadLines("a.go:1", { href: "/a" }), note: "It changed." });
   const asks = composer(composerText("Message", "Message"), { end: [composerSend("Send")] });
   showAsked(asks, "Builder", () => {});
   const menu = askMenu("Ask an agent", [askMenuRow("", "Builder", "Writes changes"), askMenuNote("None."), askMenuNobody("No agent", "Only you read it")], { isWide: true });
+  const list = threadList(threadCount(), null, threadRows(), null), row = threadRow({ title: "Two secrets", words: "They share a limit.", isResolved: true, people: "You and Builder" });
+  const columns = conversationColumns([], list, openThread(openThreadHeader({ title: "Two secrets", people: "You and Builder", resolved: "Resolved" }), "", openThreadFoot()));
+  showOnPhone(columns, true);
   return [...[false, true].map((agent) => asMention(document.createElement("a"), agent)), messageBody("Words", { plain: true, small: true }), linked, artifactCard("Notes", "Document"),
-    answering("", "Builder is answering you"), ...["unasked", "failed"].map((why) => statusReply(why, "Nobody will answer this.")),
+    answering("", "Builder is answering you", { href: "/7" }), ...["unasked", "failed"].map((why) => statusReply(why, "Nobody will answer this.")),
     thread({ onLine: true }, threadMessages(), threadEnd(), threadFoot(), anchor), threadFold({ resolved: true, words: "Resolved" }),
-    asks, composerNote("Members write here."), menu, conversationFrame([], conversationMessages(conversationEmpty(), conversationThreads()), asks)];
+    asks, composerNote("Members write here."), menu, conversationFrame([], conversationMessages(conversationEmpty(), conversationThreads()), asks),
+    conversationHeading("", ""), row, threadItem(), columns];
 }
 function drawnData() {
   const { actionsCell, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellTags, codeCell, draggedRowClass, dropLineClasses, figure, groupHead, groupRow, lineOfStops, menuCell, meter, mutedCell, numberCell, numberedSteps, rail, shareMeter, table,

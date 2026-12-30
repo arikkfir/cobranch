@@ -49,9 +49,11 @@ export const artifactCard = (title, note, href = null) => h("div", { class: "art
   h("div", { class: "artifact-card-words" }, h("span", { class: "artifact-card-title", title }, title), h("span", { class: "artifact-card-note" }, note)),
   href ? secondaryButton("Open", { size: "xs", href, "data-nav": "", "aria-label": "Open " + title }) : null);
 
-// answering is Answering, at a thread's end while an agent works on its answer: face is the agent's avatar.
-export const answering = (face, words) => h("div", { class: "answering" }, h("span", { class: "answering-face" }, face),
-  h("span", { class: "answering-dots", "aria-hidden": "true" }, h("span"), h("span"), h("span")), h("span", { class: "answering-words" }, words));
+// answering is Answering, at a thread's end while an agent works on its answer: face is the agent's avatar, and task the
+// attributes of a link to the task it works on, if any.
+export const answering = (face, words, task = null) => h("div", { class: "answering" }, h("span", { class: "answering-face" }, face),
+  h("span", { class: "answering-dots", "aria-hidden": "true" }, h("span"), h("span"), h("span")), h("span", { class: "answering-words" }, words),
+  task ? h("a", { class: "answering-task", ...task }, "Watch it work") : null);
 
 // The icon that leads a Status reply, by why nobody answers: nobody was asked, or the task ended so.
 const statusGlyphs = { unasked: "info", failed: "circle-alert", cancelled: "circle-slash", succeeded: "info" };
@@ -145,3 +147,34 @@ export const conversationFrame = (notices, messages, foot) => h("div", { class: 
 export const conversationMessages = (...parts) => h("div", { class: "conversation-messages" }, parts);
 export const conversationThreads = () => h("div", { class: "conversation-threads" });
 export const conversationEmpty = (state) => h("div", { class: "conversation-empty" }, state);
+
+// threadRow is a Thread row, one thread of a list of them, a link to it: its title, words, what was said last in it, unless
+// the title says it all, who takes part, and when it was last written in, a time. isCurrent is whether the thread shows.
+export const threadRow = ({ title, words = "", isResolved = false, people, when, isCurrent = false, ...attrs }) => h("a", { class: "thread-row", "aria-current": isCurrent ? "true" : null, ...attrs },
+  h("span", { class: "thread-row-title" }, title), words ? h("span", { class: "thread-row-words" }, words) : null,
+  h("span", { class: "thread-row-foot" }, isResolved ? resolvedWord() : null, h("span", { class: "thread-row-people" }, people), when));
+const resolvedWord = (attrs) => statusWord("success", "circle-check", "Resolved", { size: "s", ...attrs });
+
+// threadList is a Thread list, a conversation's threads beside the one that shows: how many, in words, with start, the
+// button that starts one, then rows, an item for each (threadItem), and more, the button that reads older ones.
+export const threadList = (count, start, rows, more) => h("nav", { class: "thread-list", "aria-label": "Threads" }, h("div", { class: "thread-list-head" }, count, start), rows, more);
+export const threadCount = () => h("p", { class: "thread-list-count" });
+export const threadRows = () => h("ul", { class: "thread-list-rows" });
+export const threadItem = () => h("li", {});
+
+// openThread is an Open thread, the card that shows one thread whole: its header (openThreadHeader), if it has one, then
+// its body, and at its foot, which stays in the window, its composer.
+export const openThread = (header, body, foot) => h("section", { class: "open-thread" }, header, h("div", { class: "open-thread-body" }, body), foot);
+export const openThreadFoot = () => h("div", { class: "open-thread-foot" });
+// openThreadHeader says what the thread is about, who takes part, and how it was resolved, in resolved, over what the
+// viewer may do with it. back is the link to the list on a phone, which shows one of the two at a time.
+export const openThreadHeader = ({ back, title, people = "", resolved = null, action = null }) => h("header", { class: "open-thread-header" }, back,
+  h("h2", { class: "open-thread-title", tabindex: "-1" }, title), resolved ? resolvedWord({ title: resolved }) : null, people ? h("span", { class: "open-thread-people" }, people) : null, action);
+
+// conversationHeading is a Conversation page's heading: places, the switch between conversations, over line, its Hero.
+export const conversationHeading = (places, line) => h("div", { class: "conversation-heading" }, places, line);
+
+// conversationColumns is a Conversation page's own arrangement: notices on how the conversation stands, then the list of its
+// threads beside the one that shows. showsThread says which of them a phone shows (showOnPhone).
+export const conversationColumns = (notices, list, card) => h("div", { class: "conversation-columns" }, h("div", { class: "conversation-columns-notices" }, notices), list, card);
+export const showOnPhone = (columns, showsThread) => columns.classList.toggle("conversation-columns-thread", showsThread);

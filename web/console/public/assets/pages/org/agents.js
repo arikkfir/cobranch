@@ -4,7 +4,8 @@ import { newAgent } from "../../lib/agentdialogs.js";
 import { showAgent } from "../../lib/agentpage.js";
 import { readAgents } from "../../lib/agents.js";
 import { tabPages } from "../../lib/assets.js";
-import { agentSubject } from "../../lib/chat.js";
+import { agentSubject, linkedMessage, linkedThread } from "../../lib/chat.js";
+import { conversationPageHeading } from "../../lib/conversationpage.js";
 import { shownTask } from "../../lib/format.js";
 import { icon } from "../../lib/icons.js";
 import { leadsTo } from "../../lib/island.js";
@@ -21,7 +22,8 @@ import { latestAgent } from "../../lib/ui/shell.js";
 
 // Agents: one page with tabs, each a module of pages/org/agents/ (lib/tabs.js): the agents (its index.js) at
 // /<organization>/agents, what they did at agents/activity and what they spent at agents/quotas; one agent's page
-// (lib/agentpage.js) at agents/<its ID>, and one of its tasks (lib/task.js) at agents/<its ID>/tasks/<number>.
+// (lib/agentpage.js) at agents/<its ID>, one of its tasks (lib/task.js) at agents/<its ID>/tasks/<number>, and the viewer's
+// conversation with it at agents/<its ID>/conversation (Figma "An agent’s").
 export const nav = { label: "Agents", order: 50, icon: "bot", items: readLatest, rows: agentRows, monthShown: true };
 // allowed keeps the agents, their tasks and their spend to members.
 export const allowed = (can) => can("org.read");
@@ -34,15 +36,19 @@ const tabOf = (part) => (tabPages.get("org/agents") || new Map()).get(part || ""
 // taskOf is the number of the task the parts of the route after an agent's ID name (tasks/<number>), or null.
 const taskOf = (rest) => rest && rest[0] === "tasks" && /^\d+$/.test(rest[1] || "") ? rest[1] : null;
 
+const isConversation = (rest) => rest?.length === 1 && rest[0] === "conversation";
+
 export const crumbs = ({ org, root, sub, rest }) => {
   if (!sub) return [{ label: "Agents" }];
   if (!agentID(sub)) return [{ label: "Agents", href: root + "/agents" }, { label: tabOf(sub)?.tab?.label || sub }];
   const id = sub.toLowerCase();
-  return [...agentCrumbs(org, id, agents.get(id)?.name || "Agent"), ...(taskOf(rest) ? [{ label: "#" + taskOf(rest) }] : [])];
+  return [...agentCrumbs(org, id, agents.get(id)?.name || "Agent"), ...(taskOf(rest) ? [{ label: "#" + taskOf(rest) }] : isConversation(rest) ? [{ label: "Conversation" }] : [])];
 };
-export const view = (after) => agentID(after[0]) ? (taskOf(after.slice(1)) ? "organization.agent-task" : "organization.agent") : tabOf(after[0])?.view || "organization.agents";
-// subject is the viewer's conversation with an agent, on the agent's page; the tabs keep the organization's.
+export const view = (after) => agentID(after[0]) ? (taskOf(after.slice(1)) ? "organization.agent-task" : isConversation(after.slice(1)) ? "organization.agent-conversation" : "organization.agent") : tabOf(after[0])?.view || "organization.agents";
+// subject is the viewer's conversation with an agent, on the agent's pages, one of which is its own; the tabs keep the
+// organization's.
 export const subject = ({ org, can, sub }) => agentID(sub) ? api("GET", "/orgs/" + org.slug + "/agents/" + encodeURIComponent(sub.toLowerCase())).then((a) => agentSubject(org, a, can), () => null) : null;
+export const placement = ({ sub, rest }) => agentID(sub) && isConversation(rest) ? "page" : undefined;
 
 // heading is the Agents page's title, what it holds, New agent for a viewer holding agents.create, and the tabs; an
 // agent's page draws its own.
@@ -58,6 +64,11 @@ export const heading = ({ org, can, sub, root }) => {
 // the agents.
 export default function show({ org, main, can, sub, rest, head }) {
   if (agentID(sub) && taskOf(rest)) return showTask(org, main, can, sub.toLowerCase(), taskOf(rest));
+  // The API's links to what was said in the viewer's conversation with the agent name the agent alone.
+  const agent = agentID(sub) && agents.get(sub.toLowerCase());
+  if (agent && !rest.length && (linkedThread() || linkedMessage())) return redirect("/" + org.slug + "/agents/" + agent.id + "/conversation");
+  if (agent && isConversation(rest)) return main.replaceChildren(conversationPageHeading(org, "agent", agent.name,
+    "It knows its tasks and its queue. What it does for a branch or an issue is said there, not here."));
   if (agentID(sub)) return rest.length ? redirect("/" + org.slug + "/agents/" + sub.toLowerCase()) : showAgent(org, main, can, sub.toLowerCase());
   const tab = tabsOf("org/agents", can).find(([p]) => p === (sub || ""));
   if (!tab) return redirect("/" + org.slug + "/agents");

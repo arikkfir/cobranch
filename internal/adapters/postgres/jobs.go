@@ -6,7 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -477,6 +478,13 @@ func runAnnotation(ctx context.Context, q *queries.Queries, repoID uuid.UUID, qu
 	return code.AnnotationInput{Status: code.AnnotationPending, Summary: "Waits its turn in queue " + queue}, nil
 }
 
+// What a run's job's annotation says while the run runs, until its job says something itself.
+const (
+	summaryRunning = "Running"
+	// prefixCantStart leads why a queued run's start, or a running one's pod, hasn't started.
+	prefixCantStart = "Can't start yet: "
+)
+
 // annotationOfState is what a run's job's annotation says of a run that just reached state, for reason.
 func annotationOfState(state jobs.State, reason string) code.AnnotationInput {
 	switch state {
@@ -485,7 +493,7 @@ func annotationOfState(state jobs.State, reason string) code.AnnotationInput {
 	case jobs.StateWaiting:
 		return code.AnnotationInput{Status: code.AnnotationPending, Summary: capitalize(reason)}
 	case jobs.StateRunning:
-		return code.AnnotationInput{Status: code.AnnotationInProgress, Summary: "Running"}
+		return code.AnnotationInput{Status: code.AnnotationInProgress, Summary: summaryRunning}
 	case jobs.StateSucceeded:
 		return code.AnnotationInput{Status: code.AnnotationSuccessful, Summary: capitalize(reason)}
 	}
@@ -494,8 +502,9 @@ func annotationOfState(state jobs.State, reason string) code.AnnotationInput {
 
 // capitalize starts s with a capital letter, as an annotation's summary does.
 func capitalize(s string) string {
-	if s == "" {
+	first, size := utf8.DecodeRuneInString(s)
+	if size == 0 {
 		return s
 	}
-	return strings.ToUpper(s[:1]) + s[1:]
+	return string(unicode.ToUpper(first)) + s[size:]
 }

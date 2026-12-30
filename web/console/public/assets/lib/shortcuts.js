@@ -19,6 +19,14 @@ export const paletteKey = (e, onMac = mac()) => withCommand(e, "k", onMac);
 export const paletteKeyName = (onMac = mac()) => (onMac ? "⌘K" : "Ctrl+K");
 export const paletteKeyARIA = (onMac = mac()) => (onMac ? "Meta+K" : "Control+K");
 
+// focusComposer answers key event e when it is the conversation's shortcut on a Conversation page, where nothing opens or
+// closes: it puts the focus in the composer of host, which holds the conversation.
+export function focusComposer(e, host, onMac = mac()) {
+  if (e.repeat || !paneKey(e, onMac)) return;
+  e.preventDefault();
+  host.querySelector(".composer-text")?.focus();
+}
+
 // togglePane answers key event e when it is the conversation's shortcut, pressed once, on a page that shows toggle, one of the
 // conversation's: it opens or closes pane, which holds it, with setOpen, and closing from inside it hands the focus to the toggle, which
 // stays on screen, unless setOpen gave it to something else. Any other event is left to the page and the browser.

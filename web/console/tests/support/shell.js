@@ -13,8 +13,8 @@ let windowWidth = 1440, windowMedia = "screen";
 const matches = (query) => query === windowMedia || windowWidth <= Number(/\(max-width: (\d+)px\)/.exec(query)?.[1]);
 Object.assign(globalThis, { window: globalThis, location: new URL("https://cobranch.test/acme"), history: { state: null, replaceState() {}, pushState() {} },
   addEventListener: (type, listener, options) => windowListeners.push({ type, listener, signal: options?.signal }),
-  removeEventListener: (type, listener) => { const index = windowListeners.findIndex((heard) => heard.type === type && heard.listener === listener); if (index >= 0) windowListeners.splice(index, 1); },
-  matchMedia: (query) => ({ get matches() { return matches(query); }, addEventListener: (type, listener) => mediaListeners.push({ query, listener }) }), localStorage: { getItem: (key) => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) },
+  removeEventListener: (type, listener) => windowListeners.splice(0, Infinity, ...windowListeners.filter((one) => one.type !== type || one.listener !== listener)),
+  matchMedia: (query) => ({ get matches() { return matches(query); }, addEventListener: (type, listener, options) => mediaListeners.push({ query, listener, signal: options?.signal }) }), localStorage: { getItem: (key) => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) },
   // lib/router.js reports page views every 30 seconds, and the timer would keep a test running.
   setInterval: () => 0,
   // MutationObserver hears of the children that the element it observes is given at once, as lib/swap.js needs to show a
@@ -40,7 +40,7 @@ export function resizeWindow(width, media = "screen") {
   const matched = mediaListeners.filter(({ query }) => matches(query));
   windowWidth = width;
   windowMedia = media;
-  mediaListeners.filter((listened) => matches(listened.query) !== matched.includes(listened)).forEach(({ listener }) => listener());
+  mediaListeners.filter((listened) => !listened.signal?.aborted && matches(listened.query) !== matched.includes(listened)).forEach(({ listener }) => listener());
 }
 
 // answers are what the API answers at each path, without its version and query; a path that isn't here isn't found.

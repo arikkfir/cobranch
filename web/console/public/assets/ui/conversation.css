@@ -91,6 +91,8 @@ a.message-agent:hover { text-decoration: underline; }
 @keyframes answering-dot { 0%, 60%, 100% { opacity: 1; } 30% { opacity: 0.3; } }
 @media (prefers-reduced-motion: reduce) { .answering-dots > span { animation: none; } }
 .answering-words { min-width: 0; overflow-wrap: anywhere; }
+.answering-task { flex: none; color: inherit; text-decoration: none; }
+.answering-task:hover { text-decoration: underline; }
 
 /* Status reply: the icon stands where a message has a face (Message), and the time after the words. */
 .status-reply { display: flex; align-items: flex-start; gap: var(--space-12); padding: var(--space-8); color: var(--color-fg-muted); font: var(--text-small-regular); }
@@ -192,3 +194,66 @@ a.message-agent:hover { text-decoration: underline; }
 .conversation-threads > .thread:first-child .message:first-child > .message-words .message-actions { top: var(--space-4); }
 .conversation-threads > .thread + .thread { padding-top: var(--space-12); border-top: 1px solid var(--color-border-default); }
 .conversation-foot { flex: none; padding: 0 var(--space-12) var(--space-12); }
+
+/* Thread row: one thread of the list, a link to it. The one that shows lies on the surface, raised. */
+.thread-row { display: flex; flex-direction: column; gap: var(--space-6); padding: var(--space-14) var(--space-16); border-radius: var(--radius-2xl); color: var(--color-fg-default); text-decoration: none; }
+.thread-row:hover:not([aria-current]) { background: var(--color-bg-sunken); }
+.thread-row[aria-current] { background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.thread-row:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+.thread-row-title, .thread-row-words { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.thread-row-title { -webkit-line-clamp: 2; font: var(--text-body-semibold); letter-spacing: var(--text-body-semibold-tracking); }
+.thread-row-words { -webkit-line-clamp: 3; color: var(--color-fg-muted); font: var(--text-small-regular); }
+.thread-row-foot { display: flex; align-items: center; gap: var(--space-8); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.thread-row-people { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thread-row-foot > time { flex: none; }
+
+/* Thread list: how many threads, and New thread, over a row for each. */
+.thread-list { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.thread-list-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-height: var(--size-control-xs); padding: 0 0 var(--space-6) var(--space-12); }
+.thread-list-count { margin: 0; color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
+.thread-list-rows { display: flex; flex-direction: column; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.thread-list > button { align-self: center; margin-top: var(--space-8); }
+
+/* Open thread: a card as high as what it holds, whose composer stays in the window while the page scrolls it. */
+.open-thread { display: flex; flex-direction: column; box-sizing: border-box; min-width: 0; min-height: 640px; border-radius: var(--radius-4xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.open-thread-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-10); padding: var(--space-16) var(--space-24); border-bottom: 1px solid var(--color-border-default); }
+.open-thread-title { flex: 1; min-width: min(240px, 100%); margin: 0; color: var(--color-fg-default); font: var(--text-reading-semibold); letter-spacing: var(--text-reading-semibold-tracking); overflow-wrap: anywhere; scroll-margin-top: var(--space-24); }
+.open-thread-title:focus { box-shadow: none; }
+.open-thread-people { min-width: 0; color: var(--color-fg-subtle); font: var(--text-caption-regular); overflow-wrap: anywhere; }
+.open-thread-header > a.button { display: none; } /* the way back to the list, on a phone */
+.open-thread-body { display: flex; flex-direction: column; flex: 1; min-width: 0; padding: var(--space-12) var(--space-16); }
+.open-thread-body .message, .open-thread-body .thread-end { scroll-margin-block: var(--space-24) 100px; }
+.open-thread-foot { position: sticky; z-index: var(--layer-part); bottom: var(--inset-bottom); padding: var(--space-8) var(--space-16) var(--space-16); border-radius: 0 0 var(--radius-4xl) var(--radius-4xl); background: var(--color-bg-surface); }
+.open-thread-foot:empty { display: none; }
+
+/* The threads of a Conversation page: the list beside the thread that shows, in the room of whatever holds them. The list
+   stays in the window while the page scrolls the thread, and scrolls by itself. A phone shows one of the two. */
+.conversation-heading { display: grid; justify-items: start; gap: var(--space-16); }
+.conversation-columns { display: grid; grid-template-columns: minmax(240px, 424fr) minmax(0, 768fr); align-items: start; gap: var(--space-24); }
+.conversation-columns-notices { position: sticky; z-index: var(--layer-part-header); top: calc(var(--inset-top) + var(--space-8)); grid-column: 1 / -1; display: grid; gap: var(--space-8); }
+.conversation-columns-notices:not(:has(> :not([hidden]))) { display: none; }
+.conversation-columns > .thread-list[hidden] { display: none; }
+.conversation-columns > .open-thread { grid-column: 2; }
+.conversation-columns:not(:has(> .thread-list:not([hidden]))) > .open-thread { grid-column: 1 / -1; }
+@media screen and (min-width: 768px) {
+  /* What cuts the list off leaves the shadow of the row that shows, and a ring, their room. */
+  .conversation-columns > .thread-list { position: sticky; top: calc(var(--inset-top) + var(--space-8)); box-sizing: border-box; max-height: calc(100dvh - var(--inset-top) - var(--space-8)); margin: 0 calc(-1 * var(--space-16)); padding: 0 var(--space-16) var(--space-32); overflow-y: auto; }
+}
+@media screen and (max-width: 767px) {
+  .conversation-columns { display: block; }
+  .conversation-columns-notices { margin-bottom: var(--space-8); }
+  .conversation-columns:not(.conversation-columns-thread) > .open-thread, .conversation-columns-thread > .thread-list { display: none; }
+  .open-thread { min-height: 480px; }
+  .open-thread-header { padding: var(--space-12) var(--space-16); }
+  .open-thread-header > a.button { display: inline-flex; margin: 0 auto 0 calc(-1 * var(--space-8)); }
+  .open-thread-title { flex-basis: 100%; order: 1; }
+  .open-thread-header > .status-word, .open-thread-header > .open-thread-people { order: 2; }
+  .open-thread-body { padding: var(--space-8); }
+  .open-thread-foot { padding: var(--space-8); }
+}
+/* Paper holds the thread alone. */
+@media print {
+  .conversation-columns { display: block; }
+  .conversation-columns > .thread-list, .open-thread-foot { display: none; }
+  .open-thread { min-height: 0; box-shadow: none; }
+}
