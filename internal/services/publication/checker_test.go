@@ -564,6 +564,55 @@ func TestProcessCountsAStoppedScan(t *testing.T) {
 	}
 }
 
+// TestProcessGivesBackAStoppedScan stops a worker while it scans, as a release does: the check is due at once, for the
+// next worker, and the scan counts as no attempt.
+func TestProcessGivesBackAStoppedScan(t *testing.T) {
+	t.Parallel()
+	store := publicationtest.NewStore(orgstest.NewStore())
+	c := store.Add(publication.Check{ID: uuid.New(), OrgID: uuid.New(), RepoID: uuid.New(), State: publication.StatePending})
+	ctx, stop := context.WithCancel(context.Background())
+	readers := fakes{}.readers()
+	readers.History = stoppedHistory{stop: stop, err: context.Canceled}
+	if found, err := publication.NewChecker(store, readers, publication.DefaultCheckerSettings).Process(ctx); !found || err != nil {
+		t.Fatalf("Process = %t, %v; want it processed", found, err)
+	}
+	got, _ := store.Get(context.Background(), c.ID)
+	if got.State != publication.StatePending || got.Reason != "" || store.Attempts[c.ID] != 0 || store.Due[c.ID].After(store.Now) {
+		t.Errorf("check = %+v after %d attempts, due %s; want it pending after none, due now, %s", got, store.Attempts[c.ID], store.Due[c.ID], store.Now)
+	}
+	if found, err := publication.NewChecker(store, fakes{}.readers(), publication.DefaultCheckerSettings).Process(context.Background()); !found || err != nil {
+		t.Errorf("the next worker's Process = %t, %v; want it processed", found, err)
+	}
+}
+
+// TestProcessRecordsAScanThatEndedAsItsWorkerStopped stops a worker once it has read everything: what the scan found is
+// recorded, rather than scanned again.
+func TestProcessRecordsAScanThatEndedAsItsWorkerStopped(t *testing.T) {
+	t.Parallel()
+	store := publicationtest.NewStore(orgstest.NewStore())
+	c := store.Add(publication.Check{ID: uuid.New(), OrgID: uuid.New(), RepoID: uuid.New(), State: publication.StatePending})
+	ctx, stop := context.WithCancel(context.Background())
+	readers := fakes{}.readers()
+	readers.History = stoppedHistory{stop: stop}
+	if found, err := publication.NewChecker(store, readers, publication.DefaultCheckerSettings).Process(ctx); !found || err != nil {
+		t.Fatalf("Process = %t, %v; want it processed", found, err)
+	}
+	if got, _ := store.Get(context.Background(), c.ID); got.State != publication.StateDone {
+		t.Errorf("check = %+v, want it done", got)
+	}
+}
+
+// stoppedHistory is a history whose worker stops while it is read, which ends with err.
+type stoppedHistory struct {
+	stop context.CancelFunc
+	err  error
+}
+
+func (h stoppedHistory) Walk(context.Context, uuid.UUID, git.Snapshot, int64, func(publication.Object) error) error {
+	h.stop()
+	return h.err
+}
+
 func TestProcessLosesItsLease(t *testing.T) {
 	t.Parallel()
 	o := orgstest.NewStore()
