@@ -1,5 +1,5 @@
 -- Issue comments: an issue's comments are a chat, as a branch's are, whose threads name the issue instead of a branch
--- (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issues.mdx, "Comments"). Each change to an
+-- (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issues.mdx, "Comments"). Each change to an
 -- issue's chat appends an event whose subject is the issue, which orders its live updates and goes with it.
 -- +goose Up
 

@@ -51,7 +51,7 @@ func RepositoryRules(ctx context.Context, files Files, org, repo string) (string
 
 // IssueWork is the harness's Kind for the tasks of an agent's work on an issue: agents.KindPlan, which only reads, and
 // the tasks that do what its approved plan says. Their instructions, the task's own, say which is which
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issues.mdx, "Agents").
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issues.mdx, "Agents").
 type IssueWork struct {
 	files  Files
 	drives Drives

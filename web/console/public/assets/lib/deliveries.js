@@ -31,6 +31,8 @@ export const deliveryGlyphs = {
   cancelled: ["ban", "neutral", "Cancelled"],
 };
 export const ended = (d) => ["succeeded", "failed", "cancelled"].includes(d.state);
+// isTornDown reports whether d is a teardown that has yet to end, which deletes what its environment holds.
+export const isTornDown = (d) => Boolean(d && d.kind === "teardown" && !ended(d));
 export const running = (d) => ["rendering", "applying", "deleting"].includes(d.state);
 
 // took is how long from one moment to another, or to now, as a delivery's line says it: 48 s, 3 min, 2 h.
