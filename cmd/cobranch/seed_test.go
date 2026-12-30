@@ -5,12 +5,15 @@ import (
 	"io"
 	"maps"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
+	"cobranch.dev/internal/adapters/postgres"
 	"cobranch.dev/internal/adapters/postgres/postgrestest"
 )
 
@@ -64,5 +67,46 @@ func TestRunSeed(t *testing.T) {
 				t.Errorf("signing in as rosa sets a session: %t, want %t: %v", signedIn, tt.wantSignedIn, resp.Header)
 			}
 		})
+	}
+	t.Run("its Git server asks the default model at the operator's address", func(t *testing.T) { checkAsksAtProviderURL(t, env) })
+}
+
+// checkAsksAtProviderURL checks that a Git server on env's installation, which has the demo data, asks for its
+// repositories' icons at the address the operator gave their model's provider, with the organization's key.
+func checkAsksAtProviderURL(t *testing.T, env variables) {
+	t.Helper()
+	requests := make(chan string, 1)
+	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case requests <- r.URL.Path + " with key " + r.Header.Get("x-api-key"):
+		default: // the first one says enough
+		}
+		_, _ = io.WriteString(w, `{"content":[{"type":"text","text":"rocket"}],"stop_reason":"end_turn"}`) // no test reads the icon
+	}))
+	t.Cleanup(gateway.Close)
+	pool, err := postgres.Connect(t.Context(), env["COBRANCH_DATABASE_URL"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	for _, sql := range []string{
+		"UPDATE organizations o SET (default_provider, default_model) = (SELECT a.provider, a.model FROM agents a WHERE a.org_id = o.id AND a.provider = 'anthropic' LIMIT 1)",
+		"DELETE FROM repository_icons", // the demo data brings its own
+	} {
+		if _, err := pool.Exec(t.Context(), sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env = maps.Clone(env)
+	env["COBRANCH_HTTP_ADDR"], env["COBRANCH_GIT_INTERNAL_ADDR"], env["COBRANCH_GIT_DATA_DIR"] = freeAddr(t), freeAddr(t), t.TempDir()
+	env["COBRANCH_AGENTS_PROVIDER_URLS"] = `{"anthropic":"` + gateway.URL + `/gateway"}`
+	start(t, "git-server", env, runGitServer)
+	select {
+	case got := <-requests:
+		if want := "/gateway/v1/messages with key a demo, which calls no model"; got != want {
+			t.Errorf("the address got %q, want %q", got, want)
+		}
+	case <-time.After(30 * time.Second):
+		t.Error("the address got no question within 30 seconds")
 	}
 }
