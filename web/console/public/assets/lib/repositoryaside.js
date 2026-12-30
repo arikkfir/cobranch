@@ -29,9 +29,10 @@ export function repositoryAside(ctx, shown, isAgain) {
   };
   const showPeriod = () => {
     const { value, failed } = statisticsReads.entry(ctx.path) ?? {};
-    if (value && tagStanding(value)) showNow();
-    if (value) period.replaceChildren(...periodSections(ctx, value));
-    else if (failed) period.replaceChildren(unreadPeriod(() => read(true)));
+    if (value) {
+      showNow();
+      period.replaceChildren(...periodSections(ctx, value));
+    } else if (failed) period.replaceChildren(unreadPeriod(() => read(true)));
   };
   const read = (again) => statisticsReads.read(ctx.path, () => readStatistics(ctx.path), again).then(showPeriod);
   showPeriod();
