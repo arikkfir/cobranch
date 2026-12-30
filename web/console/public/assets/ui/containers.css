@@ -267,6 +267,23 @@
 .card-part > .history { margin-top: calc(-1 * var(--space-4)); }
 .card-part > .button { align-self: flex-start; }
 
+/* Report card: how one part of a thing went, in a sentence that its name opens, its state across from it. */
+.report-card { gap: var(--space-16); padding: var(--space-24); }
+.report-card-header { display: flex; align-items: center; gap: var(--space-12); }
+.report-card-tile { display: grid; flex: none; place-items: center; width: var(--space-40); height: var(--space-40); border-radius: var(--radius-xl); background: var(--color-bg-sunken); }
+.report-card-tile > .icon { color: var(--color-fg-default); }
+.report-card-tile > .icon svg { width: 18px; height: 18px; }
+.report-card-text { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); min-width: 0; }
+.report-card-title { margin: 0; color: var(--color-fg-muted); font: var(--text-heading-medium); letter-spacing: var(--text-heading-medium-tracking); overflow-wrap: anywhere; }
+.report-card-name { color: var(--color-fg-default); font: var(--text-code-lead-bold); letter-spacing: var(--text-code-lead-bold-tracking); }
+.report-card-about { margin: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); overflow-wrap: anywhere; }
+.report-card > .card-note { padding: 0; }
+.report-card > .button { align-self: flex-start; margin-left: calc(-1 * var(--space-10)); }
+@media screen and (max-width: 767px) {
+  .report-card { padding: var(--space-20) var(--space-16); }
+  .report-card-header { align-items: flex-start; }
+}
+
 /* Well: a sunken part of a card, or of a notice, where it is on the surface, for words or lines apart from the rest. */
 .well { margin: 0; padding: var(--space-12) var(--space-16); border-radius: var(--radius-xl); background: var(--color-bg-canvas); --fill-bg: var(--color-bg-surface); color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
 .well-code { color: var(--color-fg-default); font: var(--text-code-regular); white-space: pre-wrap; }
@@ -489,6 +506,12 @@ a.event-subject:hover { text-decoration: underline; }
   .facts-across > .fact > .fact-value { min-height: var(--space-20); }
   .facts-across .icon-button { margin-block: calc(-1 * var(--space-4)); }
 }
+/* Facts in a strip, one after another on a sunken ground, each value after its name. */
+.facts-strip { display: flex; flex-wrap: wrap; gap: var(--space-6) var(--space-28); padding: var(--space-12) var(--space-16); border-radius: var(--radius-xl); background: var(--color-bg-canvas); }
+.facts-strip > .fact { display: flex; align-items: baseline; gap: var(--space-6); min-width: 0; padding: 0; }
+.facts-strip > .fact > .fact-label { flex: none; color: var(--color-fg-muted); font: var(--text-small-regular); }
+.facts-strip > .fact > .fact-value { font: var(--text-small-medium); }
+.facts-strip > .fact > .fact-code { font: var(--text-code-small-medium); }
 .fact-mixed, .fact-muted { color: var(--color-fg-muted); }
 .fact-none { color: var(--color-fg-subtle); }
 .fact-muted .principal { color: inherit; font: inherit; }

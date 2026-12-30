@@ -14,7 +14,7 @@ import { icon } from "../public/assets/lib/icons.js";
 import { ghostButton } from "../public/assets/lib/ui/actions.js";
 import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, cover, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, eventSubject, fact, factsOf,
   failure, hero, hint, inkTile, invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, noValue, pageHeader, pageTitle, panel, panelButtons, panelForm, panelNote, panelOr, panelSection,
-  panelViewer, rowAside, sectionHeader, sectionTitle, settingsCard, showLead, sideAside, sideFacts, sideHeader, sideLine, sideLines, sideNote, sideSection, standing, standings, statusSentence, wayIn, waysForward,
+  panelViewer, reportCard, rowAside, sectionHeader, sectionTitle, settingsCard, showLead, sideAside, sideFacts, sideHeader, sideLine, sideLines, sideNote, sideSection, standing, standings, statusSentence, wayIn, waysForward,
   waysIn, well } from "../public/assets/lib/ui/containers.js";
 import { statusDisc } from "../public/assets/lib/ui/status.js";
 
@@ -181,6 +181,11 @@ for (const { name, drawn, markup } of [
     drawn: leadSentence("Four issues are open.", [{ words: "Two are being built", key: "in_progress", href: "?q=a", "data-nav": "" }, ", ", { words: "ACME-7", href: "/7", code: true }, { words: " is blocked, " }, h("i"), { words: "and one waits", waits: true }, "."]),
     markup: `<p class="lead-sentence"><strong class="lead-sentence-lead">Four issues are open.</strong><span> <a class="lead-sentence-part" data-key="in_progress" href="?q=a" data-nav="">Two are being built</a>, ` +
       `<a class="lead-sentence-part lead-sentence-key" href="/7">ACME-7</a> is blocked, <i></i><span class="lead-sentence-waits">and one waits</span>.</span></p>` },
+  { name: "a Report card", drawn: reportCard({ glyph: "layers", name: "infra", says: "changed two resources.", about: "The plan’s values are never shown.", mark: h("i"), facts: [null, fact("Depends on", "network", { code: true })] }, h("s")),
+    markup: `<section class="card report-card"><header class="report-card-header"><span class="report-card-tile">${icon("layers").outerHTML}</span><div class="report-card-text"><h2 class="report-card-title"><code class="report-card-name">infra</code> changed two resources.</h2>` +
+      `<p class="report-card-about">The plan’s values are never shown.</p></div><i></i></header><dl class="facts facts-strip">${fact("Depends on", "network", { code: true }).outerHTML}</dl><s></s></section>` },
+  { name: "a Report card of its sentence alone", drawn: reportCard({ glyph: "layers", name: "infra", says: "waits its turn." }),
+    markup: `<section class="card report-card"><header class="report-card-header"><span class="report-card-tile">${icon("layers").outerHTML}</span><div class="report-card-text"><h2 class="report-card-title"><code class="report-card-name">infra</code> waits its turn.</h2></div></header></section>` },
   { name: "a Well of words", drawn: well(["Merged once ", h("code", {}, "main")]), markup: `<div class="well">Merged once <code>main</code></div>` },
   { name: "a Hint", drawn: hint("lightbulb", "Without ", h("strong", {}, "Status is Blocked"), ", four match."), markup: `<p class="hint">${icon("lightbulb").outerHTML}<span>Without <strong>Status is Blocked</strong>, four match.</span></p>` },
   { name: "a Well of code", drawn: well("a\n  b", { code: true }), markup: `<pre class="well well-code">a\n  b</pre>` },

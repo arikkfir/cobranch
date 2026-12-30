@@ -11,9 +11,9 @@ import { section, states } from "./specimens.js";
 import { ghostButton, iconButton, secondaryButton, valueButton } from "./ui/actions.js";
 import { card } from "./ui/containers.js";
 import { actionsCell, actionsColumn, amountCell, amountMeter, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays,
-  cellTags, codeCell, draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, historyOf, historyStep, issueCard, limitTone, lineOfStops, lowBars, lowMeter, menuCell, meter, mutedCell,
-  noteRow, numberCell, numberedSteps, outcomes, part, partsOf, pickedCardClass, rail, rowOfCounts, shareMeter, statistic, statistics, stopRow, stopRows, table, tableBody, tableRow, takingCellClass, tickCell, tickColumn,
-  timeCell } from "./ui/data.js";
+  cellTags, codeCell, columnsOfStops, draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, historyOf, historyStep, issueCard, limitTone, lineOfStops, lowBars, lowMeter, menuCell,
+  meter, mutedCell, noteRow, numberCell, numberedSteps, objectChange, objectChanges, outcomes, part, partsOf, pickedCardClass, rail, rowOfCounts, shareMeter, statistic, statistics, stopRow, stopRows, table, tableBody,
+  tableRow, takingCellClass, tickCell, tickColumn, timeCell } from "./ui/data.js";
 import { checkbox } from "./ui/forms.js";
 import { agentAvatar, personAvatar, unclaimedAvatar } from "./ui/people.js";
 import { pill, statusIcon, statusWord } from "./ui/status.js";
@@ -26,6 +26,11 @@ const pushes = [{ state: "done", word: "Push", note: "4 commits" }, { state: "fa
 const steps = [{ state: "done", word: "clone", note: "6 s" }, { state: "live", word: "images", note: "Image · 2 min 40 s" }, { state: "failed", word: "go test", note: "1 min 05 s" }, { state: "now", word: "go build", note: "38 s" },
   { state: "agent", word: "Builder #7", note: "12 min" }, { state: "needs-you", word: "approve", note: "Waits for you" }, { state: "next", word: "upload" }];
 const skipped = { state: "next", says: "Skipped", glyph: "minus", word: "publish" };
+// roots are the roots of a delivery in the order that they start: each column's caption and stops.
+const roots = [["First", [{ state: "done", word: "images", note: "Image · 41 s" }, { state: "done", word: "network", note: "Terraform · 12 s" }]], ["Then", [{ state: "done", word: "infra", note: "Terraform · 1 min 05 s" }, { state: "failed", word: "cache", note: "Helm · 9 s" }]],
+  ["Last", [{ state: "now", word: "storefront", note: "Kubernetes · 8 s" }, { state: "next", word: "worker", note: "Kubernetes" }]]];
+// inColumns are roots as Columns of stops, their second column's second stop picked, or held in a state that a pointer or the keyboard gives.
+const inColumns = (more) => columnsOfStops("Roots", roots.map(([caption, stops], i) => ({ caption, went: i === 0, stops: linked(stops, i === 1 ? 1 : -1, more) })));
 // versions are the stops of an artifact's versions, each told by its number.
 const versions = [["done", "First draft", "Builder, 2 days ago"], ["done", "After the review", "Builder, yesterday"], ["live", "A line for the grace", "Noa Levi, 40 minutes ago"]].map(([state, word, note], i) => ({ state, word, note, number: i + 1, says: "Version " + (i + 1) }));
 // linked are stops that open what they stand for, the one at index selected, or held in a state that a pointer or the
@@ -148,14 +153,17 @@ const lastRuns = (attrs = {}) => outcomes("How the last runs of ci/test went, th
 
 // dataSpecimens are the family's sections on the page.
 export const dataSpecimens = () => [
-  section("Lines", "Steps in their order, and how far they are. A stop's disc says its state, by its colour, its icon and a word for assistive technology, and a stop that has a page of its own is a link to it. In a row of a list the line is one picture of dots, which says all of its stops.",
-    [["Line of stops", "lineOfStops()"], ["Rail", "rail()"]],
+  section("Lines", "Steps in their order, and how far they are. A stop's disc says its state, by its colour, its icon and a word for assistive technology, and a stop that has a page of its own is a link to it. Steps that start together stand under each other, in a column for each time that some start. In a row of a list the line is one picture of dots, which says all of its stops.",
+    [["Line of stops", "lineOfStops()"], ["Columns of stops", "columnsOfStops()"], ["Rail", "rail()"]],
     () => [states(["Large", ground(lineOfStops("The line of #412", linked(pushes, 1)))], ["Large, pointed at", ground(lineOfStops("The line of #412", linked(pushes, 1, { "data-held": "hover" })))], ["Large, focused", ground(lineOfStops("The line of #412", linked(pushes, 1, { "data-held": "focus" })))],
       ["Medium", ground(lineOfStops("Steps", linked(steps, 2), { size: "medium" }))], ["Medium, pointed at", ground(lineOfStops("Steps", linked(steps, 2, { "data-held": "hover" }), { size: "medium" }))], ["Medium, focused", ground(lineOfStops("Steps", linked(steps, 2, { "data-held": "focus" }), { size: "medium" }))],
       ["Numbered", ground(lineOfStops("Versions", linked(versions, 1), { size: "numbered" }))], ["Numbered, pointed at", ground(lineOfStops("Versions", linked(versions, 1, { "data-held": "hover" }), { size: "numbered" }))],
       ["Numbered, focused", ground(lineOfStops("Versions", linked(versions, 1, { "data-held": "focus" }), { size: "numbered" }))],
       ["Vertical", ground(lineOfStops("Steps", linked([...steps, skipped], 2), { size: "vertical" }))], ["Vertical, pointed at", ground(lineOfStops("Steps", linked(steps.slice(0, 2), 0, { "data-held": "hover" }), { size: "vertical" }))],
       ["Vertical, focused", ground(lineOfStops("Steps", linked(steps.slice(0, 2), 0, { "data-held": "focus" }), { size: "vertical" }))],
+      ["Of a dry run", ground(lineOfStops("Roots", linked(["infra", "storefront"].map((word) => ({ state: "dry", word, note: "8 s" })), 0), { size: "medium" }))],
+      ["In columns", ground(inColumns())], ["In columns, pointed at", ground(inColumns({ "data-held": "hover" }))], ["In columns, focused", ground(inColumns({ "data-held": "focus" }))],
+      ["One column alone", ground(columnsOfStops("Roots", [{ caption: "First", stops: linked(roots.flatMap(([, stops]) => stops), 3) }]))],
       ["Small", ground(lineOfStops("#412", upTo(3, "now"), { size: "small" }))],
       ["Mini", ground(h("div", { class: "specimens-stack" }, [[1, "failed"], [4, "now"], [2, "agent"], [3, "needs-you"], [5, "live"]].map(([index, state]) => lineOfStops("#412", upTo(index, state), { size: "mini" }))))]),
     states(["Live", rail("Open branches of cobranch", moving(), { state: "live", words: "Live 1 h ago" })], ["Delivering", rail("Open branches of docs", stages([], [], [], [], [branch("#87 noa/typos", "now", "First in line")]), { state: "delivering", words: "Delivering" })],
@@ -178,6 +186,10 @@ export const dataSpecimens = () => [
       historyStep({ state: "failed", title: "Move the queue to its own worker", href: "#", code: h("a", { href: "#" }, "9f3c2e1"), words: "copying images failed yesterday · #214 · push", took: "1 min 05 s" }),
       historyStep({ state: "past", title: "Rotate the signing keys", href: "#", code: h("code", {}, "e41b6a2"), words: "2 days ago · #213 · Noa Levi", took: "24 s" }),
       historyStep({ state: "never", title: "Name the release", href: "#", code: h("code", {}, "77ab0d3"), words: "cancelled 3 days ago · #212 · push" })]))])),
+  section("Things done", "What was done to each of the things that something holds, such as the objects of a delivery's root: its icon in the tone of that, its name, what else there is to know of it, and what was done to it, in a word. Why that failed stands under it.",
+    [["Object change", "objectChanges() objectChange()"]],
+    () => ground(objectChanges("What storefront holds", [objectChange({ tone: "danger", glyph: "x", name: "Deployment/worker", detail: "0 of 2 ready", word: "Degraded", error: "Back-off restarting failed container worker in pod worker-7d9f" }), objectChange({ tone: "info", glyph: "loader-circle", name: "Deployment/api", detail: "2 of 3 ready · changed", word: "Starting" }),
+      objectChange({ tone: "success", glyph: "plus", name: "ConfigMap/settings", word: "Added" }), objectChange({ tone: "warning", glyph: "pencil", name: "Service/api", word: "Changed" }), objectChange({ tone: "danger", glyph: "trash-2", name: "Ingress/old", word: "Pruned" }), objectChange({ tone: "neutral", glyph: "check", name: "ServiceAccount/api", word: "No change" })]))),
   section("Outcomes", "How the latest of one thing went, such as the runs of a job, oldest first: a mark each, in the colour of how it went, that says so under the pointer and opens it. The one that the page is about is taller.",
     [["Outcome", "outcomes()"]],
     () => states(["Default", lastRuns()], ["Hover", lastRuns({ "data-held": "hover" })], ["Focus", lastRuns({ "data-held": "focus" })])),

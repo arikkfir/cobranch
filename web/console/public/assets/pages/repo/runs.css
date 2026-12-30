@@ -1,12 +1,15 @@
-/* A run's page: its sentence, across from what can be done about it, over its steps, and under them what its log says,
-   beside what ran, which goes under it where both have no room. */
+/* A run's page, and a delivery's: its sentence, across from what can be done about it, over its steps, or its roots, and under
+   them what its log says, beside what ran, which goes under it where both have no room. */
 .run-page { display: flex; flex-direction: column; gap: var(--space-24); container-type: inline-size; }
 .run-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
 .run-steps { padding: var(--space-20) var(--space-24) var(--space-16); }
+.run-columns { padding-inline: var(--space-16); }
 .run-parts { display: grid; grid-template-columns: minmax(0, 1fr) 280px; align-items: start; gap: var(--space-24) var(--space-28); }
 .run-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); }
 .run-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-20); }
 .run-asks { display: grid; gap: var(--space-8); padding-top: var(--space-4); }
+.root-more { display: flex; flex-wrap: wrap; gap: var(--space-8); margin: calc(-1 * var(--space-8)) 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-10)); }
+.root-more[hidden] { display: none; }
 .run-side-words { margin: var(--space-6) 0 0; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 @container (max-width: 900px) {
   .run-parts { grid-template-columns: minmax(0, 1fr); }
@@ -14,29 +17,6 @@
 }
 @media screen and (max-width: 767px) {
   .run-steps { padding: var(--space-8); }
-}
-
-/* A delivery's page: its header, a title line in Heading/Semibold over a line of what it delivered and why in Small/Regular
-   that wraps, and its notice; then its 300px Roots card beside the selected root's log, or over it in a narrow window. */
-.run-header { display: grid; gap: var(--space-6); min-width: 0; }
-.run-meta-slot { display: contents; }
-.run-title-line { display: flex; align-items: center; gap: var(--space-12); min-width: 0; }
-.run-title-line > .icon { color: var(--color-fg-muted); }
-.run-title-line > .run-actions { gap: var(--space-12); flex: none; margin-left: auto; }
-.run-title { display: flex; gap: var(--space-12); min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); overflow-wrap: anywhere; }
-.run-number { color: var(--color-fg-muted); white-space: nowrap; }
-.run-meta { display: flex; align-items: flex-start; gap: var(--space-8); min-width: 0; margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
-.run-meta > .icon { color: var(--color-fg-muted); }
-/* What the run ran leads with an icon, which stays on the first of the lines the rest wraps into. */
-.run-meta > :first-child { margin-block: calc((1lh - var(--size-icon-sm)) / 2); }
-/* Copy branch name is taller than the meta line. It overflows the line evenly, so the line stays as tall as its text. */
-.run-meta > button { font: inherit; margin-block: calc((1lh - var(--size-control-xs)) / 2); }
-.run-meta-code { padding-top: 1px; font: var(--text-code-small-regular); white-space: nowrap; }
-.run-meta-text { flex: 1; min-width: 0; }
-.run-columns { display: grid; grid-template-columns: 300px minmax(0, 1fr); align-items: start; gap: var(--space-24); }
-.run-line { padding: var(--space-8); }
-@container (max-width: 760px) {
-  .run-columns { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* The Jobs of a repository: how its runs stand, over their filters, with their count across from them, and the runs. */

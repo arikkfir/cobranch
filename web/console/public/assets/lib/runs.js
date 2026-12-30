@@ -3,9 +3,8 @@ import { plainText } from "./ansi.js";
 import { api, apiPage } from "./api.js";
 import { ask } from "./dialog.js";
 import { h } from "./dom.js";
-import { cantStart, capitalized, commitLink, plural, shortSHA, since, successRates, timeLeft, whenExactly } from "./format.js";
+import { cantStart, capitalized, commitLink, plural, shortSHA, since, timeLeft, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
-import { candidateWords } from "./mergequeue.js";
 import { go, render } from "./router.js";
 import { runWords } from "./sentences/runs.js";
 import { follows } from "./state.js";
@@ -83,11 +82,6 @@ export const waitsOrWaited = (r) => (began(r) || r.endedAt ? "waited " : "waitin
 
 // timesTitle is the tooltip of a run's times: when it started, how long it waited before, or since when it waits.
 export const timesTitle = (r) => (r.startedAt ? "Started " + whenExactly(r.startedAt) + ", waited " + waited(r) : "Queued " + whenExactly(r.queuedAt));
-
-// ratesLine is the line under a run's or a delivery's own line, which says how often its job's runs, or its target's
-// deliveries, succeeded (successRates) over each span of performance; null when none ended in any. nouns name what
-// it counts, one and many.
-export const ratesLine = (performance, nouns) => (successRates(performance, nouns) ? h("p", { class: "run-meta" }, successRates(performance, nouns)) : null);
 
 // current are the words that the page shown keeps current, each with what says it, and what stops them all.
 let current = null;
@@ -275,14 +269,6 @@ function manualRow(path, at, b, job, can, fail) {
   });
   return listRow({ lead: icon("play", "Manual"), title: job, line: true, meta: "Manual · runs when a member starts it" }, run);
 }
-
-// candidateParts show the branch that a merge queue candidate's run tests: the queued branch's live status icon and
-// name, linking to its page, then which candidate it is. The candidate's own branch is hidden, so there is no Copy
-// branch name.
-// A visitor's candidate has no queued branch, so its parts name the merge queue instead, with no link.
-export const candidateParts = (at, candidate) => [candidate.branch
-  ? [at.branchIcon({ name: candidate.branch }), link(candidate.branch, at.branchPage(candidate.branch), { class: "run-meta-code", "data-nav": "" })] : h("span", {}, "merge queue"),
-  h("span", { class: "candidate-tag" }, "· " + candidateWords(candidate))];
 
 // runActions are, for a viewer holding jobs.run, Start it for a waiting run, Cancel for one that hasn't ended, which
 // asks first, and Run it again for one that has, which opens the new run, and comes first once it failed.

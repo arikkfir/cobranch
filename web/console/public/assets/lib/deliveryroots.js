@@ -1,236 +1,78 @@
+// The card of one of a delivery's roots (Figma "Report card"; lib/delivery.js): what became of it, in a sentence, the facts of its
+// kind, and what was done to each of the things that it holds, an object, a resource, a tag or a file. What it says is in
+// lib/sentences/deliveryroots.js.
+
 import { h } from "./dom.js";
-import { healths, healthWord, notesLog, releaseWord } from "./facts.js";
-import { capitalized, fromNow, plural, whenExactly } from "./format.js";
-import { changesSentence, chartOf, releaseNoteText } from "./releases.js";
+import { whenExactly } from "./format.js";
+import { chartOf, notesLines } from "./releases.js";
+import { rootName } from "./sentences/delivery.js";
+import { bucketReport, helmReport, imageReport, kubernetesReport, shortDigest, stoppedReport, terraformReport } from "./sentences/deliveryroots.js";
 import { ghostButton } from "./ui/actions.js";
-import { card, cardFootnote, cardNote, cardSection, fact, factsOf } from "./ui/containers.js";
-import { cell, cellLines, cellNothing, codeCell, mutedCell, table, tableBody, tableRow } from "./ui/data.js";
-import { statusWord } from "./ui/status.js";
+import { cardPart, fact, factsOf, reportCard, well } from "./ui/containers.js";
+import { objectChange, objectChanges } from "./ui/data.js";
+import { pill, statusWord } from "./ui/status.js";
 
-// The card a delivery's page shows above the selected root's log, made for the root's kind (Delivery · Root · Image,
-// Bucket, Terraform, Kubernetes and Helm): what the root's pod reported of it, or, for a root that applies objects,
-// what its environment holds of it. A root that reported nothing shows its log alone.
+// shownRowCount is how many of the things that a root changed its card lists before Show all, and quietRowCount how many of those that it
+// left as they were it lists among them, without a button that shows them.
+const shownRowCount = 8, quietRowCount = 1;
 
-// shownObjectCount is how many of a bucket's changed objects its card lists before Show all.
-const shownObjectCount = 8;
-// reportedResourceCount is how many of a plan's resources a Terraform root's pod reports at most.
-const reportedResourceCount = 500;
+const glyphs = { terraform: "layers", kubernetes: "boxes", helm: "box", image: "container", bucket: "archive" };
 
-// imageStates, bucketStates and terraformStates are each kind's root states as a Status word says them.
-const imageStates = { copying: ["info", "loader-circle", "Copying"], published: ["success", "circle-check", "Published"], unchanged: ["neutral", "minus", "Unchanged"],
-  pending: ["warning", "clock", "Would copy"], failed: ["danger", "circle-x", "Failed"] };
-const bucketStates = { publishing: ["info", "loader-circle", "Publishing"], published: ["success", "circle-check", "Published"], unchanged: ["neutral", "minus", "Unchanged"],
-  pending: ["warning", "clock", "Would publish"], failed: ["danger", "circle-x", "Failed"] };
-const terraformStates = { unchanged: ["neutral", "minus", "Unchanged"], planned: ["warning", "clock", "Planned"], applying: ["info", "loader-circle", "Applying"],
-  applied: ["success", "circle-check", "Applied"], destroying: ["info", "loader-circle", "Destroying"], destroyed: ["neutral", "trash-2", "Destroyed"],
-  failed: ["danger", "circle-x", "Failed"] };
-// destinationStates are what an image root's pod did or found at a destination.
-const destinationStates = { copied: ["success", "circle-check", "Copied"], present: ["neutral", "minus", "Already in place"], missing: ["warning", "circle-slash", "Missing"],
-  differs: ["warning", "triangle-alert", "Differs"] };
-// objectStates are what a bucket root's pod did to an object or found of it, each with the word its count takes and
-// what a delivery would do about one a dry delivery found.
-const objectStates = {
-  written: { status: ["success", "circle-check", "Written"], counted: "written" },
-  deleted: { status: ["warning", "trash-2", "Deleted"], counted: "deleted" },
-  missing: { status: ["warning", "circle-slash", "Missing"], counted: "missing", would: "Write it" },
-  differs: { status: ["warning", "triangle-alert", "Differs"], counted: "differ", would: "Write it" },
-  extra: { status: ["warning", "circle-alert", "Extra"], counted: "extra", would: "Delete it" },
-  unchanged: { status: ["neutral", "minus", "Unchanged"], counted: "unchanged" },
+// kinds are, for each kind of root, what became of root r of delivery d, given with, what the page read of the delivery and its
+// environment e, and facts, those that its card says of it beside what it depends on. An object applied before roots applied
+// apart names none, as the one root of a delivery that lists none.
+const kinds = {
+  image: { report: (d, r, roots, { image }) => imageReport(d, r, roots, image), facts: (r, { image }) => image && [fact("Source", image.source, { code: true }),
+    image.sourceDigest ? fact("Digest", h("span", { title: image.sourceDigest }, shortDigest(image.sourceDigest)), { code: true }) : null] },
+  bucket: { report: (d, r, roots, { bucket }) => bucketReport(d, r, roots, bucket), facts: (r, { bucket }) => bucket && [fact("Source", bucket.source, { code: true }),
+    fact("Destination", (bucket.bucket ? bucket.bucket + " \u00b7 " : "") + bucket.destination, { code: true })] },
+  terraform: { report: (d, r, roots, { terraform }) => terraformReport(d, r, roots, terraform), facts: () => null },
+  kubernetes: { report: (d, r, roots, { objects }) => kubernetesReport(d, r, roots, objects), facts: (r, { e }) => e?.namespace && [fact("Namespace", e.namespace, { code: true })] },
+  helm: { report: (d, r, roots, { objects }) => helmReport(d, r, roots, objects), facts: ({ release }) => release && [fact("Release", release.name, { code: true }), chartOf(release) ? fact("Chart", chartOf(release), { code: true }) : null,
+    fact("Namespace", release.namespace, { code: true })] },
 };
-// resourceActions are what a Terraform plan does to a resource; one it deletes and creates, it replaces.
-const resourceActions = { create: ["success", "plus", "Create"], update: ["info", "pencil", "Update"], delete: ["danger", "trash-2", "Delete"],
-  replace: ["warning", "refresh-cw", "Replace"] };
-// resourceResults are how the apply of a plan ended for a resource.
-const resourceResults = { applied: ["success", "circle-check", "Applied"], failed: ["danger", "circle-x", "Failed"], unreached: ["neutral", "circle-dashed", "Not reached"] };
-// objectActions are what a root's apply did to an object.
-const objectActions = { created: ["success", "plus", "Created"], configured: ["info", "pencil", "Configured"], unchanged: ["neutral", "minus", "Unchanged"],
-  pruned: ["warning", "trash-2", "Pruned"] };
-// worstFirst are an object's healths, the one a root's card takes first.
-const worstFirst = ["degraded", "missing", "progressing", "unknown", "healthy"];
 
-// unknownStatus is a state the Console doesn't list yet, by the API's name.
-const unknownStatus = (state) => ["neutral", "circle-dashed", capitalized(state)];
-const stateWord = (states, state) => statusWord(...(states[state] || unknownStatus(state)));
-// shortDigest is a digest as a table shows it: its algorithm and its first twelve digits.
-const shortDigest = (digest) => digest.replace(/^(sha256:[0-9a-f]{12}).*$/, "$1");
-
-// reportCard is a root's card: what it is and its state, when its pod reported, and its facts, sections and tables.
-const reportCard = (title, state, reportedAt, ...body) => card({ title, mark: state,
-  meta: reportedAt ? h("span", { title: whenExactly(reportedAt) }, "reported " + fromNow(reportedAt)) : null }, body);
-
-// rootTable is a root's Table of body, called label, under its columns' names; cls sizes its columns.
-const rootTable = (label, cls, columns, body) => table(label, columns, body, { fixed: true, class: "root-table " + cls });
-
-const dependsOn = (r) => (r.dependsOn && r.dependsOn.length ? fact("Depends on", r.dependsOn.join(", "), { code: true }) : null);
-
-// rootCard is the card of root r, of a delivery to environment e, or null for one with nothing to show of its kind:
-// reports hold what the delivery's pods reported of its image, bucket and Terraform roots, and the objects its
-// environment holds; ended says whether the delivery has, and look whether it looked for drift.
-export function rootCard(r, { e, reports, ended, look }) {
-  const named = (list) => (list || []).find((report) => report.name === r.name);
-  if (r.kind === "image") return named(reports.image) ? imageCard(r, named(reports.image), look) : null;
-  if (r.kind === "bucket") return named(reports.bucket) ? bucketCard(r, named(reports.bucket)) : null;
-  if (r.kind === "terraform") return named(reports.terraform) ? terraformCard(r, named(reports.terraform)) : null;
-  // An object applied before roots applied apart names none, as the one root of a delivery that lists none.
-  const objects = touchedObjects((reports.objects || []).filter((o) => (o.root || "*") === r.name), r.objects || []);
-  if (r.kind === "helm") return r.release ? releaseCard(r, objects, ended) : null;
-  return objects.length ? kubernetesCard(r, e, objects) : null;
+// rootCard is the card of root r of delivery d, whose roots are roots, to environment e. reports hold what the delivery's pods
+// reported of its image, bucket and Terraform roots, and the objects that its environment holds. unfolded are the lists that the
+// viewer asked for all of, by name, which stay so while the page draws again.
+export function rootCard(d, r, roots, { e, reports, unfolded }) {
+  const reported = (list) => (list || []).find((report) => report.name === r.name);
+  const given = { e, image: reported(reports.image), bucket: reported(reports.bucket), terraform: reported(reports.terraform), objects: (reports.objects || []).filter((o) => (o.root || "*") === r.name) };
+  const { report, facts } = kinds[r.kind], { says, about, mark: [tone, word], rows = [], quiet = [], outputs = [], notes } = { ...report(d, r, roots, given), ...stoppedReport(r) };
+  const reportedAt = given[r.kind]?.reportedAt;
+  return reportCard({ glyph: glyphs[r.kind], name: rootName(r), says, about, mark: pill(word, { tone, title: reportedAt ? "Reported " + whenExactly(reportedAt) : null }),
+    facts: [facts(r, given), r.dependsOn?.length ? fact("Depends on", r.dependsOn.join(", "), { code: true }) : null].flat().filter(Boolean) },
+  changesPart(r, rows, quiet, unfolded), outputs.length ? cardPart("Outputs", outputsOf(outputs)) : null,
+  notes ? cardPart("What the chart says, from its NOTES.txt", well(notesLines(notes).join("\n"), { code: true })) : null);
 }
 
-// imageCard is an image root's card: its source and the digest it resolved to, what a look for drift put
-// back or that a dry delivery copied nothing, and each destination with what the pod did or found there and the digest
-// it wrote over, or what a delivery would do.
-function imageCard(r, image, look) {
-  const dry = image.state === "pending";
-  const destinations = image.destinations || [];
-  const replacedCount = destinations.filter((d) => d.replacedDigest).length;
-  const changeCount = destinations.filter((d) => d.state !== "present").length;
-  const would = (d) => (d.state === "differs" ? "Replace it" : d.state === "missing" ? "Copy it" : cellNothing());
-  const row = (d) => tableRow([codeCell(d.reference, { cut: true, title: d.reference }), cell(stateWord(destinationStates, d.state)),
-    dry ? mutedCell(would(d), { title: d.state === "differs" ? "It holds " + d.digest : null })
-      : d.replacedDigest ? codeCell(shortDigest(d.replacedDigest), { title: d.replacedDigest }) : cell(cellNothing())]);
-  return reportCard("Image", stateWord(imageStates, image.state), image.reportedAt,
-    factsOf(fact("Source", image.source, { code: true }), image.sourceDigest ? fact("Digest", image.sourceDigest, { code: true }) : null,
-      look && !dry && replacedCount ? fact("Drift", replacedCount + " of " + plural(destinations.length, "tag") + " held another image, and "
-        + (replacedCount === 1 ? "was" : "were") + " put back") : null,
-      dry ? fact("Dry run", "Nothing was copied") : null, dependsOn(r)),
-    cardSection("Destinations", dry ? changeCount + " of " + plural(destinations.length, "tag") + " would change"
-      : plural(destinations.length, "tag") + " · " + changeCount + " copied"),
-    destinations.length ? rootTable("Destinations", "root-destinations", ["Destination", "State", dry ? "A delivery would" : "Replaced"], tableBody(destinations.map(row)))
-      : cardNote("It reported no destinations."));
-}
-
-// countsSentence says a bucket root's objects by state: 12 written · 3 deleted · 233 unchanged.
-export const countsSentence = (counts) => Object.keys(objectStates).filter((state) => counts[state])
-  .map((state) => counts[state] + " " + objectStates[state].counted).join(" · ") || "None";
-
-// bucketCard is a bucket root's card: its source, the bucket it publishes to, its objects counted by state, and the
-// objects it changed, or that a dry delivery found to change; those it left as they were are counted, not listed. A
-// long list shows its first rows, and Show all the rest of those the pod reported.
-function bucketCard(r, bucket) {
-  const dry = bucket.state === "pending";
-  const counts = bucket.counts || {};
-  const totalCount = Object.values(counts).reduce((sum, n) => sum + n, 0);
-  const changedCount = totalCount - (counts.unchanged || 0);
-  const changed = (bucket.objects || []).filter((o) => o.state !== "unchanged");
-  const row = (o) => {
-    const st = objectStates[o.state] || { status: unknownStatus(o.state) };
-    return tableRow([codeCell(o.key, { cut: true, title: o.key }), cell(statusWord(...st.status)), dry ? mutedCell(st.would || cellNothing()) : null]);
+// changesPart are what root r changed, rows, its first eight until the viewer asks for all of them, and what it left as it was, quiet, once the
+// viewer asks for it.
+function changesPart(r, rows, quiet, unfolded) {
+  if (!rows.length && !quiet.length) return null;
+  const isWhole = (name) => unfolded.has(r.name + "/" + name), list = objectChanges("What " + rootName(r) + " holds", []);
+  // folded is a button that shows the rest of a list, called name, in place of itself.
+  const folded = (name, words, rest) => {
+    const button = ghostButton(words, { size: "s", onclick: () => {
+      unfolded.add(r.name + "/" + name);
+      const last = list.childElementCount;
+      draw();
+      list.children[last]?.scrollIntoView?.({ block: "nearest" });
+    } });
+    return rest.length ? button : null;
   };
-  const body = tableBody(changed.slice(0, shownObjectCount).map(row));
-  const more = changed.length > shownObjectCount ? cardFootnote("Showing " + shownObjectCount + " of the " + plural(changedCount, "object") + " it " + (dry ? "would change" : "changed") + "."
-      + (counts.unchanged ? " The " + counts.unchanged + " unchanged are counted, not listed." : ""),
-    ghostButton("Show all " + changed.length, { size: "xs", onclick: () => { body.append(...changed.slice(shownObjectCount).map(row)); more.remove(); } })) : null;
-  return reportCard("Bucket", stateWord(bucketStates, bucket.state), bucket.reportedAt,
-    factsOf(fact("Source", bucket.source, { code: true }),
-      fact("Destination", (bucket.bucket ? bucket.bucket + " · " : "") + bucket.destination, { code: true }),
-      fact("Objects", countsSentence(counts)), dry ? fact("Dry run", "Nothing was written or deleted") : null, dependsOn(r)),
-    cardSection("Objects", changedCount + (dry ? " would change of " : " changed of ") + totalCount),
-    changed.length ? [rootTable("Objects", dry ? "root-destinations" : "root-objects-written", ["Object", "State", dry ? "A delivery would" : null], body), more]
-      : cardNote(changedCount ? "It reported none of the objects it changed." : "Every object already matched: nothing to write or delete."));
+  const buttons = h("div", { class: "root-more" });
+  const draw = () => {
+    const shown = isWhole("changed") || rows.length <= shownRowCount + 1 ? rows : rows.slice(0, shownRowCount), isQuietShown = isWhole("same") || quiet.length <= quietRowCount || !rows.length && quiet.length <= shownRowCount;
+    list.replaceChildren(...[...shown, ...(isQuietShown ? quiet : [])].map((row) => objectChange(rowOf(row))));
+    const rest = [folded("changed", "Show all " + rows.length.toLocaleString(), rows.slice(shown.length)), folded("same", "Show " + quiet.length.toLocaleString() + " without a change", isQuietShown ? [] : quiet)].filter(Boolean);
+    buttons.replaceChildren(...rest);
+    buttons.hidden = !rest.length;
+  };
+  draw();
+  return [list, buttons];
 }
+const rowOf = ({ rank, ...row }) => row; // rank orders rows, and is nothing that a Change says
 
-// planSentence says a Terraform plan's counts: 2 to add · 1 to change · 1 to destroy, or No changes.
-export const planSentence = (t) => [[t.addCount, "add"], [t.changeCount, "change"], [t.destroyCount, "destroy"]]
-  .filter(([n]) => n).map(([n, verb]) => n + " to " + verb).join(" · ") || "No changes";
-
-// resourceAction is what a plan does to a resource, as its row says it.
-export const resourceAction = (actions) => (actions.includes("delete") && actions.includes("create") ? "replace" : actions[0]);
-
-// resultsSentence counts a plan's resources by how its apply ended for them: 4 planned · 1 applied · 1 failed · 2 not
-// reached.
-export const resultsSentence = (resources) => [resources.length + " planned", ...Object.entries(resourceResults)
-  .map(([result, [,, word]]) => [resources.filter((res) => res.result === result).length, word.toLowerCase()])
-  .filter(([n]) => n).map(([n, word]) => n + " " + word)].join(" · ");
-
-// resultCell is how the apply ended for a resource, with Terraform's error beneath the word of one that failed.
-const resultCell = (res) => cell(res.error ? cellLines(stateWord(resourceResults, res.result), res.error) : res.result ? stateWord(resourceResults, res.result) : cellNothing());
-
-// outputsTable is a Terraform root's outputs: each one's name, and its value or that it is sensitive.
-const outputsTable = (outputs) => rootTable("Outputs", "root-outputs", ["Output", "Value"], tableBody(outputs.map((o) => tableRow([codeCell(o.name, { cut: true, title: o.name }),
-  o.sensitive ? cell(statusWord("neutral", "lock", "Sensitive")) : codeCell(o.value || cellNothing())]))));
-
-// terraformCard is a Terraform root's card: why it failed, its plan's counts, each resource the plan touches with what
-// it does to it, the names of the attributes it changes and, once its apply ended, how it ended for the resource, and
-// the root's outputs. The plan's values are never reported, and neither are sensitive outputs'; how far a failed apply
-// got is in its log when its pod reported no results.
-function terraformCard(r, terraform) {
-  const resources = terraform.resources || [];
-  const outputs = terraform.outputs || [];
-  const failed = terraform.state === "failed";
-  const ended = resources.some((res) => res.result);
-  const row = (res) => tableRow([codeCell(res.address, { cut: true, title: res.address }), cell(stateWord(resourceActions, resourceAction(res.actions || []))),
-    codeCell(res.attributes && res.attributes.length ? res.attributes.join(", ") : cellNothing()), ended ? resultCell(res) : null]);
-  const meta = !resources.length ? "none touched" : failed && ended ? resultsSentence(resources)
-    : failed ? resources.length + " planned · which of them were applied is only in the log"
-      : resources.length + (terraform.state === "planned" || terraform.state === "applying" ? " planned" : " touched") + " · the plan’s values are never shown";
-  const reason = [r.reason ? capitalized(r.reason).replace(/[.!?]?$/, ".") : "", ended ? "" : "The log says how far the apply got."].filter(Boolean).join(" ");
-  const sensitiveCount = outputs.filter((o) => o.sensitive).length;
-  return reportCard("Terraform", stateWord(terraformStates, terraform.state), terraform.reportedAt,
-    factsOf(failed && reason ? fact("Reason", reason) : null, fact("Plan", planSentence(terraform)), dependsOn(r)),
-    cardSection("Resources", meta),
-    resources.length ? [rootTable("Resources", ended ? "root-resources-applied" : "root-resources", ["Resource", "Action", "Changed attributes", ended ? "Apply" : null], tableBody(resources.map(row))),
-    resources.length >= reportedResourceCount ? cardNote("Showing the first " + resources.length + " resources its plan touches; its log has them all.") : null]
-      : cardNote(failed ? "It failed before its plan was reported." : "Its plan touches no resources: what is live matches the commit."),
-    outputs.length ? [cardSection("Outputs", plural(outputs.length, "output") + (sensitiveCount ? " · " + sensitiveCount + " sensitive" : "")), outputsTable(outputs)] : null);
-}
-
-// touchedObjects are the objects a root's card lists: those its environment holds of it, held, each with what the
-// delivery's apply did to it where touched says, and then those the apply pruned, which a torn-down environment may
-// still hold.
-export function touchedObjects(held, touched) {
-  const key = (o) => [o.group || "", o.kind, o.namespace || "", o.name].join("/");
-  const actions = new Map(touched.map((o) => [key(o), o.action]));
-  const kept = new Set(held.map(key));
-  return [...held.map((o) => ({ ...o, action: actions.get(key(o)) })), ...touched.filter((o) => o.action === "pruned" && !kept.has(key(o)))]
-    .sort((a, b) => (a.action === "pruned") - (b.action === "pruned"));
-}
-
-// objectsSentence counts a root's objects by health: 6 applied · 5 healthy · 1 progressing.
-export const objectsSentence = (objects) => [objects.length + " applied", ...worstFirst.slice().reverse()
-  .map((health) => [objects.filter((o) => o.health === health).length, health]).filter(([n]) => n).map(([n, health]) => n + " " + health)].join(" · ");
-
-// objectsTable is the objects a root applied, as its environment holds them now, and those it pruned: each with its
-// kind, what the delivery's apply did to it, its health and how much of it is ready. A pruned one has neither, though
-// a torn-down environment's last inventory still holds what it last read of it.
-const objectsTable = (objects) => rootTable("Objects", "root-objects", ["Object", "Kind", "Apply", "Health", "Ready"], tableBody(objects.map((o) => {
-  const pruned = o.action === "pruned";
-  return tableRow([codeCell(o.name, { cut: true, title: (o.namespace ? o.namespace + "/" : "") + o.name }), mutedCell(o.kind), cell(o.action ? stateWord(objectActions, o.action) : cellNothing()),
-    cell(pruned ? cellNothing() : healthWord(o.health), { title: pruned ? null : o.message || null }), cell(pruned ? cellNothing() : o.readiness || cellNothing())]);
-})));
-
-// prunedSentence counts the objects of a root that holds none but those its delivery pruned: 3 objects pruned.
-const prunedSentence = (objects) => plural(objects.length, "object") + " pruned";
-
-// kubernetesCard is the card of a root that applies manifests: the worst health among its objects, its environment's
-// namespace, its objects counted by health, and each object as the environment holds it now, with what the delivery's
-// apply did to it and the delivery that last applied them, and then those it pruned; of a root the delivery didn't
-// run, those it pruned alone.
-function kubernetesCard(r, e, objects) {
-  const held = objects.filter((o) => o.action !== "pruned");
-  const worst = worstFirst.find((health) => held.some((o) => (healths[o.health] ? o.health : "unknown") === health));
-  const latestDelivery = Math.max(0, ...held.map((o) => o.delivery || 0));
-  return reportCard("Kubernetes", worst ? healthWord(worst) : null, null,
-    factsOf(e && e.namespace ? fact("Namespace", e.namespace, { code: true }) : null,
-      fact("Objects", held.length ? objectsSentence(held) : prunedSentence(objects)), dependsOn(r)),
-    cardSection("Objects", held.length ? held.length + " applied" + (latestDelivery ? " by #" + latestDelivery : "") : prunedSentence(objects)),
-    objectsTable(objects));
-}
-
-// releaseCard is a Helm root's Release card (Delivery · Root · Helm): Helm's status of the revision and its number,
-// the release's name, namespace and chart, what a dry run would change, the objects of the release as the environment
-// holds them now with what the revision did to each, those it pruned, and the notes Helm rendered from the chart's NOTES.txt; or, until its pod reports, why it shows no
-// more. Of an uninstall, the objects are those it deleted, pruned.
-function releaseCard(r, objects, ended) {
-  const rel = r.release;
-  const changes = rel.changes || [];
-  const chart = chartOf(rel);
-  const noteText = rel.notes ? null : releaseNoteText(rel, r.state, ended);
-  const heldCount = objects.filter((o) => o.action !== "pruned").length;
-  return card({ title: "Release", mark: rel.status ? releaseWord(rel.status) : null, meta: rel.revision ? "revision " + rel.revision : null },
-    factsOf(fact("Name", rel.name, { code: true }), fact("Namespace", rel.namespace, { code: true }), chart ? fact("Chart", chart, { code: true }) : null,
-      changes.length ? fact("Would change", changesSentence(changes)) : null, dependsOn(r)),
-    objects.length ? [cardSection("Objects", heldCount ? heldCount + " in the release" : prunedSentence(objects)), objectsTable(objects)] : null,
-    rel.notes ? [cardSection("Notes", rel.revision ? "NOTES.txt of revision " + rel.revision : "NOTES.txt as an install would render it"), notesLog(rel.notes)]
-      : noteText ? cardNote(noteText) : null);
-}
+// outputsOf are a Terraform root's outputs: each one's name, and its value or that it is sensitive.
+const outputsOf = (outputs) => factsOf(...outputs.map((o) => (o.sensitive ? fact(o.name, statusWord("neutral", "lock", "Sensitive")) : fact(o.name, o.value || "\u2013", { code: true }))));
