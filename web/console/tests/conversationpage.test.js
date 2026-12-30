@@ -6,9 +6,9 @@ import { beforeEach, test } from "node:test";
 import { app, answers, asked, hold, resizeWindow, settled, tellWindow } from "./support/shell.js";
 
 const { orgPages } = await import("../public/assets/lib/assets.js");
-const { privateSubject } = await import("../public/assets/lib/chat.js");
+const { agentSubject, privateSubject } = await import("../public/assets/lib/chat.js");
 const { closeOverPage, compose, conversationElement, goToThread, openMessage, setOpen } = await import("../public/assets/lib/conversationhost.js");
-const { askBarNote, conversationPageHeading, peopleOf, threadWords } = await import("../public/assets/lib/conversationpage.js");
+const { conversationPageHeading, peopleOf, threadWords } = await import("../public/assets/lib/conversationpage.js");
 const { h } = await import("../public/assets/lib/dom.js");
 const { frame } = await import("../public/assets/lib/layout.js");
 const state = await import("../public/assets/lib/state.js");
@@ -109,7 +109,30 @@ test("without a thread in its address, the newest shows whole beside the list, w
     [2, "2 threads", ["Two secrets share a limit."], "Two secrets share a limit.", ["message-m3", "message-m4"]]);
   assert.equal(rowNamed("The mirror").querySelector(".thread-row-foot").textContent.startsWith("ResolvedYou and Omer Katz"), true);
   assert.equal(page().querySelector(".app-conversation-header"), null, "the page has a heading of its own");
-  assert.equal(page().querySelector(".thread-list-note").textContent, askBarNote);
+});
+
+test("under the list, a note says which pages' ask bar writes there too, to whoever may start a thread there", async (t) => {
+  const can = () => true, notes = () => page().querySelectorAll(".thread-list-note").map((el) => el.textContent);
+  const organization = privateSubject("org:acme", "Acme", false, "/orgs/acme/conversation", can);
+  const repository = privateSubject("repo:acme/web", "web", true, web, can), agent = agentSubject(org, builder, can);
+  const cases = [
+    { name: "a repository's, whose branches have their own", subject: repository, want: ["On this repository’s pages, the ask bar writes here too, unless the page is about a branch. What you ask there starts a thread in this list."] },
+    { name: "the organization's, whose repositories, agents and issues have their own", subject: organization,
+      want: ["On the organization’s pages, the ask bar writes here too, unless the page is about a repository, an agent or an issue. What you ask there starts a thread in this list."] },
+    { name: "an agent's", subject: agent, want: ["On this agent’s pages, the ask bar writes here too. What you ask there starts a thread in this list."] },
+    { name: "one who only reads it", subject: { ...repository, post: false }, want: [] },
+  ];
+  for (const { name, subject, want } of cases) {
+    await t.test(name, async () => {
+      await showOther();
+      answers[subject.chat] = { threads: [secrets] };
+      location.href = "https://cobranch.test" + subject.pageHref;
+      frame({ org, can, crumbs: [{ label: "Conversation" }], subject: { ...subject, placement: "page" } }).append(h("h1", {}, "Conversation"));
+      await settled();
+      await settled();
+      assert.deepEqual(notes(), want);
+    });
+  }
 });
 
 test("a thread, or a message, that the address names shows, a resolved one too, and says how it was resolved", async (t) => {

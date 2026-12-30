@@ -25,8 +25,6 @@ import { conversationColumns, conversationHeading, fitText, openThread, openThre
 
 // newThread stands for the ID of a thread that is still to start.
 const newThread = "new";
-// askBarNote says under the list where else its viewer writes to the conversation (lib/askbar.js).
-export const askBarNote = "On every page, the ask bar is this conversation’s composer. What you ask there lands here as a thread, and opens over the page you are on.";
 // phone is a window that shows the list or the thread, and not both (ui/conversation.css).
 const phone = matchMedia("(max-width: 767px)");
 
@@ -123,7 +121,7 @@ export async function conversationPage(s, signal, drafts) {
     return boxes.get(v.t.id);
   };
   const start = newBox ? secondaryButton("New thread", { size: "xs", glyph: "plus", href: "#thread-" + newThread, onclick: moveTo("#thread-" + newThread) }) : null;
-  const list = threadList(count, start, rows, more, newBox && askBarNote);
+  const list = threadList(count, start, rows, more, newBox && s.askBarNote);
   list.hidden = true;
   const none = h("div", {});
   const drawNew = () => {

@@ -178,6 +178,13 @@ export const issueSubject = (org, number, identifier, can) => ({
 // pageHrefOf is the address of the Conversation page of the viewer's own conversation that the API has at path chat.
 const pageHrefOf = (chat) => base + chat.replace(/^\/orgs\//, "").replace("/repos/", "/");
 
+// askBarNotes say which pages' ask bar (lib/askbar.js) writes in the viewer's own conversation too, by what it is about.
+export const askBarNotes = {
+  organization: "On the organization’s pages, the ask bar writes here too, unless the page is about a repository, an agent or an issue. What you ask there starts a thread in this list.",
+  repository: "On this repository’s pages, the ask bar writes here too, unless the page is about a branch. What you ask there starts a thread in this list.",
+  agent: "On this agent’s pages, the ask bar writes here too. What you ask there starts a thread in this list.",
+};
+
 // privateSubject is the viewer's own conversation about an organization or one of its repositories, which every page of
 // it that names no other has: private to them, where a viewer who may ask the organization's agents (can's
 // agents.assign) brings one in by its tag. Nobody else reads it (alone), so a message there that asks no agent gets no
@@ -185,7 +192,7 @@ const pageHrefOf = (chat) => base + chat.replace(/^\/orgs\//, "").replace("/repo
 export const privateSubject = (key, title, code, chat, can) => ({
   key, title, code, chat, pageHref: pageHrefOf(chat), post: true, moderate: true, ask: can("agents.assign"), alone: true,
   scope: can("agents.assign") ? "Private to you · tag an agent to bring it in" : "Private to you", placeholder: "Message " + title,
-  readers: onlyYou(code ? title : null), hint: code ? "Ask about this repository, or give an agent work" : "Ask, or give an agent work",
+  readers: onlyYou(code ? title : null), hint: code ? "Ask about this repository, or give an agent work" : "Ask, or give an agent work", askBarNote: code ? askBarNotes.repository : askBarNotes.organization,
   none: can("agents.assign") ? "Ask one of the organization's agents with Ask or @ to get an answer here; a message that asks none is a note only you read."
     : "Write a note or a question; only you read it.",
 });
@@ -197,7 +204,7 @@ export const agentSubject = (org, agent, can) => ({
   key: "agent:" + org.slug + "/" + agent.id, title: agent.name, scope: "Private to you · every message asks " + agent.name,
   chat: "/orgs/" + org.slug + "/agents/" + agent.id + "/conversation", pageHref: base + org.slug + "/agents/" + agent.id + "/conversation",
   post: true, moderate: true, ask: can("agents.assign"), asks: agent,
-  placeholder: "Message " + agent.name, readers: { ...onlyYou(), words: "Only you and " + agent.name }, hint: "Talk to " + agent.name + ", or give it work",
+  placeholder: "Message " + agent.name, readers: { ...onlyYou(), words: "Only you and " + agent.name }, hint: "Talk to " + agent.name + ", or give it work", askBarNote: askBarNotes.agent,
   none: can("agents.assign") ? "Ask " + agent.name + " for work, or about its tasks and queue." : "Asking " + agent.name + " takes the Assign tasks permission.",
 });
 
