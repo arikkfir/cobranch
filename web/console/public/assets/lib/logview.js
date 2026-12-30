@@ -74,11 +74,12 @@ export function showTimes(log, timed) {
 }
 const relabel = (log) => log.rows.forEach((row, i) => relabelLine(row, labelOf(log, log.folded.length + i)));
 
-// linesHolding are the rows of log's lines that hold words, whatever their case, those that it left out among them.
+// linesHolding are the rows of log's lines that hold words, whatever their case. It draws the lines that log leaves out only
+// once one of them does.
 export function linesHolding(log, words) {
-  unfoldLog(log);
-  const sought = words.toLowerCase();
-  return log.rows.filter((row) => row.lastElementChild.textContent.toLowerCase().includes(sought));
+  const sought = words.toLowerCase(), holds = (text) => text.toLowerCase().includes(sought);
+  if (log.folded.some((runs) => holds(runs.map(({ text }) => text).join("")))) unfoldLog(log);
+  return log.rows.filter((row) => holds(row.lastElementChild.textContent));
 }
 
 // keepTimes adds times to those that log keeps of its lines. The times that its lines say already all turn to h:mm:ss once

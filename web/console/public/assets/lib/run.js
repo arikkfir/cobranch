@@ -90,7 +90,7 @@ export async function repositoryRun(ctx) {
 }
 
 // readOf reads what the page of r says beside r itself, all at once. What can't be read is left out: a commit's subject; the
-// steps, but those that the logs name; the artifacts; the job's last runs; whether it passed on main; the branch's number; and
+// steps, but those that the logs name; the artifacts; the job's last runs; whether it passed on main; its newest run on the branch; the branch's number; and
 // the findings in its logs, for someone who may decide them. Logs that can't be read are the error, which says why in their
 // place. The steps and the logs of a run whose stream the page follows come from there.
 async function readOf({ org, repo, path, can }, r, runPath, streamed) {
@@ -99,7 +99,7 @@ async function readOf({ org, repo, path, can }, r, runPath, streamed) {
   const branch = r.ref.startsWith("refs/heads/") ? r.ref.slice("refs/heads/".length) : null, isCandidate = Boolean(candidateFor(r.candidate, branch));
   const read = (address, of, otherwise) => api("GET", address).then(of, () => otherwise);
   const job = new URLSearchParams({ job: r.job.displayName });
-  const [commit, steps, logs, found, artifacts, runs, pass, live, task] = await Promise.all([
+  const [commit, steps, logs, found, artifacts, runs, pass, newest, live, task] = await Promise.all([
     read(path + "/commits/" + r.sha, (c) => c, null),
     kept ? read(runPath + "/steps", (d) => d.steps, []) : [],
     kept ? api("GET", runPath + "/logs").then((d) => d.logs, (err) => err) : [],
@@ -107,10 +107,11 @@ async function readOf({ org, repo, path, can }, r, runPath, streamed) {
     kept ? read(runPath + "/artifacts", (d) => d.artifacts, []) : [],
     read(path + "/runs?" + job + "&limit=" + lastRunCount, (d) => d.runs, []),
     r.state === "failed" ? read(path + "/runs?" + job + "&branch=main&state=succeeded&limit=1", (d) => d.runs[0] || null, null) : null,
+    r.state === "failed" && branch && !isCandidate ? read(path + "/runs?" + job + "&" + new URLSearchParams({ branch, limit: "1" }), (d) => d.runs[0] || null, null) : null,
     branch && !isCandidate ? read(path + "/branches/" + encodeURIComponent(branch), (b) => b, null) : null,
     runTask(org, r),
   ]);
-  return { commit, steps, logs, found, artifacts, runs, pass, branch: live, task, isWhole: followedPath === runPath };
+  return { commit, steps, logs, found, artifacts, runs, pass, newest, branch: live, task, isWhole: followedPath === runPath };
 }
 
 // refCrumb is the crumb between the repository and r: the branch it ran for, by its number too while b, that branch, lives,
@@ -219,8 +220,8 @@ function cardWords({ r, picked, logs, live }) {
 
 // fixNotice offers an agent for what failed, to someone who may ask one: a run of a job of its own on a branch that lives, which
 // the job hasn't run for again.
-function fixNotice({ orgCan }, { r, branch, runs }) {
-  if (r.state !== "failed" || !branch || !orgCan("agents.assign") || runs.some((o) => o.ref === r.ref && o.number > r.number)) return null;
+function fixNotice({ orgCan }, { r, branch, newest }) {
+  if (r.state !== "failed" || !branch || !orgCan("agents.assign") || newest?.number > r.number) return null;
   const job = r.job.displayName, isMain = branch.name === "main";
   return notice("ai", "An agent can fix it", "It reads this log, and works on " + (isMain ? "a branch of its own" : branch.name) + " until " + job + " passes.",
     secondaryButton("Have an agent fix it", { size: "s", onclick: () => compose("Read why " + job + " failed in run #" + r.number + ", and fix it on " + (isMain ? "a branch of its own." : branch.name + "."), true) }));
