@@ -335,8 +335,8 @@ export function terminalThought(at) {
 // terminalSubagent names the subagent whose steps follow.
 export const terminalSubagent = (at, name) => terminalStep("subagent", at, terminalIcon("bot", "ai"), h("span", { class: "terminal-subagent-name" }, name, h("span", {}, "subagent")));
 
-// terminalSaid is what someone said, in a box with its time: said is its text and elements, after an icon, { glyph, tone, label }. With
-// who, { name, note }, the box starts with who said it, for anyone but the task's agent.
+// terminalSaid is what someone said, in a box with its time: said is its text and elements, after an icon, { glyph, tone,
+// label }. With who, { name, note }, the box starts with who said it, for anyone but the task's agent.
 export const terminalSaid = (at, { glyph, tone, label }, who, ...said) => terminalItem("said", at, h("div", { class: "terminal-box" }, terminalRow(at, terminalIcon(glyph, tone, label),
   h("div", { class: "terminal-said-text" }, who ? h("div", { class: "terminal-said-who" }, h("strong", {}, who.name), who.note) : null, said))));
 
