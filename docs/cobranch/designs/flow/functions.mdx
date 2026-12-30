@@ -18,19 +18,7 @@ Every function of today's Console that the new design doesn't obviously draw, ev
 
 What the design plainly draws has no row, except where a behaviour could get lost. A row keeps its number, and a new one takes the area's next. Files are under `web/console/public/assets/`. Slices have their names from [the order of the work](../flow.mdx#the-slices); "every slice" and "each page's own" mean that each branch keeps the function on what it draws.
 
-| Area                     | Rows    | Keep    | Draw first | Drop? | Dropped |
-| ------------------------ | ------- | ------- | ---------- | ----- | ------- |
-| Shell                    | 84      | 66      | 11         | 3     | 4       |
-| Home and repositories    | 58      | 23      | 35         | 0     | 0       |
-| Code                     | 43      | 21      | 22         | 0     | 0       |
-| Branch and review        | 76      | 23      | 53         | 0     | 0       |
-| Runs and delivery        | 71      | 33      | 38         | 0     | 0       |
-| Issues                   | 83      | 28      | 55         | 0     | 0       |
-| Agents and conversations | 59      | 30      | 29         | 0     | 0       |
-| Artifacts                | 23      | 15      | 8          | 0     | 0       |
-| Settings                 | 66      | 35      | 31         | 0     | 0       |
-| Sign-in and public       | 38      | 22      | 16         | 0     | 0       |
-| **All**                  | **601** | **296** | **298**    | **3** | **4**   |
+The areas, each a section below: [Shell](#shell), [Home and repositories](#home-and-repositories), [Code](#code), [Branch and review](#branch-and-review), [Runs and delivery](#runs-and-delivery), [Issues](#issues), [Agents and conversations](#agents-and-conversations), [Artifacts](#artifacts), [Settings](#settings), [Sign-in and public](#sign-in-and-public). The page keeps no count of its rows, so that a branch that changes a row touches that row alone.
 
 ## Waiting for the owner's yes
 

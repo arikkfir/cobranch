@@ -24,28 +24,19 @@ Every number and field the new design shows: whether the API answers it, from wh
 - Names of new reads and fields are proposals. `BranchStops` is the one schema of a branch's stops, which lists, issues, epics and the branch's page share.
 - Some operations named here can't wait themselves: `getRun`, `getDelivery`, `listDeliveryRoots`, `getTask`, `getAgent`, `getArtifact` and the lists of threads. Their pages follow a list beside them, their log's stream or, in conversations, the `…Updates` reads. A slice that needs one to wait extends it.
 
-| Status                                   | Rows    |
-| ---------------------------------------- | ------- |
-| exists                                   | 283     |
-| extend                                   | 54      |
-| new read                                 | 36      |
-| new capability                           | 62      |
-| mixed, the client's work or not answered | 38      |
-| **All**                                  | **473** |
+| The server's slice                        | What it brings                                                                                        |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Repository IDs on notifications           | The notifications of issues and tasks name the repository, not the organization alone                 |
+| Repository statistics                     | What a repository is now, its last 30 days, and when a merge went live                                |
+| Today and list summaries                  | What moves and what waits for the viewer, and the words of the lists                                  |
+| Stops and spend                           | `BranchStops` in lists, issues, epics and branches; a task's issue; spend by issue, by epic, by agent |
+| Merge data                                | A commit's branch, number, approvals and time live                                                    |
+| Settings summaries                        | One line for each tile, and what a list needed a read a row for                                       |
+| Conversation threads                      | A thread's title, last message and participants, and a filter by resolved                             |
+| Code facts                                | Languages, license, commits and the latest tag                                                        |
+| Overviews: switch, generator, made public | The written overview, its states and its setting                                                      |
 
-| The server's slice                        | Rows | What it brings                                                                                        |
-| ----------------------------------------- | ---- | ----------------------------------------------------------------------------------------------------- |
-| Repository IDs on notifications           | 1    | The notifications of issues and tasks name the repository, not the organization alone                 |
-| Repository statistics                     | 23   | What a repository is now, its last 30 days, and when a merge went live                                |
-| Today and list summaries                  | 23   | What moves and what waits for the viewer, and the words of the lists                                  |
-| Stops and spend                           | 38   | `BranchStops` in lists, issues, epics and branches; a task's issue; spend by issue, by epic, by agent |
-| Merge data                                | 15   | A commit's branch, number, approvals and time live                                                    |
-| Settings summaries                        | 16   | One line for each tile, and what a list needed a read a row for                                       |
-| Conversation threads                      | 4    | A thread's title, last message and participants, and a filter by resolved                             |
-| Code facts                                | 4    | Languages, license, commits and the latest tag                                                        |
-| Overviews: switch, generator, made public | 6    | The written overview, its states and its setting                                                      |
-
-A row that waits on two slices counts in both.
+The page keeps no count of its rows, so that a branch that changes a row touches that row alone.
 
 ## The fields
 
