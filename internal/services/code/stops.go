@@ -162,7 +162,7 @@ type StopFacts struct {
 }
 
 // EnvironmentFacts are what an environment says of the commits a branch brings to it. Ended is whether a teardown
-// deleted what it held, or is about to.
+// deleted what it held, or is about to, or the next branch of the branch's name took it over.
 type EnvironmentFacts struct {
 	StopEnvironment
 	Revision string

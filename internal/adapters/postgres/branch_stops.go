@@ -13,7 +13,6 @@ import (
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/delivery"
-	"cobranch.dev/internal/services/git"
 )
 
 // The stops of branches
@@ -224,13 +223,12 @@ func queueFactsOf(r queries.StopQueuesRow, head string) (code.QueueFacts, error)
 	return queue, nil
 }
 
-// stopEnvironment is an environment that stops follow from, and while which branch of its name it lived.
+// stopEnvironment is an environment that stops follow from: that of the branch of branchID, or, without one, of the
+// default branch of its repository.
 type stopEnvironment struct {
 	code.EnvironmentFacts
-	repoID    uuid.UUID
-	branch    string
-	createdAt time.Time
-	endedAt   *time.Time
+	repoID   uuid.UUID
+	branchID *uuid.UUID
 }
 
 // stopEnvironments are the environments that the stops of a list of branches follow from.
@@ -269,9 +267,9 @@ func stopEnvironmentsOf(ctx context.Context, q stopsReader, ids []uuid.UUID) (st
 	}
 	environments := make(stopEnvironments, 0, len(rows))
 	for _, r := range rows {
-		e := stopEnvironment{repoID: r.RepoID, branch: r.Branch, createdAt: r.CreatedAt, endedAt: r.DeletedAt, EnvironmentFacts: code.EnvironmentFacts{
+		e := stopEnvironment{repoID: r.RepoID, branchID: r.BranchID, EnvironmentFacts: code.EnvironmentFacts{
 			StopEnvironment: code.StopEnvironment{Name: r.TargetName}, Revision: r.Revision, Sync: code.Sync(r.SyncStatus), Health: code.Health(r.Health),
-			Paused: r.Paused, Ended: r.DeletedAt != nil || r.Ending}}
+			Paused: r.Paused, Ended: r.Ended}}
 		if target, err := delivery.Target(settings[r.RepoID].Delivery, r.TargetName); err == nil { // else its target is gone, and its teardown comes
 			at := delivery.Context{Branch: r.Branch, Commit: r.Revision, Repository: mains[r.RepoID].RepoSlug, Organization: mains[r.RepoID].OrgSlug}
 			e.URL, _ = delivery.URLFor(target, at, r.Namespace) // a URL that doesn't expand opens nothing
@@ -281,18 +279,14 @@ func stopEnvironmentsOf(ctx context.Context, q stopsReader, ids []uuid.UUID) (st
 	return environments, nil
 }
 
-// of are the environments of the branch of r, which lived while it did under its name, and those that follow main in its
-// repository.
+// of are the environments of the branch of r, and those that follow main in its repository.
 func (l stopEnvironments) of(r queries.BranchStopFactsRow) (previews, followers []code.EnvironmentFacts) {
 	for _, e := range l {
 		switch {
-		case e.repoID != r.RepoID:
-		case e.branch == git.DefaultBranch:
-			if !e.Ended {
-				followers = append(followers, e.EnvironmentFacts)
-			}
-		case e.branch == r.Name && (e.endedAt == nil || e.endedAt.After(r.CreatedAt)) && (r.ArchivedAt == nil || e.createdAt.Before(*r.ArchivedAt)):
+		case e.branchID != nil && *e.branchID == r.ID:
 			previews = append(previews, e.EnvironmentFacts)
+		case e.branchID == nil && e.repoID == r.RepoID && !e.Ended:
+			followers = append(followers, e.EnvironmentFacts)
 		}
 	}
 	return previews, followers

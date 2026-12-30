@@ -440,3 +440,142 @@ func TestBranchStopsOfArchivedUnmerged(t *testing.T) {
 		t.Errorf("the next branch of its name has stops\n%s, want\n%s", line, want)
 	}
 }
+
+// namesakePush is Max's push of acme-1-login from old to sha: a new branch of that name when old is the zero commit.
+func (f *stageFixture) namesakePush(t *testing.T, old, sha string) git.Push {
+	t.Helper()
+	p := pushOf(f.website.ID, f.max, "pack-"+uuid.NewString(), []git.RefUpdate{{Name: "refs/heads/acme-1-login", Old: old, New: sha}})
+	if sha != git.ZeroSHA {
+		p.Commits = []git.Commit{commit(sha, person("Max", "max@example.com"), shaA)}
+		p.Facts, p.Settings = []git.Facts{{Branch: "acme-1-login", Ahead: 1}}, []git.TipSettings{tip(t, "acme-1-login", "blob-1", stopsFile)}
+	}
+	p.MayMerge = true
+	return p
+}
+
+// endPreviews has Olivia push a main whose targets give other branches no environment.
+func (f *stageFixture) endPreviews(t *testing.T) {
+	t.Helper()
+	const settings = "delivery:\n  targets:\n    production:\n      branches: [main]\n      namespace: shop\n  roots:\n    - path: deploy\n"
+	p := pushOf(f.website.ID, f.olivia, "pack-main", []git.RefUpdate{{Name: "refs/heads/main", Old: shaA, New: shaD}}, commit(shaD, person("Olivia", "olivia@example.com"), shaA))
+	p.Requirements, p.Settings, p.MayMerge = stopsRequirements, []git.TipSettings{tip(t, "main", "blob-2", settings)}, true
+	f.recordPush(t, p)
+}
+
+// tearDown takes the teardown that waits to its end.
+func (f *stageFixture) tearDown(t *testing.T) {
+	t.Helper()
+	ctx := context.Background()
+	d, ok, err := f.d.Claim(ctx, time.Now().Add(time.Hour))
+	if err != nil || !ok || d.Kind != code.Teardown {
+		t.Fatalf("Claim() = %+v, %t, %v; want a teardown", d, ok, err)
+	}
+	if marked, err := f.d.MarkDeleting(ctx, d.ID); !marked || err != nil {
+		t.Fatalf("MarkDeleting() = %t, %v", marked, err)
+	}
+	td, ok, err := f.d.TakeTeardown(ctx, d.ID, time.Now().Add(time.Hour))
+	if err != nil || !ok {
+		t.Fatalf("TakeTeardown() = %t, %v", ok, err)
+	}
+	if err := f.d.EndTeardown(ctx, td, td.Inventory, code.DeliverySucceeded, ""); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestBranchStopsOfNamesakes checks that each of two branches that had one name, one after the other, has the previews
+// its own commits went to: the second may take over the first's, whose teardown it cancels, or never have one.
+func TestBranchStopsOfNamesakes(t *testing.T) {
+	t.Parallel()
+	previews := []code.StopEnvironment{{Name: "previews", URL: "https://acme-1-login.example.com"}}
+	tornDown := code.PreviewStop{State: code.StopDone, Environments: []code.StopEnvironment{}, TornDown: true}
+	none := code.PreviewStop{State: code.StopSkipped, Environments: []code.StopEnvironment{}}
+	tests := map[string]struct {
+		steps         func(t *testing.T, f *stageFixture) // from the first's archiving on, whose preview's teardown waits
+		first, second code.PreviewStop
+	}{
+		"the second takes the first's preview over": {
+			steps: func(t *testing.T, f *stageFixture) { f.recordPush(t, f.namesakePush(t, git.ZeroSHA, shaC)) },
+			first: tornDown, second: code.PreviewStop{State: code.StopRunning, Environments: previews},
+		},
+		"the second holds it": {
+			steps: func(t *testing.T, f *stageFixture) {
+				f.recordPush(t, f.namesakePush(t, git.ZeroSHA, shaC))
+				f.deliverMain(t)
+			},
+			first: tornDown, second: code.PreviewStop{State: code.StopDone, Environments: previews},
+		},
+		"the second has no target while the first's preview goes": {
+			steps: func(t *testing.T, f *stageFixture) {
+				f.endPreviews(t)
+				f.recordPush(t, f.namesakePush(t, git.ZeroSHA, shaC))
+			},
+			first: tornDown, second: none,
+		},
+		"the second has no target, and the first's preview went since": {
+			steps: func(t *testing.T, f *stageFixture) {
+				f.endPreviews(t)
+				f.recordPush(t, f.namesakePush(t, git.ZeroSHA, shaC))
+				f.tearDown(t)
+			},
+			first: tornDown, second: none,
+		},
+		"the first is restored once the second is archived": {
+			steps: func(t *testing.T, f *stageFixture) {
+				f.recordPush(t, f.namesakePush(t, git.ZeroSHA, shaC))
+				f.deliverMain(t)
+				f.recordPush(t, f.namesakePush(t, shaC, git.ZeroSHA))
+				restored := pushOf(f.website.ID, f.max, "", []git.RefUpdate{created("acme-1-login", shaB)})
+				restored.RestoredBranchID, restored.MayMerge = f.namesakes(context.Background(), t)[0], true
+				f.recordPush(t, restored)
+				f.deliverMain(t)
+			},
+			first: code.PreviewStop{State: code.StopDone, Environments: previews}, second: tornDown,
+		},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newStopsFixture(t)
+			f.recordPush(t, f.namesakePush(t, git.ZeroSHA, shaB))
+			f.deliverMain(t)
+			f.archive(t)
+			tt.steps(t, f)
+			f.checkPreviews(context.Background(), t, tt.first, tt.second)
+			f.checkPreviews(auth.AsVisitor(context.Background()), t, tt.first, tt.second)
+		})
+	}
+}
+
+// checkPreviews checks the previews of the branches that ever had the name acme-1-login, the first first, to whoever ctx
+// reads as. A visitor reads nothing of a branch archived unmerged, whose preview is torn down.
+func (f *stageFixture) checkPreviews(ctx context.Context, t *testing.T, wants ...code.PreviewStop) {
+	t.Helper()
+	ids := f.namesakes(ctx, t)
+	if len(ids) != len(wants) {
+		t.Fatalf("%d branches had the name, want %d", len(ids), len(wants))
+	}
+	stops, err := branchStopsOf(ctx, f.cs.db.Of(Repositories, f.website.ID), ids)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range wants {
+		got := stops[ids[i]]
+		if got == nil && auth.Visiting(ctx) && want.TornDown {
+			continue
+		}
+		if got == nil || !reflect.DeepEqual(got.Preview, want) {
+			t.Errorf("to a visitor (%t), branch %d's stops = %+v, want the preview %+v", auth.Visiting(ctx), i+1, got, want)
+		}
+	}
+}
+
+// namesakes are the IDs of the branches that ever had the name acme-1-login, the first first.
+func (f *stageFixture) namesakes(ctx context.Context, t *testing.T) []uuid.UUID {
+	t.Helper()
+	var ids []uuid.UUID
+	if err := f.pool.QueryRow(ctx, "SELECT array_agg(id ORDER BY created_at) FROM branches WHERE repo_id = $1 AND name = 'acme-1-login'",
+		f.website.ID).Scan(&ids); err != nil {
+		t.Fatal(err)
+	}
+	return ids
+}

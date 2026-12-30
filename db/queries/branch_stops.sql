@@ -21,16 +21,26 @@ WHERE b.id = ANY (@ids::uuid[]) AND b.name <> 'main'
 ORDER BY b.id;
 
 -- StopEnvironments lists the environments that the stops of the branches ids names follow from, by repository, target
--- and age: every one of those branches' names, those that ended included, and the live ones of main in their
--- repositories. ending is whether a teardown is about to end one. It leaves out one that runs dry, which applies nothing.
+-- and age: each one a commit of one of those branches went to, with that branch, those that ended included, and the live
+-- ones of main in their repositories. A name's next branch may take the environment over, so a commit is of the latest
+-- of its namesakes that lived when its delivery was queued, or else of the latest there was; and ended is whether the
+-- environment is gone, a teardown is about to end it, or it took a commit since the branch was archived, another
+-- branch's. It leaves out one that runs dry, which applies nothing.
 -- name: StopEnvironments :many
-SELECT e.repo_id, t.name AS target_name, e.branch::text AS branch, e.namespace, coalesce(e.revision, '')::text AS revision, e.sync_status, e.health, e.paused,
-    e.created_at, e.deleted_at,
-    EXISTS (SELECT 1 FROM deliveries d WHERE d.environment_id = e.id AND d.kind = 'teardown' AND d.ended_at IS NULL)::boolean AS ending
+WITH namesakes AS MATERIALIZED (SELECT n.id, n.repo_id, n.name, n.created_at, n.archived_at FROM branches n
+    WHERE n.name <> 'main' AND (n.repo_id, n.name) IN (SELECT i.repo_id, i.name FROM branches i WHERE i.id = ANY (@ids::uuid[])))
+SELECT b.id AS branch_id, e.repo_id, t.name AS target_name, e.branch::text AS branch, e.namespace, coalesce(e.revision, '')::text AS revision,
+    e.sync_status, e.health, e.paused,
+    (e.deleted_at IS NOT NULL
+        OR EXISTS (SELECT 1 FROM deliveries d WHERE d.environment_id = e.id AND d.kind = 'teardown' AND d.ended_at IS NULL)
+        OR EXISTS (SELECT 1 FROM deliveries d WHERE d.environment_id = e.id AND d.kind = 'deliver' AND d.queued_at > b.archived_at))::boolean AS ended
 FROM environments e JOIN delivery_targets t ON t.principal_id = e.target_id
-WHERE e.repo_id IN (SELECT b.repo_id FROM branches b WHERE b.id = ANY (@ids::uuid[])) AND NOT e.dry_run
+LEFT JOIN namesakes b ON b.id = ANY (@ids::uuid[]) AND b.repo_id = e.repo_id AND b.name = e.branch
+WHERE e.repo_id IN (SELECT i.repo_id FROM branches i WHERE i.id = ANY (@ids::uuid[])) AND NOT e.dry_run
   AND ((e.branch = 'main' AND e.deleted_at IS NULL)
-      OR (e.branch <> 'main' AND (e.repo_id, e.branch) IN (SELECT b.repo_id, b.name FROM branches b WHERE b.id = ANY (@ids::uuid[]))))
+      OR (b.id IS NOT NULL AND EXISTS (SELECT 1 FROM deliveries d WHERE d.environment_id = e.id AND d.kind = 'deliver'
+          AND b.id = (SELECT n.id FROM namesakes n WHERE n.repo_id = e.repo_id AND n.name = e.branch AND n.created_at <= d.queued_at
+              ORDER BY (n.archived_at IS NULL OR n.archived_at >= d.queued_at) DESC, n.created_at DESC LIMIT 1))))
 ORDER BY e.repo_id, t.name, e.created_at, e.id;
 
 -- MainsSettings reads main of each of the repositories repo_ids names: its tip, what the /cobranch.yaml there says, NULL
