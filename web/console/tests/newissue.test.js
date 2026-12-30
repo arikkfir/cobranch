@@ -98,7 +98,7 @@ test("what is set before the issue exists is sent with it, and its page shows", 
   pick(factOf(el, "Size"), "S");
   pick(factOf(el, "Assignee"), "Ana");
   pick(factOf(el, "Labels"), "bug");
-  pick(factOf(el, "Epic"), "ACME-7 Links open");
+  pick(factOf(el, "Epic"), "Links openACME-7");
   pick(factOf(el, "Repository"), "web");
   assert.deepEqual(facts(el), ["Status: Todo", "Priority: High", "Size: S", "Assignee: Ana", "Labels: bug", "Epic: ACME-7 Links open", "Repository: web"]);
   await submit(el);
@@ -112,7 +112,7 @@ test("no menu offers what a new issue can't take: Duplicate, or an epic that is 
   assert.equal(rows().map(wordsOf).includes("Duplicate"), false);
   closeMenu();
   factOf(el, "Epic").click();
-  assert.deepEqual(rows().map(wordsOf), ["No epic", "ACME-7 Links open"]);
+  assert.deepEqual(rows().map(wordsOf), ["No epic", "Links openACME-7"]);
 });
 
 test("a draft says what it lacks, one thing at a time, and creates nothing", async () => {
@@ -207,7 +207,7 @@ test("a label that nobody made yet is made with the issue, by who may, and once 
   type("DOCS");
   assert.deepEqual(rows().map(wordsOf), ["docs"], "a name that a label has makes none");
   type("gifts");
-  search.dispatchEvent({ type: "keydown", key: "Enter", preventDefault() {} });
+  search.dispatchEvent({ type: "keydown", key: "Enter", bubbles: true, preventDefault() {} });
   assert.deepEqual([rows().map(wordsOf), factOf(el, "Labels").getAttribute("aria-label"), sent], [["bug", "docs", "gifts"], "Labels: gifts", []]);
   statuses[issues] = 500;
   await submit(el);

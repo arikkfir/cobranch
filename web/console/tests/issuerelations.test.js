@@ -1,171 +1,117 @@
-// Tests of an issue's relations in the Console (lib/issue.js, lib/issues.js): the Relations card and its
-// Remove, the Blocked by mark and Copy issue key in the issue's header, the Status menu's Duplicate, which asks which issue it duplicates,
-// and what the activity says about a relation, a file and the work of the issue's agent. Run with `node --test web/console/tests/`.
+// Tests of an issue's relations to others (lib/issuerelations.js): on its page and in the side panel, with what adds one and takes
+// one off; and of the Status menu's Duplicate, which relates it too (lib/issues.js). Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import "./support/dom.js";
+import { answers, sent, settled } from "./support/shell.js";
+
+globalThis.IntersectionObserver = class { observe() {} disconnect() {} };
+const { relationsInPanel, relationsOnPage } = await import("../public/assets/lib/issuerelations.js");
+const { statusItems } = await import("../public/assets/lib/issues.js");
+const { setMe } = await import("../public/assets/lib/state.js");
+setMe({ id: "u1", displayName: "Noa Levi" });
 
 const { body } = document;
-const byClass = (el, name) => el.querySelectorAll("." + name);
-const buttonNamed = (el, word) => el.querySelectorAll("button").find((x) => x.textContent.trim() === word);
-
-let calls = []; // the REST API's calls: their methods and paths
-globalThis.window = globalThis;
-globalThis.location = { href: "http://console.test/acme/issues/ACME-2", origin: "http://console.test", pathname: "/acme/issues/ACME-2", search: "", hash: "" };
-globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
-globalThis.localStorage = { getItem: () => null, setItem() {} };
-globalThis.addEventListener = globalThis.removeEventListener = () => {};
-// lib/router.js reports page views every 30 seconds, and the timer would keep this test running.
-globalThis.setInterval = () => 0;
-globalThis.fetch = (url, { method = "GET" } = {}) => {
-  const { pathname } = new URL(url, "http://console.test");
-  // The status icons read the statuses of the issues they show (lib/statusicons.js). Those reads aren't found here, and
-  // calls leaves them out.
-  if (method === "GET" && pathname === "/v1/orgs/acme/issues") return Promise.resolve({ status: 404, ok: false, headers: { get: () => null }, json: async () => ({}) });
-  calls.push([method, pathname]);
-  return Promise.resolve({ status: 204, ok: true, headers: { get: () => null }, json: async () => ({}) });
-};
-const { eventWords, issueActivity, issueHeader, relationsCard } = await import("../public/assets/lib/issue.js");
-const { statusItems } = await import("../public/assets/lib/issues.js");
-
-const org = { id: "o1", slug: "acme", name: "Acme", viewerPermissions: ["org.read", "issues.read", "issues.write"] };
 const issue = { id: "i2", identifier: "ACME-2", number: 2, title: "Fix the footer", status: "todo", blockedBy: [], labels: [], version: 1 };
-const path = "/orgs/acme/issues/2";
+const writer = ["issues.read", "issues.write"], reader = ["issues.read"];
 // page is what the issue's page hands its parts, for a viewer who holds permissions.
 const page = (permissions, changes = {}) => {
   const refreshed = [];
-  return { org, issue: { ...issue, ...changes }, can: (p) => permissions.includes(p), fail: (err) => { throw err; }, path, tag: '"1"', refreshed,
+  return { org: { id: "o1", slug: "acme", name: "Acme", viewerPermissions: ["org.read"] }, issue: { ...issue, ...changes }, can: (p) => permissions.includes(p), fail: (err) => assert.fail(err), path: "/orgs/acme/issues/2", tag: '"1"', refreshed,
     refresh: () => refreshed.push(true), save() {} };
 };
-// settled waits for the promises the clicks started.
-const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
-const relation = (kind, number, status, title = "Write docs") => ({ kind, issue: { id: "i" + number, identifier: "ACME-" + number, number, title, status } });
+const relation = (kind, status, number = 5) => ({ kind, issue: { id: "i" + number, identifier: "ACME-" + number, number, title: "Write docs", status } });
+const byClass = (el, name) => el.querySelectorAll("." + name), textsOf = (el, selector) => el.querySelectorAll(selector).map((x) => x.textContent);
+const buttonNamed = (el, name) => el.querySelectorAll("button").find((x) => (x.getAttribute("aria-label") || x.textContent) === name);
+for (const path of ["blocks/1", "blocks/5", "blocked_by/5", "duplicates/1"]) answers["/orgs/acme/issues/2/relations/" + path] = {};
 
-test("the Relations card shows each relation in the issue's own words", async (t) => {
-  const cases = [
-    { name: "blocked by", relation: relation("blocked_by", 5, "in_progress"), meta: "Blocked by", status: "In progress" },
-    { name: "blocks", relation: relation("blocks", 3, "todo"), meta: "Blocks", status: "Todo" },
-    { name: "related to", relation: relation("related", 1, "delivered"), meta: "Related to", status: "Delivered" },
-    { name: "duplicates", relation: relation("duplicates", 7, "backlog"), meta: "Duplicates", status: "Backlog" },
-    { name: "duplicated by", relation: relation("duplicated_by", 8, "duplicate"), meta: "Duplicated by", status: "Duplicate" },
-  ];
+// cases are relations, each as the issue names it, and whether it holds the issue back.
+const cases = [
+  { name: "blocked by an open one", relation: relation("blocked_by", "in_progress"), word: "Blocked by", blocks: true, status: "In progress" },
+  { name: "blocked by one that closed", relation: relation("blocked_by", "delivered"), word: "Blocked by", blocks: false, status: "Delivered" },
+  { name: "blocks", relation: relation("blocks", "todo"), word: "Blocks", blocks: false, status: "Todo" },
+  { name: "related to", relation: relation("related", "delivered"), word: "Related to", blocks: false, status: "Delivered" },
+  { name: "duplicates", relation: relation("duplicates", "backlog"), word: "Duplicates", blocks: false, status: "Backlog" },
+  { name: "duplicated by", relation: relation("duplicated_by", "duplicate"), word: "Duplicated by", blocks: false, status: "Duplicate" },
+];
+
+test("the page's Relations show how each issue relates, the issue and its status in words", async (t) => {
   for (const c of cases) {
     await t.test(c.name, () => {
-      const card = relationsCard(page(["issues.read"]), [c.relation]);
-      const [row] = byClass(card, "list-row");
-      const [title] = byClass(row, "list-row-name");
-      assert.equal(title.textContent.trim(), c.relation.issue.identifier + " Write docs");
-      assert.equal(title.getAttribute("href"), "/acme/issues/" + c.relation.issue.identifier);
-      assert.equal(title.children[0].children[0].getAttribute("aria-label"), c.status, "the title starts with the issue's status icon");
-      assert.equal(title.children[0].dataset.statusKey, "issue acme " + c.relation.issue.number, "the icon follows the issue's status");
-      assert.equal(byClass(row, "list-row-meta")[0].textContent, c.meta);
-      assert.equal(byClass(card, "card-meta")[0].textContent, "1 issue");
+      const section = relationsOnPage(page(reader), [c.relation]), [row] = byClass(section, "issue-relation"), link = row.querySelector("a");
+      assert.deepEqual(row.textContent.trim().split(/\s{2,}/), [c.word, "ACME-5 Write docs " + c.status]);
+      assert.deepEqual([link.textContent, link.getAttribute("href")], ["Write docs", "/acme/issues/ACME-5"]);
+      assert.equal(row.classList.contains("issue-relation-blocks"), c.blocks);
+      assert.deepEqual(textsOf(section, ".issue-section-meta"), ["1 issue"]);
+      assert.deepEqual(section.querySelectorAll("button"), [], "a reader changes nothing");
     });
   }
+  await t.test("without one, a writer reads what one is, and a reader sees no section", () => {
+    assert.match(textsOf(relationsOnPage(page(writer), []), ".issue-section-note")[0], /^No relation yet\./);
+    assert.equal(relationsOnPage(page(reader), []), null);
+  });
 });
 
-test("who holds issues.write adds and removes relations, and a reader only reads them", async (t) => {
-  const cases = [
-    { name: "a writer with relations", permissions: ["issues.read", "issues.write"], relations: [relation("related", 1, "todo"), relation("blocks", 3, "todo")],
-      add: true, removes: 2 },
-    { name: "a writer with none", permissions: ["issues.read", "issues.write"], relations: [], add: true, removes: 0, note: true },
-    { name: "a reader with relations", permissions: ["issues.read"], relations: [relation("related", 1, "todo")], add: false, removes: 0 },
-  ];
+test("a writer adds a relation from the page, with the focus on the other issue, and takes one off", async () => {
+  sent.length = 0;
+  const p = page(writer);
+  buttonNamed(relationsOnPage(p, []), "Add a relation").click();
+  const dialog = body.querySelector("dialog"), other = dialog.querySelector("[name=other]");
+  assert.equal(document.activeElement, other);
+  dialog.querySelector("[name=kind]").value = "blocks";
+  other.value = "ACME-1";
+  dialog.querySelector("form").requestSubmit();
+  await settled();
+  buttonNamed(relationsOnPage(p, [relation("blocked_by", "todo")]), "Remove the relation to ACME-5").click();
+  await settled();
+  assert.deepEqual(sent, [["PUT", "/orgs/acme/issues/2/relations/blocks/1", undefined], ["DELETE", "/orgs/acme/issues/2/relations/blocked_by/5", undefined]]);
+  assert.equal(p.refreshed.length, 2);
+});
+
+test("the side panel's Relations say how each issue relates, in red while it blocks this one", async (t) => {
   for (const c of cases) {
     await t.test(c.name, () => {
-      const card = relationsCard(page(c.permissions), c.relations);
-      assert.equal(!!buttonNamed(card, "Add relation"), c.add);
-      assert.equal(card.querySelectorAll("button").filter((x) => x.textContent === "Remove").length, c.removes);
-      assert.equal(byClass(card, "card-note").length, c.note ? 1 : 0);
+      const [line] = byClass(relationsInPanel(page(writer), [c.relation]), "side-line"), [before] = byClass(line, "side-line-before"), [name] = byClass(line, "side-line-name");
+      assert.deepEqual([before.textContent, before.classList.contains("side-line-danger")], [c.word, c.blocks]);
+      assert.deepEqual([name.textContent, name.getAttribute("href")], ["ACME-5 Write docs", "/acme/issues/ACME-5"]);
+      assert.ok(line.querySelectorAll("[aria-label]").some((x) => x.getAttribute("aria-label") === c.status), "its status, by the icon's name");
     });
   }
-  await t.test("a reader sees no card while the issue has no relation", () => {
-    assert.equal(relationsCard(page(["issues.read"]), []), null);
-  });
-  await t.test("Add relation asks for the other issue, with the focus there, and relates the two", async () => {
-    calls = [];
-    const p = page(["issues.read", "issues.write"]);
-    buttonNamed(relationsCard(p, []), "Add relation").click();
-    const dialog = body.children.at(-1);
-    const other = dialog.querySelector('[name="other"]');
-    assert.equal(document.activeElement, other);
-    dialog.querySelector('[name="kind"]').value = "blocks";
-    other.value = "ACME-1";
-    dialog.querySelector("form").dispatchEvent({ type: "submit" });
+  await t.test("a writer adds one and takes one off, and a reader does neither", async () => {
+    sent.length = 0;
+    const p = page(writer), section = relationsInPanel(p, [relation("blocks", "todo")]);
+    buttonNamed(section, "Remove the relation to ACME-5").click();
     await settled();
-    assert.deepEqual(calls, [["PUT", "/v1/orgs/acme/issues/2/relations/blocks/1"]]);
-    assert.equal(p.refreshed.length, 1);
+    assert.deepEqual([sent, p.refreshed.length], [[["DELETE", "/orgs/acme/issues/2/relations/blocks/5", undefined]], 1]);
+    buttonNamed(section, "Add relation").click();
+    assert.ok(body.querySelector("dialog [name=other]"));
+    assert.deepEqual(relationsInPanel(page(reader), [relation("blocks", "todo")]).querySelectorAll("button"), []);
   });
-  await t.test("Remove takes off the relation by its name in the issue's words", async () => {
-    calls = [];
-    const p = page(["issues.read", "issues.write"]);
-    const card = relationsCard(p, [relation("blocked_by", 5, "todo")]);
-    buttonNamed(card, "Remove").click();
-    await settled();
-    assert.deepEqual(calls, [["DELETE", "/v1/orgs/acme/issues/2/relations/blocked_by/5"]]);
-    assert.equal(p.refreshed.length, 1);
+  await t.test("without one, a writer adds the first, and a reader sees no section", () => {
+    assert.deepEqual(textsOf(relationsInPanel(page(writer), []), "button"), ["Add relation"]);
+    assert.equal(relationsInPanel(page(reader), []), null);
   });
-});
-
-test("the header names the open issues that block the issue", async (t) => {
-  const cases = [
-    { name: "none", issue: { blockedBy: [] }, want: [] },
-    { name: "one", issue: { blockedBy: ["ACME-5"] }, want: [["Blocked by ACME-5", "Blocked by ACME-5"]] },
-    { name: "several", issue: { blockedBy: ["ACME-5", "ACME-7", "ACME-9"] }, want: [["Blocked by ACME-5 +2", "Blocked by ACME-5, ACME-7, ACME-9"]] },
-    { name: "status Blocked, with no issue in the way", issue: { status: "blocked", blockedBy: [] }, want: [] },
-    { name: "beside its agent, which waits for a person", issue: { blockedBy: ["ACME-5"], drive: { state: "needs_you", paused: false } },
-      want: [["Blocked by ACME-5", "Blocked by ACME-5"], ["Needs you", "Its agent waits for a person"]] },
-    { name: "an agent that a person paused", issue: { drive: { state: "needs_you", paused: true } }, want: [["Paused", "Its agent is paused"]] },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, () => {
-      const header = issueHeader(page(["issues.read", "issues.write"], c.issue));
-      assert.deepEqual(byClass(header, "issue-mark").map((x) => [x.textContent, x.getAttribute("title")]), c.want);
-    });
-  }
-});
-
-test("Copy issue key follows the key in the header of an issue's page", async (t) => {
-  const copied = [];
-  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { clipboard: { writeText: async (text) => { copied.push(text); } } } });
-  const cases = [
-    { name: "an issue, for a viewer who may change it", permissions: ["issues.read", "issues.write"], issue: {} },
-    { name: "an issue, for a reader", permissions: ["issues.read"], issue: {} },
-    { name: "an epic", permissions: ["issues.read"], issue: { kind: "epic", identifier: "ACME-7", number: 7 } },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, async () => {
-      copied.length = 0;
-      const key = c.issue.identifier ?? issue.identifier;
-      const marks = byClass(issueHeader(page(c.permissions, c.issue)), "issue-marks")[0].children;
-      const button = marks[marks.findIndex((x) => x.tagName === "CODE" && x.textContent === key) + 1];
-      assert.equal(button.getAttribute("aria-label"), "Copy issue key " + key);
-      await button.onclick();
-      assert.deepEqual(copied, [key]);
-    });
-  }
 });
 
 test("the Status menu's Duplicate asks which issue the issue duplicates", async (t) => {
   await t.test("every other status saves at once", () => {
     const chosen = [];
     const items = statusItems(page(["issues.write"]), (value, patch) => chosen.push([value.map((x) => x.textContent ?? x).join(""), patch]));
-    assert.deepEqual(items.map((x) => x.textContent), ["Backlog", "Todo", "In progress", "Blocked", "In review", "Merged", "Delivered", "Canceled", "Duplicate"]);
+    assert.deepEqual(items.map((x) => x.textContent), ["Backlog", "Todo", "In progress", "Blocked", "In review", "Merged", "Delivered", "Canceled", "Duplicate of…"]);
     items.find((x) => x.textContent === "In review").click();
     assert.deepEqual(chosen, [["In review", { status: "in_review" }]]);
   });
   await t.test("Duplicate opens the dialog, which relates the issue to the one named", async () => {
-    calls = [];
+    sent.length = 0;
     const chosen = [];
     const p = page(["issues.write"]);
-    statusItems(p, (word, patch) => chosen.push([word, patch])).find((x) => x.textContent === "Duplicate").click();
+    statusItems(p, (word, patch) => chosen.push([word, patch])).find((x) => x.textContent === "Duplicate of…").click();
     assert.deepEqual(chosen, []);
     const dialog = body.children.at(-1);
     assert.equal(byClass(dialog, "dialog-title")[0].textContent, "Mark ACME-2 a duplicate");
     dialog.querySelector("input").value = "ACME-1";
     dialog.querySelector("form").dispatchEvent({ type: "submit" });
     await settled();
-    assert.deepEqual(calls, [["PUT", "/v1/orgs/acme/issues/2/relations/duplicates/1"]]);
+    assert.deepEqual(sent, [["PUT", "/orgs/acme/issues/2/relations/duplicates/1", undefined]]);
     assert.equal(p.refreshed.length, 1);
     assert.equal(body.children.includes(dialog), false);
   });
@@ -174,75 +120,4 @@ test("the Status menu's Duplicate asks which issue the issue duplicates", async 
     statusItems(page(["issues.write"], { status: "duplicate" }), () => assert.fail("saved")).find((x) => x.textContent === "Duplicate").click();
     assert.equal(body.children.length, before);
   });
-});
-
-test("the activity says what was done to a relation, and to the repository", async (t) => {
-  const cases = [
-    { name: "blocked by, added", e: { kind: "issue.relation_added", relation: { kind: "blocked_by", identifier: "ACME-5" } }, want: "marked it blocked by ACME-5" },
-    { name: "duplicates, removed", e: { kind: "issue.relation_removed", relation: { kind: "duplicates", identifier: "ACME-1" } }, want: "unmarked it a duplicate of ACME-1" },
-    { name: "related, the other issue deleted since", e: { kind: "issue.relation_removed", relation: { kind: "related", identifier: "ACME-3", deleted: true } },
-      want: "unrelated it from ACME-3, since deleted," },
-    ...[["from one repository to another", "web", "api", "moved it from web to api"], ["to a repository, from none or from one the viewer doesn't read", "", "api", "moved it to api"],
-      ["to a repository the viewer doesn't read", "web", "", "moved it out of web"], ["between two they don't read", "", "", "moved it to another repository"]]
-      .map(([name, from, to, want]) => ({ name: "moved " + name, e: { kind: "issue.changed", changes: [{ field: "repository", from, to }] }, want })),
-    { name: "a relation to an issue the viewer doesn't read", e: { kind: "issue.relation_added" }, want: "changed its relations" },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, () => assert.deepEqual([eventWords(issue, c.e)].flat(), [c.want]));
-  }
-});
-
-test("the activity says what was done to a file", async (t) => {
-  const artifact = { id: "a1", title: "crash.log" };
-  const cases = [
-    { name: "added", e: { kind: "issue.artifact_added", artifact }, want: "added “crash.log”" },
-    { name: "opened", e: { kind: "issue.artifact_opened", artifact }, want: "opened “crash.log” to everyone who can read this" },
-    { name: "closed", e: { kind: "issue.artifact_closed", artifact }, want: "closed “crash.log” to those it isn't shared with" },
-    { name: "removed, which names it no more", e: { kind: "issue.artifact_removed", artifact: { id: "a1" } }, want: "removed an artifact" },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, () => assert.equal(eventWords(issue, c.e), c.want));
-  }
-});
-
-test("the activity says how the work of the issue's agent went", async (t) => {
-  const [dana, builder] = [{ id: "u1", displayName: "Dana" }, { id: "a1", displayName: "Builder", isAgent: true }];
-  const drive = (more) => ({ agentName: "Builder", ...more });
-  const cases = [
-    { name: "a plan", e: { kind: "issue.drive_needs_you", actor: builder, drive: drive({ needs: "approval", plan: 2 }) }, want: "Builder posted plan 2" },
-    { name: "a question", e: { kind: "issue.drive_needs_you", actor: builder, drive: drive({ needs: "answer" }) }, want: "Builder asked a question" },
-    { name: "a task that stopped by itself", e: { kind: "issue.drive_needs_you", drive: drive({ needs: "resume" }) }, want: "Builder stopped before the work was done" },
-    { name: "a task a person cancelled", e: { kind: "issue.drive_needs_you", actor: dana, drive: drive({ needs: "resume" }) }, want: "Dana stopped Builder’s task" },
-    { name: "a yes", e: { kind: "issue.drive_approved", actor: dana, drive: drive({ plan: 2 }) }, want: "Dana approved plan 2" },
-    { name: "changes", e: { kind: "issue.drive_changes_asked", actor: dana, drive: drive({ plan: 1 }) }, want: "Dana asked for changes to plan 1" },
-    { name: "a pause", e: { kind: "issue.drive_paused", actor: dana, drive: drive() }, want: "Dana paused Builder" },
-    { name: "going on, by someone who left since", e: { kind: "issue.drive_resumed", drive: drive() }, want: "Someone since gone resumed Builder" },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, () => {
-      const [words] = byClass(issueActivity(issue, [{ at: "2026-12-27T10:00:00Z", ...c.e }]), "event-words");
-      assert.equal(words.textContent, c.want);
-    });
-  }
-});
-
-test("the activity says who imported an issue", () => {
-  assert.equal(eventWords(issue, { kind: "issue.imported" }), "imported ACME-2");
-});
-
-test("the activity names the branch behind a move its branches made", async (t) => {
-  const moved = { field: "status", from: "in_progress", to: "in_review" };
-  const cases = [
-    { name: "a review", e: { kind: "issue.changed", changes: [moved], statusOrigin: "branches", cause: { repository: "website", branch: "feature", event: "reviewed" } },
-      want: ["moved it to In review", ", because website/feature got a review"] },
-    { name: "a change by hand", e: { kind: "issue.changed", changes: [moved], statusOrigin: "hand" }, want: ["moved it to In review"] },
-    { name: "a move an epic's issues made", e: { kind: "issue.changed", changes: [moved], statusOrigin: "issues", cause: { issue: "ACME-5", event: "joined" } },
-      want: ["moved it to In review", ", because ACME-5 joined it"] },
-    { name: "an issue put in an epic", e: { kind: "issue.changed", changes: [{ field: "epic", from: "", to: "ACME-4" }] }, want: ["put it in epic ACME-4"] },
-    { name: "an issue moved to another epic", e: { kind: "issue.changed", changes: [{ field: "epic", from: "ACME-4", to: "ACME-7" }] }, want: ["moved it from epic ACME-4 to ACME-7"] },
-    { name: "an issue taken out of an epic", e: { kind: "issue.changed", changes: [{ field: "epic", from: "ACME-4", to: "" }] }, want: ["took it out of epic ACME-4"] },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, () => assert.deepEqual(eventWords(issue, c.e), c.want));
-  }
 });

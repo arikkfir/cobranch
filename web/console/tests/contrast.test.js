@@ -201,7 +201,7 @@ test("the text of what opens over a page passes AA, on a row pointed at or press
 });
 
 test("what is written on glass passes AA whatever scrolls under it, and so does an icon", async (t) => {
-  const glass = [".island, .phone-header, .phone-bar", "background"];
+  const glass = [".island, .phone-header, .phone-bar, .phone-actions", "background"];
   const cases = [
     { name: "an organization's name", text: ["shell", ".island-start > .island-name", "color"] },
     { name: "the button of an organization's name, a place pointed at and an icon button", text: ["actions", ".button, .icon-button, .title-menu, .segment, .facet, .tile, .settings-tile, .link-card", "color"] },

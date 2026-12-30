@@ -8,9 +8,9 @@
 import { h } from "../dom.js";
 import { capitalized } from "../format.js";
 import { icon } from "../icons.js";
-import { closeMenu } from "../menu.js";
+import { closeMenu, opens } from "../menu.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton, setIcon, showBusy, showReady } from "./actions.js";
-import { choicesButton, menuButton, menuItem, popoverButton } from "./overlay.js";
+import { choicesButton, menuButton, menuItem, popoverButton, searchMenu } from "./overlay.js";
 import { key } from "./status.js";
 
 // classes are the names that hold, those a condition leaves out aside.
@@ -76,10 +76,13 @@ export function showChoices(el, choices, value) {
 export const selectBox = (el) => h("div", { class: "field-select" }, el, icon("chevron-down"));
 
 // pickField is a Field for any of several choices: what content answers, where they are picked, opens under it as wide as it,
-// in a Popover that name names. showPicked has it say words, those picked, or, with none, empty.
-export function pickField(content, { name, size = "s", class: layoutClass, ...attrs } = {}) {
-  const el = h("button", { class: classes("field", "field-" + size, layoutClass), type: "button", ...attrs });
-  return selectBox(popoverButton(el, content, { name, box: el, maxHeight: 280 }));
+// in a Popover that name names. With searched, that is a Search field and the rows it finds, in a Menu (searchMenu).
+// showPicked has it say words, those picked, or, with none, empty.
+export function pickField(content, { name, size = "s", searched = false, class: layoutClass, ...attrs } = {}) {
+  const el = h("button", { class: classes("field", "field-" + size, layoutClass), type: "button", ...attrs }), opening = { box: el, maxHeight: 280 };
+  if (!searched) return selectBox(popoverButton(el, content, { name, ...opening }));
+  el.setAttribute("aria-haspopup", "dialog");
+  return selectBox(opens(el, () => searchMenu(name, ...content(), { isOfField: true }), opening));
 }
 export function showPicked(field, words, empty) {
   const el = field.querySelector("button");
@@ -293,7 +296,8 @@ export const showRefusal = (el, why) => el.closest(".sentence")?.querySelector("
 // value is what the words stand for, and wordsOf the words for a value, where the two aren't the same. save takes the
 // value picked or typed, then for picks those added and those removed, and answers once it is kept. The word shows what it
 // will be meanwhile, and then a check for two seconds, or goes back to what it was, or to the value that the refusal
-// holds, which somebody else gave it meanwhile (lib/settingvalues.js). Without save or opens, for who may not change it, it
+// holds, which somebody else gave it meanwhile (lib/settingvalues.js). A refusal whose isKept is false holds one that stands
+// though it wasn't kept: picking it again tries again. Without save or opens, for who may not change it, it
 // is plain. code sets it as code, and state, saving or saved, is what it starts in, if anything.
 export function editableWord(name, words, { choices, asks, picks, keepOne, why, field, opens, save, code, state, class: layoutClass,
   value = picks ? picks.filter((one) => one.checked).map((one) => one.id) : choices?.find((choice) => choice[1] === words)?.[0] ?? words, wordsOf = (one) => choices?.find((choice) => choice[0] === one)?.[1] ?? one } = {}) {
@@ -313,7 +317,7 @@ export function editableWord(name, words, { choices, asks, picks, keepOne, why, 
     several?.forEach((one) => { one.checked = held.includes(one.id); });
   };
   // The check of a change ends two seconds after it, unless a later change has drawn the word since.
-  let changeCount = 0;
+  let changeCount = 0, isKept = true;
   const change = async (next, ...parts) => {
     const count = ++changeCount;
     showRefusal(el);
@@ -321,17 +325,19 @@ export function editableWord(name, words, { choices, asks, picks, keepOne, why, 
     try {
       await save(next, ...parts);
     } catch (err) {
+      isKept = err.isKept ?? true;
       if (Object.hasOwn(err, "value")) hold(err.value);
       show(words);
       throw err;
     }
+    isKept = true;
     hold(next);
     show(words, "saved");
     setTimeout(() => { if (count === changeCount) show(words); }, 2000);
   };
   const refuse = (err) => showRefusal(el, capitalized(err.message));
   const close = () => { closeMenu(); el.focus(); };
-  const choose = (one) => { if (one !== value && !asks?.(one, () => change(one))) change(one).catch(refuse); };
+  const choose = (one) => { if ((one !== value || !isKept) && !asks?.(one, () => change(one))) change(one).catch(refuse); };
   const items = () => choices.map(([one, said]) => menuItem(said, { checked: one === value, onclick: () => choose(one) }));
   const pickSeveral = (added, removed, picked) => change(picked.map((one) => one.id), added, removed).catch(refuse);
   // A panel that was closed before its change was refused can't say why, so the Sentence does.

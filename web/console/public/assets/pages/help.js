@@ -8,7 +8,6 @@ import { componentIndex } from "../lib/componentindex.js";
 import { conversationSpecimens } from "../lib/conversationspecimens.js";
 import { dataSpecimens } from "../lib/dataspecimens.js";
 import { icon } from "../lib/icons.js";
-import { agentStateWord } from "../lib/issues.js";
 import { overlaySpecimens } from "../lib/overlayspecimens.js";
 import { paletteSpecimens } from "../lib/palettespecimens.js";
 import { answerLine, planAsks } from "../lib/plan.js";
@@ -22,10 +21,9 @@ import { subjectLine } from "../lib/subjectline.js";
 import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
 import { aiButton, changeNote, chooseSegment, chooseTile, dangerButton, destructiveButton, facet, facets, filterChip, ghostButton, iconButton, inverseButton, link, linkCards, primaryButton, secondaryButton,
   segmentedControl, settingButton, settingsTiles, showBusy, softButton, tile, tiles, titleMenu, valueButton } from "../lib/ui/actions.js";
-import { card, cardBody, emptyState, fact, factsOf, hero, notice, pageHeader, sectionTitle } from "../lib/ui/containers.js";
+import { card, cardBody, emptyState, hero, notice, pageHeader, sectionTitle } from "../lib/ui/containers.js";
 import { checkbox, clearSearch, copyField, dateField, editableWord, fieldRow, formField, groupField, option, optionsField, pickField, radio, searchField, select, selectBox, sentence, sentences, showError, showPicked, showRefusal, swatches, switchControl, textArea, textField, wordPanel } from "../lib/ui/forms.js";
 import { menuGroup, menuItem, popover } from "../lib/ui/overlay.js";
-import { agentAvatar } from "../lib/ui/people.js";
 import { pill } from "../lib/ui/status.js";
 
 // Help: the Console's reference pages, behind the sign-in. /help is the index of every component by its name in the Figma
@@ -288,11 +286,6 @@ function sentenceSpecimens() {
     h("div", { class: "specimens-row" }, panel(), panel(null, true), panel("What is wrong, and what to do"))]);
 }
 
-// agentAtWork is the agent that works on an issue, whose plan waits for a yes.
-const agentAtWork = () => card({ lead: agentAvatar("Builder", { size: 24 }), title: "Builder", actions: ghostButton("Pause", { size: "xs", glyph: "pause" }), class: "agent-at-work" },
-  factsOf(fact("State", agentStateWord("needs_you")), fact("Plan", h("span", {}, link("Version 1", "#", { inSentence: true }), ", waits for a yes")),
-    fact("Task", link("#41", "#")), fact("Assigned", "12 minutes ago by Arik Kfir")));
-
 // planAnswers are what became of a plan in each of its states: it waits for the viewer, with its actions, then with what
 // they ask for, or for someone else, then answered, replaced and closed.
 const planAnswers = () => {
@@ -308,7 +301,7 @@ const planAnswers = () => {
 function patterns() {
   return section("Patterns", "What recurs across screens, composed from the components above.",
     [["Filters", ".filters .filters-count"], ["Resize handle", ".resize-handle .resize-handle-grip"],
-      ["Row branch", ".row-branch"], ["Agent at work", ".agent-at-work"], ["Plan", ".plan-answer .plan-answer-line .plan-answer-actions .plan-answer-form"],
+      ["Row branch", ".row-branch"], ["Plan", ".plan-answer .plan-answer-line .plan-answer-actions .plan-answer-form"],
       ["Inline code", ".inline-code .code-marks-box .code-marks .code-marks-span"], ["Branch link", ".branch-link"], ["Subject line", ".subject-line"]],
     () => [h("div", { class: "specimens-fields" }, h("p", { class: "muted-paragraph" }, "Where does ", h("code", { class: "inline-code" }, "writeStatus"), " keep the branch status?"),
       markCode(textArea({ value: "Is `ask.busy` covered by a test?", rows: 2, "aria-label": "Inline code as it is typed" }))),
@@ -320,5 +313,5 @@ function patterns() {
     h("div", { class: "filters" }, searchField("Filter by name", () => {}, { class: "filters-search" }),
       h("span", { class: "filters-count" }, "5 keys · 1 revoked")),
     h("div", { class: "resize-handle", role: "separator", tabindex: "0", "aria-orientation": "vertical", "aria-label": "Resize handle" }, h("span", { class: "resize-handle-grip" })),
-    agentAtWork(), card({}, cardBody(planAnswers()))]);
+    card({}, cardBody(planAnswers()))]);
 }

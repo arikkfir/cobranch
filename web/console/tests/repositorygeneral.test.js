@@ -62,13 +62,14 @@ test("Settings open on what the repository is, over the part that shows, with a 
   assert.deepEqual([["nothing"], ["access", "more"]].map(settings.accepts), [false, false]);
 });
 
-test("Settings whose rules can't be read still open, and say so", async () => {
-  for (const [failing, said] of [["/settings-summary", "web, its settings. How they stand couldn’t be read."], ["/branches/main", "web is private. One webhook fails."]]) {
-    statuses[path + failing] = 500;
+test("Settings whose rules can't be read still open, and a main that isn't there asks for nothing", async () => {
+  // What was read before a failure stays, as on any page drawn again.
+  const before = "web is private, and main asks for green checks and one approval. One webhook fails.";
+  await settings.default(contextOf(web));
+  for (const { failing, status, said } of [{ failing: "/settings-summary", status: 500, said: before }, { failing: "/branches/main", status: 500, said: before }, { failing: "/branches/main", status: 404, said: "web is private. One webhook fails." }]) {
+    statuses[path + failing] = status;
     const [opening, card] = await settings.default(contextOf(web));
-    // The first keeps what was read before it, as a page drawn again does.
-    assert.equal(card.querySelectorAll(".sentence-words").length, 3, said + " General says nothing of a merge.");
-    if (failing === "/branches/main") assert.equal(opening.querySelector("h1").textContent, said);
+    assert.deepEqual([opening.querySelector("h1").textContent, card.querySelectorAll(".sentence-words").length], [said, 3], failing + " answers " + status + ", and General says nothing of a merge");
     delete statuses[path + failing];
   }
 });

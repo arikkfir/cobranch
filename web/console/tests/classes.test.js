@@ -227,7 +227,7 @@ function drawnData() {
     tableRow, takingCellClass, tickCell, tickColumn, timeCell } = data;
   const states = ["done", "live", "now", "agent", "needs-you", "ready", "failed", "dry", "next"].map((state) => ({ state, word: "Stop", note: "Now" }));
   const went = ["Push", "Live"].map((word, i) => ({ state: i ? "next" : "done", word }));
-  return [...["large", "medium", "slim", "numbered", "vertical", "small", "mini", "row"].map((size) => lineOfStops("Steps", states, { size })), ...[[states, went], [states]].map((columns) => columnsOfStops("Roots", columns.map((stops) => ({ caption: "First", went: true, stops })))),
+  return [...["large", "medium", "slim", "numbered", "vertical", "small", "mini", "wide", "row"].map((size) => lineOfStops("Steps", states, { size })), ...[[states, went], [states]].map((columns) => columnsOfStops("Roots", columns.map((stops) => ({ caption: "First", went: true, stops })))),
     objectChanges("What it holds", ["neutral", "info", "success", "warning", "danger"].map((tone) => objectChange({ tone, glyph: "x", name: "worker", detail: "1 of 2 ready", word: "Unwell", error: "It ran out of memory." }))),
     rail("Branches", [{ name: "Checks", branches: [{ name: "#1", reason: "Ready", tone: "success", agent: true }], more: { words: "+4", says: "4 more at Checks", href: "/" } }], { tone: "success", glyph: "circle-check", words: "Live" }, { size: "small" }),
     ...["large", "small"].map((size) => railRows("Repositories", ["Push", "main"], ["info", "success", "warning", "ai"].map((tone) => railRow({ glyph: "folder-git-2", tone, owner: { words: "acme", href: "/acme" }, title: "api", href: "/acme/api", meta: "Serves", state: { tone: "neutral", glyph: "circle-dot", words: "No commits yet" }, moving: "2 moving", waits: "1 needs you", faces: "NL", note: "Pushed 4 min ago" })), { size, note: "Each dot is a branch" })),
@@ -252,15 +252,15 @@ function drawnOverlays() {
   showDraftFact(status, "Status", { shown: "Todo" });
   showDraftFact(labels, "Labels", { shown: [] });
   return [menu("More", [menuGroup("Name", [menuItem("Rename", { glyph: "pencil", tail: "3" }), menuItem("Status", { checked: true }), menuItem("rotate.go", { code: true })]), menuDivider(), menuItem("Archive", { danger: true, why: "It is main." }), menuNote("It asks first.")]),
-    filesMenu(fileItem("web/app.js", [4])), searchMenu("Labels", "", []), popover("Clone", []), tooltip("Copy"), ...[false, true].map((wide) => dialog({ title: "Invite someone", body: dialogNote("By email."), action: "Invite", lead: "Skip", wide }).el), fullSizeDialog("Diagram", ""),
+    filesMenu(fileItem("web/app.js", [4])), searchMenu("Labels", "", []), searchMenu("Repository", "", [], { isOfField: true }), popover("Clone", []), tooltip("Copy"), ...[false, true].map((wide) => dialog({ title: "Invite someone", body: dialogNote("By email."), action: "Invite", lead: "Skip", wide }).el), fullSizeDialog("Diagram", ""),
     dialog({ draft: true, title: "A new issue", body: [draftWords(draftSubject({}), draftText({})), draftFacts("Properties", [status, labels])], action: "Create", other: draftAgentButton("Give it") }).el,
     dialog({ title: "Labels", body: dialogRows("Labels", [dialogRow({ tag: "bug", words: "What is wrong", aside: "2 issues", href: "/" })]), foot: dialogAdd({ name: dialogAddName({}) }, "Add") }).el];
 }
 function drawnShell() {
-  const { crumbTrail, island, islandMenu, islandSearch, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneBar, phoneHeader } = shell;
+  const { crumbTrail, island, islandMenu, islandSearch, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneActions, phoneBar, phoneHeader } = shell;
   const rows = () => [], held = { homeHref: "/", search: islandSearch("⌘K"), conversation: "Conversation", organization: { name: "Acme", rows }, places: [{ name: "Issues", href: "/issues", glyph: "circle-dot", rows }], currentHref: null, viewer: { name: "Noa Levi", rows } };
   const signedOut = { ...held, organization: { name: "Acme" }, viewer: { signInHref: "/sign-in" } };
-  return [...[held, signedOut].flatMap((now) => [island(now).el, phoneHeader(now).el]), phoneHeader({ ...held, parent: { name: "Issues", href: "/issues" }, more: rows }).el, phoneBar(held).el,
+  return [...[held, signedOut].flatMap((now) => [island(now).el, phoneHeader(now).el]), phoneHeader({ ...held, parent: { name: "Issues", href: "/issues" }, more: rows }).el, phoneBar(held).el, phoneActions().el,
     islandMenu("Issues", [latestIssue("KF-1", "A title"), latestRepository("api", { visibility: ["globe", "Public"] }), latestAgent("Builder", { works: "fixing #1" }), latestAgent("Reviewer"), organizationChoice("Acme", { current: true }), menuSetting("Theme", ""), ["loading", "failed"].map((state) => latestRows("issues", [], { state }))]),
     crumbTrail([{ label: "Acme", href: "/" }, { label: "KF-1", code: true }], { copyButton: "Copy" }),
     crumbTrail([{ label: "web", href: "/", beside: { name: "Repositories beside web", rows } }, { label: "a.go", beside: { name: "Files beside a.go", rows } }])];

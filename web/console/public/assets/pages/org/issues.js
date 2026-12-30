@@ -46,7 +46,7 @@ const namesIssue = (sub) => !!sub && !["new", "labels", "views"].includes(sub);
 // and an issue's page to anyone else too: a visitor reads the issues of the repositories it makes public, one by one, and the API answers no other.
 export const allowed = (can, sub, org) => (!visiting(org) && holdsIssues(org, "issues.read")) || namesIssue(sub);
 // crumbs names the list, whose own title says where the viewer is, New issue and the labels over it too, or an issue; a visitor's issue
-// alone, until its page names its repository's issues before it (visitorCrumbs), since a visitor has no list of the
+// alone, until its page names its repository's issues before it (issueCrumbs), since a visitor has no list of the
 // organization's.
 export const crumbs = ({ org, sub }) => visiting(org) ? [{ label: sub, code: true }] : [{ label: "Issues", href: base + org.slug + "/issues", trailHidden: !namesIssue(sub) },
   ...(namesIssue(sub) ? [{ label: sub, code: true }] : [])];

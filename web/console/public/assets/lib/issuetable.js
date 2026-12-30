@@ -16,7 +16,7 @@ import { copyBranchName } from "./code.js";
 import { h, putChildren } from "./dom.js";
 import { since, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
-import { assigneeItems, choiceItems, labelChoices, propertyValue } from "./issue.js";
+import { assigneeItems, choiceItems, labelChoices, propertyValue } from "./issuefacts.js";
 import { handOrdered, placeIn, placeItem, takeDrags } from "./issuedrag.js";
 import { changeIssue, clickedIssue, createGroups, drawItems, issueAPIPath, issueOf, keyedIssue, leafOf, loadAgain, markSelection, noteWords, placeLeaves, selectIssue, selectNone, showGroups,
   shownNumbers, showSaved, stopGroups } from "./issuegroups.js";
