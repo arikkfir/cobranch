@@ -112,6 +112,26 @@ test("a property's menu offers each choice with its icon, and shows the one pick
   }
 });
 
+test("the epic of an issue opens from its properties: from its menu for a writer, and for a reader as a link", async (t) => {
+  const changes = { epic: { number: 7, identifier: "ACME-7", title: "Billing" } };
+  const drawn = { "the side panel": (permissions) => factsOf(permissions, changes).rows.get("Epic"), "the page": (permissions) => {
+    const row = factsRow(pageOf(permissions, changes).page, []);
+    body.replaceChildren(row);
+    return row;
+  } };
+  for (const [place, draw] of Object.entries(drawn)) {
+    await t.test("a writer, " + place, () => {
+      const last = opened(draw(["issues.read", "issues.write"]).querySelector('[aria-label="Epic: change it"]')).at(-1);
+      assert.deepEqual([last.textContent, last.getAttribute("href"), last.hasAttribute("data-nav")], ["Open ACME-7", "/acme/issues/ACME-7", true]);
+    });
+    await t.test("a reader, " + place, () => {
+      const [epic] = draw(["issues.read"]).querySelectorAll("a");
+      assert.deepEqual([epic.textContent, epic.getAttribute("href"), epic.getAttribute("title")], ["Billing", "/acme/issues/ACME-7", "In epic ACME-7"]);
+    });
+  }
+  await t.test("one in no epic opens none", () => assert.equal(opened(factsOf(["issues.read", "issues.write"]).rows.get("Epic").querySelector("button")).some((row) => row.textContent.startsWith("Open")), false));
+});
+
 test("the page has the properties side by side, those set and, for a writer, those to set", async (t) => {
   const set = { labels: [{ id: "l1", name: "bug", color: "red" }], assignee: { id: "u1", displayName: "Alice", username: "alice" }, epic: { number: 7, identifier: "ACME-7", title: "Billing" }, repository: { id: "r1", slug: "website" }, createdBy: { id: "u1", displayName: "Alice", username: "alice" } };
   const unset = { priority: "none", estimate: "none", repository: { id: "r2", slug: "infra" } }, year = new Date().getFullYear();

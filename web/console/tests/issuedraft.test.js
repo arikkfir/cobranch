@@ -39,12 +39,12 @@ const issue = { id: "i2", identifier: "ACME-2", number: 2, kind: "issue", title:
   description: "Saved", descriptionFormat: "markdown", descriptionHTML: "<p>Saved</p>" };
 const byClass = (el, name) => el.querySelectorAll("." + name);
 const buttonNamed = (el, words) => el.querySelectorAll("button").find((x) => x.textContent.trim() === words);
-let refreshedCount = 0;
+let refreshedCount = 0, refreshErr = null; // how often the page was read again, and why it can't be
 
 // editor opens the issue's Edit dialog, and answers its parts: its subject line, its text and their box, its views, preview's
 // words, and the description among them.
 function editor() {
-  editButton({ org: { id: "o1", slug: "acme", name: "Acme" }, issue, can: () => true, refresh: () => { refreshedCount++; }, fail: (err) => assert.fail(err), path: place, tag: '"1"' }, (attrs) => ghostButton("Edit", attrs)).click();
+  editButton({ org: { id: "o1", slug: "acme", name: "Acme" }, issue, can: () => true, refresh: async () => { refreshedCount++; if (refreshErr) throw refreshErr; }, fail: (err) => assert.fail(err), path: place, tag: '"1"' }, (attrs) => ghostButton("Edit", attrs)).click();
   const dialog = body.querySelectorAll("dialog").at(-1), [box, shown] = byClass(dialog, "draft-words");
   return { dialog, box, shown, text: box.querySelectorAll("textarea").at(-1), subject: dialog.querySelector(".draft-subject"), write: buttonNamed(dialog, "Write"), preview: buttonNamed(dialog, "Preview"),
     description: () => shown.querySelector(".issue-description") };
@@ -56,7 +56,7 @@ const fromFrame = (frame, data) => tellWindow({ type: "message", source: frame.c
 
 beforeEach(() => {
   body.querySelectorAll("dialog").forEach((el) => el.remove());
-  [sent.length, refreshedCount] = [0, 0];
+  [sent.length, refreshedCount, refreshErr] = [0, 0, null];
   for (const all of [answers, statuses]) for (const path of Object.keys(all)) delete all[path];
 });
 
@@ -205,6 +205,18 @@ test("Edit keeps the words when someone changed the issue meanwhile, and then sa
   await settled();
   globalThis.fetch = heard;
   assert.deepEqual([tags, e.dialog.open], [['"1"', '"4"'], false]);
+});
+
+test("Edit says that someone changed the issue even where the page under it can't be read again", async () => {
+  answers[place] = { version: 4 };
+  refreshErr = new Error("The page can't be read");
+  const e = editor(), heard = globalThis.fetch;
+  globalThis.fetch = (url, options = {}) => (options.method === "PATCH" ? Promise.resolve(response(412, { title: "Changed" })) : Promise.resolve(response(200, { version: 4 })));
+  e.dialog.querySelector("form").requestSubmit();
+  await settled();
+  await settled();
+  globalThis.fetch = heard;
+  assert.match(e.dialog.querySelector(".notice-warning").textContent, /^Someone changed it meanwhile/);
 });
 
 test("a viewer who may not write the issue has no Edit", () => {

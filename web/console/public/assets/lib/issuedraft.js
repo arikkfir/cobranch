@@ -98,7 +98,7 @@ function editIssue({ org, issue, path, tag: shownTag, refresh, fail }) {
     } });
   const overtaken = async () => {
     tag = '"' + (await api("GET", path)).version + '"';
-    refresh();
+    refresh().catch(() => {}); // the warning says enough where theirs can't be read
     el.querySelector(".dialog-actions [type=submit]").replaceChildren("Save mine");
     return Object.assign(new Error("What you wrote is still here. Saving puts it in place of theirs, and Cancel shows theirs."), { title: "Someone changed it meanwhile", tone: "warning" });
   };

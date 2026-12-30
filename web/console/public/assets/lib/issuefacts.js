@@ -5,14 +5,15 @@ import { taskPage, worksIn } from "./agent.js";
 import { h } from "./dom.js";
 import { capitalized, monthDay, since, whenExactly } from "./format.js";
 import { shareDialog } from "./issueshare.js";
-import { epicItems, epicValue, issueStatuses, labelPill, mayMove, moveDialog, propertyIcon, statusItems } from "./issues.js";
+import { epicItems, epicValue, issuePath, issueStatuses, labelPill, mayMove, moveDialog, propertyIcon, statusItems } from "./issues.js";
 import { issueEstimates, issuePriorities } from "./issueviews.js";
 import { labelsLink } from "./labels.js";
 import { principalAvatar, principalParts } from "./principal.js";
-import { me } from "./state.js";
+import { base, me } from "./state.js";
+import { subjectLine } from "./subjectline.js";
 import { link, valueButton } from "./ui/actions.js";
 import { fact, noValue } from "./ui/containers.js";
-import { choicesButton, menuButton, menuItem, menuNote, showSaving } from "./ui/overlay.js";
+import { choicesButton, menuButton, menuDivider, menuItem, menuNote, showSaving } from "./ui/overlay.js";
 import { agentAvatar, personAvatar, unclaimedAvatar } from "./ui/people.js";
 import { statusWord } from "./ui/status.js";
 
@@ -98,9 +99,16 @@ function issueProperties(page, size, shown) {
     listed("Size", "estimate"),
     { name: "Assignee", isSet: Boolean(issue.assignee), el: changed("Assignee", propertyValue("assignee", issue), (choose) => assigneeItems({ members, agents: offered }, issue.assignee?.id ?? null, choose)) },
     { name: "Labels", isSet: labelIDs.length > 0, el: labelsEl },
-    issue.kind === "epic" ? null : { name: "Epic", isSet: Boolean(issue.epic), el: changed("Epic", propertyValue("epic", issue), (choose) => epicItems(epics, issue.epic?.number ?? null, choose)) },
+    issue.kind === "epic" ? null : { name: "Epic", isSet: Boolean(issue.epic), el: epicOf(page, epics, write, size) },
     { name: "Repository", isSet: true, el: repositoryOf(page, repositories, size) },
   ].filter(Boolean);
+}
+
+// epicOf is the epic of page's issue: for a writer as a menu of epics, which opens it too, and for a reader a link to it.
+function epicOf({ org, issue, save }, epics, isWriter, size) {
+  const { epic } = issue, opens = epic && { href: base + issuePath(org, epic).slice(1), "data-nav": "" };
+  if (!isWriter) return epic ? [propertyIcon("epic"), link(subjectLine(epic.title), opens.href, { ...opens, title: "In epic " + epic.identifier })] : epicValue(null);
+  return valueMenu("Epic", epicValue(epic), (choose) => [...epicItems(epics, epic?.number ?? null, choose), ...(epic ? [menuDivider(), menuItem("Open " + epic.identifier, { glyph: "arrow-right", ...opens })] : [])], save, size);
 }
 
 // repositoryOf is the repository of page's issue, among repositories, those that the viewer reads, as a menu of those to which
