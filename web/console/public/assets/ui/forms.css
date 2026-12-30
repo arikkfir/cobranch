@@ -137,6 +137,7 @@
    under them why a change to one was refused. */
 .sentences { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-14); max-width: 880px; }
 .sentence { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.sentence-words > strong { font: var(--text-lead-semibold); }
 .sentence-words { margin: 0; color: var(--color-fg-default); font: var(--text-lead-regular); }
 .sentence-joint { white-space: nowrap; }
 .sentence-joint > * { white-space: normal; }
