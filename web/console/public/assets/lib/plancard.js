@@ -27,8 +27,10 @@ const changesField = () => mentionMenu(textArea({ required: true, maxlength: 200
 
 // planCard is the card of the plan of drive that waits, whose message the viewer may read, or null once it was deleted: els, and
 // actions, its answers for a phone's foot, where the card has none. kept.check hears that the issue changed: a plan that somebody
-// answered while the viewer wrote what should change says so, and keeps their words.
-export function planCard(page, drive, message, kept) {
+// answered while the viewer wrote what should change says so, and keeps their words. onClose is for a card that opened under the issue's
+// row on its epic's page (lib/epicplans.js): it names the issue, closes, and asks what should change in a dialog, since the row may be
+// drawn again meanwhile.
+export function planCard(page, drive, message, kept, { onClose = null } = {}) {
   const { org, issue, path, refresh } = page, plan = waitingPlan(drive), name = drive.agent.displayName, before = drive.plans.findLast(({ state }) => state === "changes_asked");
   const directs = directsAgents(page.can), isGone = !plan.body, refused = h("div", { hidden: true }), answers = h("div", { class: "plan-card-answers" });
   const foot = h("p", { class: "issue-journey-foot" });
@@ -83,6 +85,7 @@ export function planCard(page, drive, message, kept) {
     answers.replaceChildren(...actions);
     foot.replaceChildren(words);
   };
+  const closes = onClose && ghostButton("Close", { size: "l", onclick: onClose });
   const askWord = isGone ? "Ask for another plan" : "Ask for changes";
   const askHere = () => {
     text = changesField();
@@ -94,7 +97,7 @@ export function planCard(page, drive, message, kept) {
     "Your words are a reply under the plan. " + name + " answers with plan " + (plan.number + 1) + ", and still pushes nothing before a yes.");
     text.focus();
   };
-  // On a phone a sheet asks, over the card: what the card then says, it says under the sheet.
+  // On a phone, and over an epic, a sheet asks, over the card: what the card then says, it says under the sheet.
   const askInSheet = () => {
     const field = changesField();
     openDialog({ title: "What should change?", action: askWord, body: [markCode(field), h("p", { class: "issue-journey-foot" }, "Your words are a reply under the plan. " + name + " answers with plan " + (plan.number + 1) + ".")],
@@ -109,11 +112,11 @@ export function planCard(page, drive, message, kept) {
   };
   const waysOf = (size, ask) => [isGone ? null : primaryButton("Approve", { size, glyph: "check", onclick: (e) => answerWith(e.currentTarget, "approve") }),
     (isGone ? primaryButton : secondaryButton)(askWord, { size, onclick: ask })].filter(Boolean);
-  const ways = () => show(!directs ? [] : [h("div", { class: "issue-journey-actions" }, waysOf("m", askHere), isGone ? null : h("span", { class: "plan-card-stuck" }, "Plan " + plan.number + " waits for a yes"))],
-    !directs ? "Whoever may give agents work here can say yes, or ask for changes." : drive.pausedAt ? name + " starts on it once someone resumes it." : isGone ? name + " pushes nothing before a yes." : "The plan binds it. For anything else it posts a new version, and waits again.");
+  const ways = () => show(!directs ? [closes].filter(Boolean) : [h("div", { class: "issue-journey-actions" }, waysOf(onClose ? "l" : "m", onClose ? askInSheet : askHere), onClose || isGone ? null : h("span", { class: "plan-card-stuck" }, "Plan " + plan.number + " waits for a yes"), closes)],
+    onClose ? "" : !directs ? "Whoever may give agents work here can say yes, or ask for changes." : drive.pausedAt ? name + " starts on it once someone resumes it." : isGone ? name + " pushes nothing before a yes." : "The plan binds it. For anything else it posts a new version, and waits again.");
 
-  const el = card({ large: true, class: "plan-card", lead: statusIcon(directs ? "warning" : "neutral", "hand"), title: "Plan " + plan.number + (isGone ? " waits, and nobody can read it" : " waits for a yes"),
-    meta: h("span", {}, h("span", { class: "plan-card-by" }, "By " + name + ", "), atWhen(plan.postedAt)), actions: isGone ? null : link("Open it in the comments", "#message-" + plan.messageID, { onclick: (e) => { e.preventDefault(); openMessage(plan.messageID); } }) },
+  const el = card({ large: true, class: "plan-card" + (onClose ? " plan-card-opened" : ""), lead: statusIcon(directs ? "warning" : "neutral", "hand"), title: (onClose ? name + "\u2019s plan " + plan.number + " for " + issue.identifier : "Plan " + plan.number) + (isGone ? " waits, and nobody can read it" : " waits for a yes"),
+    meta: onClose ? capitalized(atWhen(plan.postedAt)) : h("span", {}, h("span", { class: "plan-card-by" }, "By " + name + ", "), atWhen(plan.postedAt)), actions: onClose || isGone ? null : link("Open it in the comments", "#message-" + plan.messageID, { onclick: (e) => { e.preventDefault(); openMessage(plan.messageID); } }) },
   cardBody([refused, before && before.number < plan.number ? requestNotice(before) : null,
     isGone ? h("p", { class: "issue-journey-says" }, "Its message was deleted, so there is nothing to say yes to. Ask for another plan, and say what it should hold.") : messageBody(message?.html ? messageNodes(message.html) : plan.body, { plain: !message?.html, class: "issue-journey-reading" }),
     answers, foot].filter(Boolean), { class: "issue-journey" }));

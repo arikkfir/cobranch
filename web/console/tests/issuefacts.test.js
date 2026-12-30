@@ -140,7 +140,8 @@ test("the page has the properties side by side, those set and, for a writer, tho
     { name: "all set, a reader", permissions: ["issues.read"], changes: set, says: ["In review", "High", "SizeM", "Alice", "bug", "Billing", "website", "Opened Mar 9 by Alice"] },
     { name: "nothing set, a writer", permissions: ["issues.read", "issues.write"], changes: unset, says: ["In review", "No priority", "No size", "Nobody yet", "No labels", "No epic", "infra", "Opened Mar 9 by someone since gone"] },
     { name: "nothing set, a reader", permissions: ["issues.read"], changes: unset, says: ["In review", "infra", "Opened Mar 9 by someone since gone"] },
-    { name: "an epic, which is in none", permissions: ["issues.read", "issues.write"], changes: { ...unset, kind: "epic" }, says: ["In review", "No priority", "No size", "Nobody yet", "No labels", "infra", "Opened Mar 9 by someone since gone"] },
+    { name: "an epic, which is in none", permissions: ["issues.read", "issues.write"], changes: { ...unset, kind: "epic" }, says: ["In review", "No priority", "No size", "Nobody leads it", "No labels", "infra", "Opened Mar 9 by someone since gone"] },
+    { name: "an epic that somebody leads, a reader", permissions: ["issues.read"], changes: { ...set, kind: "epic", epic: null }, says: ["In review", "High", "SizeM", "Alice leads it", "bug", "website", "Opened Mar 9 by Alice"] },
   ];
   t.mock.timers.enable({ apis: ["Date"], now: new Date(year, 5, 1) });
   for (const { name, permissions, changes, says } of cases) {

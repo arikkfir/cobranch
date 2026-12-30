@@ -1,27 +1,28 @@
 // What a view of issues says while it shows none (Figma "Issues", When there is nothing to show): that nothing matches,
 // and which condition to take away; or what would fill it, New issue, and where an organization has no issue yet, how one
-// goes.
+// goes. On an epic's page both are a card, under the bar and in place of all of the list (Figma "No issue matches" and "No issue yet").
 
 import { api } from "./api.js";
 import { h } from "./dom.js";
+import { firstIssueButtons } from "./epic.js";
 import { optionsOf } from "./issuegroups.js";
 import { holdsIssues } from "./issues.js";
 import { conditionWords, epicsAsked, groupsPath, listedKind } from "./issueviews.js";
 import { newIssueLink } from "./newissue.js";
-import { countOf } from "./sentences/words.js";
+import { countOf, inWords } from "./sentences/words.js";
 import { me } from "./state.js";
 import { issueStatuses } from "./statusicons.js";
 import { phoneWidth, pickedChoice, withConditions } from "./viewchange.js";
-import { iconButton, primaryButton } from "./ui/actions.js";
-import { card, emptyState, hero, hint, waysForward } from "./ui/containers.js";
+import { iconButton, primaryButton, secondaryButton } from "./ui/actions.js";
+import { card, cardBody, emptyState, hero, hint, waysForward } from "./ui/containers.js";
 import { lineOfStops } from "./ui/data.js";
 
 // newIssue is New issue, or New epic over a list of epics, on the page or the tab of v: its words and its link, which opens it over v; null for a
-// viewer who may write none there, and on an epic's page, which has Add issue in its place. A repository's tab makes one
+// viewer who may write none there. A repository's tab makes one
 // about it.
 function newIssue(v) {
   const kind = listedKind(v.shown.filter);
-  if (v.epic || !(v.repository ? v.can("issues.write", { repository: v.repository }) : holdsIssues(v.org, "issues.write"))) return null;
+  if (!(v.repository ? v.can("issues.write", { repository: v.repository }) : holdsIssues(v.org, "issues.write"))) return null;
   return { words: "New " + kind, link: newIssueLink(v, { kind, repositoryID: v.repository?.id }) };
 }
 
@@ -44,8 +45,6 @@ export const isUnmatched = ({ standing }) => standing?.issueCount === 0 && stand
 export function noneSentence(v) {
   const kind = listedKind(v.shown.filter);
   if (v.standing.isNarrowed) return { lead: "No " + kind + " matches.", rest: "Change the search or a condition, or clear them." };
-  if (v.epic) return { lead: "No issue yet.", rest: holdsIssues(v.org, "issues.write")
-    ? "Add a new one, or one that exists: the epic then takes its status from its issues, and shows how many are delivered." : "Nobody has put an issue in this epic." };
   if (kind === "epic") return { lead: "No epics yet.", rest: "An epic holds the issues of one large piece of work, says why they exist, and shows how far the whole is." };
   return { lead: "No issues yet.", rest: "An issue says what should change " + (v.repository ? "in this repository " : "") + "and why. Assign one to an agent and it plans the work first." };
 }
@@ -70,6 +69,7 @@ const noneOfChoice = (choice, kind) => ({ "needs-you": "None of these " + kind +
 // noneHint is what stands in the place of v's issues while it shows none: a Hint, or nothing. It says that a phone's quick
 // choice leaves none, or which one condition, taken away, brings the most back, once it has counted them.
 export function noneHint(v) {
+  if (v.epic) return epicNone(v);
   const el = h("div", { class: "view-none" }), picked = pickedChoice(v), kind = listedKind(v.shown.filter);
   if (picked) el.append(hint("lightbulb", noneOfChoice(picked, kind)));
   else if (isNarrowed(v)) mostWithout(v).then((most) => {
@@ -77,6 +77,22 @@ export function noneHint(v) {
   }, () => {}); // the head has said that nothing matches, and the hint is only help
   return el;
 }
+
+// epicPageOf is v, a view on an epic's page, as what adds an issue to the epic takes it (lib/epic.js). The page and the view follow the
+// epic's issues, so nothing is left to draw again.
+export const epicPageOf = (v) => ({ ...v, issue: v.epic, refresh: () => null });
+
+// epicNone is what an epic's page says in place of its issues: that none of them matches, which one press undoes, or that there is
+// none yet, with the ways to the first one.
+function epicNone(v) {
+  if (!isNarrowed(v)) {
+    const ways = firstIssueButtons(epicPageOf(v));
+    return epicCard("No issue yet", ways.length ? "An epic holds the issues of one large piece of work. Its first one sets its status, and each gets a part of the bar." : "Nobody has put an issue in this epic.", ways);
+  }
+  const count = v.epicIssueCount(), what = v.shown.filter.conditions.length ? "filter" : "search";
+  return epicCard("No issue of this epic matches", "The epic has " + inWords(count) + ". The " + what + " leaves " + (count === 1 ? "it" : count === 2 ? "both" : "them all") + " out.", [secondaryButton("Clear the " + what, { size: "l", onclick: () => v.bar.clear() })]);
+}
+const epicCard = (title, words, actions) => card({ large: true, title, class: "view-epic-card" }, cardBody([h("p", { class: "view-epic-none" }, words), actions.length ? h("div", { class: "view-epic-ways" }, actions) : null].filter(Boolean), { class: "view-epic-says" }));
 
 // hintConditionCount is how many conditions a hint counts without, at most, a read of the API each.
 const hintConditionCount = 6;

@@ -27,6 +27,10 @@
 .plan-card-answers:not(:has(.plan-card-form)) { position: sticky; bottom: 0; z-index: var(--layer-part); margin: calc(-1 * var(--space-12)) 0; padding: var(--space-12) 0; background: var(--color-bg-surface); }
 .plan-card-answers:empty { display: none; }
 .plan-card-stuck { display: none; margin-left: var(--space-4); color: var(--color-fg-subtle); font: var(--text-small-regular); }
+/* One that opened under its issue's row on an epic's page ends in its answers. */
+.plan-card-opened > .issue-journey { padding-top: var(--space-6); }
+.plan-card-opened .plan-card-answers { position: static; }
+.plan-card-opened .issue-journey-foot:empty { display: none; }
 .plan-card-answers-stuck { border-top: 1px solid var(--color-border-default); }
 .plan-card-answers-stuck .plan-card-stuck { display: inline; }
 
@@ -37,5 +41,5 @@
   .issue-agent-spent { order: 2; margin-left: auto; }
   .issue-agent-spent > span { display: none; }
   .issue-figures { grid-template-columns: minmax(0, 1fr); gap: var(--space-12); }
-  .plan-card-by, .plan-card-answers:not(:has(.plan-card-form)) { display: none; }
+  .plan-card-by, .plan-card:not(.plan-card-opened) .plan-card-answers:not(:has(.plan-card-form)) { display: none; }
 }

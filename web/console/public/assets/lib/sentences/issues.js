@@ -6,6 +6,7 @@
 import { capitalized, since } from "../format.js";
 import { closedStatuses } from "../issues.js";
 import { agentStateOf, agentStates } from "../issueviews.js";
+import { issueStatuses } from "../statusicons.js";
 import { inWords, opening } from "./words.js";
 
 // standingGroups are the properties that the counts behind the sentence group by. A visitor reads no agent's work.
@@ -94,12 +95,14 @@ export const chosenFilter = ({ match, conditions }, choice) => (match === "any" 
 const agentNeeds = { approval: "’s plan waits for a yes", answer: " asks a question", resume: " stopped" };
 
 // issueStanding is what a phone's list says of issue beside its identifier, and its tone: what holds it, else what its
-// agent does or waits for, else when it last changed.
-export function issueStanding({ blockedBy, drive, assignee, updatedAt }) {
+// agent does or waits for, else when it last changed, or on its epic's page (isInEpic), where a plan that waits has a line of its own,
+// its status.
+export function issueStanding({ status, blockedBy, drive, assignee, updatedAt }, { isInEpic = false } = {}) {
   const [first, ...others] = blockedBy || [];
   if (first) return { words: "Blocked by " + first + (others.length ? " +" + others.length : ""), tone: "danger" };
   const state = agentStateOf(drive);
-  if (!state) return { words: since(updatedAt), tone: "neutral" };
+  if (!state) return { words: isInEpic ? issueStatuses[status].word : since(updatedAt), tone: "neutral" };
+  if (isInEpic && state === "needs_you" && drive.needs === "approval") return { words: "Its plan waits", tone: agentStates[state].tone };
   const name = assignee?.displayName ?? "Its agent";
   return { words: name + (state === "needs_you" ? agentNeeds[drive.needs] ?? " waits for a person" : " is " + agentStates[state].word.toLowerCase()), tone: agentStates[state].tone };
 }
@@ -108,9 +111,11 @@ export function issueStanding({ blockedBy, drive, assignee, updatedAt }) {
 const movedWords = { status: "its status", priority: "its priority", estimate: "its size", assignee: "whom it is assigned to", labels: "its label", epic: "its epic", repository: "its repository" };
 
 // dragSentence says what dragging a card of a board does, by the board's groupings: its columns' and its lanes', if any. A
-// lane that no drag changes says whose it is instead.
-export function dragSentence([column, lane]) {
+// lane that no drag changes says whose it is instead. isOrdered says that a drag down a column places the card too, as on an epic's
+// page.
+export function dragSentence([column, lane], isOrdered = false) {
   const changes = "change " + movedWords[column];
+  if (isOrdered && !lane) return "Drag a card down its column to place it, or to another to " + changes + ".";
   switch (lane) {
     case undefined: return "Drag a card to " + changes + "." + (column === "status" ? " The branches move it too: a card slides right by itself as its branch is reviewed, merged and delivered." : "");
     case "agent": return "Drag a card along its lane to " + changes + ". Its lane is its agent’s state, which only the agent’s work changes.";

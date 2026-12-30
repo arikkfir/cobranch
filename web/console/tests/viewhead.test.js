@@ -225,7 +225,6 @@ test("a list that holds nothing says what would fill it", async (t) => {
   const cases = [
     { name: "an organization's", sentence: undefined, hero: "No issues yet. An issue says what should change and why. Assign one to an agent and it plans the work first." },
     { name: "a repository's", options: { repository }, sentence: "No issues yet. An issue says what should change in this repository and why. Assign one to an agent and it plans the work first." },
-    { name: "an epic's", options: { epic: { number: 7, identifier: "ACME-7" } }, sentence: "No issue yet. Add a new one, or one that exists: the epic then takes its status from its issues, and shows how many are delivered." },
     { name: "of epics", conditions: [{ property: "kind", operator: "is", values: ["epic"] }], sentence: "No epics yet. An epic holds the issues of one large piece of work, says why they exist, and shows how far the whole is." },
   ];
   for (const c of cases) {
@@ -235,6 +234,55 @@ test("a list that holds nothing says what would fill it", async (t) => {
       assert.deepEqual([sentence(), wordsOf("h1.hero, .hero")[0], shownOf(".view-bar").length, wordsOf(".hint")], [c.sentence, c.hero, 0, []]);
     });
   }
+});
+
+// onEpic are the options of the view on the page of an epic that has count issues, for a viewer who holds permissions.
+const onEpic = (count, permissions = ["issues.write"]) => ({ org: { ...org, viewerIssuePermissions: permissions }, can: (p) => permissions.includes(p), epic: { number: 7, identifier: "ACME-7", kind: "epic" }, epicIssueCount: () => count });
+
+test("on an epic's page the head says how many issues it has, and adds one", async (t) => {
+  const blocked = [{ property: "status", operator: "is", values: ["blocked"] }], drags = "Drag an issue up or down to place it. The order is the epic\u2019s, the same for everyone.";
+  const cases = [
+    { name: "all of them", count: "5 issues", adds: true, foot: [drags] },
+    { name: "one", held: 1, count: "1 issue", adds: true, foot: [] },
+    { name: "one of them, where the filter leaves the others out", conditions: blocked, count: "1 of 5", adds: true, foot: [] },
+    { name: "on a phone, in figures", isPhone: true, count: "5", adds: true, foot: [] },
+    { name: "to a reader", permissions: [], count: "5 issues", adds: false, foot: [] },
+  ];
+  for (const { name, held = 5, permissions, count, adds, foot, ...said } of cases) {
+    await t.test(name, async () => {
+      issues = issues.slice(0, held);
+      await show({ ...said, options: onEpic(held, permissions) });
+      assert.deepEqual([wordsOf("h2 .title-menu"), wordsOf(".view-head-count"), Boolean(button("Add issue")), sentence(), wordsOf(".view-foot-words")], [["All issues"], [count], adds, undefined, foot]);
+    });
+  }
+});
+
+test("an epic's page says why it shows no issue, and what to do about it", async (t) => {
+  const blocked = [{ property: "status", operator: "is", values: ["blocked"] }];
+  const cases = [
+    { name: "it has none", held: 0, title: "No issue yet", says: "An epic holds the issues of one large piece of work. Its first one sets its status, and each gets a part of the bar.", ways: ["New issue", "Add one that exists"], bars: 0 },
+    { name: "it has none, to a reader", held: 0, permissions: [], title: "No issue yet", says: "Nobody has put an issue in this epic.", ways: [], bars: 0 },
+    { name: "the filter leaves them all out", held: 2, conditions: blocked, title: "No issue of this epic matches", says: "The epic has two. The filter leaves both out.", ways: ["Clear the filter"], bars: 1 },
+  ];
+  for (const { name, held, permissions, title, says, ways, bars, conditions } of cases) {
+    await t.test(name, async () => {
+      issues = issues.slice(0, held);
+      await show({ conditions, options: onEpic(held, permissions) });
+      assert.deepEqual([wordsOf(".view-epic-card h2"), wordsOf(".view-epic-none"), wordsOf(".view-epic-ways a, .view-epic-ways button"), shownOf(".view-bar").length], [[title], [says], ways, bars]);
+      if (!conditions) return;
+      button(ways[0]).click();
+      await settled();
+      assert.deepEqual([wordsOf(".view-head-count"), wordsOf(".view-epic-none")], [["2 issues"], []]);
+    });
+  }
+});
+
+test("a sort hides an epic's own order, and gives it back", async () => {
+  await show({ address: "/acme/issues/ACME-7?sort=-priority", options: onEpic(5) });
+  assert.deepEqual(wordsOf(".view-foot-words"), ["Sorted by priority. The epic\u2019s own order is kept."]);
+  button("Back to the epic\u2019s order").click();
+  await settled();
+  assert.match(wordsOf(".view-foot-words")[0], /^Drag an issue/);
 });
 
 test("the first issue brings an organization's title and bar back", async () => {

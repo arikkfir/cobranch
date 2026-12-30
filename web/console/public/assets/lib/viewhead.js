@@ -1,11 +1,14 @@
 // The head of a view of issues (Figma "Issues", The list): the view's name, which opens the others and what can be done
 // with this one, New issue, and the sentence that says how its issues stand (lib/sentences/issues.js), whose parts narrow the
 // list to what they stand for. On a phone, quick choices do that beside a shorter sentence. An organization's Issues has it
-// as the page's title, and a repository's tab and an epic's page as the title of a part.
+// as the page's title, and a repository's tab and an epic's page as the title of a part. On an epic's page, which says how its
+// issues stand itself (lib/epicstanding.js), how many there are and Add issue stand in place of the sentence and New issue.
 
 import { api } from "./api.js";
 import { ask, openDialog } from "./dialog.js";
 import { h, putChildren } from "./dom.js";
+import { addIssueButton } from "./epic.js";
+import { plural } from "./format.js";
 import { optionsOf } from "./issuegroups.js";
 import { holdsIssues, issuePath } from "./issues.js";
 import { chosenFilter, listSentence, narrowedFilter, quickChoices, standingGroups, standingOf } from "./sentences/issues.js";
@@ -16,7 +19,7 @@ import { visiting } from "./organization.js";
 import { go } from "./router.js";
 import { readSection } from "./sections.js";
 import { base, follows, me } from "./state.js";
-import { firstIssue, isEmpty, isNarrowed, newIssueButton, noneSentence } from "./viewempty.js";
+import { epicPageOf, firstIssue, isEmpty, isNarrowed, newIssueButton, noneSentence } from "./viewempty.js";
 import { addressOf, change, editsView, offeredOn, phoneWidth, pickedChoice, viewHref, viewIcons, widen } from "./viewchange.js";
 import { facet, moveAlong, secondaryButton, titleMenu } from "./ui/actions.js";
 import { leadSentence, showLead } from "./ui/containers.js";
@@ -31,7 +34,7 @@ const burstTimeout = 200, countInterval = 60000;
 // titleOf is the line of the title of v, which opens its views: L in the page's own heading, on an organization's Issues,
 // and M in one of its parts'.
 function titleOf(v, words) {
-  const [tag, size] = v.epic ? ["h3", "m"] : v.repository ? ["h2", "m"] : ["h1", "l"];
+  const [tag, size] = v.epic || v.repository ? ["h2", "m"] : ["h1", "l"];
   return h("div", { class: "view-head-line" }, h(tag, { class: "view-head-title" }, menuButton(titleMenu(words, { size }), () => viewItems(v), { name: "Views" })));
 }
 
@@ -40,16 +43,21 @@ function titleOf(v, words) {
 // moment later, once a burst of changes is over; and focusChoice(id), which gives a phone's quick choice the focus.
 export function viewHead(v) {
   const sentence = leadSentence(""), choices = h("div", { class: "view-choices", role: "group", "aria-label": "Show", onkeydown: moveAlong });
-  const line = titleOf(v, v.view.name), [title] = line.children, parts = [line, sentence, choices];
+  const line = titleOf(v, v.view.name), [title] = line.children, count = h("span", { class: "view-head-count" }), parts = v.epic ? [line] : [line, sentence, choices];
+  if (v.epic) putChildren(line, [title, count, addIssueButton(epicPageOf(v), "m")].filter(Boolean));
   const el = h("div", { class: "view-head" + (v.repository || v.epic ? " view-head-part" : "") }, parts);
   let readCount = 0, burst = 0, answers = new Map(), kind = null;
 
   const refresh = () => {
+    if (v.epic) {
+      el.hidden = isEmpty(v);
+      return count.replaceChildren(countWords(v));
+    }
     if (kind !== listedKind(v.shown.filter)) {
       kind = listedKind(v.shown.filter);
       putChildren(line, [title, ...newIssueButton(v, v.repository ? "m" : "l") ?? []]);
     }
-    if (isEmpty(v) && !v.repository && !v.epic && kind === "issue") return el.replaceChildren(firstIssue(v));
+    if (isEmpty(v) && !v.repository && kind === "issue") return el.replaceChildren(firstIssue(v));
     if (!el.contains(sentence)) el.replaceChildren(...parts);
     const said = saidOf(v);
     sentence.hidden = !said;
@@ -92,6 +100,14 @@ export function viewHead(v) {
     clearTimeout(burst);
   }, { once: true });
   return { el, refresh, read, changed, focusChoice: (id) => choices.querySelector(`[data-key="${id}"]`)?.focus() };
+}
+
+// countWords say how many issues the list of an epic's page holds, of how many the epic does once something narrows the list. On a
+// phone they are the figures alone.
+function countWords({ standing, epicIssueCount }) {
+  if (!standing) return "";
+  if (!standing.isNarrowed) return phoneWidth.matches ? String(standing.issueCount) : plural(standing.issueCount, "issue");
+  return (standing.issueCount || "none") + " of " + epicIssueCount();
 }
 
 // countsOf reads how the issues of v stand: counted, what v holds of it, and answers, what the API said, by its path, with

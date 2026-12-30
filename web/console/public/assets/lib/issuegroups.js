@@ -10,7 +10,8 @@
 // A layout is an object t that createGroups makes. It holds the layout's options, what it shows and its groups
 // (leaves), and what the layout alone knows how to do: sync(t, first) draws the groups that the counts name, box()
 // makes the element that holds a group's issues, and itemOf(t, issue) draws one, an element that carries the issue's
-// number as data-number. A layout that says in a group's place that its issues load, or didn't, has noteOf(t, leaf) too,
+// number as data-number. A layout that has more to show under an issue has underOf(t, issue) too, which answers an element or null.
+// A layout that says in a group's place that its issues load, or didn't, has noteOf(t, leaf) too,
 // which draws that; one without it says what went wrong over the page.
 
 import { api, apiPage, apiPathOf } from "./api.js";
@@ -146,7 +147,7 @@ export const isOpen = (t, leaf) => leaf.count > 0 && !t.closed.has(leaf.key) && 
 
 // showItems shows a group's issues, or hides them while it is closed.
 function showItems(t, leaf) {
-  for (const { el } of leaf.items.values()) el.hidden = !isOpen(t, leaf);
+  for (const { el, under } of leaf.items.values()) for (const shown of [el, under]) if (shown) shown.hidden = !isOpen(t, leaf);
   showNote(t, leaf);
 }
 
@@ -161,7 +162,7 @@ function showNote(t, leaf) {
 }
 
 // fill puts what a group shows in its box: its head, its issues in their order, and what is said of them.
-const fill = (leaf) => putChildren(leaf.box, [leaf.head, ...[...leaf.items.values()].map(({ el }) => el), leaf.note].filter(Boolean));
+const fill = (leaf) => putChildren(leaf.box, [leaf.head, ...[...leaf.items.values()].flatMap(({ el, under }) => [el, under]), leaf.note].filter(Boolean));
 
 // leafOf is the group of issues at values, one value for each level of the grouping, as t shows it: the one it shows
 // already, or a new one, holding count issues. It joins wanted, by its key.
@@ -308,6 +309,9 @@ async function refreshLeaf(t, leaf, delay, signal) {
 // sameIssue is whether two answers of the API say the same of an issue.
 const sameIssue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+// itemFor is issue as a group holds it: its element, and what t shows under it.
+const itemFor = (t, issue) => ({ issue, el: t.itemOf(t, issue), under: t.underOf?.(t, issue) ?? null });
+
 // moveItem puts the issue of number at index among a group's, and its element with it. The element that held the focus
 // keeps it.
 export function moveItem(leaf, number, index) {
@@ -328,7 +332,7 @@ function placeItems(t, leaf, issues) {
   for (const issue of issues) {
     if (items.has(issue.number)) continue;
     const old = leaf.items.get(issue.number);
-    items.set(issue.number, old && sameIssue(old.issue, issue) ? old : { issue, el: t.itemOf(t, issue) });
+    items.set(issue.number, old && sameIssue(old.issue, issue) ? old : itemFor(t, issue));
   }
   leaf.items = items;
   fill(leaf);
@@ -341,7 +345,7 @@ function placeItems(t, leaf, issues) {
 // another way from now on.
 export function drawItems(t) {
   for (const leaf of t.leaves.values()) {
-    for (const item of leaf.items.values()) item.el = t.itemOf(t, item.issue);
+    for (const item of leaf.items.values()) Object.assign(item, itemFor(t, item.issue));
     leaf.note = leaf.noted = null;
     fill(leaf);
     showItems(t, leaf);

@@ -7,6 +7,7 @@
 .view-head-line { display: flex; align-items: center; justify-content: space-between; gap: var(--space-16); min-width: 0; }
 .view-head-title { display: flex; min-width: 0; margin: 0; font: inherit; letter-spacing: inherit; }
 .view-head-action { align-self: start; }
+.view-head-count { flex: 1; color: var(--color-fg-subtle); font: var(--text-small-regular); }
 .view-new-phone { display: none; }
 .view-choices { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .view-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8) var(--space-16); min-width: 0; }
@@ -19,6 +20,13 @@
 .view-stops { padding: var(--space-28) var(--space-20); }
 .view-first-step { max-width: calc(50% - var(--space-8)); }
 .view-none { padding-block: var(--space-4); }
+/* On an epic's page: the words of the card in its issues' place, and under them the order that they stand in. */
+.view-epic-card > .view-epic-says { gap: var(--space-12); padding-top: var(--space-6); }
+.view-epic-none { margin: 0; color: var(--color-fg-muted); font: var(--text-body-large-regular); }
+.view-epic-ways { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.view-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+.view-foot[hidden], .view-head[hidden] { display: none; }
+.view-foot-words { margin: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); }
 /* What the dialog that saves a view says the view lists. */
 .view-saved { display: grid; grid-template-columns: var(--space-28) minmax(0, 1fr); column-gap: var(--space-10); align-items: center; padding: var(--space-12) var(--space-14); border-radius: var(--radius-2xl); background: var(--color-bg-canvas); color: var(--color-fg-muted); overflow-wrap: anywhere; }
 .view-saved > .icon { justify-self: center; color: var(--color-fg-subtle); }
