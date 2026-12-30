@@ -165,6 +165,13 @@ test("a change sends its field alone, and once the repository changes, the page 
   }
 });
 
+test("a change before the page draws again goes to the address that the one before it gave the repository", async (t) => {
+  const { type } = await opened(t, "Address");
+  await type("shop");
+  await type("store");
+  assert.deepEqual([sent, location.pathname], [[["PATCH", path, { slug: "shop" }], ["PATCH", "/orgs/acme/repos/shop", { slug: "store" }]], "/acme/store/settings/general"]);
+});
+
 test("the sentence follows a description as it is saved, and a refused one takes its words back", async (t) => {
   const { word, type } = await opened(t, "Description"), says = () => word.closest(".sentence-words").textContent;
   statuses[path] = 403;

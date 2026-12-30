@@ -26,19 +26,23 @@ export default async ({ org, path, at, root, can, follow, rules }) => {
   const [read, allowed, { summary, requirements }] = await Promise.all([readTagged(path), publicAccessAllowed(), rules.catch(() => ({}))]);
   follow(path, read.tag);
   const { data: repo } = read, here = arrival, manages = can("repo.manage");
+  // pathNow is the API's path of the repository by the address it has now: another repository may take one it had before.
+  const pathNow = () => path.replace(/[^/]*$/, read.data.slug);
   // The API takes a change of one of these from whoever sends it last. The page takes a new address by itself: the old one
   // leads there too, but by a move, which puts the focus on its heading.
   const save = (field) => (manages ? async (value) => {
-    await api("PATCH", path, { [field]: value });
-    Object.assign(read, await readTagged(path));
+    await api("PATCH", pathNow(), { [field]: value });
+    read.data = { ...read.data, [field]: value };
+    Object.assign(read, await readTagged(pathNow()));
     if (field !== "slug" || arrival !== here) return;
-    history.replaceState(history.state, "", base + org.slug + "/" + read.data.slug + location.pathname.slice(root.length) + location.search + location.hash);
+    const under = location.pathname.slice(base.length).replace(/^[^/]*\/[^/]*/, "") + location.search + location.hash;
+    history.replaceState(history.state, "", base + org.slug + "/" + read.data.slug + under);
   } : null);
   const file = link(h("code", {}, "cobranch.yaml"), at.blob("main", "cobranch.yaml"), { inSentence: true, "data-nav": "" });
   return [settingsCard({ title: "General", about: "What the repository is called, who reads it, and what a merge into main needs.",
     ...(manages ? { foot: "Deleting the repository removes its code, branches, jobs, environments and issues for everyone. It asks for its name first.",
-      footAction: destructiveButton("Delete repository", { onclick: (e) => askToDelete(org, repo, path, read, can("issues.read"), e.currentTarget) }) } : {}) },
-  sentences(nameSentence(org, repo, save), descriptionSentence(repo, save("description")), visibilitySentence({ org, repo, path, root, read, allowed, manages }),
+      footAction: destructiveButton("Delete repository", { onclick: (e) => askToDelete(org, repo, pathNow(), read, can("issues.read"), e.currentTarget) }) } : {}) },
+  sentences(nameSentence(org, repo, save), descriptionSentence(repo, save("description")), visibilitySentence({ org, repo, pathNow, root, read, allowed, manages }),
     ...(requirements ? [mergeWords(requirements, summary.archivePolicy), archiveWords(requirements, summary.archivePolicy, file)].filter(Boolean).map((words) => sentence(words)) : [])))];
 };
 
@@ -70,8 +74,8 @@ function descriptionSentence(repo, save) {
 // visibilitySentence says who reads the repository: those with a role on it, others of its organization too, or everyone, or
 // nobody else for now, while the installation doesn't allow public access. Its word opens the dialog that turns it public or
 // private, for a viewer who manages it: public only in a public organization, where the installation allows it.
-function visibilitySentence({ org, repo, path, root, read, allowed, manages }) {
-  const change = (visibility) => changeVisibility(path, visibility, read.tag).then(render);
+function visibilitySentence({ org, repo, pathNow, root, read, allowed, manages }) {
+  const change = (visibility) => changeVisibility(pathNow(), visibility, read.tag).then(render);
   const toPrivate = () => makePrivate({ title: "Make " + repo.slug + " private?", unpublish: () => change("private"),
     texts: [repo.slug + " goes private at once: from the next request, visitors find nothing of it. " + org.name + " and its other public repositories stay public.", copiedText] });
   const toPublic = () => makePublic({ title: "Make " + repo.slug + " public?", scope: { org, repo }, slug: repo.slug, publish: () => change("public"),
