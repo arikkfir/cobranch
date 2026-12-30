@@ -89,6 +89,27 @@ func TestTimelines(t *testing.T) {
 	}
 }
 
+// TestTimelineCounts checks that a page counts the activity's entries when asked, and says none otherwise.
+func TestTimelineCounts(t *testing.T) {
+	t.Parallel()
+	f := newOrgFixture(t)
+	author := uuid.New()
+	fake := &timelineFake{page: timeline.Page{Counts: &timeline.Counts{Types: map[timeline.Type]int64{timeline.TypeReview: 1, timeline.TypeAction: 5}, KeptCount: 3,
+		Authors: []timeline.AuthorCount{{Author: code.Principal{ID: author, DisplayName: "Ada"}, EntryCount: 2}}}}}
+	f.timeline = fake
+	rec := f.call(&f.olivia, http.MethodGet, "/v1/orgs/acme/issues/7/timeline?counts=true", "")
+	var body struct{ Counts chatsapi.TimelineCounts }
+	decodeInto(t, rec, &body)
+	want := []chatsapi.TimelineTypeCount{{Type: "action", EntryCount: 5}, {Type: "review", EntryCount: 1}}
+	if c := body.Counts; !fake.query.Counted || !slices.Equal(c.Types, want) || c.KeptCount != 3 || len(c.Authors) != 1 || c.Authors[0].Author.Id != author || c.Authors[0].EntryCount != 2 {
+		t.Errorf("counts = %s, want the service's, by type", rec.Body)
+	}
+	fake.page.Counts = nil
+	if rec := f.call(&f.olivia, http.MethodGet, "/v1/orgs/acme/issues/7/timeline", ""); fake.query.Counted || strings.Contains(rec.Body.String(), "counts") {
+		t.Errorf("a page that asks for no counts = %s", rec.Body)
+	}
+}
+
 // checkEntry checks that rec answers one entry, of type wantType, and wantCursor as where the updates stand.
 func checkEntry(t *testing.T, rec *httptest.ResponseRecorder, wantType, wantCursor string) {
 	t.Helper()

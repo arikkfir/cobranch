@@ -30,11 +30,11 @@ func TestConversationToolsTakeTheirOperationsArguments(t *testing.T) {
 		{tool: "get_agent_conversation_message", wantRequired: []string{"agent", "message", "org", "thread"}, wantReadOnly: true, wantAnswered: "body"},
 		// A message answers its link, which an agent passes on.
 		{tool: "get_branch_message", wantRequired: []string{"branch", "message", "org", "repo", "thread"}, wantReadOnly: true, wantAnswered: "url"},
-		{tool: "list_branch_timeline", wantRequired: []string{"branch", "org", "repo"}, wantOptional: []string{"authors", "cursor", "limit", "open", "types"}, wantReadOnly: true,
+		{tool: "list_branch_timeline", wantRequired: []string{"branch", "org", "repo"}, wantOptional: []string{"authors", "counts", "cursor", "limit", "open", "types"}, wantReadOnly: true,
 			wantAnswered: "entries"},
 		{tool: "list_archived_branch_timeline_updates", wantRequired: []string{"archivedBranchID", "org", "repo", "updatesCursor"}, wantOptional: []string{"waitSeconds"},
 			wantReadOnly: true, wantAnswered: "entries"},
-		{tool: "list_issue_timeline", wantRequired: []string{"number", "org"}, wantOptional: []string{"authors", "cursor", "limit", "open", "types"}, wantReadOnly: true,
+		{tool: "list_issue_timeline", wantRequired: []string{"number", "org"}, wantOptional: []string{"authors", "counts", "cursor", "limit", "open", "types"}, wantReadOnly: true,
 			wantAnswered: "updatesCursor"},
 		{tool: "list_delivery_timeline_updates", wantRequired: []string{"number", "org", "repo", "updatesCursor"}, wantOptional: []string{"waitSeconds"}, wantReadOnly: true,
 			wantAnswered: "updatesCursor"},

@@ -24,6 +24,61 @@ import (
 
 // region    **************************** field.gotpl *****************************
 
+func (ec *executionContext) _TimelineAuthorCount_author(ctx context.Context, field graphql.CollectedField, obj *models.TimelineAuthorCount) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_TimelineAuthorCount_author(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Author, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *models.PrincipalRef) graphql.Marshaler {
+			return ec.marshalNPrincipalRef2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐPrincipalRef(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_TimelineAuthorCount_author(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TimelineAuthorCount",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_PrincipalRef(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _TimelineAuthorCount_entryCount(ctx context.Context, field graphql.CollectedField, obj *models.TimelineAuthorCount) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_TimelineAuthorCount_entryCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.EntryCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_TimelineAuthorCount_entryCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("TimelineAuthorCount", field, false, false, "Int")
+}
+
 func (ec *executionContext) _TimelineAutoMerge_action(ctx context.Context, field graphql.CollectedField, obj *models.TimelineAutoMerge) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -183,6 +238,116 @@ func (ec *executionContext) _TimelineCheck_status(ctx context.Context, field gra
 }
 func (ec *executionContext) fieldContext_TimelineCheck_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("TimelineCheck", field, false, false, "AnnotationStatus")
+}
+
+func (ec *executionContext) _TimelineCounts_types(ctx context.Context, field graphql.CollectedField, obj *models.TimelineCounts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_TimelineCounts_types(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Types, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*models.TimelineTypeCount) graphql.Marshaler {
+			return ec.marshalNTimelineTypeCount2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐTimelineTypeCountᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_TimelineCounts_types(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TimelineCounts",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_TimelineTypeCount(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _TimelineCounts_openCommentCount(ctx context.Context, field graphql.CollectedField, obj *models.TimelineCounts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_TimelineCounts_openCommentCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.OpenCommentCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_TimelineCounts_openCommentCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("TimelineCounts", field, false, false, "Int")
+}
+
+func (ec *executionContext) _TimelineCounts_keptCount(ctx context.Context, field graphql.CollectedField, obj *models.TimelineCounts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_TimelineCounts_keptCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.KeptCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_TimelineCounts_keptCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("TimelineCounts", field, false, false, "Int")
+}
+
+func (ec *executionContext) _TimelineCounts_authors(ctx context.Context, field graphql.CollectedField, obj *models.TimelineCounts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_TimelineCounts_authors(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Authors, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*models.TimelineAuthorCount) graphql.Marshaler {
+			return ec.marshalNTimelineAuthorCount2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐTimelineAuthorCountᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_TimelineCounts_authors(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TimelineCounts",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_TimelineAuthorCount(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _TimelineDelivery_id(ctx context.Context, field graphql.CollectedField, obj *models.TimelineDelivery) (ret graphql.Marshaler) {
@@ -1386,6 +1551,38 @@ func (ec *executionContext) fieldContext_TimelinePage_updatesCursor(_ context.Co
 	return graphql.NewScalarFieldContext("TimelinePage", field, false, false, "String")
 }
 
+func (ec *executionContext) _TimelinePage_counts(ctx context.Context, field graphql.CollectedField, obj *models.TimelinePage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_TimelinePage_counts(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Counts, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *models.TimelineCounts) graphql.Marshaler {
+			return ec.marshalNTimelineCounts2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐTimelineCounts(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_TimelinePage_counts(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TimelinePage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_TimelineCounts(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _TimelinePush_previousSHA(ctx context.Context, field graphql.CollectedField, obj *models.TimelinePush) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -1593,6 +1790,52 @@ func (ec *executionContext) fieldContext_TimelineRun_state(_ context.Context, fi
 	return graphql.NewScalarFieldContext("TimelineRun", field, false, false, "RunState")
 }
 
+func (ec *executionContext) _TimelineTypeCount_type(ctx context.Context, field graphql.CollectedField, obj *models.TimelineTypeCount) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_TimelineTypeCount_type(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Type, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v models.TimelineEntryType) graphql.Marshaler {
+			return ec.marshalNTimelineEntryType2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐTimelineEntryType(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_TimelineTypeCount_type(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("TimelineTypeCount", field, false, false, "TimelineEntryType")
+}
+
+func (ec *executionContext) _TimelineTypeCount_entryCount(ctx context.Context, field graphql.CollectedField, obj *models.TimelineTypeCount) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_TimelineTypeCount_entryCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.EntryCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_TimelineTypeCount_entryCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("TimelineTypeCount", field, false, false, "Int")
+}
+
 func (ec *executionContext) _TimelineUpdate_cursor(ctx context.Context, field graphql.CollectedField, obj *models.TimelineUpdate) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -1659,6 +1902,44 @@ func (ec *executionContext) fieldContext_TimelineUpdate_entry(_ context.Context,
 // endregion ************************** interface.gotpl ***************************
 
 // region    **************************** object.gotpl ****************************
+
+var timelineAuthorCountImplementors = []string{"TimelineAuthorCount"}
+
+func (ec *executionContext) _TimelineAuthorCount(ctx context.Context, sel ast.SelectionSet, obj *models.TimelineAuthorCount) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, timelineAuthorCountImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("TimelineAuthorCount")
+		case "author":
+			out.Values[i] = ec._TimelineAuthorCount_author(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "entryCount":
+			out.Values[i] = ec._TimelineAuthorCount_entryCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
 
 var timelineAutoMergeImplementors = []string{"TimelineAutoMerge"}
 
@@ -1731,6 +2012,54 @@ func (ec *executionContext) _TimelineCheck(ctx context.Context, sel ast.Selectio
 			}
 		case "status":
 			out.Values[i] = ec._TimelineCheck_status(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var timelineCountsImplementors = []string{"TimelineCounts"}
+
+func (ec *executionContext) _TimelineCounts(ctx context.Context, sel ast.SelectionSet, obj *models.TimelineCounts) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, timelineCountsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("TimelineCounts")
+		case "types":
+			out.Values[i] = ec._TimelineCounts_types(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "openCommentCount":
+			out.Values[i] = ec._TimelineCounts_openCommentCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "keptCount":
+			out.Values[i] = ec._TimelineCounts_keptCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "authors":
+			out.Values[i] = ec._TimelineCounts_authors(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -2094,6 +2423,11 @@ func (ec *executionContext) _TimelinePage(ctx context.Context, sel ast.Selection
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "counts":
+			out.Values[i] = ec._TimelinePage_counts(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -2240,6 +2574,44 @@ func (ec *executionContext) _TimelineRun(ctx context.Context, sel ast.SelectionS
 	return out
 }
 
+var timelineTypeCountImplementors = []string{"TimelineTypeCount"}
+
+func (ec *executionContext) _TimelineTypeCount(ctx context.Context, sel ast.SelectionSet, obj *models.TimelineTypeCount) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, timelineTypeCountImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("TimelineTypeCount")
+		case "type":
+			out.Values[i] = ec._TimelineTypeCount_type(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "entryCount":
+			out.Values[i] = ec._TimelineTypeCount_entryCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var timelineUpdateImplementors = []string{"TimelineUpdate"}
 
 func (ec *executionContext) _TimelineUpdate(ctx context.Context, sel ast.SelectionSet, obj *models.TimelineUpdate) graphql.Marshaler {
@@ -2282,6 +2654,30 @@ func (ec *executionContext) _TimelineUpdate(ctx context.Context, sel ast.Selecti
 
 // region    ***************************** type.gotpl *****************************
 
+func (ec *executionContext) marshalNTimelineAuthorCount2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐTimelineAuthorCountᚄ(ctx context.Context, sel ast.SelectionSet, v []*models.TimelineAuthorCount) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNTimelineAuthorCount2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐTimelineAuthorCount(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNTimelineAuthorCount2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐTimelineAuthorCount(ctx context.Context, sel ast.SelectionSet, v *models.TimelineAuthorCount) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "TimelineAuthorCount!")
+		return graphql.Null
+	}
+	return ec._TimelineAuthorCount(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalNTimelineAutoMergeAction2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐTimelineAutoMergeAction(ctx context.Context, v any) (models.TimelineAutoMergeAction, error) {
 	var res models.TimelineAutoMergeAction
 	err := res.UnmarshalGQL(v)
@@ -2290,6 +2686,14 @@ func (ec *executionContext) unmarshalNTimelineAutoMergeAction2cobranchᚗdevᚋi
 
 func (ec *executionContext) marshalNTimelineAutoMergeAction2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐTimelineAutoMergeAction(ctx context.Context, sel ast.SelectionSet, v models.TimelineAutoMergeAction) graphql.Marshaler {
 	return v
+}
+
+func (ec *executionContext) marshalNTimelineCounts2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐTimelineCounts(ctx context.Context, sel ast.SelectionSet, v *models.TimelineCounts) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "TimelineCounts!")
+		return graphql.Null
+	}
+	return ec._TimelineCounts(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNTimelineEntry2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐTimelineEntryᚄ(ctx context.Context, sel ast.SelectionSet, v []*models.TimelineEntry) graphql.Marshaler {
@@ -2332,6 +2736,30 @@ func (ec *executionContext) marshalNTimelinePage2ᚖcobranchᚗdevᚋinternalᚋ
 		return graphql.Null
 	}
 	return ec._TimelinePage(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNTimelineTypeCount2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐTimelineTypeCountᚄ(ctx context.Context, sel ast.SelectionSet, v []*models.TimelineTypeCount) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNTimelineTypeCount2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐTimelineTypeCount(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNTimelineTypeCount2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐTimelineTypeCount(ctx context.Context, sel ast.SelectionSet, v *models.TimelineTypeCount) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "TimelineTypeCount!")
+		return graphql.Null
+	}
+	return ec._TimelineTypeCount(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNTimelineUpdate2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐTimelineUpdate(ctx context.Context, sel ast.SelectionSet, v *models.TimelineUpdate) graphql.Marshaler {

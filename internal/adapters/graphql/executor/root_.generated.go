@@ -6020,6 +6020,31 @@ type TimelinePage {
   nextCursor: String
   "Where the activity's updates stood when the page was read: timelineUpdates after it sends every change the page may lack."
   updatesCursor: String!
+  "How many entries the activity has that the viewer sees, whichever the field's filters keep. Counting them takes reads of its own, so ask for it on a first page alone."
+  counts: TimelineCounts!
+}
+
+"How many entries an activity has."
+type TimelineCounts {
+  "How many it has of each type that it has any of."
+  types: [TimelineTypeCount!]!
+  "How many of its review comments are open."
+  openCommentCount: Int!
+  "How many entries the filters of the page's field keep together."
+  keptCount: Int!
+  "Who wrote its messages, review comments and reviews, by name."
+  authors: [TimelineAuthorCount!]!
+}
+
+type TimelineTypeCount {
+  type: TimelineEntryType!
+  entryCount: Int!
+}
+
+"How many entries of an activity an author wrote in: the threads that hold a message of theirs, and their reviews."
+type TimelineAuthorCount {
+  author: PrincipalRef!
+  entryCount: Int!
 }
 
 "An entry that is new or changed. Replacing entries by ID, and sorting by at, holds the activity as it is."
@@ -11554,6 +11579,16 @@ func (ec *executionContext) childFields_TaskTranscriptEvent(ctx context.Context,
 	return nil, fmt.Errorf("no field named %q was found under type TaskTranscriptEvent", field.Name)
 }
 
+func (ec *executionContext) childFields_TimelineAuthorCount(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "author":
+		return ec.fieldContext_TimelineAuthorCount_author(ctx, field)
+	case "entryCount":
+		return ec.fieldContext_TimelineAuthorCount_entryCount(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type TimelineAuthorCount", field.Name)
+}
+
 func (ec *executionContext) childFields_TimelineAutoMerge(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "action":
@@ -11578,6 +11613,20 @@ func (ec *executionContext) childFields_TimelineCheck(ctx context.Context, field
 		return ec.fieldContext_TimelineCheck_status(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type TimelineCheck", field.Name)
+}
+
+func (ec *executionContext) childFields_TimelineCounts(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "types":
+		return ec.fieldContext_TimelineCounts_types(ctx, field)
+	case "openCommentCount":
+		return ec.fieldContext_TimelineCounts_openCommentCount(ctx, field)
+	case "keptCount":
+		return ec.fieldContext_TimelineCounts_keptCount(ctx, field)
+	case "authors":
+		return ec.fieldContext_TimelineCounts_authors(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type TimelineCounts", field.Name)
 }
 
 func (ec *executionContext) childFields_TimelineDelivery(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -11694,6 +11743,8 @@ func (ec *executionContext) childFields_TimelinePage(ctx context.Context, field 
 		return ec.fieldContext_TimelinePage_nextCursor(ctx, field)
 	case "updatesCursor":
 		return ec.fieldContext_TimelinePage_updatesCursor(ctx, field)
+	case "counts":
+		return ec.fieldContext_TimelinePage_counts(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type TimelinePage", field.Name)
 }
@@ -11732,6 +11783,16 @@ func (ec *executionContext) childFields_TimelineRun(ctx context.Context, field g
 		return ec.fieldContext_TimelineRun_state(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type TimelineRun", field.Name)
+}
+
+func (ec *executionContext) childFields_TimelineTypeCount(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "type":
+		return ec.fieldContext_TimelineTypeCount_type(ctx, field)
+	case "entryCount":
+		return ec.fieldContext_TimelineTypeCount_entryCount(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type TimelineTypeCount", field.Name)
 }
 
 func (ec *executionContext) childFields_TimelineUpdate(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {

@@ -4164,6 +4164,12 @@ type TaskUsageInput struct {
 	CostUsd *string `json:"costUSD,omitempty"`
 }
 
+// How many entries of an activity an author wrote in: the threads that hold a message of theirs, and their reviews.
+type TimelineAuthorCount struct {
+	Author     *PrincipalRef `json:"author"`
+	EntryCount int           `json:"entryCount"`
+}
+
 // What an auto_merge.changed did to the branch's auto-merge. The entry is left out for a visitor, who reads no auto-merge.
 type TimelineAutoMerge struct {
 	Action TimelineAutoMergeAction `json:"action"`
@@ -4180,6 +4186,18 @@ type TimelineCheck struct {
 	// Its name; null once it is gone.
 	Name   *string          `json:"name,omitempty"`
 	Status AnnotationStatus `json:"status"`
+}
+
+// How many entries an activity has.
+type TimelineCounts struct {
+	// How many it has of each type that it has any of.
+	Types []*TimelineTypeCount `json:"types"`
+	// How many of its review comments are open.
+	OpenCommentCount int `json:"openCommentCount"`
+	// How many entries the filters of the page's field keep together.
+	KeptCount int `json:"keptCount"`
+	// Who wrote its messages, review comments and reviews, by name.
+	Authors []*TimelineAuthorCount `json:"authors"`
 }
 
 // The delivery that was queued, started or ended. The entry's actor is its target, or who asked for it.
@@ -4260,6 +4278,8 @@ type TimelinePage struct {
 	NextCursor *string `json:"nextCursor,omitempty"`
 	// Where the activity's updates stood when the page was read: timelineUpdates after it sends every change the page may lack.
 	UpdatesCursor string `json:"updatesCursor"`
+	// How many entries the activity has that the viewer sees, whichever the field's filters keep. Counting them takes reads of its own, so ask for it on a first page alone.
+	Counts *TimelineCounts `json:"counts"`
 }
 
 // What a branch.pushed did to the branch.
@@ -4285,6 +4305,11 @@ type TimelineRun struct {
 	ID     string   `json:"id"`
 	Number int      `json:"number"`
 	State  RunState `json:"state"`
+}
+
+type TimelineTypeCount struct {
+	Type       TimelineEntryType `json:"type"`
+	EntryCount int               `json:"entryCount"`
 }
 
 // An entry that is new or changed. Replacing entries by ID, and sorting by at, holds the activity as it is.

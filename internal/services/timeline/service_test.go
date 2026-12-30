@@ -3,6 +3,7 @@ package timeline_test
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -59,6 +60,26 @@ func (f *fake) Records(_ context.Context, _ chats.Subject, q timeline.Query, bef
 		}
 	}
 	return out, nil
+}
+
+// Counts counts the records as the store does: every one, those of q's types, and who started the threads.
+func (f *fake) Counts(_ context.Context, _ chats.Subject, q timeline.Query) (timeline.Counts, []timeline.Record, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	counts := timeline.Counts{Types: map[timeline.Type]int64{}}
+	var selective []timeline.Record
+	for _, r := range f.records {
+		counts.Types[r.Type]++
+		if len(q.Types) == 0 || slices.Contains(q.Types, r.Type) {
+			counts.KeptCount++
+		}
+		if r.ThreadID != uuid.Nil {
+			counts.Authors = append(counts.Authors, timeline.AuthorCount{Author: *r.Actor, EntryCount: 1})
+		} else {
+			selective = append(selective, r)
+		}
+	}
+	return counts, selective, nil
 }
 
 func (f *fake) Changes(_ context.Context, _ chats.Subject, after timeline.Position, limit int) ([]timeline.Change, error) {
@@ -242,6 +263,45 @@ func TestPageShowsWhatItsViewerSees(t *testing.T) {
 	}
 	if f.records[0].Event.Link.Issue.Title != "" {
 		t.Error("showing the entries changed the store's records")
+	}
+}
+
+// TestCountsGiveNothingAway checks that a page counts only what its viewer sees, with the authors of the reviews among
+// those of the messages, and that it counts nothing unless asked.
+func TestCountsGiveNothingAway(t *testing.T) {
+	t.Parallel()
+	f := newFake()
+	ada, ben, review, issue := &code.Principal{ID: uuid.New(), DisplayName: "ada"}, &code.Principal{ID: uuid.New(), DisplayName: "Ben"}, uuid.New(), uuid.New()
+	f.reviews[review], f.related[issue] = code.Review{ID: review}, issues.RelatedIssue{ID: issue}
+	for i, r := range []timeline.Record{
+		{Entry: timeline.Entry{Type: timeline.TypeMessage, Actor: ben}, ThreadID: uuid.New()},
+		{Entry: timeline.Entry{Type: timeline.TypeReview, Actor: ada}, ReviewID: review},
+		{Entry: timeline.Entry{Type: timeline.TypeReview, Actor: ada}, ReviewID: uuid.New()},                                                         // hidden
+		{Entry: timeline.Entry{Type: timeline.TypeChange, Event: &timeline.Event{Link: &timeline.Link{Issue: issues.RelatedIssue{ID: uuid.New()}}}}}, // hidden
+	} {
+		f.add(i, r)
+	}
+	for _, tt := range []struct {
+		name     string
+		types    []timeline.Type
+		wantKept int64
+	}{
+		{"everything", nil, 2},
+		{"reviews", []timeline.Type{timeline.TypeReview}, 1},
+		{"changes", []timeline.Type{timeline.TypeChange}, 0},
+	} {
+		page, err := f.service().Page(t.Context(), timeline.Viewer{}, branch, timeline.Query{Limit: 1, Types: tt.types, Counted: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantAuthors := []timeline.AuthorCount{{Author: *ada, EntryCount: 1}, {Author: *ben, EntryCount: 1}}
+		if c := page.Counts; !maps.Equal(c.Types, map[timeline.Type]int64{timeline.TypeMessage: 1, timeline.TypeReview: 1}) || c.KeptCount != tt.wantKept ||
+			!slices.Equal(c.Authors, wantAuthors) {
+			t.Errorf("%s: counts = %+v, want a message of Ben's and a review of Ada's, and %d kept", tt.name, c, tt.wantKept)
+		}
+	}
+	if page, err := f.service().Page(t.Context(), timeline.Viewer{}, branch, timeline.Query{Limit: 1}); err != nil || page.Counts != nil {
+		t.Errorf("a page that asks for no counts has %+v, %v", page.Counts, err)
 	}
 }
 

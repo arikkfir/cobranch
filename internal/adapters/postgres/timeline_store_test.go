@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -154,6 +155,46 @@ func TestTimelineStoreRecords(t *testing.T) {
 		got, err := s.Records(ctx, subjects[tt.subject], tt.query, timeline.Newest, 100)
 		if words := wordsOf(got); err != nil || !slices.Equal(words, tt.want) {
 			t.Errorf("%s = %q, %v; want %q", tt.name, words, err, tt.want)
+		}
+	}
+}
+
+// TestTimelineStoreCounts checks how many entries a timeline has of each type, how many of them each filter keeps, who wrote
+// in its threads, and which entries it lists as those that not everyone may see.
+func TestTimelineStoreCounts(t *testing.T) {
+	t.Parallel()
+	f := newTimelineFixture(t)
+	f.live(t)
+	s, ctx, branch := NewTimelineStore(f.pool), context.Background(), chats.Subject{OrgID: f.acme.ID, RepoID: f.website.ID, BranchID: f.branchID}
+	for _, tt := range []struct {
+		name     string
+		query    timeline.Query
+		wantKept int64
+	}{
+		{"a branch's", timeline.Query{}, 10},
+		{"changes", timeline.Query{Types: []timeline.Type{timeline.TypeChange}}, 2},
+		{"what Olivia wrote", timeline.Query{Authors: []uuid.UUID{f.olivia}}, 2},
+		{"the messages Olivia wrote", timeline.Query{Types: []timeline.Type{timeline.TypeMessage}, Authors: []uuid.UUID{f.olivia}}, 0},
+		{"open review comments", timeline.Query{Types: []timeline.Type{timeline.TypeReviewComment}, OpenOnly: true}, 1},
+	} {
+		counts, selective, err := s.Counts(ctx, branch, tt.query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := map[timeline.Type]int64{timeline.TypeAction: 5, timeline.TypeChange: 2, timeline.TypeMessage: 1, timeline.TypeReviewComment: 1, timeline.TypeReview: 1}
+		if !maps.Equal(counts.Types, want) || counts.OpenCommentCount != 1 || counts.KeptCount != tt.wantKept {
+			t.Errorf("%s = %+v, want %v, an open comment, and %d kept", tt.name, counts, want, tt.wantKept)
+		}
+		slices.SortFunc(selective, func(a, b timeline.Record) int { return strings.Compare(recordWords(a), recordWords(b)) })
+		if words := wordsOf(selective); !slices.Equal(words, []string{"issue.branch_linked name fixes", "review"}) {
+			t.Errorf("%s lists %q as what not everyone sees, want the link to the issue and the review", tt.name, words)
+		}
+		threadCounts := map[uuid.UUID]int64{}
+		for _, a := range counts.Authors {
+			threadCounts[a.Author.ID] = a.EntryCount
+		}
+		if threadCounts[f.olivia] != 1 {
+			t.Errorf("%s: authors = %+v, want one thread of Olivia's", tt.name, counts.Authors)
 		}
 	}
 }

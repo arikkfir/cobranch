@@ -34,6 +34,7 @@ type (
 	timelinePage struct {
 		entries       []chatsapi.TimelineEntry
 		updatesCursor string
+		counts        *chatsapi.TimelineCounts
 		link          *string
 	}
 	timelineUpdates struct {
@@ -47,7 +48,7 @@ func (a api) timelinePage(ctx context.Context, v chats.Viewer, subj chats.Subjec
 	if a.timeline == nil {
 		return timelinePage{}, notFound("activity")
 	}
-	q, next := timeline.Query{Limit: defaultTimelinePage}, url.Values{}
+	q, next := timeline.Query{Limit: defaultTimelinePage, Counted: params.Counts != nil && *params.Counts}, url.Values{}
 	if params.Types != nil {
 		for _, t := range *params.Types {
 			q.Types = append(q.Types, timeline.Type(t))
@@ -75,13 +76,30 @@ func (a api) timelinePage(ctx context.Context, v chats.Viewer, subj chats.Subjec
 	if err != nil {
 		return timelinePage{}, fail(err, subjectKind(subj))
 	}
-	out := timelinePage{entries: mapAll(page.Entries, timelineEntry), updatesCursor: page.UpdatesCursor}
+	out := timelinePage{entries: mapAll(page.Entries, timelineEntry), updatesCursor: page.UpdatesCursor, counts: timelineCounts(page.Counts)}
 	if page.NextCursor != "" {
 		next.Set("cursor", page.NextCursor)
 		header := `<?` + next.Encode() + `>; rel="next"`
 		out.link = &header
 	}
 	return out, nil
+}
+
+// timelineCounts is c as the API shows it, by type in the types' order; nil for none.
+func timelineCounts(c *timeline.Counts) *chatsapi.TimelineCounts {
+	if c == nil {
+		return nil
+	}
+	out := &chatsapi.TimelineCounts{Types: []chatsapi.TimelineTypeCount{}, OpenCommentCount: c.OpenCommentCount, KeptCount: c.KeptCount,
+		Authors: mapAll(c.Authors, func(a timeline.AuthorCount) chatsapi.TimelineAuthorCount {
+			return chatsapi.TimelineAuthorCount{Author: *principal(&a.Author), EntryCount: a.EntryCount}
+		})}
+	for _, t := range timeline.Types {
+		if count := c.Types[t]; count > 0 {
+			out.Types = append(out.Types, chatsapi.TimelineTypeCount{Type: chatsapi.TimelineEntryType(t), EntryCount: count})
+		}
+	}
+	return out
 }
 
 // timelineUpdates reads the subject's entries that are new or changed since params' cursor, waiting for one as params
@@ -184,7 +202,7 @@ func (a api) ListIssueTimeline(ctx context.Context, req chatsapi.ListIssueTimeli
 		return nil, err
 	}
 	out := chatsapi.ListIssueTimeline200JSONResponse{Headers: chatsapi.ListIssueTimeline200ResponseHeaders{Link: page.link}}
-	out.Body.Entries, out.Body.UpdatesCursor = page.entries, page.updatesCursor
+	out.Body.Entries, out.Body.UpdatesCursor, out.Body.Counts = page.entries, page.updatesCursor, page.counts
 	return out, nil
 }
 
@@ -213,7 +231,7 @@ func (a api) ListBranchTimeline(ctx context.Context, req chatsapi.ListBranchTime
 		return nil, err
 	}
 	out := chatsapi.ListBranchTimeline200JSONResponse{Headers: chatsapi.ListBranchTimeline200ResponseHeaders{Link: page.link}}
-	out.Body.Entries, out.Body.UpdatesCursor = page.entries, page.updatesCursor
+	out.Body.Entries, out.Body.UpdatesCursor, out.Body.Counts = page.entries, page.updatesCursor, page.counts
 	return out, nil
 }
 
@@ -242,7 +260,7 @@ func (a api) ListArchivedBranchTimeline(ctx context.Context, req chatsapi.ListAr
 		return nil, err
 	}
 	out := chatsapi.ListArchivedBranchTimeline200JSONResponse{Headers: chatsapi.ListArchivedBranchTimeline200ResponseHeaders{Link: page.link}}
-	out.Body.Entries, out.Body.UpdatesCursor = page.entries, page.updatesCursor
+	out.Body.Entries, out.Body.UpdatesCursor, out.Body.Counts = page.entries, page.updatesCursor, page.counts
 	return out, nil
 }
 
@@ -271,7 +289,7 @@ func (a api) ListDeliveryTimeline(ctx context.Context, req chatsapi.ListDelivery
 		return nil, err
 	}
 	out := chatsapi.ListDeliveryTimeline200JSONResponse{Headers: chatsapi.ListDeliveryTimeline200ResponseHeaders{Link: page.link}}
-	out.Body.Entries, out.Body.UpdatesCursor = page.entries, page.updatesCursor
+	out.Body.Entries, out.Body.UpdatesCursor, out.Body.Counts = page.entries, page.updatesCursor, page.counts
 	return out, nil
 }
 
