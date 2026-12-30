@@ -29,9 +29,9 @@ export function keyWords(key) {
 }
 
 // keyStanding is the status of a key that asks for somebody's eye, as statusWord takes it, or null: it no longer works,
-// its newest secret ends within a week, or nobody used it in the week since it was made.
+// the last of its secrets ends within a week, or nobody used it in the week since it was made.
 export function keyStanding(key) {
-  const working = key.secrets.filter(works), endsAt = working.at(-1)?.expiresAt;
+  const working = key.secrets.filter(works), endsAt = working.every((s) => s.expiresAt) ? working.map((s) => s.expiresAt).sort().at(-1) : null;
   if (!working.length) return wasRevoked(lastStopped(key)) ? ["neutral", "ban", "Revoked"] : ["neutral", "circle-x", "Expired"];
   const dayCount = endsAt ? Math.ceil((new Date(endsAt) - Date.now()) / day) : Infinity;
   if (dayCount <= 7) return ["warning", "clock", dayCount === 1 ? "Ends within a day" : "Ends in " + dayCount + " days"];

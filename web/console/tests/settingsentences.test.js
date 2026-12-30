@@ -24,6 +24,10 @@ test("a key says how each of its secrets stands, and what asks for somebody's ey
     { name: "ending today, and never used", key: key(360, secret("0b9a", 360, { expiresAt: at(0.5) })), words: "…0b9a never used, ends Dec 30, 2026 · made Jan 3, 2026", standing: ["warning", "clock", "Ends within a day"] },
     { name: "rotated, the old secret ending soon", key: key(300, secret("81d0", 300, { lastUsedAt: at(-1), expiresAt: at(3) }), secret("c7e5", 0, { expiresAt: at(365) })),
       words: "…81d0 used yesterday, ends Jan 1, 2027 · …c7e5 never used, ends Dec 29, 2027 · made Mar 4, 2026", standing: null },
+    { name: "rotated, the old secret without an end and the new one ending soon", key: key(300, secret("81d0", 300, { lastUsedAt: at(-1) }), secret("c7e5", 25, { lastUsedAt: at(-1), expiresAt: at(5) })),
+      words: "…81d0 used yesterday, never ends · …c7e5 used yesterday, ends Jan 3, 2027 · made Mar 4, 2026", standing: null },
+    { name: "rotated, the new secret ending before the old one", key: key(300, secret("81d0", 300, { lastUsedAt: at(-1), expiresAt: at(5) }), secret("c7e5", 25, { lastUsedAt: at(-1), expiresAt: at(3) })),
+      words: "…81d0 used yesterday, ends Jan 3, 2027 · …c7e5 used yesterday, ends Jan 1, 2027 · made Mar 4, 2026", standing: ["warning", "clock", "Ends in 5 days"] },
     { name: "rotated, the old secret revoked", key: key(300, secret("81d0", 300, { lastUsedAt: at(-3), revokedAt: at(-2) }), secret("c7e5", 9, { lastUsedAt: at(-1) })), words: "…c7e5 used yesterday, never ends · made Mar 4, 2026", standing: null },
     { name: "ended", key: key(380, secret("22c8", 380, { lastUsedAt: at(-20), expiresAt: at(-15) })), words: "…22c8 expired Dec 14, 2026 · made Dec 14, 2025", standing: ["neutral", "circle-x", "Expired"] },
     { name: "revoked", key: key(200, secret("9d34", 200, { revokedAt: at(-27) })), words: "…9d34 revoked Dec 2, 2026 · made Jun 12, 2026", standing: ["neutral", "ban", "Revoked"] },
@@ -61,6 +65,7 @@ test("a secret says who reads it, those of a repository together", async (t) => 
     { name: "more jobs than are named", readers: ["a", "b", "c", "d"].map((job) => reader("job", job, "website")), words: "4 jobs of website", there: "4 jobs" },
     { name: "a job of a repository its reader can't see", readers: [reader("job", "build")], words: "Job build" },
     { name: "deliveries", readers: [reader("target", "previews", "website"), reader("target", "production", "website")], words: "Deliveries of website to previews and production", there: "Deliveries to previews and production" },
+    { name: "agents of repositories, beside the organization's", readers: [pip, reader("agent", "Pip", "website"), reader("agent", "Pip", "api")], words: "Pip · Pip of website · Pip of api", there: "Pip · Pip · Pip of api" },
     { name: "a mirror", readers: [reader("mirror", "git.example.com/acme/site.git", "website")], words: "Mirror of website to git.example.com/acme/site.git", there: "Mirror to git.example.com/acme/site.git" },
     { name: "each kind, in order", readers: [reader("api_key", "export"), reader("user", "Rosa"), pip, reader("target", "production", "website"), build], words: "Job build of website · Deliveries of website to production · Pip · Rosa · export" },
   ];
@@ -68,6 +73,6 @@ test("a secret says who reads it, those of a repository together", async (t) => 
 });
 
 test("a reader stands under what they are", () => {
-  const headings = [["job", "website"], ["job"], ["target", "website"], ["mirror", "website"], ["agent"], ["user"], ["api_key"]].map(([kind, repository]) => readerHeading({ kind, repository }));
-  assert.deepEqual(headings, ["Jobs of website", "Jobs", "Deliveries of website", "Mirrors of website", "Agents", "Members", "API keys"]);
+  const headings = [["job", "website"], ["job"], ["target", "website"], ["mirror", "website"], ["agent"], ["agent", "website"], ["user"], ["api_key"]].map(([kind, repository]) => readerHeading({ kind, repository }));
+  assert.deepEqual(headings, ["Jobs of website", "Jobs", "Deliveries of website", "Mirrors of website", "Agents", "Agents of website", "Members", "API keys"]);
 });

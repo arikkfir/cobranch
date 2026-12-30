@@ -67,7 +67,7 @@ async function peopleOf({ org, repository }, can) {
   const jobsOf = async (repositories) => (await Promise.all(repositories.map((r) => list("/repos/" + r.slug + "/jobs", "jobs")))).flat();
   const [jobs, agents, members, keys] = await Promise.all([!can("org.grants.manage") ? [] : repository ? jobsOf([repository]) : list("/repos", "repositories").then(jobsOf),
     list("/agents", "agents"), list("/members", "members"), can("org.principals.manage") ? list("/api-keys", "apiKeys") : []]);
-  return [...jobs, ...agents.filter((a) => !a.retiredAt).map((a) => ({ principalID: a.id, kind: "agent", displayName: a.name })),
+  return [...jobs, ...agents.filter((a) => !a.retiredAt).map((a) => ({ principalID: a.id, kind: "agent", displayName: a.name, repository: a.repositorySlug })),
     ...members.map((m) => ({ principalID: m.userID, kind: "user", displayName: m.displayName })), ...keys.map((k) => ({ principalID: k.id, kind: "api_key", displayName: k.name }))];
 }
 
@@ -111,7 +111,7 @@ function readersField({ repository }, people, access) {
       reading.add(id);
     }
     for (const id of [...reading].filter((one) => !picked.has(one))) {
-      await api("DELETE", path + "/" + id);
+      await api("DELETE", path + "/" + id).catch((err) => { if (err.code !== "grant.not_found") throw err; });
       reading.delete(id);
     }
   };

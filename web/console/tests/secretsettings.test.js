@@ -4,7 +4,7 @@
 // reads its secret is in settingsentences.test.js. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, mock, test } from "node:test";
-import { answers, asked, change, sent, settled, statuses } from "./support/shell.js";
+import { answers, asked, change, problemCodes, sent, settled, statuses } from "./support/shell.js";
 
 globalThis.location = new URL("https://cobranch.test/acme/settings/secrets");
 const { closeMenu } = await import("../public/assets/lib/menu.js");
@@ -24,6 +24,7 @@ const npm = secret("npm-token", [release, pip]), idle = secret("slack-url", []);
 beforeEach(() => {
   sent.length = asked.length = 0;
   for (const refused of Object.keys(statuses)) delete statuses[refused];
+  for (const refused of Object.keys(problemCodes)) delete problemCodes[refused];
   Object.assign(answers, { [path]: { secrets: [npm, idle], ...secret("made", undefined) }, [sitePath]: { secrets: [secret("signing-key", [production, release]), idle] }, [path + "/npm-token"]: { ...npm, version: 4 },
     "/orgs/acme/repos": { repositories: [website] }, "/orgs/acme/repos/website/jobs": { jobs: [build, release] }, "/orgs/acme/members": { members: [{ userID: "user-Rosa", displayName: "Rosa" }] },
     "/orgs/acme/agents": { agents: [{ id: "agent-Pip", name: "Pip" }, { id: "agent-Old", name: "Old", retiredAt: "2026-12-01T00:00:00Z" }] }, "/orgs/acme/api-keys": { apiKeys: [{ id: "api_key-export", name: "export" }] } });
@@ -164,6 +165,26 @@ test("delivery targets of the same name are told apart by their repositories", a
   await open(await secrets(), "More for npm-token", "Change it");
   assert.deepEqual(readers().slice(1, 3), [["Deliveries of website", "✓ production"], ["Deliveries of api", "✓ production"]]);
   opened().close();
+});
+
+test("agents of the same name are told apart by their repositories", async () => {
+  const own = { ...reader("agent", "Pip", "website"), principalID: "agent-website-Pip" };
+  answers["/orgs/acme/agents"] = { agents: [{ id: "agent-Pip", name: "Pip" }, { id: own.principalID, name: "Pip", repositorySlug: "website" }] };
+  answers[path] = { secrets: [secret("npm-token", [own])] };
+  await open(await secrets(), "More for npm-token", "Change it");
+  assert.equal(field().textContent, "Pip of website");
+  assert.deepEqual(readers().slice(1, 3), [["Agents", "Pip"], ["Agents of website", "✓ Pip"]]);
+  opened().close();
+});
+
+test("a reader whom somebody else took away meanwhile is gone, and the rest is still done", async () => {
+  const page = await secrets(), gone = path + "/npm-token/access/job-release";
+  await open(page, "More for npm-token", "Change it");
+  readers("release", "Pip");
+  Object.assign(statuses, { [gone]: 404 });
+  Object.assign(problemCodes, { [gone]: "grant.not_found" });
+  await confirm();
+  assert.deepEqual([changes(), opened()], [[["DELETE", "/npm-token/access/job-release", undefined], ["DELETE", "/npm-token/access/agent-Pip", undefined]], null]);
 });
 
 test("a refused step says why, and trying again goes on from what is kept", async () => {
