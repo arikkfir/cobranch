@@ -105,6 +105,8 @@ type Server struct {
 	GitSSHURL string `envconfig:"GIT_SSH_URL"`
 	// Limits are the organizations, repositories and Git data the values allow.
 	Limits
+	// TaskLimits are what ends agents' tasks, which the REST server answers as the installation's.
+	TaskLimits
 	// RunLogs are where the REST and GraphQL servers read runs' logs.
 	RunLogs
 	// Visitors are what visitors may ask of the REST and GraphQL servers.
@@ -112,6 +114,14 @@ type Server struct {
 	// ModelCatalogURL is where the Admin server syncs the model catalog from when an administrator asks: LiteLLM's
 	// file, by default on GitHub; empty, it syncs none.
 	ModelCatalogURL URL `envconfig:"MODEL_CATALOG_URL"`
+}
+
+// TaskLimits are what ends an agent's task that hasn't finished, as Agents gives them to the controller, which enforces
+// them; 0 for a server that isn't told, which then names none.
+type TaskLimits struct {
+	// TurnCount is the most turns of its model a task takes, and Timeout the longest it lives.
+	TurnCount int           `envconfig:"AGENTS_MAX_TURNS"`
+	Timeout   time.Duration `envconfig:"AGENTS_TIMEOUT"`
 }
 
 // Visitors are how much a visitor, a caller who holds nothing of their own where they read a public organization or
