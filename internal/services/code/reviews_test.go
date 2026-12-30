@@ -373,6 +373,15 @@ func submittedNothing(t *testing.T, f *annotators) {
 	}
 }
 
+// archivedReviewed archives a branch of f's repository whose head has the review r alone, stored without its HTML, and
+// answers the branch's ID.
+func archivedReviewed(f *annotators, r code.Review) uuid.UUID {
+	r.HTML = ""
+	b := code.ArchivedBranch{ID: uuid.New(), Name: "docs", Head: r.SHA, Commit: &code.Commit{SHA: r.SHA, Reviews: []code.Review{r}}}
+	f.store.Archived[f.repo] = append(f.store.Archived[f.repo], b)
+	return b.ID
+}
+
 func TestReviewsMarkdown(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -393,6 +402,20 @@ func TestReviewsMarkdown(t *testing.T) {
 				return code.Review{}, fmt.Errorf("a review without a body renders as %q", page.Reviews[0].HTML)
 			}
 			return page.Reviews[1], nil
+		}},
+		{name: "with an archived branch", read: func(f *annotators, r code.Review) (code.Review, error) {
+			b, err := f.service.ArchivedBranch(t.Context(), f.rae, f.repo, archivedReviewed(f, r))
+			return b.Commit.Reviews[0], err
+		}},
+		{name: "with an archived branch found by its name", read: func(f *annotators, r code.Review) (code.Review, error) {
+			archivedReviewed(f, r)
+			b, err := f.service.ArchivedBranchNamed(t.Context(), f.rae, f.repo, "docs")
+			return b.Commit.Reviews[0], err
+		}},
+		{name: "with a list of archived branches", read: func(f *annotators, r code.Review) (code.Review, error) {
+			archivedReviewed(f, r)
+			page, err := f.service.ArchivedBranches(t.Context(), f.rae, f.repo, code.ArchivedFilter{}, code.ArchivedCursor{}, 0)
+			return page.Branches[0].Commit.Reviews[0], err
 		}},
 		{name: "a renderer that fails", fail: errors.New("broken"), wantErr: true},
 	}
