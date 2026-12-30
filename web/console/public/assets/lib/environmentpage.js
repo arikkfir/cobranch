@@ -14,7 +14,7 @@ import { icon } from "./icons.js";
 import { readTagged } from "./live.js";
 import { candidateFor } from "./mergequeue.js";
 import { keptCurrent } from "./runs.js";
-import { deliveryStep, environmentAbout, environmentNotices, firstWords, replaces, rootCounts, standingWords, tornDownWhen } from "./sentences/environmentpage.js";
+import { deliveryStep, environmentAbout, environmentNotices, firstWords, noParts, replaces, rootCounts, standingWords, tornDownWhen } from "./sentences/environmentpage.js";
 import { environmentCounts, environmentLead, environmentName, environmentStanding } from "./sentences/environments.js";
 import { follows } from "./state.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
@@ -118,14 +118,14 @@ async function branchLives(path, e) {
 async function environmentPageCard(ctx, e, { objects, deliveries, releases, performance, live }, member, rootsOf) {
   const { at, can } = ctx, list = deliveries.data.deliveries, may = can("delivery.run") && !isTornDown(e.latestDelivery);
   const held = list.find((d) => d.kind === "deliver" && replaces(d)), address = addressLink(e);
-  const roots = member && held ? await rootsOf(held.number) || [] : [], parts = environmentParts(at, e, { objects, releases, held, roots });
+  const roots = member && held ? await rootsOf(held.number) : null, parts = environmentParts(at, e, { objects, releases, held, roots: roots || [] }), delivers = rootCounts(roots || []);
   const notices = environmentNotices(e, list, live).map(({ tone, title, text, opened, started }) => notice(tone, title, text,
     opened ? secondaryButton("Open the delivery", { size: "s", href: at.delivery(e.id, opened.number), "data-nav": "" }) : started && may ? startDelivery(ctx, e, started, "Start it", "s") : null));
   return settingsCard({ title: environmentName(e), about: h("span", { class: "environment-about" }, address, h("span", {}, environmentAbout(e, performance))), actions: may ? cardActions(ctx, e, list) : [] }, notices,
-    h("div", { class: "environment-columns" }, cardPart(e.namespace ? "What runs there" : "What it delivered", partsPart(at, e, parts)), cardPart("What it ran before", historyPart(ctx, e, deliveries))),
+    h("div", { class: "environment-columns" }, cardPart(e.namespace ? "What runs there" : "What it delivered", partsPart(at, e, parts, noParts(e, { held, roots, isMember: member }))), cardPart("What it ran before", historyPart(ctx, e, deliveries))),
     e.namespace ? cardPart("Where it runs", factsAcross(refFact(at, e), member ? fact("Cluster", clusterName(e, "This installation's cluster")) : null, fact("Namespace", e.namespace, { code: true }),
       fact("Renders", e.renders.length ? e.renders.map(rendered).join(" \u00b7 ") : "Nothing: no root renders for it", { code: e.renders.length > 0 }), fact("Torn down", tornDownWhen(e))))
-      : cardPart("How it is delivered", factsAcross(refFact(at, e), fact("Delivers", rootCounts(roots)), fact("Torn down", tornDownWhen(e)))));
+      : cardPart("How it is delivered", factsAcross(refFact(at, e), delivers ? fact("Delivers", delivers) : null, fact("Torn down", tornDownWhen(e)))));
 }
 
 // cardActions are what a member may do to e: resume it while it is paused, else pause it, or deliver its commit again, which
@@ -139,10 +139,10 @@ function cardActions(ctx, e, list) {
     deliver("Deliver again", { size: "l", glyph: "refresh-cw", title: "Deliver " + head + " to " + name + " again", onclick: (ev) => act(ctx, e, "redeliver", ev.currentTarget) })];
 }
 
-// partsPart is what runs in e, its parts, or that nothing does yet, and what its first delivery does.
-function partsPart(at, e, parts) {
+// partsPart is what runs in e, its parts, or without any none, the words that say why, and what its first delivery does.
+function partsPart(at, e, parts, none) {
   const d = e.latestDelivery;
-  if (!parts.length) return cardNote(d && !ended(d) && !cantStart(d) && d.startedAt ? ["Nothing yet. ", link("Delivery #" + d.number, at.delivery(e.id, d.number), { "data-nav": "" }), " is " + doingOrState(d) + "."] : "Nothing yet.");
+  if (!parts.length) return cardNote(!e.revision && d && !ended(d) && !cantStart(d) && d.startedAt ? [none + " ", link("Delivery #" + d.number, at.delivery(e.id, d.number), { "data-nav": "" }), " is " + doingOrState(d) + "."] : none);
   // One more takes the place that its button would.
   const shown = unfolded.parts.has(e.id) || parts.length <= shownPartCount + 1 ? parts.length : shownPartCount;
   const list = partsOf(parts.slice(0, shown)), rest = parts.slice(shown);

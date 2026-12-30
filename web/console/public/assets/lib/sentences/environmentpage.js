@@ -62,12 +62,21 @@ export function environmentAbout(e, performance) {
 // tornDownWhen says when e is torn down.
 export const tornDownWhen = (e) => (!e.branch ? "When main drops it or its tags" : e.branch === "main" ? "When main stops matching it" : "When its branch is archived, or main stops matching it");
 
+// noParts is what e's page says where it has no part of e to show: that nothing is there yet, or now. An environment with nothing in a
+// cluster has only what held brought, the delivery it holds: its roots, which a visitor may not read, and null where they couldn't be.
+export function noParts(e, { held, roots, isMember }) {
+  if (!held && (!e.revision || e.dryRun)) return "Nothing yet.";
+  if (e.namespace) return "Nothing runs there now.";
+  if (!isMember) return "The organization\u2019s members read what a delivery brought.";
+  return roots ? "Its last delivery brought nothing." : "What it delivered couldn\u2019t be read just now.";
+}
+
 // rootCounts is what an environment with nothing in a cluster delivers: how many images, buckets and Terraform roots, of those of
-// the delivery it holds. Without any, as for a visitor, who may not read them, it says only that nothing runs in a cluster.
+// the delivery it holds. It is empty for none.
 export function rootCounts(roots) {
   const countsOf = { image: (count) => countOf(count, "image"), bucket: (count) => "the files of " + countOf(count, "bucket"), terraform: (count) => countOf(count, "Terraform root") };
   const said = Object.entries(countsOf).map(([kind, words]) => [roots.filter((r) => r.kind === kind).length, words]).filter(([count]) => count).map(([count, words]) => words(count));
-  return said.length ? capitalized(andList(said)) : "Nothing that runs in a cluster";
+  return capitalized(andList(said));
 }
 
 // deliveryStep is how delivery d went, as a History step says it: its state, its title and its words, which are how it went,

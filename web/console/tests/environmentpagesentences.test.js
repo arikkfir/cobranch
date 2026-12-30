@@ -9,7 +9,7 @@ globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.addEventListener = () => {};
 // lib/router.js reports page views every 30 seconds. This test shows no pages, and the timer would keep it running.
 globalThis.setInterval = () => 0;
-const { deliveryStep, environmentAbout, environmentNotices, firstWords, objectAmount, releaseAmount, replaces, rootCounts, standingWords, tornDownWhen } = await import("../public/assets/lib/sentences/environmentpage.js");
+const { deliveryStep, environmentAbout, environmentNotices, firstWords, noParts, objectAmount, releaseAmount, replaces, rootCounts, standingWords, tornDownWhen } = await import("../public/assets/lib/sentences/environmentpage.js");
 const { environmentLead } = await import("../public/assets/lib/sentences/environments.js");
 
 const sha = "e41b6a2".padEnd(40, "0"), next = "0d4e7b1".padEnd(40, "0");
@@ -104,9 +104,24 @@ test("rootCounts", async (t) => {
     { name: "images and a bucket's files", roots: roots("image", "bucket", "image", "image", "image"), want: "Four images and the files of one bucket" },
     { name: "one of each", roots: roots("terraform", "image", "bucket"), want: "One image, the files of one bucket and one Terraform root" },
     { name: "Terraform roots alone", roots: roots("terraform", "terraform"), want: "Two Terraform roots" },
-    { name: "none that its viewer may read", roots: [], want: "Nothing that runs in a cluster" },
+    { name: "none of these", roots: roots("kubernetes"), want: "" },
   ];
   for (const c of cases) await t.test(c.name, () => assert.equal(rootCounts(c.roots), c.want));
+});
+
+test("noParts", async (t) => {
+  const held = delivered, outside = { namespace: "" };
+  const cases = [
+    { name: "nothing delivered yet", e: { revision: undefined, namespace: "shop" }, want: "Nothing yet." },
+    { name: "nothing applied yet, as its deliveries are dry runs", e: { dryRun: true, namespace: "shop" }, want: "Nothing yet." },
+    { name: "a delivery that left nothing in the cluster", e: { namespace: "shop" }, held, roots: [], want: "Nothing runs there now." },
+    { name: "nothing in a cluster, and nothing delivered yet", e: { ...outside, revision: undefined }, want: "Nothing yet." },
+    { name: "nothing in a cluster, to a visitor", e: outside, held, isMember: false, want: "The organization\u2019s members read what a delivery brought." },
+    { name: "nothing in a cluster, and roots that can't be read", e: outside, held, roots: null, want: "What it delivered couldn\u2019t be read just now." },
+    { name: "nothing in a cluster, and more deliveries since than the page reads", e: outside, roots: null, want: "What it delivered couldn\u2019t be read just now." },
+    { name: "nothing in a cluster, and a delivery that brought nothing", e: outside, held, roots: [], want: "Its last delivery brought nothing." },
+  ];
+  for (const { name, e, want, isMember = true, ...of } of cases) await t.test(name, () => assert.equal(noParts({ ...production, ...e }, { isMember, ...of }), want));
 });
 
 test("deliveryStep", async (t) => {

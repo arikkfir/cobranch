@@ -87,17 +87,21 @@ test("an environment's page says what it runs, how, and since when", async (t) =
 test("an environment with nothing in a cluster says what it delivers, and no cluster or namespace", async (t) => {
   const roots = [{ name: "api", kind: "image", state: "succeeded" }, { name: "web", kind: "image", state: "succeeded" }, { name: "pages", kind: "bucket", state: "succeeded" }];
   const cases = [
-    { name: "a member", permissions: ["org.read"], parts: ["api", "web", "pages"], delivers: "Two images and the files of one bucket" },
-    { name: "a visitor", permissions: [], parts: [], delivers: "Nothing that runs in a cluster" },
+    { name: "a member", parts: ["api", "web", "pages"], facts: ["Branch", "Delivers", "Torn down"], delivers: "Two images and the files of one bucket" },
+    { name: "a visitor, who may not read what it delivered", permissions: [], note: "The organization\u2019s members read what a delivery brought." },
+    { name: "a member, while that can't be read", refused: "/deliveries/8/roots", note: "What it delivered couldn\u2019t be read just now." },
+    { name: "a member, before its first delivery", more: { revision: undefined, latestDelivery: null }, deliveries: [], note: "Nothing yet." },
+    { name: "a member, while its first delivery runs", more: { revision: undefined, latestDelivery: delivery(8, { state: "applying", endedAt: undefined }) }, note: "Nothing yet. Delivery #8 is applying." },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
-      answer([environment("production", "main", { namespace: "", renders: [], health: "unknown" })], { roots });
-      const { el } = await shown("production", c.permissions);
+      answer([environment("production", "main", { namespace: "", renders: [], health: "unknown", ...c.more })], { roots, ...(c.deliveries && { deliveries: c.deliveries }) });
+      refuse(c.refused);
+      const { el } = await shown("production", c.permissions || ["org.read"]);
       assert.deepEqual(words(el, ".card-part-title"), ["What it delivered", "What it ran before", "How it is delivered"]);
-      assert.deepEqual(words(el, ".part-name"), c.parts);
-      assert.deepEqual(words(el, ".fact-label"), ["Branch", "Delivers", "Torn down"]);
-      assert.equal(words(el, ".fact-value")[1], c.delivers);
+      assert.deepEqual([words(el, ".part-name"), words(el, ".card-note")[0]], [c.parts || [], c.note]);
+      assert.deepEqual(words(el, ".fact-label"), c.facts || ["Branch", "Torn down"]);
+      if (c.delivers) assert.equal(words(el, ".fact-value")[1], c.delivers);
     });
   }
 });
