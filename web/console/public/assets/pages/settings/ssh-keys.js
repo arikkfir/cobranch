@@ -35,5 +35,9 @@ function addKey(refresh) {
   openDialog({ title: "Add an SSH key", action: "Add the key",
     body: [formField("Public key", publicKey, "The line of your .pub file: Ed25519, ECDSA, or RSA of 2048 bits or more."),
       formField("Name", name, "What it is for. Left empty, it is the key’s own comment.")],
-    submit: () => api("POST", "/me/ssh-keys", { name: name.value.trim(), publicKey: publicKey.value.trim() }).then(refresh) });
+    submit: async () => {
+      if (!publicKey.value.trim()) throw new Error("Paste a public key.");
+      await api("POST", "/me/ssh-keys", { name: name.value.trim(), publicKey: publicKey.value.trim() });
+      await refresh();
+    } });
 }

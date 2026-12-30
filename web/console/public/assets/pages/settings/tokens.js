@@ -62,7 +62,10 @@ function makeToken(labels, refresh) {
   giveSecret({ title: "New token", action: "Make the token", wide: true, refresh,
     body: [h("p", {}, "A token acts as you, with only what both it and your roles allow. Git needs to read code, and to push."),
       fieldRow([formField("Name", name), expiry.el], "What it is for, so you know which to revoke. It ends within a year, or on a day you pick."), picks.el],
-    give: async () => api("POST", "/me/tokens", { name: name.value.trim(), permissions: pickedBy(picks), ...expiry.value() }),
+    give: async () => {
+      if (!name.value.trim()) throw new Error("Give the token a name.");
+      return api("POST", "/me/tokens", { name: name.value.trim(), permissions: pickedBy(picks), ...expiry.value() });
+    },
     shownOf: ({ token, secret }) => ({ title: token.name, value: secret, name: "Token",
       text: "Copy it now: it is not shown again. Give it to Git as your password, with any username, or send it as a bearer token. It ends " + onDay(token.expiresAt) + "." }) });
 }

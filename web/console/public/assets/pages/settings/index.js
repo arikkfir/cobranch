@@ -13,6 +13,7 @@ import { takenWords, usernameShape } from "../../lib/usernamedata.js";
 import { usernameField } from "../../lib/usernames.js";
 
 export const tab = { label: "Profile", order: 0, glyph: "user" };
+export const view = "settings";
 
 export default ({ restate }) => {
   const email = me.emails?.[0]?.email, joined = orgs.map((org) => link(org.name, base + org.slug, { inSentence: true, "data-nav": "" }));
