@@ -114,6 +114,8 @@ test("an icon says its status, and names what the page follows it by", () => {
     { name: "an archived branch, which stays as it is", el: branchIcon("acme", "website", { name: "old", archived: true }), label: "Archived",
       tone: "merged", data: {} },
     { name: "an issue's branch, which follows nothing", el: issueBranchIcon({ name: "fix", status: "blocked", stage: "reviewed" }), label: "Blocked", tone: "danger", data: {} },
+    { name: "an issue's branch in the merge queue", el: issueBranchIcon({ name: "fix", status: "ready", stage: "reviewed", stops: { queue: { state: "running" } } }), label: "In queue", tone: "info", data: {} },
+    { name: "an issue's branch that isn't in the merge queue", el: issueBranchIcon({ name: "fix", status: "ready", stage: "reviewed", stops: { queue: { state: "waiting" } } }), label: "Ready", tone: "success", data: {} },
     { name: "an issue's branch whose push isn't worked out", el: issueBranchIcon({ name: "fix", stage: "reviewed" }), label: "Reviewed", tone: "success", data: {} },
     { name: "an issue's branch that was archived", el: issueBranchIcon({ name: "fix", status: "ready", stage: "abandoned", deleted: true }), label: "Abandoned", tone: "neutral", data: {} },
     { name: "an issue number past what an issue has", el: issueIcon("acme", { number: 2 ** 31 }), label: null, tone: "neutral", data: {} },
