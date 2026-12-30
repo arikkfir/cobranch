@@ -8,9 +8,11 @@ import { targetsCard } from "../../lib/environments.js";
 import { readTagged } from "../../lib/live.js";
 import { candidateFor } from "../../lib/mergequeue.js";
 import { noTargets, repositoryDelivery } from "../../lib/sentences/environments.js";
+import { deliveryCaption } from "../../lib/sentences/repository.js";
 import { emptyCard, leadSentence } from "../../lib/ui/containers.js";
 
 export const nav = { label: "Delivery", order: 30 };
+export const told = (standing) => ({ note: deliveryCaption(standing) });
 export const accepts = (rest) => rest.length <= 2;
 // An environment's page has its own title in place of the repository's heading.
 export const heading = (rest) => rest.length !== 1;

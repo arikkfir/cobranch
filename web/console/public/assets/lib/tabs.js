@@ -8,11 +8,11 @@
 
 import { tabPages } from "./assets.js";
 import { busyUntil, readStore } from "./reads.js";
-import { facets, showFacetCount } from "./ui/actions.js";
+import { facets, showFacetCount, showTileNote, tiles } from "./ui/actions.js";
 
 // counts holds each section's count as last read, by its address, so Facets drawn again, as every page draws them, show
-// it at once; they read it again each time.
-const counts = readStore(0);
+// it at once; they read it again each time. notes holds what each section's Tile said last the same way.
+const counts = readStore(0), notes = readStore(0);
 
 // tabsOf is the tabs of the page whose directory is dir ("org/settings") that the viewer, who holds
 // what can says, may open, in their order, each as [part, module].
@@ -32,10 +32,31 @@ export const tabFacets = (tabs, part, href, ctx, name) => sectionFacets(name, ta
 // (settled), the reads it started, and readAgain, which reads them all again, as a page drawn again does.
 export function sectionFacets(name, sections) {
   const el = facets(name, sections.map(({ count, ...section }) => section));
-  const counted = sections.flatMap(({ href, count }, i) => (count ? [{ facet: el.children[i], href, load: count }] : []));
-  for (const { facet, href } of counted) showFacetCount(facet, counts.entry(href)?.value);
-  const settled = counted.every(({ href }) => counts.settled(href));
-  const readAgain = () => counted.map(({ facet, href, load }) => counts.read(href, load, true, (n) => showFacetCount(facet, n)));
+  return shownOnParts(el, sections.map(({ href, count }) => ({ href, load: count })), counts, showFacetCount);
+}
+
+// sectionTiles are the Tiles of a page's sections (tiles), each { words, href, chosen, told } and its link's own
+// attributes, where told reads what the section's Tile says: its note, and the count that stands for the note on a
+// phone. They show, keep and read that as sectionFacets does a count. say shows and keeps what the Tile at an address
+// says, as a page does that has learnt it without a read.
+export function sectionTiles(name, sections) {
+  const el = tiles(name, sections.map(({ told, ...section }) => ({ note: "", ...section })));
+  const show = (part, told) => showTileNote(part, told?.note ?? "", told?.count);
+  const say = (href, told) => {
+    notes.keep(href, told);
+    const i = sections.findIndex((section) => section.href === href);
+    if (i >= 0) show(el.children[i], told);
+  };
+  return { ...shownOnParts(el, sections.map(({ href, told }) => ({ href, load: told })), notes, show), say };
+}
+
+// shownOnParts shows on el's children what the read of each of parts, { href, load }, answered last (kept, by href),
+// then what it answers now, with show, and none for a part without a load. Its answer is sectionFacets'.
+function shownOnParts(el, parts, kept, show) {
+  const loaded = parts.flatMap(({ href, load }, i) => (load ? [{ part: el.children[i], href, load }] : []));
+  for (const { part, href } of loaded) show(part, kept.entry(href)?.value);
+  const settled = loaded.every(({ href }) => kept.settled(href));
+  const readAgain = () => loaded.map(({ part, href, load }) => kept.read(href, load, true, (value) => show(part, value)));
   const reads = readAgain();
   busyUntil(el, settled, reads);
   return { el, settled, reads, readAgain };

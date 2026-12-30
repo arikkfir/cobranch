@@ -2,9 +2,9 @@ import { tabPages } from "../../lib/assets.js";
 import { redirect } from "../../lib/router.js";
 import { tabFacets, tabsOf } from "../../lib/tabs.js";
 
-// Settings: one of the repository's tabs, whose views are tabs too, each a module of pages/repo/settings/ (lib/tabs.js)
-// at <repository>/settings/<tab>, General (its index.js) at <repository>/settings.
-export const nav = { label: "Settings", order: 90 };
+// Settings: a page of the repository that the gear of its heading opens, whose views are tabs, each a module of
+// pages/repo/settings/ (lib/tabs.js) at <repository>/settings/<tab>, General (its index.js) at <repository>/settings.
+export const nav = { label: "Settings", order: 90, glyph: "settings" };
 export const crumbs = [{ label: "Settings" }];
 
 // tabOf is the tab module at a part of the route after settings/, whether or not the viewer may open it.

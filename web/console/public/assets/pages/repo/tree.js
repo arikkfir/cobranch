@@ -1,7 +1,9 @@
 import { branchSubject } from "../../lib/chat.js";
 import { filesBranch, repositoryFiles } from "../../lib/code.js";
+import { codeCaption } from "../../lib/sentences/repository.js";
 
 export const nav = { label: "Files", order: 10 };
+export const told = (standing) => ({ note: codeCaption(standing) });
 export const view = "repository.code";
 export const crumbs = () => [{ label: "Files" }];
 // subject is the branch's conversation, on its files, which opens over them.
