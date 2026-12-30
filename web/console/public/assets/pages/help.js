@@ -1,3 +1,4 @@
+import { askBarSpecimens } from "../lib/askbarspecimens.js";
 import { logo, mark, markSmall } from "../lib/brand.js";
 import { containerSpecimens } from "../lib/containerspecimens.js";
 import { h } from "../lib/dom.js";
@@ -9,6 +10,7 @@ import { dataSpecimens } from "../lib/dataspecimens.js";
 import { icon } from "../lib/icons.js";
 import { agentStateWord, blockedByMark, progressMeter } from "../lib/issues.js";
 import { overlaySpecimens } from "../lib/overlayspecimens.js";
+import { paletteSpecimens } from "../lib/palettespecimens.js";
 import { answerLine, planAsks } from "../lib/plan.js";
 import { onScroll, shows, viewport } from "../lib/scroll.js";
 import { shellSpecimens } from "../lib/shellspecimens.js";
@@ -50,7 +52,7 @@ const families = () => [
   { name: "Actions", sections: [actions()] },
   { name: "Choices and fields", sections: [choices(), options(), fields(), sentenceSpecimens()] },
   { name: "Status and people", sections: statusSpecimens() },
-  { name: "Getting around", sections: shellSpecimens() },
+  { name: "Getting around", sections: [...shellSpecimens(), ...askBarSpecimens(), ...paletteSpecimens()] },
   { name: "Overlays", sections: overlaySpecimens() },
   { name: "Containers", sections: containerSpecimens() },
   { name: "Data", sections: dataSpecimens() },

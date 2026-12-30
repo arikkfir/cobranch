@@ -2,13 +2,22 @@
 
 const mac = () => /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || "");
 
-// paneKey is whether key event e is the conversation's shortcut: ⌘J on a Mac, Ctrl+J elsewhere, and no other
-// modifier, so that Ctrl+J on a Mac still breaks a line in a field.
-export const paneKey = (e, onMac = mac()) => (e.key || "").toLowerCase() === "j" && e.metaKey === onMac && e.ctrlKey === !onMac && !e.altKey && !e.shiftKey;
+// withCommand is whether key event e is key held with ⌘ on a Mac, with Ctrl elsewhere, and with no other modifier, so that
+// what Ctrl does in a field on a Mac stays as it is.
+const withCommand = (e, key, onMac) => (e.key || "").toLowerCase() === key && e.metaKey === onMac && e.ctrlKey === !onMac && !e.altKey && !e.shiftKey;
+
+// paneKey is whether key event e is the conversation's shortcut: ⌘J on a Mac, Ctrl+J elsewhere.
+export const paneKey = (e, onMac = mac()) => withCommand(e, "j", onMac);
 
 // paneKeyName is the shortcut as a title says it, and paneKeyARIA as aria-keyshortcuts names it.
 export const paneKeyName = (onMac = mac()) => (onMac ? "⌘J" : "Ctrl+J");
 export const paneKeyARIA = (onMac = mac()) => (onMac ? "Meta+J" : "Control+J");
+
+// paletteKey is whether key event e is the palette's shortcut, ⌘K on a Mac and Ctrl+K elsewhere; paletteKeyName is it as a
+// Key and a title say it, and paletteKeyARIA as aria-keyshortcuts names it.
+export const paletteKey = (e, onMac = mac()) => withCommand(e, "k", onMac);
+export const paletteKeyName = (onMac = mac()) => (onMac ? "⌘K" : "Ctrl+K");
+export const paletteKeyARIA = (onMac = mac()) => (onMac ? "Meta+K" : "Control+K");
 
 // focusComposer answers key event e when it is the conversation's shortcut on a Conversation page, where nothing opens or
 // closes: it puts the focus in the composer of host, which holds the conversation.
@@ -20,13 +29,14 @@ export function focusComposer(e, host, onMac = mac()) {
 
 // togglePane answers key event e when it is the conversation's shortcut, pressed once, on a page that shows toggle, one of the
 // conversation's: it opens or closes pane, which holds it, with setOpen, and closing from inside it hands the focus to the toggle, which
-// stays on screen. Any other event is left to the page and the browser.
+// stays on screen, unless setOpen gave it to something else. Any other event is left to the page and the browser.
 export function togglePane(e, toggle, pane, setOpen, onMac = mac()) {
   if (e.repeat || !paneKey(e, onMac) || !toggle) return;
   e.preventDefault();
-  const within = !pane.hidden && pane.contains(pane.ownerDocument.activeElement);
+  const { ownerDocument } = pane, isFocusIn = () => pane.contains(ownerDocument.activeElement);
+  const within = !pane.hidden && isFocusIn();
   setOpen(pane.hidden);
-  if (within) toggle.focus();
+  if (within && (isFocusIn() || ownerDocument.activeElement === ownerDocument.body)) toggle.focus();
 }
 
 // focusField answers key event e when its key is a letter that a field of the page shown names as the way to it, in its

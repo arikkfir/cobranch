@@ -1,11 +1,11 @@
 // Tests of the Console's keyboard shortcuts (lib/shortcuts.js): the conversation pane's is ⌘J on a Mac and Ctrl+J
-// elsewhere, with no other modifier, and togglePane answers it only once a press and only where a toggle of the
+// elsewhere, with no other modifier, and the palette's the same with K; and togglePane answers it only once a press and only where a toggle of the
 // pane's shows; ⌘Enter (Ctrl+Enter elsewhere) in a text area sends its form as its button would, and only while it can be
 // sent. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { focusComposer, focusField, hintSend, paneKey, paneKeyARIA, paneKeyName, sendForm, sendKey, sendKeyARIA, sendKeyName, togglePane } from "../public/assets/lib/shortcuts.js";
+import { focusComposer, focusField, hintSend, paletteKey, paletteKeyARIA, paletteKeyName, paneKey, paneKeyARIA, paneKeyName, sendForm, sendKey, sendKeyARIA, sendKeyName, togglePane } from "../public/assets/lib/shortcuts.js";
 
 const key = (over) => ({ key: "j", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...over });
 
@@ -48,11 +48,24 @@ test("paneKeyName", () => {
   assert.equal(paneKeyARIA(false), "Control+J");
 });
 
+test("the palette's shortcut", () => {
+  const cases = [
+    { name: "⌘K on a Mac", e: key({ key: "k", metaKey: true }), onMac: true, want: true },
+    { name: "Ctrl+K on a Mac deletes to the line's end", e: key({ key: "k", ctrlKey: true }), onMac: true, want: false },
+    { name: "Ctrl+K elsewhere", e: key({ key: "K", ctrlKey: true }), onMac: false, want: true },
+    { name: "with Shift", e: key({ key: "k", ctrlKey: true, shiftKey: true }), onMac: false, want: false },
+    { name: "the conversation's", e: key({ metaKey: true }), onMac: true, want: false },
+  ];
+  for (const c of cases) assert.equal(paletteKey(c.e, c.onMac), c.want, c.name);
+  assert.deepEqual([true, false].map((onMac) => [paletteKeyName(onMac), paletteKeyARIA(onMac)]), [["⌘K", "Meta+K"], ["Ctrl+K", "Control+K"]]);
+});
+
 test("togglePane", () => {
   const cases = [
     { name: "opens a closed pane", paneHidden: true, wantOpen: true },
     { name: "closes an open pane", paneHidden: false, wantOpen: false },
     { name: "closing from inside the pane focuses the toggle", paneHidden: false, within: true, wantOpen: false, wantFocus: true },
+    { name: "unless closing it gave the focus to something else, such as the ask bar", paneHidden: false, within: true, given: {}, wantOpen: false },
     { name: "opening never moves the focus", paneHidden: true, within: true, wantOpen: true },
     { name: "a held key toggles once", e: { repeat: true }, paneHidden: true },
     { name: "another key", e: { key: "k" }, paneHidden: true },
@@ -60,10 +73,10 @@ test("togglePane", () => {
   ];
   for (const c of cases) {
     const seen = { prevented: false, focused: false, open: undefined };
-    const inside = {};
+    const inside = {}, body = {};
     const toggle = c.toggleShown === false ? undefined : { focus: () => { seen.focused = true; } };
-    const pane = { hidden: c.paneHidden, ownerDocument: { activeElement: c.within ? inside : null }, contains: (el) => el === inside };
-    togglePane({ ...key({ metaKey: true }), preventDefault: () => { seen.prevented = true; }, ...c.e }, toggle, pane, (open) => { seen.open = open; }, true);
+    const pane = { hidden: c.paneHidden, ownerDocument: { body, activeElement: c.within ? inside : null }, contains: (el) => el === inside };
+    togglePane({ ...key({ metaKey: true }), preventDefault: () => { seen.prevented = true; }, ...c.e }, toggle, pane, (open) => { seen.open = open; if (c.given) pane.ownerDocument.activeElement = c.given; }, true);
     assert.equal(seen.open, c.wantOpen, c.name);
     assert.equal(seen.prevented, c.wantOpen !== undefined, c.name + ": preventDefault");
     assert.equal(seen.focused, !!c.wantFocus, c.name + ": focus");

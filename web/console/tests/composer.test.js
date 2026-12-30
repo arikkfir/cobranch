@@ -39,7 +39,7 @@ const { compose, converse, conversationElement, setOpen } = await import("../pub
 const { setAgents } = await import("../public/assets/lib/state.js");
 const settled = async () => { for (let i = 0; i < 10; i++) await new Promise((resolve) => setTimeout(resolve, 0)); };
 
-const subject = { key: "issue:acme/3", chat: "/orgs/acme/issues/3/chat", post: true, ask: true, placeholder: "Comment on the issue" };
+const subject = { key: "issue:acme/3", chat: "/orgs/acme/issues/3/chat", post: true, ask: true, placeholder: "Comment on the issue", readers: { thing: "this issue", words: "everyone who reads it" } };
 // writing draws the composer of a conversation whose subject is s: its text, what sends it and what picks an agent.
 async function writing(s = subject) {
   posted = [];
@@ -163,6 +163,7 @@ test("who may write, and ask", async (t) => {
 test("a page starts a message in the pane, for its viewer to finish", async () => {
   body.replaceChildren(conversationElement());
   converse(subject);
+  setOpen(true);
   await settled();
   compose("Write a report about ", true);
   await settled();
