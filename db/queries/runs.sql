@@ -80,6 +80,14 @@ INSERT INTO run_tokens (run_id, token_hash, hint, expires_at) VALUES (@run_id, @
 ON CONFLICT (run_id) DO UPDATE SET token_hash = excluded.token_hash, hint = excluded.hint, created_at = now(),
     expires_at = excluded.expires_at, last_used_at = NULL;
 
+-- RunningRunAnnotation finds what the job's own annotation of a run that runs says, on the run's commit; no row when the
+-- run doesn't run, or another principal holds the annotation.
+-- name: RunningRunAnnotation :one
+SELECT a.summary, a.link
+FROM job_runs r JOIN jobs j ON j.principal_id = r.job_id
+  JOIN annotations a ON a.repo_id = r.repo_id AND a.sha = r.sha AND a.name = j.name AND a.created_by = r.job_id
+WHERE r.id = @id AND r.state = 'running';
+
 -- FinishRun ends a run that hasn't ended, as it ended, and answers its commit and its job's name; no row when it had
 -- ended already.
 -- name: FinishRun :one

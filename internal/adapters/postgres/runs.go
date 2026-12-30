@@ -165,6 +165,16 @@ func withTasks(ctx context.Context, scope Scope, runs []code.Run) error {
 	return nil
 }
 
+// RunCounts is how the repository's runs stand (code.Store).
+func (s *CodeStore) RunCounts(ctx context.Context, repoID uuid.UUID) (code.RunCounts, error) {
+	c, err := s.db.Of(Repositories, repoID).RunCounts(ctx, repoID)
+	if err != nil {
+		return code.RunCounts{}, fmt.Errorf("counting the runs by state: %w", err)
+	}
+	return code.RunCounts{WaitingCount: int(c.WaitingCount), QueuedCount: int(c.QueuedCount), RunningCount: int(c.RunningCount),
+		SucceededCount: int(c.SucceededCount), FailedCount: int(c.FailedCount), CancelledCount: int(c.CancelledCount)}, nil
+}
+
 // CountRuns counts the repository's runs that q's filters keep, whatever its page (code.Store).
 func (s *CodeStore) CountRuns(ctx context.Context, repoID uuid.UUID, q code.RunsQuery) (int, error) {
 	n, err := s.db.Of(Repositories, repoID).CountRuns(ctx, queries.CountRunsParams{RepoID: repoID, Sha: q.SHA, JobName: q.Job, Ref: refOf(q.Branch), BranchID: q.BranchID, States: statesOf(q.States),

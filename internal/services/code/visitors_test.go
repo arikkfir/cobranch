@@ -300,6 +300,9 @@ func TestVisitorsFindRunsAtReachedCommits(t *testing.T) {
 			if !slices.Equal(numbers, tt.wantRuns) || (page.Total == nil) != (tt.wantTotal == nil) || (page.Total != nil && *page.Total != *tt.wantTotal) {
 				t.Errorf("runs = %v, total %v; want %v, total %v", numbers, page.Total, tt.wantRuns, tt.wantTotal)
 			}
+			if (page.Counts == nil) != (tt.wantTotal == nil) {
+				t.Errorf("counts = %+v, want them on the first page alone", page.Counts)
+			}
 		})
 	}
 }
