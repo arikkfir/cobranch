@@ -13,17 +13,6 @@ export const h = (tag, attrs = {}, ...children) => {
   return el;
 };
 
-// replaceKeepingScroll replaces an element's children and keeps one part of them scrolled where it was. The part is
-// the first descendant that selector finds, before and after. A page that draws a scrolled list again calls it, so the
-// list doesn't jump back to its top.
-export const replaceKeepingScroll = (el, selector, ...children) => {
-  const before = el.querySelector(selector);
-  const top = before ? before.scrollTop : 0;
-  el.replaceChildren(...children);
-  const after = el.querySelector(selector);
-  if (after) after.scrollTop = top;
-};
-
 // putChildren makes nodes the children of el, in their order, leaving in place each that is there already, so that it
 // keeps its focus, its scroll and the drag it is in. Those gone go first, or one that stays would move past them.
 export function putChildren(el, nodes) {

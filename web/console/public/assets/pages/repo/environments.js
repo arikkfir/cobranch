@@ -14,12 +14,11 @@ import { emptyCard, leadSentence } from "../../lib/ui/containers.js";
 export const nav = { label: "Delivery", order: 30 };
 export const told = (standing) => ({ note: deliveryCaption(standing) });
 export const accepts = (rest) => rest.length <= 2;
-// An environment's page has its own title in place of the repository's heading.
-export const heading = (rest) => rest.length !== 1;
-// crumbs name the Delivery tab, an environment under it, which its page names once it read it, or one of its deliveries by
-// its number.
-export const crumbs = ({ root, rest }) => (rest.length === 2 ? [{ label: "Delivery #" + rest[1] }]
-  : [{ label: "Delivery", href: root + "/environments" }, ...(rest.length ? [{ label: "Environment" }] : [])]);
+// An environment's page and a delivery's have titles of their own in place of the repository's heading.
+export const heading = (rest) => !rest.length;
+// crumbs name the Delivery tab, and under it an environment, which its page and its deliveries' name once they read it, and one of
+// its deliveries, by its number.
+export const crumbs = ({ root, rest, at }) => [{ label: "Delivery", href: root + "/environments" }, ...(rest.length ? [{ label: "Environment", href: at.environment(rest[0]) }] : []), ...(rest.length > 1 ? [{ label: rest[1] }] : [])];
 // subject is an environment's branch's conversation, on the environment's page and on its deliveries'. A merge queue
 // candidate's environment shows the queued branch's conversation. It opens over the page.
 export const placement = "over";

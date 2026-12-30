@@ -8,7 +8,7 @@ import { ScrolledPage } from "./support/scrolledpage.js";
 
 new ScrolledPage();
 Object.assign(globalThis, { window: globalThis, location: { search: "" }, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { getItem: () => null, setItem() {} } });
-const { addLogLines, logHeader, numberedLog, showTimes, streamedLog, unfoldLog, wholeLog, linesHolding } = await import("../public/assets/lib/logview.js");
+const { addLogLines, showTimes, streamedLog, unfoldLog, wholeLog, linesHolding } = await import("../public/assets/lib/logview.js");
 
 // linesOf is what each line of a log's block says: its label, its text, and the classes of the text's coloured parts.
 const linesOf = (el) => el.querySelectorAll(".log-line").map((line) => {
@@ -32,8 +32,6 @@ test("a run's log says when each line was logged", async (t) => {
   for (const c of cases) await t.test(c.name, () => assert.deepEqual(linesOf(wholeLog(c.text, c.times, { startedAt: c.startedAt, timed: true }).el), c.want));
 });
 
-test("a delivery's log numbers its lines", () => assert.deepEqual(linesOf(numberedLog("a\n\nb\n")), [["1", "a"], ["2", ""], ["3", "b"]]));
-
 test("a log a stream filled reads as the whole log does", async (t) => {
   // A line's red reaches the next line, which another batch brings.
   const lines = ["\x1b[31mfirst", "second\x1b[0m", "third"], times = [after(1), after(59 * 60), after(2 * 3600)];
@@ -48,7 +46,7 @@ test("a log a stream filled reads as the whole log does", async (t) => {
     return linesOf(log.el);
   };
   await t.test("with times", () => assert.deepEqual(filled(true), linesOf(wholeLog(lines.join("\n"), times, { startedAt, timed: true }).el)));
-  await t.test("with numbers", () => assert.deepEqual(filled(false), linesOf(numberedLog(lines.join("\n")))));
+  await t.test("with numbers", () => assert.deepEqual(filled(false), linesOf(wholeLog(lines.join("\n")).el)));
 });
 
 test("a log's lines turn from their numbers to their times, and back", () => {
@@ -92,17 +90,4 @@ test("a log that shows its last lines", async (t) => {
       assert.equal(log.el.querySelector(".log-fold").textContent, "Show the 5 lines before these");
     }
   });
-});
-
-test("a log's header", async (t) => {
-  const cases = [
-    { name: "of a log that is written, without text yet", header: logHeader("test", "12 s", true, null), says: "Live", raw: null },
-    { name: "of a log that ended", header: logHeader("test", "12 s", false, "/raw"), says: undefined, raw: "/raw" },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, () => {
-      assert.equal(c.header.querySelector(".status-word")?.textContent, c.says);
-      assert.equal(c.header.querySelector("a")?.getAttribute("href") ?? null, c.raw);
-    });
-  }
 });

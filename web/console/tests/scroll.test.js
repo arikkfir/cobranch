@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
-import { endShows, onScroll, reveal, revealInPart, scrollTop, setScrollTop, showEnd, unanchored, viewport } from "../public/assets/lib/scroll.js";
+import { h } from "../public/assets/lib/dom.js";
+import { endShows, onScroll, pickedShower, reveal, revealInPart, scrollTop, setScrollTop, showEnd, unanchored, viewport } from "../public/assets/lib/scroll.js";
 import { ScrolledPage } from "./support/scrolledpage.js";
 
 test("viewport is where the page shows in the window, scrolled or not", async (t) => {
@@ -115,6 +116,30 @@ test("revealInPart leaves the page where it is, in a browser that scrolls every 
       assert.equal(scrollTop(), c.want);
     });
   }
+});
+
+test("pickedShower brings the stop that is picked into view once, however often its line is drawn again", async (t) => {
+  const { requestAnimationFrame } = globalThis;
+  t.after(() => { globalThis.requestAnimationFrame = requestAnimationFrame; });
+  globalThis.requestAnimationFrame = (frame) => frame();
+  const line = h("div"), show = pickedShower(line);
+  // drawn draws ten stops, 100 pixels wide each, in a line that has room for three, scrolled by scrollLeft, with one of them picked.
+  const drawn = (picked, scrollLeft) => {
+    const stops = Array.from({ length: 10 }, (_, i) => Object.assign(h("li", {}, h("a", { href: "?step=" + i, "aria-current": i === picked ? "true" : null })), { left: 100 * i - scrollLeft, offsetWidth: 100 }));
+    line.replaceChildren(Object.assign(h("ol", {}, stops), { scrollWidth: 1000, clientWidth: 300, scrollLeft }));
+    show();
+    return line.querySelector("ol").scrollLeft;
+  };
+  assert.equal(drawn(5, 0), 0, "a line that isn't on the page yet");
+  document.body.replaceChildren(line);
+  const cases = [
+    { name: "a stop out of sight comes to the middle", picked: 5, scrollLeft: 0, want: 400 },
+    { name: "the same stop is left where its viewer scrolled away from it", picked: 5, scrollLeft: 100, want: 100 },
+    { name: "another stop out of sight comes to the middle", picked: 6, scrollLeft: 100, want: 500 },
+    { name: "another stop that shows whole stays where it is", picked: 7, scrollLeft: 500, want: 500 },
+    { name: "a stop that shows in part comes to the middle", picked: 4, scrollLeft: 450, want: 300 },
+  ];
+  for (const c of cases) assert.equal(drawn(c.picked, c.scrollLeft), c.want, c.name);
 });
 
 test("onScroll tells its listener of each scroll until it is stopped", () => {

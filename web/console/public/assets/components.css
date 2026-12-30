@@ -103,7 +103,6 @@
 
 /* A merge queue candidate's branch, in a table's cell of a branch, a run's page and an environment's row: the queued
    branch's name, then which candidate it is, muted, in place of Copy branch name. */
-.candidate-tag { flex: none; color: var(--color-fg-muted); font: var(--text-small-regular); white-space: nowrap; }
 
 /* A branch beside a thing it brought, a commit or a blamed line: its Status icon, 12, in the colour of the branch's
    status, then its name in Code small/Regular, fg/muted. */

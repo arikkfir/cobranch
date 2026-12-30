@@ -58,6 +58,20 @@ func (s *Service) FollowBranches(ctx context.Context, v Viewer, repoID uuid.UUID
 	return list, recordFailure(span, "following the branches", err)
 }
 
+// FollowWrittenOverview sends the overview of the organization's repository, as WrittenOverview answers it, at once, then
+// again each time it changes (one written, or the organization's switch or default model changed), until ctx ends or a
+// read fails, and then closes the channel. The repository's home follows it while there is no README.
+func (s *Service) FollowWrittenOverview(ctx context.Context, v Viewer, orgID, repoID uuid.UUID) (<-chan WrittenOverview, error) {
+	ctx, span := tracer.Start(ctx, "code.Service.FollowWrittenOverview")
+	defer span.End()
+	span.SetAttributes(attribute.String("cobranch.repository.id", repoID.String()))
+	overviews, err := live.Follow(ctx, s.notifier, live.Poll, func(ctx context.Context) (WrittenOverview, error) {
+		o, err := s.WrittenOverview(ctx, v, repoID)
+		return o, gone(err)
+	}, repoID, orgID)
+	return overviews, recordFailure(span, "following the written overview", err)
+}
+
 // FollowMergeQueue sends the repository's merge queue, as MergeQueue answers it, at once, then again each time it
 // changes (a branch queued, unqueued or merged, a candidate built or ended, an annotation on it), until ctx ends or a
 // read fails, and then closes the channel. The Branches tab follows it.

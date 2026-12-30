@@ -15,7 +15,6 @@
 /* An environment's card on its branch's page: its status lines under the header, and the widths of its releases' and its
    objects' tables; the components draw everything else. */
 .environment-card, .targets-card { align-self: stretch; container-type: inline-size; }
-.environment-branch { font: var(--text-code-small-regular); }
 .environment-status { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-8) var(--space-16) var(--space-4); }
 .environment-line { display: flex; align-items: flex-start; gap: var(--space-8); min-width: 0; margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
 .environment-line > .icon { margin-top: var(--space-2); vertical-align: 0; }
@@ -56,37 +55,4 @@
   .environment-releases th:nth-child(2) { width: 200px; }
   .environment-releases th:nth-child(3) { width: 152px; }
   .targets-table:not(.targets-table-public) :is(th, td):nth-child(5), .targets-table-public :is(th, td):nth-child(4) { display: none; }
-}
-
-/* A delivery's page (Delivery · Dry run, Delivery · Root failed) draws with the run page's classes; its title's
-   target links to its environment in the title's own colour. A Helm root's Release card stacks above its log
-   (Delivery · Helm release), its status beside its title. */
-.delivery-target { color: inherit; text-decoration: none; }
-.delivery-target:hover { text-decoration: underline; }
-.delivery-root { display: flex; flex-direction: column; gap: var(--space-24); min-width: 0; }
-/* A root's card above its log (Delivery · Root · Image, Bucket, Terraform, Kubernetes, Helm): its tables' first column
-   takes what the others leave, and a long list's line holds Show all at its end. */
-.root-table td:last-child { overflow-wrap: anywhere; }
-.root-destinations th:nth-child(2) { width: 166px; }
-.root-destinations th:nth-child(3) { width: 202px; }
-.root-objects-written th:nth-child(2) { width: 182px; }
-.root-resources th:nth-child(2) { width: 126px; }
-.root-resources th:nth-child(3) { width: 262px; }
-.root-resources-applied th:nth-child(2) { width: 126px; }
-.root-resources-applied th:nth-child(3) { width: 202px; }
-.root-resources-applied th:nth-child(4) { width: 232px; }
-.root-outputs th:nth-child(2) { width: 518px; }
-.root-objects th:nth-child(2), .root-objects th:nth-child(3), .root-objects th:nth-child(4) { width: 146px; }
-.root-objects th:nth-child(5) { width: 88px; }
-/* The Roots card stays in view beside the log (Delivery · Many roots). It is never taller than the visible area, and
-   its rows scroll on their own, so a long list of roots never pushes the log out of view. When the card stacks above
-   the log, it doesn't stick, and it is at most half the window tall, so the log shows below it. */
-.delivery-roots { position: sticky; top: calc(var(--inset-top) + var(--app-content-padding)); max-height: calc(100dvh - var(--inset-top) - var(--inset-bottom) - 2 * var(--app-content-padding)); }
-.delivery-roots > nav { min-height: 0; overflow-y: auto; }
-@container (max-width: 760px) {
-  .delivery-roots { position: static; max-height: 50vh; }
-}
-@media print {
-  .delivery-roots { position: static; max-height: none; }
-  .delivery-roots > nav { overflow: visible; }
 }

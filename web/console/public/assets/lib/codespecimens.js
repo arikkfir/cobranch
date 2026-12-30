@@ -11,10 +11,10 @@ import { icon } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
 import { section, states } from "./specimens.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
-import { blameCell, broughtCommit, broughtCommits, broughtNote, changedFile, changedFiles, changedFilesHeading, codeLines, commitDay, commitDays, commitGraph, commitRow, commitRows, commitStop, commitStops, deed,
-  deedsOf, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads, fileCard, fileDocument, fileEditor, fileLink, filePicture,
-  fileText, findLine, foldDiffCard, logBlock, logCard, logFind, logFold, logLine, logNote, logText, markInside, mergeStop, mergeStops, openMergeStop, pickCommitStop, roomForLanes, terminal, terminalCall,
-  terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow, wholeFileButton } from "./ui/code.js";
+import { blameCell, broughtCommit, broughtCommits, broughtNote, changedFile, changedFiles, changedFilesHeading, codeLines, commitDay, commitDays, commitGraph, commitRow, commitRows, commitStop, commitStops, deed, deedsOf,
+  diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads, fileCard, fileDocument, fileEditor, fileLink, filePicture, fileText, findLine,
+  foldDiffCard, logBlock, logCard, logFind, logFold, logLine, logNote, logText, markInside, mergeStop, mergeStops, openMergeStop, pickCommitStop, roomForLanes, terminal, terminalAnswer, terminalCall, terminalChange,
+  terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent, terminalThought, terminalWords, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow, wholeFileButton } from "./ui/code.js";
 import { card, cardBody, emptyState, well } from "./ui/containers.js";
 import { textArea } from "./ui/forms.js";
 import { agentAvatar, personAvatar, principal } from "./ui/people.js";
@@ -225,7 +225,9 @@ function thought(at, text, after) {
 // agentSteps are an agent's work on its task, each Terminal step in the order Figma lists them.
 function agentSteps() {
   const at = (words, inner) => ({ words, inner }), more = (words) => terminalMore(words, () => {});
-  const tool = { name: "get_branch_thread", asked: "number: 419", went: "12 lines" }, answer = { texts: ['{\n  "resolved": false,\n  "messages": 2\n}'], toggle() {} };
+  const tool = { glyph: "file-text", name: "get_branch_thread", asked: "number: 419", went: "12 lines" }, answer = { content: terminalAnswer('{\n  "resolved": false,\n  "messages": 2\n}'), toggle() {} };
+  const changed = [{ kind: "place", text: "Update File: internal/services/apikeys/hash.go" }, { kind: "context", text: "func same(a, b []byte) bool {" }, { kind: "removed", text: "\treturn bytes.Equal(a, b)" }, { kind: "added", text: "\treturn subtle.ConstantTimeCompare(a, b) == 1" }, { kind: "context", text: "}" }];
+  const notes = [[h("strong", {}, "Did."), " The hashes compare in constant time."], [h("strong", {}, "Next."), " Wait for the review."]];
   const list = terminal();
   list.append(printed(at("0:14"), "go test ./internal/services/apikeys", more("Show 86 earlier lines"), logText([{ text: "ok   cobranch.dev/internal/services/apikeys  1.204s" }])),
     printed(at("0:31"), "go vet ./..."), printed(at("0:40"), "golangci-lint run", terminalNote("Exit code 1", true)), printed(at("0:52"), "go build ./cmd/cobranch", terminalNote("No answer")),
@@ -234,6 +236,8 @@ function agentSteps() {
     terminalSaid(at("1:08"), { glyph: "message-square", tone: "neutral" }, { name: "Its thread", note: "answered" }, "Then rotate the old keys too."),
     terminalSaid(at("1:30"), { glyph: "circle-check", tone: "success" }, null, "Finished: the hashes compare in constant time."),
     terminalCall(at("1:10"), tool, answer), terminalCall(at("1:12"), tool, { ...answer, open: true }), terminalCall(at("1:15"), { ...tool, asked: "number: 420", went: "failed", failed: true }),
+    terminalCall(at("1:16"), { glyph: "pencil", name: "edit", asked: "internal/services/apikeys/hash.go", went: "+1 \u22121" }, { content: terminalChange(changed), open: true, toggle() {} }),
+    terminalCall(at("1:18"), { glyph: "pencil", name: "write_issue_notes", asked: "number: 65", went: "2 lines" }, { content: terminalWords(notes), open: true, toggle() {} }),
     terminalSubagent(at("1:20"), "Find who writes a status"), printed(at("1:21", true), "grep -rn RecordStatus internal", terminalNote("No answer")));
   return list;
 }
@@ -324,7 +328,7 @@ export const codeSpecimens = () => [
       ["Away", h("div", { class: "diff-parts" }, ground(awayThreads()))], ["Reply drafted", h("div", { class: "diff-parts" }, ground(diffLines([thread({ reply: "The test holds it for a hash of another length too." })])))],
       ["At rest", ground(diffLines([writtenThread()]))], ["Draft", ground(diffLines([diffDraft(draft("Say why an hour, where the grace is set."))]))])),
   section("Logs and terminals", "A log's line starts with how long its step had run, or with its number, and keeps the colours of its own codes: red for danger, green for success, yellow for warning, and blue, cyan and magenta for info, since violet means an agent. What an agent did in its task shows as in a terminal: its commands with what they printed, and anything else between them.",
-    [["Log line", "logBlock() logLine() logNote() findLine()"], ["Log fold", "logFold()"], ["Log card", "logCard() logFind()"], ["Terminal step", "terminal() terminalCommand() terminalThought() terminalSaid() terminalCall() terminalSubagent()"], ["Deed", "deedsOf() deed()"]],
+    [["Log line", "logBlock() logLine() logNote() findLine()"], ["Log fold", "logFold()"], ["Log card", "logCard() logFind()"], ["Terminal step", "terminal() terminalCommand() terminalThought() terminalSaid() terminalCall() terminalAnswer() terminalChange() terminalWords() terminalSubagent()"], ["Deed", "deedsOf() deed()"]],
     () => states(["Log line", ground(logBlock(logLine("0:14", [{ text: "go test -race ./..." }]),
       logLine("0:27", [{ text: "ok", style: { tone: "success" } }, { text: "   cobranch.dev/internal/services/auth  1.204s" }, { text: "   (cached)", style: { tone: "muted" } }]),
       logLine("0:29", [{ text: "warn", style: { tone: "warning" } }, { text: "   no answer yet, trying again", style: { italic: true } }, { text: "   " }, { text: "https://status.example", style: { tone: "info", underline: true } }]),

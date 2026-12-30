@@ -3,12 +3,13 @@
 // last few tasks. Its words are lib/sentences/agent.js's.
 
 import { activeTask, agentPage, eventGlyphs, hiddenTask, mayCancel, taskPage } from "./agent.js";
+import { endTask } from "./agentdialogs.js";
 import { issueHref } from "./agentfeed.js";
 import { api } from "./api.js";
 import { artifactHref } from "./artifacts.js";
 import { messageNodes } from "./chat.js";
 import { deedsOfTask } from "./deeds.js";
-import { ask, openDialog } from "./dialog.js";
+import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { ago, separated } from "./format.js";
 import { icon } from "./icons.js";
@@ -81,8 +82,7 @@ function issueActions({ org, agent, viewer, refresh }, issue, drive, fail) {
 }
 
 // endAction ends the task that an agent is on, once asked, for whoever gave it and whoever manages the agents.
-const endAction = ({ org, can, agent, refresh }, task) => (task && !hiddenTask(task) && mayCancel(task, can) ? dangerButton("End this task", { size: "m", onclick: () => ask("End this task?", agent.name + " stops where it is. What it pushed stays on its branch.", "End the task",
-  async () => { await api("POST", "/orgs/" + org.slug + "/tasks/" + task.number + "/cancel", undefined, { "If-Match": `"${task.version}"` }); refresh(); }) }) : null);
+const endAction = ({ org, can, refresh }, task) => (task && !hiddenTask(task) && mayCancel(task, can) ? dangerButton("End this task", { size: "m", onclick: () => endTask(org, task, refresh) }) : null);
 
 // notesCard is the newest of the notes that the agent keeps on the issue, for a viewer who reads them.
 async function notesCard(org, issue, drive) {
