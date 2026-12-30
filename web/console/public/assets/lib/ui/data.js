@@ -40,7 +40,7 @@ const lineStop = (size, { state, word, note, number, says = stopStates[state].sa
 // nowhere.
 export function lineOfStops(label, stops, { size = "large", class: layoutClass } = {}) {
   const className = classes("line-of-stops", "line-of-stops-" + size, layoutClass);
-  if (["mini", "small", "row"].includes(size)) {
+  if (["mini", "wide", "small", "row"].includes(size)) {
     const disc = ({ state, glyph = state === "next" ? null : stopStates[state].glyph }) => h("span", { class: "line-stop-disc" }, glyph ? icon(glyph) : null);
     return h("span", { class: className, role: "img", "aria-label": label + ": " + stops.map(({ word, state, says = stopStates[state].says }) => word + ", " + says).join("; ") },
       stops.map((stop) => h("span", { class: `line-stop line-stop-${size} line-stop-${stop.state}` }, size === "small" ? h("span", { class: "line-stop-word" }, stop.word) : size === "row" ? disc(stop) : null)));

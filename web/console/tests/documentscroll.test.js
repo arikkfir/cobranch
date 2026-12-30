@@ -117,5 +117,5 @@ test("what scrolls beside or over the page doesn't scroll the page at its end", 
 
 test("what floats over the page lets none of it through for whoever asked for less transparency", () => {
   const opaque = blocksOf(sourceOf("ui/shell.css")).filter((block) => /^@media [^{]*prefers-reduced-transparency: reduce/.test(block)).flatMap((block) => rulesOf(block.slice(block.indexOf("{") + 1, -1)));
-  assert.deepEqual(opaque.map(({ selectorText, declarations }) => [selectorText, declarations]), [[".island, .phone-header, .phone-bar", { background: "var(--color-bg-surface)", "backdrop-filter": "none" }]]);
+  assert.deepEqual(opaque.map(({ selectorText, declarations }) => [selectorText, declarations]), [[".island, .phone-header, .phone-bar, .phone-actions", { background: "var(--color-bg-surface)", "backdrop-filter": "none" }]]);
 });

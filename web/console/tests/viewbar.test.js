@@ -17,7 +17,8 @@ globalThis.IntersectionObserver = globalThis.ResizeObserver = class { observe() 
 // lib/router.js reports page views every 30 seconds, and the timer would keep this test running.
 globalThis.setInterval = () => 0;
 let definition; // of the view that the API answers, in which no issue is
-const answerTo = (path) => (path.endsWith("/issue-views") ? { views: [] } : path.includes("/issue-views/") ? { id: "v1", name: "Mine", builtIn: true, definition } : { groups: [], issues: [], count: 0 });
+let labels = []; // the organization's, as the API answers them
+const answerTo = (path) => (path.endsWith("/labels") ? { labels } : path.endsWith("/issue-views") ? { views: [] } : path.includes("/issue-views/") ? { id: "v1", name: "Mine", builtIn: true, definition } : { groups: [], issues: [], count: 0 });
 // A read that waits for a change gets no answer.
 globalThis.fetch = (url) => (String(url).includes("waitSeconds") ? new Promise(() => {}) : Promise.resolve({ status: 200, ok: true, headers: { get: () => '"1"' }, json: async () => answerTo(String(url)) }));
 const { closeMenu } = await import("../public/assets/lib/menu.js");
@@ -112,4 +113,22 @@ test("the last property that a view shows is locked, and says why", async () => 
   assert.equal(rowOf("Status").getAttribute("aria-checked"), "true");
   rowOf("Priority").click();
   assert.equal(why("Status"), null);
+});
+
+test("Labels opens over the view, whose filter then says a label by its new name", async (t) => {
+  const bug = { id: "l1", name: "bug", color: "red", description: "", version: 1, issues: 2 }, settled = () => new Promise((resolve) => setTimeout(resolve, 5));
+  [labels, choices.labels] = [[bug], [bug]];
+  t.after(() => { [labels, choices.labels] = [[], []]; });
+  await show({ conditions: [{ property: "labels", operator: "any_of", values: ["l1"] }] });
+  assert.equal(!!buttonOf("Labels is bug"), true);
+  body.querySelectorAll("a").find((a) => a.getAttribute("aria-label") === "Labels").click();
+  const dialog = body.querySelector("dialog");
+  assert.deepEqual([dialog.querySelector(".dialog-title").textContent, !!buttonOf("Labels is bug"), location.pathname], ["Labels of Acme", true, "/acme/issues"]);
+  await settled();
+  dialog.querySelectorAll("button").find((button) => button.getAttribute("aria-label") === "More for bug").click();
+  body.querySelector(".menu").querySelectorAll(".menu-item").find((row) => row.textContent === "Edit").click();
+  labels = [{ ...bug, name: "defect", version: 2 }];
+  body.querySelectorAll("dialog").at(-1).querySelector("form").dispatchEvent({ type: "submit", preventDefault() {} });
+  await settled();
+  assert.deepEqual([!!buttonOf("Labels is defect"), !!buttonOf("Labels is bug")], [true, false]);
 });

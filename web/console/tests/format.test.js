@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 // lib/dom.js, which format.js imports, looks up the page's root as it loads.
 globalThis.document = { getElementById: () => null };
-const { andList, andParts, atWhen, dayName, nextTime, onDay, sinceDay, sinceWhen } = await import("../public/assets/lib/format.js");
+const { ago, andList, andParts, atWhen, dayName, monthDay, nextTime, onDay, sinceDay, sinceWhen } = await import("../public/assets/lib/format.js");
 
 test("andList joins names as a sentence lists them", () => {
   const cases = [
@@ -48,6 +48,12 @@ test("sinceWhen says since when, as a sentence does", async (t) => {
     { name: "earlier this year", at: at(2026, 0, 1, 14, 20), now: new Date(2026, 5, 1), want: "Jan 1" },
   ];
   for (const c of cases) await t.test(c.name, () => assert.equal(sinceWhen(c.at, c.now || now), c.want));
+});
+
+test("monthDay names a day, and its year only where it isn't this one, also at the end of ago", () => {
+  const now = new Date(2026, 5, 1), long = new Date(new Date().getFullYear() - 1, 2, 9);
+  assert.deepEqual([monthDay(new Date(2026, 0, 1), now), monthDay(new Date(2025, 11, 31), now)], ["Jan 1", "Dec 31, 2025"]);
+  assert.deepEqual([ago(long, monthDay), ago(Date.now() - 3 * 60000, monthDay)], [monthDay(long), "3 min ago"]);
 });
 
 test("atWhen says when something happened, as a sentence does", async (t) => {

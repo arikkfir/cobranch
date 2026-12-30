@@ -237,7 +237,7 @@ test("a change of several issues", async (t) => {
     { name: "changes each from the version it was read at", label: "Priority", pick: "Urgent", want: [[2, '"2"', { priority: "urgent" }], [3, '"3"', { priority: "urgent" }]] },
     { name: "leaves an issue that has the value already", label: "Status", pick: "Backlog", second: { status: "backlog" }, want: [[2, '"2"', { status: "backlog" }]] },
     { name: "unassigns", label: "Assignee", pick: "Nobody", second: { assignee: alice }, want: [[3, '"3"', { assigneeID: null }]] },
-    { name: "puts each in an epic", label: "Epic", pick: "ACME-7 Billing", second: { epic: { number: 7, title: "Billing" } }, want: [[2, '"2"', { epicNumber: 7 }]] },
+    { name: "puts each in an epic", label: "Epic", pick: "BillingACME-7", second: { epic: { number: 7, title: "Billing" } }, want: [[2, '"2"', { epicNumber: 7 }]] },
     { name: "says which issue someone else changed", label: "Size", pick: "XS", refusals: { 3: problem(412, "Changed") }, count: 2,
       says: ["1 of 2 issues wasn’t changed", "ACME-3: someone else changed it meanwhile. Try again."] },
     { name: "says why each issue failed", label: "Size", pick: "XS", refusals: { 2: problem(403, "You may not"), 3: problem(404, "Gone") }, count: 2,

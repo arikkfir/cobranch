@@ -48,7 +48,7 @@ const drawn = [
   ["threadRow", "thread-row(?:-[a-z]+)?"], ["openThread", "open-thread(?:-body)?"], ["openThreadFoot", "open-thread-foot"], ["openThreadHeader", "open-thread-(?:header|title|people)"],
   ["menuItem", "menu-item(?:-[a-z]+)?"], ["menuHeading", "menu-heading"], ["menuDivider", "menu-divider"], ["menuNote", "menu-note"], ["menu", "(?!)", "menu"], ["popover", "(?!)", "popover"], ["tooltip", "(?!)", "tooltip"],
   ["island", "island-(?:start|home|name|places|end|divider|room|account|signed-out|organization)", "island"], ["islandSearch", "island-search(?:-words)?"], ["islandMenu", "island-menu"], ["latestIssue", "island-menu-key"], ["latestRepository", "island-menu-(?:repository|code)"], ["latestAgent", "island-menu-agent"],
-  ["organizationChoice", "island-menu-mark(?:-current)?"], ["menuSetting", "island-menu-setting"], ["crumbTrail", "crumbs-(?:step|code|copy)", "crumbs"], ["phoneHeader", "phone-header(?:-parent)?"], ["phoneBar", "phone-bar(?:-[a-z]+)?"],
+  ["organizationChoice", "island-menu-mark(?:-current)?"], ["menuSetting", "island-menu-setting"], ["crumbTrail", "crumbs-(?:step|code|copy)", "crumbs"], ["phoneHeader", "phone-header(?:-parent)?"], ["phoneBar", "phone-bar(?:-[a-z]+)?"], ["phoneActions", "phone-actions"],
   ["askBar", "ask-bar-(?:lead(?:-agent)?|close)", "ask-bar"], ["askBarSearch", "ask-bar-search"], ["askBarNotice", "ask-bar-notice"], ["askBarMark", "ask-bar-mark(?:-[a-z]+)?"], ["askButton", "ask-button"],
   ["palette", "palette-(?:results|field|text|said)", "palette"], ["paletteRow", "palette-blocked"], ["paletteBranchRow", "palette-branch(?:-name)?"],
   ["dialog", "dialog-(?:wide|header|title|body|actions|lead)", "dialog"], ["fullSizeDialog", "dialog-(?:full-size|drawing)"],

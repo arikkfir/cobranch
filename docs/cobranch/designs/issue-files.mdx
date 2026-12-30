@@ -18,7 +18,7 @@ flowchart LR
   open -.->|"whoever manages it closes it,<br/>or it leaves the issue"| closed
 ```
 
-[![An issue with a picture in its description and a Files card. Two files are open to everyone who reads the issue, and two keep their own access](./issue-files/issue.webp)](./issue-files/issue.webp)
+[![The files of an issue, two open to everyone who reads it and two that keep their own access, the menu of one, and files held over them: the Console beside the Figma screens, light and dark](./issue-files/files.webp)](./issue-files/files.webp)
 
 ## Five choices
 
@@ -34,14 +34,14 @@ The owner agreed to all five on 2026-12-26. The third changes [an earlier decisi
 
 ## The question
 
-[![Add 2 files to KF-42. Who may open them? Everyone who can read KF-42, or only me until I share them](./issue-files/ask.webp)](./issue-files/ask.webp)
+[![Two files on their way to an issue, one of them refused for its size. Who may open them? Everyone who can read the issue, or only me, until I share them: the Console beside the Figma screen, light and dark](./issue-files/ask.webp)](./issue-files/ask.webp)
 
 - **It is asked every time, once for all the files added together.** Neither answer is picked beforehand. Cancel adds nothing.
 - **It says who the readers are now.** On an issue of a public repository it reads as below.
 - **It can be changed later,** on the file's row, by whoever holds `artifacts.manage` on the file. That is its owner, whoever the owner shared that right with, and the organization's Owners once the file is shared with the whole organization.
 - **It also comes with an artifact that already exists,** such as a report an agent wrote. Someone who can't manage that artifact can still attach it closed. The first answer isn't offered, and a call that gives it is refused with 403. Whoever holds `artifacts.manage` on it can open it later.
 
-[![The same question on a public issue: website is public, so this is anyone on the internet, signed in or not](./issue-files/ask-public.webp)](./issue-files/ask-public.webp)
+[![The same question on a public issue: cobranch is public, so this is anyone on the internet, signed in or not: the Console, light and dark](./issue-files/ask-public.webp)](./issue-files/ask-public.webp)
 
 ## Who can open a file
 
@@ -122,8 +122,8 @@ sequenceDiagram
 | File                                         | In the issue            | Opened on its own     |
 | -------------------------------------------- | ----------------------- | --------------------- |
 | PNG, JPEG, GIF, WebP, AVIF, BMP, ICO and SVG | The picture             | The picture           |
-| Text, logs, source code and HTML             | A row in the Files card | Plain text, never run |
-| Anything else, such as PDF or video          | A row in the Files card | Downloads             |
+| Text, logs, source code and HTML             | A row under Files       | Plain text, never run |
+| Anything else, such as PDF or video          | A row under Files       | Downloads             |
 
 The name decides the type, by the rules a repository's raw files already follow. Every answer forbids scripts and forbids the browser from guessing another type, so an HTML page named `shot.png` shows as a broken picture and runs nothing.
 
@@ -131,18 +131,18 @@ A picture dropped or pasted into a description or a comment is added to the issu
 
 ### In the Console
 
-An issue's page shows a Files card, and its [side panel](./issue-management.mdx#side-panel) a section Files, a line for each file with its size, an icon that says who may open it, and its menu. Both are drawn in Figma first ([design system](./design-system.mdx#screens)).
+An issue's page lists its files under Files, a row each: a small picture of it or its icon, its name, who added it and its size, who may open it, in words, and its menu. Its [side panel](./issue-management.mdx#side-panel) has a line for each, with its size and an icon that says who may open it. Both are drawn in Figma first ([design system](./design-system.mdx#screens)).
 
-| To                       | Do this                                                                                                                                                                                                                                             |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Add files                | Add files in the card, or drop them on it. They can also be dropped or pasted into the description or a comment while it is written                                                                                                                 |
-| Add an existing artifact | Add files, then Existing artifact. It searches those the viewer can open and that aren't on the issue, by title and summary, and shows the five changed last. For one the viewer doesn't manage, it names the owner, who can open it to more people |
-| Open one to readers      | Open to readers on its row. A dialog says who they are                                                                                                                                                                                              |
-| Close it, or take it off | The row's More menu. The same menu downloads it                                                                                                                                                                                                     |
+| To                       | Do this                                                                                                                                                                                                                                                    |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Add files                | Add a file, then Upload files, or drop them on the section, which says so while they are held over it. They can also be dropped or pasted into the description or a comment while it is written                                                            |
+| Add an existing artifact | Add a file, then An artifact that exists. It searches those the viewer can open and that aren't on the issue, by title and summary, and shows the five changed last. For one the viewer doesn't manage, it names the owner, who can open it to more people |
+| Open one to readers      | Open to readers in its menu. A dialog says who they are                                                                                                                                                                                                    |
+| Close it, or take it off | Its menu too, which also downloads it                                                                                                                                                                                                                      |
 
 - **A paste that holds text stays text,** even with a picture beside it, as cells copied from a sheet have. A paste of files alone asks the question.
 - **The files go up one after another.** When one fails, those before it stay and the dialog says which one failed and why.
-- **The card shows changes as they happen,** as the rest of the page does. A viewer without `issues.write` sees no way to add or remove.
+- **The files show changes as they happen,** as the rest of the page does. A viewer without `issues.write` sees no way to add or remove.
 
 ## Agents and scripts
 

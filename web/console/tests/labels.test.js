@@ -77,6 +77,14 @@ test("a link to the labels opens them over the page, and shows those it knows un
   assert.deepEqual([listed(el).map(([name]) => name), page.choices.labels], [["bug", "docs"], [bug, docs]]);
 });
 
+test("the focus starts on the first label, or on the name of the first to make", async () => {
+  const focused = async (...held) => { await opened(pageOf(answers[path].labels, ...held)); return document.activeElement; };
+  assert.equal(wordsOf(await focused("issues.manage")), "bug");
+  assert.equal(wordsOf(await focused()), "bug");
+  answers[path] = { labels: [] };
+  assert.equal((await focused("issues.manage")).getAttribute("aria-label"), "Name of a new label");
+});
+
 test("what has the focus keeps it as the labels are read, also where one was added over it", async () => {
   const el = openLabels(pageOf([docs], "issues.manage"));
   rowsOf(el)[0].querySelector("button").focus();

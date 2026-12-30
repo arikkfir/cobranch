@@ -12,7 +12,7 @@ import { link } from "./ui/actions.js";
 import { notice, noValue } from "./ui/containers.js";
 import { shareMeter } from "./ui/data.js";
 import { formField, textField } from "./ui/forms.js";
-import { menuItem } from "./ui/overlay.js";
+import { menuDivider, menuItem } from "./ui/overlay.js";
 import { pill, statusIcon, statusWord } from "./ui/status.js";
 
 // issueStatuses are the issue statuses, as lib/statusicons.js draws them.
@@ -45,32 +45,6 @@ export function linkHow(i) {
   return made + (i.linkOrigin === "description" ? ", which says part of" : ", and its description says part of");
 }
 
-// linkEventWords says what a link event did with a branch, and what did it: linked it, with what it does for the issue
-// unless the event is older than verbs, changed its verb, or unlinked it, by hand or because its name or description
-// stopped naming the issue. A branch the viewer can't read goes unnamed.
-export function linkEventWords(e) {
-  const b = e.branch || {};
-  const what = b.name ? b.repository + "/" + b.name : "a branch of a repository you don't read";
-  if (e.kind === "issue.branch_unlinked") return "unlinked " + what + (b.origin === "name" || b.origin === "description" ? ", whose " + b.origin + " no longer names it" : "");
-  if (b.previousVerb) return "changed " + what + " from " + linkVerbs[b.previousVerb] + " to " + linkVerbs[b.verb] + ", " + linkOrigins[b.origin];
-  if (!b.verb) return "linked " + what + (b.origin === "name" ? " by its name" : "");
-  return "linked " + what + ", which " + (b.verb === "fixes" ? "fixes it" : "is part of it") + ", " + linkOrigins[b.origin];
-}
-
-// branchEvents say what happened to the branch that moved an issue, after the branch's name.
-const branchEvents = { linked: "was linked", unlinked: "was unlinked", verb_changed: "changed its verb", pushed: "got new commits",
-  reviewed: "got a review", merged: "was merged", delivered: "was delivered", archived: "was archived", restored: "was restored" };
-
-// issueEvents say what happened to the issue that moved the epic it is in, after the issue's identifier.
-const issueEvents = { joined: "joined it", left: "left it", deleted: "was deleted", status_changed: "changed status" };
-
-// causeWords say which branch moved an issue, or which of an epic's issues moved the epic, and what happened to it.
-export function causeWords(c) {
-  if (issueEvents[c.event]) return (c.issue || "an issue you don't read") + " " + issueEvents[c.event];
-  const what = c.branch ? c.repository + "/" + c.branch : "a branch of a repository you don't read";
-  return what + " " + (branchEvents[c.event] || c.event);
-}
-
 // issueMark is a mark of an issue, a Pill whose words a narrow place leaves out for its icon.
 const issueMark = (words, attrs) => pill(h("span", { class: "issue-mark-words" }, words), { ...attrs, class: "issue-mark" });
 // blockedByMark is the mark of an issue that open issues block: it names the first and counts the others, or brief says
@@ -99,10 +73,7 @@ export function epicIcon(issue) {
   el.className += " epic-icon";
   return el;
 }
-// epicMark is the mark of an issue in an epic: a Pill that names the epic and opens it; null in none.
-export const epicMark = (org, { epic }) => (epic ? pill(h("span", { class: "issue-mark-words" }, plainSubject(epic.title)),
-  { glyph: issueKinds.epic.icon, href: base + issuePath(org, epic).slice(1), "data-nav": "", title: "In epic " + epic.identifier, class: "issue-mark" }) : null);
-// epicLink is that mark where there is room for its icon alone, which opens the epic; null in none.
+// epicLink is the mark of an issue in an epic: the epic's icon, which opens it, and its tooltip names it; null in none.
 export const epicLink = (org, { epic }) => (epic ? h("a", { class: "issue-epic-link", href: base + issuePath(org, epic).slice(1), "data-nav": "", draggable: "false",
   title: "In epic " + epic.identifier + " " + plainSubject(epic.title) }, icon(issueKinds.epic.icon, "In epic " + epic.identifier)) : null);
 // progressWords say how many of an epic's issues are delivered, and progressMeter shows it as a Meter, with words beside
@@ -209,12 +180,13 @@ export const mayMove = (can, issue, repository) => [issue.repository, repository
 export const labelTones = { gray: "neutral", blue: "info", green: "success", yellow: "warning", red: "danger" };
 // labelPill is a label as a Pill in its colour's tone.
 export const labelPill = (l) => pill(l.name, { tone: labelTones[l.color], title: l.description || l.name });
-// epicItems are the items of a menu that puts an issue in one of epics, those still open and the one of epicNumber, or in
-// none, the one at epicNumber checked: null for none, undefined for none of them.
-export const epicItems = (epics, epicNumber, choose) => [
-  menuItem("No epic", { lead: propertyIcon("epic"), checked: epicNumber === null, onclick: () => choose(epicValue(null), { epicNumber: null }) }),
-  epics.filter((e) => e.open || e.number === epicNumber).map((e) => menuItem([e.identifier, " ", subjectLine(e.title)], { lead: propertyIcon("epic"), checked: e.number === epicNumber,
-    onclick: () => choose(epicValue(e), { epicNumber: e.number }) }))];
+// epicItems are the items of a menu that puts an issue in one of epics, those still open and the one of epicNumber, each with
+// its key, or in none, the one at epicNumber checked: null for none, undefined for none of them.
+export const epicItems = (epics, epicNumber, choose) => {
+  const offered = epics.filter((e) => e.open || e.number === epicNumber);
+  return [menuItem("No epic", { glyph: "minus", checked: epicNumber === null, onclick: () => choose(epicValue(null), { epicNumber: null }) }), offered.length ? menuDivider() : null,
+    offered.map((e) => menuItem(subjectLine(e.title), { lead: propertyIcon("epic"), tail: e.identifier, checked: e.number === epicNumber, onclick: () => choose(epicValue(e), { epicNumber: e.number }) }))];
+};
 // epicValue is the epic an issue is in, null for none, as the issue's value.
 export const epicValue = (epic) => [propertyIcon("epic"), epic ? subjectLine(epic.title) : noValue("No epic")];
 // otherNumber is the number of the issue that value names by its key and number, such as ACME-12, or by its number
@@ -262,5 +234,5 @@ export function moveDialog({ org, issue, repository, move }) {
 // choose(value, patch) saves the one picked, shown as value, but Duplicate opens duplicateDialog, since an issue is a Duplicate only of
 // another.
 export const statusItems = (page, choose) => Object.entries(issueStatuses).map(([s, st]) =>
-  menuItem(st.word, { lead: propertyIcon("status", s), checked: s === page.issue.status, onclick: s !== "duplicate" ? () => choose([propertyIcon("status", s, 14), st.word], { status: s })
+  menuItem(s === "duplicate" && page.issue.status !== s ? "Duplicate of…" : st.word, { lead: propertyIcon("status", s), checked: s === page.issue.status, onclick: s !== "duplicate" ? () => choose([propertyIcon("status", s, 14), st.word], { status: s })
     : () => { if (page.issue.status !== "duplicate") duplicateDialog(page); } }));

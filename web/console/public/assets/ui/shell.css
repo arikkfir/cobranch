@@ -19,8 +19,8 @@
 /* They lie on glass, over whatever scrolls under them: words on it are fg/default or fg/muted, which read over anything,
    and fg/subtle is for icons alone. */
 .island, .phone-header { position: fixed; z-index: var(--layer-island); }
-.island, .phone-header, .phone-bar { display: flex; align-items: center; box-sizing: border-box; background: var(--color-bg-glass); backdrop-filter: var(--blur-glass); }
-@media (prefers-reduced-transparency: reduce), (forced-colors: active) { .island, .phone-header, .phone-bar { background: var(--color-bg-surface); backdrop-filter: none; } }
+.island, .phone-header, .phone-bar, .phone-actions { display: flex; align-items: center; box-sizing: border-box; background: var(--color-bg-glass); backdrop-filter: var(--blur-glass); }
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) { .island, .phone-header, .phone-bar, .phone-actions { background: var(--color-bg-surface); backdrop-filter: none; } }
 @media print { .island, .phone-header { display: none; } }
 
 /* Island: the mark and the organization's name, the places, Search, the conversation's button, and the avatar or Sign in. As the
@@ -88,7 +88,7 @@ button.crumbs-step { cursor: pointer; }
 .phone-header-parent { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-muted); font: var(--text-body-medium); text-overflow: ellipsis; white-space: nowrap; }
 
 /* Phone bar: the island's places over a phone's foot, an icon each, and the current one its name too. */
-.phone-bar {
+.phone-bar, .phone-actions {
   gap: var(--space-2); min-width: 0; height: var(--phone-bar-height); padding: 0 var(--space-6);
   border: 1px solid var(--color-border-default); border-radius: var(--radius-full); box-shadow: var(--shadow-floating);
 }
@@ -96,6 +96,10 @@ button.crumbs-step { cursor: pointer; }
 .phone-bar-name { overflow: hidden; }
 .phone-bar-place:not([aria-current="page"]) { --action-icon: 18px; width: var(--size-control-lg); padding: 0; color: var(--color-fg-subtle); }
 .phone-bar-place:not([aria-current="page"]) > .phone-bar-name { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+
+/* Phone actions: what a page is there to do, in the bar's place: the first over all the room that the others leave. */
+.phone-actions { flex: 1; gap: var(--space-6); max-width: 480px; }
+.phone-actions > :first-child { flex: 1; min-width: 0; }
 
 /* Forced colours take the ground away that tells the place whose page shows. */
 @media (forced-colors: active) { :is(.island-places, .phone-bar) > [aria-current="page"] { --action-ground: Highlight; --action-ground-hovered: Highlight; forced-color-adjust: none; color: HighlightText; } }
