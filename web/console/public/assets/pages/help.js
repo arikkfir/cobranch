@@ -23,9 +23,9 @@ import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
 import { aiButton, changeNote, chooseSegment, chooseTile, dangerButton, destructiveButton, facet, facets, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton,
   segmentedControl, settingButton, showBusy, softButton, tile, tiles, titleMenu, valueButton } from "../lib/ui/actions.js";
 import { card, cardBody, emptyState, fact, factsOf, hero, notice, pageHeader, sectionTitle } from "../lib/ui/containers.js";
-import { checkbox, clearSearch, copyField, dateField, editableWord, fieldRow, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, sentences, showError, showRefusal, switchControl, textArea,
+import { checkbox, clearSearch, copyField, dateField, editableWord, fieldRow, formField, groupField, option, optionsField, pickField, radio, searchField, select, selectBox, sentence, sentences, showError, showPicked, showRefusal, switchControl, textArea,
   textField, wordPanel } from "../lib/ui/forms.js";
-import { popover } from "../lib/ui/overlay.js";
+import { menuGroup, menuItem, popover } from "../lib/ui/overlay.js";
 import { agentAvatar } from "../lib/ui/people.js";
 import { pill } from "../lib/ui/status.js";
 
@@ -206,6 +206,12 @@ function fields() {
   // A select has no placeholder: one that must be picked and isn't yet is as an empty Field.
   const choice = ({ placeholder, ...attrs }) => selectBox(select([["", "Pick a value"], [value, value]], { required: true, ...attrs }));
   const date = ({ placeholder, ...attrs }) => dateField({ ...attrs, value: placeholder ? null : "2026-12-28" });
+  const several = ({ placeholder, value: picked, ...attrs }) => {
+    const names = ["Critic", "Scout"];
+    const el = pickField(() => [menuGroup("Agents", names.map((name) => menuItem(name, { several: true, keepsOpen: true, checked: picked && name === names[0] })))], { name: "Who reads it", ...attrs });
+    showPicked(el, picked && names[0], "Nobody yet");
+    return el;
+  };
   const row = (build, shown = states) => (size) => shown.map((state) => build({ "aria-label": "What it holds", size, ...state }));
   const readers = (picked) => optionsField("Who may read it", ["Everyone", "Its members"].map((words) => option(radio({ name: "form-field-readers-" + picked, checked: words === picked }), words)),
     "What it is for", { role: "radiogroup" });
@@ -222,10 +228,11 @@ function fields() {
     if (held) el.querySelector("button").dataset.held = held;
     return el;
   });
-  return section("Fields", "What a form's text, or its choice, is typed or picked in. A Form field sets one under its label and over its help: a press on the label goes to it, and what is wrong with it takes the help's place and says what to do. A group of Options stands under a label the same way. Short fields that belong together stand side by side, over the help on them all. A value read as code, such as a key or a path, is in Code/Regular. A Text area is four lines at first, then as tall as its words up to 320, and past that they scroll in it. A Search field finds words in what the page shows: on the page it is on its surface, and on a Settings card, sunken; one that a key goes to shows it until somebody is there. A Copy field holds a value to take away, which nobody changes there: a secret shown once, or in S an address in a menu; its button says Copied once it is. S keeps the height of the pages that still have today's layout.",
-    [["Field", "textField() dateField() select() showChoices() selectBox() showValue()"], ["Text area", "textArea()"], ["Form field", "formField() fieldRow() groupField() optionsField() showError() showHelp()"], ["Search field", "searchField() clearSearch()"], ["Copy field", "copyField()"]],
+  return section("Fields", "What a form's text, or its choice, is typed or picked in. One for several choices says those picked, and opens them in a Popover as wide as it. A Form field sets one under its label and over its help: a press on the label goes to it, and what is wrong with it takes the help's place and says what to do. A group of Options stands under a label the same way. Short fields that belong together stand side by side, over the help on them all. A value read as code, such as a key or a path, is in Code/Regular. A Text area is four lines at first, then as tall as its words up to 320, and past that they scroll in it. A Search field finds words in what the page shows: on the page it is on its surface, and on a Settings card, sunken; one that a key goes to shows it until somebody is there. A Copy field holds a value to take away, which nobody changes there: a secret shown once, or in S an address in a menu; its button says Copied once it is. S keeps the height of the pages that still have today's layout.",
+    [["Field", "textField() dateField() select() showChoices() selectBox() pickField() showPicked() showValue()"], ["Text area", "textArea()"], ["Form field", "formField() fieldRow() groupField() optionsField() showError() showHelp()"], ["Search field", "searchField() clearSearch()"], ["Copy field", "copyField()"]],
     () => [grid(["Field", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled", "Code", "Read-only"], sizes.map((size) => [size.toUpperCase(), ...row(textField)(size)])),
     grid(["Select", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled"], sizes.map((size) => [size.toUpperCase(), ...row(choice, states.slice(0, 6))(size)])),
+    grid(["Several", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled"], sizes.map((size) => [size.toUpperCase(), ...row(several, states.slice(0, 6))(size)])),
     grid(["Date", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled"], sizes.map((size) => [size.toUpperCase(), ...row(date, states.slice(0, 6))(size)])),
     grid(["Text area", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled", "Code", "Read-only", "Inline code"], sizes.map((size) => [size.toUpperCase(), ...row(textArea)(size),
       markCode(textArea({ "aria-label": "What it holds", size, value: "Its `value`" }))])),

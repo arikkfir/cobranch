@@ -195,6 +195,7 @@ var ReservedSlugs = []string{
 	"agents",
 	"api-keys",
 	"artifacts",
+	"conversation",
 	"issues",
 	"members",
 	"new",

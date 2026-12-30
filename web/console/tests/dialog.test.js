@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import "./support/dom.js";
-import { ask, openDialog, showDialog } from "../public/assets/lib/dialog.js";
+import { ask, openDialog, showDialog, showOnce } from "../public/assets/lib/dialog.js";
 import { h } from "../public/assets/lib/dom.js";
 import { secondaryButton } from "../public/assets/lib/ui/actions.js";
 import { fullSizeDialog, menuButton, menuItem } from "../public/assets/lib/ui/overlay.js";
@@ -58,6 +58,16 @@ test("a dialog leaves the page as it closes, however that is, and closes what wa
       assert.deepEqual([body.contains(el), role.getAttribute("aria-expanded")], [false, "false"]);
     });
   }
+});
+
+test("what shows a secret once opens on Copy, and only its own button closes it", () => {
+  const el = showOnce({ title: "web is ready", text: "Copy it now.", value: "cbk_1", name: "Secret", note: "It never ends." }), escape = { type: "cancel", isPrevented: false, preventDefault() { this.isPrevented = true; } };
+  assert.equal(focused(), "Copy");
+  press(el);
+  el.dispatchEvent(escape);
+  assert.deepEqual([escape.isPrevented, body.contains(el), buttonIn(el, "Close")], [true, true, undefined]);
+  buttonIn(el, "I copied it").click();
+  assert.equal(body.contains(el), false);
 });
 
 test("a dialog's action is busy while it runs, and closes the dialog once it is done", async () => {

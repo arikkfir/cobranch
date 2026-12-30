@@ -49,7 +49,7 @@
 /* As the public reads it, without Cluster: Namespace takes its width. */
 .targets-table-public th:nth-child(3) { width: 282px; }
 .targets-table-public th:nth-child(4) { width: auto; }
-/* Narrower, as beside a conversation in the pane, the objects' table narrows Kind and Health, and Targets drops URL. */
+/* In a narrower window, the objects' table narrows Kind and Health, and Targets drops URL. */
 @container (max-width: 1000px) {
   .environment-objects th:nth-child(2) { width: 120px; }
   .environment-objects th:nth-child(3) { width: 200px; }
