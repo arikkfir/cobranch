@@ -8,8 +8,10 @@ import { h } from "./dom.js";
 import { reviewStates } from "./reviews.js";
 import { grid, section, states } from "./specimens.js";
 import { branchStatusIcon, branchStatusOf, issueStatuses, issueStatusIcon } from "./statusicons.js";
-import { aiButton, link, secondaryButton } from "./ui/actions.js";
-import { agentAvatar, agentCard, avatarStack, machineAvatar, personAvatar, principal, principalCard, principalFace, smallAgentCard, unclaimedAvatar } from "./ui/people.js";
+import { aiButton, ghostButton, link, secondaryButton } from "./ui/actions.js";
+import { shareMeter } from "./ui/data.js";
+import { popover } from "./ui/overlay.js";
+import { agentAvatar, agentCard, agentChip, agentChips, agentGlance, avatarStack, machineAvatar, personAvatar, principal, principalCard, principalFace, smallAgentCard, unclaimedAvatar } from "./ui/people.js";
 import { codeChip, key, pill, statusDisc, statusIcon, statusWord } from "./ui/status.js";
 
 // tones are the tones of the status language, by the names Figma gives them.
@@ -34,7 +36,7 @@ const status = () => section("Status", "A status is an icon, a word and a colour
   () => [grid(["Status word", "M", "Hover", "Focus", "S", "Hover", "Focus", "Beside its disc"], Object.entries(wordTones).map(([name, tone]) =>
     [name, ...["m", "s"].flatMap((size) => [{}, opened("hover"), opened("focus")].map((attrs) => statusWord(tone, "circle", "Status", { size, ...attrs }))), statusWord(tone, null, "Status")])),
   grid(["Status icon", "16", "14", "Status disc", "24", "32", "40", "64"], Object.entries(wordTones).map(([name, tone]) => [name, ...[16, 14].map((size) => statusIcon(tone, "circle", "In review", { size })),
-    ...(tone === "merged" ? [null, null, null, null, null] : [name, ...[24, 32, 40, 64].map((size) => statusDisc(tone, "circle", { size }))])])),
+    name, ...[24, 32, 40, 64].map((size) => statusDisc(tone, "circle", { size }))])),
   grid(["Set", "Statuses"], [...[["Branch", branchStatuses], ["Annotation", annotationStatuses], ["Review", reviewStates]].map(([name, set]) =>
     [name, row(...Object.values(set).map((s) => pill(s.word, { tone: s.tone, glyph: s.icon })))]),
   ["Issue, before its key", row(...Object.values(issueStatuses).map((s, n) => h("a", { class: "branch-link", href: "#" }, issueStatusIcon(s), "ACME-" + (42 + n))))],
@@ -67,9 +69,15 @@ const small = (attrs) => smallAgentCard({ avatar: agentAvatar("Release notes", {
 const smallStates = () => [["Small", small()], ["Small, hover", small({ "data-held": "hover" })],
   ["Small, retired", small({ avatar: agentAvatar("Changelog", { size: 32, state: "retired" }), name: "Changelog", place: "website", about: "Its file no longer declares it, so only its history is left", stands: pill("Retired") })]].map(([name, el]) => [name, h("div", { class: "specimens-agent-small" }, el)]);
 
-const people = () => section("People and agents", "A person is a circle with their initials, or with a person's icon when their name holds no letter, and an agent a rounded square, always violet: one at work right now has a ring that pulses, one that is free, with nothing to do or asleep, is pale, and one that is retired is grey. A machine is a rounded square in grey, with the icon of what it is. Nobody with an account is a dashed circle: a commit's author whose email no user has claimed, or the nobody that an issue still waits for. A Principal is a person or an agent wherever a page names one: it leads to its page, and opens its Principal card under the pointer or with the focus. A machine, and an author no account holds, do neither. An Agent card is one agent on a page of them: how it stands, what it is on, what waits for you because of it, and what its month came to, and for a repository\u2019s, what its file gives it. What you may do with it shows under the pointer, or with the focus. A small one is a repository\u2019s agent among the organization\u2019s, or a retired one, in a line.",
+// chips are the Agent chips of an organization's agents, held as attrs say, and glance what the first one opens.
+const chips = (attrs) => agentChips("4 agents", [["Builder", "working", "on KF-65"], ["Reviewer", "working", "reads #423"], ["Planner", "free", "asleep, leads KF-60"], ["Researcher", "free", "free"]]
+  .map(([name, state, words], i) => agentChip({ avatar: agentAvatar(name, { size: 28, state }), name, words, ...(i ? {} : attrs) })), ghostButton("3 more", { size: "l", href: "#" }));
+const glance = () => popover("Builder", agentGlance({ title: "Show what a run cost on its page", spent: "$6.90 of the $50.00 it may spend", track: shareMeter("Spent of its cap", 0.14, null, { tone: "ai", fill: true }), besides: "It holds four issues. Its plan waits for a yes, on KF-61.",
+  links: [link("Watch it work", "#"), link("Its page", "#")] }));
+
+const people = () => section("People and agents", "A person is a circle with their initials, or with a person's icon when their name holds no letter, and an agent a rounded square, always violet: one at work right now has a ring that pulses, one that is free, with nothing to do or asleep, is pale, and one that is retired is grey. A machine is a rounded square in grey, with the icon of what it is. Nobody with an account is a dashed circle: a commit's author whose email no user has claimed, or the nobody that an issue still waits for. A Principal is a person or an agent wherever a page names one: it leads to its page, and opens its Principal card under the pointer or with the focus. A machine, and an author no account holds, do neither. An Agent card is one agent on a page of them: how it stands, what it is on, what waits for you because of it, and what its month came to, and for a repository\u2019s, what its file gives it. What you may do with it shows under the pointer, or with the focus. A small one is a repository\u2019s agent among the organization\u2019s, or a retired one, in a line. An Agent chip is one agent among those of a page about more than agents: its name and a few words on what it is on, and a press opens that up close, with what it may spend and what else it holds.",
   [["Person", "personAvatar()"], ["Agent", "agentAvatar()"], ["Machine", "machineAvatar()"], ["Unclaimed", "unclaimedAvatar()"], ["Avatar stack", "avatarStack()"],
-    ["Principal", "principal() principalFace()"], ["Principal card", "principalCard()"], ["Agent card", "agentCard() smallAgentCard()"]],
+    ["Principal", "principal() principalFace()"], ["Principal card", "principalCard()"], ["Agent card", "agentCard() smallAgentCard()"], ["Agent chip", "agentChips() agentChip() agentGlance()"]],
   () => [grid(["Avatar", "20", "24", "28", "32", "36", "40", "64", "88"], [faces("Person", (opts) => personAvatar("Arik Kfir", opts)), faces("Person, without a letter", (opts) => personAvatar("—", opts)),
     ...["Present", "Working", "Free", "Retired"].map((state) => faces("Agent, " + state.toLowerCase(), (opts) => agentAvatar("Builder", { state: state.toLowerCase(), ...opts }))),
     ...[["job", "Machine, a job"], ["api_key", "Machine, an API key"], ["app", "Machine, an app"]].map(([kind, name]) => faces(name, (opts) => machineAvatar(name, { kind, ...opts }))),
@@ -80,4 +88,4 @@ const people = () => section("People and agents", "A person is a circle with the
     .concat([["Machine", principal(machineAvatar("ci/test"), "ci/test"), null, null], ["Unclaimed", principal(unclaimedAvatar("Dana Mor"), "Dana Mor"), null, null]])),
   row(principalCard(personAvatar("Noa Levi", { size: 40 }), "Noa Levi", { username: "noa" }),
     principalCard(agentAvatar("Builder", { size: 40 }), "Builder", { username: "builder", isAgent: true, words: "An agent of Acme. Writes code and ships branches." })),
-  states(...agentStates(), ...smallStates())]);
+  states(...agentStates(), ...smallStates(), ["Chips", chips()], ["Chips, hover", chips({ "data-held": "hover" })], ["Chips, one open", chips({ "aria-expanded": "true" })], ["What a chip opens", glance()])]);

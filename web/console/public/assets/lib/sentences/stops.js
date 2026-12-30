@@ -77,3 +77,6 @@ const lines = {
 
 // stopsLine is how far a branch got, in one line: what it waits for at the stop it stands at.
 export const stopsLine = (stops, now = new Date()) => (stops.queue?.state === "skipped" ? "Archived without a merge" : lines[stops.at](stops, now));
+
+// issueStopNotes are the words under the stop that an issue stands at, by what its agent needs a person for.
+export const issueStopNotes = { approval: "The plan waits for you", answer: "Its question waits for you", resume: "It waits for you to go on" };

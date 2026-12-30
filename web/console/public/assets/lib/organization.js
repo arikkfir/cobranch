@@ -102,7 +102,7 @@ const orgSubject = (org, can) => privateSubject("org:" + org.slug, org.name, fal
 // (repos.ReservedSlugs).
 //
 // A visitor (visiting) reads only what the organization makes public: the pages whose allowed admits them, its
-// repositories for its home, where its Overview is a member's. A signed-out browser that may not read the organization
+// repositories for its home, where Today is a member's. A signed-out browser that may not read the organization
 // signs in, since it may be one of its members, and so does a viewer whose session ended.
 export async function showOrganization(slug, page, sub, rest) {
   let org;

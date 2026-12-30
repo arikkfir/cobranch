@@ -12,7 +12,7 @@ const { go } = await import("../public/assets/lib/router.js");
 const state = await import("../public/assets/lib/state.js");
 
 const drawsRead = async ({ main, org }) => main.replaceChildren(h("p", {}, (await api("GET", "/orgs/" + org.slug + "/things")).title));
-orgPages.set("", { nav: { label: "Overview", order: 0, icon: "house" }, default: ({ main }) => main.replaceChildren(h("h1", {}, "Overview")) });
+orgPages.set("", { nav: { label: "Today", order: 0, icon: "house" }, default: ({ main }) => main.replaceChildren(h("h1", {}, "Today")) });
 orgPages.set("repos", { nav: { label: "Repositories", order: 1, icon: "folder-git-2" }, crumbs: [{ label: "Repositories" }], default: ({ main }) => main.replaceChildren(h("h1", {}, "Repositories")) });
 orgPages.set("things", { crumbs: [{ label: "Things" }], default: drawsRead });
 orgPages.set("half", { crumbs: [{ label: "Half" }], default: (ctx) => { ctx.main.replaceChildren(h("p", {}, "Drawn")); return drawsRead({ ...ctx, main: h("div") }); } });
@@ -97,7 +97,7 @@ test("a page that didn't load draws once its viewer tries again", async () => {
 test("where nothing is, the ways on are the viewer's own", async (t) => {
   await t.test("to their organization", async () => {
     await moveTo("/nowhere");
-    assert.deepEqual(links(), ["Back to Overview /acme", "See your repositories /acme/repos"]);
+    assert.deepEqual(links(), ["Back to Today /acme", "See your repositories /acme/repos"]);
   });
   await t.test("home, for whoever is in none", async () => {
     state.setOrgs([]);
@@ -126,7 +126,7 @@ test("a page out of reach is asked for again until it answers", async (t) => {
   assert.deepEqual([note(), readCount() - before, document.activeElement === button], ["Next try in 8 seconds", 3, true], "at once, as the viewer asks");
   await moveTo("/acme");
   await pass(20);
-  assert.deepEqual([says(), readCount() - before], ["Overview", 3], "no more, once the viewer moved on");
+  assert.deepEqual([says(), readCount() - before], ["Today", 3], "no more, once the viewer moved on");
   await moveTo("/acme/things");
   delete statuses["/orgs/acme/things"];
   await pass(1);

@@ -1,5 +1,5 @@
 // Tests of an organization's Settings · Models (pages/org/settings/models.js): its rows, what each offers, and what connecting
-// a provider, putting it on another key, removing it and picking the default send. What a line says is in
+// a provider, putting it on another key, removing it, picking the default and turning written overviews on or off send. What a line says is in
 // modelsentences.test.js. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
@@ -12,7 +12,7 @@ const { setConfig } = await import("../public/assets/lib/state.js");
 const { default: show } = await import("../public/assets/pages/org/settings/models.js");
 
 setConfig({ restURL: "" });
-const acme = { id: "o1", slug: "acme", name: "Acme" }, providersPath = "/orgs/acme/model-providers", modelsPath = "/orgs/acme/models", secretsPath = "/orgs/acme/secrets";
+const acme = { id: "o1", slug: "acme", name: "Acme", writesOverviews: true, version: 3 }, providersPath = "/orgs/acme/model-providers", modelsPath = "/orgs/acme/models", secretsPath = "/orgs/acme/secrets";
 const agent = (name) => ({ id: name.toLowerCase(), kind: "agent", displayName: name, username: name.toLowerCase() });
 const model = (provider, name, agents, more) => ({ provider, name, agents: agents.map(agent), listed: true, default: false, inputPrice: "5.00", cacheReadPrice: "0.50", outputPrice: "25.00", version: 2, ...more });
 const anthropic = { name: "anthropic", secretID: "s1", secretName: "ANTHROPIC_KEY", broken: false, version: 4 }, openai = { name: "openai", secretID: "s2", secretName: "OPENAI_KEY", broken: false, version: 1 };
@@ -29,10 +29,10 @@ beforeEach(() => {
 });
 
 // models draws the page for a viewer who manages the organization and its secrets, unless they hold other permissions.
-async function models(permissions = ["org.manage", "secrets.manage"]) {
+async function models(permissions = ["org.manage", "secrets.manage"], org = acme) {
   const main = h("main", { class: "page" });
   document.body.replaceChildren(main);
-  await show({ org: acme, main, can: (permission) => permissions.includes(permission) });
+  await show({ org, main, can: (permission) => permissions.includes(permission) });
   const button = (name) => main.querySelectorAll("button").find((el) => (el.getAttribute("aria-label") ?? el.textContent).startsWith(name));
   return { main, rows: () => main.querySelectorAll(".list-row").map((row) => [".list-row-title", ".list-row-meta", ".list-row-ends"].map((part) => row.querySelector(part).textContent)), button };
 }
@@ -61,7 +61,7 @@ test("without a provider, the page says what one is for, or that there is none t
   const said = async (availableProviders) => {
     Object.assign(answers, { [providersPath]: { modelProviders: [], availableProviders }, [modelsPath]: { models: [] } });
     const { main, button } = await models();
-    return [main.querySelector(".status-sentence").textContent, !!button("Add a provider"), !!main.querySelector(".settings-card-foot")];
+    return [main.querySelector(".status-sentence").textContent, !!button("Add a provider"), !!main.querySelector(".settings-card").querySelector(".settings-card-foot")];
   };
   assert.deepEqual([await said(["xai"]), await said([])], [["No provider yet. Agents think with a provider’s models, on a key of yours. Add one to pick a model for each agent.", true, true],
     ["No provider to add. This installation knows none, so its agents can’t work. Whoever runs it adds them.", false, false]]);
@@ -147,4 +147,39 @@ test("a page that shows follows its providers and its models", async () => {
   await models();
   await drawnAgain();
   assert.deepEqual([change(providersPath), change(modelsPath)], [true, true]);
+});
+
+test("written overviews say where the code goes, and are turned off once one is asked", async (t) => {
+  const card = (main) => main.querySelectorAll(".settings-card").at(-1), said = (main) => card(main).querySelectorAll(".sentence-words, .status-sentence-words, .settings-card-foot").map((el) => el.textContent);
+  const foot = "A file that seems to hold a secret is never sent. What the writing costs shows in the month in numbers, as Acme’s own.", none = { models: [haiku] };
+  const cases = [
+    { name: "on", isOn: true, want: ["Cobranch writes an overview for each repository without a README.", "It sends parts of their code to Anthropic, whose claude-opus is your default model.", foot] },
+    { name: "off", isOn: false, want: ["Cobranch doesn’t write overviews. A repository without a README opens on its files.", "Turned on, it sends parts of their code to Anthropic, whose claude-opus is your default model.", "Nothing is sent while it is off."] },
+    { name: "on, without a default model", isOn: true, list: none, want: ["Cobranch writes an overview for each repository without a README.", "No default model yet. Nothing is written or sent until one of your models is the default.", foot] },
+    { name: "off, without a default model", isOn: false, list: none, want: ["Cobranch doesn’t write overviews. A repository without a README opens on its files.", "Nothing is sent while it is off."] },
+  ];
+  for (const { name, isOn, list, want } of cases) {
+    await t.test(name, async () => {
+      if (list) answers[modelsPath] = list;
+      assert.deepEqual(said((await models(undefined, { ...acme, writesOverviews: isOn })).main), want);
+    });
+  }
+  await t.test("turned off, it asks first, and Cancel changes nothing", async () => {
+    const org = { ...acme }, { button } = await models(undefined, org);
+    pick(button("Written overviews"), "doesn’t write");
+    assert.deepEqual([title(), words(), sent], ["Stop writing overviews?", "Cobranch sends no more code to Anthropic, and deletes the overviews it wrote. Those repositories open on their files.", []]);
+    dialog().remove();
+    assert.equal(button("Written overviews").getAttribute("aria-label"), "Written overviews: writes");
+    answers["/orgs/acme"] = { ...org, writesOverviews: false, version: 4 };
+    pick(button("Written overviews"), "doesn’t write");
+    await confirm();
+    assert.deepEqual([sent, org.writesOverviews], [[["PATCH", "/orgs/acme", { writesOverviews: false }]], false]);
+  });
+  await t.test("turned on, it saves at once", async () => {
+    const org = { ...acme, writesOverviews: false }, { button } = await models(undefined, org);
+    answers["/orgs/acme"] = { ...org, writesOverviews: true, version: 4 };
+    pick(button("Written overviews"), "writes");
+    await drawnAgain();
+    assert.deepEqual([dialog(), sent, org.writesOverviews], [null, [["PATCH", "/orgs/acme", { writesOverviews: true }]], true]);
+  });
 });

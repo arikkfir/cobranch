@@ -21,6 +21,7 @@
 .tone-warning { --tone-fg: var(--color-status-warning-fg); --tone-solid: var(--color-status-warning-solid); }
 .tone-danger { --tone-fg: var(--color-status-danger-fg); --tone-solid: var(--color-status-danger-solid); }
 .tone-ai { --tone-fg: var(--color-status-ai-fg); --tone-solid: var(--color-status-ai-solid); }
+.tone-merged { --tone-fg: var(--color-status-merged-fg); --tone-solid: var(--color-status-merged-fg); }
 .tone-inverse { --tone-fg: var(--color-fg-inverse); --tone-solid: var(--color-bg-inverse); }
 
 /* icon/*: a Lucide icon, 16px with a 1.5px stroke at any size, in its tone's colour or its context's. */

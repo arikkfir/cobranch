@@ -1,9 +1,9 @@
-// Tests of what Settings · Models says of a provider and of a model (lib/sentences/models.js). Run with
+// Tests of what Settings · Models says of a provider, of a model and of written overviews (lib/sentences/models.js). Run with
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/shell.js";
-import { goneWords, kept, modelLine, providerLine } from "../public/assets/lib/sentences/models.js";
+import { goneWords, kept, modelLine, overviewsWords, providerLine, stopWords } from "../public/assets/lib/sentences/models.js";
 
 const agent = (name) => ({ id: name.toLowerCase(), displayName: name });
 const model = (provider, name, agents, more) => ({ provider, name, agents: agents.map(agent), listed: true, inputPrice: "5.00", cacheReadPrice: "0.50", outputPrice: "25.00", ...more });
@@ -34,4 +34,13 @@ test("a model says who thinks with it and what it costs", async (t) => {
   ];
   for (const { name, model: m, withProvider, want } of cases) await t.test(name, () => assert.equal(modelLine(m, { withProvider }).join(""), want));
   await t.test("with each agent as its page draws it", () => assert.deepEqual(modelLine(models[0], { nameOf: (a) => "[" + a.id + "]" }).slice(0, 3), ["[builder]", " and ", "[reviewer]"]));
+});
+
+test("written overviews say where the code goes, and what turning them off does", () => {
+  const read = (isOn) => { const { rest, sent, foot } = overviewsWords(isOn, "Acme"); return [rest, sent.join("_"), foot]; };
+  assert.deepEqual([read(true), read(false)], [
+    [" an overview for each repository without a README.", "It sends parts of their code to _, whose _ is your default model.", "A file that seems to hold a secret is never sent. What the writing costs shows in the month in numbers, as Acme’s own."],
+    [" overviews. A repository without a README opens on its files.", "Turned on, it sends parts of their code to _, whose _ is your default model.", "Nothing is sent while it is off."]]);
+  assert.deepEqual([stopWords({ provider: "openai" }), stopWords(undefined)], ["Cobranch sends no more code to OpenAI, and deletes the overviews it wrote. Those repositories open on their files.",
+    "Cobranch sends no more code, and deletes the overviews it wrote. Those repositories open on their files."]);
 });
