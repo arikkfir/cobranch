@@ -354,9 +354,9 @@ test("whoever writes over the address shown keeps its state", () => {
 
 // filePage draws a.go, a file of 40 lines, or, while isDown, that it can't be read.
 let isDown = false;
-const filePage = () => repositoryFiles("acme", { slug: "web", name: "Web" }, "/orgs/acme/repos/web",
-  { blob: () => "/blob", tree: () => "/tree", raw: () => "/raw", history: () => "/history", commit: () => "/commit" }, true, ["c0", "a.go"], () => false, () => {}, false);
-Object.assign(answers, { "/orgs/acme/repos/web/branches": () => ({ branches: [{ name: "main" }] }), "/orgs/acme/repos/web/tags": () => ({ tags: [] }),
+const filePage = () => repositoryFiles({ org: { slug: "acme" }, repo: { slug: "web", name: "Web" }, path: "/orgs/acme/repos/web",
+  at: { blob: () => "/blob", tree: () => "/tree", raw: () => "/raw", history: () => "/history", commit: () => "/commit" }, rest: ["c0", "a.go"], can: () => false, follow() {}, recrumb() {}, again: false }, true);
+Object.assign(answers, { "/orgs/acme/repos/web/branches": () => ({ branches: [{ name: "main" }] }), "/orgs/acme/repos/web/tags": () => ({ tags: [] }), "/orgs/acme/repos/web/commits": () => ({ commits: [] }),
   "/orgs/acme/repos/web/blob": () => isDown ? { status: 500 } : { kind: "blob", name: "a.go", path: "a.go", commitSHA: "c0", text: "a\n".repeat(40), size: 80, mode: "100644" } });
 
 test("Try again, on a file that Back couldn't read, takes the reader back to their place in it", async () => {

@@ -43,6 +43,43 @@ FROM (
 GROUP BY x.day
 ORDER BY x.day;
 
+-- OverviewOutcomes counts how the organization's tasks queued from since until until stand now: those that succeeded,
+-- failed, of them those that reached their agent's cap, were cancelled, and have yet to end.
+-- name: OverviewOutcomes :one
+SELECT count(*) FILTER (WHERE t.state = 'succeeded')::bigint AS succeeded, count(*) FILTER (WHERE t.state = 'failed')::bigint AS failed,
+    count(*) FILTER (WHERE t.cap_reached)::bigint AS capped, count(*) FILTER (WHERE t.state = 'cancelled')::bigint AS cancelled,
+    count(*) FILTER (WHERE t.state IN ('queued', 'running', 'waiting'))::bigint AS active
+FROM agent_tasks t
+WHERE t.org_id = @org_id AND t.created_at >= @since AND t.created_at < @until;
+
+-- OverviewAgents sums up what each of the organization's agents did from since until until, the busiest first: its tasks
+-- queued, and what its tasks' calls cost. It leaves out agents that did nothing then, and those that a repository out of
+-- repo_ids declares.
+-- name: OverviewAgents :many
+WITH queued AS (
+    SELECT t.agent_id, count(*) AS tasks FROM agent_tasks t
+    WHERE t.org_id = @org_id AND t.created_at >= @since AND t.created_at < @until GROUP BY t.agent_id
+), calls AS (
+    SELECT s.agent_id, sum(s.cost) AS spent FROM task_spend s
+    WHERE s.org_id = @org_id AND s.created_at >= @since AND s.created_at < @until GROUP BY s.agent_id
+)
+SELECT ag.principal_id, ag.name, p.username, coalesce(q.tasks, 0)::bigint AS tasks, coalesce(c.spent, 0)::bigint AS spent
+FROM agents ag JOIN principals p ON p.id = ag.principal_id
+    LEFT JOIN queued q ON q.agent_id = ag.principal_id LEFT JOIN calls c ON c.agent_id = ag.principal_id
+WHERE ag.org_id = @org_id AND (ag.repo_id IS NULL OR ag.repo_id = ANY (@repo_ids::uuid[])) AND (q.tasks > 0 OR c.spent > 0)
+ORDER BY tasks DESC, spent DESC, lower(ag.name), ag.principal_id;
+
+-- OverviewJobs sums up the lim jobs of the repositories of repo_ids whose runs that ended from since until until ran
+-- longest, the longest first: the minutes each run took, rounded up, and the runs.
+-- name: OverviewJobs :many
+SELECT r.slug AS repo_slug, j.name, sum(ceil(extract(epoch FROM n.ended_at - coalesce(n.started_at, n.ended_at)) / 60))::bigint AS job_minutes,
+    count(*)::bigint AS jobs
+FROM job_runs n JOIN jobs j ON j.principal_id = n.job_id JOIN repositories r ON r.id = n.repo_id
+WHERE n.org_id = @org_id AND n.repo_id = ANY (@repo_ids::uuid[]) AND n.ended_at >= @since::timestamptz AND n.ended_at < @until::timestamptz
+GROUP BY j.principal_id, r.slug
+ORDER BY job_minutes DESC, jobs DESC, r.slug, j.name
+LIMIT @lim;
+
 -- OverviewRepositories sums up what happened from since until until in each of the repositories of repo_ids that saw
 -- anything then: the commits first pushed to it, the branches merged into its main, the tasks queued in it, what its
 -- tasks' calls and the picks of its icon cost, and its job runs that ended, with the minutes each ran, rounded up.

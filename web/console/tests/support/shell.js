@@ -13,7 +13,8 @@ let windowWidth = 1440, windowMedia = "screen";
 const matches = (query) => query === windowMedia || windowWidth <= Number(/\(max-width: (\d+)px\)/.exec(query)?.[1]);
 Object.assign(globalThis, { window: globalThis, location: new URL("https://cobranch.test/acme"), history: { state: null, replaceState() {}, pushState() {} },
   addEventListener: (type, listener, options) => windowListeners.push({ type, listener, signal: options?.signal }),
-  matchMedia: (query) => ({ get matches() { return matches(query); }, addEventListener: (type, listener) => mediaListeners.push({ query, listener }) }), localStorage: { getItem: (key) => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) },
+  removeEventListener: (type, listener) => windowListeners.splice(0, Infinity, ...windowListeners.filter((one) => one.type !== type || one.listener !== listener)),
+  matchMedia: (query) => ({ get matches() { return matches(query); }, addEventListener: (type, listener, options) => mediaListeners.push({ query, listener, signal: options?.signal }) }), localStorage: { getItem: (key) => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) },
   // lib/router.js reports page views every 30 seconds, and the timer would keep a test running.
   setInterval: () => 0,
   // MutationObserver hears of the children that the element it observes is given at once, as lib/swap.js needs to show a
@@ -39,13 +40,15 @@ export function resizeWindow(width, media = "screen") {
   const matched = mediaListeners.filter(({ query }) => matches(query));
   windowWidth = width;
   windowMedia = media;
-  mediaListeners.filter((listened) => matches(listened.query) !== matched.includes(listened)).forEach(({ listener }) => listener());
+  mediaListeners.filter((listened) => !listened.signal?.aborted && matches(listened.query) !== matched.includes(listened)).forEach(({ listener }) => listener());
 }
 
 // answers are what the API answers at each path, without its version and query; a path that isn't here isn't found.
 export const answers = {};
-// statuses are the HTTP status of each path that the API refuses or fails to answer, 0 for one that nothing answers.
+// statuses are the HTTP status of each path that the API refuses or fails to answer, 0 for one that nothing answers, and
+// problemCodes the code of the problem it answers there, for a page that tells one refusal from another.
 export const statuses = {};
+export const problemCodes = {};
 // asked are the paths the API was asked for, in order, but for the reads that wait for a change.
 export const asked = [];
 // sent are the changes the API was asked for, in order, each its method, its path and what it holds.
@@ -88,7 +91,7 @@ globalThis.fetch = async (url, { method = "GET", headers = {}, body: change, sig
   }
   if (Object.hasOwn(statuses, path)) {
     if (!statuses[path]) throw new TypeError("Failed to fetch");
-    return { status: statuses[path], ok: false, statusText: "", headers: { get: () => null }, json: async () => ({ title: "Refused" }) };
+    return { status: statuses[path], ok: false, statusText: "", headers: { get: () => null }, json: async () => ({ title: "Refused", code: problemCodes[path] }) };
   }
   return { status: found ? 200 : 404, ok: found, statusText: "", headers: { get: (name) => (name === "ETag" ? '"1"' : null) }, json: async () => body };
 };

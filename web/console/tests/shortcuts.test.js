@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { hintSend, paneKey, paneKeyARIA, paneKeyName, sendForm, sendKey, sendKeyARIA, sendKeyName, togglePane } from "../public/assets/lib/shortcuts.js";
+import { focusComposer, focusField, hintSend, paneKey, paneKeyARIA, paneKeyName, sendForm, sendKey, sendKeyARIA, sendKeyName, togglePane } from "../public/assets/lib/shortcuts.js";
 
 const key = (over) => ({ key: "j", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...over });
 
@@ -24,6 +24,21 @@ test("paneKey", () => {
     { name: "an event with no key", e: key({ key: undefined, metaKey: true }), onMac: true, want: false },
   ];
   for (const c of cases) assert.equal(paneKey(c.e, c.onMac), c.want, c.name);
+});
+
+test("focusField", () => {
+  const cases = [
+    { name: "the field's letter", want: true }, { name: "its letter with Caps Lock", e: { key: "T" }, want: true }, { name: "another letter", e: { key: "u" } }, { name: "a held key", e: { repeat: true } },
+    { name: "with a modifier", e: { metaKey: true } }, { name: "typed in a field, a menu or a dialog", isTyped: true }, { name: "taken already", e: { defaultPrevented: true } }, { name: "a field that doesn't show", isHidden: true },
+  ];
+  for (const { name, e, isTyped, isHidden, want = false } of cases) {
+    const seen = { prevented: false, focused: false };
+    const field = { getAttribute: () => "T", getClientRects: () => (isHidden ? [] : [{}]), focus: () => { seen.focused = true; } };
+    globalThis.document = { querySelectorAll: () => [field] };
+    focusField({ ...key({ key: "t" }), target: { closest: () => (isTyped ? {} : null) }, preventDefault: () => { seen.prevented = true; }, ...e });
+    delete globalThis.document;
+    assert.deepEqual(seen, { prevented: want, focused: want }, name);
+  }
 });
 
 test("paneKeyName", () => {
@@ -52,6 +67,21 @@ test("togglePane", () => {
     assert.equal(seen.open, c.wantOpen, c.name);
     assert.equal(seen.prevented, c.wantOpen !== undefined, c.name + ": preventDefault");
     assert.equal(seen.focused, !!c.wantFocus, c.name + ": focus");
+  }
+});
+
+test("focusComposer", () => {
+  const cases = [
+    { name: "the shortcut leads to the composer", isTaken: true },
+    { name: "a held key does it once", e: { repeat: true }, isTaken: false },
+    { name: "another key", e: { key: "k" }, isTaken: false },
+    { name: "a conversation that is still read has none, and the browser doesn't get the key", composer: null, isTaken: true },
+  ];
+  for (const { name, e, composer = {}, isTaken } of cases) {
+    let isPrevented = false, focusCount = 0;
+    if (composer) composer.focus = () => { focusCount++; };
+    focusComposer({ ...key({ metaKey: true }), preventDefault: () => { isPrevented = true; }, ...e }, { querySelector: () => composer }, true);
+    assert.deepEqual([isPrevented, focusCount], [isTaken, isTaken && composer ? 1 : 0], name);
   }
 });
 

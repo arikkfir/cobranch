@@ -118,7 +118,8 @@ func organizationSpend(month agents.Month, r agents.Report) *OrganizationSpend {
 	return &OrganizationSpend{Month: month.Name, Zone: month.Zone, Since: r.Since.UTC(), Until: r.Until.UTC(),
 		Agents: mapAll(r.Agents, func(s agents.AgentSpend) *AgentSpend {
 			out := &AgentSpend{Agent: agentPrincipal(&s.Agent), Provider: optional(s.Provider), Model: optional(s.Model), Cap: optionalUSD(s.Cap),
-				Tasks: int(s.TaskCount), FailedOnCap: int(s.FailedOnCap), Active: int(s.ActiveTaskCount), SpentUsd: s.Spent.String()}
+				Tasks: int(s.TaskCount), FailedOnCap: int(s.Outcomes.CappedCount), Active: int(s.Outcomes.ActiveCount), Outcomes: taskOutcomes(s.Outcomes),
+				SpentUsd: s.Spent.String()}
 			if s.Costliest != nil {
 				out.CostliestTask = &TaskCost{Number: int(s.Costliest.Number), Title: s.Costliest.Title, SpentUsd: s.Costliest.Spent.String()}
 			}
@@ -128,4 +129,10 @@ func organizationSpend(month agents.Month, r agents.Report) *OrganizationSpend {
 			return &ModelSpend{Provider: m.Provider, Model: m.Model, Tasks: int(m.TaskCount), InputTokens: m.InputTokens, CacheReadTokens: m.CacheReadTokens,
 				CacheWriteTokens: m.CacheWriteTokens, OutputTokens: m.OutputTokens, SpentUsd: m.Spent.String()}
 		})}
+}
+
+// taskOutcomes is o as the API shows it.
+func taskOutcomes(o agents.TaskOutcomes) *TaskOutcomes {
+	out := TaskOutcomes(o)
+	return &out
 }

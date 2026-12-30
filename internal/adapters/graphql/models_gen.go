@@ -243,9 +243,11 @@ type AgentSpend struct {
 	Cap *string `json:"cap,omitempty"`
 	// Its tasks queued in the month.
 	Tasks int `json:"tasks"`
-	// Those of them that failed having spent its cap.
+	// How those tasks stand now.
+	Outcomes *TaskOutcomes `json:"outcomes"`
+	// Those of them that failed having spent its cap, as outcomes says too.
 	FailedOnCap int `json:"failedOnCap"`
-	// Those of them still queued, running or waiting.
+	// Those of them still queued, running or waiting, as outcomes says too.
 	Active int `json:"active"`
 	// What its calls in the month cost.
 	SpentUsd string `json:"spentUSD"`
@@ -1014,9 +1016,11 @@ type Drive struct {
 	// Its plans, the first first. Only the newest may wait for an answer.
 	Plans []*DrivePlan `json:"plans"`
 	// What its agent last wrote of its work; null until it did, and once their artifact was deleted.
-	Notes     *DriveNotes `json:"notes,omitempty"`
-	CreatedAt time.Time   `json:"createdAt"`
-	UpdatedAt time.Time   `json:"updatedAt"`
+	Notes *DriveNotes `json:"notes,omitempty"`
+	// What the calls of all of its tasks cost so far, ended ones too and those the viewer doesn't read, in US dollars such as 3.10.
+	SpentUsd  string    `json:"spentUSD"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
 	// Counts its changes from 1.
 	Version int `json:"version"`
 }
@@ -2469,7 +2473,7 @@ type Organization struct {
 	Agents []*Agent `json:"agents"`
 	// One of the organization's agents by ID: null unless it is there; takes org.read.
 	Agent *Agent `json:"agent,omitempty"`
-	// A page of the organization's tasks, newest first, leaving out those on repositories the viewer doesn't read, and those of issues the viewer doesn't read: only agent's, those in states, those in repositoryID and those on branchID, live or archived, when they are given (repositoryID and branchID leave out the private tasks of others), from the newest or from after, where the previous page's nextCursor says the next one starts; takes org.read. first is 1 to 100.
+	// A page of the organization's tasks, newest first, leaving out those on repositories the viewer doesn't read, and those of issues the viewer doesn't read: only agent's, those in states, those in repositoryID, those on branchID, live or archived, and those about issueID, when they are given (repositoryID, branchID and issueID leave out the private tasks of others), from the newest or from after, where the previous page's nextCursor says the next one starts; takes org.read. first is 1 to 100.
 	Tasks *TaskPage `json:"tasks"`
 	// One of the organization's tasks by number: null unless it is there, the viewer reads the repository it names, and, for an issue's task, holds issues.read on the issue, its repository or the organization; takes org.read.
 	Task *Task `json:"task,omitempty"`
@@ -2559,6 +2563,12 @@ type OrganizationOverview struct {
 	Totals *OverviewFigures `json:"totals"`
 	// Every day of the period, first to last.
 	Days []*OverviewDay `json:"days"`
+	// How the tasks that totals counts stand now.
+	Outcomes *TaskOutcomes `json:"outcomes"`
+	// The organization's agents that did anything in the period, the one with the most tasks first, but those that a repository the viewer doesn't read declares.
+	ByAgent []*OverviewAgent `json:"byAgent"`
+	// The jobs of the repositories the viewer reads whose runs took the most minutes in the period, the longest first, ten at most.
+	ByJob []*OverviewJob `json:"byJob"`
 	// The repositories the viewer reads that saw anything in the period, costliest first.
 	ByRepository []*OverviewRepository `json:"byRepository"`
 }
@@ -2622,6 +2632,14 @@ type OrganizationUsage struct {
 	ByRepository []*RepositoryUsage `json:"byRepository"`
 }
 
+// One agent's share of a period's figures: its tasks queued, and what its tasks' calls cost.
+type OverviewAgent struct {
+	Agent *PrincipalRef `json:"agent"`
+	Tasks int64         `json:"tasks"`
+	// In US dollars, such as 1.92.
+	SpentUsd string `json:"spentUSD"`
+}
+
 // One day of a period and what the organization did then.
 type OverviewDay struct {
 	// The day, such as 2026-11-05.
@@ -2646,6 +2664,16 @@ type OverviewFigures struct {
 type OverviewIssues struct {
 	OpenCount   int64 `json:"openCount"`
 	OpenedCount int64 `json:"openedCount"`
+}
+
+// One job's share of a period's figures: its runs that ended, with the minutes they ran, each rounded up to a minute.
+type OverviewJob struct {
+	// The slug of the repository that declares it.
+	Repository string `json:"repository"`
+	// The job's name.
+	Name       string `json:"name"`
+	JobMinutes int64  `json:"jobMinutes"`
+	Jobs       int64  `json:"jobs"`
 }
 
 // One repository's share of a period's figures, with the commits first pushed to it and the branches merged into its main.
@@ -3572,6 +3600,10 @@ type Task struct {
 	// The branch of that repository it works on; null for none.
 	BranchID *string `json:"branchID,omitempty"`
 	Branch   *string `json:"branch,omitempty"`
+	// That branch's number in the repository; null for none.
+	BranchNumber *int `json:"branchNumber,omitempty"`
+	// The issue it is about, whether it works on it or talks in its chat; null for none, and for an issue deleted since.
+	Issue *TaskIssue `json:"issue,omitempty"`
 	// The thread of the chat it talks in, its branch's, its issue's or a private conversation; null for none.
 	ThreadID *string `json:"threadID,omitempty"`
 	// The commit it works at, such as the head a review task reviews; null for none.
@@ -3607,6 +3639,8 @@ type Task struct {
 	OutputTokens int64 `json:"outputTokens"`
 	// The most it may spend, its agent's cap, in US dollars; null for none. It fails once it reaches it.
 	Cap *string `json:"cap,omitempty"`
+	// Whether it failed on spending the most its agent let it, whatever the cap is now; false too for another's private task.
+	CapReached bool `json:"capReached"`
 	// Its transcript's entries numbered above after, in order: at most first of them, 1 to 500, 100 unless given. The task's own token reads them, and so do its assigner, a principal holding org.principals.manage, and whoever reads the repository it names; others are refused (FORBIDDEN).
 	Transcript []*TranscriptEntry `json:"transcript"`
 }
@@ -3630,6 +3664,29 @@ type TaskInput struct {
 	// The branch's name, without refs/heads/, when branchID doesn't name it.
 	Branch   *string `json:"branch,omitempty"`
 	ThreadID *string `json:"threadID,omitempty"`
+}
+
+// The issue a task is about, and which of the issue's tasks it is.
+type TaskIssue struct {
+	Number int `json:"number"`
+	// Its organization's issue key and its number, such as ACME-42.
+	Identifier string `json:"identifier"`
+	// Its subject line, one line of Markdown.
+	Title string `json:"title"`
+	// Which of the issue's tasks this one is, by number: 1 for its first.
+	TaskIndex int `json:"taskIndex"`
+}
+
+// How a span's tasks stand now: each succeeded, failed, was cancelled or has yet to end.
+type TaskOutcomes struct {
+	SucceededCount int64 `json:"succeededCount"`
+	// Those that failed, cappedCount's among them.
+	FailedCount int64 `json:"failedCount"`
+	// Those that failed on spending the most their agent let them.
+	CappedCount    int64 `json:"cappedCount"`
+	CancelledCount int64 `json:"cancelledCount"`
+	// Those still queued, running or waiting.
+	ActiveCount int64 `json:"activeCount"`
 }
 
 // A page of an organization's tasks, newest first.

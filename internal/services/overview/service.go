@@ -26,8 +26,10 @@ type Store interface {
 	// Overview reads how the organization's work stands and what it did from p's first moment until the moment after
 	// its last: its counts, beside Ready and Blocked over the repositories of repoIDs, and its issues over those in
 	// the scopes of issueScopeIDs, repositories and single issues, or over every issue for nil; the days of p that saw anything,
-	// in p's zone, first to last; and those of the repositories of repoIDs that saw anything, each with its share. It
-	// leaves Period, Repositories and Totals unset, and every day of p's without a figure out.
+	// in p's zone, first to last; how the tasks queued in p stand now; the agents that did anything in p, but those that
+	// a repository out of repoIDs declares; the MaxJobs jobs of the repositories of repoIDs that ran longest in p; and
+	// those of these repositories that saw anything, each with its share. It leaves Period, Repositories and Totals
+	// unset, and every day of p's without a figure out.
 	Overview(ctx context.Context, orgID uuid.UUID, repoIDs, issueScopeIDs []uuid.UUID, p Period) (Overview, error)
 	// SettingsCounts counts what each part of the organization's settings holds now, every count set.
 	SettingsCounts(ctx context.Context, orgID uuid.UUID) (SettingsCounts, error)
@@ -56,8 +58,8 @@ type Viewer = auth.User
 
 // Overview answers how the organization's work stands, and what it did over p, as v sees it. It takes org.read, and
 // answers orgs.ErrNotFound without it. Its branches and repositories are those v reads, and its issues are counted
-// among those v reads, and not at all for a viewer who reads none; its days count every task and job run, as Overview
-// says. Every day of p has its entry, and ByRepository is costliest first.
+// among those v reads, and not at all for a viewer who reads none; its days and outcomes count every task and job run,
+// as Overview says. Every day of p has its entry, and ByRepository is costliest first.
 func (s *Service) Overview(ctx context.Context, v Viewer, orgID uuid.UUID, p Period) (Overview, error) {
 	ctx, span := tracer.Start(ctx, "overview.Service.Overview", trace.WithAttributes(
 		attribute.String("cobranch.organization.id", orgID.String()),

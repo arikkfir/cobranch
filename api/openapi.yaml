@@ -41,7 +41,7 @@ paths:
       operationId: getInstallation
       summary: >-
         What the installation allows of public organizations and repositories, which its administrator sets in the
-        Back-office, and where its Console and Git server answer; takes a signed-in caller.
+        Back-office, where its Console and Git server answer, and what ends its agents' tasks; takes a signed-in caller.
       parameters:
         - $ref: "#/components/parameters/ifNoneMatch"
       responses:
@@ -4705,6 +4705,15 @@ paths:
             Only the tasks that work on this branch, live or archived, by its ID: with states queued, running and
             waiting, those that archiving it cancels. Like repositoryID, it leaves out the private tasks of others.
           x-go-name: BranchID
+          schema:
+            type: string
+            format: uuid
+        - name: issueID
+          in: query
+          description: >-
+            Only the tasks about this issue, by its ID, whether they work on it or talk in its chat; none for an issue
+            the viewer doesn't read. Like repositoryID, it leaves out the private tasks of others.
+          x-go-name: IssueID
           schema:
             type: string
             format: uuid
@@ -14232,6 +14241,20 @@ components:
           description: >-
             Where Git clients clone, fetch and push over SSH, such as ssh://git@git.cobranch.example.com, under which a
             repository's path is as under gitURL. Absent without a Git server, or one that doesn't serve SSH.
+        taskLimits:
+          $ref: "#/components/schemas/TaskLimits"
+    TaskLimits:
+      type: object
+      description: What ends an agent's task that hasn't finished, whatever its agent's cap; absent when the installation doesn't say.
+      required: [turnCount, timeoutSeconds]
+      properties:
+        turnCount:
+          type: integer
+          description: The most turns of its model a task takes, such as 200.
+        timeoutSeconds:
+          type: integer
+          format: int64
+          description: The longest a task lives, such as 86400 for a day.
     Repository:
       type: object
       description: One of an organization's Git repositories, with what the viewer may do there. Every repository opens on main, its default branch, which nobody changes.
@@ -14433,7 +14456,7 @@ components:
       description: >-
         How an organization's work stands, and what it did over a period of days in a time zone. Amounts are US
         dollars, as decimals with at most six digits after the point, such as 42.18.
-      required: [from, to, zone, members, repositories, agents, readyBranches, blockedBranches, workingAgents, queuedTasks, totals, days, byRepository]
+      required: [from, to, zone, members, repositories, agents, readyBranches, blockedBranches, workingAgents, queuedTasks, totals, days, outcomes, byAgent, byJob, byRepository]
       properties:
         from:
           type: string
@@ -14481,6 +14504,24 @@ components:
           description: Every day of the period, first to last.
           items:
             $ref: "#/components/schemas/OverviewDay"
+        outcomes:
+          description: How the tasks that totals counts stand now.
+          allOf:
+            - $ref: "#/components/schemas/TaskOutcomes"
+        byAgent:
+          type: array
+          description: >-
+            The organization's agents that did anything in the period, the one with the most tasks first, but those that
+            a repository the viewer doesn't read declares.
+          items:
+            $ref: "#/components/schemas/OverviewAgent"
+        byJob:
+          type: array
+          description: >-
+            The jobs of the repositories the viewer reads whose runs took the most minutes in the period, the longest
+            first, ten at most.
+          items:
+            $ref: "#/components/schemas/OverviewJob"
         byRepository:
           type: array
           description: The repositories the viewer reads that saw anything in the period, costliest first.
@@ -14526,6 +14567,59 @@ components:
             date:
               type: string
               description: The day, such as 2026-11-05.
+    OverviewAgent:
+      type: object
+      description: "One agent's share of the period's figures: its tasks queued, and what its tasks' calls cost."
+      required: [agent, tasks, spentUSD]
+      properties:
+        agent:
+          $ref: "#/components/schemas/Principal"
+        tasks:
+          type: integer
+          format: int64
+        spentUSD:
+          type: string
+          description: In US dollars, such as 1.92.
+    OverviewJob:
+      type: object
+      description: "One job's share of the period's figures: its runs that ended, with the minutes they ran, each rounded up to a minute."
+      required: [repository, name, jobMinutes, jobs]
+      properties:
+        repository:
+          type: string
+          description: The slug of the repository that declares it.
+        name:
+          type: string
+          description: The job's name.
+        jobMinutes:
+          type: integer
+          format: int64
+        jobs:
+          type: integer
+          format: int64
+    TaskOutcomes:
+      type: object
+      description: "How a span's tasks stand now: each succeeded, failed, was cancelled or has yet to end."
+      required: [succeededCount, failedCount, cappedCount, cancelledCount, activeCount]
+      properties:
+        succeededCount:
+          type: integer
+          format: int64
+        failedCount:
+          type: integer
+          format: int64
+          description: Those that failed, cappedCount's among them.
+        cappedCount:
+          type: integer
+          format: int64
+          description: Those that failed on spending the most their agent let them.
+        cancelledCount:
+          type: integer
+          format: int64
+        activeCount:
+          type: integer
+          format: int64
+          description: Those still queued, running or waiting.
     OverviewRepository:
       description: One repository's share of the period's figures, with the commits first pushed to it and the branches merged into its main.
       allOf:
@@ -16127,7 +16221,7 @@ components:
     Drive:
       type: object
       description: One agent's work on one issue, from its assignment until the issue closes or is assigned away. Its tasks do the work, one at a time.
-      required: [id, agent, state, plans, createdAt, updatedAt, version]
+      required: [id, agent, state, plans, spentUSD, createdAt, updatedAt, version]
       properties:
         id:
           type: string
@@ -16171,6 +16265,11 @@ components:
             $ref: "#/components/schemas/DrivePlan"
         notes:
           $ref: "#/components/schemas/DriveNotes"
+        spentUSD:
+          type: string
+          description: >-
+            What the calls of all of its tasks cost so far, ended ones too and those the viewer doesn't read, in US
+            dollars such as 3.10.
         createdAt:
           type: string
           format: date-time
@@ -21817,6 +21916,12 @@ components:
           description: The branch of that repository it works on; absent for none.
         branch:
           type: string
+        branchNumber:
+          type: integer
+          format: int32
+          description: That branch's number in the repository; absent for none.
+        issue:
+          $ref: "#/components/schemas/TaskIssue"
         threadID:
           type: string
           format: uuid
@@ -21878,10 +21983,30 @@ components:
         cap:
           type: string
           description: The most it may spend, its agent's cap, in US dollars; absent for none. It fails once it reaches it.
+        capReached:
+          type: boolean
+          description: Whether it failed on spending the most its agent let it, whatever the cap is now; absent for one that didn't.
         version:
           type: integer
           format: int64
           description: Counts its changes from 1. Its ETag is this number and a digest of how it reads, which its people's, its agent's and its repository's names shape too, in quotes; If-Match names it, or this number alone in quotes, to refuse a change made meanwhile.
+    TaskIssue:
+      type: object
+      description: The issue a task is about, whether it works on it or talks in its chat; absent for none, and for an issue deleted since.
+      required: [number, identifier, title, taskIndex]
+      properties:
+        number:
+          type: integer
+        identifier:
+          type: string
+          description: Its organization's issue key and its number, such as ACME-42.
+        title:
+          type: string
+          description: Its subject line, one line of Markdown.
+        taskIndex:
+          type: integer
+          format: int64
+          description: "Which of the issue's tasks this one is, by number: 1 for its first."
     MyTask:
       type: object
       description: >-
@@ -22048,7 +22173,7 @@ components:
     AgentSpend:
       type: object
       description: What one of an organization's agents spent in a month, with the model it runs on and the cap it puts on each task now.
-      required: [agent, tasks, failedOnCap, active, spentUSD]
+      required: [agent, tasks, outcomes, failedOnCap, active, spentUSD]
       properties:
         agent:
           $ref: "#/components/schemas/Principal"
@@ -22065,14 +22190,18 @@ components:
           type: integer
           format: int64
           description: Its tasks queued in the month.
+        outcomes:
+          description: How those tasks stand now.
+          allOf:
+            - $ref: "#/components/schemas/TaskOutcomes"
         failedOnCap:
           type: integer
           format: int64
-          description: Those of them that failed having spent its cap.
+          description: Those of them that failed having spent its cap, as outcomes says too.
         active:
           type: integer
           format: int64
-          description: Those of them still queued, running or waiting.
+          description: Those of them still queued, running or waiting, as outcomes says too.
         spentUSD:
           type: string
           description: What its calls in the month cost.
