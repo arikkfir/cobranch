@@ -33,7 +33,7 @@ export function statusIcon(tone, glyph, word, { size = 16, ...attrs } = {}) {
 }
 
 // statusDisc is a Status disc: the icon glyph names in a circle of tone, at the head of a row whose words say what it
-// means. size is 24, 32 or 40.
+// means. size is 24, 32, 40 or 64.
 export const statusDisc = (tone, glyph, { size = 32, ...attrs } = {}) => spoken(`status-disc status-disc-${size} status-disc-${tone}`, attrs, icon(glyph));
 
 // codeChip is a Code chip: the name of a branch, a file, a commit or a key.

@@ -45,6 +45,8 @@ for (const { name, drawn, markup } of [
   { name: "an Empty state of a failure, for a whole page, with an action", drawn: emptyState("bot", "No such agent", ["It is ", h("i"), "."], retry(), { tone: "danger", titleTag: "h1" }),
     markup: `<div class="empty-state">${statusDisc("danger", "bot", { size: 40 }).outerHTML}<div class="empty-state-text"><h1 class="empty-state-title">No such agent</h1><p class="empty-state-description">It is <i></i>.</p></div>` +
       `<div class="empty-state-action">${retry().outerHTML}</div></div>` },
+  { name: "a large Empty state", drawn: emptyState("bot", "No agents yet", "Make one.", null, { large: true }),
+    markup: `<div class="empty-state empty-state-large">${statusDisc("neutral", "bot", { size: 64 }).outerHTML}<div class="empty-state-text"><h2 class="empty-state-title">No agents yet</h2><p class="empty-state-description">Make one.</p></div></div>` },
   { name: "an Empty state alone in a card", drawn: emptyCard("bot", "No agents yet", "Make one."), markup: `<section class="card">${emptyState("bot", "No agents yet", "Make one.").outerHTML}</section>` },
   { name: "Ways forward", drawn: waysForward(h("i"), h("b")), markup: `<div class="ways-forward"><section class="card"><i></i></section><section class="card"><b></b></section></div>` },
   { name: "a Settings card", drawn: settingsCard({ title: "Models" }, h("i"), null), markup: `<section class="card settings-card"><header class="settings-card-header"><div class="settings-card-text"><h2 class="settings-card-title">Models</h2></div></header><i></i></section>` },
@@ -76,6 +78,7 @@ for (const { name, drawn, markup } of [
   { name: "a List row on its page, with words between its title and its end", drawn: listRow({ title: "Load test", href: "/a", words: "By the hour" }, rowAside("now", { width: "time" })),
     markup: `<li class="list-row"><div class="list-row-text"><div class="list-row-title"><a class="list-row-name" href="/a" data-nav="">Load test</a></div></div><div class="list-row-words">By the hour</div><div class="list-row-ends"><span class="list-row-aside list-row-aside-time">now</span></div></li>` },
   { name: "a List that stacks where it is narrow", drawn: listOf(h("li"), { onPage: true, stacks: true }), markup: `<ul class="list list-on-page list-stacks"><li></li></ul>` },
+  { name: "a List row on its page, with dots in its middle", drawn: listRow({ title: "main", dots: h("i") }), markup: '<li class="list-row"><div class="list-row-text"><div class="list-row-title"><span class="list-row-name">main</span></div></div><div class="list-row-dots"><i></i></div></li>' },
   { name: "a List row whose words someone is behind, and its thing's number", drawn: listRow({ title: "ci/test", number: "#7", href: "/7", face: h("i"), words: "Noa pushed" }, rowAside([h("span", {}, "41s"), h("span", {}, "waited 9s")], { width: "times" })),
     markup: `<li class="list-row"><div class="list-row-text"><div class="list-row-title"><a class="list-row-name" href="/7" data-nav="">ci/test <span class="list-row-number">#7</span></a></div></div><div class="list-row-words list-row-words-led"><i></i><span class="list-row-said">Noa pushed</span></div><div class="list-row-ends"><span class="list-row-aside list-row-aside-times"><span>41s</span><span>waited 9s</span></span></div></li>` },
   { name: "a List row that has more to say under its words, where something is wrong", drawn: listRow({ title: "Preview", href: "/p", words: "example.com", note: { words: "No room", tone: "danger" } }),
@@ -155,6 +158,8 @@ for (const { name, drawn, markup } of [
   { name: "a Hero with a control at its end", drawn: hero("December so far.", "Spend is level.", { end: retry() }),
     markup: `<header class="hero hero-ended"><div class="hero-line"><h1 class="hero-title">December so far. <span class="hero-rest">Spend is level.</span></h1>${retry().outerHTML}</div></header>` },
   { name: "a Hero of one thing among others, with nothing more to say", drawn: hero("rotate.go changed today.", null, { size: "m" }), markup: '<header class="hero hero-m"><h1 class="hero-title">rotate.go changed today.</h1></header>' },
+  { name: "a Hero of a person, some of whose work waits for the viewer", drawn: hero("Noa Levi", h("code", {}, "@noa"), { lead: h("i"), under: "A Developer.", underWaits: "One branch waits." }),
+    markup: '<header class="hero hero-led"><div class="hero-line"><i></i><div class="hero-text"><h1 class="hero-title">Noa Levi <span class="hero-rest"><code>@noa</code></span></h1><p class="hero-under">A Developer. <strong class="hero-under-waits">One branch waits.</strong></p></div></div></header>' },
   { name: "a Hero whose rest waits for the viewer, under a line, with actions", drawn: hero("Production runs.", "Its next delivery waits.", { over: "storefront", waits: true, actions: [retry(), null] }),
     markup: `<header class="hero"><p class="hero-over">storefront</p><h1 class="hero-title">Production runs. <span class="hero-rest hero-rest-waits">Its next delivery waits.</span></h1><div class="hero-actions">${retry().outerHTML}</div></header>` },
   { name: "a Cover of what its viewer can't open", drawn: cover("listed"), markup: `<div class="cover cover-listed" aria-hidden="true"><span class="cover-lock">${glyph("lock")}</span></div>` },
@@ -202,6 +207,7 @@ for (const { name, drawn, markup } of [
   { name: "Ways in, by a letter and by an avatar", drawn: waysIn([wayIn({ lead: "Google", name: "Continue with Google", href: "/g" }), wayIn({ lead: h("i"), name: "Noa Levi", end: h("s"), href: "/n" })]),
     markup: `<ul class="ways-in"><li><a class="way-in" href="/g"><span class="way-in-letter" aria-hidden="true">G</span><span class="way-in-name">Continue with Google</span></a></li>` +
       `<li><a class="way-in" href="/n"><i></i><span class="way-in-name">Noa Levi</span><s></s></a></li></ul>` },
+  { name: "a small Ink tile, of a name", drawn: inkTile({ name: "Acme", small: true }), markup: '<span class="ink-tile ink-tile-small" aria-hidden="true">A</span>' },
   { name: "an Ink tile of an icon", drawn: inkTile({ glyph: "eye" }), markup: `<span class="ink-tile" aria-hidden="true">${glyph("eye")}</span>` },
   { name: "an App and person", drawn: appAndPerson(h("i")),
     markup: `<div class="app-and-person" aria-hidden="true">${inkTile({ glyph: "square-terminal" }).outerHTML}<span class="app-and-person-line"></span><span class="app-and-person-stop"></span><span class="app-and-person-line app-and-person-next"></span><i></i></div>` },
