@@ -175,7 +175,8 @@ li:last-child > .line-stop::after { content: none; }
 .outcome { display: grid; align-items: center; height: var(--space-32); padding: 0 var(--space-2); border-radius: var(--radius-sm); }
 .outcome::before { content: ""; width: var(--space-14); height: var(--space-14); border-radius: var(--radius-xs); background: var(--outcome); opacity: 0.72; }
 .outcome[aria-current="true"]::before { height: 22px; opacity: 1; }
-.outcome:hover::before { opacity: 1; }
+.outcome:is(:hover, [data-held="hover"])::before { opacity: 1; }
+.outcome[data-held="focus"] { box-shadow: var(--shadow-focus-ring); }
 .outcome-neutral { --outcome: var(--color-border-strong); }
 .outcome-success { --outcome: var(--color-status-success-solid); }
 .outcome-danger { --outcome: var(--color-status-danger-solid); }
