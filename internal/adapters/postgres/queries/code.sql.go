@@ -681,7 +681,7 @@ func (q *Queries) FirstParents(ctx context.Context, arg FirstParentsParams) ([]F
 const landedBranches = `-- name: LandedBranches :many
 SELECT b.id, count(*) OVER () AS landed_branch_count
 FROM branches b
-WHERE b.repo_id = ANY ($1::uuid[]) AND b.merged_at >= $2::timestamptz AND b.merged_head = b.head
+WHERE b.repo_id = ANY ($1::uuid[]) AND b.merged_at >= $2::timestamptz AND b.merged_head = b.head AND NOT starts_with(b.name, 'cobranch/')
   AND ($3::uuid IS NULL
     OR EXISTS (SELECT 1 FROM commits c WHERE c.repo_id = b.repo_id AND c.sha = b.merged_head AND c.author_id = $3::uuid))
 ORDER BY b.merged_at DESC, b.id

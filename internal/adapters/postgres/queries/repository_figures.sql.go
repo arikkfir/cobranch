@@ -19,12 +19,12 @@ SELECT
      WHERE r.org_id = $1 AND r.reviewer_id = $2 AND r.submitted_at >= $3)::bigint AS review_count,
     (SELECT count(*) FROM drive_plans p WHERE p.org_id = $1 AND p.answered_by = $2 AND p.answered_at >= $3)::bigint AS plan_count,
     (SELECT count(*) FROM chat_messages m
-     WHERE m.org_id = $1 AND m.author_id = $2 AND m.created_at >= $3
+     WHERE m.org_id = $1 AND m.author_id = $2 AND m.created_at >= $3 AND m.deleted_at IS NULL
        AND NOT EXISTS (SELECT 1 FROM drive_plans p WHERE p.reply_id = m.id)
        AND EXISTS (SELECT 1 FROM agent_tasks t JOIN drives d ON d.id = t.drive_id
            WHERE t.thread_id = m.thread_id AND d.agent_id = (SELECT q.author_id FROM chat_messages q
-               WHERE q.thread_id = m.thread_id AND (q.created_at, q.id) < (m.created_at, m.id) ORDER BY q.created_at DESC, q.id DESC LIMIT 1)))::bigint AS question_count,
-    (SELECT count(*) FROM branches b WHERE b.org_id = $1 AND b.merged_by = $2 AND b.merged_at >= $3)::bigint AS merged_branch_count
+               WHERE q.thread_id = m.thread_id AND q.deleted_at IS NULL AND (q.created_at, q.id) < (m.created_at, m.id) ORDER BY q.created_at DESC, q.id DESC LIMIT 1)))::bigint AS question_count,
+    (SELECT count(*) FROM branches b WHERE b.org_id = $1 AND b.merged_by = $2 AND b.merged_at >= $3 AND NOT starts_with(b.name, 'cobranch/'))::bigint AS merged_branch_count
 `
 
 type AnsweredCountsRow struct {
@@ -36,7 +36,7 @@ type AnsweredCountsRow struct {
 
 // AnsweredCounts counts what the principal principal_id did in the organization from since on that others waited for: the
 // reviews it gave, the agents' plans it answered, its messages that came right after one of an agent's in the thread of a
-// task that works on an issue, and the branches it merged.
+// task that works on an issue, deleted ones aside, and the branches it merged.
 func (q *Queries) AnsweredCounts(ctx context.Context, orgID uuid.UUID, principalID *uuid.UUID, since time.Time) (AnsweredCountsRow, error) {
 	row := q.db.QueryRow(ctx, answeredCounts, orgID, principalID, since)
 	var i AnsweredCountsRow

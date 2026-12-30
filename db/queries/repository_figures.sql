@@ -46,19 +46,19 @@ ORDER BY t.name;
 
 -- AnsweredCounts counts what the principal principal_id did in the organization from since on that others waited for: the
 -- reviews it gave, the agents' plans it answered, its messages that came right after one of an agent's in the thread of a
--- task that works on an issue, and the branches it merged.
+-- task that works on an issue, deleted ones aside, and the branches it merged.
 -- name: AnsweredCounts :one
 SELECT
     (SELECT count(*) FROM reviews r
      WHERE r.org_id = @org_id AND r.reviewer_id = @principal_id AND r.submitted_at >= @since)::bigint AS review_count,
     (SELECT count(*) FROM drive_plans p WHERE p.org_id = @org_id AND p.answered_by = @principal_id AND p.answered_at >= @since)::bigint AS plan_count,
     (SELECT count(*) FROM chat_messages m
-     WHERE m.org_id = @org_id AND m.author_id = @principal_id AND m.created_at >= @since
+     WHERE m.org_id = @org_id AND m.author_id = @principal_id AND m.created_at >= @since AND m.deleted_at IS NULL
        AND NOT EXISTS (SELECT 1 FROM drive_plans p WHERE p.reply_id = m.id)
        AND EXISTS (SELECT 1 FROM agent_tasks t JOIN drives d ON d.id = t.drive_id
            WHERE t.thread_id = m.thread_id AND d.agent_id = (SELECT q.author_id FROM chat_messages q
-               WHERE q.thread_id = m.thread_id AND (q.created_at, q.id) < (m.created_at, m.id) ORDER BY q.created_at DESC, q.id DESC LIMIT 1)))::bigint AS question_count,
-    (SELECT count(*) FROM branches b WHERE b.org_id = @org_id AND b.merged_by = @principal_id AND b.merged_at >= @since)::bigint AS merged_branch_count;
+               WHERE q.thread_id = m.thread_id AND q.deleted_at IS NULL AND (q.created_at, q.id) < (m.created_at, m.id) ORDER BY q.created_at DESC, q.id DESC LIMIT 1)))::bigint AS question_count,
+    (SELECT count(*) FROM branches b WHERE b.org_id = @org_id AND b.merged_by = @principal_id AND b.merged_at >= @since AND NOT starts_with(b.name, 'cobranch/'))::bigint AS merged_branch_count;
 
 -- RepositoryTotals sums up a repository's span: the branches merged into its main from since until until; its runs and
 -- its deliveries that ended on the days first_day to last_day, in UTC, and succeeded or failed; and, as it stands, the

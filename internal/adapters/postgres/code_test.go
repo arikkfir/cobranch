@@ -171,7 +171,7 @@ func TestCodeStoreOpenBranches(t *testing.T) {
 }
 
 // TestLandedBranches checks which branches landed since a moment, by who wrote what landed, and that one that moved on
-// after its merge isn't one of them.
+// after its merge isn't one of them, nor one that Cobranch keeps for itself.
 func TestLandedBranches(t *testing.T) {
 	t.Parallel()
 	f := newCodeFixture(t)
@@ -209,6 +209,10 @@ func TestLandedBranches(t *testing.T) {
 	exec(ctx, t, f.pool, "UPDATE branches SET head = $2 WHERE repo_id = $1 AND name = 'stray'", f.website.ID, shaB)
 	if got, err := f.c.LandedBranches(ctx, repoIDs, uuid.Nil, now, 10); err != nil || got.Count != 1 || got.Branches[0].Name != "feature" {
 		t.Errorf("LandedBranches() once stray moved on = %+v, %v; want feature alone", got, err)
+	}
+	exec(ctx, t, f.pool, "UPDATE branches SET merged_head = head, name = 'cobranch/queue/1' WHERE repo_id = $1 AND name = 'stray'", f.website.ID)
+	if got, err := f.c.LandedBranches(ctx, repoIDs, uuid.Nil, now, 10); err != nil || got.Count != 1 || got.Branches[0].Name != "feature" {
+		t.Errorf("LandedBranches() beside a merge queue's candidate = %+v, %v; want feature alone", got, err)
 	}
 }
 

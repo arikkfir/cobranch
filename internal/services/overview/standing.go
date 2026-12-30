@@ -116,7 +116,7 @@ func (e MainEnvironment) liveness() Liveness {
 
 // weigh sets the liveness of each of m's environments, and of m, the worst of them, and since when it is Live.
 func (m *Main) weigh() {
-	m.Liveness = Undelivered
+	m.Liveness, m.LiveSince = Undelivered, nil
 	for i := range m.Environments {
 		e := &m.Environments[i]
 		e.Liveness = e.liveness()

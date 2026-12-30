@@ -70,15 +70,15 @@ func TestWaiting(t *testing.T) {
 	}
 }
 
-// TestWaitingListed checks that Waiting lists 50 issues at most, and counts them all.
+// TestWaitingListed checks that Waiting lists 50 issues at most, and counts them all, more than it reads at once too.
 func TestWaitingListed(t *testing.T) {
 	t.Parallel()
 	f := newAgentFixture(t)
 	f.store.Asked = map[uuid.UUID]string{}
-	for i := range 53 {
+	for i := range 203 {
 		f.waits(t, "Question "+strconv.Itoa(i), f.website.ID, issues.NeedsAnswer, "?")
 	}
-	if waiting, err := f.service.Waiting(context.Background(), f.max, f.acme.ID); err != nil || waiting.Count != 53 || len(waiting.Issues) != 50 {
-		t.Errorf("Waiting() = %d, listing %d, %v; want 53, listing 50", waiting.Count, len(waiting.Issues), err)
+	if waiting, err := f.service.Waiting(context.Background(), f.max, f.acme.ID); err != nil || waiting.Count != 203 || len(waiting.Issues) != 50 {
+		t.Errorf("Waiting() = %d, listing %d, %v; want 203, listing 50", waiting.Count, len(waiting.Issues), err)
 	}
 }

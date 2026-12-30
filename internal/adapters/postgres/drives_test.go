@@ -721,6 +721,12 @@ func TestToday(t *testing.T) {
 		}
 	}
 	answered("after an answer to a question", f.olivia, began, overview.Answered{QuestionCount: 1})
+	exec(ctx, t, f.pool, "UPDATE chat_messages SET body = '', deleted_at = now(), deleted_by = $2 WHERE thread_id = $1 AND author_id = $2", thread.ID, f.olivia)
+	answered("once the answer is deleted", f.olivia, began, overview.Answered{})
+	if _, _, err := f.s.Post(ctx, chats.Poster{ID: f.olivia}, subj, thread.ID, v7(), chats.MessageContent{Body: "The old one."}); err != nil {
+		t.Fatal(err)
+	}
+	answered("after another answer in its place", f.olivia, began, overview.Answered{QuestionCount: 1})
 
 	f.moves(t, 1, 2, agents.TaskRunning)
 	f.plans(t, 1, "I fix it.")

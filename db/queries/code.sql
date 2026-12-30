@@ -73,7 +73,7 @@ ORDER BY array_position(@ids::uuid[], b.id);
 -- name: LandedBranches :many
 SELECT b.id, count(*) OVER () AS landed_branch_count
 FROM branches b
-WHERE b.repo_id = ANY (@repo_ids::uuid[]) AND b.merged_at >= @since::timestamptz AND b.merged_head = b.head
+WHERE b.repo_id = ANY (@repo_ids::uuid[]) AND b.merged_at >= @since::timestamptz AND b.merged_head = b.head AND NOT starts_with(b.name, 'cobranch/')
   AND (sqlc.narg(author_id)::uuid IS NULL
     OR EXISTS (SELECT 1 FROM commits c WHERE c.repo_id = b.repo_id AND c.sha = b.merged_head AND c.author_id = sqlc.narg(author_id)::uuid))
 ORDER BY b.merged_at DESC, b.id
