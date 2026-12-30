@@ -108,8 +108,8 @@ func (d overviewDigest) pathOf(p string) string {
 
 // readDigest boils the code of commit down to a digest: the paths of its files, those nearest to the root first, then
 // the text of those that say most of what the repository is (digestRank), each cut at maxDigestExcerpt, until
-// MaxOverviewDigest is reached. Generated files, those that hold secrets by their name, and those in which scanner
-// finds one are left out of both.
+// MaxOverviewDigest is reached. Generated files, those that hold secrets by their name, and those in whose path scanner
+// finds one are left out of both. A file in whose text it finds one is listed alone.
 func readDigest(ctx context.Context, objects ObjectReader, commit string, scanner *publication.Scanner) (overviewDigest, error) {
 	files, err := objects.WrittenFiles(ctx, commit, func(p string) bool { return !secretName.MatchString(path.Base(p)) })
 	if err != nil {

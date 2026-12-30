@@ -102,7 +102,8 @@ const setWrittenOverview = `-- name: SetWrittenOverview :exec
 UPDATE written_overviews SET sha = $1, model = $2, version = $3, needed = $4, body = $5, body_sha = $6,
     digest = $7, written_at = $8, failed_at = $9, failure_reason = $10, ask_after = $11,
     pending = $12, claimed_until = NULL
-WHERE repo_id = $13
+FROM (SELECT id FROM organizations WHERE id = $14 AND writes_overviews FOR SHARE) o
+WHERE repo_id = $13 AND org_id = o.id
 `
 
 type SetWrittenOverviewParams struct {
@@ -119,10 +120,12 @@ type SetWrittenOverviewParams struct {
 	AskAfter      *time.Time
 	Pending       bool
 	RepoID        uuid.UUID
+	OrgID         uuid.UUID
 }
 
 // SetWrittenOverview records what a look at the organization's repository left, claimed before, and lets it go. It writes
-// nothing once the organization turned its overviews off, which deletes the row.
+// nothing once the organization turned its overviews off. That deletes the rows there are, and a claim that began before
+// may add one after: so this waits for whoever changes the organization, and leaves such a row as the claim made it.
 func (q *Queries) SetWrittenOverview(ctx context.Context, arg SetWrittenOverviewParams) error {
 	_, err := q.db.Exec(ctx, setWrittenOverview,
 		arg.Sha,
@@ -138,6 +141,7 @@ func (q *Queries) SetWrittenOverview(ctx context.Context, arg SetWrittenOverview
 		arg.AskAfter,
 		arg.Pending,
 		arg.RepoID,
+		arg.OrgID,
 	)
 	return err
 }

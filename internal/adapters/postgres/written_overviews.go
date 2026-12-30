@@ -31,10 +31,10 @@ func (s *CodeStore) ClaimOverview(ctx context.Context, version int, lease time.D
 		Last: overviewLook(w)}, true, nil
 }
 
-// SetOverview records what a look at due left, and lets it go; nothing once its organization turned its overviews off,
-// which deletes the row (code.OverviewStore).
+// SetOverview records what a look at due left, and lets it go; nothing once its organization turned its overviews off
+// (code.OverviewStore).
 func (s *CodeStore) SetOverview(ctx context.Context, due code.OverviewDue, version int, look code.OverviewLook) error {
-	p := queries.SetWrittenOverviewParams{RepoID: due.RepoID, Sha: due.Head, Model: due.Model, Version: int32(version), //nolint:gosec // a small constant
+	p := queries.SetWrittenOverviewParams{OrgID: due.OrgID, RepoID: due.RepoID, Sha: due.Head, Model: due.Model, Version: int32(version), //nolint:gosec // a small constant
 		Needed: look.Needed, AskAfter: nilIfZero(look.AskAfter), Pending: look.Pending}
 	if t := look.Text; t != nil {
 		p.Body, p.BodySha, p.Digest, p.WrittenAt = t.Markdown, t.Commit, t.Digest, &t.WrittenAt

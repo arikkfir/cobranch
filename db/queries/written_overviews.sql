@@ -33,12 +33,14 @@ WITH defaults AS (
 SELECT sqlc.embed(written_overviews), d.head, d.default_model FROM claimed written_overviews JOIN due d ON d.repo_id = written_overviews.repo_id;
 
 -- SetWrittenOverview records what a look at the organization's repository left, claimed before, and lets it go. It writes
--- nothing once the organization turned its overviews off, which deletes the row.
+-- nothing once the organization turned its overviews off. That deletes the rows there are, and a claim that began before
+-- may add one after: so this waits for whoever changes the organization, and leaves such a row as the claim made it.
 -- name: SetWrittenOverview :exec
 UPDATE written_overviews SET sha = @sha, model = @model, version = @version, needed = @needed, body = @body, body_sha = @body_sha,
     digest = @digest, written_at = @written_at, failed_at = @failed_at, failure_reason = @failure_reason, ask_after = @ask_after,
     pending = @pending, claimed_until = NULL
-WHERE repo_id = @repo_id;
+FROM (SELECT id FROM organizations WHERE id = @org_id AND writes_overviews FOR SHARE) o
+WHERE repo_id = @repo_id AND org_id = o.id;
 
 -- DeferWrittenOverview holds the organization's repository until claimed_until: looking at it failed.
 -- name: DeferWrittenOverview :exec

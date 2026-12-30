@@ -283,13 +283,13 @@ func (f *overviewFixture) spent() agents.USD {
 }
 
 // TestRefreshOverviewsTurnedOff checks that no code leaves for the model once the organization turned overviews off,
-// though its repository was claimed before.
+// though its repository was claimed before, and that the overview stays due for when they are turned on again.
 func TestRefreshOverviewsTurnedOff(t *testing.T) {
 	f := newOverviewFixture(map[string]string{"main.go": "package main\n"})
 	f.store.Overviews.TurnedOff = map[uuid.UUID]bool{f.orgID: true}
 	look, err := f.refresh(t, f.due(code.OverviewLook{}))
-	if err != nil || look == nil || look.Text != nil || len(f.asker.prompts) > 0 {
-		t.Errorf("recorded %+v, %v and asked %d times; want no overview and no question", look, err, len(f.asker.prompts))
+	if err != nil || look == nil || look.Text != nil || !look.Pending || len(f.asker.prompts) > 0 {
+		t.Errorf("recorded %+v, %v and asked %d times; want a pending overview and no question", look, err, len(f.asker.prompts))
 	}
 }
 

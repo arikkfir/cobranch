@@ -197,6 +197,44 @@ func TestCodeStoreOverviewFacts(t *testing.T) {
 	}
 }
 
+// TestCodeStoreOverviewTurnedOffMeanwhile turns the overviews off after website was claimed and before its look is
+// recorded, in a transaction that doesn't see the claim's row, as when the claim began first: the look isn't kept, and
+// website is due once they are turned on again.
+func TestCodeStoreOverviewTurnedOffMeanwhile(t *testing.T) {
+	t.Parallel()
+	f := newOverviewsFixture(t)
+	ctx := t.Context()
+	due := code.OverviewDue{OrgID: f.acme.ID, RepoID: f.website.ID, Head: f.shaD, Model: "deepseek/flash", Last: code.OverviewLook{Needed: true}}
+	wantOverviewDue(ctx, t, f, overviewVersion, &due)
+	tx, err := f.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }() // a no-op once committed
+	if _, err := tx.Exec(ctx, "UPDATE organizations SET writes_overviews = false WHERE id = $1", f.acme.ID); err != nil {
+		t.Fatal(err)
+	}
+	recorded := make(chan error, 1)
+	go func() {
+		recorded <- f.c.SetOverview(ctx, due, overviewVersion, code.OverviewLook{Needed: true, Text: overviewText()})
+	}()
+	waitForLockWaiter(t, f.pool)
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-recorded; err != nil {
+		t.Fatal(err)
+	}
+	if got, err := f.c.OverviewFacts(ctx, f.website.ID); err != nil || got.Look == nil || got.Look.Text != nil {
+		t.Errorf("OverviewFacts() = %+v, %v; want a look without the text", got, err)
+	}
+	setWritesOverviews(t, f, true)
+	if err := f.c.DeferOverview(ctx, due, -time.Second); err != nil { // the claim ran out
+		t.Fatal(err)
+	}
+	wantOverviewDue(ctx, t, f, overviewVersion, &due)
+}
+
 // setWritesOverviews says whether acme has Cobranch write overviews, as its settings do.
 func setWritesOverviews(t *testing.T, f *codeFixture, writes bool) {
 	t.Helper()

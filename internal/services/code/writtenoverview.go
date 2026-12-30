@@ -360,14 +360,15 @@ func (s *Service) digestOf(ctx context.Context, objects ObjectReader, due Overvi
 }
 
 // writeOverview asks the model to write the overview of the repository due names from digest, and answers look with it,
-// or with why there is none, which it returns too. An organization that turned its overviews off since has no code sent.
+// or with why there is none, which it returns too. An organization that turned its overviews off since has no code sent,
+// and look stays pending, for when it turns them on again.
 func (s *Service) writeOverview(ctx context.Context, due OverviewDue, look OverviewLook, digest overviewDigest) (OverviewLook, error) {
 	writes, err := s.store.WritesOverviews(ctx, due.OrgID)
 	if err != nil {
 		return OverviewLook{}, fmt.Errorf("asking whether the organization still writes overviews: %w", err)
 	}
 	if !writes {
-		return OverviewLook{Needed: true}, nil
+		return look, nil
 	}
 	askCtx, cancel := context.WithTimeout(ctx, overviewAskTimeout)
 	defer cancel()

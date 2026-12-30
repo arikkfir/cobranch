@@ -48,11 +48,17 @@ The code is boiled down to a digest of at most 64 KiB:
 1. The paths of the files, those nearest to the root first, up to 12 KiB.
 2. The start of the files that say most, up to 4 KiB of each: first those that name what a project is and how it is built (`go.mod`, `package.json`, `Dockerfile`, `Makefile`, `CLAUDE.md` and the like), then the programs' entry points, then other source files, then every other file that holds text, such as data and prose. Within each of these, those nearest to the root come first, and the larger of two as near.
 
-What is left out:
+Of these files nothing is sent, not even the path:
 
-- Files that hold secrets by their name, such as `.env` or `id_ed25519`. They aren't even listed.
-- Files in which [the publication check's scanner](./publication-check.mdx) finds a secret, or a value that the organization stores in Cobranch. The scanner reads the whole file, though only its start would be sent. A file over 256 KiB is left out unread.
-- Generated files, vendored ones and binaries.
+- Those that hold secrets by their name, such as `.env` or `id_ed25519`.
+- Those whose path holds a secret, as [the publication check's scanner](./publication-check.mdx) finds them, or a value that the organization stores in Cobranch.
+- Generated and vendored ones.
+
+Of these the path is sent, as any file's, and the text is not:
+
+- Those in whose text the scanner finds a secret or a stored value. It reads the whole file, though only the start would be sent.
+- Those over 256 KiB, which aren't read.
+- Binaries.
 
 The digest's hash, with the model and the version, says whether a text still holds. Most pushes don't change it, and then nothing is asked.
 
@@ -89,7 +95,7 @@ Figma draws [each state on the page](https://www.figma.com/design/mKKCglu5PbC9tt
 The organization's setting `writesOverviews`, in the REST API, GraphQL and MCP, and later in Settings, Models. Changing it needs `org.manage` and is audited. Its text names the provider and says that source code is sent to it.
 
 - **It starts on.** Wherever a default model is set, the code of a repository without a README goes to that model's provider, until someone turns the switch off.
-- **Turned off, nothing more is sent,** and the texts are deleted in the same transaction. A Git server asks once more just before it sends code, and a text that comes back after the switch isn't stored.
+- **Turned off, nothing more is sent,** and the texts are deleted in the same transaction. A Git server asks once more just before it sends code, and a text that comes back after the switch isn't stored: storing one waits for a change of the settings that is on its way, and then finds the switch off.
 
 ## The API
 
