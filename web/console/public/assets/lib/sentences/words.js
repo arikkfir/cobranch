@@ -12,3 +12,6 @@ export const countOf = (count, one, many = one + "s") => inWords(count) + " " + 
 
 // opening is a count as a sentence starts with it: "Three artifacts".
 export const opening = (count, one, many) => capitalized(countOf(count, one, many));
+
+// inFigures is a count of what one names, or many for any other number of them, as a label says it: "12 branches".
+export const inFigures = (count, one, many = one + "s") => count.toLocaleString() + " " + (count === 1 ? one : many);

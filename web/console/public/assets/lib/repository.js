@@ -1,22 +1,16 @@
 import { api } from "./api.js";
 import { repoPages } from "./assets.js";
 import { linkedMessage, linkedThread, privateSubject } from "./chat.js";
-import { cloneWays } from "./clone.js";
-import { h } from "./dom.js";
-import { plural } from "./format.js";
-import { frame, nameCrumb, pageHeading, recrumb } from "./layout.js";
-import { drawAgain, followLists, readTagged } from "./live.js";
-import { crumbsOf, subjectOf, visibilityPill, visiting } from "./organization.js";
+import { frame, nameCrumb, recrumb } from "./layout.js";
+import { drawAgain, followLists } from "./live.js";
+import { crumbsOf, subjectOf, visiting } from "./organization.js";
 import { showNothing } from "./pagefailure.js";
-import { busyUntil, readStore } from "./reads.js";
+import { busyUntil } from "./reads.js";
+import { repositoryHeading, standingReader } from "./repositoryheading.js";
 import { redirect, render } from "./router.js";
 import { base, carried, config, setCarried } from "./state.js";
 import { branchIcon } from "./statusicons.js";
-import { sectionFacets } from "./tabs.js";
-import { secondaryButton } from "./ui/actions.js";
 import { failure } from "./ui/containers.js";
-import { popoverButton } from "./ui/overlay.js";
-import { pill } from "./ui/status.js";
 
 // repoSubject is a repository's conversation, which every page of the repository that names no other has: each
 // viewer's own, private to them, where the agents they ask work in the repository.
@@ -29,8 +23,10 @@ const repoSubject = (org, repo, orgCan) => privateSubject("repo:" + org.slug + "
 // instead, its allowed(can, orgCan), when it has one, says whether the viewer may open it, and its accepts(rest), when it has one,
 // which parts it shows. Its heading, true or a function of rest, says whether the repository's heading and tabs show
 // above it (a page about one branch, commit or run shows its own instead); its crumbs name it in the breadcrumbs after
-// the repository, and its subject and placement the conversation that shows with it (lib/conversationhost.js); its count(ctx), when it has one,
-// answers how many its tab holds, which the tab shows once it arrives. A page whose address doesn't hold the name of
+// the repository, and its subject and placement the conversation that shows with it (lib/conversationhost.js). Its told
+// answers what its tab says of it, { note, count }, from how the repository stands (ctx.standing), or, for one with a
+// count(ctx), from the number that answers; a tab whose nav has a glyph is no Tile but that icon beside Clone.
+// A page whose address doesn't hold the name of
 // what it shows names itself in the breadcrumbs with ctx.nameCrumb(crumb), once it has read it, or, where more than the
 // last of them is its to say, draws all after the organization's with ctx.recrumb(crumbs). A page follows the lists
 // it read with ctx.follow(path, tag), and draws itself again, with the tabs' counts, once one changes or is gone (lib/live.js); one
@@ -66,33 +62,10 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
   const root = base + org.slug + "/" + repo.slug;
   const path = "/orgs/" + org.slug + "/repos/" + repo.slug;
   const at = repoLinks(org, repo);
-  const ctx = { org, repo, path, at, rest, can, orgCan, root };
+  const standing = standingReader(path);
+  const ctx = { org, repo, path, at, rest, can, orgCan, root, tab: tabOf || "", standing };
   const headed = pageModule.heading === undefined || (typeof pageModule.heading === "function" ? pageModule.heading(rest) : pageModule.heading);
-  // A tab's count is none for 0, and a page without the heading reads none.
-  const tabFacets = sectionFacets(repo.name, (headed ? tabs : []).map(([t, m]) => ({ words: m.nav.label, href: root + (t ? "/" + t : ""), current: t === tabOf,
-    count: m.count && (() => Promise.resolve(m.count(ctx)).then((n) => n || null)) })));
-  const clone = popoverButton(secondaryButton("Clone", { size: "m", menu: true }), () => cloneWays(org, repo, can("repo.push")), { name: "Clone " + repo.slug, class: "clone-ways", align: "end" });
-  // The heading says how many mirrors the repository has, once it has any, and links to them: at once as it counted
-  // them last (mirrorCounts), then as each draw counts them again, following their list with the page's. The list
-  // changes at each check of a mirror, every few minutes, so a change of it changes the count in place and draws nothing
-  // again. A count that fails to arrive leaves the heading as it was.
-  const mirrored = pill("", { href: root + "/settings/mirrors", "data-nav": "", hidden: true, title: "Exact copies of this repository on other Git hosts" });
-  const mirrorList = path + "/mirrors";
-  const showMirrors = (n) => {
-    mirrored.textContent = plural(n, "mirror");
-    mirrored.hidden = !n;
-  };
-  if (mirrorCounts.entry(mirrorList)?.value !== undefined) showMirrors(mirrorCounts.entry(mirrorList).value);
-  const countMirrors = (follow) => mirrorCounts.read(mirrorList, () => readTagged(mirrorList).then(({ data, tag }) => {
-    follow(mirrorList, tag, ({ mirrors }) => {
-      mirrorCounts.keep(mirrorList, mirrors.length);
-      showMirrors(mirrors.length);
-      return true;
-    }, mirrorList + "#count"); // a key of its own: the Mirrors page draws again as the list changes
-    return data.mirrors.length;
-  }), true, showMirrors);
-  const head = headed ? pageHeading({ title: repo.name, mark: [visibilityPill(repo.visibility), mirrored],
-    description: repo.description, actions: clone, facets: tabFacets.el }) : null;
+  const heading = headed ? repositoryHeading(ctx, tabs, tabOf || "") : null, head = heading && heading.el;
   const main = frame({ org, can: orgCan, crumbs: [orgCrumb, { label: repo.slug, href: root, code: true }, ...crumbsOf(pageModule, ctx)],
     subject: subjectOf(pageModule, ctx, repoSubject(org, repo, orgCan)), head });
   const { el: error, fail } = failure();
@@ -101,6 +74,11 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
     setCarried(null);
   }
   const still = () => main.isConnected;
+  // readHeadingAgain counts the tabs again in place, and reads how the repository stands for them.
+  const readHeadingAgain = () => {
+    standing.forget();
+    heading?.readAgain();
+  };
   // draw draws the page's sections, then follows the lists they read; a page drawn again counts its tabs again too, and
   // one whose repository is gone meanwhile shows the route anew, which says so, as one that follows the repository itself
   // always does, since its heading shows it too. A list the page follows once drawn (its
@@ -114,30 +92,31 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
     let drawn = false;
     const followAll = () => followLists([...lists.values()], still,
       () => drawAgain(() => lists.has(path) ? render() : draw(true).catch((err) => { if (err.status !== 404) throw err; render(); }), still), { gone: true });
-    const follow = (path, tag, same, key) => {
+    const followList = (path, tag, same, key) => {
       const at = key || path.split("?")[0];
       if (!tag || generation !== drawing || (lists.get(at)?.[0] === path && lists.get(at)[1] === tag)) return;
-      // A change the page asks past still counts the tabs again, in place: a branch pushed while its files show.
-      lists.set(at, [path, tag, same && ((data) => same(data) && (tabFacets.readAgain(), true))]);
+      lists.set(at, [path, tag, same]);
       if (drawn) followAll();
     };
-    const mirrorsCounted = headed && !visiting(org); // a visitor reads no mirror
-    const settled = tabFacets.settled && (!mirrorsCounted || mirrorCounts.settled(mirrorList));
-    const mirrorsRead = mirrorsCounted ? countMirrors(follow) : null;
-    // A repository's first page keeps its heading hidden until its counts were read, so it draws once, with them.
-    if (!again && head) busyUntil(head, settled, [...tabFacets.reads, mirrorsRead].filter(Boolean));
+    // A change the page asks past still shows on the tabs, in place: a branch pushed while its files show. One of the
+    // mirrors that the heading counts changes no tab.
+    const follow = (path, tag, same, key) => {
+      const showOnTabs = path === standing.path ? (data) => heading?.say(data) : readHeadingAgain;
+      followList(path, tag, same && ((data) => same(data) && (showOnTabs(data), true)), key);
+    };
+    const mirrorsRead = heading?.mirrors.count(followList);
+    // A repository's first page keeps its heading hidden until all it says was read, so it draws once, with it.
+    if (!again && heading) busyUntil(head, heading.settled && heading.mirrors.settled, [...heading.reads, mirrorsRead].filter(Boolean));
+    if (again) standing.forget();
     const sections = await pageModule.default({ ...ctx, fail, follow, again, nameCrumb: (crumb) => nameCrumb(main, crumb), recrumb: (crumbs) => recrumb(main, [orgCrumb, ...crumbs]) });
     if (!still() || generation !== drawing) return;
     main.replaceChildren(error, ...sections.filter(Boolean));
-    if (again) tabFacets.readAgain();
+    if (again) heading?.readAgain();
     drawn = true;
     if (lists.size) followAll();
   };
   await draw(false);
 }
-
-// mirrorCounts holds how many mirrors each repository had when its heading last counted them, by their list's API path.
-const mirrorCounts = readStore(0);
 
 // numberedPage is the page of the repository's branch of a number, live or archived, under the Console's root; null for a
 // number no branch has.

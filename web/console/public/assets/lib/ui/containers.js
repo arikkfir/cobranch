@@ -42,11 +42,12 @@ export const pageTitle = (content, { code = false } = {}) => h("h1", { class: "p
 // pageHeader is a Page header, the top of a page's content: its title, a line on what the page holds, and its actions at
 // the end, Buttons of size m, primary last. lead is the avatar of whom the page is about, glyph an icon ahead of the
 // title, number a task's, and mark what stands after it, such as a Pill. With cut, a description longer than its line is
-// cut.
-export const pageHeader = ({ lead, glyph, number, title, code, mark, description, cut = false, actions }) => h("header", { class: "page-header" + (lead ? " page-header-led" : "") }, lead,
+// cut. large is for a place that holds pages of its own, as a repository does: its name leads them all, and standing, a
+// sentence on how it stands, takes the description's place on a phone.
+export const pageHeader = ({ lead, glyph, number, title, code, mark, description, cut = false, large = false, standing, actions }) => h("header", { class: "page-header" + (lead ? " page-header-led" : "") + (large ? " page-header-large" : "") }, lead,
   h("div", { class: "page-header-text" },
     h("div", { class: "page-header-line" }, glyph ? icon(glyph) : null, number ? h("span", { class: "page-header-number" }, "#" + number) : null, pageTitle(title, { code }), mark),
-    description ? h("p", { class: "page-header-description" + (cut ? " page-header-cut" : ""), ...(cut ? cutLine : {}) }, description) : null),
+    description ? h("p", { class: "page-header-description" + (cut ? " page-header-cut" : ""), ...(cut ? cutLine : {}) }, description) : null, standing ? h("p", { class: "page-header-standing" }, standing) : null),
   actions ? h("div", { class: "page-header-actions" }, actions) : null);
 
 // factsHeader is a Page header that holds facts, for the page of one thing to read, such as an artifact: its title, over
@@ -270,6 +271,15 @@ export const sideLine = (lead, words, { before, danger = false, key, href, more,
 
 // sideAside is a few words at a Side line's end, such as a file's size, and the icon after them.
 export const sideAside = (...content) => h("span", { class: "side-line-aside" }, content);
+
+// standings are a Side section's list of Standings, each a standing: how one part of a thing stands, title over note,
+// after the icon glyph names, in tone. noteTone is the note's own, for one that asks for something. With an href the
+// whole of it is a link to that part. Its class is its layout's.
+export const standings = (...rows) => h("ul", { class: "standings" }, rows);
+export const standing = (glyph, title, note, { tone, noteTone, href, class: layoutClass } = {}) => h("li", { class: layoutClass || null }, h(href ? "a" : "div", { class: "standing", href, "data-nav": href ? "" : null },
+  h("span", { class: classed("standing-mark", tone && "tone-" + tone) }, icon(glyph)),
+  h("span", { class: "standing-text" }, h("span", { class: "standing-title" }, title), note ? [" ", h("span", { class: classed("standing-note", noteTone && "tone-" + noteTone) }, note)] : null),
+  href ? icon("chevron-right") : null));
 
 // eventsOf is what happened to something, or around it, each an Event (eventRow), in the order given.
 export const eventsOf = (rows) => h("ol", { class: "events" }, rows);

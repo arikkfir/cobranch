@@ -6,9 +6,9 @@ description: How a repository stands now, and what it did lately, as its home sa
 import { Badge } from '@astrojs/starlight/components';
 import { Flow } from './components/index.js';
 
-<Badge text="Proposed 2026-12-30" variant="caution" /> · Part of [Flow](./flow.mdx#the-repositorys-home) · Reads what [deliveries](./delivery.mdx), [performance](./performance.mdx) and [the merge queue](./merge-queue.mdx) keep · `KFIRS-952`
+<Badge text="Proposed 2026-12-30" variant="caution" /> · Part of [Flow](./flow.mdx#the-repositorys-home) · Reads what [deliveries](./delivery.mdx), [performance](./performance.mdx) and [the merge queue](./merge-queue.mdx) keep · `KFIRS-952`, `KFIRS-953`
 
-A repository opens on its README. Beside it, the home says two things that the README can't: how the repository stands now, and what it did in the last 30 days. Each is one read of the API. This page says what they count, and why they count it so.
+A repository opens on its README. Beside it, the home says two things that the README can't: how the repository stands now, and what it did in the last 30 days. Each is one read of the API. This page says what they count, why they count it so, and how the home shows them.
 
 The code's own facts (languages, license) and the overview that Cobranch writes will be described here too, once they are built.
 
@@ -42,6 +42,40 @@ They are two because they differ in four ways:
 | Costs       | About 30 ms for a busy repository         | About 100 ms for the same one                                                      |
 | Is followed | Yes: it takes `waitSeconds`               | No. A followed read is computed before it waits, so each open page would repeat it |
 | Differs by  | Who asks: what needs them, and its issues | The time zone, whose days it counts                                                |
+
+## The page
+
+<Flow
+  id="fig-page"
+  title="What each read fills"
+  label="The home of a repository, on a wide window. At the top is the large heading: name, who reads it, Clone and Settings. Under it are eight big tabs, each with a caption. Under them the README takes most of the width, and a column of 296 pixels stands beside it. The standing fills the captions of the tabs and the column's first part, Now. The statistics fill the rest of the column: the last 30 days, who works on it, and About."
+  width={924}
+  groups={[{ x: 8, y: 8, w: 620, h: 404, label: 'The home, at 1440' }]}
+  nodes={[
+      { id: 'head', x: 24, y: 40, w: 588, h: 44, title: 'The heading', lines: ['name, who reads it, mirrors, Clone, Settings'] },
+      { id: 'tabs', x: 24, y: 96, w: 588, h: 44, title: 'Eight big tabs', lines: ['Overview, Branches, Files, Jobs, Delivery, …'], tone: 'accent' },
+      { id: 'readme', x: 24, y: 152, w: 380, h: 244, title: 'The README', lines: ['or a line that there is none,', 'over the files'] },
+      { id: 'now', x: 416, y: 152, w: 196, h: 68, title: 'Now', lines: ['main, branches, issues'], tone: 'accent' },
+      { id: 'days', x: 416, y: 232, w: 196, h: 164, title: 'The last 30 days', lines: ['four numbers, commits a day,', 'who works on it, and', 'the size of its Git data'], tone: 'success' },
+      { id: 'standing', x: 724, y: 128, w: 184, h: 68, title: 'The standing', lines: ['followed'], tone: 'accent' },
+      { id: 'statistics', x: 724, y: 280, w: 184, h: 68, title: 'The statistics', lines: ['read as it opens'], tone: 'success' },
+    ]}
+  edges={[
+      { points: [[724, 146], [668, 146], [668, 118], [612, 118]] },
+      { points: [[724, 178], [668, 178], [668, 186], [612, 186]] },
+      { from: 'statistics', to: 'days' },
+    ]}
+/>
+
+- **Each tab says how its part stands:** "7 moving · 5 quiet", "2 running now", "Production is live". Agents and Artifacts read their own lists for their count. The other captions come from the one standing, which the heading and the page share. Settings is a gear beside Clone, since it has nothing to say.
+- **A row of Now leads to what it is about.** Where `main` runs opens the environment, and a delivery that failed opens that delivery. What needs the viewer is in the colour of a warning.
+- **What isn't known isn't there.** A number that can't be counted is left out, never shown as zero, and a part with nothing in it is left out whole. When nothing happened in 30 days, one line says so.
+- **The README never waits for the figures.** The statistics come in after it, at once where the viewer saw them in the last minute. If they can't be read, a line says so in their place, with Try again.
+- **Nothing moves under the reader.** A new standing changes the captions and Now in place. Only a push to `main` draws the page again, since the README may have changed.
+- **Under 1024 the column goes under the README,** with Now on the left and the other parts on the right, and on a phone one under another. A phone keeps every figure. There the tabs are small, with a count where one is worth it, and the heading says how `main` stands in place of the description.
+- **Without a README,** the home says so over `main`'s files, until [the written overview](./flow.mdx#the-written-overview) takes that place. Without a first commit it says how to push one, or leads to the branches when an import left some.
+
+Figma draws [the page](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=62-4649), [the column's states](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=369-30857) and [the phone](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=342-8808).
 
 ## How it stands
 
@@ -101,6 +135,9 @@ Every change to a followed table already names its organization and, for most, i
 | R6  | Runs and deliveries count by UTC day, commits by the viewer's day          | Proposed          | Counting runs again by the viewer's day: `performance_days` answers 30 days in 5 ms, and a day more or less at one end doesn't move a rate |
 | R7  | The statistics count among [a visitor's costly reads](./public-access.mdx) | Proposed          | Counting them as any read: a visitor who asks for 92 days in a loop would keep the database busy                                           |
 | R8  | Commits count while a live branch or tag holds them                        | Proposed          | Every commit ever pushed: a branch pushed again in a new shape would count twice, and a visitor would learn of commits closed to them      |
+| R9  | The tabs' captions and Now come from one read                              | Proposed          | A read for each tab: eight requests for a line of words                                                                                    |
+| R10 | A phone keeps every figure, under the README                               | Proposed          | Fewer on a phone, as Figma first drew it: they are as true there, and cost nothing more                                                    |
+| R11 | "Files", not "Code"                                                        | Proposed          | Figma's "Code": every page, address and guide says files                                                                                   |
 
 ## Security and failure modes
 

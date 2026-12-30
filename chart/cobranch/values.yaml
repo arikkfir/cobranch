@@ -558,7 +558,8 @@ agents:
   maxTokens: 8192
   # Where the pod's model proxy sends a provider's requests, by provider, when not to the provider's own address: a
   # gateway of yours that speaks its protocol, such as {anthropic: https://llm-gateway.example.com/anthropic}. Pods
-  # reach it only outside jobs.egress.except.
+  # reach it only outside jobs.egress.except. The Git server sends what it asks a model itself, such as a repository's
+  # icon, there too.
   providerURLs: {}
 
 # The models agents may run on, with what their tokens cost: the installation's model catalog, read from LiteLLM's

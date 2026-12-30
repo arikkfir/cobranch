@@ -66,7 +66,7 @@ export function themeSwitch({ size = "m", isNamed = true, onSaved = () => {} } =
 
 // pageHeading is the heading a group of pages shares, as a repository's and Settings' do: a Page header, then their Facets
 // (lib/tabs.js), each a link to its page.
-export const pageHeading = ({ facets, ...header }) => h("div", { class: "app-page-heading" }, pageHeader(header), facets);
+export const pageHeading = ({ facets, class: layoutClass, ...header }) => h("div", { class: "app-page-heading" + (layoutClass ? " " + layoutClass : "") }, pageHeader(header), facets);
 
 // The shell's elements, which every page shown in it keeps, the ask bar and the palette among them, and the conversation's host above all: it keeps following its conversation
 // while the viewer moves between pages. island, header and bar show what they are told (lib/ui/shell.js).

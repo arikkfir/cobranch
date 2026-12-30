@@ -80,6 +80,21 @@ func TestAsk(t *testing.T) {
 	}
 }
 
+func TestAskerSendsToTheOperatorsAddress(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/anthropic/v1/messages" || r.Header.Get("x-api-key") != "test-key" {
+			t.Errorf("the address got %s with key %q", r.URL.Path, r.Header.Get("x-api-key"))
+		}
+		_, _ = io.WriteString(w, `{"content":[{"type":"text","text":"rocket"}],"stop_reason":"end_turn","usage":{"input_tokens":12,"output_tokens":3}}`) // the test fails on what is read of it
+	}))
+	defer srv.Close()
+	asker := Asker{ProviderURLs: map[string]string{"anthropic": srv.URL + "/anthropic"}}
+	got, _, err := asker.Ask(t.Context(), "anthropic", "test-model", []byte("test-key\n"), "Be brief.", "Go.")
+	if err != nil || got != "rocket" {
+		t.Errorf("Ask() = %q, %v, want rocket from the operator's address", got, err)
+	}
+}
+
 func TestAskRefuses(t *testing.T) {
 	for _, s := range []Settings{{Provider: "acme", Model: "test-model", Key: "test-key"}, {Provider: "openai", Key: "test-key"}, {Provider: "openai", Model: "test-model"}} {
 		if _, _, err := ask(context.Background(), s, asked); err == nil {
