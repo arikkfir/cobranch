@@ -191,6 +191,10 @@ test("the part Review", async (t) => {
 });
 
 test("the part Queue", async (t) => {
+  await t.test("to a visitor, who doesn't read the queue", async () => {
+    const b = readyBranch(), page = await branchPageOf({ ...b, stops: { ...b.stops, queue: undefined } }, { viewer: visitor });
+    assert.deepEqual([page.title(), page.note(), page.texts(".branch-note")], ["Queue", null, ["Only members see whether it is in the merge queue. The queue merges main in, runs the checks again, and then moves main."]]);
+  });
   const taken = (ended) => readyBranch({ autoMergeEnded: { reason: "ejected", at: since, by: dana, head, ...ended }, stops: { queue: { state: "failed" } } });
   await t.test("the check that had it taken out, with its run", async () => {
     const page = await branchPageOf(taken({ annotation: "ci/test", candidate: { number: 17, commit: merge } }), { answers: { "/runs": { runs: [runOf(31, "ci/test", "failed", merge)] } } });

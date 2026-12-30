@@ -156,7 +156,7 @@ function settingsError(at, b) {
 // can't be read of why leaves the sentence without it.
 async function wayCard(ctx, b, shown, reads) {
   const { stops } = b, isMerged = b.status === "merged", unread = () => undefined;
-  const failedAt = stops[stops.at].state === "failed" && { preview: reads.previews, live: reads.lives }[stops.at];
+  const failedAt = stops[stops.at]?.state === "failed" && { preview: reads.previews, live: reads.lives }[stops.at];
   const [commit, environments, failedRun] = await Promise.all([isMerged ? reads.commit().catch(unread) : undefined, failedAt ? failedAt().then((r) => r.environments, unread) : undefined, stops.at === "queue" ? reads.failedRun().catch(unread) : undefined]);
   const way = wayOf(b, { viewerID: me?.id, mayLink: holdsIssues(ctx.org, "issues.write"), mayArchive: mayArchive(b, ctx.can), mergeSHA: commit?.landing?.commitSHA, environments, failedRun });
   return card({ tag: "section", class: "branch-way", "aria-label": "Its way to main" }, waySentence(way.tone, way.lead, said(ctx, b, way.rest)),

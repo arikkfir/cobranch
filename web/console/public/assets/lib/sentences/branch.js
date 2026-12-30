@@ -222,10 +222,12 @@ export function reviewNote(b) {
 
 // queueNote is how b stands with the merge queue, and queueSays what the queue does with it next, or did, in parts. length is
 // how many branches the queue holds, and checks how many checks of its candidate passed and how many there are, both where they
-// are known; timeoutSeconds is how long the queue waits for a candidate.
+// are known; timeoutSeconds is how long the queue waits for a candidate. A visitor, who doesn't read the queue, learns that
+// alone.
 export function queueNote(b, { length, checks, now = new Date() } = {}) {
   const { queue } = b.stops, ended = b.autoMergeEnded, candidate = b.autoMerge?.queue?.candidate;
   if (b.status === "merged") return b.merge ? "Merged " + dayWhen(b.merge.at, now) : "Merged";
+  if (!queue) return null;
   if (candidate) return capitalized(candidateWords(candidate)) + (checks?.count ? " · " + checks.passedCount + " of " + checks.count + " checks passed" : "");
   if (queue?.position) return length > 1 ? placeOf(queue.position) + " of " + length : placeInLine(queue.position);
   if (!b.autoMerge && ended && !["merged", "merged_by_hand", "archived"].includes(ended.reason)) return (ended.reason === "ejected" ? "Taken out " : "Left ") + dayWhen(ended.at, now);
@@ -235,6 +237,7 @@ export function queueNote(b, { length, checks, now = new Date() } = {}) {
 export function queueSays(b, { timeoutSeconds, now = new Date() } = {}) {
   const a = b.autoMerge, ended = b.autoMergeEnded, holder = a?.holder.displayName, candidate = a?.queue?.candidate;
   if (b.status === "merged") return mergedSays(b);
+  if (!b.stops.queue) return ["Only members see whether it is in the merge queue. The queue merges main in, runs the checks again, and then moves main."];
   if (candidate) return ["Built " + dayWhen(candidate.since, now) + " with main at ", commit(candidate.base), ", for " + holder + ". main moves to it once every check has ended well."];
   if (a?.queue) return [holder + " added it " + dayWhen(a.since, now) + ". The queue tests one branch at a time, each with main as it then is" + (timeoutSeconds ? ", and takes out one that doesn’t finish within " + timeoutWords(timeoutSeconds) + "." : ".")];
   if (a) return ["It joins the merge queue once it is ready, for " + holder + ", who asked " + dayWhen(a.since, now) + ". The queue merges main in, runs the checks again, and then moves main."];
