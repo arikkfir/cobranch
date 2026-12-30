@@ -28,13 +28,15 @@ export function listedDefinition(v) {
   const picked = pickedChoice(v);
   return picked ? { ...v.shown, filter: chosenFilter(v.shown.filter, picked) } : v.shown;
 }
-// widen makes a condition of the quick choice of v, which its address may name, once the window is a wide one, which has no
-// choices. Paper is as wide, and leaves the choice for the phone that prints.
+// widen makes a condition of the quick choice of v, which its address names, once the window is a wide one, which has no
+// choices, and writes the address so, since a link copied there is to say what the viewer sees. Paper is as wide, and
+// leaves the choice for the phone that prints.
 export function widen(v) {
-  if (phoneWidth.matches || matchMedia("print").matches) return;
+  if (v.choiceID === null || phoneWidth.matches || matchMedia("print").matches) return;
   const picked = offeredOn(v).find(({ id }) => id === v.choiceID);
   if (picked) v.shown = { ...v.shown, filter: chosenFilter(v.shown.filter, picked) };
   v.choiceID = null;
+  keepAddress(v, location.hash);
 }
 
 // addressOf is the address of v with the definition shown and the quick choice of choiceID, as what the viewer changed of

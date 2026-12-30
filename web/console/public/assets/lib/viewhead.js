@@ -17,7 +17,7 @@ import { go } from "./router.js";
 import { readSection } from "./sections.js";
 import { base, follows, me } from "./state.js";
 import { firstIssue, isEmpty, isNarrowed, newIssueButton, noneSentence } from "./viewempty.js";
-import { addressOf, change, editsView, keepAddress, offeredOn, phoneWidth, pickedChoice, viewHref, viewIcons, widen } from "./viewchange.js";
+import { addressOf, change, editsView, offeredOn, phoneWidth, pickedChoice, viewHref, viewIcons, widen } from "./viewchange.js";
 import { facet, moveAlong, secondaryButton, titleMenu } from "./ui/actions.js";
 import { leadSentence, showLead } from "./ui/containers.js";
 import { formField, textField } from "./ui/forms.js";
@@ -82,7 +82,6 @@ export function viewHead(v) {
   follows(stop, "standing");
   phoneWidth.addEventListener("change", () => {
     widen(v);
-    keepAddress(v, location.hash);
     refresh();
     v.bar.refresh();
     read();

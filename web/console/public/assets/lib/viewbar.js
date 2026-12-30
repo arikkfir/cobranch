@@ -55,9 +55,9 @@ export async function issuesView({ org, can: orgCan, repository = null, epic = n
   v.shown = shownDefinition(v.saved, params);
   v.q = params.get("q")?.trim() || "";
   v.choiceID = params.get("choice"); // the quick choice made on a phone (lib/viewchange.js)
-  widen(v);
   // The identifier of the one issue the side panel shows, which the address names, so a link to it opens the panel too.
   v.issueKey = params.get("issue");
+  widen(v);
   const number = issueNumber(v.issueKey);
   // The numbers of the issues selected, as text, and the one a range starts at (lib/issuegroups.js).
   v.selection = { numbers: new Set(number ? [number] : []), anchor: number || null };

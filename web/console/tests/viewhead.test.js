@@ -345,10 +345,9 @@ test("a wide window's address names no quick choice, so that a phone shows what 
     await settled();
     assert.deepEqual([conditionsShown(), choiceIn(location.search || "/")], [["Agent is Needs you"], null]);
   });
-  await t.test("as a view opened with a phone's choice changes", async () => {
-    await show({ address: "/acme/issues?choice=needs-you" });
-    button("Board").click();
-    await settled();
-    assert.deepEqual([conditionsShown(), choiceIn(location.search)], [["Agent is Needs you"], null]);
+  await t.test("as it opens a phone's link", async () => {
+    await show({ address: "/acme/issues?choice=needs-you&q=2#top" });
+    const params = new URL(location.href).searchParams;
+    assert.deepEqual([conditionsShown(), JSON.parse(params.get("filter")).conditions, params.get("choice"), params.get("q"), location.hash], [["Agent is Needs you"], [needsYou], null, "2", "#top"]);
   });
 });
