@@ -92,15 +92,19 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
     let drawn = false;
     const followAll = () => followLists([...lists.values()], still,
       () => drawAgain(() => lists.has(path) ? render() : draw(true).catch((err) => { if (err.status !== 404) throw err; render(); }), still), { gone: true });
-    const follow = (path, tag, same, key) => {
+    const followList = (path, tag, same, key) => {
       const at = key || path.split("?")[0];
       if (!tag || generation !== drawing || (lists.get(at)?.[0] === path && lists.get(at)[1] === tag)) return;
-      // A change the page asks past still shows on the tabs, in place: a branch pushed while its files show.
-      const showOnTabs = at === standing.path ? (data) => heading?.say(data) : readHeadingAgain;
-      lists.set(at, [path, tag, same && ((data) => same(data) && (showOnTabs(data), true))]);
+      lists.set(at, [path, tag, same]);
       if (drawn) followAll();
     };
-    const mirrorsRead = heading?.mirrors.count(follow);
+    // A change the page asks past still shows on the tabs, in place: a branch pushed while its files show. One of the
+    // mirrors that the heading counts changes no tab.
+    const follow = (path, tag, same, key) => {
+      const showOnTabs = path === standing.path ? (data) => heading?.say(data) : readHeadingAgain;
+      followList(path, tag, same && ((data) => same(data) && (showOnTabs(data), true)), key);
+    };
+    const mirrorsRead = heading?.mirrors.count(followList);
     // A repository's first page keeps its heading hidden until all it says was read, so it draws once, with it.
     if (!again && heading) busyUntil(head, heading.settled && heading.mirrors.settled, [...heading.reads, mirrorsRead].filter(Boolean));
     if (again) standing.forget();

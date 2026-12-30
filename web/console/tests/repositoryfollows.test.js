@@ -98,12 +98,14 @@ test("the mirrors a repository's heading counts change the count, and draw nothi
   answers[list] = { mirrors: [{ id: "m1" }] };
   const wait = follower();
   waits = waits.filter((w) => w !== wait);
+  reads = [];
   wait.change();
   assert.ok(await within(() => !count.hidden), "the heading still counts no mirror");
   assert.equal(count.textContent, "1 mirror");
   assert.ok(await within(follower), "the page stopped following the mirrors");
   await new Promise((resolve) => setTimeout(resolve, 400)); // longer than a page waits before it draws again
   assert.equal(draws, 1);
+  assert.deepEqual(reads, [], "a check of a mirror read what the heading says again");
   answers[list] = { mirrors: [] };
   unfollow();
 });
