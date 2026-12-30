@@ -100,7 +100,7 @@ Figma draws [each state on the page](https://www.figma.com/design/mKKCglu5PbC9tt
 
 ## The switch
 
-The organization's setting `writesOverviews`, in the REST API, GraphQL and MCP, and later in Settings, Models. Changing it needs `org.manage` and is audited. Its text names the provider and says that source code is sent to it.
+The organization's setting `writesOverviews`, in the REST API, GraphQL and MCP, and on a card of Settings, Models. Changing it needs `org.manage` and is audited. The card names the provider and the default model, and says that parts of the code are sent there. It asks before it turns overviews off, since that deletes what was written, and turns them on at once.
 
 - **It starts on.** Wherever a default model is set, the code of a repository without a README goes to that model's provider, until someone turns the switch off.
 - **Turned off, nothing more is sent,** and the texts are deleted in the same transaction. A Git server asks once more just before it sends code, and a text that comes back after the switch isn't stored: storing one waits for a change of the settings that is on its way, and then finds the switch off.

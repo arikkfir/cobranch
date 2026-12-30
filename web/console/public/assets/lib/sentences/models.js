@@ -1,5 +1,6 @@
 // What Settings · Models says (pages/org/settings/models.js): of a provider, the key it is on, how many models it brings and
-// what goes with it, and of a model, who thinks with it and what a million of its tokens cost.
+// what goes with it, of a model, who thinks with it and what a million of its tokens cost, and of written overviews, where the
+// code goes.
 
 import { andParts } from "../format.js";
 import { dollars, providerName } from "../modeldata.js";
@@ -37,3 +38,15 @@ export function modelLine(m, { withProvider = false, nameOf = (a) => a.displayNa
   return [withProvider ? providerName(m.provider) + " · " : "", ...agents, m.listed ? "" : m.agents.length ? ", and no other agent can pick it" : " can pick it",
     " · " + dollars(m.inputPrice) + " in, " + dollars(m.cacheReadPrice) + " cached, " + dollars(m.outputPrice) + " out"].filter(Boolean);
 }
+
+// overviewsWords says of the overviews that Cobranch writes, on or not, for the organization of that name: rest, what follows
+// the word that turns them on or off; sent, what stands before the provider's name, between it and the default model's, and
+// after that; and foot, what is never sent and where the cost shows.
+export function overviewsWords(isOn, orgName) {
+  const sent = [(isOn ? "It sends" : "Turned on, it sends") + " parts of their code to ", ", whose ", " is your default model."];
+  return isOn ? { rest: " an overview for each repository without a README.", sent, foot: "A file that seems to hold a secret is never sent. What the writing costs shows in the month in numbers, as " + orgName + "’s own." }
+    : { rest: " overviews. A repository without a README opens on its files.", sent, foot: "Nothing is sent while it is off." };
+}
+
+// stopWords says what turning written overviews off does, given the default model, if any.
+export const stopWords = (model) => "Cobranch sends no more code" + (model ? " to " + providerName(model.provider) : "") + ", and deletes the overviews it wrote. Those repositories open on their files.";
