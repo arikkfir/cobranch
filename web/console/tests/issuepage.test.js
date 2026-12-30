@@ -56,8 +56,8 @@ beforeEach(() => {
 test("the page shows an issue's parts from what it is to what happened to it", async (t) => {
   const full = { relations: [relation], artifacts: [file] };
   const cases = [
-    { name: "a writer, an issue that has everything", viewer: "writer", lists: full, parts: ["head", "Fixed by", "issue-text", "Relations", "Files", "What happened"] },
-    { name: "a writer, a new one, whose parts say how to fill them", viewer: "writer", parts: ["head", "Fixed by", "issue-text", "Relations", "Files", "What happened"] },
+    { name: "a writer, an issue that has everything", viewer: "writer", lists: full, parts: ["head", "Fixed by", "Give ACME-2 to an agent", "issue-text", "Relations", "Files", "What happened"] },
+    { name: "a writer, a new one, whose parts say how to fill them", viewer: "writer", parts: ["head", "Fixed by", "Give ACME-2 to an agent", "issue-text", "Relations", "Files", "What happened"] },
     { name: "a reader, an issue that has everything", viewer: "reader", lists: full, parts: ["head", "Fixed by", "issue-text", "Relations", "Files", "What happened"] },
     { name: "a reader, a new one, without what is empty", viewer: "reader", parts: ["head", "Fixed by", "issue-text", "What happened"] },
     { name: "a visitor", viewer: "visitor", lists: full, parts: ["head", "Fixed by", "issue-text", "Relations", "Files", "What happened"] },
@@ -98,7 +98,7 @@ test("a phone has the way back in its header, and what the page is there to do a
   for (const c of cases) {
     await t.test(c.name, async () => {
       answersFor(c.changes);
-      if (c.changes) answers[place + "/drive"] = { id: "d1", agent: { id: "a1", displayName: "Builder", isAgent: true }, assignedBy: noa, state: "working", task: { number: 4, state: "running" }, plans: [], createdAt: at, version: 1 };
+      if (c.changes) answers[place + "/drive"] = { id: "d1", agent: { id: "a1", displayName: "Builder" }, assignedBy: noa, state: "working", task: { number: 4, state: "running" }, plans: [], createdAt: at, version: 1 };
       await show(c.viewer);
       const header = app.querySelector(".phone-header"), actions = app.querySelector(".phone-actions"), bar = app.querySelector(".phone-bar");
       assert.equal(wordsOf(header.querySelector(".phone-header-parent")), "Issues / ACME-2");

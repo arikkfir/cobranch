@@ -117,7 +117,7 @@ a.row-branch:hover { text-decoration: underline; }
    waits, Approve and Ask for changes for whoever may answer it, or what they ask for (lib/plan.js). */
 .plan-answer { display: flex; flex-direction: column; gap: var(--space-8); padding-top: var(--space-8); }
 .plan-answer[hidden] { display: none; }
-.plan-answer-line { display: flex; align-items: flex-start; gap: var(--space-8); color: var(--color-fg-default); font: var(--text-small-regular); }
+.plan-answer-kept { margin: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); }
 .plan-answer-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .plan-answer-form { display: grid; gap: var(--space-8); }
 

@@ -25,7 +25,11 @@ export function statusHistory(issue, events) {
 }
 
 // atWork are the branches of an issue that count, those that weren't dropped: archived without a merge.
-const atWork = (branches) => branches.filter((b) => b.stage !== "abandoned");
+export const atWork = (branches) => branches.filter((b) => b.stage !== "abandoned");
+
+// agentBranches are those of an issue's branches that its agent pushed in drive, its work on the issue: a task's branch has the
+// task's number at its name's end.
+export const agentBranches = (branches, drive) => atWork(branches).filter((b) => /-task-\d+$/.test(b.name) && new Date(b.linkedAt) >= new Date(drive.createdAt));
 
 // nextNotes say what takes an issue to each stop ahead of it, given its branches.
 const nextNotes = {
@@ -63,7 +67,7 @@ function stageStatus(branches) {
 }
 
 // numberOf names branch b of issue by its number, after its repository where that is another, as a part that opens it.
-const numberOf = (issue, b) => ({ words: (b.repository.id === issue.repository?.id ? "" : b.repository.slug) + "#" + b.number, branch: b });
+export const numberOf = (issue, b) => ({ words: (b.repository.id === issue.repository?.id ? "" : b.repository.slug) + "#" + b.number, branch: b });
 
 // branchesNamed names those, some of an issue's branches at work, as a sentence does: "its two branches", "one of its two
 // branches", "two of its branches" once it dropped others, and the only one still at work by its number.
@@ -136,7 +140,7 @@ function movedBack(issue, branches, { from, move: { cause } }) {
 const sentenceOf = (parts) => (typeof parts[0] === "string" ? [capitalized(parts[0]), ...parts.slice(1)] : parts);
 
 // leads are what the sentence starts with at each status, and backLeads where the issue went back to it.
-const leads = { backlog: "In the backlog", todo: "Planned", in_progress: "In progress", in_review: "In review", merged: "Merged" };
+export const leads = { backlog: "In the backlog", todo: "Planned", in_progress: "In progress", in_review: "In review", merged: "Merged" };
 const backLeads = { backlog: "Back in the backlog", in_progress: "Back in progress", in_review: "Back in review" };
 // statusTones are the tones of what it starts with.
 const statusTones = { in_progress: "info", in_review: "info", merged: "success", delivered: "success", blocked: "danger" };

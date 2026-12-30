@@ -1,7 +1,6 @@
 // An issue's page, and an epic's (pages/org/issues.js showIssues): its parts (lib/issue.js), laid out, live, and with an epic's
 // issues under it.
 
-import { agentNotice } from "./agentatwork.js";
 import { h, putChildren } from "./dom.js";
 import { epicHead } from "./epic.js";
 import { descriptionView, issueContext, noDescription, readIssue } from "./issue.js";
@@ -11,26 +10,28 @@ import { issueCrumbs, issueHead } from "./issuehead.js";
 import { relationsOnPage } from "./issuerelations.js";
 import { issueCan, issueChoices, issueItem } from "./issues.js";
 import { standingCard } from "./issuestanding.js";
+import { journeyParts, readJourney } from "./journey.js";
 import { recrumb } from "./layout.js";
 import { drawAgain, followLists } from "./live.js";
 import { visiting } from "./organization.js";
 import { go, redirect, unlessLeft } from "./router.js";
 import { remember } from "./sections.js";
+import { statusHistory } from "./sentences/issue.js";
 import { base } from "./state.js";
 import { primaryButton } from "./ui/actions.js";
 import { failure, notice, pageHero } from "./ui/containers.js";
 import { issuesView } from "./viewbar.js";
 import { viewHref } from "./viewchange.js";
 
-// showIssue is an issue's page: its subject line over its properties, what its agent does, where it is (standingCard), its
-// description, its relations to other issues, its files and what happened to it. Each part is changed where it stands by a viewer
+// showIssue is an issue's page: its subject line over its properties, where it is (standingCard), what its agent needs, does or
+// left, or the agents that may take it (journeyParts), its description, its relations to other issues, its files and what happened to it. Each part is changed where it stands by a viewer
 // with issues.write, from the version the page shows. What is done with the issue as a whole is in its breadcrumbs (issueCrumbs),
 // and its comments are the page's conversation. An epic's page shows its issues (epicSection) under its description, in place of
-// where it is, in the view of viewID; epic is the section that shows them already, when the page draws itself again, with message,
-// what it has to say. It opens the issue by the number its identifier ends in, so a link made before the organization changed
+// where it is, in the view of viewID. When the page draws itself again, message is what it has to say, words or a notice's title and
+// text, and kept what stays: the epic's section and what journeyParts keeps. It opens the issue by the number its identifier ends in, so a link made before the organization changed
 // its key still opens it. It follows the issue, its activity, its files, its relations and its branches, and draws itself again
 // once one changes, or once the issue is deleted.
-export async function showIssue(org, main, can, identifier, { viewID = "all", message = "", epic = null } = {}) {
+export async function showIssue(org, main, can, identifier, { viewID = "all", message = "", kept = {} } = {}) {
   const number = /^(?:[A-Za-z][A-Za-z0-9]*-)?(\d+)$/.exec(identifier);
   if (!number) return redirect("/" + org.slug + "/issues");
   let read, choices;
@@ -43,22 +44,28 @@ export async function showIssue(org, main, can, identifier, { viewID = "all", me
   const { issue } = read;
   if (issue.identifier !== identifier) return redirect(viewHref(org, { epic: issue }, viewID));
   if (!visiting(org)) remember(org, "issues", issueItem(org, issue));
+  const journey = await unlessLeft(readJourney(org, issue, read.path, read.drive));
   const error = failure();
   const fail = (err) => {
     error.fail(err);
     error.el.scrollIntoView({ block: "nearest" });
   };
-  const again = (says) => showIssue(org, main, can, issue.identifier, { viewID, message: says, epic: section });
+  const again = (says) => showIssue(org, main, can, issue.identifier, { viewID, message: says, kept });
   const page = issueContext(read, { org, can: issueCan(can, choices.repositories), choices, fail, refresh: again, onDelete: () => go("/" + org.slug + "/issues") });
-  const section = issue.kind === "epic" ? epic || await epicSection(page, viewID) : null;
+  const section = issue.kind === "epic" ? kept.epic ??= await epicSection(page, viewID) : null;
   section?.show(page);
-  recrumb(main, issueCrumbs(page));
+  const deliveredAt = issue.status === "delivered" ? statusHistory(issue, read.events).at(-1).at : null;
+  const { els, actions } = section ? { els: [] } : journeyParts(page, journey, { branches: read.branches, deliveredAt }, kept);
+  recrumb(main, issueCrumbs(page, actions));
   // The section stays in the page while the rest is drawn again, with its scroll and a drag in it.
-  putChildren(main, [issueHead(page, read.grants), message ? notice("warning", null, message) : null, error.el, agentNotice(page, read.drive), section ? null : standingCard(page, read),
+  putChildren(main, [issueHead(page, read.grants), message ? notice("warning", message.title ?? null, message.text ?? message) : null, error.el, section ? null : standingCard(page, read, journey), ...els,
     h("div", { class: "issue-text" }, descriptionView(org, issue, noDescription(page.can), { onCanvas: true })), section?.el,
     relationsOnPage(page, read.relations), filesOnPage(page, read.files), happenedOnPage(issue, read.events)].filter(Boolean));
   const still = () => error.el.isConnected;
-  followLists(read.lists, still, () => drawAgain(() => again(), still), { gone: true });
+  followLists(read.lists, still, () => {
+    kept.check?.();
+    return drawAgain(() => again(), still);
+  }, { gone: true });
 }
 
 // missing is what stands for an issue that org has none of by identifier, for this viewer.

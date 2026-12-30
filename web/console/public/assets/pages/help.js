@@ -10,7 +10,7 @@ import { dataSpecimens } from "../lib/dataspecimens.js";
 import { icon } from "../lib/icons.js";
 import { overlaySpecimens } from "../lib/overlayspecimens.js";
 import { paletteSpecimens } from "../lib/palettespecimens.js";
-import { answerLine, planAsks } from "../lib/plan.js";
+import { planAsks, planNotice } from "../lib/plan.js";
 import { onScroll, shows, viewport } from "../lib/scroll.js";
 import { shellSpecimens } from "../lib/shellspecimens.js";
 import { grid, section } from "../lib/specimens.js";
@@ -294,14 +294,15 @@ const planAnswers = () => {
   return [planAsks(waiting, actions(["Approve", primaryButton], ["Ask for changes", secondaryButton])),
     planAsks(waiting, h("form", { class: "plan-answer-form", onsubmit: (e) => e.preventDefault() }, textArea({ rows: 4, placeholder: "What should change?", "aria-label": "What should change?" }),
       actions(["Ask for changes", primaryButton], ["Cancel", ghostButton]))),
-    ...[waiting, { ...answered, state: "approved" }, { ...answered, state: "changes_asked" }, { number: 1, state: "replaced" }, { number: 1, state: "closed" }].map(answerLine)]
+    ...[waiting, { ...answered, state: "approved" }, { ...answered, state: "changes_asked" }, { number: 1, state: "replaced" }, { number: 1, state: "closed" }].map((plan) => planNotice(plan)), planNotice({ ...answered, state: "approved" }, { agent: { displayName: "Builder" }, isHeld: true }),
+    h("p", { class: "plan-answer-kept" }, "What you wrote waits in your reply")]
     .map((shown) => h("div", { class: "plan-answer" }, shown));
 };
 
 function patterns() {
   return section("Patterns", "What recurs across screens, composed from the components above.",
     [["Filters", ".filters .filters-count"], ["Resize handle", ".resize-handle .resize-handle-grip"],
-      ["Row branch", ".row-branch"], ["Plan", ".plan-answer .plan-answer-line .plan-answer-actions .plan-answer-form"],
+      ["Row branch", ".row-branch"], ["Plan", ".plan-answer .plan-answer-kept .plan-answer-actions .plan-answer-form"],
       ["Inline code", ".inline-code .code-marks-box .code-marks .code-marks-span"], ["Branch link", ".branch-link"], ["Subject line", ".subject-line"]],
     () => [h("div", { class: "specimens-fields" }, h("p", { class: "muted-paragraph" }, "Where does ", h("code", { class: "inline-code" }, "writeStatus"), " keep the branch status?"),
       markCode(textArea({ value: "Is `ask.busy` covered by a test?", rows: 2, "aria-label": "Inline code as it is typed" }))),
