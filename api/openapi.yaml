@@ -41,7 +41,7 @@ paths:
       operationId: getInstallation
       summary: >-
         What the installation allows of public organizations and repositories, which its administrator sets in the
-        Back-office, and where its Console and Git server answer; takes a signed-in caller.
+        Back-office, where its Console and Git server answer, and what ends its agents' tasks; takes a signed-in caller.
       parameters:
         - $ref: "#/components/parameters/ifNoneMatch"
       responses:
@@ -1229,6 +1229,42 @@ paths:
           $ref: "#/components/responses/Problem"
         default:
           $ref: "#/components/responses/Problem"
+  /orgs/{org}/settings-summary:
+    get:
+      operationId: getOrganizationSettingsSummary
+      summary: >-
+        How each part of the organization's settings stands, in a few counts each: its members, roles, API keys,
+        connected apps, secrets, webhooks, usage, agents, reviewers, publication check and models. Takes org.read. A
+        part that takes a permission of its own is absent for a viewer without it, never zero.
+        With If-None-Match and wait, it waits up to wait seconds for the summary to change before it answers 304, so a
+        client follows the summary by asking again with the answer's ETag.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/ifNoneMatch"
+        - $ref: "#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The summary.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationSettingsSummary"
+        "304":
+          description: The summary is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
   /orgs/{org}/attention:
     get:
       operationId: listOrganizationAttention
@@ -1811,7 +1847,7 @@ paths:
   /orgs/{org}/secrets:
     get:
       operationId: listSecrets
-      summary: The organization's own secrets, which its repositories' jobs share, by name and never with their values; takes secrets.manage at the organization. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
+      summary: The organization's own secrets, which its repositories' jobs share, by name and never with their values, each with who holds Secret reader on it; takes secrets.manage at the organization. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/ifNoneMatch"
@@ -4672,6 +4708,15 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: issueID
+          in: query
+          description: >-
+            Only the tasks about this issue, by its ID, whether they work on it or talk in its chat; none for an issue
+            the viewer doesn't read. Like repositoryID, it leaves out the private tasks of others.
+          x-go-name: IssueID
+          schema:
+            type: string
+            format: uuid
         - name: cursor
           in: query
           description: Where the page starts, as the previous page's Link names it; the newest task when left out. Opaque.
@@ -7389,7 +7434,7 @@ paths:
   /orgs/{org}/repos/{repo}/secrets:
     get:
       operationId: listRepositorySecrets
-      summary: The repository's own secrets, by name and never with their values; takes secrets.manage on the repository. Each is read, changed and granted under /orgs/{org}/secrets/{id}. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
+      summary: The repository's own secrets, by name and never with their values, each with who holds Secret reader on it; takes secrets.manage on the repository. Each is read, changed and granted under /orgs/{org}/secrets/{id}. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/repo"
@@ -14196,6 +14241,20 @@ components:
           description: >-
             Where Git clients clone, fetch and push over SSH, such as ssh://git@git.cobranch.example.com, under which a
             repository's path is as under gitURL. Absent without a Git server, or one that doesn't serve SSH.
+        taskLimits:
+          $ref: "#/components/schemas/TaskLimits"
+    TaskLimits:
+      type: object
+      description: What ends an agent's task that hasn't finished, whatever its agent's cap; absent when the installation doesn't say.
+      required: [turnCount, timeoutSeconds]
+      properties:
+        turnCount:
+          type: integer
+          description: The most turns of its model a task takes, such as 200.
+        timeoutSeconds:
+          type: integer
+          format: int64
+          description: The longest a task lives, such as 86400 for a day.
     Repository:
       type: object
       description: One of an organization's Git repositories, with what the viewer may do there. Every repository opens on main, its default branch, which nobody changes.
@@ -14397,7 +14456,7 @@ components:
       description: >-
         How an organization's work stands, and what it did over a period of days in a time zone. Amounts are US
         dollars, as decimals with at most six digits after the point, such as 42.18.
-      required: [from, to, zone, members, repositories, agents, readyBranches, blockedBranches, workingAgents, queuedTasks, totals, days, byRepository]
+      required: [from, to, zone, members, repositories, agents, readyBranches, blockedBranches, workingAgents, queuedTasks, totals, days, outcomes, byAgent, byJob, byRepository]
       properties:
         from:
           type: string
@@ -14445,6 +14504,24 @@ components:
           description: Every day of the period, first to last.
           items:
             $ref: "#/components/schemas/OverviewDay"
+        outcomes:
+          description: How the tasks that totals counts stand now.
+          allOf:
+            - $ref: "#/components/schemas/TaskOutcomes"
+        byAgent:
+          type: array
+          description: >-
+            The organization's agents that did anything in the period, the one with the most tasks first, but those that
+            a repository the viewer doesn't read declares.
+          items:
+            $ref: "#/components/schemas/OverviewAgent"
+        byJob:
+          type: array
+          description: >-
+            The jobs of the repositories the viewer reads whose runs took the most minutes in the period, the longest
+            first, ten at most.
+          items:
+            $ref: "#/components/schemas/OverviewJob"
         byRepository:
           type: array
           description: The repositories the viewer reads that saw anything in the period, costliest first.
@@ -14490,6 +14567,59 @@ components:
             date:
               type: string
               description: The day, such as 2026-11-05.
+    OverviewAgent:
+      type: object
+      description: "One agent's share of the period's figures: its tasks queued, and what its tasks' calls cost."
+      required: [agent, tasks, spentUSD]
+      properties:
+        agent:
+          $ref: "#/components/schemas/Principal"
+        tasks:
+          type: integer
+          format: int64
+        spentUSD:
+          type: string
+          description: In US dollars, such as 1.92.
+    OverviewJob:
+      type: object
+      description: "One job's share of the period's figures: its runs that ended, with the minutes they ran, each rounded up to a minute."
+      required: [repository, name, jobMinutes, jobs]
+      properties:
+        repository:
+          type: string
+          description: The slug of the repository that declares it.
+        name:
+          type: string
+          description: The job's name.
+        jobMinutes:
+          type: integer
+          format: int64
+        jobs:
+          type: integer
+          format: int64
+    TaskOutcomes:
+      type: object
+      description: "How a span's tasks stand now: each succeeded, failed, was cancelled or has yet to end."
+      required: [succeededCount, failedCount, cappedCount, cancelledCount, activeCount]
+      properties:
+        succeededCount:
+          type: integer
+          format: int64
+        failedCount:
+          type: integer
+          format: int64
+          description: Those that failed, cappedCount's among them.
+        cappedCount:
+          type: integer
+          format: int64
+          description: Those that failed on spending the most their agent let them.
+        cancelledCount:
+          type: integer
+          format: int64
+        activeCount:
+          type: integer
+          format: int64
+          description: Those still queued, running or waiting.
     OverviewRepository:
       description: One repository's share of the period's figures, with the commits first pushed to it and the branches merged into its main.
       allOf:
@@ -14506,6 +14636,184 @@ components:
             merged:
               type: integer
               format: int64
+    OrganizationSettingsSummary:
+      type: object
+      description: >-
+        How each part of an organization's settings stands, in a few counts each. A part that takes a permission of its
+        own is absent for a viewer without it.
+      required: [members, roles, usage, agents, reviewers, models]
+      properties:
+        members:
+          $ref: "#/components/schemas/MembersSummary"
+        roles:
+          $ref: "#/components/schemas/RolesSummary"
+        apiKeys:
+          $ref: "#/components/schemas/APIKeysSummary"
+          description: Absent without org.principals.manage.
+        connectedApps:
+          $ref: "#/components/schemas/ConnectedAppsSummary"
+          description: Absent without org.principals.manage.
+        secrets:
+          $ref: "#/components/schemas/SecretsSummary"
+          description: Absent without secrets.manage.
+        webhooks:
+          $ref: "#/components/schemas/WebhooksSummary"
+          description: Absent without webhooks.manage.
+        usage:
+          $ref: "#/components/schemas/UsageSummary"
+        agents:
+          $ref: "#/components/schemas/AgentsSummary"
+        reviewers:
+          $ref: "#/components/schemas/ReviewersSummary"
+        publication:
+          $ref: "#/components/schemas/PublicationSummary"
+          description: Absent without org.manage.
+        models:
+          $ref: "#/components/schemas/ModelsSummary"
+    MembersSummary:
+      type: object
+      description: An organization's people, and those who wait to join.
+      required: [memberCount]
+      properties:
+        memberCount:
+          type: integer
+          format: int64
+          description: Its members.
+        invitationCount:
+          type: integer
+          format: int64
+          description: The invitations nobody accepted yet; absent without org.members.manage.
+        joinRequestCount:
+          type: integer
+          format: int64
+          description: The requests to join that wait for an answer; absent without org.members.manage.
+    RolesSummary:
+      type: object
+      description: The roles an organization grants.
+      required: [roleCount, ownRoleCount]
+      properties:
+        roleCount:
+          type: integer
+          format: int64
+          description: Its roles, the built-in ones and its own.
+        ownRoleCount:
+          type: integer
+          format: int64
+          description: Those of its own.
+    APIKeysSummary:
+      type: object
+      description: An organization's API keys.
+      required: [apiKeyCount, unusedAPIKeyCount]
+      properties:
+        apiKeyCount:
+          type: integer
+          format: int64
+          description: Its API keys.
+        unusedAPIKeyCount:
+          type: integer
+          format: int64
+          description: Those with a secret that still works, though none of theirs was ever used.
+    ConnectedAppsSummary:
+      type: object
+      description: The apps an organization's members let act as them in it.
+      required: [appCount]
+      properties:
+        appCount:
+          type: integer
+          format: int64
+          description: The apps, each once however many members connected it.
+    SecretsSummary:
+      type: object
+      description: An organization's secrets.
+      required: [secretCount]
+      properties:
+        secretCount:
+          type: integer
+          format: int64
+          description: The organization's own secrets, its repositories' left out.
+    WebhooksSummary:
+      type: object
+      description: An organization's webhooks.
+      required: [webhookCount, failingWebhookCount]
+      properties:
+        webhookCount:
+          type: integer
+          format: int64
+          description: The organization's own webhooks, its repositories' left out.
+        failingWebhookCount:
+          type: integer
+          format: int64
+          description: "Those whose newest event that was tried has not been delivered: given up on, or still being tried again."
+    UsageSummary:
+      type: object
+      description: What an organization takes of what its limits cap, as the limit it is nearest to.
+      properties:
+        nearestLimit:
+          $ref: "#/components/schemas/NearestLimit"
+    NearestLimit:
+      type: object
+      description: The limit an organization has used the largest share of, and what it takes of it; absent where no limit applies.
+      required: [resource, amount, limit]
+      properties:
+        resource:
+          type: string
+          enum: [repositories, gitData, artifacts, runArtifacts]
+          x-enum-varnames: [LimitedRepositories, LimitedGitData, LimitedArtifacts, LimitedRunArtifacts]
+          description: What the limit caps, as OrganizationUsage names it.
+        amount:
+          type: integer
+          format: int64
+          description: How many it holds, or the bytes it stores.
+        limit:
+          type: integer
+          format: int64
+          description: The most it may hold or store.
+    AgentsSummary:
+      type: object
+      description: An organization's agents.
+      required: [agentCount]
+      properties:
+        agentCount:
+          type: integer
+          format: int64
+          description: Its agents, its repositories' included and those no longer declared left out.
+    ReviewersSummary:
+      type: object
+      description: An organization's reviewers.
+      required: [reviewerCount, requiredReviewerCount]
+      properties:
+        reviewerCount:
+          type: integer
+          format: int64
+          description: The organization's own reviewers, those its repositories declare left out.
+        requiredReviewerCount:
+          type: integer
+          format: int64
+          description: Those whose agent's approval is required wherever they review.
+    PublicationSummary:
+      type: object
+      description: What stands between an organization and being public.
+      properties:
+        newestCheck:
+          $ref: "#/components/schemas/PublicationCheck"
+          description: The newest check of what publishing the organization would make public of its own; absent before the first.
+    ModelsSummary:
+      type: object
+      description: An organization's model providers, and the models its agents run on.
+      required: [providerCount, brokenProviderCount, usedModelCount]
+      properties:
+        providerCount:
+          type: integer
+          format: int64
+          description: Its model providers.
+        brokenProviderCount:
+          type: integer
+          format: int64
+          description: Those that lost the secret with their API key, so that agents on their models cannot run.
+        usedModelCount:
+          type: integer
+          format: int64
+          description: The models its agents run on.
     AttentionBranch:
       type: object
       description: A branch that needs the viewer, the repository it is of, and why.
@@ -16169,7 +16477,7 @@ components:
     Drive:
       type: object
       description: One agent's work on one issue, from its assignment until the issue closes or is assigned away. Its tasks do the work, one at a time.
-      required: [id, agent, state, plans, createdAt, updatedAt, version]
+      required: [id, agent, state, plans, spentUSD, createdAt, updatedAt, version]
       properties:
         id:
           type: string
@@ -16213,6 +16521,11 @@ components:
             $ref: "#/components/schemas/DrivePlan"
         notes:
           $ref: "#/components/schemas/DriveNotes"
+        spentUSD:
+          type: string
+          description: >-
+            What the calls of all of its tasks cost so far, ended ones too and those the viewer doesn't read, in US
+            dollars such as 3.10.
         createdAt:
           type: string
           format: date-time
@@ -19838,6 +20151,11 @@ components:
         updatedAt:
           type: string
           format: date-time
+        access:
+          type: array
+          description: Who holds Secret reader on the secret itself, by name, in a list of secrets; absent from a secret read alone, whose listSecretAccess says it. Grants on its repository and at the organization reach it too.
+          items:
+            $ref: "#/components/schemas/Grantee"
     SecretList:
       type: object
       required: [secrets]
@@ -20678,6 +20996,9 @@ components:
         username:
           type: string
           description: The username that names them installation-wide, a person's or an agent's; absent for any other principal and for one that holds none.
+        repository:
+          type: string
+          description: The slug of the repository that a job, a delivery target, a mirror or a repository's agent belongs to; absent for any other principal, and where the viewer doesn't read the repository.
     ArtifactKind:
       type: string
       description: >-
@@ -21859,6 +22180,12 @@ components:
           description: The branch of that repository it works on; absent for none.
         branch:
           type: string
+        branchNumber:
+          type: integer
+          format: int32
+          description: That branch's number in the repository; absent for none.
+        issue:
+          $ref: "#/components/schemas/TaskIssue"
         threadID:
           type: string
           format: uuid
@@ -21920,10 +22247,30 @@ components:
         cap:
           type: string
           description: The most it may spend, its agent's cap, in US dollars; absent for none. It fails once it reaches it.
+        capReached:
+          type: boolean
+          description: Whether it failed on spending the most its agent let it, whatever the cap is now; absent for one that didn't.
         version:
           type: integer
           format: int64
           description: Counts its changes from 1. Its ETag is this number and a digest of how it reads, which its people's, its agent's and its repository's names shape too, in quotes; If-Match names it, or this number alone in quotes, to refuse a change made meanwhile.
+    TaskIssue:
+      type: object
+      description: The issue a task is about, whether it works on it or talks in its chat; absent for none, and for an issue deleted since.
+      required: [number, identifier, title, taskIndex]
+      properties:
+        number:
+          type: integer
+        identifier:
+          type: string
+          description: Its organization's issue key and its number, such as ACME-42.
+        title:
+          type: string
+          description: Its subject line, one line of Markdown.
+        taskIndex:
+          type: integer
+          format: int64
+          description: "Which of the issue's tasks this one is, by number: 1 for its first."
     MyTask:
       type: object
       description: >-
@@ -22090,7 +22437,7 @@ components:
     AgentSpend:
       type: object
       description: What one of an organization's agents spent in a month, with the model it runs on and the cap it puts on each task now.
-      required: [agent, tasks, failedOnCap, active, spentUSD]
+      required: [agent, tasks, outcomes, failedOnCap, active, spentUSD]
       properties:
         agent:
           $ref: "#/components/schemas/Principal"
@@ -22107,14 +22454,18 @@ components:
           type: integer
           format: int64
           description: Its tasks queued in the month.
+        outcomes:
+          description: How those tasks stand now.
+          allOf:
+            - $ref: "#/components/schemas/TaskOutcomes"
         failedOnCap:
           type: integer
           format: int64
-          description: Those of them that failed having spent its cap.
+          description: Those of them that failed having spent its cap, as outcomes says too.
         active:
           type: integer
           format: int64
-          description: Those of them still queued, running or waiting.
+          description: Those of them still queued, running or waiting, as outcomes says too.
         spentUSD:
           type: string
           description: What its calls in the month cost.

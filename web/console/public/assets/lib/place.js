@@ -190,6 +190,8 @@ export function openAtPlace(main, pageCounts = {}) {
     stopWatching = () => {};
   };
   sizes.observe(main);
+  // The body grows too with what the shell shows under main, a Conversation page's threads.
+  sizes.observe(document.body);
   return go();
 }
 

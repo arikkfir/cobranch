@@ -10,6 +10,14 @@ export const paneKey = (e, onMac = mac()) => (e.key || "").toLowerCase() === "j"
 export const paneKeyName = (onMac = mac()) => (onMac ? "⌘J" : "Ctrl+J");
 export const paneKeyARIA = (onMac = mac()) => (onMac ? "Meta+J" : "Control+J");
 
+// focusComposer answers key event e when it is the conversation's shortcut on a Conversation page, where nothing opens or
+// closes: it puts the focus in the composer of host, which holds the conversation.
+export function focusComposer(e, host, onMac = mac()) {
+  if (e.repeat || !paneKey(e, onMac)) return;
+  e.preventDefault();
+  host.querySelector(".composer-text")?.focus();
+}
+
 // togglePane answers key event e when it is the conversation's shortcut, pressed once, on a page that shows toggle, one of the
 // conversation's: it opens or closes pane, which holds it, with setOpen, and closing from inside it hands the focus to the toggle, which
 // stays on screen. Any other event is left to the page and the browser.
@@ -19,6 +27,18 @@ export function togglePane(e, toggle, pane, setOpen, onMac = mac()) {
   const within = !pane.hidden && pane.contains(pane.ownerDocument.activeElement);
   setOpen(pane.hidden);
   if (within) toggle.focus();
+}
+
+// focusField answers key event e when its key is a letter that a field of the page shown names as the way to it, in its
+// aria-keyshortcuts (lib/ui/forms.js searchField): it puts the focus there. A letter that somebody types, or presses in a
+// menu or a dialog, and one with a modifier stays what it is.
+export function focusField(e) {
+  if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !/^[a-z]$/i.test(e.key || "")) return;
+  if (e.target.closest?.("input, select, textarea, [contenteditable], [role=menu], [role=dialog], dialog")) return;
+  const field = [...document.querySelectorAll("input[aria-keyshortcuts]")].find((el) => el.getAttribute("aria-keyshortcuts") === e.key.toUpperCase() && el.getClientRects().length);
+  if (!field) return;
+  e.preventDefault(); // or the field would hold the letter
+  field.focus();
 }
 
 // sendKey is whether key event e is the shortcut that sends a text area's form: ⌘Enter on a Mac, Ctrl+Enter elsewhere,

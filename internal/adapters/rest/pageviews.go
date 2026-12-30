@@ -44,6 +44,8 @@ type options struct {
 	// getInstallation names; nil and empty name none.
 	consoleURL *url.URL
 	gitSSHURL  string
+	// taskLimits are what ends the installation's agents' tasks, which getInstallation names; nil names none.
+	taskLimits *TaskLimits
 	// restURL is the REST API's public URL, which upload passwords' addresses start with.
 	restURL *url.URL
 }

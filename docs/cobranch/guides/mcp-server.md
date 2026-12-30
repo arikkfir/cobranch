@@ -174,6 +174,7 @@ A message that names `askedAgentID` asks one of the organization's agents, whose
 | `set_organization_visibility`, `leave_organization` | Turns an organization public or private; leaves it |
 | `get_organization_overview`, `list_organization_activity`, `list_branches_needing_attention` | How its work stands over a period of days; what happened in its repositories; the branches that need the caller |
 | `get_organization_usage`, `get_organization_spend` | What it takes of its limits; what its agents spent in a month |
+| `get_organization_settings_summary` | How each part of its settings stands, in a few counts: only the parts the caller may open |
 | `list_members`, `remove_member`, `grant_member_role`, `revoke_member_role` | Its members with their roles; removes one; gives or takes a role |
 | `list_roles`, `create_role`, `update_role`, `delete_role`, `list_permissions` | Its roles, built-in and custom; defines, redefines and deletes a custom one; the permissions a role may hold |
 | `invite_member`, `list_invitations`, `cancel_invitation` | Invites an email address; the invitations that wait; cancels one |
@@ -186,7 +187,7 @@ A message that names `askedAgentID` asks one of the organization's agents, whose
 | `get_principal` | Who holds a username, such as one an @mention names, with the organizations it belongs to that the caller reads |
 | `get_my_preferences`, `update_my_preferences`, `get_my_usage` | The caller's preferences, such as the Console's theme; changes them; what the caller takes of their own limits |
 | `list_my_sessions`, `revoke_my_session`, `list_my_tokens`, `revoke_my_token`, `list_my_connected_apps`, `end_my_connected_app`, `list_my_ssh_keys` | The caller's sign-in sessions, personal tokens, connected apps and SSH keys; ends a session; revokes a token; ends an app's access |
-| `get_home`, `get_installation`, `get_version` | The repositories the caller reads and the public ones; what the installation allows of public access, and where its Console and Git server answer; Cobranch's version |
+| `get_home`, `get_installation`, `get_version` | The repositories the caller reads and the public ones; what the installation allows of public access, where its Console and Git server answer and what ends its agents' tasks; Cobranch's version |
 
 Each takes the permission its operation takes in the REST API, or in the Admin API for the Back-office's tools, such as `org.manage` to change an organization and `org.principals.manage` for its API keys. Only a person makes an API key or changes its roles, so a tool connected with a key is refused there; adding or deleting an SSH key and making a personal token take a session in the Console.
 
@@ -197,7 +198,7 @@ Each takes the permission its operation takes in the REST API, or in the Admin A
 | `update_repository`, `delete_repository`, `set_repository_visibility` | Changes a repository's slug, name or description; deletes it with everything it holds; turns it public or private |
 | `get_directory_history` | What last changed a directory and each of its entries, as `git log -- path` tells it |
 | `list_repository_access`, `list_repository_roles`, `grant_repository_role`, `revoke_repository_role` | Who holds roles on a repository; the roles it grants; gives or takes one |
-| `list_secrets`, `list_repository_secrets`, `create_secret`, `create_repository_secret` | An organization's or a repository's secrets, by name; adds one |
+| `list_secrets`, `list_repository_secrets`, `create_secret`, `create_repository_secret` | An organization's or a repository's secrets, by name, and who receives each; adds one |
 | `get_secret`, `replace_secret`, `delete_secret` | One secret, by its ID, without its value; renames it or replaces its value; deletes it |
 | `list_secret_access`, `grant_secret`, `revoke_secret` | Who receives a secret; lets a member, API key, job or agent receive it; takes that back |
 | `get_mirror_connection`, `create_mirror`, `list_mirrors`, `get_mirror` | How a repository would mirror to a remote, and the GitHub page a person opens for a GitHub one; adds a mirror; its mirrors; one of them |
@@ -216,7 +217,7 @@ A secret's value goes in and never comes out: no tool answers it. Reading a repo
 | `list_agents`, `create_agent`, `get_agent`, `update_agent`, `delete_agent` | An organization's agents; makes one with its instructions and grants; one of them; changes its name, username, instructions or spending cap; deletes it |
 | `grant_agent_role`, `revoke_agent_role` | Gives or takes an agent's role at its organization; it keeps one that reads the organization |
 | `set_agent_image`, `set_agent_model`, `set_agent_secrets` | The image an agent's tasks run in; the model it runs on; the secrets its tasks receive |
-| `list_tasks`, `assign_task`, `get_task`, `cancel_task` | An organization's tasks, by agent, repository, branch or state; assigns an agent a task, perhaps in a branch's chat thread; one of them; cancels it |
+| `list_tasks`, `assign_task`, `get_task`, `cancel_task` | An organization's tasks, by agent, repository, branch, issue or state; assigns an agent a task, perhaps in a branch's chat thread; one of them; cancels it |
 | `list_task_transcript`, `get_task_transcript_entry` | What a task's agent did, entry by entry |
 | `list_model_providers`, `get_model_provider`, `set_model_provider`, `remove_model_provider` | The model providers an organization added and those it may add; adds one with the secret that holds its API key, or names another; removes it |
 | `list_models`, `get_model`, `set_model` | The models an organization's agents may run on, which the installation's catalog lists, with their prices; makes one the default |

@@ -62,6 +62,13 @@ type APIKeySecret struct {
 	RevokedAt  *time.Time `json:"revokedAt,omitempty"`
 }
 
+// An organization's API keys.
+type APIKeysSummary struct {
+	APIKeyCount int64 `json:"apiKeyCount"`
+	// Those with a secret that still works, though none of theirs was ever used.
+	UnusedAPIKeyCount int64 `json:"unusedAPIKeyCount"`
+}
+
 // One thing that happened in one of an organization's repositories: who did it, when and what. A push names the refs it moved and how many commits it brought; a merge the branches whose heads it brought into main; a review its commit, verdict and the live branch at it; an archived branch deleted for good the name and head it had; a delivery its commit and itself; a mirror that drifted or began to fail its mirror, which is also who did it.
 type Activity struct {
 	ID    string       `json:"id"`
@@ -236,14 +243,21 @@ type AgentSpend struct {
 	Cap *string `json:"cap,omitempty"`
 	// Its tasks queued in the month.
 	Tasks int `json:"tasks"`
-	// Those of them that failed having spent its cap.
+	// How those tasks stand now.
+	Outcomes *TaskOutcomes `json:"outcomes"`
+	// Those of them that failed having spent its cap, as outcomes says too.
 	FailedOnCap int `json:"failedOnCap"`
-	// Those of them still queued, running or waiting.
+	// Those of them still queued, running or waiting, as outcomes says too.
 	Active int `json:"active"`
 	// What its calls in the month cost.
 	SpentUsd string `json:"spentUSD"`
 	// The task of its queued in the month that spent most in all, of those the viewer sees; null for none.
 	CostliestTask *TaskCost `json:"costliestTask,omitempty"`
+}
+
+// An organization's agents, its repositories' included and those no longer declared left out.
+type AgentsSummary struct {
+	AgentCount int64 `json:"agentCount"`
 }
 
 // A principal's verdict on a commit, such as ci/build passing. It belongs to the commit, so every branch at that commit shows it; a commit holds at most one of each name, which only its principal changes.
@@ -791,6 +805,12 @@ type ConnectedApp struct {
 	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
 }
 
+// The apps an organization's members let act as them in it.
+type ConnectedAppsSummary struct {
+	// Each app once, however many members connected it.
+	AppCount int64 `json:"appCount"`
+}
+
 // Which of the viewer's own conversations a change or a subscription names: the one about the organization, about one of its repositories, or with one of its agents; naming both a repository and an agent is refused (BAD_USER_INPUT, conversation.invalid).
 type ConversationScope struct {
 	OrganizationID string `json:"organizationID"`
@@ -1039,9 +1059,11 @@ type Drive struct {
 	// Its plans, the first first. Only the newest may wait for an answer.
 	Plans []*DrivePlan `json:"plans"`
 	// What its agent last wrote of its work; null until it did, and once their artifact was deleted.
-	Notes     *DriveNotes `json:"notes,omitempty"`
-	CreatedAt time.Time   `json:"createdAt"`
-	UpdatedAt time.Time   `json:"updatedAt"`
+	Notes *DriveNotes `json:"notes,omitempty"`
+	// What the calls of all of its tasks cost so far, ended ones too and those the viewer doesn't read, in US dollars such as 3.10.
+	SpentUsd  string    `json:"spentUSD"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
 	// Counts its changes from 1.
 	Version int `json:"version"`
 }
@@ -1259,6 +1281,8 @@ type Grantee struct {
 	DisplayName string `json:"displayName"`
 	// The username that names them installation-wide, a person's or an agent's; null for any other principal and for one that holds none.
 	Username *string `json:"username,omitempty"`
+	// The slug of the repository that a job, a delivery target, a mirror or a repository's agent belongs to; null for any other principal, and where the viewer doesn't read the repository.
+	Repository *string `json:"repository,omitempty"`
 }
 
 // The installation's home as a viewer sees it. Each group is ordered by latest push, newest first, those never pushed to last, then by organization slug and repository slug.
@@ -2044,6 +2068,15 @@ type Member struct {
 	Roles    []*Role   `json:"roles"`
 }
 
+// An organization's people, and those who wait to join.
+type MembersSummary struct {
+	MemberCount int64 `json:"memberCount"`
+	// The invitations nobody accepted yet; null without org.members.manage.
+	InvitationCount *int64 `json:"invitationCount,omitempty"`
+	// The requests to join that wait for an answer; null without org.members.manage.
+	JoinRequestCount *int64 `json:"joinRequestCount,omitempty"`
+}
+
 // How to merge a branch into its base.
 type MergeInput struct {
 	// The head the requester saw; the merge is refused once the branch moved from it.
@@ -2306,6 +2339,14 @@ type ModelSpend struct {
 	SpentUsd         string `json:"spentUSD"`
 }
 
+// An organization's model providers, and the models its agents run on.
+type ModelsSummary struct {
+	ProviderCount int64 `json:"providerCount"`
+	// Those that lost the secret with their API key, so that agents on their models cannot run.
+	BrokenProviderCount int64 `json:"brokenProviderCount"`
+	UsedModelCount      int64 `json:"usedModelCount"`
+}
+
 type Mutation struct {
 }
 
@@ -2329,6 +2370,15 @@ type MyTask struct {
 type MyTaskConversation struct {
 	RepositorySlug *string `json:"repositorySlug,omitempty"`
 	AgentID        *string `json:"agentID,omitempty"`
+}
+
+// The limit an organization has used the largest share of, and what it takes of it.
+type NearestLimit struct {
+	Resource LimitedResource `json:"resource"`
+	// How many it holds, or the bytes it stores.
+	Amount int64 `json:"amount"`
+	// The most it may hold or store.
+	Limit int64 `json:"limit"`
 }
 
 // What makes an artifact with its first version.
@@ -2480,7 +2530,7 @@ type Organization struct {
 	Agents []*Agent `json:"agents"`
 	// One of the organization's agents by ID: null unless it is there; takes org.read.
 	Agent *Agent `json:"agent,omitempty"`
-	// A page of the organization's tasks, newest first, leaving out those on repositories the viewer doesn't read, and those of issues the viewer doesn't read: only agent's, those in states, those in repositoryID and those on branchID, live or archived, when they are given (repositoryID and branchID leave out the private tasks of others), from the newest or from after, where the previous page's nextCursor says the next one starts; takes org.read. first is 1 to 100.
+	// A page of the organization's tasks, newest first, leaving out those on repositories the viewer doesn't read, and those of issues the viewer doesn't read: only agent's, those in states, those in repositoryID, those on branchID, live or archived, and those about issueID, when they are given (repositoryID, branchID and issueID leave out the private tasks of others), from the newest or from after, where the previous page's nextCursor says the next one starts; takes org.read. first is 1 to 100.
 	Tasks *TaskPage `json:"tasks"`
 	// One of the organization's tasks by number: null unless it is there, the viewer reads the repository it names, and, for an issue's task, holds issues.read on the issue, its repository or the organization; takes org.read.
 	Task *Task `json:"task,omitempty"`
@@ -2532,6 +2582,8 @@ type Organization struct {
 	Reviewers []*Reviewer `json:"reviewers"`
 	// The organization's own secrets, which its repositories' jobs share, by name and never with their values; takes secrets.manage at the organization.
 	Secrets []*Secret `json:"secrets"`
+	// How each part of the organization's settings stands, in a few counts each; takes org.read. A part that takes a permission of its own is null for a viewer without it.
+	SettingsSummary *OrganizationSettingsSummary `json:"settingsSummary"`
 	// What the organization takes of what its limits cap, with the Git data of each of its repositories the viewer reads; takes org.read. The totals count every repository, those the viewer doesn't read too.
 	Usage *OrganizationUsage `json:"usage"`
 	// How the organization's work stands, and what it did over the days from from to to, both included, written as 2026-11-01, in the IANA time zone zone: to is today there when absent, from the first day of to's month, and zone UTC. At most 92 days; takes org.read. Branches, repositories and issues are those the viewer reads, a viewer who reads no issues gets no count of them, and the days count every task and job run of the organization, as its usage counts every repository.
@@ -2568,6 +2620,12 @@ type OrganizationOverview struct {
 	Totals *OverviewFigures `json:"totals"`
 	// Every day of the period, first to last.
 	Days []*OverviewDay `json:"days"`
+	// How the tasks that totals counts stand now.
+	Outcomes *TaskOutcomes `json:"outcomes"`
+	// The organization's agents that did anything in the period, the one with the most tasks first, but those that a repository the viewer doesn't read declares.
+	ByAgent []*OverviewAgent `json:"byAgent"`
+	// The jobs of the repositories the viewer reads whose runs took the most minutes in the period, the longest first, ten at most.
+	ByJob []*OverviewJob `json:"byJob"`
 	// The repositories the viewer reads that saw anything in the period, costliest first.
 	ByRepository []*OverviewRepository `json:"byRepository"`
 }
@@ -2581,6 +2639,26 @@ type OrganizationSettings struct {
 	Providers []string `json:"providers,omitempty"`
 	// 1 to 10 uppercase letters and digits, starting with a letter; changing it renames every issue's identifier. Left out or null, as before.
 	IssueKey *string `json:"issueKey,omitempty"`
+}
+
+// How each part of an organization's settings stands, in a few counts each.
+type OrganizationSettingsSummary struct {
+	Members *MembersSummary `json:"members"`
+	Roles   *RolesSummary   `json:"roles"`
+	// Null without org.principals.manage.
+	APIKeys *APIKeysSummary `json:"apiKeys,omitempty"`
+	// Null without org.principals.manage.
+	ConnectedApps *ConnectedAppsSummary `json:"connectedApps,omitempty"`
+	// Null without secrets.manage.
+	Secrets *SecretsSummary `json:"secrets,omitempty"`
+	// Null without webhooks.manage.
+	Webhooks  *WebhooksSummary  `json:"webhooks,omitempty"`
+	Usage     *UsageSummary     `json:"usage"`
+	Agents    *AgentsSummary    `json:"agents"`
+	Reviewers *ReviewersSummary `json:"reviewers"`
+	// Null without org.manage.
+	Publication *PublicationSummary `json:"publication,omitempty"`
+	Models      *ModelsSummary      `json:"models"`
 }
 
 // What an organization's agents spent in a month, from its first moment until the next month's, in a time zone. Amounts are US dollars, as decimals with at most six digits after the point, such as 3.00.
@@ -2611,6 +2689,14 @@ type OrganizationUsage struct {
 	ByRepository []*RepositoryUsage `json:"byRepository"`
 }
 
+// One agent's share of a period's figures: its tasks queued, and what its tasks' calls cost.
+type OverviewAgent struct {
+	Agent *PrincipalRef `json:"agent"`
+	Tasks int64         `json:"tasks"`
+	// In US dollars, such as 1.92.
+	SpentUsd string `json:"spentUSD"`
+}
+
 // One day of a period and what the organization did then.
 type OverviewDay struct {
 	// The day, such as 2026-11-05.
@@ -2635,6 +2721,16 @@ type OverviewFigures struct {
 type OverviewIssues struct {
 	OpenCount   int64 `json:"openCount"`
 	OpenedCount int64 `json:"openedCount"`
+}
+
+// One job's share of a period's figures: its runs that ended, with the minutes they ran, each rounded up to a minute.
+type OverviewJob struct {
+	// The slug of the repository that declares it.
+	Repository string `json:"repository"`
+	// The job's name.
+	Name       string `json:"name"`
+	JobMinutes int64  `json:"jobMinutes"`
+	Jobs       int64  `json:"jobs"`
 }
 
 // One repository's share of a period's figures, with the commits first pushed to it and the branches merged into its main.
@@ -2886,6 +2982,12 @@ type PublicationFinding struct {
 type PublicationFindingPatch struct {
 	// FIXED or DISMISSED, or null to take a decision back.
 	Decision graphql.Omittable[*PublicationFindingDecision] `json:"decision,omitempty"`
+}
+
+// What stands between an organization and being public.
+type PublicationSummary struct {
+	// The newest check of what publishing the organization would make public of its own; null before the first.
+	NewestCheck *PublicationCheck `json:"newestCheck,omitempty"`
 }
 
 // The push that first brought a commit.
@@ -3336,6 +3438,13 @@ type ReviewerPatch struct {
 	MaxDiffLines *int                        `json:"maxDiffLines,omitempty"`
 }
 
+// An organization's own reviewers, those its repositories declare left out.
+type ReviewersSummary struct {
+	ReviewerCount int64 `json:"reviewerCount"`
+	// Those whose agent's approval is required wherever they review.
+	RequiredReviewerCount int64 `json:"requiredReviewerCount"`
+}
+
 // A role granted at an organization: built in, or the organization's own.
 type Role struct {
 	ID          string   `json:"id"`
@@ -3353,6 +3462,14 @@ type RoleInput struct {
 	Description *string `json:"description,omitempty"`
 	// From the permissions listed at scope ORGANIZATION; at least one.
 	Permissions []string `json:"permissions"`
+}
+
+// The roles an organization grants.
+type RolesSummary struct {
+	// The built-in ones and its own.
+	RoleCount int64 `json:"roleCount"`
+	// Those of its own.
+	OwnRoleCount int64 `json:"ownRoleCount"`
 }
 
 // A directory a run kept, as one tar archive, which the REST API's getRunArtifactContent answers.
@@ -3519,6 +3636,11 @@ type SecretInput struct {
 	NeverExpires *bool `json:"neverExpires,omitempty"`
 }
 
+// An organization's own secrets, its repositories' left out.
+type SecretsSummary struct {
+	SecretCount int64 `json:"secretCount"`
+}
+
 // A signed-in browser.
 type Session struct {
 	ID         string    `json:"id"`
@@ -3595,6 +3717,10 @@ type Task struct {
 	// The branch of that repository it works on; null for none.
 	BranchID *string `json:"branchID,omitempty"`
 	Branch   *string `json:"branch,omitempty"`
+	// That branch's number in the repository; null for none.
+	BranchNumber *int `json:"branchNumber,omitempty"`
+	// The issue it is about, whether it works on it or talks in its chat; null for none, and for an issue deleted since.
+	Issue *TaskIssue `json:"issue,omitempty"`
 	// The thread of the chat it talks in, its branch's, its issue's or a private conversation; null for none.
 	ThreadID *string `json:"threadID,omitempty"`
 	// The commit it works at, such as the head a review task reviews; null for none.
@@ -3630,6 +3756,8 @@ type Task struct {
 	OutputTokens int64 `json:"outputTokens"`
 	// The most it may spend, its agent's cap, in US dollars; null for none. It fails once it reaches it.
 	Cap *string `json:"cap,omitempty"`
+	// Whether it failed on spending the most its agent let it, whatever the cap is now; false too for another's private task.
+	CapReached bool `json:"capReached"`
 	// Its transcript's entries numbered above after, in order: at most first of them, 1 to 500, 100 unless given. The task's own token reads them, and so do its assigner, a principal holding org.principals.manage, and whoever reads the repository it names; others are refused (FORBIDDEN).
 	Transcript []*TranscriptEntry `json:"transcript"`
 }
@@ -3653,6 +3781,29 @@ type TaskInput struct {
 	// The branch's name, without refs/heads/, when branchID doesn't name it.
 	Branch   *string `json:"branch,omitempty"`
 	ThreadID *string `json:"threadID,omitempty"`
+}
+
+// The issue a task is about, and which of the issue's tasks it is.
+type TaskIssue struct {
+	Number int `json:"number"`
+	// Its organization's issue key and its number, such as ACME-42.
+	Identifier string `json:"identifier"`
+	// Its subject line, one line of Markdown.
+	Title string `json:"title"`
+	// Which of the issue's tasks this one is, by number: 1 for its first.
+	TaskIndex int `json:"taskIndex"`
+}
+
+// How a span's tasks stand now: each succeeded, failed, was cancelled or has yet to end.
+type TaskOutcomes struct {
+	SucceededCount int64 `json:"succeededCount"`
+	// Those that failed, cappedCount's among them.
+	FailedCount int64 `json:"failedCount"`
+	// Those that failed on spending the most their agent let them.
+	CappedCount    int64 `json:"cappedCount"`
+	CancelledCount int64 `json:"cancelledCount"`
+	// Those still queued, running or waiting.
+	ActiveCount int64 `json:"activeCount"`
 }
 
 // A page of an organization's tasks, newest first.
@@ -3775,6 +3926,12 @@ type Usage struct {
 	Amount int64 `json:"amount"`
 	// The most it may hold or store; 0 caps nothing.
 	Limit int64 `json:"limit"`
+}
+
+// What an organization takes of what its limits cap, as the limit it is nearest to.
+type UsageSummary struct {
+	// Null where no limit applies.
+	NearestLimit *NearestLimit `json:"nearestLimit,omitempty"`
 }
 
 // A person: a principal of kind user.
@@ -3932,6 +4089,13 @@ type WebhookHeaderInput struct {
 	Value *string `json:"value,omitempty"`
 	// A webhook to copy this header's value from, instead of a value. Cobranch takes the value of that webhook's header of the same name. The webhook may live in any organization of this installation, and the caller needs webhooks.manage where it lives. Cobranch copies the value inside and seals it again. No answer ever shows it.
 	FromWebhookID *string `json:"fromWebhookID,omitempty"`
+}
+
+// An organization's own webhooks, its repositories' left out.
+type WebhooksSummary struct {
+	WebhookCount int64 `json:"webhookCount"`
+	// Those whose newest event that was tried has not been delivered: given up on, or still being tried again.
+	FailingWebhookCount int64 `json:"failingWebhookCount"`
 }
 
 // Deprecated with BranchCheck.aiState, which is always null: how the built-in reviewer's approval of a branch's head stood.
@@ -7471,6 +7635,66 @@ func (e *LabelColor) UnmarshalJSON(b []byte) error {
 }
 
 func (e LabelColor) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+// What a limit caps, as OrganizationUsage names it.
+type LimitedResource string
+
+const (
+	LimitedResourceRepositories LimitedResource = "REPOSITORIES"
+	LimitedResourceGitData      LimitedResource = "GIT_DATA"
+	LimitedResourceArtifacts    LimitedResource = "ARTIFACTS"
+	LimitedResourceRunArtifacts LimitedResource = "RUN_ARTIFACTS"
+)
+
+var AllLimitedResource = []LimitedResource{
+	LimitedResourceRepositories,
+	LimitedResourceGitData,
+	LimitedResourceArtifacts,
+	LimitedResourceRunArtifacts,
+}
+
+func (e LimitedResource) IsValid() bool {
+	switch e {
+	case LimitedResourceRepositories, LimitedResourceGitData, LimitedResourceArtifacts, LimitedResourceRunArtifacts:
+		return true
+	}
+	return false
+}
+
+func (e LimitedResource) String() string {
+	return string(e)
+}
+
+func (e *LimitedResource) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = LimitedResource(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid LimitedResource", str)
+	}
+	return nil
+}
+
+func (e LimitedResource) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *LimitedResource) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e LimitedResource) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

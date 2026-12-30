@@ -5,7 +5,7 @@
 import { repositories } from "./dataspecimens.js";
 import { ask, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { states } from "./specimens.js";
+import { grid, section, states } from "./specimens.js";
 import { issueStatuses } from "./statusicons.js";
 import { iconButton, secondaryButton, showBusy, valueButton } from "./ui/actions.js";
 import { card } from "./ui/containers.js";
@@ -84,14 +84,14 @@ const invites = () => {
   openDialog({ ...invitation(), submit: () => waited().then(() => { if (!tries++) throw new Error("nia@cobranch.example is a member already."); }) });
 };
 
-// overlaySpecimens are the family's sections on the page, each as section(title, says, names, ...specimens) lays one out,
-// with grid for a component's states side by side.
-export const overlaySpecimens = (section, grid) => [
+// overlaySpecimens are the family's sections on the page.
+export const overlaySpecimens = () => [
   section("Menus", "A Menu is rows to do, to go to or to choose from, under the button that opens it: 260 wide at least and 320 at most, where a longer row is cut and says the whole in its tooltip. A Menu item is an action, a way to another page, or a choice, which its mark says is made. An icon leads it, in the tone of the status it names, or the avatar of whom it names, and a label’s Pill stands for its words; its tail says a count, a state or a shortcut. What can’t be undone is in danger and stands last, and one that can’t be taken now stays, and says why. The one whose page shows has a ground of its own. A click opens a menu, and so do Enter, Space, a touch and the arrows, which then move in it, as Home and End do; Escape closes it, and hands the focus back. A choice of one closes it. Choices of several keep it open and are saved as it closes, but for Escape, which saves nothing. The list that Go to file opens holds paths, and is 480 wide. While a choice saves by itself, its button says what the value will be, with a loader in the chevron’s place, and doesn’t open.",
     [["Menu item", "menuItem() showChecked() lockItem()"], ["Menu heading", "menuGroup() menuHeading()"], ["Menu divider", "menuDivider()"], ["Menu note", "menuNote()"], ["Menu", "menu() filesMenu() fileItem()"], ["Menu button", "menuButton() moreButton() choicesButton() choicesValue() showSaving()"]],
-    grid(["Menu item", "Default", "Hover", "Pressed", "Focus", "Disabled"], [["Default", {}, true], ["Checked", { checked: true }, true], ["Mixed", { checked: "mixed", several: true }, false], ["Danger", { danger: true }, false]].map(([name, attrs, isLocked]) =>
+    () => [grid(["Menu item", "Default", "Hover", "Pressed", "Focus", "Disabled"], [["Default", {}, true], ["Checked", { checked: true }, true], ["Mixed", { checked: "mixed", several: true }, false], ["Danger", { danger: true }, false]].map(([name, attrs, isLocked]) =>
       [name, ...[{}, held("hover"), held("pressed"), held("focus")].map((state) => item({ ...attrs, ...state })), isLocked ? item({ ...attrs, why }) : null])),
     states(["Actions", menu("ACME-2", branchRows(held("hover")))],
+      ["Code", menu("Files beside rotate.go", [menuItem("grace", { glyph: "folder", href: "#", code: true }), menuItem("rotate.go", { glyph: "file-code", href: "#", code: true, "aria-current": "true" }), menuItem("theme", { glyph: "folder-git-2", code: true, why: "A submodule, which another repository holds" })])],
       ["Ways", menu("Your account", [menuGroup("Olivia Owner · olivia", [menuItem("Account", { glyph: "user", href: "#" }), menuItem("Members", { glyph: "users", href: "#", tail: "3", "aria-current": "page" })]), menuDivider(), menuItem("Sign out", { glyph: "log-out" })])],
       ["One choice", menu("Status", statusRows())],
       ["Someone", menu("Assignee", assigneeRows())],
@@ -102,15 +102,15 @@ export const overlaySpecimens = (section, grid) => [
         .map(([path, positions], i) => fileItem(path, positions, { "aria-selected": String(i === 0) })), menuDivider(), menuNote("3 of 214 files · ↑↓ move · ↵ open · esc close")])],
       ["Button, closed", statusButton()], ["Button, open", h("div", { class: "specimens-opened" }, openedButton(), menu("Status", statusRows()))], ["Button, saving", savingButton()]),
     h("div", { class: "specimens-row" }, menuButton(secondaryButton("Open a menu", { menu: true }), branchRows), menuButton(secondaryButton("Open it on a hover too", { menu: true }), branchRows, { hover: true }), moreButton("More for ACME-2", branchRows),
-      choicesButton(secondaryButton("Labels", { menu: true }), roles(), () => {}, { name: "Labels" }), choicesValue({ choices: roles(), empty: "No role", save: waited, keepOne: true, why: "A member keeps at least one role", "aria-label": "Roles: change them" }))),
+      choicesButton(secondaryButton("Labels", { menu: true }), roles(), () => {}, { name: "Labels" }), choicesValue({ choices: roles(), empty: "No role", save: waited, keepOne: true, why: "A member keeps at least one role", "aria-label": "Roles: change them" }))]),
   section("Popovers and tooltips", "A Popover is what a button opens for what isn’t a list of rows: a few fields that change the page as they change, or a value to copy. What comes first in it has the focus, and Escape or a press outside closes it. A Tooltip names an icon button, says what a number means, or gives whole what is cut: whatever has a title shows one, 4 below it, once a mouse rests there or the keyboard reaches it. It stays while the pointer is on either, but takes no press, which goes to what it covers. Escape puts it away, and that of a menu’s row stands beside the menu. What someone must know is never said there alone.",
     [["Popover", "popover() popoverButton() openPopover()"], ["Tooltip", "tooltip()"]],
-    states(["Popover, fields", popover("Group", grouping())], ["Popover, a value", popover("Clone website", address())],
+    () => [states(["Popover, fields", popover("Group", grouping())], ["Popover, a value", popover("Clone website", address())],
       ["Tooltip, short", tooltip("Tooltip")], ["Tooltip, long", tooltip("What a number means, or why a thing stands as it does, on as many lines as it takes: at most 320 wide.")]),
-    h("div", { class: "specimens-row" }, popoverButton(secondaryButton("Open a popover", { menu: true }), grouping, { name: "Group" }), iconButton("copy", "Copy the SHA", { type: "outlined", size: 32 }), h("span", { class: "specimens-head" }, "Rest on the button, or reach it with Tab"))),
+    h("div", { class: "specimens-row" }, popoverButton(secondaryButton("Open a popover", { menu: true }), grouping, { name: "Group" }), iconButton("copy", "Copy the SHA", { type: "outlined", size: 32 }), h("span", { class: "specimens-head" }, "Rest on the button, or reach it with Tab"))]),
   section("Dialogs", "A Dialog is a question or a few fields over the page, on the scrim: 520 wide, or 720 with a table or a log. Its title says what it does, and its button says it again, Cancel first and the action last. Its first field has the focus, or Cancel. Escape, the x and a press on the scrim close it. A refusal says why at its head, and everything typed stays. While its action runs, its button is busy. What can’t be undone is in danger, and asks for a name typed where much would go. One that only answers has a single button. One that is taller than the window scrolls between its title and its buttons, and a drawing opened at its full size stands alone.",
-    [["Dialog", "dialog() openDialog() ask()"], ["Kind=Full size", "fullSizeDialog()"]],
-    states(["Form", drawn(dialog(invitation()).el)], ["Form, refused", refused()], ["Form, busy", busy()], ["Form, long", long()],
+    [["Dialog", "dialog() openDialog() ask() fullSizeDialog()"]],
+    () => [states(["Form", drawn(dialog(invitation()).el)], ["Form, refused", refused()], ["Form, busy", busy()], ["Form, long", long()],
       ["Question", drawn(dialog({ title: "Archive feature/search?", body: h("p", {}, "Its commits and its conversation stay, and it can be restored at any time."), action: "Archive" }).el)],
       ["Can’t be undone", drawn(dialog({ title: "Delete ACME-2?", body: h("p", {}, "It goes with its activity and comments. An issue that won’t be done is Canceled instead."), action: "Delete", danger: true }).el)],
       ["Asks for a name", unnamed()],
@@ -119,5 +119,5 @@ export const overlaySpecimens = (section, grid) => [
       ["Wide", drawn(dialog(month()).el)], ["Full size", drawn(fullSizeDialog("Diagram at full size", rotation()))]),
     h("div", { class: "specimens-row" }, secondaryButton("Open a form", { onclick: invites }),
       secondaryButton("Open a question", { onclick: () => ask("Delete ACME-2?", "It goes with its activity and comments. An issue that won’t be done is Canceled instead.", "Delete", waited) }),
-      secondaryButton("Open a long form", { onclick: () => openDialog({ ...role(), body: [role().body, role().body, role().body], submit: waited }) }))),
+      secondaryButton("Open a long form", { onclick: () => openDialog({ ...role(), body: [role().body, role().body, role().body], submit: waited }) }))]),
 ];

@@ -57,6 +57,12 @@ button.code-line-number { cursor: pointer; }
 }
 .code-line-picked { background: var(--color-status-info-bg); }
 .code-line-picked > .code-line-text { padding-right: var(--space-8); }
+/* State=Brought is a line that the commit picked beside the file brought. */
+.code-line-brought { background: var(--color-status-info-bg); box-shadow: inset 3px 0 0 var(--color-status-info-solid); }
+/* What a part of the line is in its language. A keyword is as wide in Medium as in Regular. */
+.code-comment { color: var(--color-fg-subtle); }
+.code-string { color: var(--color-status-success-fg); }
+.code-keyword { color: var(--color-status-info-fg); font: var(--text-code-medium); }
 .code-line-link { display: grid; place-items: center; width: 30px; height: 22px; padding: 0; border: 0; background: none; color: var(--color-fg-link); cursor: pointer; }
 .code-line-link .icon svg { width: var(--space-14); height: var(--space-14); }
 
@@ -77,6 +83,34 @@ button.code-line-number { cursor: pointer; }
 .blame-branch .icon { color: var(--color-fg-subtle); }
 .blame-branch .icon svg { width: var(--space-14); height: var(--space-14); }
 .blame-branch > a { color: var(--color-fg-link); }
+
+/* On a phone who and when stand over the lines that they brought, as wide as the card however far the lines scroll. */
+@media screen and (max-width: 767px) {
+  .code-lines:has(.blame) { container-type: inline-size; }
+  .code-line:has(> .blame) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; height: auto; }
+  .code-line > .code-line-text { line-height: 22px; }
+  .blame:not(.blame-first) { display: none; }
+  .blame-first { position: sticky; left: 0; grid-column: 1 / -1; width: 100cqw; height: 32px; padding-right: var(--space-16); box-shadow: none; }
+}
+
+/* Commit stop: a commit on the line of those that changed a file, whose words a press of its title marks. State=Picked is
+   the one whose lines show. The title that is a button is pressed all over the stop, under the links that it holds. */
+.commit-stops { display: grid; margin: 0 calc(-1 * var(--space-10)); padding: 0; list-style: none; }
+.commit-stop { position: relative; display: flex; align-items: flex-start; gap: var(--space-12); min-width: 0; padding: var(--space-10) var(--space-12) var(--space-10) var(--space-10); border-radius: var(--radius-2xl); }
+.commit-stop:not(:last-child)::before { content: ""; position: absolute; top: 42px; bottom: calc(-1 * var(--space-6)); left: 23px; width: 2px; border-radius: var(--radius-full); background: var(--color-border-strong); }
+.commit-stop:has(> * > button:hover) { background: var(--color-bg-sunken); }
+.commit-stop:has(> * > button[aria-pressed="true"]) { background: var(--color-status-info-bg); }
+.commit-stop:has(> * > button:focus-visible) { box-shadow: var(--shadow-focus-ring); }
+.commit-stop-words { display: grid; gap: var(--space-2); min-width: 0; }
+.commit-stop-title { padding: 0; border: 0; background: none; color: var(--color-fg-default); font: var(--text-small-medium); text-align: left; text-decoration: none; overflow-wrap: anywhere; }
+button.commit-stop-title { cursor: pointer; }
+button.commit-stop-title:focus-visible { box-shadow: none; }
+button.commit-stop-title::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+a.commit-stop-title:hover { text-decoration: underline; }
+.commit-stop-by { margin: 0; color: var(--color-fg-subtle); font: var(--text-caption-regular); overflow-wrap: anywhere; }
+.commit-stop-by a { position: relative; color: inherit; font: inherit; text-decoration: none; }
+.commit-stop-by a:hover { text-decoration: underline; }
+.commit-stop-by code { color: inherit; font: var(--text-code-small-regular); }
 
 /* Tree row: a folder or a file of a directory, with the commit that last changed it and when. The rows share their
    columns: the names' is 200px, and as wide as its longest name needs up to two fifths of the row. */

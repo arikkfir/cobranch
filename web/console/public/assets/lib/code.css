@@ -1,28 +1,44 @@
-/* A repository's files, as the Files and File screens lay them out: the ref picker, the path and Go to file over a
-   directory's latest commit, its rows and its README, or over a file's card and its threads; and the Clone popover. The
-   rows, the card, its lines and their blame are ui/code.css's. */
-.files-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); min-width: 0; }
-.ref-picker { max-width: 280px; }
-.ref-picker-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* The path takes the room between the others, and Go to file goes on to a second line where that is too little for it. */
-.file-path { display: flex; flex: 1 1 100px; flex-wrap: wrap; align-items: center; gap: var(--space-6); min-width: 0; color: var(--color-fg-default); font: var(--text-code-regular); overflow-wrap: anywhere; }
-.file-path a { color: var(--color-fg-link); text-decoration: none; }
-.file-path a:hover { text-decoration: underline; }
-.file-path-separator { color: var(--color-fg-subtle); }
-.goto { flex: none; width: 240px; margin-left: auto; }
+/* A repository's files: a directory's bar over its entries beside its README, and a file's card and its threads beside the
+   commits that changed it; the ref picker and Go to file of both; and the Clone popover. The rows, the card, its lines and
+   their blame, and the commits are ui/code.css's. */
+.ref-picker { flex: none; max-width: 280px; }
+.ref-picker-name { min-width: 0; overflow: hidden; font: var(--text-code-regular); text-overflow: ellipsis; }
+.goto { flex: none; width: 160px; transition: width var(--duration-fast) ease-out; }
+.goto:focus-within, .goto:has(> input:not(:placeholder-shown)) { width: 240px; }
 
-.last-commit { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
-.last-commit-row { display: flex; align-items: center; gap: var(--space-12); padding: var(--space-12) var(--space-16); }
-.last-commit-text { display: flex; flex-direction: column; gap: var(--space-2); flex: 1; min-width: 0; }
-.last-commit-title { overflow: hidden; color: var(--color-fg-default); font: var(--text-body-medium); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
-.last-commit-meta { color: var(--color-fg-muted); font: var(--text-small-regular); }
-.last-commit-sha { color: var(--color-fg-muted); font: var(--text-code-small-regular); text-decoration: none; }
-.last-commit-history { display: inline-flex; align-items: center; gap: var(--space-6); color: var(--color-fg-link); font: var(--text-small-regular); text-decoration: none; white-space: nowrap; }
-:is(.last-commit-title, .last-commit-history):hover { text-decoration: underline; }
+.files-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-12); min-width: 0; }
+.files-bar > nav { flex: 1 1 auto; min-width: 0; }
+.files-latest { display: flex; flex: 0 1 auto; align-items: center; gap: var(--space-8); min-width: 0; margin: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); white-space: nowrap; }
+.files-latest a { overflow: hidden; color: var(--color-fg-muted); text-decoration: none; text-overflow: ellipsis; }
+.files-latest a:hover { text-decoration: underline; }
+.files-latest .files-latest-sha { flex: none; color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
+.files-latest-when { flex: none; }
+/* The README takes the wider half beside the entries, and its own line under them where that leaves either too little. */
+.files-columns { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-24) var(--space-32); }
+.files-columns > * { flex: 1 1 420px; min-width: 0; }
+.files-columns > section { flex-grow: 1.3; }
+/* The rows' own insets lie outside, so that what they say starts and ends where the page does. */
+.files-columns > .files-entries { margin: calc(-1 * var(--space-8)) calc(-1 * var(--space-16)); }
 
-.file-thread-form { display: grid; grid-template-columns: 120px 120px minmax(0, 1fr); align-items: start; gap: var(--space-12); padding: var(--space-16); border-top: 1px solid var(--color-border-default); }
-.file-thread-message, .file-thread-form-footer { grid-column: 1 / -1; }
-.file-thread-form-footer { display: flex; justify-content: flex-end; }
+.file-columns { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-28); }
+.file-column { display: grid; flex: 999 1 640px; gap: var(--space-24); min-width: 0; }
+.file-aside { display: flex; flex: 1 1 300px; flex-direction: column; gap: var(--space-14); position: sticky; top: calc(var(--inset-top) + var(--app-content-padding)); min-width: 0; }
+.file-commits { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-8); }
+.file-thread { display: grid; gap: var(--space-12); padding: var(--space-16) var(--space-20) var(--space-20); border-top: 1px solid var(--color-border-default); }
+.file-thread-about { margin: 0; font: var(--text-small-semibold); }
+.file-thread-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); }
+
+@media screen and (max-width: 767px) {
+  .ref-picker { order: -1; min-width: 0; flex-shrink: 1; }
+  /* The bar on three lines: the picker and Go to file, the way there and its history, the latest commit. */
+  .files-bar { justify-content: space-between; }
+  .files-bar > .goto { order: -1; }
+  .files-bar > nav { flex-basis: 60%; }
+  .files-latest { flex: 1 0 100%; order: 1; }
+  .files-latest-sha { display: none; }
+  .files-latest-when { margin-left: auto; }
+  .file-aside { position: static; }
+}
 
 /* The Clone popover, wide enough for a URL. */
 .clone-ways { --popover-width: 420px; }

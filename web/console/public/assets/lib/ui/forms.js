@@ -11,6 +11,7 @@ import { icon } from "../icons.js";
 import { closeMenu } from "../menu.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton, setIcon, showBusy, showReady } from "./actions.js";
 import { choicesButton, menuButton, menuItem, popoverButton } from "./overlay.js";
+import { key } from "./status.js";
 
 // classes are the names that hold, those a condition leaves out aside.
 const classes = (...names) => names.filter(Boolean).join(" ");
@@ -76,11 +77,12 @@ export const selectBox = (el) => h("div", { class: "field-select" }, el, icon("c
 
 // searchField is a Search field, which finds words in what its page shows, and stands on the page or in the header of a
 // Settings card, rather than in a form: placeholder says what it finds, and search takes the words each time they change. Its x empties it, and a
-// press anywhere on it, as on its icon, goes to the words.
-export function searchField(placeholder, search, { size = "s", class: layoutClass, ...attrs } = {}) {
-  const input = h("input", { type: "search", placeholder, "aria-label": placeholder, oninput: () => search(input.value.trim()), ...attrs });
+// press anywhere on it, as on its icon, goes to the words. shortcut, a letter, is the key that goes there from anywhere on
+// the page (lib/shortcuts.js focusField), which it shows while it is empty.
+export function searchField(placeholder, search, { size = "s", shortcut, class: layoutClass, ...attrs } = {}) {
+  const input = h("input", { type: "search", placeholder, "aria-label": placeholder, "aria-keyshortcuts": shortcut, oninput: () => search(input.value.trim()), ...attrs });
   const el = h("div", { class: classes("search-field", "search-field-" + size, layoutClass), onclick: () => input.focus() }, icon("search"), input,
-    iconButton("x", "Clear", { size: 28, class: "search-field-clear", onclick: () => clearSearch(el) }));
+    iconButton("x", "Clear", { size: 28, class: "search-field-clear", onclick: () => clearSearch(el) }), shortcut ? key(shortcut, { class: "search-field-key", "aria-hidden": "true" }) : null);
   return el;
 }
 

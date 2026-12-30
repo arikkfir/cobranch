@@ -1,6 +1,31 @@
-/* Help's components page: its specimens laid out as the Figma file's Components page lays them out. Layout only; every
-   component on it is drawn by components.css or by its family's stylesheet under ui/. */
-.specimens { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); justify-items: start; }
+/* Help's two pages: the index of the components, by name, and the components page, whose specimens are laid out as the
+   Figma file's Components page lays them out. Layout only, but for the index's names; every component on the components
+   page is drawn by components.css or by its family's stylesheet under ui/. */
+
+/* The index: its families in as many columns as fit, each whole in one. */
+.component-search { flex: none; box-sizing: border-box; width: 100%; max-width: 320px; }
+.component-index { columns: 4 240px; column-gap: var(--space-32); }
+.component-family { margin-bottom: var(--space-20); break-inside: avoid; }
+.component-names { margin: 0; padding: 0; list-style: none; }
+.component-name { display: block; width: fit-content; padding: var(--space-4) 0; border-radius: var(--radius-xs); color: var(--color-fg-muted); font: var(--text-small-regular); text-decoration: none; }
+.component-name:hover { color: var(--color-fg-default); text-decoration: underline; }
+.component-name[aria-current] { color: var(--color-fg-default); font: var(--text-small-medium); }
+
+/* On the components page the index stays in view beside them, no taller than what shows, and its names scroll by
+   themselves, with room for their focus rings. A phone has no room for it: the way back leads to it. */
+.components { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--space-40); align-items: start; }
+.components-index { display: flex; flex-direction: column; gap: var(--space-12); position: sticky; top: calc(var(--inset-top) + var(--app-content-padding));
+  max-height: calc(100dvh - var(--inset-top) - var(--inset-bottom) - 2 * var(--app-content-padding)); }
+.components-index > .component-list { min-height: 0; margin: calc(-1 * var(--space-4)); padding: var(--space-4); overflow-y: auto; }
+.components-index .component-index { columns: auto; }
+.components-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-40); }
+@media screen and (max-width: 767px) {
+  .components { grid-template-columns: minmax(0, 1fr); }
+  .components-index { display: none; }
+  .component-search { max-width: none; }
+}
+
+.specimens { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); justify-items: start; scroll-margin-top: var(--space-16); }
 .specimens-names { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); }
 /* A grid wider than the page scrolls by itself, inside a margin that keeps its specimens' shadows and focus rings whole. */
 .specimens-grid { display: grid; grid-template-columns: repeat(var(--columns), auto); gap: var(--space-12) var(--space-24); align-items: center; max-width: calc(100% + 2 * var(--space-8)); margin: calc(-1 * var(--space-8)); padding: var(--space-8); overflow-x: auto; }
@@ -43,9 +68,14 @@
 .specimens-phone { --inset-top: var(--phone-inset-top); --inset-bottom: var(--phone-inset-bottom); width: 390px; min-width: 0; }
 .specimens-phone-top { --inset-bottom: 0px; }
 .specimens-phone-foot { --inset-top: 0px; }
+/* A page's own part, whose layout the window's width picks: as wide as the narrowest window that isn't a phone's. */
+.specimens-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-24); box-sizing: border-box; min-width: 768px; padding: 0 var(--space-32); }
+@media screen and (max-width: 767px) { .specimens-page { min-width: 0; padding: 0 var(--space-8); } }
 .specimens-crumbs { max-width: 460px; }
 .specimens-states:has(.specimens-shell, .specimens-menus) { row-gap: 0; max-width: none; }
 .specimens-menus { align-items: flex-start; padding-bottom: var(--space-32); }
 /* A page under it, scrolled as the window is. */
 .specimens-shell:has(> .specimens-under) { height: 560px; padding: 0; border-radius: var(--radius-xl); background: var(--color-bg-surface); }
 .specimens-under { box-sizing: border-box; height: 100%; padding: calc(var(--inset-top) + var(--space-24)) var(--space-24) calc(var(--inset-bottom) + var(--space-24)); overflow-y: auto; scroll-padding: var(--inset-top) 0 var(--inset-bottom); }
+/* An Arrival is as tall as its page, which it isn't here. */
+div.specimens-arrival > * { min-height: 0; }

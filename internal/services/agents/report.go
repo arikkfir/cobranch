@@ -62,15 +62,25 @@ type AgentSpend struct {
 	Provider string
 	Model    string
 	Cap      USD
-	// TaskCount counts its tasks queued in the span, and FailedOnCap and ActiveTaskCount those of them that failed on reaching its
-	// cap then, whatever it is now, and that are queued, running or waiting.
-	TaskCount       int64
-	FailedOnCap     int64
-	ActiveTaskCount int64
+	// TaskCount counts its tasks queued in the span, and Outcomes how they stand now.
+	TaskCount int64
+	Outcomes  TaskOutcomes
 	// Spent is what its calls in the span cost.
 	Spent USD
 	// Costliest is the task of those queued in the span that spent most in all, of those the viewer sees; nil for none.
 	Costliest *TaskCost
+}
+
+// TaskOutcomes counts tasks by how they stand: each is one of Succeeded, Failed, Cancelled or Active.
+type TaskOutcomes struct {
+	SucceededCount int64
+	FailedCount    int64
+	// CappedCount counts those of FailedCount that failed on spending the most their agent let them, whatever its cap is
+	// now.
+	CappedCount    int64
+	CancelledCount int64
+	// ActiveCount counts those queued, running or waiting.
+	ActiveCount int64
 }
 
 // TaskCost names one of the organization's tasks and what it spent in all.

@@ -98,6 +98,15 @@ func task(t agents.Task) Task {
 	if t.RunNumber != 0 {
 		out.Run = &t.RunNumber
 	}
+	if t.BranchNumber != 0 {
+		out.BranchNumber = &t.BranchNumber
+	}
+	if t.CapReached {
+		out.CapReached = &t.CapReached
+	}
+	if i := t.Issue; i != nil {
+		out.Issue = &TaskIssue{Number: i.Number, Identifier: i.Identifier, Title: i.Title, TaskIndex: i.TaskIndex}
+	}
 	if !t.StartedAt.IsZero() {
 		at := t.StartedAt.UTC()
 		out.StartedAt = &at
@@ -297,7 +306,7 @@ func (a api) RevokeAgentRole(ctx context.Context, req RevokeAgentRoleRequestObje
 
 // taskFilter reads a list's filter, page start and limit from its query.
 func taskFilter(p ListTasksParams) (agents.TaskFilter, int, error) {
-	f := agents.TaskFilter{AgentID: deref(p.AgentID), RepoID: deref(p.RepositoryID), BranchID: deref(p.BranchID)}
+	f := agents.TaskFilter{AgentID: deref(p.AgentID), RepoID: deref(p.RepositoryID), BranchID: deref(p.BranchID), IssueID: deref(p.IssueID)}
 	if p.State != nil {
 		for _, s := range *p.State {
 			f.States = append(f.States, agents.TaskState(s))
@@ -357,7 +366,7 @@ func taskLink(p ListTasksParams, f agents.TaskFilter, limit int, next int64) *st
 		return nil
 	}
 	query := url.Values{"cursor": {strconv.FormatInt(next, 10)}}
-	for name, id := range map[string]uuid.UUID{"agent": f.AgentID, "repositoryID": f.RepoID, "branchID": f.BranchID} {
+	for name, id := range map[string]uuid.UUID{"agent": f.AgentID, "repositoryID": f.RepoID, "branchID": f.BranchID, "issueID": f.IssueID} {
 		if id != uuid.Nil {
 			query.Set(name, id.String())
 		}
