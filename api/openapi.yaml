@@ -14242,6 +14242,19 @@ components:
         holderCount:
           type: integer
           description: How many principals (members, API keys, agents) hold it at the organization; only on the organization's list of roles.
+        holders:
+          $ref: "#/components/schemas/RoleHolders"
+    RoleHolders:
+      type: object
+      description: Who holds a role at the organization, counted by kind; only on the organization's list of roles.
+      required: [memberCount, agentCount, apiKeyCount]
+      properties:
+        memberCount:
+          type: integer
+        agentCount:
+          type: integer
+        apiKeyCount:
+          type: integer
     VisibilityChange:
       type: object
       description: The visibility an organization or a repository turns to.

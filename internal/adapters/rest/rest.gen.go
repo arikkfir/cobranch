@@ -8859,9 +8859,12 @@ type Role struct {
 	Description string `json:"description"`
 
 	// HolderCount How many principals (members, API keys, agents) hold it at the organization; only on the organization's list of roles.
-	HolderCount *int               `json:"holderCount,omitempty"`
-	Id          openapi_types.UUID `json:"id"`
-	Name        string             `json:"name"`
+	HolderCount *int `json:"holderCount,omitempty"`
+
+	// Holders Who holds a role at the organization, counted by kind; only on the organization's list of roles.
+	Holders *RoleHolders       `json:"holders,omitempty"`
+	Id      openapi_types.UUID `json:"id"`
+	Name    string             `json:"name"`
 
 	// OrgID The organization a custom role belongs to; absent on a built-in role.
 	OrgID       *openapi_types.UUID `json:"orgID,omitempty"`
@@ -8878,6 +8881,13 @@ type RoleChanges struct {
 
 	// Permissions Every permission it holds from now on, from the permissions listed at scope organization; at least one.
 	Permissions *[]string `json:"permissions,omitempty"`
+}
+
+// RoleHolders Who holds a role at the organization, counted by kind; only on the organization's list of roles.
+type RoleHolders struct {
+	AgentCount  int `json:"agentCount"`
+	ApiKeyCount int `json:"apiKeyCount"`
+	MemberCount int `json:"memberCount"`
 }
 
 // RoleInput A custom role's definition.
