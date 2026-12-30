@@ -12,6 +12,7 @@ import { icon } from "./icons.js";
 import { pause, readTagged, watchLists } from "./live.js";
 import { previewButton } from "./preview.js";
 import { render } from "./router.js";
+import { remoteName } from "./sentences/mirrors.js";
 import { base, follows, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
@@ -52,9 +53,6 @@ const count = (n) => n.toLocaleString();
 // many is a count of things in words, "1,204 files", as plural says it with the count grouped, or with words for a
 // word whose plural isn't its own with an s.
 const many = (n, word, words) => count(n) + (words && n !== 1 ? " " + words : plural(n, word).replace(/^\d+/, ""));
-// remoteName is a mirror's remote without its scheme and the user it signs in as, as the Mirrors tab names it.
-const remoteName = (m) => m.url.replace(/^[a-z]+:\/\/([^@/]*@)?/, "");
-
 // firstReads is what a check of scope reads, before it is public.
 const firstReads = ({ repo }) => repo
   ? "Before the repository opens to everyone, Cobranch reads all that a visitor would for secrets: its whole Git history, its runs and their logs, its issues, reviews and chats, and its deliveries. You decide each finding."
@@ -106,7 +104,7 @@ export async function publicationReport(scope, { at, fail }) {
   if (answer) lists.push([item, answer.tag]);
   const { check, findings } = answer ? answer.data : { check: null, findings: [] };
   const mirrors = mirrorsAnswer ? mirrorsAnswer.data.mirrors : [];
-  const names = new Map([...members.map((m) => [m.userID, m.displayName]), ...mirrors.map((m) => [m.principalID, "the mirror of " + remoteName(m)]), [me.id, "you"]]);
+  const names = new Map([...members.map((m) => [m.userID, m.displayName]), ...mirrors.map((m) => [m.principalID, "the mirror of " + remoteName(m.url)]), [me.id, "you"]]);
   // whoIs names a principal a check or a finding names: the viewer, a mirror by its remote, or a member, and nobody it
   // can't tell.
   const whoIs = (id) => names.get(id);
@@ -126,7 +124,7 @@ export async function publicationReport(scope, { at, fail }) {
 // findings to be decided, or, once it failed or found too much to be clean, a newer one.
 function waitingNotice(waiting, running, failed) {
   if (!waiting.length) return null;
-  const remotes = waiting.map(remoteName).join(", ");
+  const remotes = waiting.map((m) => remoteName(m.url)).join(", ");
   const verb = waiting.length === 1 ? " syncs" : " sync";
   const title = failed ? (waiting.length === 1 ? "A public mirror waits for a clean check" : plural(waiting.length, "public mirror") + " wait for a clean check")
     : waiting.length === 1 ? "A public mirror waits for this check" : plural(waiting.length, "public mirror") + " wait for this check";
