@@ -1,5 +1,5 @@
 -- Issue views: the views people save of an organization's issues, and the views each person pins
--- (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issue-management.mdx, "Saved views").
+-- (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issue-management.mdx, "Saved views").
 -- +goose Up
 
 -- A view that someone saved. A personal view belongs to its owner alone. A shared view belongs to the organization.

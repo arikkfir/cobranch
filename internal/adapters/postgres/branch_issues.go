@@ -15,7 +15,7 @@ import (
 )
 
 // The branches linked to issues
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issue-management.mdx, "Branches link to
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issue-management.mdx, "Branches link to
 // issues"): each of a branch's links is a row of branch_issues. The branch's text makes links: its name, which the push
 // worker and the creation of the issue it names read, and its description, which saving it reads too. A person links
 // and unlinks by hand. A link, an unlink and a change of verb move the issue as far as its least advanced branch, for

@@ -23,7 +23,7 @@ func (s *Service) leaseUntil() time.Time {
 // quarter of Lease it holds the delivery for another Lease, and it cancels work's context once it can't: another
 // controller holds the delivery, or the lease would lapse before it tries again. A pass that outlived the lease it took
 // would otherwise find another controller working the same delivery, each starting the same roots
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/root-causes/2026-12-15-vanished-root-pods.md).
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/root-causes/2026-12-15-vanished-root-pods.md).
 func (s *Service) keepLease(ctx context.Context, deliveryID uuid.UUID, heldUntil time.Time, work func(context.Context) error) (time.Time, error) {
 	workCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
