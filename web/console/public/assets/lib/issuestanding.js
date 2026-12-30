@@ -27,7 +27,7 @@ export function standingCard(page, { events, relations, branches }, journey) {
 
 // sentencePart is a part of the sentence as issueSentence answers it: words, or the link to the issue or the branch that they
 // name, in danger's ink for what blocks this one.
-function sentencePart(org, part) {
+export function sentencePart(org, part) {
   const { words = part, issue: key, branch, isBlocking } = part, href = key ? base + org.slug + "/issues/" + key : branch ? issueBranchHref(org, branch) : null;
   const said = href ? h("a", { class: "issue-standing-link", href, "data-nav": "", title: branch?.name }, words) : words;
   return isBlocking ? h("strong", { class: "issue-standing-blocker" }, said) : said;

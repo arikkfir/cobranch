@@ -4,7 +4,7 @@
 // (lib/viewconditions.js), a search in their text, what they group and sort by, and which properties show. A change shows
 // at once and lives in the address (lib/viewchange.js), and the bar offers to save it. A repository's tab shows the same
 // views, about the repository alone, and an epic's page those of its issues, in the order they were dragged into while the
-// view has no sort.
+// view has no sort, which it says under them (orderFoot).
 
 import { api } from "./api.js";
 import { openDialog } from "./dialog.js";
@@ -21,7 +21,7 @@ import { readTagged } from "./live.js";
 import { visiting } from "./organization.js";
 import { go, unlessLeft } from "./router.js";
 import { base, me } from "./state.js";
-import { addressOf, change, editsView, keepAddress, listedDefinition, offeredProperties, viewHref, widen, withConditions } from "./viewchange.js";
+import { addressOf, change, editsView, keepAddress, listedDefinition, offeredProperties, phoneWidth, viewHref, widen, withConditions } from "./viewchange.js";
 import { viewConditions } from "./viewconditions.js";
 import { isEmpty, isUnmatched, keptConditions, noneHint } from "./viewempty.js";
 import { noSuchView, viewHead } from "./viewhead.js";
@@ -33,12 +33,13 @@ import { lockItem, menuButton, menuDivider, menuItem, menuNote, popoverButton, s
 // issuesView is a view of org's issues, of those about repository on its tab, or of those of epic on its page, by its ID:
 // its head, its bar and the issues, as the address changes the view, which names itself there as it draws, from whatever
 // address it was drawn (issuePanel's onName). An epic's page shows view All issues
-// ungrouped, so its order shows whole. can is what the viewer may do at the organization. choicesRead are what the
+// ungrouped, so its order shows whole, with the few columns that it has the room for beside its conversation, and epicIssueCount
+// answers how many issues the epic has. can is what the viewer may do at the organization. choicesRead are what the
 // issues' menus offer (issueChoices), read when not given.
 //
 // Its parts share v: what it is of (org, repository, epic), the view, as saved and as shown, the search q, the issue its
 // panel shows (issueKey), a phone's quick choice (choiceID), what the viewer may do (can, orgCan), and, once its head has counted them, how its issues stand.
-export async function issuesView({ org, can: orgCan, repository = null, epic = null, choicesRead = issueChoices(org), viewID = "all" }) {
+export async function issuesView({ org, can: orgCan, repository = null, epic = null, epicIssueCount, choicesRead = issueChoices(org), viewID = "all" }) {
   const viewPath = "/orgs/" + org.slug + "/issue-views/" + encodeURIComponent(viewID);
   let answer;
   const listed = api("GET", "/orgs/" + org.slug + "/issue-views").then((d) => d.views).catch(() => []);
@@ -50,9 +51,9 @@ export async function issuesView({ org, can: orgCan, repository = null, epic = n
   }
   const [choices, views] = await unlessLeft(Promise.all([choicesRead, listed]));
   const can = issueCan(orgCan, choices.repositories);
-  const v = { org, can, orgCan, repository, epic, view: answer.data, viewTag: answer.tag, views, choices, error: failure(), standing: null, mineCount: null, blockedKey: null };
+  const v = { org, can, orgCan, repository, epic, epicIssueCount, view: answer.data, viewTag: answer.tag, views, choices, error: failure(), standing: null, mineCount: null, blockedKey: null };
   v.path = viewHref(org, v, v.view.id);
-  v.saved = savedDefinition(epic && v.view.id === "all" ? { definition: { ...v.view.definition, groupBy: [] } } : v.view);
+  v.saved = savedDefinition(epic && v.view.id === "all" ? { definition: { ...v.view.definition, groupBy: [], properties: epicProperties } } : v.view);
   const params = new URLSearchParams(location.search);
   v.shown = shownDefinition(v.saved, params);
   v.q = params.get("q")?.trim() || "";
@@ -65,7 +66,8 @@ export async function issuesView({ org, can: orgCan, repository = null, epic = n
   v.selection = { numbers: new Set(number ? [number] : []), anchor: number || null };
   v.head = viewHead(v);
   v.bar = viewBar(v);
-  v.body = issuesBody({ org, can, choices: v.choices, repository, epic, followKind: epic ? "epic" : "issues", viewID: v.view.id, fail: (err) => v.error.fail(err), empty: () => noneHint(v),
+  v.foot = orderFoot(v);
+  v.body = issuesBody({ org, can, choices: v.choices, repository, epic, followKind: epic ? "epic" : "issues", viewID: v.view.id, fail: (err) => v.error.fail(err), empty: () => noneHint(v), onDrag: (isDragging) => v.foot.show(isDragging),
     onChange: v.head.changed, onProperties: (properties) => change(v, { ...v.shown, properties }), selection: v.selection, onSelect: () => v.panel.show(), isPanelShown: () => !v.panel.el.hidden });
   v.panel = issuePanel({ org, can, choices: v.choices, selection: v.selection, onName: (identifier) => { v.issueKey = identifier; keepAddress(v, location.hash); }, onClose: () => {
     Object.assign(v.selection, { numbers: new Set(), anchor: null });
@@ -74,7 +76,26 @@ export async function issuesView({ org, can: orgCan, repository = null, epic = n
   } });
   v.head.refresh();
   await Promise.all([v.body.show(listedDefinition(v), v.q), v.panel.show(), v.head.read()]);
-  return [v.head.el, v.bar.el, v.error.el, h("div", { class: "issues-body" }, v.body.el, v.panel.el)];
+  return [v.head.el, v.bar.el, v.error.el, h("div", { class: "issues-body" }, v.body.el, v.panel.el), ...(epic ? [v.foot.el] : [])];
+}
+
+// epicProperties are what All issues shows of each issue on an epic's page.
+const epicProperties = ["identifier", "status", "branches", "assignee", "blocked_by"];
+
+// orderFoot says under an epic's issues what order they stand in: the epic's own, for a viewer who may drag them into another, or a
+// sort's, which hides it, with the way back. show(isDragging) draws it, as v shows its issues now, and says where one lands while it is
+// dragged. The board says it in its own place (lib/issueboard.js).
+function orderFoot(v) {
+  const el = h("div", { class: "view-foot" });
+  const show = (isDragging = false) => {
+    const { sort, layout } = v.shown, isShown = layout === "table" && v.standing?.issueCount > 0;
+    const words = !isShown ? null : isDragging ? "It lands where the line stands. Esc puts it back."
+      : sort.length ? "Sorted by " + sortWords(sort).toLowerCase() + ". The epic\u2019s own order is kept."
+        : v.standing.issueCount > 1 && !phoneWidth.matches && v.can("issues.write", v.epic) ? "Drag an issue up or down to place it. The order is the epic\u2019s, the same for everyone." : null;
+    el.hidden = !words;
+    el.replaceChildren(...(words ? [h("p", { class: "view-foot-words" }, words)] : []), ...(isShown && sort.length ? [ghostButton("Back to the epic\u2019s order", { size: "s", onclick: () => change(v, { ...v.shown, sort: [] }) })] : []));
+  };
+  return { el, show };
 }
 
 // issuesBody is a view's issues in one element, whatever their layout: as a table or as a board, each made of options
@@ -99,19 +120,20 @@ const maxSearch = 200;
 // viewBar is the bar of v: el; refresh(), which draws it again as v shows its issues now; showStanding(), which only shows
 // or hides what goes by how many there are, once v has counted them, so that a chip keeps the focus and its open editor;
 // openerOf(n), the button that opens the editor of the condition at n; and focusCondition(property), which gives the focus
-// to that of the condition on property. In it are, first, what decides which issues show, Table or Board, the conditions,
+// to that of the condition on property; and clear(), which takes away every condition and the search. In it are, first, what decides which issues show, Table or Board, the conditions,
 // Filter and the search; then how they show: that the view is changed, Match, once there are several conditions to meet,
-// Group, Sort, Labels and Properties. While nothing matches, Clear all takes away every condition and the search. A list
-// with no issue to show has no bar.
+// Group, Sort, Labels and Properties. While nothing matches, Clear all does what clear() does, but on an epic's page, whose list
+// says it in its place. A list with no issue to show has no bar.
 function viewBar(v) {
   const layout = segmentedControl("Layout", [{ value: "table", words: "Table", glyph: "table" }, { value: "board", words: "Board", glyph: "kanban" }], v.shown.layout, (picked) => change(v, laidOut(v.saved, v.shown, picked)));
   const conditions = viewConditions(v), search = searchPart(v);
-  const clear = ghostButton("Clear all", { onclick: () => {
+  const clearAll = () => {
     v.q = "";
     search.clear();
     change(v, withConditions(v, keptConditions(v)));
     conditions.add.focus();
-  } });
+  };
+  const clear = ghostButton("Clear all", { onclick: clearAll });
   const note = h("div", { class: "view-note" });
   const match = menuButton(settingButton("Match", "", { glyph: "list-filter" }), () => matchItems(v), { name: "Match" });
   const group = popoverButton(settingButton("Group", "", { glyph: "layers" }), () => groupPanel(v), { name: "Group" });
@@ -122,7 +144,8 @@ function viewBar(v) {
     h("div", { class: "view-bar-part" }, note, match, group, sort, labels, properties));
   const showStanding = () => {
     el.hidden = isEmpty(v);
-    clear.hidden = !isUnmatched(v);
+    clear.hidden = Boolean(v.epic) || !isUnmatched(v);
+    if (v.epic) v.foot?.show();
   };
   const refresh = () => {
     const { filter, groupBy, sort: keys } = v.shown;
@@ -135,7 +158,7 @@ function viewBar(v) {
     showSetting(sort, "Sort", sortWords(keys, Boolean(v.epic)));
   };
   refresh();
-  return { el, refresh, showStanding, openerOf: conditions.openerOf, focusCondition: (property) => conditions.openerOf(v.shown.filter.conditions.findIndex((c) => c.property === property)).focus() };
+  return { el, refresh, showStanding, clear: clearAll, openerOf: conditions.openerOf, focusCondition: (property) => conditions.openerOf(v.shown.filter.conditions.findIndex((c) => c.property === property)).focus() };
 }
 
 // searchPart is the search of v's bar, which finds the text of the issues' subject lines and descriptions as it is typed

@@ -110,6 +110,8 @@ test("how an issue stands, beside its identifier on a phone", async (t) => {
     { name: "an agent whose work ended", issue: { assignee, drive: { state: "ended" } }, want: { words: "12 min ago", tone: "neutral" } },
   ];
   for (const { name, issue, want } of cases) await t.test(name, () => assert.deepEqual(issueStanding({ updatedAt, ...issue }), want));
+  const inEpic = [[{ status: "todo" }, "Todo", "neutral"], [{ status: "delivered" }, "Delivered", "neutral"], [{ status: "in_progress", assignee, drive: { state: "needs_you", needs: "approval" } }, "Its plan waits", "warning"], [{ status: "in_progress", assignee, drive: { state: "working" } }, "Builder is working", "ai"]];
+  for (const [issue, words, tone] of inEpic) await t.test("in its epic: " + words, () => assert.deepEqual(issueStanding({ updatedAt, ...issue }, { isInEpic: true }), { words, tone }));
 });
 
 test("what dragging a card of a board does", async (t) => {

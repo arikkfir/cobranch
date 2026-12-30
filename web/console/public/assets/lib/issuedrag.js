@@ -42,8 +42,8 @@ export async function placeItem(t, leaf, number, place) {
 // targetIn(leaf, e) answers what a drop on the group leaf changes, with its place when it has one, or null when nothing.
 // showOver(leaf) shows the group that takes the issue, null for none, and drop(drag, target) hears the drop, each target
 // with its leaf. draggingClass is the class of the element being dragged, which t.drag holds as { leaf, issue, el }
-// while it is.
-export function takeDrags(t, { boxSelector, draggingClass, targetIn, showOver = () => null, drop }) {
+// while it is, and liftedClass that of what follows the pointer. t.onDrag hears when a drag begins and ends.
+export function takeDrags(t, { boxSelector, draggingClass, liftedClass = draggingClass, targetIn, showOver = () => null, drop }) {
   const { root } = t;
   t.drag = null;
   // The element that the line shows beside, and the line's class there.
@@ -71,7 +71,12 @@ export function takeDrags(t, { boxSelector, draggingClass, targetIn, showOver = 
     t.busyCount++;
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData("text/plain", t.drag.issue.identifier);
-    setTimeout(() => { if (t.drag?.el === el) el.classList.add(draggingClass); });
+    el.classList.add(liftedClass);
+    setTimeout(() => {
+      el.classList.remove(liftedClass);
+      if (t.drag?.el === el) el.classList.add(draggingClass);
+    });
+    t.onDrag?.(true);
   };
   const end = () => {
     if (!t.drag) return;
@@ -79,6 +84,7 @@ export function takeDrags(t, { boxSelector, draggingClass, targetIn, showOver = 
     t.drag = null;
     t.busyCount--;
     show(null);
+    t.onDrag?.(false);
   };
   root.addEventListener("dragstart", begin);
   for (const over of ["dragenter", "dragover"]) {

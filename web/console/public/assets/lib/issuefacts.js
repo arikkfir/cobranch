@@ -78,6 +78,9 @@ export const assigneeItems = ({ members, agents }, assigneeID, choose) => [
 // saying how each is marked.
 export const labelChoices = (labels, marks) => labels.map((l) => ({ id: l.id, name: l.name, words: labelPill(l), title: l.description, ...marks(l) }));
 
+// leadValue is an epic's assignee on its page, who leads it.
+const leadValue = ({ assignee }) => (assignee ? [principalAvatar(assignee), assignee.displayName + " leads it"] : [unclaimedAvatar(), noValue("Nobody leads it")]);
+
 // issueProperties are the properties of page's issue (issueContext), in the order that its page and the side panel show them, each
 // its name, el, which shows it, and isSet, whether the issue has one. For a viewer with issues.write, el is a Value button of
 // size that opens a Menu of its choices, checked as the issue stands, and saves a pick at once, showing it saving
@@ -97,7 +100,7 @@ function issueProperties(page, size, shown) {
     { name: "Status", isSet: true, el: changed("Status", propertyValue("status", issue), (choose) => statusItems(page, choose)) },
     listed("Priority", "priority"),
     listed("Size", "estimate"),
-    { name: "Assignee", isSet: Boolean(issue.assignee), el: changed("Assignee", propertyValue("assignee", issue), (choose) => assigneeItems({ members, agents: offered }, issue.assignee?.id ?? null, choose)) },
+    { name: "Assignee", isSet: Boolean(issue.assignee), el: changed("Assignee", issue.kind === "epic" && shown === aloneValue ? leadValue(issue) : propertyValue("assignee", issue), (choose) => assigneeItems({ members, agents: offered }, issue.assignee?.id ?? null, choose)) },
     { name: "Labels", isSet: labelIDs.length > 0, el: labelsEl },
     issue.kind === "epic" ? null : { name: "Epic", isSet: Boolean(issue.epic), el: epicOf(page, epics, write, size) },
     { name: "Repository", isSet: true, el: repositoryOf(page, repositories, size) },

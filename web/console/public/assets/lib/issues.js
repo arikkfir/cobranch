@@ -58,10 +58,10 @@ export function blockedByMark(issue, { brief = false } = {}) {
 }
 
 // agentMark is the mark of an issue that an agent works on: where it stands (agentStates), such as that it waits for a
-// person; null for an issue without one, and once its work ended.
-export function agentMark(issue) {
+// person, the viewer where they may answer it (directs); null for an issue without one, and once its work ended.
+export function agentMark(issue, directs = true) {
   const state = agentStates[agentStateOf(issue.drive)];
-  return state ? issueMark(state.word, { tone: state.tone, glyph: state.icon, title: state.says }) : null;
+  return state ? issueMark(state === agentStates.needs_you && !directs ? "Waits" : state.word, { tone: state.tone, glyph: state.icon, title: state.says }) : null;
 }
 // agentStateWord is where an issue's agent stands (agentStates), as a Status word.
 export const agentStateWord = (state) => statusWord(agentStates[state].tone, agentStates[state].icon, agentStates[state].word);

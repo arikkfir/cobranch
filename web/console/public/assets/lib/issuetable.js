@@ -7,13 +7,16 @@
 // issues.write. A click on a row picks its issue, which opens beside the table, Shift a range and ⌘, Ctrl or the row's box
 // one more; the arrow keys move from row to row, and Enter or a click on its identifier opens an issue's page. Beside the
 // side panel, the table leaves out the last columns, those it has no room for, rather than scroll sideways. On an epic's
-// page, without a sort, dragging a row moves it within its group (lib/issuedrag.js). The viewer moves a column by dragging
+// page, without a sort, dragging a row moves it within its group (lib/issuedrag.js), and a plan that waits for a yes stands under its
+// issue's row (lib/epicplans.js). The viewer moves a column by dragging
 // its name and resizes it by dragging its edge; this browser keeps each view's widths. On a phone each issue is two lines,
 // which say what it waits for.
 
+import { directsAgents } from "./agentatwork.js";
 import { worksIn } from "./agent.js";
 import { copyBranchName } from "./code.js";
 import { h, putChildren } from "./dom.js";
+import { planRow } from "./epicplans.js";
 import { since, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
 import { assigneeItems, choiceItems, labelChoices, propertyValue } from "./issuefacts.js";
@@ -30,7 +33,7 @@ import { issueBranchIcon, issueStatuses, issueStatusIcon } from "./statusicons.j
 import { branchStops } from "./stops.js";
 import { subjectLine } from "./subjectline.js";
 import { ghostButton, valueButton } from "./ui/actions.js";
-import { cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell, draggedColumnClass, draggedRowClass, dropLineClasses, groupRow, menuCell, noteRow,
+import { cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell, draggedColumnClass, draggedRowClass, dropLineClasses, groupRow, liftedRowClass, menuCell, noteRow,
   selectedRowClass, table, tableBody, tableRow, tickCell, tickColumn, timeCell } from "./ui/data.js";
 import { checkbox } from "./ui/forms.js";
 import { choicesButton, menuButton, showSaving } from "./ui/overlay.js";
@@ -45,7 +48,7 @@ import { besideWidth, phoneWidth } from "./viewchange.js";
 // what went wrong. isPanelShown() is whether the side panel shows. selection and onSelect are the issues selected (createGroups), which mark() shows again once
 // something else changed them. stop() stops following the groups.
 export function issueTable({ org, viewID, ...options }) {
-  const t = createGroups({ org, ...options, root: h("div"), sync, box: () => tableBody(), itemOf: issueRow, noteOf, selectedClass: selectedRowClass });
+  const t = createGroups({ org, ...options, root: h("div"), sync, box: () => tableBody(), itemOf: issueRow, underOf: options.epic ? (t, i) => planRow(t, i, columnCount(t)) : null, noteOf, selectedClass: selectedRowClass });
   // opened holds whether each group that the viewer opened or closed is open, by its key.
   t.opened = new Map();
   t.widthsKey = "cobranch.issue-columns." + org.id + "." + viewID;
@@ -54,7 +57,7 @@ export function issueTable({ org, viewID, ...options }) {
   new ResizeObserver(() => fitColumns(t)).observe(t.root);
   t.root.addEventListener("click", (e) => clickedIssue(t, e));
   t.root.addEventListener("keydown", (e) => keyed(t, e));
-  takeDrags(t, { boxSelector: "tbody", draggingClass: draggedRowClass, drop: ({ leaf, issue }, { place }) => placeItem(t, leaf, issue.number, place), targetIn: (leaf, e) => {
+  takeDrags(t, { boxSelector: "tbody", draggingClass: draggedRowClass, liftedClass: liftedRowClass, drop: ({ leaf, issue }, { place }) => placeItem(t, leaf, issue.number, place), targetIn: (leaf, e) => {
     const place = leaf === t.drag.leaf ? placeIn(t, leaf, t.drag.issue.number, e.clientY) : null;
     return place && { place };
   } });
@@ -302,13 +305,13 @@ export function issueCell(t, i) {
   const shown = t.shown.properties, columns = shownColumns(t);
   return cell(cellIssue([columns.includes("status") ? null : issueStatusIcon(issueStatuses[i.status]), epicIcon(i)], shown.includes("identifier") ? issueKeyLink(t.org, i) : null,
     subjectLine(i.title), [columns.includes("epic") || t.epic ? null : epicLink(t.org, i), shown.includes("blocked_by") ? blockedByMark(i, { brief: true }) : null,
-      columns.includes("agent") ? null : agentMark(i)]), { wide: true });
+      columns.includes("agent") ? null : agentMark(i, directsAgents((p) => t.can(p, i)))]), { wide: true });
 }
 
 // linesCell is an issue on a phone: its status, its subject line over its identifier and how it stands (issueStanding),
 // and whom it is assigned to.
 function linesCell(t, i) {
-  const { word, tone, icon: glyph } = issueStatuses[i.status], { words, tone: standingTone } = issueStanding(i);
+  const { word, tone, icon: glyph } = issueStatuses[i.status], { words, tone: standingTone } = issueStanding(i, { isInEpic: Boolean(t.epic) });
   return cell(cellLed(statusIcon(tone, glyph, null, { role: "img", "aria-label": word }), [cellLines(subjectLine(i.title), [epicIcon(i), issueKeyLink(t.org, i), " ", cellSays(standingTone, words)]),
     i.assignee ? principalAvatar(i.assignee, { size: 28, alone: true }) : unclaimedAvatar(null, { size: 28 })]), { wide: true });
 }

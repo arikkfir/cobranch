@@ -234,9 +234,9 @@ function barsUnder(head, label, days, { tone = "inverse", stack = null, class: l
 }
 
 // The classes of a row that a page changes as it goes: of the one that a pane shows or a person picked, and of the one
-// that is dragged, as draggedColumnClass is of a column's name. dropLineClasses are those of the row, of the column's name,
+// that is dragged, as draggedColumnClass is of a column's name, with liftedRowClass on the row that follows the pointer. dropLineClasses are those of the row, of the column's name,
 // or of the card on a board, before or after which it would land.
-export const selectedRowClass = "row-selected", draggedRowClass = "row-dragging", draggedColumnClass = "column-dragging";
+export const selectedRowClass = "row-selected", draggedRowClass = "row-dragging", liftedRowClass = "row-lifted", draggedColumnClass = "column-dragging";
 export const dropLineClasses = { before: "drop-line-before", after: "drop-line-after" };
 
 // actionsColumn is the column of a table that holds its rows' actions, which only assistive technology names, and

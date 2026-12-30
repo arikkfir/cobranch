@@ -8,6 +8,7 @@
 // place among the cell's (lib/issuedrag.js); elsewhere cards keep the view's sort. A click selects a card, Shift a range and ⌘ or Ctrl one more; the arrow keys move the selection between
 // cards and columns, and Enter or a click on its identifier opens an issue.
 
+import { directsAgents } from "./agentatwork.js";
 import { api } from "./api.js";
 import { h, putChildren } from "./dom.js";
 import { since, whenExactly } from "./format.js";
@@ -80,7 +81,7 @@ async function sync(t, first = false) {
   t.canvas.style.setProperty("--issues-board-columns", String(columns.length));
   t.grid.classList.toggle("issues-board-lanes", Boolean(lanes));
   putChildren(t.grid, [...heads, ...rows.flat(Infinity)]);
-  putChildren(t.canvas, [t.grid, ...(mayDrag(t) ? [h("p", { class: "issues-board-hint" }, dragSentence(t.shown.groupBy))] : [])]);
+  putChildren(t.canvas, [t.grid, ...(mayDrag(t) ? [h("p", { class: "issues-board-hint" }, dragSentence(t.shown.groupBy, handOrdered(t)))] : [])]);
   putChildren(t.root, [t.canvas]);
   await placeLeaves(t, wanted, first);
 }
@@ -115,7 +116,7 @@ export function cardOf(t, i, saving = false) {
     subject: subjectLine(i.title),
     epic: shows("epic") && i.epic ? cardFact(propertyIcon("epic"), subjectLine(i.epic.title)) : null,
     progress: shows("progress") && i.progress ? progressMeter(i.progress) : null,
-    marks: [shows("blocked_by") ? blockedByMark(i) : null, agentMark(i)].filter(Boolean),
+    marks: [shows("blocked_by") ? blockedByMark(i) : null, agentMark(i, directsAgents((p) => t.can(p, i)))].filter(Boolean),
     labels: shows("labels") ? i.labels.map(labelPill) : [],
     facts: t.shown.properties.filter(shows).map((p) => factOf(t, i, p)).filter(Boolean),
     branches: [...branches.slice(0, shownBranchCount).map((b) => cardBranch(issueBranchIcon(b), issueBranchLink(t.org, i, b))), moreCount > 0 ? cardMore("+" + moreCount + " more branch" + (moreCount === 1 ? "" : "es")) : null].filter(Boolean),

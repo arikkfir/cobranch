@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { answers, app, asked, sent, settled } from "./support/shell.js";
 
-globalThis.IntersectionObserver = class { observe() {} disconnect() {} };
+globalThis.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
 const { orgPages } = await import("../public/assets/lib/assets.js");
 const { showIssue } = await import("../public/assets/lib/issuepage.js");
 const { frame } = await import("../public/assets/lib/layout.js");
@@ -143,6 +143,26 @@ test("a change saves from the version the page shows, and the page draws itself 
   assert.match(wordsOf(main.querySelector(".issue-facts")), /^Todo\s?Low/);
 });
 
+test("an epic's page says how far its issues are, and shows them under its description", async (t) => {
+  const its = [{ ...issue, id: "i3", number: 3, identifier: "ACME-3", title: "Fold the log", status: "delivered" }, { ...issue, id: "i4", number: 4, identifier: "ACME-4", title: "Search the log" }];
+  const cases = [
+    { name: "a writer", viewer: "writer", parts: ["issue-head", "card", "issue-text", "epic-section", "Relations", "Files", "What happened"], says: /^One of two issues is delivered\. ACME-4 is next, and nobody has it\./ },
+    { name: "a reader", viewer: "reader", parts: ["issue-head", "card", "issue-text", "epic-section", "What happened"], says: /^One of two issues is delivered\. ACME-4 is next, and nobody has it\./ },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      answersFor({ kind: "epic", status: "in_progress", statusOrigin: "issues" });
+      Object.assign(answers, { "/orgs/acme/issues": { issues: its }, "/orgs/acme/issues/groups": { count: 2, groups: [] }, "/orgs/acme/issue-views": { views: [] },
+        "/orgs/acme/issue-views/all": { id: "all", name: "All issues", builtIn: true, definition: { layout: "table", filter: { match: "all", conditions: [] }, groupBy: [], sort: [], properties: ["status"], groupLayout: "grids", emptyGroupsShown: false } } });
+      const main = await show(c.viewer);
+      await settled();
+      assert.deepEqual(main.children.filter((el) => !el.hidden).map((el) => (["issue-head", "card", "issue-text", "epic-section"].includes(el.className) ? el.className : el.querySelector("h2")?.textContent)), c.parts);
+      assert.match(wordsOf(main.querySelector(".issue-standing")), c.says);
+      assert.deepEqual(main.querySelectorAll(".epic-part").map((part) => part.getAttribute("title")), ["ACME-3 Delivered", "ACME-4 Todo"]);
+    });
+  }
+});
+
 test("an issue that isn't there says so, with the way back that the viewer has", async (t) => {
   for (const [viewer, words, href] of [["reader", "Back to the issues", "/acme/issues"], ["visitor", "Back to the repositories", "/acme"]]) {
     await t.test(viewer, async () => {
@@ -153,4 +173,20 @@ test("an issue that isn't there says so, with the way back that the viewer has",
       assert.deepEqual([wordsOf(back), back.getAttribute("href")], [words, href]);
     });
   }
+});
+
+test("an epic's long description folds until its reader unfolds it", async () => {
+  let tell = null;
+  globalThis.ResizeObserver = class { constructor(callback) { tell = callback; } observe() {} unobserve() {} disconnect() {} };
+  answersFor({ kind: "epic", status: "backlog", statusOrigin: "issues" });
+  Object.assign(answers, { "/orgs/acme/issues/groups": { count: 0, groups: [] }, "/orgs/acme/issue-views": { views: [] },
+    "/orgs/acme/issue-views/all": { id: "all", name: "All issues", builtIn: true, definition: { layout: "table", filter: { match: "all", conditions: [] }, groupBy: [], sort: [], properties: ["status"], groupLayout: "grids", emptyGroupsShown: false } } });
+  const main = await show("writer"), text = main.querySelector(".issue-text"), box = text.children[0], rest = text.querySelector("button");
+  for (const [scrollHeight, hidden] of [[196, true], [400, false]]) {
+    Object.assign(box, { scrollHeight, clientHeight: 192 });
+    tell();
+    assert.equal(rest.hidden, hidden);
+  }
+  rest.click();
+  assert.deepEqual([box.className, text.querySelector("button")], ["", null]);
 });

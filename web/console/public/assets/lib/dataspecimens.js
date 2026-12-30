@@ -11,7 +11,7 @@ import { section, states } from "./specimens.js";
 import { ghostButton, iconButton, secondaryButton, valueButton } from "./ui/actions.js";
 import { card, listOf, listRow } from "./ui/containers.js";
 import { actionsCell, actionsColumn, amountCell, amountMeter, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays,
-  cellTags, codeCell, columnsOfStops, draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, historyOf, historyStep, issueCard, limitTone, lineOfStops, lowBars, lowMeter, menuCell,
+  cellTags, codeCell, columnsOfStops, draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, historyOf, historyStep, issueCard, liftedRowClass, limitTone, lineOfStops, lowBars, lowMeter, menuCell,
   meter, mutedCell, noteRow, numberCell, numberedSteps, objectChange, objectChanges, outcomes, part, partsOf, pickedCardClass, rail, railRow, railRows, rowOfCounts, shareMeter, statistic, statistics, stopRow, stopRows, table, tableBody,
   tableRow, takingCellClass, tickCell, tickColumn, timeCell } from "./ui/data.js";
 import { checkbox } from "./ui/forms.js";
@@ -125,7 +125,7 @@ const cells = [["Text", cell("Production")], ["Link pointed at", cell(h("a", { h
   ["Tags", cell(cellTags([pill("bug", { tone: "danger" }), pill("api", { tone: "info" })]))], ["Progress", cell(shareMeter("Issues delivered", 7 / 12, "7 of 12", { tone: "success", fill: true }))],
   ["Menu", menuCell(valueButton("High", { size: "xs" }))], ["Time", timeCell("35 min ago")], ["Tick", tickCell(checkbox({ "aria-label": "Pick KF-42" }))], ["Actions", actionsCell([ghostButton("Rotate", { size: "xs" }), iconButton("ellipsis", "More")])]];
 // rows are the Table row in each of its states, by the state's name.
-const rows = [["Default", {}], ["Hover", { "data-held": "hover" }], ["Selected", { selected: true }], ["Muted", { muted: true }], ["Dragging", { class: draggedRowClass }], ["Drop before", { class: dropLineClasses.before }], ["Drop after", { class: dropLineClasses.after }]]
+const rows = [["Default", {}], ["Hover", { "data-held": "hover" }], ["Selected", { selected: true }], ["Muted", { muted: true }], ["Dragging", { class: draggedRowClass }], ["Lifted", { class: liftedRowClass }], ["Drop before", { class: dropLineClasses.before }], ["Drop after", { class: dropLineClasses.after }]]
   .map(([name, state]) => tableRow([cell(name), cell("Rotate the signing keys"), cell(noa()), mutedCell("35 min ago"), numberCell("12")], state));
 const inReview = () => [groupIcon(issueStatuses.in_review), "In review", 2];
 
@@ -138,7 +138,7 @@ const namesOnPage = () => onPage("Names on its page", tableBody(), [["Default", 
 // issueRow is a row of it, whose issue is named after the row's state.
 const issueRow = (subject, attrs = {}) => tableRow([tickCell(checkbox({ "aria-label": "Pick " + subject, checked: attrs.selected })), cell(cellIssue([issueStatusIcon(issueStatuses.in_progress)], issueKey("KF-42"), subject, [blockedByMark({ blockedBy: ["KF-57"] }, { brief: true })]), { wide: true }),
   menuCell(valueButton([icon("signal-high"), "High"], { size: "xs" })), codeCell(cellBranch(branchStatusIcon({ tone: "neutral" }), h("a", { href: "#" }, "#412"), lineOfStops("The stops of feature/push-worker", upTo(3, "agent"), { size: "mini" }), iconButton("copy", "Copy branch name feature/push-worker"))), timeCell("35 min ago")], attrs);
-const rowsOnPage = () => [["Default", {}], ["Pointed at", { "data-held": "hover" }], ["Picked", { selected: true }], ["Focused", { "data-held": "focus" }], ["Dragging", { class: draggedRowClass }], ["Drop before", { class: dropLineClasses.before }], ["Drop after", { class: dropLineClasses.after }]]
+const rowsOnPage = () => [["Default", {}], ["Pointed at", { "data-held": "hover" }], ["Picked", { selected: true }], ["Focused", { "data-held": "focus" }], ["Dragging", { class: draggedRowClass }], ["Lifted", { class: liftedRowClass }], ["Drop before", { class: dropLineClasses.before }], ["Drop after", { class: dropLineClasses.after }]]
   .map(([subject, state]) => issueRow(subject, state));
 // groupsOnPage are its Table group in each state, apart or in a tree, and what stands in the place of rows that load, or
 // that failed to.

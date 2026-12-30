@@ -222,7 +222,7 @@ function drawnConversation() {
 }
 function drawnData() {
   const { actionsCell, amountCell, amountMeter, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, columnsOfStops, cellBranch, cellIssue, cellLed, cellLines, cellNothing,
-    cellSays, cellTags, codeCell, draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, historyOf, historyStep, issueCard, lineOfStops, lowBars, lowMeter, menuCell, meter, mutedCell,
+    cellSays, cellTags, codeCell, draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, historyOf, historyStep, issueCard, liftedRowClass, lineOfStops, lowBars, lowMeter, menuCell, meter, mutedCell,
     noteRow, numberCell, numberedSteps, objectChange, objectChanges, outcomes, part, partsOf, pickedCardClass, rail, railRow, railRows, rowOfCounts, shareMeter, statistic, statistics, stopRow, stopRows, table, tableBody,
     tableRow, takingCellClass, tickCell, tickColumn, timeCell } = data;
   const states = ["done", "live", "now", "agent", "needs-you", "ready", "failed", "dry", "next"].map((state) => ({ state, word: "Stop", note: "Now" }));
@@ -239,7 +239,7 @@ function drawnData() {
     meter("Storage", "43", " of 50 GiB", 0.86), shareMeter("Storage", 0.86, "86%", { fill: true }), shareMeter("Storage", 0.86, "86%", { row: true }), amountMeter("Spend", "$4.10", 0.4), lowMeter("Go", 0.71, "71%"), rowOfCounts("Now", [{ glyph: "bot", amount: "6", words: "agents", href: "/agents" }]), figure("Open issues", "9", "2 blocked", { large: true }), statistics(statistic("31", "branches merged")), lowBars("Commits", "3 commits", [{ name: "Today", amount: 3, says: "3 commits" }]),
     ...[[1, 0, 2], [0, 0, 3]].map((amounts) => bars("Tasks", "3", "in 3 days", amounts.map((amount) => ({ name: "Today", amount, says: amount + " tasks" })))),
     bars("Commits", "3", "in 2 days", [[1, 0], [1, 1]].map((amounts) => ({ name: "Today", amounts, says: "Some" })), { stack: [{ tone: "inverse", words: "2 by people" }, { tone: "ai", words: "1 by agents", agent: true }] }),
-    table("Runs", [{ name: "Spend", sorted: "descending", sort() {}, resize() {} }], tableBody([tableRow([], { selected: true }), tableRow([], { muted: true }), ...[draggedRowClass, ...Object.values(dropLineClasses)].map((state) => tableRow([], { class: state }))]), { fixed: true, cut: true }),
+    table("Runs", [{ name: "Spend", sorted: "descending", sort() {}, resize() {} }], tableBody([tableRow([], { selected: true }), tableRow([], { muted: true }), ...[draggedRowClass, liftedRowClass, ...Object.values(dropLineClasses)].map((state) => tableRow([], { class: state }))]), { fixed: true, cut: true }),
     ...[actionsCell, amountCell, codeCell, menuCell, mutedCell, numberCell].map((build) => build("")), cell([cellNothing(), cellLines("api", "Serves"), cellLed("", "Builder"), cellIssue([], "KF-42", "Show pushes"), cellBranch("main"), cellTags([])], { wide: true, cut: true }),
     boardColumn(icon("eye"), "In review", 2, { onward: true }), boardLane(icon("user"), "Needs you", 2), boardCell([], { class: takingCellClass }), boardNote("circle-x", "These issues didn’t load.", { failed: true }),
     issueCard({ head: [icon("minus"), "KF-42"], end: "In review", subject: "Show pushes", epic: cardFact(icon("boxes"), document.createElement("code")), marks: ["Blocked"], labels: ["bug"], facts: [cardFact("", "Today")],

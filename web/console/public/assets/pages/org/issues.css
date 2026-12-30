@@ -45,16 +45,22 @@
 .issue-description { display: flex; flex-direction: column; gap: var(--space-12); }
 .issue-artifact-offers { display: grid; gap: var(--space-10); }
 .issue-marks { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); min-width: 0; }
-/* An epic's issues on its page: their heading, how many are delivered and Add issue, over the Meter, then the view of them.
-   Its board is as high as the window leaves under them, and 480px at least. */
+/* An epic's issues on its page, a view of them. Its board is as high as the window leaves under them, and 480px at least. */
 .epic-section { display: flex; flex-direction: column; gap: var(--space-16); min-width: 0; }
-.epic-section-head { display: flex; flex-direction: column; gap: var(--space-12); }
 .epic-section > .issues-body:has(.issues-board) { flex: none; height: max(480px, calc(100dvh - var(--inset-top) - var(--inset-bottom) - 256px)); }
+/* A plan that waits, under its issue's row, across the columns from the issue's own on: a line, or the plan once it is open. */
+.epic-plan-row > td.epic-plan-cell { height: auto; padding: 0 var(--space-16) var(--space-10) calc(var(--space-16) + var(--space-28)); }
+tbody > .epic-plan-row:hover > td.epic-plan-cell { background: none; }
+.epic-plan-line { display: flex; align-items: center; gap: var(--space-10); min-height: var(--space-48); box-sizing: border-box; padding: var(--space-8) 0; color: var(--color-fg-muted); }
+.epic-plan-line.tone-warning { padding: var(--space-8) var(--space-8) var(--space-8) var(--space-14); border-radius: var(--radius-xl); background: var(--color-status-warning-bg); color: var(--color-status-warning-fg); }
+.epic-plan-words { flex: 1; min-width: 0; margin: 0; font: var(--text-small-medium); overflow-wrap: anywhere; }
 /* In the side panel the Meter lies between the section's header and its issues. */
 .issue-panel .epic-meter { padding: var(--space-4) 0 var(--space-8); }
 @media screen and (max-width: 767px) {
   .issues-body { margin-top: calc(var(--space-20) - var(--space-24)); }
   .issues-board { --issues-board-room: var(--space-16); }
+  .epic-section > .issues-body { margin-top: 0; }
+  .epic-plan-row > td.epic-plan-cell { padding: 0 0 var(--space-8); }
   /* On a phone it covers the page between the header and the bar, and its ground goes on behind both. */
   .issue-panel { inset: var(--inset-top) 0 var(--inset-bottom); width: auto; border-radius: 0; box-shadow: 0 0 0 var(--inset-bottom) var(--color-bg-surface); }
 }

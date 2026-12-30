@@ -137,9 +137,33 @@ stateDiagram-v2
 - **An issue that nobody placed** comes after those somebody did, by its number.
 - **An issue that leaves the epic and comes back** takes its old place, if nobody placed an issue meanwhile. Otherwise it comes last.
 - **The order is no event.** The epic's activity log and webhooks stay quiet about a drag. The audit log records it, with who did it.
-- **The page's own parts stay:** how many issues are delivered, the bar, and Add issue. The issues take the page's full width, under the description and the properties, so a view has the room it has on Issues.
+- **The issues stand in the page's own column,** under the description, with the conversation beside them. They start as a table of the status, the branches and who has each. The page scrolls, and a view has the room it needs once the conversation is tucked away.
 - **What every issue here shares is left out** of the columns and the filters: the epic, the kind and the progress. The view Epics isn't offered either.
 - **A view under an epic has an address of its own,** `/<org>/issues/ACME-70/views/<view>`, so a link opens the epic as its sender saw it. A saved view is the same one that Issues shows. With no sort it lists the newest first there, and the epic's order here.
+
+## What the page says first
+
+An epic is as far as its issues are, so its page opens with that ([KFIRS-939](https://cobranch.app/kfirs/issues/KFIRS-939)): one sentence, then a bar with a part for each issue, in the epic's order.
+
+```mermaid
+flowchart TB
+  issues["The epic's issues,<br/>without those Canceled or Duplicate"] --> many{"How many?"}
+  many -- "up to 7" --> named["A part for each, with its key and status.<br/>The sentence names what moves"]
+  many -- "up to 60" --> parts["A part for each, named under the pointer.<br/>The sentence and a row under the bar count"]
+  many -- "more" --> shares["A part for each status,<br/>as wide as its share"]
+```
+
+- **What needs somebody comes right after the count.** What waits for a person comes first, for whoever may answer it. For everyone else, and while nothing waits, it is what is Blocked.
+- **A part takes the colour of its issue's status.** It is violet while an agent works on the issue, and amber while the issue waits for a person.
+- **An issue that the viewer may not read is never named or counted.** Where all that they read is delivered and the epic isn't, the page says that one they may not see keeps it open.
+- **A plan that waits stands under its issue's row,** and opens there. A yes, or what should change, is given without leaving the epic. A reader reads the plan and answers nothing.
+- **An agent that leads an epic starts nothing yet,** and the page says so, until [the next section](#an-agent-leads-an-epic) is built.
+- **A long description folds after eight lines,** so the issues stay near the top.
+- **What the epic spent isn't shown yet.** The API doesn't answer it.
+
+[![What an epic's page says of how far the epic is: more than seven issues, all delivered, canceled, a status set by hand, one blocked, an agent as its lead, an issue that the viewer may not see, and more than sixty: the Console beside the Figma screens, light and dark](./epics/standing.webp)](./epics/standing.webp)
+
+[![A plan opened under its issue's row on the epic's page, with Approve, Ask for changes and Close, on a wide window and on a phone: the Console beside the Figma screens, light and dark](./epics/plan-in-row.webp)](./epics/plan-in-row.webp)
 
 ## An agent leads an epic
 
@@ -212,19 +236,21 @@ The Console as built beside each Figma screen, at 1440 wide, light above dark. T
 
 [![New epic in its dialog, as it opens: the Console beside the Figma screen, light and dark](./epics/new-epic.webp)](./epics/new-epic.webp)
 
-[![An epic's page: its description, its relations, then its issues across the page with the view bar and how many are delivered, and its activity: the Console beside the Figma screen, light and dark](./epics/epic.webp)](./epics/epic.webp)
+[![An epic's page: how far its issues are, over a bar with a part for each, its description, its issues with the view bar and a plan that waits under its row, and what happened, with the conversation beside them: the Console beside the Figma screen, light and dark](./epics/epic.webp)](./epics/epic.webp)
 
-[![The epic's Add issue menu: a new issue, or an existing one: the Console beside the Figma screen, light and dark](./epics/add-issue-menu.webp)](./epics/add-issue-menu.webp)
+[![The epic's Add issue menu: a new issue, or one that exists; and what the page says when a filter leaves every issue out: the Console beside the Figma screen, light and dark](./epics/add-issue-menu.webp)](./epics/add-issue-menu.webp)
 
 [![The dialog that adds an existing issue to the epic: the Console beside the Figma screen, light and dark](./epics/add-existing-issue.webp)](./epics/add-existing-issue.webp)
 
-[![The page of an epic that holds no issue yet: the Console beside the Figma screen, light and dark](./epics/no-issues.webp)](./epics/no-issues.webp)
+[![The page of an epic that holds no issue yet, with the two ways to its first one: the Console beside the Figma screen, light and dark](./epics/no-issues.webp)](./epics/no-issues.webp)
 
 [![An issue dragged up the epic's table, with the line where it will land: the Console beside the Figma screen, light and dark](./epics/drag-issue.webp)](./epics/drag-issue.webp)
 
-[![The epic's Sort menu, with Manual while no sort is chosen: the Console beside the Figma screen, light and dark](./epics/sort-menu.webp)](./epics/sort-menu.webp)
+[![The epic's issues sorted by priority, with the way back to the epic's own order under them: the Console beside the Figma screen, light and dark](./epics/sorted.webp)](./epics/sorted.webp)
 
-[![A card dragged down a column of the epic's board, with the line where it will land: the Console beside the Figma screen, light and dark](./epics/drag-card.webp)](./epics/drag-card.webp)
+[![The epic's issues as a board, in the same order down each column: the Console beside the Figma screen, light and dark](./epics/board.webp)](./epics/board.webp)
+
+[![An epic's page to a reader, and on a phone: the Console beside the Figma screens, light and dark](./epics/reader-and-phone.webp)](./epics/reader-and-phone.webp)
 
 [![An issue's page with the menu of its Epic open among its properties: the Console beside the Figma screen, light and dark](./epics/issue-epic-menu.webp)](./epics/issue-epic-menu.webp)
 
