@@ -85,7 +85,7 @@ export const threadFold = ({ resolved, words, anchor = null, open, toggle }) => 
   h("div", { class: "thread-fold-words" }, h("span", {}, words), anchor), ghostButton(open ? "Hide" : "Show", { size: "xs", "aria-expanded": String(open), onclick: toggle }));
 
 // composerText is the text of a Composer, a box that label names and that grows with what is written, up to ten lines
-// (fitText, for text that code sets).
+// (fitText, for text that code sets). One that isn't drawn has no height: whoever shows it fits it again.
 export function composerText(label, placeholder, attrs = {}) {
   const text = h("textarea", { class: "composer-text", rows: 1, placeholder, "aria-label": label, ...attrs });
   text.addEventListener("input", () => fitText(text));
@@ -93,7 +93,7 @@ export function composerText(label, placeholder, attrs = {}) {
 }
 export function fitText(text) {
   text.style.height = "auto";
-  text.style.height = text.scrollHeight + "px";
+  if (text.scrollHeight) text.style.height = text.scrollHeight + "px";
 }
 
 // composer is a Composer, the form that writes a message: its text, a composerText, as field shows it (lib/codemarks.js),

@@ -8,7 +8,7 @@ import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { aiButton, ghostButton, iconButton, primaryButton, secondaryButton } from "../public/assets/lib/ui/actions.js";
 import { answering, artifactCard, asMention, askMenu, askMenuNote, askMenuRow, composer, composerAsk, composerNote, composerSend, composerText, conversationColumns, conversationEmpty, conversationFrame, conversationHeading,
-  conversationMessages, conversationThreads, markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, openThread, openThreadFoot, openThreadHeader, showAsked, showOnPhone, statusReply, thread, threadAnchor, threadCount,
+  conversationMessages, conversationThreads, fitText, markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, openThread, openThreadFoot, openThreadHeader, showAsked, showOnPhone, statusReply, thread, threadAnchor, threadCount,
   threadEnd, threadFold, threadFoot, threadLines, threadList, threadMessages, threadRow, threadRows } from "../public/assets/lib/ui/conversation.js";
 import { statusWord } from "../public/assets/lib/ui/status.js";
 
@@ -178,6 +178,9 @@ test("a Composer's text grows with what is written", () => {
   text.scrollHeight = 56;
   text.dispatchEvent({ type: "input" });
   assert.equal(text.style.height, "56px");
+  text.scrollHeight = 0;
+  fitText(text);
+  assert.equal(text.style.height, "auto", "one that isn't drawn has no height to take");
 });
 
 test("the × beside the agent a message asks clears it", () => {

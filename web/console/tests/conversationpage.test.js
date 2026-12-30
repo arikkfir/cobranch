@@ -290,6 +290,20 @@ test("the ask bar has no place there, and what was written in it waits in New th
   askBarText().value = "";
 });
 
+test("a composer has the height of its words as its thread shows, since one that is out of the page has none", async () => {
+  await show();
+  press(button("New thread"));
+  await settled();
+  composerText().value = "Which runs wait?\n\nAnd which failed?";
+  composerText().scrollHeight = 76;
+  press(rowNamed("The mirror"));
+  await settled();
+  press(button("New thread"));
+  await settled();
+  assert.deepEqual([composerText().value.length, composerText().style.height], [35, "76px"]);
+  composerText().value = "";
+});
+
 test("the switch between conversations", async (t) => {
   const places = (heading) => heading.querySelectorAll(".segment").map((el) => [el.textContent, el.getAttribute("href"), el.getAttribute("aria-current")]);
   answers["/orgs/north/repos"] = { repositories: [] };

@@ -21,7 +21,7 @@ import { base, me } from "./state.js";
 import { plainSubject } from "./subjectline.js";
 import { ghostButton, secondaryButton, segmentedLinks } from "./ui/actions.js";
 import { hero } from "./ui/containers.js";
-import { conversationColumns, conversationHeading, openThread, openThreadFoot, openThreadHeader, showOnPhone, threadCount, threadItem, threadList, threadRow, threadRows } from "./ui/conversation.js";
+import { conversationColumns, conversationHeading, fitText, openThread, openThreadFoot, openThreadHeader, showOnPhone, threadCount, threadItem, threadList, threadRow, threadRows } from "./ui/conversation.js";
 
 // newThread stands for the ID of a thread that is still to start.
 const newThread = "new";
@@ -145,6 +145,7 @@ export async function conversationPage(s, signal, drafts) {
     const box = boxOf(v);
     if (foot.firstElementChild !== box?.form) foot.replaceChildren(...(box ? [box.form] : []));
     showOnPhone(columns, isNamed() || !items.size);
+    if (box) fitText(box.text);
     if (before) drawRow(before);
     if (v) drawRow(v);
   };
