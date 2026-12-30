@@ -50,10 +50,11 @@ export function distanceOf({ name, aliases = [] }, words) {
 }
 
 // isMeant is whether thing is what an Enter pressed before it came can have meant: its names hold every word typed, and an
-// identifier typed whole is one of them, so that no other issue that only mentions it will do.
+// identifier typed whole is one of them, so that no other issue that only mentions it will do. Nor will anything but an
+// issue or an epic, where the organization's key is known.
 export function isMeant(thing, typed, issueKey) {
   const distance = distanceOf(thing, wordsOf(typed));
-  return isIdentifier(typed, issueKey) ? distance === 0 : distance !== null;
+  return isIdentifier(typed, issueKey) ? distance === 0 && (!issueKey || ["issue", "epic"].includes(thing.kind)) : distance !== null;
 }
 
 // visitRank is a thing's place among those opened last, after all of them for one that wasn't.
