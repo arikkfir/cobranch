@@ -2,7 +2,7 @@
 // that page: a branch's files ask past the changes of the repository's other branches. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { changeSettled, followingBranch, listChanged, sameHead, watchLists } from "../public/assets/lib/listchange.js";
+import { changeSettled, followingBranch, listChanged, sameHead, takingTurns, watchLists } from "../public/assets/lib/listchange.js";
 
 globalThis.document = { hidden: false };
 
@@ -107,4 +107,44 @@ test("changeSettled", async (t) => {
       t.mock.timers.reset();
     });
   }
+});
+
+// A page may hold only a few requests open, however many lists it follows (tools/shots/budget.js).
+test("takingTurns", async (t) => {
+  const cases = [
+    { name: "asks about every list for good while there is a place for each", lists: ["a", "b"], wantAskedCount: 2 },
+    { name: "asks about each in turn once there are more", lists: ["a", "b", "c", "d"], wantAskedCount: 6 },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      const held = new Set(), asked = [], stop = new AbortController();
+      let changed = null, mostHeldCount = 0;
+      const read = (path, tag, wait, signal) => new Promise((resolve, reject) => {
+        asked.push(path);
+        if (signal.aborted) return reject(new Error("abandoned"));
+        if (path === changed) return resolve({ tag: "t1", data: {} });
+        held.add(path);
+        mostHeldCount = Math.max(mostHeldCount, held.size);
+        signal.addEventListener("abort", () => { held.delete(path); reject(new Error("abandoned")); }, { once: true });
+      });
+      const inTurn = takingTurns(read, 2, 5);
+      const watching = c.lists.map((path) => watchLists(inTurn, [[path, "t0"]], () => true, stop.signal));
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      assert.deepEqual([mostHeldCount, [...new Set(asked)]], [2, c.lists]);
+      assert.ok(c.wantAskedCount === 2 ? asked.length === 2 : asked.length >= c.wantAskedCount, asked.length + " asks");
+      if (c.lists.length > 2) {
+        changed = "d";
+        assert.equal(await watching[3], true);
+      }
+      stop.abort();
+      await Promise.all(watching);
+      assert.equal(held.size, 0);
+    });
+  }
+  await t.test("tells of a read that failed, and hands on its place", async () => {
+    const { signal } = new AbortController();
+    const inTurn = takingTurns(async (path) => { if (path === "/gone") throw new Error("gone"); return path; }, 1, 5);
+    const [gone, there] = await Promise.allSettled([inTurn("/gone", "t0", 15, signal), inTurn("/there", "t0", 15, signal)]);
+    assert.deepEqual([gone.reason?.message, there.value], ["gone", "/there"]);
+  });
 });

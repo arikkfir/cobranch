@@ -241,6 +241,11 @@
 .notice .well { background: var(--color-bg-surface); --fill-bg: var(--color-bg-sunken); }
 .notice .well-code { font: var(--text-code-small-regular); }
 
+/* Hint: words on the page itself that help whoever looks for what isn't there. */
+.hint { display: flex; align-items: center; gap: var(--space-10); margin: 0; padding: var(--space-14) var(--space-20); border-radius: var(--radius-2xl); background: var(--color-bg-sunken); color: var(--color-fg-muted); font: var(--text-body-regular); overflow-wrap: anywhere; }
+.hint > .icon { flex: none; }
+.hint strong { color: var(--color-fg-default); font: var(--text-body-semibold); }
+
 /* List and List row: rows without lines between them, each one thing: what it is over what more there is to say, and at
    its end how it stands and what can be done, under it where there is no room beside. Pointing at a row tints it, and
    the one that a pane or a form shows is picked. */

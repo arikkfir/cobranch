@@ -1,7 +1,7 @@
 // What a person presses, as Figma's Components page draws it (ui/actions.css): a Button of each type, an Icon button, a
-// Link, a Segmented control, a Facet, Facets, a Tile, Tiles and a Filter chip. Every page draws them here, so a change to their
-// markup is one change. The attributes a builder takes are its element's own, such as onclick, title or disabled, and
-// class for what its page's layout says of it.
+// Title menu, a Setting button, a Link, a Segmented control, a Facet, Facets, a Tile, Tiles, a Filter chip and a Change note.
+// Every page draws them here, so a change to their markup is one change. The attributes a builder takes are its
+// element's own, such as onclick, title or disabled, and class for what its page's layout says of it.
 
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
@@ -40,6 +40,16 @@ export function setIcon(el, glyph, name, tooltip = name) {
   el.setAttribute("title", tooltip);
   el.replaceChildren(icon(glyph));
 }
+
+// titleMenu is a Title menu, the button in the heading of a page, or of a part of one, that shows one of several views: the
+// view's name, words, which opens a menu of them. size is l for a page's title, and m for a part's.
+export const titleMenu = (words, { size = "l", ...attrs } = {}) => pressable("title-menu title-menu-" + size, { "aria-haspopup": "menu", ...attrs }, h("span", { class: "title-menu-words" }, words), icon("chevron-down"));
+
+// settingButton is a Setting button, a Ghost button that says what name is set to, such as Sort Newest first, and opens
+// what changes it. showSetting has el, one of them, say another name and value.
+export const settingButton = (name, value, attrs) => ghostButton(h("span", { class: "setting-name" }, settingWords(name, value)), attrs);
+export const showSetting = (el, name, value) => el.querySelector(".setting-name").replaceChildren(...settingWords(name, value));
+const settingWords = (name, value) => [name + " ", h("span", { class: "setting-value" }, value)];
 
 // copyingButton is a Ghost button that copies what words say: a press calls copy, which answers a promise, and once it has
 // copied, the button's icon is a check for two seconds.
@@ -180,3 +190,7 @@ export function filterChip([property, operator, value], { tone = "neutral", open
   open ? h("button", { class: "filter-chip-words", type: "button", "aria-haspopup": "dialog", "aria-expanded": "false", onclick: (e) => open(e.currentTarget) }, words) : h("span", { class: "filter-chip-words" }, words),
   iconButton("x", "Remove this filter", { size: 24, onclick: () => remove() }));
 }
+
+// changeNote is a Change note: words, which say that someone changed what a page shows and hasn't kept it, and what can be
+// done about it, Ghost buttons of size xs.
+export const changeNote = (words, ...actions) => h("div", { class: "change-note", role: "group", "aria-label": words }, h("span", { class: "change-note-words" }, words), actions);

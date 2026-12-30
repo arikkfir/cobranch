@@ -90,6 +90,30 @@ export async function watchLists(read, lists, still, signal, { gone = false } = 
   return changed && !signal.aborted;
 }
 
+// takingTurns is read, for watchLists, of a part of a page that follows any number of lists while it asks about heldCount of
+// them at a time, however many it shows: the others wait for their turn, and while any does, a list asked about for
+// turnMillis without a change gives up its place, until its next turn. What changed meanwhile is answered then, at once.
+export function takingTurns(read, heldCount, turnMillis) {
+  const waiting = [];
+  let askedCount = 0;
+  return async (path, tag, wait, signal) => {
+    if (askedCount < heldCount) askedCount++;
+    else await new Promise((resolve) => waiting.push(resolve)); // who ends its turn hands on its place
+    const turn = new AbortController();
+    const timer = setInterval(() => { if (waiting.length) turn.abort(); }, turnMillis);
+    try {
+      return await read(path, tag, wait, AbortSignal.any([signal, turn.signal]));
+    } catch (err) {
+      if (turn.signal.aborted && !signal.aborted) return null;
+      throw err;
+    } finally {
+      clearInterval(timer);
+      if (waiting.length) waiting.shift()();
+      else askedCount--;
+    }
+  };
+}
+
 // burstMillis is how long, in milliseconds, a page waits after a list it follows changed before it draws again: a
 // push changes a repository's lists several times within a moment, and the one draw after it reads them all.
 export const burstMillis = 250;

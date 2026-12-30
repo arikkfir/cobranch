@@ -243,7 +243,7 @@ test("a view that its viewer pins, or no longer, is so in the menu of Issues as 
     answers[path] = view;
     const shown = h("div", {}, await issuesView({ org, can: canIn(org), choicesRead: Promise.resolve({ members: [], agents: [], labels: [], epics: [], repositories: [] }), viewID: "v1" }));
     document.body.append(shown);
-    shown.querySelector('[aria-label="More"]').click();
+    shown.querySelector(".title-menu").click();
     answers[prefix + "/issue-views"] = { views: [{ ...view, pinned: !pinned }] };
     document.body.querySelectorAll(".menu-item").find((row) => row.textContent === words).click();
     await settled();

@@ -204,7 +204,7 @@ test("what is written on glass passes AA whatever scrolls under it, and so does 
   const glass = [".island, .phone-header, .phone-bar", "background"];
   const cases = [
     { name: "an organization's name", text: ["shell", ".island-start > .island-name", "color"] },
-    { name: "the button of an organization's name, a place pointed at and an icon button", text: ["actions", ".button, .icon-button, .segment, .facet, .tile", "color"] },
+    { name: "the button of an organization's name, a place pointed at and an icon button", text: ["actions", ".button, .icon-button, .title-menu, .segment, .facet, .tile", "color"] },
     { name: "a place", text: ["actions", ".button-ghost, .icon-button-soft", "color"] },
     { name: "what a phone's page is in", text: ["shell", ".phone-header-parent", "color"] },
     { name: "a place's icon on the phone's bar", text: ["shell", '.phone-bar-place:not([aria-current="page"])', "color"], needs: 3 },
