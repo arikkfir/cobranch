@@ -1,12 +1,14 @@
 # Cobranch's branch checks and deliveries on cobranch.app, where its source lives
-# (docs/cobranch/designs/repository.mdx). GitHub's arikkfir-org/cobranch is a read-only mirror of this repository.
+# (docs/cobranch/designs/repository.mdx). GitHub's arikkfir/cobranch is a read-only mirror of this repository.
 #
-# What a merge into main needs: the nine jobs passing on the branch's head, and one approval of it by a person or an
-# agent other than whoever pushed or authored it. The branch is linked to an issue, too.
+# What a merge into main needs: the jobs it names passing on the branch's head, and one approval of it by a person or
+# an agent other than whoever pushed or authored it. The branch is linked to an issue, too. In the merge queue, every
+# job of a push runs on its candidate, and one that fails there takes the branch out, required or not. A job names under
+# paths every file it reads, and passes without a run on a change that touches none (docs/cobranch/designs/jobs.mdx).
 branches:
   main:
     requires:
-      annotations: [build, lint, test-database, test-servers, test-others, chart-lint, images, links, pages]
+      annotations: [build, go-lint, node-lint, test-database, test-servers, test-others, chart-lint, images, links, pages]
       reviews:
         approvals: 1
       linkedIssue: true
@@ -15,12 +17,16 @@ branches:
 # root, as the images expect, with the capabilities a root that writes others' files needs. Resources were measured on
 # the repository's Tekton runs, up to 2026-12-23; size them again from real runs here.
 jobs:
-  # Checks the generated code, builds the Go module and runs the binary it built.
+  # Checks the generated code, builds the Go module and runs the binary it built, and beside that checks that the REST
+  # contract breaks no client of main's (ci/api-contract.sh).
   build:
     on:
       # Not main, here and below: the merge queue already checked the commit main moves to.
       push:
         branches: ["**", "!main"]
+        paths:
+          ["**.go", go.mod, go.sum, sqlc.yaml, "api/**", "db/**", "internal/**", "web/console/tools/**",
+           web/console/public/assets/tokens.css, "ci/**", cobranch.yaml]
     cloud: &google
       google:
         provider: projects/8909046976/locations/global/workloadIdentityPools/cobranch-kfirs/providers/cobranch-jobs
@@ -77,14 +83,19 @@ jobs:
           securityContext: *root
           volumeMounts: *go-cache-mount
           resources: *build-resources
+        - name: api-contract
+          image: docker.io/tufin/oasdiff:v1.46.0@sha256:67581554d27e2ea46d16723da327be473d4d5480541f57dabb91fee8a7ae06cf
+          command: [sh, ci/api-contract.sh]
+          resources:
+            requests: {cpu: 250m, memory: 256Mi}
+            limits: {memory: 512Mi}
     timeout: 30m
-  # Lints and vets the Go module, in golangci-lint's image, whose Go compiles the packages as golangci-lint's did, and
-  # tests the Console's scripts and the Claude Code plugin's mod and waiting script with Node. The waiting script is
-  # bash, curl and jq, which the Node image lacks: Alpine's own, held to the versions of its release.
-  lint:
+  # Lints and vets the Go module, in golangci-lint's image, whose Go compiles the packages as golangci-lint's did.
+  go-lint:
     on:
       push:
         branches: ["**", "!main"]
+        paths: ["**.go", go.mod, go.sum, .golangci.yml, "ci/**", cobranch.yaml]
     cloud: *google
     pod:
       volumes: *go-cache-volume
@@ -97,12 +108,15 @@ jobs:
           resources: &lint-resources
             requests: {cpu: "2", memory: 2Gi}
             limits: {memory: 6Gi}
+      containers:
         - name: lint
           image: docker.io/golangci/golangci-lint:v2.15.0
-          command: [golangci-lint, run, ./...]
+          command: [sh, -ec, "golangci-lint run ./... && go vet ./..."]
           env: &lint-env
             - {name: GOCACHE, value: /go-cache/lint}
             - {name: GOLANGCI_LINT_CACHE, value: /go-cache/golangci}
+            # Go collects its garbage before the container reaches its limit, which it doesn't know by itself.
+            - {name: GOMEMLIMIT, value: 5GiB}
             - *gomodcache
             - *gotoolchain
             - *goflags
@@ -113,26 +127,33 @@ jobs:
           securityContext: *root
           volumeMounts: *go-cache-mount
           resources: *lint-resources
-        - name: vet
-          image: docker.io/golangci/golangci-lint:v2.15.0
-          command: [go, vet, ./...]
-          env: *lint-env
-          securityContext: *root
-          volumeMounts: *go-cache-mount
-          resources: *lint-resources
+    timeout: 30m
+  # Tests the Console's scripts and the Claude Code plugin's mod and waiting script with Node. The waiting script is
+  # bash, curl and jq, which the Node image lacks: Alpine's own, held to the versions of its release.
+  node-lint:
+    on:
+      push:
+        branches: ["**", "!main"]
+        paths:
+          ["web/**", "claude/**", "docs/cobranch/designs/**", "internal/adapters/markdown/*.go",
+           internal/services/issues/format.go, cobranch.yaml]
+    pod:
       containers:
-        - name: scripts
+        - name: test
           image: docker.io/library/node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
           command: [sh, -ec, "apk add --no-cache -q 'bash~5.3' 'curl~8.24' 'jq~1.8' && node --test web/console/tests/*.test.js claude/tests/*.test.js"]
           securityContext: *root
-          resources: *lint-resources
-    timeout: 30m
+          resources:
+            requests: {cpu: "2", memory: 512Mi}
+            limits: {memory: 1Gi}
+    timeout: 10m
   # Each test job tests one group of the module's packages with the race detector (ci/test.sh) against a PostgreSQL
   # server of its own, a sidecar that never writes to the disk before it must and holds its data in memory.
   test-database:
     on:
       push:
         branches: ["**", "!main"]
+        paths: ["**.go", go.mod, go.sum, "api/**", "db/**", "internal/**", "ci/**", cobranch.yaml]
     cloud: *google
     pod:
       volumes: &test-volumes
@@ -198,6 +219,9 @@ jobs:
     on:
       push:
         branches: ["**", "!main"]
+        paths:
+          ["**.go", go.mod, go.sum, "api/**", "db/**", "internal/**", "web/console/public/assets/pages/**", "ci/**",
+           cobranch.yaml]
     cloud: *google
     pod:
       volumes: *test-volumes
@@ -219,6 +243,10 @@ jobs:
     on:
       push:
         branches: ["**", "!main"]
+        paths:
+          ["**.go", go.mod, go.sum, "api/**", "db/**", "internal/**", "opencode/**", "claude/**",
+           "web/console/tools/**", "web/console/public/assets/pages/**",
+           web/console/public/assets/lib/repository-icons.js, "ci/**", cobranch.yaml]
     cloud: *google
     pod:
       volumes: *test-volumes
@@ -242,6 +270,7 @@ jobs:
     on:
       push:
         branches: ["**", "!main"]
+        paths: ["chart/**", "ci/**", cobranch.yaml]
     pod:
       containers:
         - name: lint
@@ -301,7 +330,7 @@ jobs:
         - name: console
           image: gcr.io/kaniko-project/executor:v1.23.2-debug
           args:
-            - --context=dir:///workspace/web/console
+            - --context=dir:///workspace
             - --dockerfile=/workspace/web/console/Dockerfile
             - --no-push
             - --registry-mirror=mirror.gcr.io
@@ -313,7 +342,7 @@ jobs:
         - name: back-office
           image: gcr.io/kaniko-project/executor:v1.23.2-debug
           args:
-            - --context=dir:///workspace/web
+            - --context=dir:///workspace
             - --dockerfile=/workspace/web/back-office/Dockerfile
             - --no-push
             - --registry-mirror=mirror.gcr.io
@@ -324,7 +353,7 @@ jobs:
         - name: opencode
           image: gcr.io/kaniko-project/executor:v1.23.2-debug
           args:
-            - --context=dir:///workspace/opencode
+            - --context=dir:///workspace
             - --dockerfile=/workspace/opencode/Dockerfile
             - --no-push
             - --registry-mirror=mirror.gcr.io
@@ -334,6 +363,74 @@ jobs:
             requests: {cpu: "1", memory: 2Gi}
             limits: {memory: 4Gi}
     timeout: 30m
+  # Opens every page of the Console in Chromium, light and then dark, on the demo data and the images of the same push, and
+  # fails when one logs an error, draws without its styles or holds more requests open than its budget
+  # (ci/test-console.sh).
+  test-console:
+    on:
+      # Not required yet: a week of pushes first shows that it fails only when the Console is wrong
+      # (docs/cobranch/designs/repository.mdx).
+      push:
+        branches: ["**", "!main"]
+        paths:
+          ["**.go", go.mod, go.sum, "api/**", "db/**", "internal/**", "web/console/**", "dev/**",
+           chart/cobranch/files/push-website.sh, docs/cobranch/designs/flow.mdx, Dockerfile, .dockerignore, "ci/**",
+           cobranch.yaml]
+    artifacts:
+      - {artifactName: cobranch, target: /images/cobranch}
+      - {artifactName: cobranch-console, target: /images/cobranch-console}
+      - source: /stack-logs
+        saveOnFailures: true
+    pod:
+      # The names the local stack's services have in Docker Compose (dev/compose.yaml), each an address of the pod's own,
+      # so that every server listens on port 8080.
+      hostAliases:
+        - {ip: 127.0.0.1, hostnames: [postgres]}
+        - {ip: 127.0.0.2, hostnames: [rest-server]}
+        - {ip: 127.0.0.3, hostnames: [graphql-server]}
+        - {ip: 127.0.0.4, hostnames: [auth-server]}
+        - {ip: 127.0.0.5, hostnames: [git-server]}
+        - {ip: 127.0.0.6, hostnames: [push-worker]}
+        - {ip: 127.0.0.7, hostnames: [console]}
+      volumes:
+        - name: postgres-data
+          emptyDir: {medium: Memory, sizeLimit: 1Gi}
+        - name: image-files
+          emptyDir: {}
+      initContainers:
+        - <<: *postgres
+          resources:
+            requests: {cpu: 250m, memory: 256Mi}
+            limits: {memory: 1Gi}
+        - name: images
+          # Holds the Chromium of the Playwright version in web/console/tools/shots/package.json: move them together.
+          image: &playwright mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+          command: [node, ci/unpack-images.mjs, /images, /image-files]
+          securityContext: *root
+          volumeMounts:
+            - &image-files {name: image-files, mountPath: /image-files}
+          resources: &test-console-setup-resources
+            requests: {cpu: 500m, memory: 256Mi}
+            limits: {memory: 512Mi}
+        - name: playwright
+          image: *playwright
+          command: [npm, ci, --prefix, web/console/tools/shots, --ignore-scripts, --no-audit, --no-fund]
+          env: &home
+            - {name: HOME, value: /tmp}
+          resources: *test-console-setup-resources
+      containers:
+        - name: test
+          image: *playwright
+          command: [bash, ci/test-console.sh]
+          env: *home
+          volumeMounts:
+            - *image-files
+            # Where the Console's image keeps its files, and its server's configuration finds them.
+            - {name: image-files, mountPath: /srv, subPath: cobranch-console/srv}
+          resources:
+            requests: {cpu: "4", memory: 1Gi}
+            limits: {memory: 2Gi}
+    timeout: 15m
   # Checks the links of the pages under docs/ against the site as it would be with them: the checkout's pages and every
   # other repository's published ones. The docs-site image's entry point is the check. Google trusts the job of this
   # name, from this repository, to list the docs bucket's names.
@@ -341,6 +438,7 @@ jobs:
     on:
       push:
         branches: ["**", "!main"]
+        paths: ["docs/**", cobranch.yaml]
     cloud: *google
     pod:
       containers:
@@ -375,11 +473,11 @@ jobs:
   # than 30 minutes.
   warm:
     on:
-      # Nightly, at main's tip, and by hand, not on main's push: a commit's jobs gate its delivery, and an hour of
-      # compiling must not hold every one. It still holds one in flight at that tip when it starts: start it by hand
+      # Every two hours, at main's tip, and by hand, not on main's push: a commit's jobs gate its delivery, and minutes
+      # of compiling must not hold every one. It still holds one in flight at that tip when it starts: start it by hand
       # only once main is delivered. A delivery's annotation triggers no job yet (ENG-624).
       schedule:
-        - cron: "0 2 * * *"
+        - cron: "0 */2 * * *"
       manual: {}
     cloud: *google
     pod:

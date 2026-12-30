@@ -1,20 +1,20 @@
-import { failure } from "../../../lib/forms.js";
-import { drawAgain, followLists } from "../../../lib/live.js";
-import { render } from "../../../lib/router.js";
-import { webhooksSections } from "../../../lib/webhooks.js";
+// Settings · Webhooks of an organization (Figma "Settings", Webhooks): its own, which hear every repository (lib/webhooks.js).
 
-export const tab = { label: "Webhooks", order: 52 };
+import { drawAgain, followLists } from "../../../lib/live.js";
+import { failure } from "../../../lib/ui/containers.js";
+import { webhooksCard } from "../../../lib/webhooks.js";
+
+export const tab = { label: "Webhooks", order: 45, glyph: "webhook" };
 export const allowed = (can) => can("webhooks.manage");
 export const view = "organization.webhooks";
-export default ({ org, main, actions }) => showOrgWebhooks(org, main, actions);
+export default ({ org, main, can }) => showWebhooks(org, main, can);
 
-// showOrgWebhooks lists the organization's own webhooks, which hear every repository's events, and follows them and
-// their newest deliveries while they show: once they change, it draws the page again, once no dialog is open.
-async function showOrgWebhooks(org, main, actions) {
-  const error = failure();
-  const lists = [];
-  main.replaceChildren(error.el, ...await webhooksSections(org, "/orgs/" + org.slug + "/webhooks", { actions, fail: error.fail, follow: (p, tag) => lists.push([p, tag]),
-    description: "Cobranch posts the events you choose, signed, to a receiver’s URL, and tries again for a day until it answers 2xx. Each repository’s own webhooks are in its settings." }));
+// showWebhooks draws the page from the webhooks, which it follows while it shows, and again once they or their calls change.
+async function showWebhooks(org, main, can) {
+  const error = failure(), lists = [], refresh = () => showWebhooks(org, main, can);
+  const card = await webhooksCard(org, "/orgs/" + org.slug + "/webhooks", { about: "Cobranch calls these addresses when something happens.", foot: "A repository’s own webhooks are in its settings.",
+    can, refresh, fail: error.fail, follow: (path, tag) => lists.push([path, tag]) });
+  main.replaceChildren(error.el, card);
   const still = () => error.el.isConnected;
-  followLists(lists, still, () => drawAgain(render, still));
+  followLists(lists, still, () => drawAgain(refresh, still));
 }

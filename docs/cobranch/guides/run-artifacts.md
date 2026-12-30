@@ -114,7 +114,7 @@ A delivery's bucket root takes an artifact too, and syncs its files to a prefix 
 
 ## Downloading
 
-The run's page lists its artifacts in an Artifacts card under its steps, each a link that downloads its archive, a tar of the directory, with when it expires. The API answers the same as `expiresAt`, and `held` while a delivery uses it. From a shell:
+The run's page lists its artifacts under What it left, beside the log, each a link that downloads its archive, a tar of the directory, with when it expires. The API answers the same as `expiresAt`, and `held` while a delivery uses it. From a shell:
 
 ```sh
 curl -fsSL -H "Authorization: Bearer $TOKEN" \

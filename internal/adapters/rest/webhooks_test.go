@@ -33,7 +33,8 @@ func (f *orgFixture) withWebhooks() (claude, ci webhooks.Webhook) {
 	headers, _ := authtest.Sealer{}.Seal([]byte(`{"Authorization": "Bearer sk-ant-oat01-x"}`), webhooks.HeadersAbout(claude.ID)) // the fake never fails
 	f.webhookStore.Add(claude, headers, []byte("sealed"))
 	ci = webhooks.Webhook{ID: uuid.New(), OrgID: f.acme.ID, RepoID: f.website.ID, URL: "https://ci.example.com/hook", Events: []webhooks.Kind{webhooks.KindPush},
-		BodyFormat: webhooks.BodyEvent, Version: 2, CreatedAt: now, UpdatedAt: now}
+		BodyFormat: webhooks.BodyEvent, Version: 2, CreatedAt: now, UpdatedAt: now, FailingSince: now.Add(-time.Hour),
+		LastDelivery: &webhooks.LastDelivery{State: webhooks.DeliveryPending, AttemptedAt: now, DueAt: now.Add(time.Hour), StatusCode: 503, Reason: "busy"}}
 	f.webhookStore.Add(ci, nil, []byte("sealed"))
 	for i := range 3 {
 		f.webhookStore.DeliveriesByWebhook[ci.ID] = append(f.webhookStore.DeliveriesByWebhook[ci.ID], webhooks.Delivery{ID: uuid.New(), EventID: uuid.New(),
@@ -113,14 +114,29 @@ func TestReadWebhooksAPI(t *testing.T) {
 				if len(got.Webhooks) != 1 || got.Webhooks[0].SigningSecretHint != "abcd" || strings.Contains(string(body), "sk-ant") {
 					t.Errorf("listed %s", body)
 				}
+				if got.Webhooks[0].LastDelivery != nil || got.Webhooks[0].FailingSince != nil {
+					t.Errorf("listed %s, want one never called", body)
+				}
 			}},
 		{name: "list the repository's", viewer: olivia, method: "GET", path: func(f *orgFixture) string { f.withWebhooks(); return "/v1/orgs/acme/repos/website/webhooks" },
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[WebhookList](t, body); len(got.Webhooks) != 1 || got.Webhooks[0].Url != "https://ci.example.com/hook" {
-					t.Errorf("listed %s", body)
+				got := decode[WebhookList](t, body)
+				if len(got.Webhooks) != 1 || got.Webhooks[0].Url != "https://ci.example.com/hook" {
+					t.Fatalf("listed %s", body)
+				}
+				w := got.Webhooks[0]
+				if w.FailingSince == nil || !w.FailingSince.Equal(now.Add(-time.Hour)) || w.LastDelivery == nil || w.LastDelivery.State != "pending" ||
+					!w.LastDelivery.AttemptedAt.Equal(now) || w.LastDelivery.DueAt == nil || !w.LastDelivery.DueAt.Equal(now.Add(time.Hour)) ||
+					w.LastDelivery.StatusCode == nil || *w.LastDelivery.StatusCode != 503 || w.LastDelivery.Reason == nil || *w.LastDelivery.Reason != "busy" {
+					t.Errorf("listed %s, want it failing for an hour", body)
 				}
 			}},
-		{name: "read one", viewer: olivia, method: "GET", path: webhookPath(ciHook, ""), wantStatus: 200, wantHeader: http.Header{"Etag": []string{`"2"`}}},
+		{name: "read one", viewer: olivia, method: "GET", path: webhookPath(ciHook, ""), wantStatus: 200, wantHeader: http.Header{"Etag": []string{`"2"`}},
+			check: func(t *testing.T, _ *orgFixture, body []byte) {
+				if got := decode[Webhook](t, body); got.LastDelivery != nil || got.FailingSince != nil {
+					t.Errorf("read %s, want its last call in a list alone", body)
+				}
+			}},
 		{name: "read one the caller holds", viewer: olivia, method: "GET", path: webhookPath(ciHook, ""), header: http.Header{"If-None-Match": []string{`"2"`}},
 			wantStatus: 304},
 		{name: "read one as a Member", viewer: maxim, method: "GET", path: webhookPath(claudeHook, ""), wantStatus: 403, wantCode: "auth.forbidden"},

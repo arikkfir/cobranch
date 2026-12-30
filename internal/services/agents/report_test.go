@@ -103,9 +103,9 @@ func TestSpend(t *testing.T) {
 	costliest := func(title string, spent agents.USD) *agents.TaskCost {
 		return &agents.TaskCost{Number: tasks[title].Number, Title: title, Spent: spent}
 	}
-	novemberScout := agents.AgentSpend{Agent: principal(scout), Provider: "anthropic", Model: "a-model", Cap: 1_000_000, TaskCount: 3, FailedOnCap: 2,
+	novemberScout := agents.AgentSpend{Agent: principal(scout), Provider: "anthropic", Model: "a-model", Cap: 1_000_000, TaskCount: 3, Outcomes: agents.TaskOutcomes{SucceededCount: 1, FailedCount: 2, CappedCount: 2},
 		Spent: 2_730_000, Costliest: costliest("Patch the vault", 1_500_000)}
-	novemberQuill := agents.AgentSpend{Agent: principal(quill), Provider: "anthropic", Model: "b-model", TaskCount: 1, ActiveTaskCount: 1, Spent: 35_000,
+	novemberQuill := agents.AgentSpend{Agent: principal(quill), Provider: "anthropic", Model: "b-model", TaskCount: 1, Outcomes: agents.TaskOutcomes{ActiveCount: 1}, Spent: 35_000,
 		Costliest: costliest("Write", 35_000)}
 	novemberModels := []agents.ModelSpend{{Provider: "anthropic", Model: "a-model", TaskCount: 3, InputTokens: 420_000, Spent: 1_260_000},
 		{Provider: "anthropic", Model: "b-model", TaskCount: 1, InputTokens: 1_500_000, Spent: 1_500_000},
@@ -125,7 +125,7 @@ func TestSpend(t *testing.T) {
 			want: agents.Report{Since: november, Until: november.AddDate(0, 1, 0), Agents: []agents.AgentSpend{novemberQuill, unseen}, Models: novemberModels}},
 		{name: "a month before", viewer: f.olive, since: october, until: november,
 			want: agents.Report{Since: october, Until: november, Agents: []agents.AgentSpend{{Agent: principal(quill), Provider: "anthropic", Model: "b-model"},
-				{Agent: principal(scout), Provider: "anthropic", Model: "a-model", Cap: 1_000_000, TaskCount: 1, ActiveTaskCount: 1, Spent: 300_000, Costliest: costliest("Old", 330_000)}},
+				{Agent: principal(scout), Provider: "anthropic", Model: "a-model", Cap: 1_000_000, TaskCount: 1, Outcomes: agents.TaskOutcomes{ActiveCount: 1}, Spent: 300_000, Costliest: costliest("Old", 330_000)}},
 				Models: []agents.ModelSpend{{Provider: "anthropic", Model: "a-model", TaskCount: 1, InputTokens: 100_000, Spent: 300_000}, {Provider: "anthropic", Model: "b-model"}}}},
 		{name: "no member", viewer: f.nia, since: november, until: november.AddDate(0, 1, 0), wantErr: orgs.ErrNotFound},
 		{name: "a span that ends before it starts", viewer: f.olive, since: november, until: october, wantErr: invalid("spend.span_invalid")},

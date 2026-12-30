@@ -1,0 +1,170 @@
+/* Forms: what a person fills in, as Figma's Components page draws it. Each component is one class named after it:
+   Field, Text area, Form field, Search field, Copy field, Checkbox, Radio, Switch, Option, Swatch, Sentence, Editable word and
+   Word panel. The builders of lib/ui/forms.js write these classes, and no page does. Heights, paddings and icons are
+   each component's own measures, from Figma. */
+
+/* What they share: an icon of their own, of 14 to 16, has the lines of one of 16. */
+:is(.field-select, .search-field, .sentence-refusal, .editable-word) > .icon svg { stroke-width: calc(var(--size-icon-sm) / 12); }
+
+/* Field and Text area: a text or a choice, filled rather than outlined, so its outline is free to say its state. In a
+   mode that forces colours, the transparent one is drawn. A select stands under its chevron, which takes no press. */
+.field, .text-area {
+  appearance: none; display: block; width: 100%; min-width: 0; margin: 0; border: 0; border-radius: var(--radius-xl); outline: 1px solid transparent; outline-offset: -1px;
+  background-color: var(--fill-bg, var(--color-bg-sunken)); color: var(--color-fg-default); font: var(--text-body-regular);
+}
+.field { text-overflow: ellipsis; }
+.field-l { height: var(--size-control-lg); padding: 0 var(--space-14); }
+.field-s { height: var(--size-control-sm); padding: 0 var(--space-12); }
+.text-area { min-height: 96px; max-height: 320px; field-sizing: content; resize: none; }
+.text-area-l { padding: var(--space-10) var(--space-14); }
+.text-area-s { padding: var(--space-6) var(--space-12); }
+.field-code, .text-area-code { font: var(--text-code-regular); }
+:is(.field, .text-area)::placeholder { color: var(--color-fg-subtle); opacity: 1; }
+:is(.field, .text-area):hover:not(:disabled, [readonly], :focus-visible) { background-image: linear-gradient(var(--color-bg-veil) 0 0); }
+:is(.field, .text-area)[aria-invalid="true"] { outline-color: var(--color-status-danger-solid); }
+:is(.field, .text-area)[readonly] { background-color: transparent; outline-color: var(--color-border-default); }
+:is(.field, .text-area):focus-visible { box-shadow: none; outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
+:is(.field, .text-area):disabled { color: var(--color-fg-disabled); opacity: 1; cursor: default; }
+:is(.field, .text-area):disabled::placeholder { color: var(--color-fg-disabled); }
+.field-select { position: relative; min-width: 0; color: var(--color-fg-subtle); }
+.field-select > .field:enabled { cursor: pointer; }
+.field-select > .field-l { padding-right: calc(var(--space-14) + var(--size-icon-sm) + var(--space-8)); }
+.field-select > .field-s { padding-right: calc(var(--space-12) + var(--size-icon-sm) + var(--space-8)); }
+.field-select > .field:required:invalid { color: var(--color-fg-subtle); }
+.field-select > button.field { overflow: hidden; text-align: start; white-space: nowrap; }
+.field-select > button.field[data-empty="true"] { color: var(--color-fg-subtle); }
+.field-select > .field :is(option, optgroup) { background-color: var(--color-bg-surface); color: var(--color-fg-default); }
+.field-select > .icon { position: absolute; inset: 0 var(--space-12) 0 auto; align-items: center; pointer-events: none; }
+.field-select > .field-l + .icon { right: var(--space-14); }
+.field-select:has(> :disabled) { color: var(--color-fg-disabled); }
+/* What a Field's value goes on from stands in it, ahead of the value: both are code, whose characters are of one width. */
+.field-led { position: relative; min-width: 0; color: var(--color-fg-subtle); font: var(--text-code-regular); }
+.field-led > span { position: absolute; top: 50%; left: var(--space-14); max-width: calc(50% - var(--space-14)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; transform: translateY(-50%); }
+.field-led > .field { padding-left: min(var(--space-14) + var(--lead-length) * 1ch + var(--space-2), 50% + var(--space-2)); }
+/* A date's calendar is icon/calendar in place of the browser's own, which opens it. A number is typed, or stepped by the
+   arrow keys, without the browser's arrows. Only some browsers have these parts, so each has a rule of its own. */
+.field[data-empty="true"]:enabled::-webkit-datetime-edit { color: var(--color-fg-subtle); }
+.field[type="date"]::-webkit-calendar-picker-indicator {
+  width: var(--size-icon-sm); height: var(--size-icon-sm); margin: 0 0 0 var(--space-8); padding: 0; background: var(--color-fg-subtle); cursor: pointer;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2v4M16 2v4M3 10h18'/%3E%3Crect width='18' height='18' x='3' y='4' rx='2'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.field[type="date"]:disabled::-webkit-calendar-picker-indicator { visibility: visible; background: var(--color-fg-disabled); cursor: default; }
+.field[type="number"] { appearance: textfield; }
+.field[type="number"]::-webkit-inner-spin-button { display: none; }
+
+/* Form field: a label over its control, or over Options, and its help under them, whose place its error takes. */
+.form-field { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-6); min-width: 0; }
+.form-field-options { gap: var(--space-10); }
+.form-field-label { color: var(--color-fg-default); font: var(--text-small-semibold); }
+.form-field:has(:disabled):not(:has(:is(input, select, textarea, button):enabled)) > .form-field-label { color: var(--color-fg-disabled); }
+.form-field-help { color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.form-field-help:empty { display: none; }
+.form-field-error { color: var(--color-status-danger-fg); }
+/* Fields side by side, and what is said of them all. */
+.form-row { display: flex; flex-wrap: wrap; gap: var(--space-16) var(--space-12); }
+.form-row > .form-field { flex: 1 1 200px; }
+.form-row > .form-field-help { flex-basis: 100%; margin: calc(var(--space-6) - var(--space-16)) 0 0; }
+
+/* Search field: words to find in what the page shows, on bg/canvas, or on --search-ground where that is what it stands on. Its x shows once it holds some. */
+.search-field { display: flex; align-items: center; gap: var(--space-8); min-width: 0; border-radius: var(--radius-full); background-color: var(--search-ground, var(--color-bg-surface)); outline: 1px solid transparent; outline-offset: -1px; color: var(--color-fg-subtle); cursor: text; }
+.search-field:hover { background-image: linear-gradient(var(--color-bg-veil) 0 0); }
+.search-field:has(> input:focus-visible) { background-image: none; outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
+.search-field-m { height: var(--size-control-md); padding: 0 var(--space-14); }
+.search-field-s { height: var(--size-control-sm); padding: 0 var(--space-12); }
+.search-field > .icon svg { width: var(--space-14); height: var(--space-14); }
+.search-field-m > .icon svg { width: 15px; height: 15px; }
+.search-field > input {
+  appearance: none; flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; background: none; color: var(--color-fg-default);
+  font: var(--text-small-regular); text-overflow: ellipsis;
+}
+.search-field > input:focus-visible { outline: none; box-shadow: none; }
+.search-field > input::placeholder { color: var(--color-fg-subtle); opacity: 1; }
+.search-field > input::-webkit-search-cancel-button { display: none; }
+.search-field-clear { margin: 0 calc((var(--space-14) - var(--size-control-xs)) / 2); }
+.search-field > input:placeholder-shown + .search-field-clear { display: none; }
+/* The key that goes to it, until somebody is there. A finger has no keys. */
+.search-field:focus-within > .search-field-key, .search-field > input:not(:placeholder-shown) ~ .search-field-key { display: none; }
+@media (hover: none) { .search-field > .search-field-key { display: none; } }
+
+/* Copy field: a value to copy, cut where it is longer than its box, and the button that copies it, which lays bg/veil
+   on whichever ground the field has. */
+.copy-field { display: flex; align-items: center; gap: var(--space-8); min-width: 0; padding: var(--space-8) var(--space-8) var(--space-8) var(--space-14); border-radius: var(--radius-xl); background: var(--fill-bg, var(--color-bg-sunken)); }
+.copy-field > * { --fill-bg: var(--color-bg-veil); }
+.copy-field > code { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-default); text-overflow: ellipsis; white-space: nowrap; }
+.copy-field-l > code { font: var(--text-code-regular); }
+.copy-field-s > code { font: var(--text-code-small-regular); }
+
+/* Checkbox, Radio and Switch: while one is off its outline alone draws it, in border/control. A pointer over the words
+   beside it is over it too, as the browser has it for a label. */
+.checkbox, .radio, .switch {
+  appearance: none; display: grid; align-content: center; flex: none; width: 18px; height: 18px; margin: 1px 0; padding: 0;
+  border: 1px solid var(--color-border-control); background-color: transparent; cursor: inherit;
+}
+:is(.checkbox, .radio, .switch):hover:not(:disabled) { background-color: var(--color-bg-veil); }
+.checkbox { justify-content: center; border-radius: var(--radius-sm); }
+.checkbox:checked::before {
+  content: ""; width: var(--space-12); height: var(--space-12); background: var(--color-action-primary-fg);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.radio { border-radius: var(--radius-full); }
+.radio:checked { border: 5px solid var(--color-action-primary-bg); }
+.switch { width: var(--space-32); padding: 0 var(--space-2); border-radius: var(--radius-full); }
+.switch::before { content: ""; width: var(--space-12); height: var(--space-12); border-radius: var(--radius-full); background: var(--color-border-control); }
+.switch:checked { justify-content: end; }
+.switch:checked::before { background: var(--color-action-primary-fg); }
+:is(.checkbox, .switch):checked { border-color: transparent; background-color: var(--color-action-primary-bg); }
+:is(.checkbox, .switch):checked:hover:not(:disabled) { background-color: var(--color-action-primary-bg-hover); }
+.radio:checked:hover:not(:disabled) { border-color: var(--color-action-primary-bg-hover); background-color: transparent; }
+:is(.checkbox, .radio, .switch):disabled { border-color: var(--color-border-default); background-color: var(--fill-bg, var(--color-bg-sunken)); }
+.radio:checked:disabled { border-color: var(--color-fg-disabled); }
+:is(.checkbox, .switch):disabled::before { background: var(--color-fg-disabled); }
+
+/* Option: a Checkbox, a Radio or a Switch beside what it picks, and under that what it means. */
+.option { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-10); width: fit-content; max-width: 100%; color: var(--color-fg-default); font: var(--text-body-regular); cursor: pointer; }
+.option:has(> :disabled) { color: var(--color-fg-disabled); cursor: default; }
+.option-help { grid-column: 2; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+
+/* Swatch: one of the colours that a label may have, a Radio filled with it. The one picked has a ring around it, apart from
+   it. The gaps between them are theirs to press, so each takes a press 26 wide. A mode that forces colours leaves them. */
+.swatches { display: flex; flex: none; margin-inline: calc(var(--space-6) / -2); }
+.swatch { display: grid; padding: var(--space-4) calc(var(--space-6) / 2); cursor: pointer; }
+.swatch > input { appearance: none; width: var(--space-20); height: var(--space-20); margin: 0; border-radius: var(--radius-full); background: var(--swatch-color); cursor: inherit; forced-color-adjust: none; }
+.swatch > input:checked { box-shadow: 0 0 0 2px var(--color-bg-surface), 0 0 0 4px var(--color-fg-default); }
+.swatch > input:checked:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 4px; }
+.swatch-neutral { --swatch-color: var(--color-border-strong); }
+.swatch-info { --swatch-color: var(--color-status-info-solid); }
+.swatch-success { --swatch-color: var(--color-status-success-solid); }
+.swatch-warning { --swatch-color: var(--color-status-warning-solid); }
+.swatch-danger { --swatch-color: var(--color-status-danger-solid); }
+
+/* Sentences: those of one part of the settings, at the width they read well in. Sentence: a setting read as words, and
+   under them why a change to one was refused. */
+.sentences { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-14); max-width: 880px; }
+.sentence { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.sentence-words > strong { font: var(--text-lead-semibold); }
+.sentence-words { margin: 0; color: var(--color-fg-default); font: var(--text-lead-regular); }
+.sentence-refusal { display: flex; align-items: center; gap: var(--space-6); margin: 0; color: var(--color-status-danger-fg); font: var(--text-small-regular); }
+.sentence-refusal:empty { display: none; }
+.sentence-refusal > .icon svg { width: var(--space-14); height: var(--space-14); }
+
+/* Editable word: a value in a Sentence, its button dotted under, which holds the comma or the full stop after it too. It
+   reaches past its words for its states' ground, and not into the space around them. */
+.editable-word {
+  max-width: calc(100% + 2 * var(--space-4)); margin: 0 calc(-1 * var(--space-4)); padding: 0 var(--space-4); border: 0;
+  border-radius: var(--radius-sm); background: none; color: var(--color-fg-default); font: var(--text-lead-semibold); text-align: left; overflow-wrap: break-word;
+}
+.editable-word-code { font: var(--text-code-large-bold); }
+.editable-word:enabled { cursor: pointer; }
+.editable-word-sign { font: var(--text-lead-regular); }
+.editable-word:enabled > span:first-child { text-decoration: underline dotted 1px; text-underline-offset: 4px; }
+.editable-word:enabled:hover:not([aria-busy="true"]) { background-color: var(--fill-bg, var(--color-bg-sunken)); }
+.editable-word:enabled:active:not([aria-busy="true"]) { background-image: linear-gradient(var(--color-bg-veil) 0 0); }
+.editable-word > .icon { margin-inline-start: var(--space-6); color: var(--color-status-success-fg); }
+.editable-word > .icon svg { width: var(--space-14); height: var(--space-14); }
+.editable-word[aria-busy="true"], .editable-word[aria-busy="true"] > .icon { color: var(--color-fg-subtle); cursor: default; }
+.editable-word[aria-busy="true"] > span:first-child { text-decoration: none; }
+
+/* Word panel: what an Editable word holds in the Popover it opens when its value is typed: a Form field over Cancel and
+   Save. */
+.word-panel { display: grid; gap: var(--space-16); }
+.word-panel-actions { display: flex; justify-content: flex-end; gap: var(--space-8); }

@@ -81,17 +81,6 @@ function styledLines(text, from) {
   return { lines, style };
 }
 
-// spanClass is the class of a run of text in a log's line: its tone and how it's emphasised, or none for plain text.
-export function spanClass(style) {
-  const classes = [];
-  if (style.tone === "muted" || (style.dim && !style.tone)) classes.push("log-muted");
-  else if (style.tone) classes.push("tone-" + style.tone);
-  if (style.bold) classes.push("log-bold");
-  if (style.italic) classes.push("log-italic");
-  if (style.underline) classes.push("log-underline");
-  return classes.join(" ");
-}
-
 // plainText is text without its escape sequences, for a line of prose that quotes a log, such as a delivery's reason;
 // text that holds none, or none at all, is as it was.
 export const plainText = (text) => (text ? ansiLines(text).map((runs) => runs.map((run) => run.text).join("")).join("\n") : text);

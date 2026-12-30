@@ -294,8 +294,8 @@ func (q *Queries) InsertMembership(ctx context.Context, orgID uuid.UUID, userID 
 }
 
 const insertOrganization = `-- name: InsertOrganization :exec
-INSERT INTO organizations (id, slug, name, membership_role_id, accepts_join_requests, providers, issue_key, created_at, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO organizations (id, slug, name, membership_role_id, accepts_join_requests, providers, issue_key, writes_overviews, created_at, created_by)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 `
 
 type InsertOrganizationParams struct {
@@ -306,6 +306,7 @@ type InsertOrganizationParams struct {
 	AcceptsJoinRequests bool
 	Providers           []string
 	IssueKey            string
+	WritesOverviews     bool
 	CreatedAt           time.Time
 	CreatedBy           *uuid.UUID
 }
@@ -321,6 +322,7 @@ func (q *Queries) InsertOrganization(ctx context.Context, arg InsertOrganization
 		arg.AcceptsJoinRequests,
 		arg.Providers,
 		arg.IssueKey,
+		arg.WritesOverviews,
 		arg.CreatedAt,
 		arg.CreatedBy,
 	)
@@ -466,7 +468,7 @@ func (q *Queries) Membership(ctx context.Context, orgID uuid.UUID, userID uuid.U
 }
 
 const organizationByID = `-- name: OrganizationByID :one
-SELECT o.id, o.slug, o.name, o.membership_role_id, o.accepts_join_requests, o.providers, o.created_at, o.issue_key, o.created_by, o.version, o.deleting_at, o.deleted_by, o.public, o.default_provider, o.default_model, EXISTS (SELECT 1 FROM anonymous_grants() g WHERE g.scope = 'organization' AND g.scope_id = o.id)::boolean AS public
+SELECT o.id, o.slug, o.name, o.membership_role_id, o.accepts_join_requests, o.providers, o.created_at, o.issue_key, o.created_by, o.version, o.deleting_at, o.deleted_by, o.public, o.default_provider, o.default_model, o.writes_overviews, EXISTS (SELECT 1 FROM anonymous_grants() g WHERE g.scope = 'organization' AND g.scope_id = o.id)::boolean AS public
 FROM organizations o WHERE o.id = $1 AND o.deleting_at IS NULL
 `
 
@@ -496,13 +498,14 @@ func (q *Queries) OrganizationByID(ctx context.Context, id uuid.UUID) (Organizat
 		&i.Organization.Public,
 		&i.Organization.DefaultProvider,
 		&i.Organization.DefaultModel,
+		&i.Organization.WritesOverviews,
 		&i.Public,
 	)
 	return i, err
 }
 
 const organizationBySlug = `-- name: OrganizationBySlug :one
-SELECT o.id, o.slug, o.name, o.membership_role_id, o.accepts_join_requests, o.providers, o.created_at, o.issue_key, o.created_by, o.version, o.deleting_at, o.deleted_by, o.public, o.default_provider, o.default_model, EXISTS (SELECT 1 FROM anonymous_grants() g WHERE g.scope = 'organization' AND g.scope_id = o.id)::boolean AS public
+SELECT o.id, o.slug, o.name, o.membership_role_id, o.accepts_join_requests, o.providers, o.created_at, o.issue_key, o.created_by, o.version, o.deleting_at, o.deleted_by, o.public, o.default_provider, o.default_model, o.writes_overviews, EXISTS (SELECT 1 FROM anonymous_grants() g WHERE g.scope = 'organization' AND g.scope_id = o.id)::boolean AS public
 FROM organizations o JOIN organization_slugs s ON s.org_id = o.id WHERE s.slug = $1 AND o.deleting_at IS NULL
 `
 
@@ -532,6 +535,7 @@ func (q *Queries) OrganizationBySlug(ctx context.Context, slug string) (Organiza
 		&i.Organization.Public,
 		&i.Organization.DefaultProvider,
 		&i.Organization.DefaultModel,
+		&i.Organization.WritesOverviews,
 		&i.Public,
 	)
 	return i, err
@@ -577,8 +581,46 @@ func (q *Queries) OrganizationGrants(ctx context.Context, orgID uuid.UUID) ([]Or
 	return items, nil
 }
 
+const organizationRolesOf = `-- name: OrganizationRolesOf :many
+SELECT r.id, r.scope, r.name, r.description, r.permissions, r.built_in, r.org_id FROM grants g JOIN roles r ON r.id = g.role_id
+WHERE g.scope = 'organization' AND g.scope_id = $1::uuid AND g.principal_id = $2 ORDER BY r.name, r.id
+`
+
+type OrganizationRolesOfRow struct {
+	Role Role
+}
+
+// OrganizationRolesOf lists the roles one principal holds at the organization, by name.
+func (q *Queries) OrganizationRolesOf(ctx context.Context, orgID uuid.UUID, principalID uuid.UUID) ([]OrganizationRolesOfRow, error) {
+	rows, err := q.db.Query(ctx, organizationRolesOf, orgID, principalID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OrganizationRolesOfRow
+	for rows.Next() {
+		var i OrganizationRolesOfRow
+		if err := rows.Scan(
+			&i.Role.ID,
+			&i.Role.Scope,
+			&i.Role.Name,
+			&i.Role.Description,
+			&i.Role.Permissions,
+			&i.Role.BuiltIn,
+			&i.Role.OrgID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const organizationsOf = `-- name: OrganizationsOf :many
-SELECT o.id, o.slug, o.name, o.membership_role_id, o.accepts_join_requests, o.providers, o.created_at, o.issue_key, o.created_by, o.version, o.deleting_at, o.deleted_by, o.public, o.default_provider, o.default_model, EXISTS (SELECT 1 FROM grants g WHERE g.principal_id = $1::uuid AND g.scope = 'organization' AND g.scope_id = o.id)::boolean AS public
+SELECT o.id, o.slug, o.name, o.membership_role_id, o.accepts_join_requests, o.providers, o.created_at, o.issue_key, o.created_by, o.version, o.deleting_at, o.deleted_by, o.public, o.default_provider, o.default_model, o.writes_overviews, EXISTS (SELECT 1 FROM grants g WHERE g.principal_id = $1::uuid AND g.scope = 'organization' AND g.scope_id = o.id)::boolean AS public
 FROM organizations o
 WHERE (EXISTS (SELECT 1 FROM memberships m WHERE m.org_id = o.id AND m.user_id = $2)
     OR EXISTS (SELECT 1 FROM principals p WHERE p.id = $2 AND p.org_id = o.id))
@@ -618,6 +660,7 @@ func (q *Queries) OrganizationsOf(ctx context.Context, anonymousID uuid.UUID, pr
 			&i.Organization.Public,
 			&i.Organization.DefaultProvider,
 			&i.Organization.DefaultModel,
+			&i.Organization.WritesOverviews,
 			&i.Public,
 		); err != nil {
 			return nil, err
@@ -791,8 +834,8 @@ func (q *Queries) SecretOrganization(ctx context.Context, id uuid.UUID) (uuid.UU
 
 const updateOrganization = `-- name: UpdateOrganization :one
 UPDATE organizations SET slug = $1, name = $2, membership_role_id = $3,
-    accepts_join_requests = $4, providers = $5, issue_key = $6
-WHERE id = $7 AND deleting_at IS NULL
+    accepts_join_requests = $4, providers = $5, issue_key = $6, writes_overviews = $7
+WHERE id = $8 AND deleting_at IS NULL
 RETURNING version
 `
 
@@ -803,6 +846,7 @@ type UpdateOrganizationParams struct {
 	AcceptsJoinRequests bool
 	Providers           []string
 	IssueKey            string
+	WritesOverviews     bool
 	ID                  uuid.UUID
 }
 
@@ -815,6 +859,7 @@ func (q *Queries) UpdateOrganization(ctx context.Context, arg UpdateOrganization
 		arg.AcceptsJoinRequests,
 		arg.Providers,
 		arg.IssueKey,
+		arg.WritesOverviews,
 		arg.ID,
 	)
 	var version int64

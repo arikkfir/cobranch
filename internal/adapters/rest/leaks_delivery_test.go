@@ -23,6 +23,7 @@ func TestVisitorsReadJobsAndDelivery(t *testing.T) {
 	s.check(t, []leak{read(websitePath + "/archived-branches/" + s.archived.Old.String() + "/deliveries"),
 		read(websitePath + "/archived-branches/" + s.archived.Gone.String() + "/deliveries")})
 	t.Run("a visitor reads no cluster a target names", s.checkClusters)
+	t.Run("a visitor reads the number of an environment's branch", s.checkBranchNumbers)
 	t.Run("a visitor reads no subject of a commit no live ref reaches", s.checkSubjects)
 	t.Run("a visitor finds no run by a commit no live ref reaches", s.checkRunsByCommit)
 	t.Run("a visitor reads no secret's name, nor what a target's cluster answered", s.checkFailures)
@@ -146,6 +147,25 @@ func (s *leakStack) checkClusters(t *testing.T) {
 	}
 }
 
+// checkBranchNumbers checks that a visitor, and someone signed in who belongs to neither organization, read the number of
+// the branch that website's environment of feature delivers, listed or by its ID, as a member does.
+func (s *leakStack) checkBranchNumbers(t *testing.T) {
+	for _, caller := range []string{"anyone", "nia", "max"} {
+		var branch Branch
+		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/branches/feature"), &branch)
+		var envs struct{ Environments []Environment }
+		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/environments?branch=feature"), &envs)
+		var env Environment
+		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/environments/"+s.Environment(t, stacktest.Website, "feature").String()), &env)
+		if len(envs.Environments) != 1 || envs.Environments[0].BranchNumber == nil || env.BranchNumber == nil {
+			t.Fatalf("%s: environments %+v and %+v; want feature's, each with its branch's number", caller, envs.Environments, env)
+		}
+		if got := []int32{*envs.Environments[0].BranchNumber, *env.BranchNumber}; !slices.Equal(got, []int32{branch.Number, branch.Number}) {
+			t.Errorf("%s: the listed environment's and the environment's branch number %v, want feature's own, %d", caller, got, branch.Number)
+		}
+	}
+}
+
 // checkSubjects checks that a visitor, and someone signed in who belongs to neither organization, read no subject of
 // the delivery of a commit no live ref reaches, gone's, by its number or in gone's archived deliveries, but that of
 // feature's, and a member reads both.
@@ -165,16 +185,26 @@ func (s *leakStack) checkSubjects(t *testing.T) {
 }
 
 // checkRunsByCommit checks that a visitor, and someone signed in who belongs to neither organization, find no run by
-// a commit no live ref reaches, gone's, and a member finds its run.
+// a commit no live ref reaches, gone's, and a member finds its run; how the repository's runs stand, all of them read
+// the same.
 func (s *leakStack) checkRunsByCommit(t *testing.T) {
+	var all struct{ Counts *RunCounts }
+	decodeInto(t, s.call("max", http.MethodGet, websitePath+"/runs"), &all)
+	if all.Counts == nil || *all.Counts == (RunCounts{}) {
+		t.Fatalf("max reads counts %+v, want some", all.Counts)
+	}
 	for caller, want := range map[string]int{"anyone": 0, "nia": 0, "max": 1} {
 		var page struct {
-			Runs  []Run
-			Total *int
+			Runs   []Run
+			Total  *int
+			Counts *RunCounts
 		}
 		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/runs?sha="+stacktest.SHA("e")), &page)
 		if len(page.Runs) != want || page.Total == nil || *page.Total != want {
 			t.Errorf("%s: runs %+v, total %v; want %d", caller, page.Runs, page.Total, want)
+		}
+		if page.Counts == nil || *page.Counts != *all.Counts {
+			t.Errorf("%s: counts %+v, want %+v", caller, page.Counts, all.Counts)
 		}
 	}
 }

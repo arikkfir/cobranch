@@ -12,7 +12,7 @@ WHERE d.issue_id = ANY (@issue_ids::uuid[]) AND d.state <> 'ended';
 -- IssueDrive finds the newest drive of an issue, an ended one too, with the names of its agent, its assigner and who
 -- paused it, its newest task, null for none, the thread that the newest of its tasks that talk in one talks in, and its
 -- notes as they are, null for none: the first notes_length characters of what they say, whether they are on the issue, and
--- the number of the last task that wrote them, 0 for none.
+-- the number of the last task that wrote them, 0 for none; and what the calls of all of its tasks cost.
 -- name: IssueDrive :one
 SELECT sqlc.embed(d), ag.display_name AS agent_name, ag.username AS agent_username, asg.display_name AS assigner_name,
     asg.username AS assigner_username, ps.display_name AS pauser_name, ps.username AS pauser_username, t.id AS task_id, t.number AS task_number,
@@ -20,13 +20,24 @@ SELECT sqlc.embed(d), ag.display_name AS agent_name, ag.username AS agent_userna
     (SELECT th.thread_id FROM agent_tasks th WHERE th.drive_id = d.id AND th.thread_id IS NOT NULL ORDER BY th.number DESC LIMIT 1) AS thread_id,
     nv.number AS notes_head, coalesce(left(nv.body, @notes_length::integer), '')::text AS notes_body,
     EXISTS (SELECT 1 FROM issue_artifacts ia WHERE ia.issue_id = d.issue_id AND ia.artifact_id = d.notes_id) AS notes_attached,
-    coalesce((SELECT max(nt.number) FROM artifact_versions w JOIN agent_tasks nt ON nt.id = w.task_id WHERE w.artifact_id = d.notes_id AND nt.drive_id = d.id), 0)::bigint AS notes_task_number
+    coalesce((SELECT max(nt.number) FROM artifact_versions w JOIN agent_tasks nt ON nt.id = w.task_id WHERE w.artifact_id = d.notes_id AND nt.drive_id = d.id), 0)::bigint AS notes_task_number,
+    (SELECT coalesce(sum(s.cost), 0) FROM agent_tasks st JOIN task_spend s ON s.task_id = st.id WHERE st.drive_id = d.id)::bigint AS spent
 FROM drives d JOIN principals ag ON ag.id = d.agent_id
 LEFT JOIN principals asg ON asg.id = d.assigned_by LEFT JOIN principals ps ON ps.id = d.paused_by
 LEFT JOIN agent_tasks t ON t.drive_id = d.id AND t.number = (SELECT max(n.number) FROM agent_tasks n WHERE n.drive_id = d.id)
 LEFT JOIN artifacts na ON na.id = d.notes_id LEFT JOIN artifact_versions nv ON nv.artifact_id = na.id AND nv.number = na.head_version
 WHERE d.issue_id = @issue_id
 ORDER BY d.created_at DESC, d.id DESC LIMIT 1;
+
+-- DriveQuestions finds, for the live drives of the issues issue_ids names that need an answer, the first question_length
+-- characters of what each one's agent last wrote in the thread that IssueDrive names.
+-- name: DriveQuestions :many
+SELECT d.issue_id, left(m.body, @question_length::integer)::text AS question
+FROM drives d
+JOIN LATERAL (SELECT t.thread_id FROM agent_tasks t WHERE t.drive_id = d.id AND t.thread_id IS NOT NULL ORDER BY t.number DESC LIMIT 1) t ON true
+JOIN LATERAL (SELECT c.body FROM chat_messages c WHERE c.thread_id = t.thread_id AND c.author_id = d.agent_id AND c.deleted_at IS NULL
+    ORDER BY c.created_at DESC, c.id DESC LIMIT 1) m ON true
+WHERE d.issue_id = ANY (@issue_ids::uuid[]) AND d.state = 'needs_you' AND d.needs = 'answer';
 
 -- DrivePlans lists a drive's plans, the first first, with what each says, empty once its message was deleted, its
 -- thread, the number of the task that wrote it, who answered it and what they wrote with it.

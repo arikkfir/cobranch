@@ -3,13 +3,13 @@
 -- also records who set its verb: the text or a person. It keeps the issue key that the text last named the issue
 -- with, so the link follows its old identifier after the organization changes its key. A row a person unlinked stays,
 -- so the text never links it again
--- (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issue-management.mdx, "Branches link to
+-- (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issue-management.mdx, "Branches link to
 -- issues").
 --
 -- The table's key changes in place, from the branch alone to the branch and the issue. A server of the release before
 -- this one names the old column, so its link queries fail from this migration until that server is replaced, as with
 -- 00160's rename. Rolling this release back needs this migration's Down first
--- (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/architecture.mdx).
+-- (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/architecture.mdx).
 -- +goose Up
 
 ALTER TABLE branch_issues

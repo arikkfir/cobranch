@@ -32,7 +32,7 @@ func TestDriveAPI(t *testing.T) {
 		{name: "Max assigns Scout", viewer: maxim, method: http.MethodPatch, body: `{"assigneeID":"` + f.scout.ID.String() + `"}`, ifMatch: "*", wantStatus: 200,
 			want: []string{`"drive":{"paused":false,"state":"planning"}`}},
 		{name: "Scout plans", viewer: maxim, method: http.MethodGet, path: drive, wantStatus: 200, wantTag: `"1-`,
-			want: []string{`"state":"planning"`, `"plans":[]`, `"task":{"number":4,"state":"queued"}`, `"assignedBy":{"displayName":"Max"`, `"agent":{"displayName":"Scout"`}},
+			want: []string{`"state":"planning"`, `"plans":[]`, `"spentUSD":"0.00"`, `"task":{"number":4,"state":"queued"}`, `"assignedBy":{"displayName":"Max"`, `"agent":{"displayName":"Scout"`}},
 		{name: "which Max holds", viewer: maxim, method: http.MethodGet, path: drive + "?waitSeconds=1", ifNoneMatch: "{tag}", wantStatus: 304, wantTag: `"1-`},
 		{name: "until the task moves on", viewer: scoutEnds(4, agents.TaskRunning, maxim), method: http.MethodGet, path: drive, ifNoneMatch: "{tag}", wantStatus: 200,
 			wantTag: `"1-`, newTag: true, want: []string{`"state":"running"`}},

@@ -1,13 +1,13 @@
 # A repository's code as pushes recorded it: its branches, its history and its commits
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/git-hosting.mdx, "The Console"); and its tags,
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/git-hosting.mdx, "The Console"); and its tags,
 # trees and files, which the Git server reads
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/code-browsing.mdx, "Trees and files"); and
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/code-browsing.mdx, "Trees and files"); and
 # the annotations principals set on its commits
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/branch-status.mdx, "Annotations"); and its
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/branch-status.mdx, "Annotations"); and its
 # branches' merges (the same design, "Merging") and archived branches
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/branch-archiving.mdx); and the reviews principals
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/branch-archiving.mdx); and the reviews principals
 # submit of its commits and the diffs they review
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/reviews.mdx, "Reviews" and "Diffs").
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/reviews.mdx, "Reviews" and "Diffs").
 
 extend type Repository {
   "The repository's live branches, main first and then the latest pushed first, by name among equals, each with the commit it is at, its status as a request to merge into its base and what a merge into it needs; takes repo.read."
@@ -34,6 +34,8 @@ extend type Repository {
   tags: [Tag!]! @visitor
   "The directory at path of the commit ref names, its directories and submodules first and then its files and symlinks, each by name, with its README; takes repo.read. ref is a branch's or a tag's name, or a commit's full name, tried in the order full name, branch, tag; path is relative to the root, as names separated by /, and empty for the root. A ref or a path that finds nothing is a NOT_FOUND error, whose reason is ref.not_found, path.not_found, path.file or path.submodule; an installation without a Git server answers UNAVAILABLE."
   tree(ref: String! = "main", path: String! = ""): Tree @visitor
+  "The overview that Cobranch wrote of the repository while main has no README, from the code there, or why there is none; takes repo.read. A visitor reads one once it was searched for secrets."
+  writtenOverview: WrittenOverview! @visitor
   "What last changed the directory at path of the commit ref names, as tree takes them, for a listing of its entries to show beside each: how many commits changed it, the latest of them, and the latest that changed each of its entries, as git log -- path lists them; takes repo.read. A commit no push recorded is left out, and so is an entry nobody changed in the 10,000 commits the walk reads from the newest. A ref or a path that finds nothing is an error, as for tree."
   treeCommits(ref: String! = "main", path: String! = ""): TreeCommits @visitor
   "The path of every file and symlink of the commit ref names, as tree takes it, in the order Git keeps them, up to 50,000 of them, for a viewer to find a file by its path; takes repo.read. A ref that finds nothing is a NOT_FOUND error whose reason is ref.not_found; an installation without a Git server answers UNAVAILABLE."
@@ -190,6 +192,58 @@ enum DiffWhitespace {
   SHOW
   "Comparing lines as if they held no whitespace, as git diff --ignore-all-space does: a line whose change is whitespace alone shows as unchanged, and a file whose change is isn't listed or counted."
   IGNORE
+}
+
+"The overview that Cobranch wrote of a repository without a README, or why there is none."
+type WrittenOverview {
+  state: WrittenOverviewState!
+  "The overview, in Markdown; null without one, as html, commit and writtenAt are."
+  text: String
+  "The overview rendered as a file's html is. It holds no image, and its links lead to files and directories of the repository alone."
+  html: String
+  "The commit of main it was written from."
+  commit: String
+  writtenAt: Time
+  "Why the last try wrote nothing; null unless state is FAILED and the viewer has org.manage."
+  failure: WrittenOverviewFailure
+}
+
+"Where a repository's written overview stands."
+enum WrittenOverviewState {
+  "Cobranch found a README on main, or no file."
+  NOT_NEEDED
+  "The organization has Cobranch write none."
+  OFF
+  "The organization has no default model."
+  NO_MODEL
+  "The first one is on its way."
+  WRITING
+  "There is one."
+  WRITTEN
+  "The last try wrote nothing; the overview before it, if there is one, stays."
+  FAILED
+  "The installation runs no Git server, which writes them, or a visitor has none to read."
+  UNAVAILABLE
+}
+
+"A try that wrote no overview."
+type WrittenOverviewFailure {
+  failedAt: Time!
+  reason: WrittenOverviewFailureReason!
+  "The provider of the model that was asked, such as anthropic."
+  provider: String!
+}
+
+"Why a model wrote no overview."
+enum WrittenOverviewFailureReason {
+  "The model's provider has no key that opens."
+  KEY_MISSING
+  "The provider refused the key."
+  KEY_REFUSED
+  "The provider failed, or refused to answer."
+  PROVIDER_FAILED
+  "The answer can't be shown."
+  ANSWER_UNUSABLE
 }
 
 "What a tree's entry is: a directory, a file, a symlink, or a submodule, which pins a commit of another repository."
@@ -645,6 +699,131 @@ type Branch {
   autoMerge: AutoMerge
   "Why and when its auto-merge last went off, until someone turns it on again; null when it never went off, and for a visitor."
   autoMergeEnded: AutoMergeEnded
+  "How far it got on its way to where its merge runs; null for main."
+  stops: BranchStops
+}
+
+"How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the one they are told in."
+type BranchStops {
+  "The stop it stands at: the first with a requirement it doesn't meet, QUEUE once it is Ready, and LIVE once it merged."
+  at: BranchStop!
+  push: PushStop!
+  checks: ChecksStop!
+  preview: PreviewStop!
+  review: ReviewStop!
+  "Null for a visitor until the branch merged, since they read neither auto-merges nor the merge queue."
+  queue: QueueStop
+  live: LiveStop!
+}
+
+"One of the six stops of a branch, in their order."
+enum BranchStop {
+  PUSH
+  CHECKS
+  PREVIEW
+  REVIEW
+  QUEUE
+  LIVE
+}
+
+"How one of a branch's stops stands."
+enum StopState {
+  "Nothing happened at it yet."
+  NOT_STARTED
+  "A machine or an agent is at work on it."
+  RUNNING
+  "It waits for a person."
+  WAITING
+  "It went wrong: a failed check, changes requested, a branch the merge queue took out."
+  FAILED
+  "The branch passed it."
+  DONE
+  "The branch doesn't go through it, such as the preview of a branch with no environment."
+  SKIPPED
+}
+
+"What a branch brings. It is DONE once the branch has a commit its base lacks, RUNNING until Cobranch works a push out, and WAITING while its base requires a linked issue it doesn't have."
+type PushStop {
+  state: StopState!
+  "How many commits its base lacks, or lacked when it merged; null until a push works it out, and for a merge Cobranch recorded before it counted them."
+  commitCount: Int
+  "When a push last moved it, which archiving or restoring it doesn't."
+  pushedAt: Time!
+  "Whether its base requires a linked issue and it has none."
+  issueMissing: Boolean!
+}
+
+"The annotations on a branch's head and those its base requires, the deliveries' left out. While its base requires any, they alone decide the state: a failed one it doesn't require is named, and holds nothing back."
+type ChecksStop {
+  state: StopState!
+  "How many there are, a required one that hasn't reported included."
+  count: Int!
+  passedCount: Int!
+  "How many run, or wait to."
+  runningCount: Int!
+  requiredCount: Int!
+  requiredPassedCount: Int!
+  "Which failed, such as ci/test, the required ones first, each by name."
+  failedNames: [String!]!
+}
+
+"An environment a branch, or its merge, runs in."
+type StopEnvironment {
+  "The name of its target in /cobranch.yaml, such as production."
+  name: String!
+  "Where it answers; null when its target names no URL."
+  url: String
+}
+
+"The environments a branch is delivered to before it merges. It is DONE once each of them is at its head, WAITING while a member paused one before it, and SKIPPED when it has none."
+type PreviewStop {
+  state: StopState!
+  environments: [StopEnvironment!]!
+  "Whether a member paused one that isn't at the branch's head."
+  paused: Boolean!
+  "Whether it had environments, and they are gone or going."
+  tornDown: Boolean!
+}
+
+"What the reviews of a branch's head say. It is DONE once what its base requires of them is met, FAILED when someone asked for changes, RUNNING while an agent reads it, WAITING for a review or for its comments to be resolved, and SKIPPED when its base requires no review and nobody reviewed it."
+type ReviewStop {
+  state: StopState!
+  "How many approvals count, its author's and its pusher's left out."
+  approvalCount: Int!
+  "How many its base requires."
+  requiredCount: Int!
+  "How many of its review comments wait to be resolved; 0 while its base doesn't require it."
+  openThreadCount: Int!
+  "Who its state is about, the latest of them: who approved it once it is DONE, who asked for changes once it FAILED, and the agent that reads it while it is RUNNING, which a visitor doesn't read. Null otherwise."
+  by: PrincipalRef
+}
+
+"A branch's way through its base's merge queue. It is RUNNING in the queue, WAITING while the branch is Ready and its auto-merge is off, FAILED when the queue took it out at the head it is at, DONE once it merged, and SKIPPED when it was archived without a merge."
+type QueueStop {
+  state: StopState!
+  autoMergeOn: Boolean!
+  "Its place in the queue, from 1; null outside it."
+  position: Int
+  "When it entered the queue; null outside it."
+  since: Time
+  "Whether the queue runs its jobs on main with it now."
+  testing: Boolean!
+  "Why the queue took it out; null unless it FAILED."
+  message: String
+  "Who merged it; null before, and once they are gone."
+  mergedBy: PrincipalRef
+  "When it merged; null before."
+  mergedAt: Time
+}
+
+"The environments that follow a branch's base, where its merge runs. NOT_STARTED until it merges, it is then RUNNING until each of them held the merge, WAITING while a member paused one that doesn't, FAILED when a delivery to one gave up or its workloads fail, and DONE from then on. It is SKIPPED when no environment follows its base."
+type LiveStop {
+  state: StopState!
+  environments: [StopEnvironment!]!
+  "Whether a member paused one of them before it held the merge."
+  paused: Boolean!
+  "When each of them held its merge; null before, and for a branch that merged before Cobranch recorded it."
+  since: Time
 }
 
 "When Cobranch archives a branch by itself, by the repository's policy: the archive key of main's /cobranch.yaml, a merged branch at once and the others never without it. A wait that is null is never. A branch an agent task works on waits for the task."
@@ -751,6 +930,8 @@ type ArchivedBranch {
   merge: BranchMerge
   "Why and when its auto-merge last went off, as it stood when it was archived: reason MERGED, by its holder, for a branch its auto-merge merged. Null when it never had one on, and for a visitor."
   autoMergeEnded: AutoMergeEnded
+  "How far it got on its way to where its merge runs; null for a visitor while main doesn't hold its head."
+  stops: BranchStops
 }
 
 "A page of a repository's archived branches."
@@ -958,6 +1139,32 @@ type Commit {
   push: Push
   "The branch that brought it, live or archived; null when its first push moved no branch to it, as a tag's commits, or when the branch was deleted for good."
   branch: CommitBranch
+  "How it came into main; null while main doesn't hold it, and for a branch's head and a directory's latest commits, which come without it."
+  landing: CommitLanding
+}
+
+"How a commit came into main: with the push that moved main to commitSHA, as part of its branch's merge. Its branch needn't be the one that held the commit first."
+type CommitLanding {
+  "When main moved."
+  at: Time!
+  "Who merged it, or pushed it to main; null once they are gone."
+  by: Actor
+  "The commit main came to: the merge commit, or the branch's head when it merged by a fast-forward."
+  commitSHA: String!
+  "The branch whose merge brought it; null for a commit pushed to main itself, for one a push of several merges doesn't tell the branch of, and once the branch was deleted for good."
+  branch: CommitBranch
+  "How many of main's commits came with that push, the merge commits of the branches it merged left out."
+  commitCount: Int!
+  "The approvals that counted at the head merged, the oldest first; none when the push merged no branch, and for a visitor once main no longer holds that head."
+  approvals: [CommitApproval!]!
+  "Since when every environment that follows main holds the merge; null until one does, for a merge nobody recorded the delivery of, and once the branch was deleted for good."
+  liveSince: Time
+}
+
+"A review that approved a merge's head: whose, and when they submitted it."
+type CommitApproval {
+  by: Actor!
+  at: Time!
 }
 
 "The branch of a number, live or archived. A live one is read by its name (Repository.branch), an archived one by its ID (Repository.archivedBranch)."
@@ -972,14 +1179,18 @@ type NumberedBranch {
   archived: Boolean!
 }
 
-"The branch that brought a commit, live or archived: the one the push that first brought the commit brought it to, where the conversation and the reviews behind it are. A live one is read by its name (Repository.branch), an archived one by its ID (Repository.archivedBranch)."
+"The branch that brought a commit, live or archived, where the conversation and the reviews behind it are. A commit's branch is the one the push that first brought the commit brought it to, and its landing's the one whose merge brought it into main. A live one is read by its name (Repository.branch), an archived one by its ID (Repository.archivedBranch)."
 type CommitBranch {
+  "Its running number in the repository."
+  number: Int!
   "The branch's ID, which outlives its name."
   id: ID!
   "Its name, without refs/heads/; an archived branch's name may belong to a live one by now."
   name: String!
   "Whether it is archived."
   archived: Boolean!
+  "The issues it works on that the viewer reads, those it fixes first, each by number; null for a branch's head and a directory's latest commits, which come without them."
+  issues: [RelatedIssue!] @visitor
 }
 
 "A principal's verdict on a commit, such as ci/build passing. It belongs to the commit, so every branch at that commit shows it; a commit holds at most one of each name, which only its principal changes."
@@ -1054,7 +1265,7 @@ type Push {
 }
 
 # What needs each viewer across an organization's repositories, and what happened in them, newest first
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/branch-status.mdx, "What needs you").
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/branch-status.mdx, "What needs you").
 
 extend type Organization {
   "The branches of the organization that need the viewer, at most 20, of the repositories they read: Blocked with a head they wrote (FIX), waiting for an approval they may give of a head they neither wrote nor reviewed (REVIEW), Ready and theirs to merge (MERGE), or Processing with a head they wrote (WATCH); by need in that order, then the latest moved first. Takes org.read."

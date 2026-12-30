@@ -19,6 +19,7 @@ import (
 	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/issues"
+	"cobranch.dev/internal/services/overview"
 	"cobranch.dev/internal/services/taskrunner"
 )
 
@@ -77,6 +78,15 @@ func (f *driveFixture) moves(t *testing.T, number int64, seq int, state agents.T
 	}
 	if _, _, err := f.agents.Append(ctx, scout, f.acme.ID, number, agents.Entry{Seq: seq, Kind: agents.EntryState, Body: body}); err != nil {
 		t.Fatalf("task %d to %s: %v", number, state, err)
+	}
+}
+
+// spends records a call of each of Scout's tasks that costByNumber names, which cost that much.
+func (f *driveFixture) spends(t *testing.T, costByNumber map[int64]int64) {
+	t.Helper()
+	for number, cost := range costByNumber {
+		exec(context.Background(), t, f.pool, `INSERT INTO task_spend (task_id, id, org_id, agent_id, provider, model, input_tokens, output_tokens, cost)
+			SELECT id, $3, org_id, agent_id, 'anthropic', 'test-model', 1, 1, $4 FROM agent_tasks WHERE org_id = $1 AND number = $2`, f.acme.ID, number, uuid.New(), cost)
 	}
 }
 
@@ -181,8 +191,11 @@ func TestDrive(t *testing.T) {
 		}
 	}
 	f.starts(t, 3)
+	f.spends(t, map[int64]int64{1: 1_250_000, 2: 0, 3: 1_850_000})
 	f.moves(t, 3, 1, agents.TaskSucceeded)
-	f.stands(t, issues.DriveAsleep, "", 3, agents.TaskSucceeded)
+	if d := f.stands(t, issues.DriveAsleep, "", 3, agents.TaskSucceeded); d.Spent != 3_100_000 {
+		t.Errorf("the drive spent %s, want what each of its tasks did, 3.10", d.Spent)
+	}
 
 	issue, err := f.is.Get(ctx, f.acme.ID, 1)
 	if err != nil {
@@ -666,4 +679,70 @@ func TestDriveWorkspace(t *testing.T) {
 	}
 	keeps("just after the drive ended", time.Now().Add(-time.Minute), first.DriveID)
 	keeps("long after the drive ended", time.Now().Add(time.Minute))
+}
+
+// TestToday checks what Today reads of agents and of those who answer them: the question of an agent that waits for an
+// answer, and what a person did that others waited for, each once.
+func TestToday(t *testing.T) {
+	t.Parallel()
+	f := newDriveFixture(t)
+	ctx, store, began := context.Background(), NewOverviewStore(f.pool), time.Now().Add(-time.Minute)
+	issue := f.assignScout(t)
+	asked := func(when, want string) {
+		t.Helper()
+		if got, err := f.is.Questions(ctx, f.acme.ID, []uuid.UUID{issue.ID, uuid.New()}); err != nil || got[issue.ID] != want || (want == "" && len(got) != 0) {
+			t.Errorf("Questions() %s = %.40q, %v; want %.40q", when, got, err, want)
+		}
+	}
+	answered := func(when string, principalID uuid.UUID, since time.Time, want overview.Answered) {
+		t.Helper()
+		if got, err := store.Answered(ctx, f.acme.ID, principalID, since); err != nil || got != want {
+			t.Errorf("Answered() %s = %+v, %v; want %+v", when, got, err, want)
+		}
+	}
+	f.starts(t, 1)
+	asked("before the agent wrote", "")
+	subj, err := f.s.Issue(ctx, f.acme.ID, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, err := f.a.Task(ctx, f.acme.ID, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	question := strings.Repeat("é", issues.MaxQuestion)
+	thread, _, err := f.s.StartThread(ctx, chats.Poster{ID: f.scout.ID, TaskID: task.ID}, subj, v7(), v7(), nil, chats.MessageContent{Body: question + "?"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	asked("while the agent works", "")
+	f.moves(t, 1, 1, agents.TaskWaiting)
+	asked("once it waits", question)
+	for _, body := range []string{"The new one.", "And soon."} { // the second answers nobody
+		if _, _, err := f.s.Post(ctx, chats.Poster{ID: f.olivia}, subj, thread.ID, v7(), chats.MessageContent{Body: body}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	answered("after an answer to a question", f.olivia, began, overview.Answered{QuestionCount: 1})
+	exec(ctx, t, f.pool, "UPDATE chat_messages SET body = '', deleted_at = now(), deleted_by = $2 WHERE thread_id = $1 AND author_id = $2", thread.ID, f.olivia)
+	answered("once the answer is deleted", f.olivia, began, overview.Answered{})
+	if _, _, err := f.s.Post(ctx, chats.Poster{ID: f.olivia}, subj, thread.ID, v7(), chats.MessageContent{Body: "The old one."}); err != nil {
+		t.Fatal(err)
+	}
+	answered("after another answer in its place", f.olivia, began, overview.Answered{QuestionCount: 1})
+
+	f.moves(t, 1, 2, agents.TaskRunning)
+	f.plans(t, 1, "I fix it.")
+	f.moves(t, 1, 3, agents.TaskSucceeded)
+	asked("while its plan waits", "")
+	if _, err := f.issues.RequestPlanChanges(ctx, f.person, f.acme.ID, 1, 1, "Test it too."); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewCodeStore(f.pool).SubmitReview(ctx, f.olivia, f.website.ID, shaC, code.ReviewInput{State: code.ReviewApproved}); err != nil {
+		t.Fatal(err)
+	}
+	exec(ctx, t, f.pool, "UPDATE branches SET merged_head = head, merged_base = head, merged_by = $2, merged_at = now() WHERE repo_id = $1 AND name = 'feature'", f.website.ID, f.olivia)
+	answered("after a plan, a review and a merge too", f.olivia, began, overview.Answered{ReviewCount: 1, PlanCount: 1, QuestionCount: 1, MergedBranchCount: 1})
+	answered("since later", f.olivia, time.Now().Add(time.Minute), overview.Answered{})
+	answered("of someone who did nothing", f.max, began, overview.Answered{})
 }

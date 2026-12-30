@@ -124,6 +124,11 @@ UPDATE publication_checks SET state = @state, reason = sqlc.narg(reason), lease_
     truncated = @truncated
 WHERE id = @id AND lease_until = @lease_until;
 
+-- ReleasePublicationCheck gives a check back unscanned, if the worker still holds it under the lease it claimed: it is
+-- pending again and due at once, and the scan that was cut short counts as no attempt.
+-- name: ReleasePublicationCheck :execrows
+UPDATE publication_checks SET state = 'pending', lease_until = NULL, due_at = now() WHERE id = @id AND lease_until = @lease_until;
+
 -- InsertPublicationFindings writes a check's findings, one for each element of the arrays, in their order: an empty
 -- rule, secret ID, secret name, object SHA, object ID, commit, path or field, and a zero object number or line, is none.
 -- name: InsertPublicationFindings :exec
@@ -144,6 +149,10 @@ SELECT slug, name FROM organizations WHERE id = @org_id;
 -- them at a time in a stable order, from after the last row of the page before.
 -- name: PublishedRepository :one
 SELECT slug, name, description FROM repositories WHERE id = @repo_id;
+
+-- PublishedOverview reads the overview that Cobranch wrote of the repository; no row before it looked at it.
+-- name: PublishedOverview :one
+SELECT body FROM written_overviews WHERE repo_id = @repo_id;
 
 -- PublishedArchivedBranches lists a page of the repository's archived branches, by ID: no ref names them any more,
 -- and a visitor reads their names as a live branch's.

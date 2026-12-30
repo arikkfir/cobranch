@@ -13,6 +13,7 @@ require (
 	github.com/fluxcd/cli-utils v1.4.0
 	github.com/getkin/kin-openapi v0.149.0
 	github.com/google/jsonschema-go v0.4.3
+	github.com/google/licensecheck v0.3.1
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.11.0
 	github.com/kelseyhightower/envconfig v1.4.0

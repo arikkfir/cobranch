@@ -7,7 +7,7 @@ import { Badge } from '@astrojs/starlight/components';
 import { Drawing, Figure } from './components/index.js';
 import { overview, aDelivery, anImageAJobKept, publishingAVersion, drift, idTokens } from './components/drawings/image-delivery.js';
 
-<Badge text="Agreed 2026-12-20" variant="success" /> · v4 · Pull requests [391](https://github.com/arikkfir-org/cobranch/pull/391), [394](https://github.com/arikkfir-org/cobranch/pull/394) [395](https://github.com/arikkfir-org/cobranch/pull/395) and [400](https://github.com/arikkfir-org/cobranch/pull/400) · Adds a kind of root to [delivery reconciliation](./delivery-reconciliation.mdx) · Uses [jobs](./jobs.mdx) to build · Four slices, all built
+<Badge text="Agreed 2026-12-20" variant="success" /> · v4 · Pull requests [391](https://cobranch.app/kfirs/cobranch/commit/e12321f6ea9a93a886e45897b4eb672d769ba4bf), [394](https://cobranch.app/kfirs/cobranch/commit/5640fea0bbd42891bf0d5d89922916f9cc622cae) [395](https://cobranch.app/kfirs/cobranch/commit/ad2a862f262ffb3c5ec70869c8c1e6bbab8d72e0) and [400](https://cobranch.app/kfirs/cobranch/commit/4ad9f25ec8b92e3453043076e165a8f6f8d9a128) · Adds a kind of root to [delivery reconciliation](./delivery-reconciliation.mdx) · Uses [jobs](./jobs.mdx) to build · Four slices, all built
 
 A job builds an image and pushes it to a registry, or keeps it as a [run artifact](./run-artifacts.mdx); an **image root** copies that image to the registry of each environment that delivers it. Delivery builds nothing: the image that reaches production is, digest for digest, the one the commit's jobs built and tested.
 
@@ -230,7 +230,7 @@ A tag is a name anyone with the registry's credentials can move or delete. Betwe
 | `pending`    | A dry delivery, or a dry look, found a tag that lacks it    |
 | `failed`     | The source isn't there, a registry refused, or a copy broke |
 
-Each destination says `copied`, `present`, `missing` or `differs`, with the digest it holds, and `replacedDigest`, the digest a copy wrote over, when it wrote over one. `GET /v1/orgs/{org}/repos/{repo}/deliveries/{number}/image-roots` lists them, the MCP server's `list_delivery_image_roots` reads it, and a root's kind is `image` wherever roots are listed. The delivery's page shows the report in the root's card above its log: its source and digest, and each destination with what happened there. The pod reports with the delivery's token to `POST` of the same path.
+Each destination says `copied`, `present`, `missing` or `differs`, with the digest it holds, and `replacedDigest`, the digest a copy wrote over, when it wrote over one. `GET /v1/orgs/{org}/repos/{repo}/deliveries/{number}/image-roots` lists them, the MCP server's `list_delivery_image_roots` reads it, and a root's kind is `image` wherever roots are listed. The delivery's page shows the report in the root's card above its log: to how many of its tags the image was copied, its source and digest, and each destination with what happened there, the digest that it held before among it. The pod reports with the delivery's token to `POST` of the same path.
 
 ## ID tokens
 

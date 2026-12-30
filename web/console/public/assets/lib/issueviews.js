@@ -7,27 +7,30 @@
 import { issueStatuses } from "./statusicons.js";
 import { plainSubject } from "./subjectline.js";
 
-// The priorities, most urgent first, as a priority group's rank orders them.
+// The priorities, most urgent first, as a priority group's rank orders them, with the tone of an icon that isn't ink.
 export const issuePriorities = {
-  urgent: { word: "Urgent", icon: "triangle-alert", rank: "1" },
+  urgent: { word: "Urgent", icon: "triangle-alert", tone: "danger", rank: "1" },
   high: { word: "High", icon: "signal-high", rank: "2" },
   medium: { word: "Medium", icon: "signal-medium", rank: "3" },
   low: { word: "Low", icon: "signal-low", rank: "4" },
-  none: { word: "No priority", icon: "minus" },
+  none: { word: "No priority", icon: "minus", tone: "neutral" },
 };
-// The estimates, smallest first: a size, not a number. A cell shows a dash for none.
+// The estimates, smallest first, which the Console calls sizes: a size, not a number. A cell shows a dash for none.
 export const issueEstimates = {
-  none: { word: "No estimate" }, xs: { word: "XS", rank: "1" }, s: { word: "S", rank: "2" }, m: { word: "M", rank: "3" },
+  none: { word: "No size" }, xs: { word: "XS", rank: "1" }, s: { word: "S", rank: "2" }, m: { word: "M", rank: "3" },
   l: { word: "L", rank: "4" }, xl: { word: "XL", rank: "5" },
 };
 // The kinds: an issue, or an epic, which holds the issues of one large piece of work.
 export const issueKinds = { issue: { word: "Issue", icon: "circle-dot" }, epic: { word: "Epic", icon: "boxes" } };
 
-// agentStates are where the agent an issue is assigned to stands with it, most in need of a person first, each with its word
-// and its tone.
+// agentStates are where the agent an issue is assigned to stands with it, most in need of a person first, each with its word,
+// what that means in a line, its icon and its tone, and the state its avatar shows (lib/ui/people.js agentAvatar).
 export const agentStates = {
-  needs_you: { word: "Needs you", tone: "warning", rank: "1" }, planning: { word: "Planning", tone: "ai", rank: "2" },
-  working: { word: "Working", tone: "ai", rank: "3" }, asleep: { word: "Asleep", tone: "neutral", rank: "4" }, paused: { word: "Paused", tone: "neutral", rank: "5" },
+  needs_you: { word: "Needs you", says: "Its agent waits for a person", icon: "user", tone: "warning", avatarState: "present", rank: "1" },
+  planning: { word: "Planning", says: "Its agent writes a plan", icon: "list-checks", tone: "ai", avatarState: "working", rank: "2" },
+  working: { word: "Working", says: "Its agent works on it", icon: "bot", tone: "ai", avatarState: "working", rank: "3" },
+  asleep: { word: "Asleep", says: "Its agent waits for something to happen", icon: "moon", tone: "neutral", avatarState: "free", rank: "4" },
+  paused: { word: "Paused", says: "Its agent is paused", icon: "circle-pause", tone: "neutral", avatarState: "free", rank: "5" },
 };
 // agentStateOf is the state among agentStates of an agent's work on an issue, as the issue or the work itself (its drive)
 // says it: paused hides where it stands; null without one, or once it ended.
@@ -38,7 +41,7 @@ export function agentStateOf(drive) {
 
 // propertyWords name each property of an issue that a view shows, filters, groups or sorts by.
 export const propertyWords = {
-  identifier: "Identifier", kind: "Kind", title: "Subject line", status: "Status", priority: "Priority", estimate: "Estimate", assignee: "Assignee",
+  identifier: "Identifier", kind: "Kind", title: "Subject line", status: "Status", priority: "Priority", estimate: "Size", assignee: "Assignee",
   agent: "Agent", creator: "Creator", labels: "Labels", epic: "Epic", progress: "Progress", repository: "Repository", branches: "Branches", relations: "Relations",
   blocked_by: "Blocked by",
   created: "Created", updated: "Updated", closed: "Closed", text: "Text",
@@ -62,8 +65,8 @@ export const filterProperties = ["identifier", "kind", "status", "priority", "es
 export const laneProperties = ["agent", "creator"];
 // columnWidths are each column's width in pixels as the design system draws it, until the viewer resizes it. The Issue
 // column takes the width the others leave.
-export const columnWidths = { status: 136, priority: 120, estimate: 92, assignee: 150, agent: 116, creator: 150, labels: 116, epic: 206, progress: 160, repository: 120,
-  branches: 220, created: 100, updated: 100, closed: 100 };
+export const columnWidths = { status: 128, priority: 112, estimate: 44, assignee: 136, agent: 116, creator: 136, labels: 108, epic: 196, progress: 148, repository: 120,
+  branches: 196, created: 80, updated: 80, closed: 80 };
 // alikeProperties are the properties that every issue of a list has alike, so the list neither shows nor offers them: the
 // repository on a repository's tab, and on an epic's page the epic, the kind and the progress, which only an epic has.
 export const alikeProperties = ({ repository, epic }) => [...(repository ? ["repository"] : []), ...(epic ? ["epic", "kind", "progress"] : [])];
@@ -112,7 +115,7 @@ export const boardGrouping = ([first, second]) => (laneProperties.includes(first
   : [first || "status", ...(second ? [second] : [])]);
 
 // savedDefinition is a view's definition as its table or its board draws it, with the API's defaults in place of what it
-// leaves out: a table, every issue, no grouping, newest first, the default properties, separate grids, no empty groups. Each condition
+// leaves out: a table, every issue, no grouping, newest first, the default properties, sections, no empty groups. Each condition
 // holds its property, operator and values in that order, as conditionOf and filterOf make them, so that the same
 // condition compares equal wherever it came from.
 export function savedDefinition(view) {
@@ -290,14 +293,15 @@ export function valueWord(property, value, choices, meID = null) {
   return value;
 }
 
-// conditionWords is a condition as its chip says it, such as "Status is not Delivered, Canceled": three values at
-// most, then how many more. A condition on branches or relations names how many it lists.
+// conditionWords is a condition as its chip says it: its property, its operator and, where it takes one, its value, such
+// as ["Status", "is not", "Delivered, Canceled"]. A value names three at most, then how many more; one of branches or
+// relations names how many it lists.
 export function conditionWords(c, choices, meID = null) {
-  const head = propertyWords[c.property] + " " + operatorWords[operatorOf(c)];
-  if (!c.values?.length) return head;
-  if (c.property === "branches" || c.property === "relations") return head + " one of " + c.values.length;
-  const words = c.values.map((v) => valueWord(c.property, v, choices, meID));
-  return head + " " + (words.length > 3 ? words.slice(0, 2).join(", ") + " and " + (words.length - 2) + " more" : words.join(", "));
+  const words = [propertyWords[c.property], operatorWords[operatorOf(c)]];
+  if (!c.values?.length) return words;
+  if (c.property === "branches" || c.property === "relations") return [...words, "one of " + c.values.length];
+  const values = c.values.map((v) => valueWord(c.property, v, choices, meID));
+  return [...words, values.length > 3 ? values.slice(0, 2).join(", ") + " and " + (values.length - 2) + " more" : values.join(", ")];
 }
 
 // sortWords says what a sort sorts by, as the Sort button names it: when it names nothing, newest first, or in an epic the
@@ -305,6 +309,16 @@ export function conditionWords(c, choices, meID = null) {
 export const sortWords = (sort, inEpic = false) => (sort.length ? sort.map((k) => propertyWords[k.replace(/^-/, "")]).join(", ") : inEpic ? "Manual" : "Newest first");
 // groupWords says what a grouping groups by, as the Group button names it.
 export const groupWords = (groupBy) => (groupBy.length ? groupBy.map((p) => propertyWords[p]).join(", ") : "None");
+
+// viewWords says what a view with the definition shown lists, issues, and how it lays them out, layout, as the dialog that
+// saves one does: "Agent is Needs you", then "Grouped by Repository, newest first".
+export function viewWords({ filter, layout, groupBy, sort }, choices, { meID = null, inEpic = false } = {}) {
+  const [first, second] = groupBy.map((p) => propertyWords[p]);
+  const groups = layout === "board" ? "A board by " + first + (second ? ", in lanes by " + second : "")
+    : first ? "Grouped by " + first + (second ? ", then by " + second : "") : "In one list";
+  return { issues: filter.conditions.map((c) => conditionWords(c, choices, meID).join(" ")).join(filter.match === "any" ? " or " : ", ") || "Every issue",
+    layout: groups + ", " + (sort.length ? "sorted by " + sortWords(sort) : inEpic ? "in the epic’s order" : "newest first") };
+}
 
 // groupWord is the word for a group of a grouping by property, from what the group names.
 export function groupWord(property, g) {
@@ -392,12 +406,20 @@ function ranked(property, groups) {
   return ranks.map((r) => r.g);
 }
 
+// statusFlow are the statuses that an issue goes through, in their order. The others, such as Blocked, are beside its way.
+const statusFlow = ["backlog", "todo", "in_progress", "in_review", "merged", "delivered"];
+// isOnward is whether an issue goes from column g of a board, by property, to the next one after it, if any.
+export const isOnward = (property, g, next) => property === "status" && [g, next].every((column) => statusFlow.includes(column?.value));
+
 // boardOf is a board's columns and swim-lanes, from the API's groups: a column for each group the first grouping may
-// hold that the filter doesn't rule out, with issues or without, so that a card can move to any of them; and a lane for
+// hold that the filter doesn't rule out, with issues or without, so that a card can move to any of them, those of the
+// statuses beside an issue's way after the others; and a lane for
 // each group of the second that holds issues, counting the cards in its row, or null for a board without lanes.
 export function boardOf(answer, shown, choices, options = {}) {
-  const [, lanesProperty] = shown.groupBy;
-  const columns = shownGroups(answer, { ...shown, emptyGroupsShown: true }, choices, options);
+  const [columnsProperty, lanesProperty] = shown.groupBy;
+  const groups = shownGroups(answer, { ...shown, emptyGroupsShown: true }, choices, options);
+  const isBeside = (g) => columnsProperty === "status" && !statusFlow.includes(g.value);
+  const columns = [...groups.filter((g) => !isBeside(g)), ...groups.filter(isBeside)];
   if (!lanesProperty) return { columns, lanes: null };
   const lanes = new Map();
   for (const g of columns.flatMap((c) => c.groups || [])) lanes.set(g.value, { ...g, count: g.count + (lanes.get(g.value)?.count || 0) });

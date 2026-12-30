@@ -1,0 +1,105 @@
+/* Getting around: the way through Cobranch, over and at the head of every page, as Figma's Components page draws it. Each
+   component is one class named after it: Island, Island organization, Island menu, Crumbs, Phone header and Phone bar. The
+   builders of lib/ui/shell.js write these classes, and no page does. A place on the island is a Button of ui/actions.css,
+   and a menu a Menu of ui/overlay.css. */
+
+/* Where the island and the phone's bars stand, and what they cover of the window with the room of a focus ring: whatever
+   holds them sets --inset-top and --inset-bottom to theirs, and places the phone's bar. The island is higher with Sign in
+   on it. */
+:root {
+  --island-offset: var(--space-16); --island-height: 50px; --island-height-with-sign-in: 54px;
+  --phone-header-height: 60px;
+  --phone-bar-offset: 18px; --phone-bar-height: 56px;
+  --island-inset: calc(var(--island-offset) + var(--island-height) + var(--space-4));
+  --island-inset-with-sign-in: calc(var(--island-offset) + var(--island-height-with-sign-in) + var(--space-4));
+  --phone-inset-top: calc(var(--phone-header-height) + var(--space-4));
+  --phone-inset-bottom: calc(var(--phone-bar-offset) + var(--phone-bar-height) + var(--space-4));
+}
+
+/* They lie on glass, over whatever scrolls under them: words on it are fg/default or fg/muted, which read over anything,
+   and fg/subtle is for icons alone. */
+.island, .phone-header { position: fixed; z-index: var(--layer-island); }
+.island, .phone-header, .phone-bar, .phone-actions { display: flex; align-items: center; box-sizing: border-box; background: var(--color-bg-glass); backdrop-filter: var(--blur-glass); }
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) { .island, .phone-header, .phone-bar, .phone-actions { background: var(--color-bg-surface); backdrop-filter: none; } }
+@media print { .island, .phone-header { display: none; } }
+
+/* Island: the mark and the organization's name, the places, Search, the conversation's button, and the avatar or Sign in. As the
+   window narrows the name gives way, and the places never do. */
+.island {
+  top: var(--island-offset); right: 0; left: 0; gap: var(--space-2); width: fit-content; max-width: calc(100% - 2 * var(--space-16)); height: var(--island-height); margin: 0 auto; padding: 0 var(--space-6);
+  border: 1px solid var(--color-border-default); border-radius: var(--radius-full); box-shadow: var(--shadow-raised);
+}
+.island-signed-out { height: var(--island-height-with-sign-in); }
+.island-start { display: flex; align-items: center; min-width: 0; padding-left: var(--space-4); }
+.island-home { display: flex; flex: none; border-radius: var(--radius-sm); }
+.island-name { min-width: 0; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.island-start > .island-name { margin: 0 var(--space-10) 0 var(--space-8); color: var(--color-fg-default); font: var(--text-body-semibold); }
+.island-places { display: flex; flex: none; gap: var(--space-2); }
+.island-end { display: flex; align-items: center; flex: none; gap: var(--space-2); }
+.island-divider { flex: none; width: 1px; height: var(--space-20); margin: 0 var(--space-8); border: 0; background: var(--color-border-default); }
+/* The conversation's button keeps its room on a page without one, so that the island is as wide on every page. */
+.island-room { flex: none; width: var(--size-control-md); height: var(--size-control-md); }
+.island-divider:has(+ .island-search[hidden]) { display: none; }
+.island-account { display: flex; flex: none; padding: 0; border: 0; border-radius: var(--radius-full); background: none; cursor: pointer; }
+
+/* Island organization: the organization's name, which opens its menu. */
+.button.island-organization { --action-icon: var(--space-14); min-width: 0; padding: 0 calc(var(--space-10) - 1px) 0 calc(var(--space-8) - 1px); font: var(--text-body-semibold); }
+
+/* Island search: what finds a thing by its name. Its words and its key give way to the icon alone in a window under 1024. */
+.button.island-search { --action-icon: 15px; flex: none; padding: 0 calc(var(--space-8) - 1px) 0 calc(var(--space-12) - 1px); font: var(--text-body-regular); }
+.island-search > .icon { color: var(--color-fg-subtle); }
+@media (max-width: 1023px) { .button.island-search { width: var(--size-control-md); height: var(--size-control-md); padding: 0; } .island-search > .island-search-words { display: none; } }
+
+/* Island menu: what a place opens, a Menu as wide in every state, so that it stays where it is as it fills. */
+.island-menu { width: 320px; }
+.island-menu .status-word { vertical-align: top; } /* as high as the line it is in */
+/* In its rows: an issue's key before its title, a repository's name and who may read it, and what an agent is at. In the
+   organization's menu, an organization's mark; in the account's, a setting beside its name. */
+.island-menu-key { margin-right: var(--space-4); color: var(--color-fg-subtle); font: var(--text-code-small-medium); }
+.island-menu-repository { display: flex; align-items: center; gap: var(--space-6); color: var(--color-fg-muted); }
+.island-menu-repository > .icon svg { width: var(--space-12); height: var(--space-12); stroke-width: 1; }
+.island-menu-code { overflow: hidden; color: var(--color-fg-default); font: var(--text-code-medium); text-overflow: ellipsis; }
+.island-menu-agent { color: var(--color-status-ai-fg); }
+.island-menu-mark { display: grid; flex: none; place-items: center; width: var(--space-24); height: var(--space-24); border-radius: var(--radius-sm); background: var(--fill-bg, var(--color-bg-sunken)); font: var(--text-micro-semibold); }
+.island-menu-mark-current { background: var(--color-bg-inverse); color: var(--color-fg-inverse); }
+.island-menu-setting { display: flex; align-items: center; justify-content: space-between; gap: var(--space-10); min-height: var(--size-control-md); padding: 0 var(--space-10); font: var(--text-small-medium); }
+
+/* Crumbs: where the page stands, at its head under the island. One line, where the last step is cut. The steps of a path
+   open what lies beside them, and are cut before the last, whose name says what the page is. */
+.crumbs ol { display: flex; gap: var(--space-8); margin: 0; padding: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); white-space: nowrap; list-style: none; }
+.crumbs li { display: flex; align-items: center; flex: none; gap: var(--space-8); }
+.crumbs li + li::before { content: "/"; content: "/" / ""; } /* which no screen reader says, where the browser knows how */
+.crumbs li[aria-current] { flex: 0 1 auto; min-width: 0; }
+.crumbs li:not([aria-current]):has(> .crumbs-step[aria-haspopup]) { flex: 0 8 auto; min-width: 0; }
+.crumbs li[aria-current] > .crumbs-step { color: var(--color-fg-default); }
+.crumbs-step { overflow: hidden; padding: 0; border: 0; border-radius: var(--radius-xs); background: none; color: inherit; font: inherit; text-decoration: none; text-overflow: ellipsis; }
+a.crumbs-step:hover { text-decoration: underline; }
+button.crumbs-step { cursor: pointer; }
+.crumbs-step[aria-haspopup] { margin: calc(-1 * var(--space-4)) 0; padding: var(--space-4) 0; } /* a taller one to press, in the same line */
+.crumbs-step[aria-haspopup]:is(:hover, [aria-expanded="true"]) { color: var(--color-fg-default); }
+.crumbs-code { font: var(--text-code-regular); }
+.crumbs-copy { margin: calc(-1 * var(--space-2)) 0; }
+
+/* Phone header: the island's ends at the top of a phone, or, inside a place, the way back, the name of what the page is in
+   and what else can be done there. */
+.phone-header { top: 0; right: 0; left: 0; gap: var(--space-10); height: var(--phone-header-height); padding: var(--space-14) var(--space-16) var(--space-10); }
+.phone-header > .island-start { flex: 1; gap: var(--space-2); padding: 0; }
+.phone-header :is(.island-name, .button.island-organization) { font: var(--text-reading-semibold); }
+.phone-header-parent { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-muted); font: var(--text-body-medium); text-overflow: ellipsis; white-space: nowrap; }
+
+/* Phone bar: the island's places over a phone's foot, an icon each, and the current one its name too. */
+.phone-bar, .phone-actions {
+  gap: var(--space-2); min-width: 0; height: var(--phone-bar-height); padding: 0 var(--space-6);
+  border: 1px solid var(--color-border-default); border-radius: var(--radius-full); box-shadow: var(--shadow-floating);
+}
+.phone-bar-place { position: relative; }
+.phone-bar-name { overflow: hidden; }
+.phone-bar-place:not([aria-current="page"]) { --action-icon: 18px; width: var(--size-control-lg); padding: 0; color: var(--color-fg-subtle); }
+.phone-bar-place:not([aria-current="page"]) > .phone-bar-name { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+
+/* Phone actions: what a page is there to do, in the bar's place: the first over all the room that the others leave. */
+.phone-actions { flex: 1; gap: var(--space-6); max-width: 480px; }
+.phone-actions > :first-child { flex: 1; min-width: 0; }
+
+/* Forced colours take the ground away that tells the place whose page shows. */
+@media (forced-colors: active) { :is(.island-places, .phone-bar) > [aria-current="page"] { --action-ground: Highlight; --action-ground-hovered: Highlight; forced-color-adjust: none; color: HighlightText; } }

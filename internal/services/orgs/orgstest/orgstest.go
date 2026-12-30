@@ -625,7 +625,7 @@ func (s *Store) Members(ctx context.Context, org uuid.UUID) ([]orgs.Member, erro
 }
 
 // Member finds one member with their roles.
-func (s *Store) Member(_ context.Context, org, user uuid.UUID) (orgs.Member, error) {
+func (s *Store) Member(ctx context.Context, org, user uuid.UUID) (orgs.Member, error) {
 	if !slices.Contains(s.Memberships[org], user) {
 		return orgs.Member{}, orgs.ErrNotFound
 	}
@@ -633,14 +633,21 @@ func (s *Store) Member(_ context.Context, org, user uuid.UUID) (orgs.Member, err
 	if emails := s.Emails[user]; len(emails) > 0 {
 		m.Email = emails[0]
 	}
+	m.Roles, _ = s.RolesOf(ctx, org, user) // the fake's never fails
+	return m, nil
+}
+
+// RolesOf lists the roles the principal holds at the organization.
+func (s *Store) RolesOf(_ context.Context, orgID, principalID uuid.UUID) ([]orgs.Role, error) {
+	var out []orgs.Role
 	for _, g := range s.Grants {
-		if g.Principal == user && g.Scope == auth.ScopeOrganization && g.ScopeID == org {
+		if g.Principal == principalID && g.Scope == auth.ScopeOrganization && g.ScopeID == orgID {
 			if r, ok := s.role(g.Role); ok {
-				m.Roles = append(m.Roles, r)
+				out = append(out, r)
 			}
 		}
 	}
-	return m, nil
+	return out, nil
 }
 
 // MemberByEmail finds the member holding email.
@@ -855,6 +862,16 @@ func (s *Store) Roles(_ context.Context, org uuid.UUID) ([]orgs.Role, error) {
 				}
 			}
 			r.HolderCount = len(holders)
+			for id := range holders {
+				switch {
+				case slices.Contains(s.Memberships[org], id):
+					r.Holders.MemberCount++
+				case s.AgentOrgs[id] == org:
+					r.Holders.AgentCount++
+				default:
+					r.Holders.APIKeyCount++
+				}
+			}
 			out = append(out, r)
 		}
 	}

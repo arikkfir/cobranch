@@ -22,15 +22,25 @@ export function followingBranch(branches, name) {
   };
 }
 
-// untilShown waits until the tab shows.
-export async function untilShown() {
-  while (document.hidden) await new Promise((resolve) => document.addEventListener("visibilitychange", resolve, { once: true }));
+// untilShown waits until the tab shows, or signal, when given, aborts.
+export async function untilShown(signal) {
+  while (document.hidden && !signal?.aborted) {
+    await new Promise((resolve) => {
+      document.addEventListener("visibilitychange", resolve, { once: true, signal });
+      signal?.addEventListener("abort", resolve, { once: true });
+    });
+  }
 }
 
-// pause waits delay milliseconds before asking again after a failure, and answers the next delay: twice as long, at
-// most a minute.
-export async function pause(delay) {
-  await new Promise((resolve) => setTimeout(resolve, delay));
+// pause waits delay milliseconds before asking again after a failure, or until signal, when given, aborts, and answers the
+// next delay: twice as long, at most a minute.
+export async function pause(delay, signal) {
+  if (!signal?.aborted) {
+    await new Promise((resolve) => {
+      const timer = setTimeout(resolve, delay);
+      signal?.addEventListener("abort", () => { clearTimeout(timer); resolve(); }, { once: true });
+    });
+  }
   return Math.min(delay * 2, 60000);
 }
 
@@ -43,6 +53,7 @@ export async function pause(delay) {
 // that shows only some of a list, as a branch's files show one of the repository's branches, says with it whether
 // the list as it is now shows the same there, and a change that does is asked past, not answered.
 export async function watchLists(read, lists, still, signal, { gone = false } = {}) {
+  if (signal.aborted) return false; // it tells of that once, and a listener added now would hear nothing
   const stop = new AbortController();
   const abort = () => stop.abort();
   signal.addEventListener("abort", abort, { once: true });
@@ -78,6 +89,33 @@ export async function watchLists(read, lists, still, signal, { gone = false } = 
   signal.removeEventListener("abort", abort);
   return changed && !signal.aborted;
 }
+
+// takingTurns is read, for watchLists, of a part of a page that follows any number of lists while it asks about heldCount of
+// them at a time, however many it shows: the others wait for their turn, and while any does, a list asked about for
+// turnMillis without a change gives up its place, until its next turn. What changed meanwhile is answered then, at once.
+export function takingTurns(read, heldCount, turnMillis) {
+  const waiting = [];
+  let askedCount = 0;
+  return async (path, tag, wait, signal) => {
+    if (askedCount < heldCount) askedCount++;
+    else await new Promise((resolve) => waiting.push(resolve)); // who ends its turn hands on its place
+    const turn = new AbortController();
+    const timer = setInterval(() => { if (waiting.length) turn.abort(); }, turnMillis);
+    try {
+      return await read(path, tag, wait, AbortSignal.any([signal, turn.signal]));
+    } catch (err) {
+      if (turn.signal.aborted && !signal.aborted) return null;
+      throw err;
+    } finally {
+      clearInterval(timer);
+      if (waiting.length) waiting.shift()();
+      else askedCount--;
+    }
+  };
+}
+
+// turnMillis is how long, in milliseconds, a list is asked about while others wait for their turn.
+export const turnMillis = 2000;
 
 // burstMillis is how long, in milliseconds, a page waits after a list it follows changed before it draws again: a
 // push changes a repository's lists several times within a moment, and the one draw after it reads them all.

@@ -90,10 +90,10 @@ Every tool that works in an organization takes its slug as `org`, and one that w
 | `find_files` | The path of every file at a branch, a tag or a commit |
 | `read_file` | A file's text, up to 1 MiB |
 | `get_raw_file` | A file's bytes as they are: text as text, an image as an image, anything else in base64 |
-| `blame_file` | Which commit last changed each line of a file |
-| `list_commits`, `get_commit`, `get_commit_diff` | History of a branch or a path; one commit; its change |
+| `blame_file` | Which commit last changed each line of a file, with the branch, the merge and the issues behind it |
+| `list_commits`, `get_commit`, `get_commit_diff` | History of a branch or a path; one commit; its change. A commit says which branch brought it into `main`, for which issues, who approved it and since when it is live |
 | `list_tags` | A repository's tags |
-| `list_branches`, `get_branch` | A repository's live branches; one of them, Cobranch's pull request: its head, status, checks, what a merge still needs, description and issues |
+| `list_branches`, `get_branch` | A repository's live branches; one of them, Cobranch's pull request: its head, status, the stops it reached, checks, what a merge still needs, description and issues |
 | `get_branch_diff`, `count_branch_changes` | A branch's change against `main`, file by file; how many files and lines it changes |
 | `get_markdown_diff` | A Markdown file's change between two commits, rendered with what changed marked |
 | `set_branch_description` | Writes a branch's description, as a pull request's |
@@ -121,7 +121,7 @@ Every tool that works in an organization takes its slug as `org`, and one that w
 | `list_issues`, `get_issue` | The issues a view or a filter shows, grouped and sorted, and epics when a condition on `kind` asks for them; one of them |
 | `list_issue_groups` | How many issues each of a view's groups holds |
 | `list_issue_views`, `get_issue_view`, `create_issue_view`, `update_issue_view`, `delete_issue_view` | An organization's saved views of its issues, personal and shared |
-| `pin_issue_view`, `unpin_issue_view` | Pins a view to the sidebar; unpins it |
+| `pin_issue_view`, `unpin_issue_view` | Pins a view to the Issues menu; unpins it |
 | `create_issue`, `update_issue`, `delete_issue` | Files an issue in the repository `repositoryID` names, or with `kind` `epic` an epic, which holds issues; changes, closes or moves it to another repository, or puts it in an epic with `epicNumber`; deletes one filed by mistake |
 | `get_issue_drive` | The work of the agent an issue is assigned to: where it stands, what it waits for a person to do, its newest task, its plans and its notes |
 | `post_issue_plan` | Posts the plan of the agent whose task calls it, in the issue's comments; `body` is the plan, in Markdown |
@@ -170,12 +170,14 @@ A message that names `askedAgentID` asks one of the organization's agents, whose
 
 | Tool | What it does |
 | --- | --- |
-| `create_organization`, `get_organization`, `update_organization`, `delete_organization` | Creates an organization; reads one with its settings; changes its name, slug, membership role, sign-in providers, issue key or whether it takes join requests; deletes it with everything it holds |
+| `create_organization`, `get_organization`, `update_organization`, `delete_organization` | Creates an organization; reads one with its settings; changes its name, slug, membership role, sign-in providers, issue key, whether it takes join requests or whether Cobranch may write overviews of its repositories; deletes it with everything it holds |
 | `set_organization_visibility`, `leave_organization` | Turns an organization public or private; leaves it |
+| `get_organization_today`, `list_repository_standings` | What moves and what waits for the caller now, what landed today and where each `main` runs; how each repository stands |
 | `get_organization_overview`, `list_organization_activity`, `list_branches_needing_attention` | How its work stands over a period of days; what happened in its repositories; the branches that need the caller |
 | `get_organization_usage`, `get_organization_spend` | What it takes of its limits; what its agents spent in a month |
+| `get_organization_settings_summary` | How each part of its settings stands, in a few counts: only the parts the caller may open |
 | `list_members`, `remove_member`, `grant_member_role`, `revoke_member_role` | Its members with their roles; removes one; gives or takes a role |
-| `list_roles`, `create_role`, `update_role`, `delete_role`, `list_permissions` | Its roles, built-in and custom; defines, redefines and deletes a custom one; the permissions a role may hold |
+| `list_roles`, `create_role`, `update_role`, `delete_role`, `list_permissions` | Its roles, built-in and custom, each with how many members, agents and API keys hold it; defines, redefines and deletes a custom one; the permissions a role may hold |
 | `invite_member`, `list_invitations`, `cancel_invitation` | Invites an email address; the invitations that wait; cancels one |
 | `list_my_invitations`, `accept_invitation`, `decline_invitation` | The caller's invitations; joins through one or declines it |
 | `request_to_join`, `list_join_requests`, `approve_join_request`, `decline_join_request`, `list_my_join_requests` | Asks to join; the requests that wait; approves or declines one; the caller's own |
@@ -186,7 +188,7 @@ A message that names `askedAgentID` asks one of the organization's agents, whose
 | `get_principal` | Who holds a username, such as one an @mention names, with the organizations it belongs to that the caller reads |
 | `get_my_preferences`, `update_my_preferences`, `get_my_usage` | The caller's preferences, such as the Console's theme; changes them; what the caller takes of their own limits |
 | `list_my_sessions`, `revoke_my_session`, `list_my_tokens`, `revoke_my_token`, `list_my_connected_apps`, `end_my_connected_app`, `list_my_ssh_keys` | The caller's sign-in sessions, personal tokens, connected apps and SSH keys; ends a session; revokes a token; ends an app's access |
-| `get_home`, `get_installation`, `get_version` | The repositories the caller reads and the public ones; what the installation allows of public access, and where its Console and Git server answer; Cobranch's version |
+| `get_home`, `get_installation`, `get_version` | The repositories the caller reads and the public ones; what the installation allows of public access, where its Console and Git server answer and what ends its agents' tasks; Cobranch's version |
 
 Each takes the permission its operation takes in the REST API, or in the Admin API for the Back-office's tools, such as `org.manage` to change an organization and `org.principals.manage` for its API keys. Only a person makes an API key or changes its roles, so a tool connected with a key is refused there; adding or deleting an SSH key and making a personal token take a session in the Console.
 
@@ -195,9 +197,12 @@ Each takes the permission its operation takes in the REST API, or in the Admin A
 | Tool | What it does |
 | --- | --- |
 | `update_repository`, `delete_repository`, `set_repository_visibility` | Changes a repository's slug, name or description; deletes it with everything it holds; turns it public or private |
+| `get_repository_standing`, `get_repository_statistics` | Where its main runs, what is open now and who works on it; what it did over a period of days, who wrote its commits, and its languages, licenses, commit count and latest tag |
+| `get_written_overview` | The overview that Cobranch wrote of a repository without a README, or why there is none |
+| `get_repository_settings_summary` | How each part of its settings stands, in a few counts: only the parts the caller may open |
 | `get_directory_history` | What last changed a directory and each of its entries, as `git log -- path` tells it |
 | `list_repository_access`, `list_repository_roles`, `grant_repository_role`, `revoke_repository_role` | Who holds roles on a repository; the roles it grants; gives or takes one |
-| `list_secrets`, `list_repository_secrets`, `create_secret`, `create_repository_secret` | An organization's or a repository's secrets, by name; adds one |
+| `list_secrets`, `list_repository_secrets`, `create_secret`, `create_repository_secret` | An organization's or a repository's secrets, by name, and who receives each; adds one |
 | `get_secret`, `replace_secret`, `delete_secret` | One secret, by its ID, without its value; renames it or replaces its value; deletes it |
 | `list_secret_access`, `grant_secret`, `revoke_secret` | Who receives a secret; lets a member, API key, job or agent receive it; takes that back |
 | `get_mirror_connection`, `create_mirror`, `list_mirrors`, `get_mirror` | How a repository would mirror to a remote, and the GitHub page a person opens for a GitHub one; adds a mirror; its mirrors; one of them |
@@ -207,7 +212,7 @@ Each takes the permission its operation takes in the REST API, or in the Admin A
 | `…_organization_publication_check…`, `decide_organization_publication_finding` | The same for an organization's own content |
 | `list_log_findings`, `decide_log_finding` | What looks like a secret in a public repository's run logs; fixes or dismisses one |
 
-A secret's value goes in and never comes out: no tool answers it. Reading a repository's access, roles, mirrors and directory history takes `repo.read`. Changing its settings, and its publication checks and log findings, take `repo.manage`; its mirrors take `repo.mirrors.manage`, and `repo.manage` too for a public remote; its secrets take `secrets.manage` where they live. Granting a role on it takes `org.grants.manage` and every permission the role gives there, and granting a secret `org.grants.manage` and `secrets.read` on the secret.
+A secret's value goes in and never comes out: no tool answers it. Reading a repository's access, roles, mirrors, written overview and directory history takes `repo.read`. Changing its settings, and its publication checks and log findings, take `repo.manage`; its mirrors take `repo.mirrors.manage`, and `repo.manage` too for a public remote; its secrets take `secrets.manage` where they live. Granting a role on it takes `org.grants.manage` and every permission the role gives there, and granting a secret `org.grants.manage` and `secrets.read` on the secret.
 
 ### Agents, tasks, models and artifacts
 
@@ -216,7 +221,7 @@ A secret's value goes in and never comes out: no tool answers it. Reading a repo
 | `list_agents`, `create_agent`, `get_agent`, `update_agent`, `delete_agent` | An organization's agents; makes one with its instructions and grants; one of them; changes its name, username, instructions or spending cap; deletes it |
 | `grant_agent_role`, `revoke_agent_role` | Gives or takes an agent's role at its organization; it keeps one that reads the organization |
 | `set_agent_image`, `set_agent_model`, `set_agent_secrets` | The image an agent's tasks run in; the model it runs on; the secrets its tasks receive |
-| `list_tasks`, `assign_task`, `get_task`, `cancel_task` | An organization's tasks, by agent, repository, branch or state; assigns an agent a task, perhaps in a branch's chat thread; one of them; cancels it |
+| `list_tasks`, `assign_task`, `get_task`, `cancel_task` | An organization's tasks, by agent, repository, branch, issue or state; assigns an agent a task, perhaps in a branch's chat thread; one of them; cancels it |
 | `list_task_transcript`, `get_task_transcript_entry` | What a task's agent did, entry by entry |
 | `list_model_providers`, `get_model_provider`, `set_model_provider`, `remove_model_provider` | The model providers an organization added and those it may add; adds one with the secret that holds its API key, or names another; removes it |
 | `list_models`, `get_model`, `set_model` | The models an organization's agents may run on, which the installation's catalog lists, with their prices; makes one the default |
@@ -231,7 +236,7 @@ Making an agent takes `agents.create`, and changing one `org.principals.manage`;
 
 | Tool | What it does |
 | --- | --- |
-| `list_webhooks`, `list_repository_webhooks`, `get_webhook` | An organization's or a repository's webhooks; one of them. Never a signing secret or a header's value |
+| `list_webhooks`, `list_repository_webhooks`, `get_webhook` | An organization's or a repository's webhooks, each with how its last call went and since when it fails; one of them, without either. Never a signing secret or a header's value |
 | `create_webhook`, `create_repository_webhook` | Adds a webhook, and answers its signing secret, this once |
 | `replace_webhook`, `delete_webhook` | Changes a webhook, keeping a header's value where the header is given without one; deletes it |
 | `replace_webhook_signing_secret` | Replaces a webhook's signing secret, and answers the new one, this once |

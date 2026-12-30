@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -151,9 +153,10 @@ func TestSecretStoreGrants(t *testing.T) {
 		{"a Secret reader of the repository on its secret", f.max, deploy.ID, []string{"secrets.read"}},
 		{"a Secret reader of the repository on the organization's", f.max, npm.ID, nil},
 	})
-	access, err := f.store.Access(ctx, npm.ID)
-	if err != nil || len(access) != 1 || access[0].ID != f.build || access[0].Kind != auth.KindJob || access[0].DisplayName != "build" {
-		t.Errorf("Access() = %+v, %v", access, err)
+	access, err := f.store.Access(ctx, f.acme.ID, []uuid.UUID{npm.ID, deploy.ID})
+	want := map[uuid.UUID][]secrets.Principal{npm.ID: {{ID: f.build, Kind: auth.KindJob, DisplayName: "build", RepoID: f.website.ID, Repo: f.website.Slug}}}
+	if err != nil || !reflect.DeepEqual(access, want) {
+		t.Errorf("Access() = %+v, %v; want %+v", access, err, want)
 	}
 	if p, err := f.store.Principal(ctx, f.acme.ID, f.build); err != nil || p.Kind != auth.KindJob {
 		t.Errorf("Principal(build) = %+v, %v", p, err)
@@ -179,6 +182,43 @@ func TestSecretStoreGrants(t *testing.T) {
 	}
 	if n := count(t, f.pool, "SELECT count(*) FROM audit_log WHERE table_name = 'grants' AND principal_id = $1 AND (after->>'scope' = 'secret' OR before->>'scope' = 'secret')", f.olivia); n != 4 {
 		t.Errorf("%d audit rows of secret grants name Olivia, want 4", n)
+	}
+}
+
+func TestSecretStoreAccess(t *testing.T) {
+	t.Parallel()
+	f := newSecretFixture(t)
+	ctx := context.Background()
+	npm, deploy, unread := f.create(t, uuid.Nil, "npm", "x"), f.create(t, f.website.ID, "deploy", "x"), f.create(t, uuid.Nil, "unread", "x")
+	production := uuid.New()
+	if err := queries.New(f.pool).InsertTarget(ctx, queries.InsertTargetParams{ID: production, OrgID: f.acme.ID, RepoID: f.website.ID, Name: "production"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, grant := range []struct {
+		secret    secrets.Secret
+		principal uuid.UUID
+	}{{npm, f.build}, {npm, production}, {npm, f.max}, {deploy, production}} {
+		if err := f.store.Grant(ctx, f.olivia, grant.secret, grant.principal); err != nil {
+			t.Fatal(err)
+		}
+	}
+	member, err := f.store.Principal(ctx, f.acme.ID, f.max)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := secrets.Principal{ID: f.build, Kind: auth.KindJob, DisplayName: "build", RepoID: f.website.ID, Repo: f.website.Slug}
+	target := secrets.Principal{ID: production, Kind: auth.KindTarget, DisplayName: "production", RepoID: f.website.ID, Repo: f.website.Slug}
+	want := map[uuid.UUID][]secrets.Principal{npm.ID: {job, member, target}, deploy.ID: {target}}
+	slices.SortFunc(want[npm.ID], func(a, b secrets.Principal) int { return strings.Compare(a.DisplayName, b.DisplayName) })
+	access, err := f.store.Access(ctx, f.acme.ID, []uuid.UUID{npm.ID, deploy.ID, unread.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, principals := range access { // the database's collation orders names in its own way
+		slices.SortFunc(principals, func(a, b secrets.Principal) int { return strings.Compare(a.DisplayName, b.DisplayName) })
+	}
+	if !reflect.DeepEqual(access, want) {
+		t.Errorf("Access() = %+v; want %+v", access, want)
 	}
 }
 
@@ -213,7 +253,7 @@ func TestSecretStoreJobs(t *testing.T) {
 	t.Parallel()
 	f := newSecretFixture(t)
 	ctx := context.Background()
-	if jobs, err := f.store.Jobs(ctx, f.acme.ID, f.website.ID); err != nil || len(jobs) != 1 || jobs[0].ID != f.build || jobs[0].Kind != auth.KindJob || jobs[0].DisplayName != "build" {
+	if jobs, err := f.store.Jobs(ctx, f.acme.ID, f.website.ID); err != nil || len(jobs) != 1 || jobs[0].ID != f.build || jobs[0].Kind != auth.KindJob || jobs[0].DisplayName != "build" || jobs[0].Repo != f.website.Slug {
 		t.Errorf("Jobs() = %+v, %v", jobs, err)
 	}
 	if jobs, err := f.store.Jobs(ctx, uuid.New(), f.website.ID); err != nil || len(jobs) != 0 {

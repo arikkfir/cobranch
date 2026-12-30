@@ -24,11 +24,11 @@ The plugin has no version of its own: it is the repository's commit, so every ch
 In a terminal, the desktop app's Code tab or VS Code, add the marketplace and install the plugin from your shell:
 
 ```sh
-claude plugin marketplace add arikkfir-org/cobranch --sparse .claude-plugin claude/plugin
+claude plugin marketplace add arikkfir/cobranch --sparse .claude-plugin claude/plugin
 claude plugin install cobranch@cobranch
 ```
 
-`--sparse` keeps the clone to the plugin's files. In a session, `/plugin marketplace add arikkfir-org/cobranch` and `/plugin install cobranch@cobranch` do the same.
+`--sparse` keeps the clone to the plugin's files. In a session, `/plugin marketplace add arikkfir/cobranch` and `/plugin install cobranch@cobranch` do the same.
 
 Then, in a session:
 
@@ -54,7 +54,7 @@ The plugin's own server, `plugin:cobranch:cobranch`, needs a sign-in of its own.
 
 The claude.ai website and the desktop app add plugins to your account, and sessions in the cloud, a Claude project's threads and scheduled tasks load them from it, with the account's connectors.
 
-1. **Customize > Plugins > Add > Add marketplace**, and enter `arikkfir-org/cobranch`. Turn on **Sync automatically** for it. Don't count on it yet to bring the plugin's changes: `arikkfir-org/cobranch` is a mirror of Cobranch's repository on cobranch.app, and claude.ai was seen to miss the mirror's pushes on both days it was watched, once for 17 hours. After a change to the plugin, select **Check for updates** in the marketplace's menu, under **Add > Manage marketplaces**.
+1. **Customize > Plugins > Add > Add marketplace**, and enter `arikkfir/cobranch`. Turn on **Sync automatically** for it. Don't count on it yet to bring the plugin's changes: `arikkfir/cobranch` is a mirror of Cobranch's repository on cobranch.app, and claude.ai was seen to miss the mirror's pushes on both days it was watched, once for 17 hours. After a change to the plugin, select **Check for updates** in the marketplace's menu, under **Add > Manage marketplaces**.
 2. Add the plugin `cobranch` from it.
 3. Connect its connector: open the plugin, and under **Connectors** add the one it brings, or choose **Finish setup**. The dialog holds `https://cobranch.app/mcp`; add it, then Connect and allow it on Cobranch's consent page ([signing in](mcp-server.md#signing-in-as-you-with-oauth)).
 
@@ -72,7 +72,7 @@ An organization's managed settings can add the marketplace with updates on and t
 {
   "extraKnownMarketplaces": {
     "cobranch": {
-      "source": { "source": "github", "repo": "arikkfir-org/cobranch", "sparsePaths": [".claude-plugin", "claude/plugin"] },
+      "source": { "source": "github", "repo": "arikkfir/cobranch", "sparsePaths": [".claude-plugin", "claude/plugin"] },
       "autoUpdate": true
     }
   },
@@ -184,7 +184,7 @@ The [design](../designs/claude-code-events.mdx) says why it is built this way, a
 
 The script reads Cobranch's REST API, and the session's connection can't lend it its sign-in. So it reads with a personal token of yours that only reads. Claude still does all its work through the connection.
 
-1. **Make the token.** In the Console, under **Account**, make a personal token named `Claude Code`. Tick only `org.view`, `org.read`, `repo.read` and `issues.read`, and untick everything else: a token acts as you, with only the permissions it has, so these four read what you read and change nothing. Pick when it expires: Cobranch ends every token within a year. The Console shows the token once. Never paste it into a chat.
+1. **Make the token.** In the Console, in your settings under **Tokens** (`/settings/tokens`), make a token named `Claude Code`. Tick only `org.view`, `org.read`, `repo.read` and `issues.read`, and untick everything else: a token acts as you, with only the permissions it has, so these four read what you read and change nothing. Pick when it expires: Cobranch ends every token within a year. The Console shows the token once. Never paste it into a chat.
 2. **Put it where the script finds it:**
 
    | Session | Where |

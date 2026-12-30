@@ -1,6 +1,6 @@
 import { publicationReport } from "../../../lib/publication.js";
 
-export const tab = { label: "Publication", order: 40 };
+export const tab = { label: "Publication", order: 40, glyph: "globe" };
 // A report says where secrets sit in what the repository would publish, so only those who may publish it read it.
 export const allowed = (can) => can("repo.manage");
 

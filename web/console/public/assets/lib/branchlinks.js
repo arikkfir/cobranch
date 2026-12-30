@@ -8,10 +8,9 @@
 
 import { api } from "./api.js";
 import { branchLinkStatus, citedBranch, citedIssue } from "./branchdata.js";
-import { icon } from "./icons.js";
 import { pause, readTagged, untilShown } from "./live.js";
 import { base } from "./state.js";
-import { issueIcon } from "./statusicons.js";
+import { branchStatusIcon, issueIcon } from "./statusicons.js";
 
 // lateMillis is how long, in milliseconds, a link may take to enter the page after it was drawn: a page draws its
 // parts, then shows them once it read everything.
@@ -27,7 +26,7 @@ export function citationLink(a, frame = null) {
   const cited = a.origin === location.origin ? citedIssue(a.pathname, base, a.textContent) : null;
   if (!cited) return branchLink(a, frame);
   a.classList.add("branch-link");
-  a.prepend(issueIcon(cited.org, cited));
+  a.prepend(issueIcon(cited.org, cited, { size: 14 }));
   return a;
 }
 
@@ -37,9 +36,7 @@ export function branchLink(a, frame = null) {
   const cited = a.origin === location.origin ? citedBranch(a.pathname, base, a.textContent) : null;
   if (!cited) return a;
   a.classList.add("branch-link");
-  const mark = icon("git-branch");
-  mark.classList.add("tone-neutral");
-  a.prepend(frame ? a.ownerDocument.importNode(mark, true) : mark);
+  a.prepend(branchStatusIcon({ word: null, tone: "neutral" }, { size: 14 }));
   const path = "/orgs/" + cited.org + "/repos/" + cited.repo;
   const link = { a, frame, number: cited.number, drawnAt: Date.now() };
   const repository = followed.get(path);
@@ -67,7 +64,7 @@ function onPage(link) {
 
 // follow shows the statuses of the branches that repository's links cite, and again each time its branches change,
 // until none of the links is on the page, or the viewer may not read the repository. The links say how long, not the
-// page that drew them, since the conversation pane keeps its own from page to page.
+// page that drew them, since the conversation keeps its own from page to page.
 async function follow(path, repository) {
   let tag = null, delay = 1000;
   for (;;) {
@@ -114,7 +111,7 @@ async function show(path, repository, link) {
 // draw draws the status of branch b on link, or a grey icon and no words when there is none to say: b is null.
 function draw(link, b) {
   const { tone, title } = b ? branchLinkStatus(b) : { tone: "neutral", title: "" };
-  link.a.querySelector(".icon").className = "icon tone-" + tone;
+  link.a.querySelector(".status-icon").replaceWith(branchStatusIcon({ word: null, tone }, { size: 14 }));
   link.a.title = title;
 }
 

@@ -1,4 +1,4 @@
-# Image cobranch's build reads only the Go module.
+# The images' builds read only the Go module, the web apps, OpenCode's files and the license.
 *
 !go.mod
 !go.sum
@@ -6,3 +6,9 @@
 !cmd/
 !db/
 !internal/
+!opencode/
+!web/
+web/console/node_modules/
+web/console/tools/
+!LICENSE
+!NOTICE

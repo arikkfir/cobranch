@@ -11,7 +11,7 @@ import (
 	"github.com/google/uuid"
 )
 
-const iconModel = `-- name: IconModel :one
+const callableDefaultModel = `-- name: CallableDefaultModel :one
 SELECT o.default_provider::text AS provider, o.default_model::text AS model, p.secret_id, c.prices
 FROM organizations o
 JOIN model_providers p ON p.org_id = o.id AND p.provider = o.default_provider
@@ -19,19 +19,20 @@ JOIN model_catalog c ON c.provider = o.default_provider AND c.model = o.default_
 WHERE o.id = $1
 `
 
-type IconModelRow struct {
+type CallableDefaultModelRow struct {
 	Provider string
 	Model    string
 	SecretID *uuid.UUID
 	Prices   []byte
 }
 
-// IconModel answers the organization's default model, by provider and name, the secret that holds its provider's
-// API key, null once that secret is deleted, and the model's prices in the catalog. No row when the organization has no
-// default model that counts: none, or one of a provider it doesn't have or that the catalog doesn't list.
-func (q *Queries) IconModel(ctx context.Context, orgID uuid.UUID) (IconModelRow, error) {
-	row := q.db.QueryRow(ctx, iconModel, orgID)
-	var i IconModelRow
+// CallableDefaultModel answers the organization's default model as Cobranch calls it: its provider and name, the secret
+// that holds its provider's API key, null once that secret is deleted, and its prices in the catalog. No row when the
+// organization has no default model that counts: none, or one of a provider it doesn't have or that the catalog doesn't
+// list.
+func (q *Queries) CallableDefaultModel(ctx context.Context, orgID uuid.UUID) (CallableDefaultModelRow, error) {
+	row := q.db.QueryRow(ctx, callableDefaultModel, orgID)
+	var i CallableDefaultModelRow
 	err := row.Scan(
 		&i.Provider,
 		&i.Model,
@@ -104,17 +105,18 @@ func (q *Queries) IconsDue(ctx context.Context, rowLimit int32) ([]IconsDueRow, 
 	return items, nil
 }
 
-const insertIconSpend = `-- name: InsertIconSpend :exec
-INSERT INTO icon_spend (id, org_id, repo_id, provider, model, input_tokens, output_tokens, cache_read_tokens,
+const insertRepositorySpend = `-- name: InsertRepositorySpend :exec
+INSERT INTO repository_spend (id, org_id, repo_id, purpose, provider, model, input_tokens, output_tokens, cache_read_tokens,
     cache_write_tokens, cost)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
-    $9, $10)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
+    $10, $11)
 `
 
-type InsertIconSpendParams struct {
+type InsertRepositorySpendParams struct {
 	ID               uuid.UUID
 	OrgID            uuid.UUID
 	RepoID           *uuid.UUID
+	Purpose          string
 	Provider         string
 	Model            string
 	InputTokens      int64
@@ -124,12 +126,14 @@ type InsertIconSpendParams struct {
 	Cost             int64
 }
 
-// InsertIconSpend records a call of the organization's default model that picked the icon of one of its repositories.
-func (q *Queries) InsertIconSpend(ctx context.Context, arg InsertIconSpendParams) error {
-	_, err := q.db.Exec(ctx, insertIconSpend,
+// InsertRepositorySpend records a call of the organization's default model that Cobranch made about one of its
+// repositories, for purpose: to pick its icon or to write its overview.
+func (q *Queries) InsertRepositorySpend(ctx context.Context, arg InsertRepositorySpendParams) error {
+	_, err := q.db.Exec(ctx, insertRepositorySpend,
 		arg.ID,
 		arg.OrgID,
 		arg.RepoID,
+		arg.Purpose,
 		arg.Provider,
 		arg.Model,
 		arg.InputTokens,

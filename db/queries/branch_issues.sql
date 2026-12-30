@@ -4,7 +4,7 @@ SELECT sqlc.embed(i), o.slug AS org_slug, o.issue_key, a.display_name AS assigne
        c.display_name AS creator_name, c.username AS creator_username, r.slug AS repo_slug, r.name AS repo_name,
        (SELECT coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'name', l.name, 'color', l.color) ORDER BY lower(l.name), l.id), '[]')
         FROM issue_labels il JOIN labels l ON l.id = il.label_id WHERE il.issue_id = i.id)::jsonb AS labels,
-       (SELECT coalesce(jsonb_agg(jsonb_build_object('repo', b.repo_id, 'slug', br.slug, 'name', b.name, 'deleted', b.archived_at IS NOT NULL, 'stage', b.stage)
+       (SELECT coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'number', b.number, 'repo', b.repo_id, 'slug', br.slug, 'name', b.name, 'status', b.status, 'deleted', b.archived_at IS NOT NULL, 'stage', b.stage)
                                   ORDER BY b.archived_at IS NOT NULL, bl.linked_at DESC, b.name, b.id), '[]')
         FROM branch_issues bl JOIN branches b ON b.id = bl.branch_id JOIN repositories br ON br.id = b.repo_id
         WHERE bl.issue_id = i.id AND NOT bl.unlinked)::jsonb AS branches,
@@ -24,9 +24,9 @@ FROM issues i
 WHERE i.id = $1;
 
 -- IssueBranches lists the branches linked to an issue, the live ones first, by repository and name, with their
--- repositories, their status as requests to merge, their stages and their links.
+-- repositories, their numbers, their status as requests to merge, their stages and their links.
 -- name: IssueBranches :many
-SELECT b.repo_id, r.slug AS repo_slug, r.name AS repo_name, b.name, b.head, b.status, b.archived_at, b.stage, l.verb, l.link_origin,
+SELECT b.id, coalesce(b.number, 0)::integer AS number, b.repo_id, r.slug AS repo_slug, r.name AS repo_name, b.name, b.head, b.status, b.archived_at, b.stage, l.verb, l.link_origin,
        l.verb_origin, l.linked_at
 FROM branch_issues l
     JOIN branches b ON b.id = l.branch_id
@@ -52,6 +52,17 @@ WHERE b.org_id = $1 AND b.repo_id = $2 AND b.id = $3 AND b.archived_at IS NOT NU
 -- BranchLinks lists a branch's links to issues, with the issues a person unlinked it from, oldest first.
 -- name: BranchLinks :many
 SELECT issue_id, verb, link_origin, verb_origin, unlinked, issue_key FROM branch_issues WHERE branch_id = $1 ORDER BY linked_at, issue_id;
+
+-- LinkedIssues lists the issues that the branches branch_ids names, of the repositories of repo_ids, are linked to: those
+-- a branch fixes first, then those it is part of, each by number.
+-- name: LinkedIssues :many
+SELECT l.branch_id, i.id, i.repo_id, o.issue_key, i.number, i.title, i.status
+FROM branch_issues l
+    JOIN branches b ON b.id = l.branch_id
+    JOIN issues i ON i.id = l.issue_id
+    JOIN organizations o ON o.id = i.org_id
+WHERE b.repo_id = ANY (@repo_ids::uuid[]) AND l.branch_id = ANY (@branch_ids::uuid[]) AND NOT l.unlinked
+ORDER BY l.branch_id, l.verb = 'part-of', i.number;
 
 -- LockBranchText locks a live branch, so its links change one change at a time, and reads its text: its name, its
 -- description and its organization's issue key. No row once it was deleted. A link's insert waits for the lock, since

@@ -1,7 +1,7 @@
 // Package artifacts keeps the documents, diagrams, reports and pages that agents write when asked, and files: each the person's
 // who asked for it, attached to a repository or to none, kept in versions that never change, and reached through grants
 // on it, on its owner, on its repository and at its organization, and through its two audiences
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/artifacts.mdx).
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/artifacts.mdx).
 // An artifact's body is untrusted: nothing here runs it, and the adapters serve it only as something that runs nothing.
 package artifacts
 
@@ -81,6 +81,9 @@ const (
 	PermWrite = "artifacts.write"
 	// PermManage changes an artifact's audiences, shares and unshares it, and deletes it.
 	PermManage = "artifacts.manage"
+	// permIssuesRead is the issues' own, issues.PermRead, named here since the issues service uses this one: it reads
+	// the issues an artifact is on.
+	permIssuesRead = "issues.read"
 )
 
 // Role is a role an artifact or a person grants, by its name in the API.
@@ -170,6 +173,13 @@ type Artifact struct {
 	TaskNumber int64
 	// Branch is the branch it came from; empty for none.
 	Branch string
+	// BranchNumber is that branch's number in its repository, 0 for none, and Issues are the issues it is on that the
+	// viewer reads, the first it was added to first; only Get and Update answer them.
+	BranchNumber int
+	Issues       []Issue
+	// GrantCount is how many principals hold a role on it itself, nil for a viewer without org.read; Get, Update and the
+	// lists answer it.
+	GrantCount *int
 	// Head is its newest version's number, and MediaType that version's format.
 	Head      int32
 	MediaType string
@@ -182,6 +192,15 @@ type Artifact struct {
 	// Permissions are those the viewer holds on it, sorted: Get answers them all, a list which of artifacts.list and
 	// artifacts.read, so that one listed without artifacts.read shows as one that doesn't open.
 	Permissions []string
+}
+
+// Issue is an issue that an artifact is on, as the artifact's page names it. Identifier is its organization's issue key
+// and its number, such as ACME-42.
+type Issue struct {
+	Number     int
+	Identifier string
+	Title      string
+	Status     string
 }
 
 // Listed is a as a list shows it to a viewer who may list it but not read it: its ID, organization, title, kind and
@@ -233,13 +252,21 @@ type Grant struct {
 	Role      Role
 }
 
-// Access is who reaches an artifact: its audiences, and the roles principals hold on it itself. Grants on its
-// repository and at its organization reach it too.
+// Access is who reaches an artifact: its audiences, the roles principals hold on it itself, and how many of the
+// organization's members and of its agents read it. Grants on its repository and at its organization reach it too.
 type Access struct {
 	RepositoryAccess   Reach
 	OrganizationAccess Reach
 	PublicAccess       Reach
 	Grants             []Grant
+	ReaderCounts
+}
+
+// ReaderCounts are how many of an organization's members, and of its agents, read an artifact, whichever way it reaches
+// them.
+type ReaderCounts struct {
+	MemberCount int
+	AgentCount  int
 }
 
 // Input is what makes an artifact with its first version.
@@ -450,8 +477,18 @@ type Store interface {
 	Version(ctx context.Context, id uuid.UUID, number int32) (Version, error)
 	// VersionByID finds the version a call wrote, by its ID, with its body, or ErrNotFound.
 	VersionByID(ctx context.Context, versionID uuid.UUID) (Version, error)
+	// BranchNumber is the number of the branch the artifact names, in its repository, or 0 for none.
+	BranchNumber(ctx context.Context, id uuid.UUID) (int, error)
+	// Issues lists the issues the artifact is on in the scopes, repositories and single issues, that give the reader
+	// issues.read, the first it was added to first.
+	Issues(ctx context.Context, id uuid.UUID, scopeIDs []uuid.UUID) ([]Issue, error)
 	// Grants lists the roles principals hold on the artifact itself, by display name.
 	Grants(ctx context.Context, id uuid.UUID) ([]Grant, error)
+	// GrantCounts counts the principals holding a role on each of the artifacts itself, by the artifact's ID, without
+	// those nobody holds one on.
+	GrantCounts(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]int, error)
+	// ReaderCounts counts the organization's members, and its agents, that read the artifact.
+	ReaderCounts(ctx context.Context, orgID, id uuid.UUID) (ReaderCounts, error)
 	// Principal finds one of the organization's members, or one of its own principals, or ErrNotFound.
 	Principal(ctx context.Context, orgID, principalID uuid.UUID) (Principal, error)
 	// Share gives the principal the role on the artifact in place of any artifact role it held there, and records it.

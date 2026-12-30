@@ -1,0 +1,35 @@
+Subject: Round totals to whole cents
+
+Five boxes at 18.95 came to 8527.5 cents, which the payment page refused.
+
+diff --git a/src/basket.js b/src/basket.js
+index fe5c528..7c0b151 100644
+--- a/src/basket.js
++++ b/src/basket.js
+@@ -2,12 +2,12 @@
+ 
+ /** subtotal is what the lines cost, in cents, before any discount. */
+ export function subtotal(lines) {
+-  return lines.reduce((sum, line) => sum + line.price * line.count, 0);
++  return lines.reduce((sum, line) => sum + Math.round(line.price * line.count), 0);
+ }
+ 
+ /** total is what the lines cost, in cents, with a tenth off from five boxes. */
+ export function total(lines) {
+   const boxes = lines.reduce((count, line) => count + line.count, 0);
+   const discount = boxes >= 5 ? 0.1 : 0;
+-  return subtotal(lines) * (1 - discount);
++  return Math.floor(subtotal(lines) * (1 - discount));
+ }
+diff --git a/src/basket.test.js b/src/basket.test.js
+index 0ab46f5..acd39f6 100644
+--- a/src/basket.test.js
++++ b/src/basket.test.js
+@@ -14,3 +14,7 @@ test('a line costs its price times its count', () => {
+ test('five boxes take a tenth off', () => {
+   assert.equal(total([{ price: 2450, count: 5 }]), 11025);
+ });
++
++test('a discount never leaves a fraction of a cent', () => {
++  assert.equal(total([{ price: 1895, count: 5 }]), 8527);
++});

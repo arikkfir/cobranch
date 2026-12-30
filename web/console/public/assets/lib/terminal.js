@@ -1,5 +1,5 @@
 // terminal.js reads a task's shell commands, its other tools' calls and its model's thoughts as its transcript shows
-// them (lib/task.js): what a command printed and how it failed, which of its lines show at first, how much of a thought
+// them (lib/transcript.js): what a command printed and how it failed, which of its lines show at first, how much of a thought
 // does, and what a call asked in one line.
 
 // shell is the name of the tool that runs a command, as the harness names it. The transcript draws its calls as a
@@ -51,6 +51,24 @@ const written = (value) => (typeof value === "string" ? value : JSON.stringify(v
 
 // callArguments are what a call asked, by name.
 const callArguments = (args) => (args && typeof args === "object" ? Object.entries(args) : []);
+
+// calledTool is the tool that call calls, by its name, and what it asks of it, args. Cobranch's other tools are called
+// through one of them, which names the tool and holds what it takes as the text of a JSON object.
+export function calledTool(call) {
+  const wrapped = call.name === "cobranch" && call.arguments?.tool;
+  return { name: String(wrapped || call.name || ""), args: wrapped ? inputOf(call.arguments.input) : call.arguments };
+}
+
+// inputOf is what a call through Cobranch's tool asks, by name. A text that holds no JSON object, which that tool refused,
+// stays as the model wrote it.
+function inputOf(input) {
+  if (typeof input !== "string") return input;
+  try {
+    const args = JSON.parse(input || "{}");
+    if (args && typeof args === "object" && !Array.isArray(args)) return args;
+  } catch { /* it isn't JSON */ }
+  return { input };
+}
 
 // callLine is what a call asked, in one line: its first text as it is, then every other argument after its name. cut is
 // whether the line leaves some of it out.

@@ -53,6 +53,9 @@ func (s *Service) Blame(ctx context.Context, v Viewer, repoID uuid.UUID, ref, pa
 	if err == nil {
 		err = s.readCommits(ctx, repoID, visiting, out.Commits)
 	}
+	if err == nil {
+		err = s.readLandings(ctx, repoID, out.Commits)
+	}
 	if err != nil {
 		return FileBlame{}, recordFailure(span, "reading the file's blame", err)
 	}

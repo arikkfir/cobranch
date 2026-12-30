@@ -1,6 +1,6 @@
 // Package authserver is the Auth server's HTTP surface: the only workload that sends browsers to identity providers
 // and sets the session cookie. It serves no data: the sign-in page is the Console's, which calls /providers and sends
-// the browser to /sign-in (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/sign-in-and-organizations.mdx, "Sign-in").
+// the browser to /sign-in (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/sign-in-and-organizations.mdx, "Sign-in").
 package authserver
 
 import (
@@ -158,18 +158,20 @@ func (h *handler) finish(w http.ResponseWriter, r *http.Request, done auth.SignI
 	http.Redirect(w, r, h.returnURL(done.ReturnPath).String(), http.StatusFound)
 }
 
-// returnURL is where a finished sign-in sends the browser: a Console path joined to the Console's URL, or the path of
-// an absolute URL on the Back-office's host on the Back-office's URL (its pages route by path alone). The service keeps
-// no other return (auth.Service.SafeReturn), but the scheme and host come from the configuration all the same, and the
-// path is checked again, so no stored value can send the browser to another site: anything else returns to the
-// Console's home.
+// returnURL is where a finished sign-in sends the browser: a Console path joined to the Console's URL, with its query and
+// its fragment, or the path of an absolute URL on the Back-office's host on the Back-office's URL (its pages route by
+// path alone). The service keeps no other return (auth.Service.SafeReturn), but the scheme and host come from the
+// configuration all the same, and the path is checked again, so no stored value can send the browser to another site:
+// anything else returns to the Console's home.
 func (h *handler) returnURL(to string) *url.URL {
 	u, err := url.Parse(to)
-	if err != nil || !u.IsAbs() {
-		if isLocalURL(to) {
-			return h.console.JoinPath(to)
-		}
+	if err != nil {
 		return h.console.JoinPath("/")
+	}
+	if !u.IsAbs() && isLocalURL(to) {
+		back := h.console.JoinPath(u.EscapedPath())
+		back.RawQuery, back.Fragment, back.RawFragment = u.RawQuery, u.Fragment, u.RawFragment
+		return back
 	}
 	// A Back-office at the root of its host is named without a path: its root is "/".
 	path := cmp.Or(u.Path, "/")

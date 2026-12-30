@@ -105,6 +105,8 @@ type Server struct {
 	GitSSHURL string `envconfig:"GIT_SSH_URL"`
 	// Limits are the organizations, repositories and Git data the values allow.
 	Limits
+	// TaskLimits are what ends agents' tasks, which the REST server answers as the installation's.
+	TaskLimits
 	// RunLogs are where the REST and GraphQL servers read runs' logs.
 	RunLogs
 	// Visitors are what visitors may ask of the REST and GraphQL servers.
@@ -112,6 +114,14 @@ type Server struct {
 	// ModelCatalogURL is where the Admin server syncs the model catalog from when an administrator asks: LiteLLM's
 	// file, by default on GitHub; empty, it syncs none.
 	ModelCatalogURL URL `envconfig:"MODEL_CATALOG_URL"`
+}
+
+// TaskLimits are what ends an agent's task that hasn't finished, as Agents gives them to the controller, which enforces
+// them; 0 for a server that isn't told, which then names none.
+type TaskLimits struct {
+	// TurnCount is the most turns of its model a task takes, and Timeout the longest it lives.
+	TurnCount int           `envconfig:"AGENTS_MAX_TURNS"`
+	Timeout   time.Duration `envconfig:"AGENTS_TIMEOUT"`
 }
 
 // Visitors are how much a visitor, a caller who holds nothing of their own where they read a public organization or
@@ -370,6 +380,32 @@ func LoadMigrate(lookup Lookup) (Migrate, error) {
 	return c, nil
 }
 
+// Seed configures the one-off command that adds a demo installation's data once its servers run.
+type Seed struct {
+	// DatabaseURL is PostgreSQL's connection URL, as the servers'.
+	DatabaseURL string `envconfig:"DATABASE_URL"`
+	// Enabled is the migrate Job's Seed: without it the command refuses, as nobody could sign in as whom it adds.
+	Enabled bool `envconfig:"SEED"`
+	// BlobURL names the object store, as the Git server's.
+	BlobURL string `envconfig:"BLOB_URL"`
+	// BlobMoveFromURL names the store objects move from, as the Git server's.
+	BlobMoveFromURL string `envconfig:"BLOB_MOVE_FROM_URL"`
+	// SecretsKey seals the organization's secrets, as the servers'.
+	SecretsKey string `envconfig:"SECRETS_KEY"`
+}
+
+// LoadSeed reads the seed command's configuration through lookup.
+func LoadSeed(lookup Lookup) (Seed, error) {
+	var c Seed
+	if err := Read(lookup, &c); err != nil {
+		return Seed{}, fmt.Errorf("reading the seed command's configuration from the COBRANCH_ variables: %w", err)
+	}
+	if !c.Enabled {
+		return Seed{}, errors.New("COBRANCH_SEED isn't true: the demo data is for a demo installation alone")
+	}
+	return c, nil
+}
+
 // Maintenance configures the maintenance CronJob, which deletes what expired and, given CompactAt, compacts the
 // repositories' packs and deletes those nobody lists any more.
 type Maintenance struct {
@@ -425,7 +461,7 @@ func LoadMaintenance(lookup Lookup) (Maintenance, error) {
 }
 
 // Backup configures the backup CronJob, which writes the whole installation to an object store
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/backups.mdx).
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/backups.mdx).
 type Backup struct {
 	// DatabaseURL is PostgreSQL's connection URL, as the servers'; empty leaves pg_dump to read libpq's variables.
 	DatabaseURL string `envconfig:"DATABASE_URL"`
@@ -500,6 +536,9 @@ type GitServer struct {
 	// SecretsKey opens the organizations' stored secrets, whose values a push to a public repository must not hold;
 	// without one, pushes to the public repositories of an organization that stores any are refused.
 	SecretsKey string `envconfig:"SECRETS_KEY"`
+	// ProviderURLs are where it sends what it asks a provider's model, by provider, when not to the provider's own
+	// address, as the controller's agents do.
+	ProviderURLs JSON[map[string]string] `envconfig:"AGENTS_PROVIDER_URLS"`
 	// Limits are the API servers', of which the Git server holds pushes to the Git data's.
 	Limits
 	ArtifactsRetention
@@ -514,7 +553,7 @@ func LoadGitServer(lookup Lookup) (GitServer, error) {
 	if c.SSHAddr != "" && c.SSHHostKey == "" {
 		return GitServer{}, errors.New("COBRANCH_GIT_SSH_ADDR needs COBRANCH_GIT_SSH_HOST_KEY, the private key SSH clients know the server by")
 	}
-	if err := errors.Join(c.Limits.check(), c.ArtifactsRetention.check()); err != nil {
+	if err := errors.Join(c.Limits.check(), c.ArtifactsRetention.check(), checkProviderURLs(c.ProviderURLs.Value)); err != nil {
 		return GitServer{}, err
 	}
 	return c, nil

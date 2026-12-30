@@ -1,0 +1,220 @@
+/* Actions: what a person presses, as Figma's Components page draws it. Each component is one class named after it: Button,
+   Icon button, Title menu, Setting button, Link, Segmented control, Segment, Facet, Facets, Tile, Tiles, Settings tiles,
+   Link cards, Filter chip and Change note. The builders of lib/ui/actions.js write these classes, and no page does. Heights, paddings and icons are each component's own measures, from Figma. */
+
+/* What they share. A type names its grounds: --action-ground at rest, --action-ground-hovered under the pointer, or
+   --action-veil-hovered where bg/veil lies over the ground instead. A press lays one more veil. On a tinted ground,
+   --fill-bg takes the place of bg/sunken, which wouldn't show there. A button whose menu or panel is open stays hovered,
+   which weighs no more than a hover does, or no press would show. */
+.button, .icon-button, .title-menu, .segment, .facet, .tile, .settings-tile, .link-card {
+  --action-ground: transparent; --action-veil: var(--color-bg-veil);
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; border: 0;
+  background: var(--action-ground); color: var(--color-fg-default); text-decoration: none; white-space: nowrap; cursor: pointer;
+}
+:is(.button, .icon-button, .title-menu, .segment, .facet, .tile, .settings-tile, .link-card):is(:hover, :where([aria-haspopup][aria-expanded="true"])):not(:disabled, [aria-busy="true"]) {
+  background: linear-gradient(var(--action-veil-hovered, transparent) 0 0) var(--action-ground-hovered, var(--action-ground));
+}
+:is(.button, .icon-button, .title-menu, .segment, .facet, .tile, .settings-tile, .link-card):active:not(:disabled, [aria-busy="true"]) {
+  background: linear-gradient(var(--action-veil) 0 0), linear-gradient(var(--action-veil-hovered, transparent) 0 0) var(--action-ground-hovered, var(--action-ground));
+}
+/* An icon's lines are 1/12 of its size, as Figma scales them. */
+:is(.button, .icon-button, .segment, .facet, .filter-chip) .icon { color: inherit; }
+:is(.button, .icon-button, .title-menu, .segment, .facet) > .icon svg { width: var(--action-icon); height: var(--action-icon); stroke-width: calc(var(--action-icon) / 12); }
+
+/* Button. Its border lies inside its height and its padding, as Figma's strokes do. */
+.button { border: 1px solid transparent; border-radius: var(--radius-full); }
+.button-l { --action-icon: var(--size-icon-sm); gap: var(--space-8); height: var(--size-control-lg); padding: 0 17px; font: var(--text-body-semibold); }
+.button-m { --action-icon: var(--size-icon-sm); gap: var(--space-8); height: var(--size-control-md); padding: 0 calc(var(--space-14) - 1px); font: var(--text-body-medium); }
+.button-s { --action-icon: var(--space-14); gap: var(--space-6); height: var(--size-control-sm); padding: 0 calc(var(--space-12) - 1px); font: var(--text-small-medium); }
+.button-xs { --action-icon: var(--space-12); gap: var(--space-6); height: var(--size-control-xs); padding: 0 calc(var(--space-10) - 1px); font: var(--text-caption-medium); }
+/* A hovered button is a tinted ground for the avatar or the pills in it. */
+.button:hover:not(:disabled, [aria-busy="true"]) > * { --fill-bg: var(--color-bg-surface); }
+
+/* Icon button: one icon in a circle. */
+.icon-button { flex: none; padding: 0; border-radius: var(--radius-full); }
+.icon-button-40 { --action-icon: 18px; width: var(--size-control-lg); height: var(--size-control-lg); }
+.icon-button-36 { --action-icon: var(--size-icon-sm); width: var(--size-control-md); height: var(--size-control-md); }
+.icon-button-32 { --action-icon: var(--size-icon-sm); width: var(--size-control-sm); height: var(--size-control-sm); }
+.icon-button-28 { --action-icon: var(--space-14); width: var(--size-control-xs); height: var(--size-control-xs); }
+.icon-button-24 { --action-icon: var(--space-12); width: var(--space-24); height: var(--space-24); }
+
+/* Title menu: a title that opens a menu. It stands its own padding further out, so that its words line up with what is
+   under it. On a phone a page's title is as large as a part's. */
+.title-menu { --action-ground-hovered: var(--color-bg-sunken); min-width: 0; text-align: start; white-space: normal; }
+.title-menu:focus-visible { --action-ground: var(--color-bg-canvas); }
+.title-menu > .icon { flex: none; color: var(--color-fg-muted); }
+.title-menu-words { min-width: 0; overflow-wrap: anywhere; }
+.title-menu-l { --action-icon: 18px; gap: var(--space-10); margin-left: calc(-1 * var(--space-12)); padding: var(--space-4) var(--space-12); border-radius: var(--radius-xl); font: var(--text-title-large-semibold); letter-spacing: var(--text-title-large-semibold-tracking); }
+.title-menu-m { --action-icon: var(--size-icon-sm); gap: var(--space-8); margin-left: calc(-1 * var(--space-10)); padding: var(--space-2) var(--space-10); border-radius: var(--radius-lg); font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); }
+@media screen and (max-width: 767px) {
+  .title-menu-l { --action-icon: var(--size-icon-sm); gap: var(--space-8); margin-left: calc(-1 * var(--space-10)); padding: var(--space-2) var(--space-10); border-radius: var(--radius-lg); font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); }
+}
+
+/* Setting button: a Ghost button that says what is set, and in ink, to what. */
+.setting-name { font: var(--text-small-regular); }
+.setting-value { color: var(--color-fg-default); font: var(--text-small-semibold); }
+
+/* The types of a Button and of an Icon button. */
+.button-primary, .icon-button-primary { --action-ground: var(--color-action-primary-bg); --action-ground-hovered: var(--color-action-primary-bg-hover); color: var(--color-action-primary-fg); }
+.button-ai { --action-ground: var(--color-status-ai-solid); --action-veil-hovered: var(--color-bg-veil); color: var(--color-fg-on-solid); }
+/* A Ghost that leads to the page shown, such as a place on the island, is inked as an Inverse is. */
+.button-inverse, .icon-button-inverse, .button-ghost[aria-current="page"] {
+  --action-ground: var(--color-bg-inverse); --action-ground-hovered: var(--color-bg-inverse); --action-veil: var(--color-bg-veil-inverse); --action-veil-hovered: var(--color-bg-veil-inverse); color: var(--color-fg-inverse);
+}
+.button-secondary, .icon-button-outlined { --action-ground-hovered: var(--fill-bg, var(--color-bg-sunken)); border: 1px solid var(--color-border-strong); }
+.button-soft, .icon-button-soft { --action-ground: var(--fill-bg, var(--color-bg-sunken)); --action-veil-hovered: var(--color-bg-veil); }
+.button-ghost, .button-value, .icon-button-ghost { --action-ground-hovered: var(--fill-bg, var(--color-bg-sunken)); }
+.button-ghost, .icon-button-soft { color: var(--color-fg-muted); }
+.button-ghost:focus-visible:not([aria-current="page"], [aria-pressed="true"]) { --action-ground: var(--color-bg-canvas); }
+.icon-button-ghost { color: var(--color-fg-subtle); }
+:is(.button-ghost, .icon-button-soft, .icon-button-ghost):is(:hover, [aria-haspopup][aria-expanded="true"]):not([aria-busy="true"], [aria-current="page"]) { color: var(--color-fg-default); }
+.button-danger { --action-ground: var(--color-status-danger-bg); --action-veil-hovered: var(--color-bg-veil); color: var(--color-status-danger-fg); }
+.button-destructive { --action-ground: var(--color-action-danger-bg); --action-ground-hovered: var(--color-action-danger-bg-hover); color: var(--color-action-danger-fg); }
+/* One that stays on: a Ghost, such as Blame, is Soft while it's on, and an Outlined one, such as Conversation, lies on
+   bg/sunken. */
+:is(.button-ghost, .icon-button-ghost, .icon-button-outlined)[aria-pressed="true"] { --action-ground: var(--fill-bg, var(--color-bg-sunken)); --action-veil-hovered: var(--color-bg-veil); }
+.button-ghost[aria-pressed="true"] { color: var(--color-fg-default); }
+.icon-button-ghost[aria-pressed="true"] { color: var(--color-fg-muted); }
+
+/* Disabled, which its title says why; a Value that its reader can't change stays the text it is. */
+:is(.button, .icon-button, .segment):disabled:not([aria-busy="true"]) { color: var(--color-fg-disabled); cursor: default; }
+:is(.button-primary, .button-ai, .button-inverse, .button-danger, .button-destructive, .icon-button-primary, .icon-button-inverse):disabled:not([aria-busy="true"]) { --action-ground: var(--fill-bg, var(--color-bg-sunken)); }
+:is(.button-secondary, .icon-button-outlined):disabled:not([aria-busy="true"]) { border-color: var(--color-border-default); }
+.button-value:disabled:not([aria-busy="true"]) { color: var(--color-fg-default); }
+
+/* Busy (showBusy in lib/ui/actions.js): disabled too, in the colours it had. Where it has no icon for the loader to stand
+   in for, the loader lies over its words, which follow it and go on holding its width and its name. */
+:is(.button, .icon-button)[aria-busy="true"] { cursor: progress; }
+.button:has(> .button-loader) { position: relative; -webkit-text-fill-color: transparent; }
+.button > .button-loader ~ * { opacity: 0; }
+.button-loader { position: absolute; }
+
+/* Link: alone, underlined under the pointer; in a sentence, always. It takes the text style of where it stands. */
+.link { border-radius: var(--radius-xs); color: var(--color-fg-link); text-decoration: none; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.link:hover, .link-in-sentence { text-decoration-line: underline; }
+.link-in-sentence:hover { text-decoration-thickness: 2px; }
+.link:active { color: var(--color-fg-default); }
+.link code { color: inherit; }
+
+/* Segmented control: its choices, Segments, on a bg/sunken pill, the chosen one raised. */
+.segmented-control { display: flex; flex: none; width: fit-content; gap: var(--space-2); padding: var(--space-2); border-radius: var(--radius-full); background: var(--fill-bg, var(--color-bg-sunken)); }
+.segment { --action-icon: var(--space-14); gap: var(--space-6); flex: 1 0 auto; border-radius: var(--radius-full); }
+.segment-m { height: var(--size-control-sm); padding: 0 var(--space-14); font: var(--text-small-medium); }
+.segment-s { height: 26px; padding: 0 var(--space-12); font: var(--text-caption-medium); }
+.segment:not([aria-pressed="true"], [aria-current="page"], :hover, :disabled) { color: var(--color-fg-muted); }
+.segment:is([aria-pressed="true"], [aria-current="page"]) { --action-ground: var(--color-bg-surface); }
+.segment:is([aria-pressed="true"], [aria-current="page"]):not(:focus-visible) { box-shadow: var(--shadow-raised); }
+.segment-count { color: var(--color-fg-subtle); }
+.segment-m > .segment-count { font: var(--text-small-regular); }
+.segment-s > .segment-count { font: var(--text-caption-regular); }
+.segment:disabled > .segment-count { color: inherit; }
+/* A link's says what sets it apart, such as the name of the repository it leads to. A phone has room for the words alone. */
+a.segment > .segment-count { overflow: hidden; max-width: 160px; text-overflow: ellipsis; }
+@media screen and (max-width: 767px) { a.segment > :is(.icon, .segment-count) { display: none; } }
+
+/* Facet: a filter over a line or a list, with its count. Tile: a facet that also says how its part stands. The chosen
+   one is inked. */
+.facet { --action-icon: var(--space-14); gap: var(--space-6); height: var(--size-control-sm); padding: 0 var(--space-14); border-radius: var(--radius-full); font: var(--text-small-medium); }
+.facet-count { color: var(--color-fg-subtle); font: var(--text-small-regular); }
+.tile { flex-direction: column; align-items: flex-start; height: 60px; padding: 0 var(--space-16); border-radius: var(--radius-2xl); font: var(--text-body-semibold); }
+.tile-note { overflow: hidden; max-width: 100%; color: var(--color-fg-subtle); font: var(--text-caption-regular); text-overflow: ellipsis; }
+.tile-count { display: none; color: var(--color-fg-subtle); font: var(--text-small-regular); }
+.facet, .tile { --action-ground-hovered: var(--fill-bg, var(--color-bg-sunken)); }
+:is(.facet, .tile):is([aria-pressed="true"], [aria-selected="true"], [aria-current]) {
+  --action-ground: var(--color-bg-inverse); --action-ground-hovered: var(--color-bg-inverse); --action-veil: var(--color-bg-veil-inverse); color: var(--color-fg-inverse);
+}
+:is(.facet, .tile):is([aria-pressed="true"], [aria-selected="true"], [aria-current]) > :is(.facet-count, .tile-note, .tile-count) { color: inherit; opacity: 0.72; }
+/* The ink isn't there for whoever set colours of their own, so the chosen one takes theirs for what is selected. */
+@media (forced-colors: active) {
+  :is(.facet, .tile, .settings-tile):is([aria-pressed="true"], [aria-selected="true"], [aria-current]) { --action-ground: Highlight; --action-ground-hovered: Highlight; forced-color-adjust: none; color: HighlightText; }
+}
+/* Facets: a page's sections, or a document's tabs, in a row. The ones that don't fit go on to another line, but on a phone
+   a page's row scrolls sideways, and opens where a browser can on the one that shows. It never scrolls up or down, which would
+   take the wheel from the page. Its padding is the room of a focus ring, which the scroll would cut. Until its counts were
+   read once (lib/tabs.js) it keeps its place hidden, so it draws once, with them. */
+.facets { display: flex; flex-wrap: wrap; gap: var(--space-6); margin: calc(-1 * var(--space-4)); padding: var(--space-4); }
+.facets[aria-busy="true"] { visibility: hidden; }
+@media screen and (max-width: 767px) {
+  .facets { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scroll-padding-inline: var(--space-4); }
+  .facets > [aria-current] { scroll-initial-target: nearest; }
+}
+
+/* Tiles: the parts of one thing, such as a file's lines, its blame and its commits, on one surface, each as wide as the
+   others. On a phone they are a row of Facets, on the page's own ground, with a count where a note stood. Until the notes
+   of a repository's were read once (lib/tabs.js), they keep their place hidden. */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-4); padding: var(--space-6); border-radius: var(--radius-4xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.tiles[aria-busy="true"] { visibility: hidden; }
+.tiles > .tile { min-width: 0; }
+@media screen and (max-width: 1239px) {
+  .tiles:has(> :nth-child(5)) { grid-template-columns: repeat(4, minmax(0, 1fr)); } /* two even rows, where many don't fit in one */
+}
+@media screen and (max-width: 767px) {
+  .tiles { display: flex; margin: calc(-1 * var(--space-4)); padding: var(--space-4); overflow-x: auto; overflow-y: hidden; scroll-padding-inline: var(--space-4); border-radius: 0; background: none; box-shadow: none; }
+  .tiles > [aria-current] { scroll-initial-target: nearest; }
+  .tiles > .tile { flex: none; flex-direction: row; align-items: center; gap: var(--space-6); height: var(--size-control-sm); padding: 0 var(--space-14); border-radius: var(--radius-full); font: var(--text-small-medium); }
+  .tiles .tile-note { display: none; }
+  .tiles .tile-count { display: inline; }
+}
+
+/* Settings tiles: the parts of some settings, a Settings tile each, with how it stands and a dot while something in it waits
+   for the viewer. The one that shows is inked. On a phone they are the rows of a list, each with its icon on a disc. */
+.settings-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: var(--space-12); }
+.settings-tile { --action-ground: var(--color-bg-surface); --action-veil-hovered: var(--color-bg-veil); justify-content: flex-start; align-items: flex-start; gap: var(--space-12); min-width: 0; padding: var(--space-14) var(--space-16); border-radius: var(--radius-2xl); box-shadow: var(--shadow-raised); white-space: normal; }
+.settings-tile:focus-visible { box-shadow: var(--shadow-focus-ring); }
+.settings-tile > .icon:last-child { display: none; }
+.settings-tile > .icon svg { width: 18px; height: 18px; stroke-width: 1.5; }
+.settings-tile-text { display: grid; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+.settings-tile-words { display: flex; align-items: center; gap: var(--space-6); font: var(--text-body-semibold); }
+.settings-tile-dot { flex: none; width: 7px; height: 7px; border-radius: var(--radius-full); background: var(--color-status-warning-solid); }
+.settings-tile-note { color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+@media screen and (min-width: 768px) {
+  .settings-tile[aria-current] { --action-ground: var(--color-bg-inverse); --action-veil: var(--color-bg-veil-inverse); --action-veil-hovered: transparent; color: var(--color-fg-inverse); }
+  .settings-tile[aria-current] .settings-tile-note { color: inherit; opacity: 0.72; }
+}
+@media screen and (max-width: 767px) {
+  .settings-tiles { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .settings-tile { --action-ground: transparent; align-items: center; padding: var(--space-12) var(--space-2); border-radius: 0; box-shadow: none; }
+  .settings-tile:not(:last-child) { border-bottom: 1px solid var(--color-border-default); }
+  .settings-tile > .icon:first-child { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: var(--radius-full); background: var(--color-bg-sunken); color: var(--color-fg-muted); }
+  .settings-tile > .icon:last-child { display: block; flex: none; color: var(--color-fg-subtle); }
+  .settings-tile > .icon svg { width: var(--size-icon-sm); height: var(--size-icon-sm); stroke-width: calc(var(--size-icon-sm) / 12); }
+  .settings-tile-text { flex: 1; }
+  .settings-tile-words { font: var(--text-body-medium); }
+  .settings-tile-waits > .icon:first-child { background: var(--color-status-warning-bg); color: var(--color-status-warning-fg); }
+  .settings-tile-waits .settings-tile-note { color: var(--color-status-warning-fg); }
+}
+
+/* Link cards: what somebody who starts can do first, a card each that is a link, beside each other where there is room. */
+.link-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: var(--space-16); }
+.link-card { --action-ground: var(--color-bg-surface); --action-veil-hovered: var(--color-bg-veil); justify-content: flex-start; gap: var(--space-16); min-width: 0; padding: var(--space-20) var(--space-24); border-radius: var(--radius-4xl); box-shadow: var(--shadow-raised); white-space: normal; }
+.link-card:focus-visible { box-shadow: var(--shadow-focus-ring); }
+.link-card-tile { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-xl); background: var(--color-bg-sunken); color: var(--color-fg-muted); }
+.link-card-first > .link-card-tile { background: var(--color-status-info-bg); color: var(--color-status-info-fg); }
+.link-card-tile > .icon { color: inherit; }
+.link-card-tile > .icon svg { width: 20px; height: 20px; }
+.link-card-text { display: grid; flex: 1; gap: var(--space-2); min-width: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); overflow-wrap: anywhere; }
+.link-card-title { color: var(--color-fg-default); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
+@media screen and (max-width: 767px) {
+  .link-card { gap: var(--space-12); padding: var(--space-16); }
+}
+
+/* Filter chip: a condition of a filter. Its words, which open it, fill it up to its x, so the whole chip shows their
+   states. */
+.filter-chip { display: inline-flex; align-items: center; box-sizing: border-box; max-width: 100%; height: var(--size-control-md); padding-right: var(--space-6); border-radius: var(--radius-full); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.filter-chip-words {
+  display: inline-flex; align-items: center; gap: var(--space-6); min-width: 0; height: 100%; padding: 0 var(--space-6) 0 var(--space-12); border: 0; background: none;
+  color: var(--color-fg-subtle); font: var(--text-small-regular); white-space: nowrap;
+}
+.filter-chip-value { overflow: hidden; color: var(--color-fg-default); font: var(--text-small-semibold); text-overflow: ellipsis; }
+.filter-chip-warning { background: var(--color-status-warning-bg); box-shadow: none; }
+.filter-chip-warning :is(.filter-chip-words, .filter-chip-value, .icon-button) { color: var(--color-status-warning-fg); }
+button.filter-chip-words { cursor: pointer; }
+button.filter-chip-words:focus-visible { box-shadow: none; }
+.filter-chip:has(> button.filter-chip-words:hover) { background-image: linear-gradient(var(--color-bg-veil) 0 0); }
+.filter-chip:has(> button.filter-chip-words:active) { background-image: linear-gradient(var(--color-bg-veil) 0 0), linear-gradient(var(--color-bg-veil) 0 0); }
+.filter-chip:has(> button.filter-chip-words:focus-visible) { box-shadow: var(--shadow-focus-ring); }
+
+/* Change note: what is changed and not kept, and what can be done about it, in one ink. */
+.change-note { --fill-bg: var(--color-bg-surface); display: inline-flex; flex: none; align-items: center; gap: var(--space-2); box-sizing: border-box; height: var(--size-control-sm); padding: 0 var(--space-2) 0 var(--space-12); border-radius: var(--radius-full); background: var(--color-status-info-bg); }
+.change-note, .change-note > .button { color: var(--color-status-info-fg); }
+.change-note-words { font: var(--text-small-medium); }

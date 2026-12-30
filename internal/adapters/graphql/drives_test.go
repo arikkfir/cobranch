@@ -36,7 +36,7 @@ func TestDrives(t *testing.T) {
 	t.Parallel()
 	f := newOrgFixture()
 	withIssues(maxim)(f)
-	const drive = `{ organization(slug: "acme") { issueDrive(number: 1) { agent { displayName } assignedBy { displayName } state needs pausedBy { displayName } endReason task { number state } threadID plans { number state body taskNumber answeredBy { displayName } request } version } } }`
+	const drive = `{ organization(slug: "acme") { issueDrive(number: 1) { agent { displayName } assignedBy { displayName } state needs pausedBy { displayName } endReason task { number state } threadID plans { number state body taskNumber answeredBy { displayName } request } spentUSD version } } }`
 	const notes = `{ organization(slug: "acme") { issueDrive(number: 1) { notes { artifactID taskNumber } } } }`
 	direct := func(field, args, fields string) string {
 		return `mutation { ` + field + `(organizationID: "{org}", number: 1` + args + `) { ` + fields + ` } }`
@@ -47,7 +47,7 @@ func TestDrives(t *testing.T) {
 		{name: "Max assigns Scout", viewer: maxim, document: `mutation { updateIssue(organizationID: "{org}", number: 1, input: {assigneeID: "` + f.scout.ID.String() + `"}) { drive { state needs paused waitingPlan } } }`,
 			want: []string{`"drive":{"state":"PLANNING","needs":null,"paused":false,"waitingPlan":null}`}},
 		{name: "Scout plans", viewer: maxim, document: drive, want: []string{
-			`"issueDrive":{"agent":{"displayName":"Scout"},"assignedBy":{"displayName":"Max"},"state":"PLANNING","needs":null,"pausedBy":null,"endReason":null,"task":{"number":4,"state":"QUEUED"},"threadID":null,"plans":[],"version":1}`}},
+			`"issueDrive":{"agent":{"displayName":"Scout"},"assignedBy":{"displayName":"Max"},"state":"PLANNING","needs":null,"pausedBy":null,"endReason":null,"task":{"number":4,"state":"QUEUED"},"threadID":null,"plans":[],"spentUSD":"0.00","version":1}`}},
 		{name: "an outsider finds no organization", viewer: nia, document: drive, want: []string{`"organization":null`}},
 		{name: "the plan needs a person", viewer: oncePlanned(4, "I fix it.", maxim), document: drive, want: []string{
 			`"state":"NEEDS_YOU","needs":"APPROVAL"`, `"plans":[{"number":1,"state":"WAITING","body":"I fix it.","taskNumber":4,"answeredBy":null,"request":null}]`}},

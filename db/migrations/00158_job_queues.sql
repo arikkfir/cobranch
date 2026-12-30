@@ -1,6 +1,6 @@
 -- Job queues: a job may name a queue of its repository, whose runs wait their turn instead of superseding each other,
 -- one run of the queue at a time, in the order they joined it
--- (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/job-queues.mdx). A run keeps the queue its
+-- (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/job-queues.mdx). A run keeps the queue its
 -- definition named when it was queued; runs queued before this migration are in no queue, and behave as before.
 -- +goose Up
 ALTER TABLE job_runs ADD COLUMN queue text CHECK (queue <> '');

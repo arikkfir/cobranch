@@ -280,6 +280,71 @@ func TestWebhookDeliveriesQueue(t *testing.T) {
 	}
 }
 
+// TestWebhookStoreListsLastDeliveries follows a webhook through its calls: what a list says of the last one, and since
+// when the webhook fails.
+func TestWebhookStoreListsLastDeliveries(t *testing.T) {
+	t.Parallel()
+	f := newRepoFixture(t)
+	store, ctx := NewWebhookStore(f.pool), context.Background()
+	hook := createWebhook(t, store, f.olivia, f.acme.ID, uuid.Nil, "", webhooks.KindPush)
+	other := createWebhook(t, store, f.olivia, f.acme.ID, uuid.Nil, "", webhooks.KindPush)
+	start := time.Now().Add(-time.Hour).Truncate(time.Microsecond).UTC()
+	minute := func(n int) time.Time { return start.Add(time.Duration(n) * time.Minute) }
+	for _, step := range []struct {
+		name string
+		// queued is the minute the event was queued at; state, attempts, status and reason are how it stands.
+		queued, attempts, status int
+		state, reason            string
+		want                     *webhooks.LastDelivery
+		wantFailingSince         time.Time
+	}{
+		{name: "an event waits for its first call", queued: 1, state: "pending"},
+		{name: "a call was refused, and is due again", queued: 2, state: "pending", attempts: 1, status: 503, reason: "busy", wantFailingSince: minute(2),
+			want: &webhooks.LastDelivery{State: webhooks.DeliveryPending, DueAt: minute(12), AttemptedAt: minute(3), StatusCode: 503, Reason: "busy"}},
+		{name: "a later one was given up on", queued: 4, state: "failed", attempts: 9, reason: "no answer", wantFailingSince: minute(2),
+			want: &webhooks.LastDelivery{State: webhooks.DeliveryFailed, AttemptedAt: minute(5), Reason: "no answer"}},
+		{name: "a later one was delivered", queued: 6, state: "delivered", attempts: 1, status: 204,
+			want: &webhooks.LastDelivery{State: webhooks.DeliveryDelivered, AttemptedAt: minute(7), StatusCode: 204}},
+		{name: "the latest is refused", queued: 8, state: "pending", attempts: 2, status: 500, reason: "broken", wantFailingSince: minute(8),
+			want: &webhooks.LastDelivery{State: webhooks.DeliveryPending, DueAt: minute(18), AttemptedAt: minute(9), StatusCode: 500, Reason: "broken"}},
+		{name: "a transaction queued two, and the first was delivered", queued: 10, state: "delivered", attempts: 1, status: 204,
+			want: &webhooks.LastDelivery{State: webhooks.DeliveryDelivered, AttemptedAt: minute(11), StatusCode: 204}},
+		{name: "its second was refused", queued: 10, state: "pending", attempts: 1, status: 502, reason: "down", wantFailingSince: minute(10),
+			want: &webhooks.LastDelivery{State: webhooks.DeliveryPending, DueAt: minute(20), AttemptedAt: minute(11), StatusCode: 502, Reason: "down"}},
+	} {
+		// In the order of the steps, since the IDs tell apart what was queued at the same time.
+		id, err := uuid.NewV7()
+		if err != nil {
+			t.Fatal(err)
+		}
+		exec(ctx, t, f.pool, `INSERT INTO webhook_deliveries (org_id, webhook_id, event_id, event_kind, event, state, attempt_count, status_code, reason, queued_at, due_at, attempted_at, ended_at, id)
+			VALUES ($1, $2, $3, 'push', '{}', $4::text, $5::int, nullif($6::int, 0), $7, $8::timestamptz, $8::timestamptz + interval '10 minutes',
+				CASE WHEN $5::int > 0 THEN $8::timestamptz + interval '1 minute' END, CASE WHEN $4::text <> 'pending' THEN $8::timestamptz + interval '1 minute' END, $9)`,
+			f.acme.ID, hook.ID, uuid.New(), step.state, step.attempts, step.status, step.reason, minute(step.queued), id)
+		list, err := store.List(ctx, f.acme.ID, uuid.Nil)
+		if err != nil || len(list) != 2 {
+			t.Fatalf("%s: List() = %+v, %v", step.name, list, err)
+		}
+		for _, w := range list {
+			want, wantFailingSince := step.want, step.wantFailingSince
+			if w.ID == other.ID {
+				want, wantFailingSince = nil, time.Time{}
+			}
+			if got := w.LastDelivery; (got == nil) != (want == nil) || got != nil && !sameLastDelivery(*got, *want) {
+				t.Errorf("%s: last delivery = %+v, want %+v", step.name, got, want)
+			}
+			if !w.FailingSince.Equal(wantFailingSince) {
+				t.Errorf("%s: failing since %s, want %s", step.name, w.FailingSince, wantFailingSince)
+			}
+		}
+	}
+}
+
+// sameLastDelivery reports whether a and b say the same, whatever zone their times are in.
+func sameLastDelivery(a, b webhooks.LastDelivery) bool {
+	return a.State == b.State && a.StatusCode == b.StatusCode && a.Reason == b.Reason && a.DueAt.Equal(b.DueAt) && a.AttemptedAt.Equal(b.AttemptedAt)
+}
+
 // assertDeliveriesPaged fails t unless the webhook's three deliveries come newest first, two to a page, with the first
 // one claimed delivered, with no next try, and the second due again.
 func assertDeliveriesPaged(t *testing.T, store *WebhookStore, webhookID, first, second uuid.UUID) {

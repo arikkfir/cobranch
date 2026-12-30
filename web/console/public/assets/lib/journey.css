@@ -1,0 +1,45 @@
+/* An issue's page while an agent has it (lib/journey.js): the agent's row in the card that says where the issue is, and what the
+   cards under that hold: a plan (lib/plancard.js), a question, why it stopped, and what it left. */
+.issue-agent { display: flex; align-items: center; gap: var(--space-12); padding-top: var(--space-16); border-top: 1px solid var(--color-border-default); }
+.issue-agent-words { flex: 1; min-width: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
+.issue-agent-words > p { margin: 0; overflow-wrap: anywhere; }
+.issue-agent-words > .issue-agent-standing { display: flex; align-items: center; gap: var(--space-4); color: var(--color-fg-default); font: var(--text-small-semibold); }
+.issue-agent-words > .issue-agent-standing-ai { color: var(--color-status-ai-fg); }
+.issue-agent-words > .issue-agent-standing-warning { color: var(--color-status-warning-fg); }
+.issue-agent-name { color: inherit; font: inherit; }
+.issue-agent-works { display: flex; flex-wrap: wrap; gap: 0 var(--space-16); }
+.issue-agent-works a { font: var(--text-small-medium); }
+.issue-agent-spent { flex: none; margin: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); }
+.issue-agent-spent > strong { color: var(--color-fg-default); font: var(--text-small-semibold); }
+.issue-agent-actions { display: flex; flex: none; gap: var(--space-8); }
+
+.issue-journey { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-14); }
+.issue-journey-says { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); overflow-wrap: anywhere; }
+.issue-journey-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+.issue-journey-foot { margin: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); }
+.issue-journey-reading { font: var(--text-body-large-regular); } /* what an agent wrote, as text to read */
+.issue-request { overflow-wrap: anywhere; white-space: pre-line; }
+.issue-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: var(--space-16); }
+
+/* The answers to a plan stand at the window's foot until its card ends, where they say what they answer. */
+.plan-card { overflow: visible; }
+.plan-card-form { display: flex; flex-direction: column; gap: var(--space-12); }
+.plan-card-answers:not(:has(.plan-card-form)) { position: sticky; bottom: 0; z-index: var(--layer-part); margin: calc(-1 * var(--space-12)) 0; padding: var(--space-12) 0; background: var(--color-bg-surface); }
+.plan-card-answers:empty { display: none; }
+.plan-card-stuck { display: none; margin-left: var(--space-4); color: var(--color-fg-subtle); font: var(--text-small-regular); }
+/* One that opened under its issue's row on an epic's page ends in its answers. */
+.plan-card-opened > .issue-journey { padding-top: var(--space-6); }
+.plan-card-opened .plan-card-answers { position: static; }
+.plan-card-opened .issue-journey-foot:empty { display: none; }
+.plan-card-answers-stuck { border-top: 1px solid var(--color-border-default); }
+.plan-card-answers-stuck .plan-card-stuck { display: inline; }
+
+@media screen and (max-width: 767px) {
+  .issue-agent { flex-wrap: wrap; }
+  .issue-agent-words { flex-basis: calc(100% - 60px); }
+  .issue-agent-actions { order: 1; }
+  .issue-agent-spent { order: 2; margin-left: auto; }
+  .issue-agent-spent > span { display: none; }
+  .issue-figures { grid-template-columns: minmax(0, 1fr); gap: var(--space-12); }
+  .plan-card-by, .plan-card:not(.plan-card-opened) .plan-card-answers:not(:has(.plan-card-form)) { display: none; }
+}

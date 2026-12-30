@@ -1,5 +1,5 @@
 # Usage: what users and organizations take of what the installation's limits cap
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/quotas.mdx, "The Console", "An organization's figures").
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/quotas.mdx, "The Console", "An organization's figures").
 
 "An integer that may pass GraphQL's 32-bit Int, such as a number of bytes: a JSON number."
 scalar Int64
@@ -74,6 +74,8 @@ type OrganizationOverview {
   readyBranches: Int64!
   "Those that are Blocked."
   blockedBranches: Int64!
+  "Those that aren't merged and whose head moved in the last 7 days, whatever the period."
+  movingBranches: Int64!
   "The agents with a task running."
   workingAgents: Int64!
   "The tasks waiting for their agent."
@@ -82,6 +84,12 @@ type OrganizationOverview {
   totals: OverviewFigures!
   "Every day of the period, first to last."
   days: [OverviewDay!]!
+  "How the tasks that totals counts stand now."
+  outcomes: TaskOutcomes!
+  "The organization's agents that did anything in the period, the one with the most tasks first, but those that a repository the viewer doesn't read declares."
+  byAgent: [OverviewAgent!]!
+  "The jobs of the repositories the viewer reads whose runs took the most minutes in the period, the longest first, ten at most."
+  byJob: [OverviewJob!]!
   "The repositories the viewer reads that saw anything in the period, costliest first."
   byRepository: [OverviewRepository!]!
 }
@@ -112,6 +120,24 @@ type OverviewDay {
   jobs: Int64!
 }
 
+"One agent's share of a period's figures: its tasks queued, and what its tasks' calls cost."
+type OverviewAgent {
+  agent: PrincipalRef!
+  tasks: Int64!
+  "In US dollars, such as 1.92."
+  spentUSD: String!
+}
+
+"One job's share of a period's figures: its runs that ended, with the minutes they ran, each rounded up to a minute."
+type OverviewJob {
+  "The slug of the repository that declares it."
+  repository: String!
+  "The job's name."
+  name: String!
+  jobMinutes: Int64!
+  jobs: Int64!
+}
+
 "One repository's share of a period's figures, with the commits first pushed to it and the branches merged into its main."
 type OverviewRepository {
   "The repository's slug."
@@ -123,4 +149,218 @@ type OverviewRepository {
   spentUSD: String!
   jobMinutes: Int64!
   jobs: Int64!
+}
+
+extend type Organization {
+  "How each of the organization's repositories that the viewer reads stands now, by slug, as Repository.standing says it of one; takes org.view."
+  repositoryStandings: [ListedRepositoryStanding!]! @visitor
+}
+
+"One of an organization's repositories, and how it stands."
+type ListedRepositoryStanding {
+  "The repository's slug."
+  repository: String!
+  standing: RepositoryStanding!
+}
+
+extend type Repository {
+  "How the repository stands now: where main runs, and its open branches, who works on them, running runs and open issues; takes repo.read."
+  standing: RepositoryStanding! @visitor
+  "What the repository did over the days from from to to, both included, written as 2026-11-01, in the IANA time zone zone: to is today there when absent, from the 30th day before to, to itself counted, and zone UTC. At most 92 days; takes repo.read."
+  statistics(from: String, to: String, zone: String): RepositoryStatistics! @visitor
+}
+
+"How a repository stands now, as the viewer sees it."
+type RepositoryStanding {
+  main: MainStanding!
+  branches: OpenBranchCounts!
+  "The 30 of its open branches whose head moved last, of those that moved in the last 7 days, the latest first."
+  moving: [BranchSummary!]!
+  "Who works on it, people and agents alike: whoever wrote the heads of moving, the one whose branch moved last first; while none moves, whoever pushed last."
+  people: [Actor!]!
+  "The job runs that are running, those that wait or are queued left out."
+  runningRunCount: Int64!
+  "Its open issues; null for a viewer who doesn't read them."
+  issues: RepositoryIssueCounts
+}
+
+"A branch, live or archived, with how far it got, as a list that shows no more of it names it."
+type BranchSummary {
+  id: ID!
+  "The slug of the repository it is of."
+  repository: String!
+  "Its own number in its repository, which it keeps for good."
+  number: Int!
+  "Its name, without refs/heads/."
+  name: String!
+  status: BranchStatus!
+  "Who wrote its head; null when no principal matches the author."
+  author: Actor
+  "When a push last moved its head."
+  updatedAt: Time!
+  stops: BranchStops
+}
+
+"A repository's default branch, and where it runs."
+type MainStanding {
+  "The commit it is at; null before its first."
+  commit: String
+  "The worst of its environments' states, and UNDELIVERED with none."
+  state: Liveness!
+  "When the last of its environments got the commit it holds; null unless state is LIVE, and once that isn't known any more."
+  liveSince: Time
+  "The environments that follow it, but those in dry mode, by target."
+  environments: [MainEnvironment!]!
+}
+
+"How far an environment that follows main got with it."
+enum Liveness {
+  "Its newest delivery failed."
+  FAILED
+  "Its objects aren't all well."
+  UNHEALTHY
+  "A delivery, or the rollout after it, is on its way."
+  DELIVERING
+  "It got no commit yet."
+  UNDELIVERED
+  "It runs its commit well."
+  LIVE
+}
+
+"An environment that follows main."
+type MainEnvironment {
+  id: ID!
+  target: PrincipalRef!
+  state: Liveness!
+  "The commit it holds; null before its first delivery."
+  commit: String
+  "When a delivery brought that commit there; null when that isn't known any more."
+  since: Time
+  health: EnvironmentHealth!
+  "A paused environment takes no delivery until resumed."
+  paused: Boolean!
+  "Its newest delivery, but those cancelled and the dry ones; null before one."
+  delivery: MainDelivery
+}
+
+"A delivery to an environment that follows main."
+type MainDelivery {
+  "Counts the repository's deliveries from 1."
+  number: Int64!
+  kind: DeliveryKind!
+  "The commit it delivers."
+  commit: String!
+  state: DeliveryState!
+  "When it succeeded or failed; null while it is on its way."
+  endedAt: Time
+}
+
+"A repository's live branches, but main, that aren't merged."
+type OpenBranchCounts {
+  openCount: Int64!
+  "Those that are Blocked."
+  blockedCount: Int64!
+  "Those whose head moved in the last 7 days; the others are quiet."
+  movingCount: Int64!
+  "Those that wait for the viewer to fix, review or merge them; null to a visitor."
+  needsViewerCount: Int64
+  "Those the merge queue holds; null to a visitor."
+  queuedCount: Int64
+}
+
+"A repository's open issues, epics left out."
+type RepositoryIssueCounts {
+  openCount: Int64!
+  "Those of them that are Blocked."
+  blockedCount: Int64!
+}
+
+"What a repository did over a period of days in a time zone."
+type RepositoryStatistics {
+  "The period's first day, such as 2026-11-01."
+  from: String!
+  "The period's last day."
+  to: String!
+  "The time zone its days begin and end in."
+  zone: String!
+  "The branches merged into main."
+  mergedBranchCount: Int64!
+  "The median time from the push of a merged head until every environment that follows main held the merge, over the merges that went live in the period; null when none did, as when no environment follows main."
+  pushToLiveSeconds: Int64
+  runs: Outcomes!
+  deliveries: Outcomes!
+  "Every day of the period, first to last."
+  days: [CommitDay!]!
+  "The people who wrote the period's commits, and authors Cobranch doesn't know."
+  people: CommitAuthors!
+  "The agents who did."
+  agents: CommitAuthors!
+  "The size of its Git data now, in bytes."
+  gitDataBytes: Int64!
+  "What its code says of itself now, whatever the period; null before Cobranch first worked it out, as for a repository without commits."
+  facts: RepositoryFacts
+}
+
+"What the code of a repository's main says of itself. Cobranch works it out soon after each push."
+type RepositoryFacts {
+  "The commit of main it was worked out at."
+  commit: String!
+  "The programming languages main is written in, the one with the most bytes first, without prose, data and generated files."
+  languages: [Language!]!
+  "What the license files at main's root hold, by path; empty without such a file."
+  licenses: [License!]!
+  "The commits main's history holds, merges included."
+  commitCount: Int64!
+  "When the first of them was written, as it says itself."
+  firstCommitAt: Time!
+  "The repository's newest tag; null without tags."
+  latestTag: LatestTag
+}
+
+"A programming language, and how much is written in it."
+type Language {
+  "Its name, such as Go or JavaScript."
+  name: String!
+  "The bytes of the files written in it."
+  bytes: Int64!
+}
+
+"A license that a file at a repository's root holds."
+type License {
+  "The file, such as LICENSE."
+  path: String!
+  "The license's SPDX identifier, such as MIT; null when Cobranch doesn't recognize the file's text."
+  spdxID: String
+}
+
+"A repository's newest tag."
+type LatestTag {
+  name: String!
+  "The date of an annotated tag, else its commit's."
+  createdAt: Time!
+}
+
+"How job runs or deliveries ended over a period's days in UTC. One that was cancelled counts in neither."
+type Outcomes {
+  successCount: Int64!
+  failureCount: Int64!
+}
+
+"The commits made on one day and first pushed in the period, merges left out: those that a live branch or tag holds, a commit rebased or cherry-picked counted once."
+type CommitDay {
+  "The day, such as 2026-11-05."
+  date: String!
+  "Those that people wrote, and authors Cobranch doesn't know."
+  peopleCommitCount: Int64!
+  "Those that agents wrote."
+  agentCommitCount: Int64!
+  "Those of everything else, such as a job."
+  automationCommitCount: Int64!
+}
+
+"Who wrote a period's commits."
+type CommitAuthors {
+  count: Int64!
+  "Those of them who wrote last, latest first, at most 10; without those Cobranch doesn't know, or the viewer may not see."
+  latest: [PrincipalRef!]!
 }

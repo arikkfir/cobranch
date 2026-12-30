@@ -126,6 +126,35 @@ func TestJobMatches(t *testing.T) {
 	}
 }
 
+func TestJobSkipsChange(t *testing.T) {
+	on := func(paths ...string) jobs.Triggers { return jobs.Triggers{Push: &jobs.PushTrigger{Paths: paths}} }
+	tests := []struct {
+		name  string
+		on    jobs.Triggers
+		paths []string
+		want  bool
+	}{
+		{"no paths named", on(), []string{"README.md"}, false},
+		{"one path touched", on("**.go", "go.mod"), []string{"README.md", "cmd/web/main.go"}, false},
+		{"a path at the root", on("**.go"), []string{"main.go"}, false},
+		{"a pattern with a slash, and a path at the root", on("**/*.go"), []string{"main.go"}, true},
+		{"none touched", on("**/*.go", "go.mod"), []string{"README.md", "docs/go.mod"}, true},
+		{"only an excluded path touched", on("**/*.go", "!gen/**"), []string{"gen/api.go"}, true},
+		{"exclusions alone, and another path", on("!docs/**"), []string{"docs/a.md", "main.go"}, false},
+		{"exclusions alone, and nothing else", on("!docs/**"), []string{"docs/a.md"}, true},
+		{"a change of no files", on("**/*.go"), []string{}, true},
+		{"a change whose files aren't known", on("**/*.go"), nil, false},
+		{"no push trigger", jobs.Triggers{Manual: &jobs.ManualTrigger{}}, []string{"README.md"}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := (jobs.Job{Name: "build", On: tt.on}).SkipsChange(tt.paths); got != tt.want {
+				t.Errorf("SkipsChange(%q) = %v, want %v", tt.paths, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestJobKind(t *testing.T) {
 	tests := []struct {
 		job  jobs.Job

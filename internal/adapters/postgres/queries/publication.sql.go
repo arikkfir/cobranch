@@ -1209,6 +1209,18 @@ func (q *Queries) PublishedOrganization(ctx context.Context, orgID uuid.UUID) (P
 	return i, err
 }
 
+const publishedOverview = `-- name: PublishedOverview :one
+SELECT body FROM written_overviews WHERE repo_id = $1
+`
+
+// PublishedOverview reads the overview that Cobranch wrote of the repository; no row before it looked at it.
+func (q *Queries) PublishedOverview(ctx context.Context, repoID uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, publishedOverview, repoID)
+	var body string
+	err := row.Scan(&body)
+	return body, err
+}
+
 const publishedRepository = `-- name: PublishedRepository :one
 SELECT slug, name, description FROM repositories WHERE id = $1
 `
@@ -1336,6 +1348,20 @@ func (q *Queries) PublishedRuns(ctx context.Context, repoID uuid.UUID, afterNumb
 		return nil, err
 	}
 	return items, nil
+}
+
+const releasePublicationCheck = `-- name: ReleasePublicationCheck :execrows
+UPDATE publication_checks SET state = 'pending', lease_until = NULL, due_at = now() WHERE id = $1 AND lease_until = $2
+`
+
+// ReleasePublicationCheck gives a check back unscanned, if the worker still holds it under the lease it claimed: it is
+// pending again and due at once, and the scan that was cut short counts as no attempt.
+func (q *Queries) ReleasePublicationCheck(ctx context.Context, iD uuid.UUID, leaseUntil *time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, releasePublicationCheck, iD, leaseUntil)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const unfinishedPublicationCheck = `-- name: UnfinishedPublicationCheck :one

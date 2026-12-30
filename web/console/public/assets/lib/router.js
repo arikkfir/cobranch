@@ -1,5 +1,9 @@
 import { consolePages, orgPages, repoPages } from "./assets.js";
+import { goToThread } from "./conversationhost.js";
+import { showMove } from "./layout.js";
+import { showFailure } from "./pagefailure.js";
 import { showConsolePage, showOrganization, showShellPage } from "./organization.js";
+import { arrive, goToPlace, keepPlace, keepPlaces } from "./place.js";
 import { inPreview, leavePreview, previewing } from "./preview.js";
 import { drawnProgress, startProgress } from "./progress.js";
 import { base, config, me, unfollow } from "./state.js";
@@ -13,9 +17,28 @@ import { showWelcome } from "../pages/welcome.js";
 // The Console's own paths, which no organization's slug is (orgs.ReservedSlugs), besides those of its pages in the
 // app shell (consolePages).
 const reserved = ["sign-in", "new", "join", "invitations", "me", "authorize"];
-// go navigates within the Console; render draws the page for the path.
+// addressAt is the address of path under the Console's root.
+const addressAt = (path) => base + path.replace(/^\//, "");
+// go navigates within the Console, to the top of the page at path, which with replace takes the place of the address shown,
+// as a list with another filter does, or the list that something deleted was in; render draws the page for the path.
 export function go(path, replace) {
-  history[replace ? "replaceState" : "pushState"](null, "", base + path.replace(/^\//, ""));
+  if (replace) history.replaceState(null, "", addressAt(path));
+  else {
+    keepPlace();
+    history.pushState(null, "", addressAt(path));
+  }
+  show("route");
+}
+// redirect goes to path in place of the address shown, whose page is at path now, and keeps that address's query and
+// fragment, so a link someone kept still opens the tab, the filters and the message it names, and the place its page was
+// left at (lib/place.js). A parameter that path's own query sets wins over the address's, and those of spentNames, which
+// path says already, are left out.
+export function redirect(path, ...spentNames) {
+  const [pagePath, query = ""] = path.split("?");
+  const leftOut = [...new URLSearchParams(query).keys(), ...spentNames];
+  const kept = location.search.slice(1).split("&").filter((pair) => pair && !leftOut.includes([...new URLSearchParams(pair).keys()][0]));
+  const whole = [query, ...kept].filter(Boolean).join("&");
+  history.replaceState(history.state, "", addressAt(pagePath + (whole ? "?" + whole : "") + location.hash));
   show("route");
 }
 
@@ -27,9 +50,15 @@ let drawing = 0;
 const views = [];
 // show draws the page for the path as a page view: timed from the browser's navigation start for the Console's
 // first load, from now for a move inside it. A move that starts while another is in flight, as a redirect does,
-// continues that one's wait. A page that fails to draw reports nothing. A move inside the Console shows a line until
+// continues that one's wait. A page that fails to draw reports nothing, and what stands in its place says so
+// (lib/pagefailure.js). A move inside the Console shows a line until
 // its page shows (lib/progress.js): the last render ends it, or the shell as it shows the page it still holds back.
+// Every move is an arrival at its address, whose page opens at the part it names, or where it was left (lib/place.js),
+// and so is another try at the address shown. The shell says at once where a move leads (lib/layout.js showMove).
 export function show(navigation) {
+  if (navigation === "load") keepPlaces();
+  else showMove();
+  arrive();
   const v = view || (view = { navigation, started: navigation === "load" ? 0 : performance.now(), reads: 0 });
   const n = ++drawing;
   const move = navigation === "load" ? 0 : startProgress();
@@ -48,12 +77,18 @@ export function show(navigation) {
     views.push({ page: pageOf(route()), navigation: v.navigation, durationMs, gitReads: v.reads });
     if (views.length >= 20) reportViews();
   }, (err) => {
-    if (n === drawing) {
-      view = null;
-      drawnProgress(move, false);
-    }
-    throw err;
+    console.error(err);
+    if (n !== drawing) return;
+    view = null;
+    showFailure(err);
+    drawnProgress(move, pagePending());
   });
+}
+// unlessLeft is read, a promise or a value, for a page that waits for it before it draws or redirects. Once the viewer moves
+// on it never answers, so a page left before it drew draws over no other, moves no address and says no failure.
+export function unlessLeft(read) {
+  const n = drawing;
+  return Promise.resolve(read).finally(() => n === drawing ? null : new Promise(() => {}));
 }
 // countReads adds the Git reads an answer names in Server-Timing to the view in flight.
 export function countReads(r) {
@@ -92,7 +127,8 @@ function route() {
   const decode = (part) => { try { return decodeURIComponent(part); } catch { return part; } };
   return rest ? rest.split("/").map(decode) : [];
 }
-window.addEventListener("popstate", () => show("route"));
+// Back and Forward fire popstate, and so does a link to a fragment, which the browser follows by itself.
+window.addEventListener("popstate", () => { if (!goToPlace() && !goToThread()) show("route"); });
 document.addEventListener("click", (e) => {
   const a = e.target.closest("a[data-nav]");
   if (a && !e.metaKey && !e.ctrlKey) {

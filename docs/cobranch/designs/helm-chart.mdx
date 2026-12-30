@@ -4,13 +4,13 @@ description: "One chart, chart/cobranch/, installs Cobranch's first workloads (a
 ---
 
 import { Aside, Badge } from '@astrojs/starlight/components';
-import { Drawing, Figure } from './components/index.js';
+import { Drawing, Figure, Sequence } from './components/index.js';
 import { whatTheChartInstalls, insideTheServers, installsAndUpgrades, whereTheDatabaseComesFrom, continuousIntegration, previews, rollout } from './components/drawings/helm-chart.js';
 
 <Badge text="Built" variant="note" /> · [ENG-195](https://linear.app/arikkfir/issue/ENG-195) · [ENG-208](https://linear.app/arikkfir/issue/ENG-208) · Builds on the architecture's [Deployment](./architecture.mdx#deployment), [Routes](./architecture.mdx#routes), [Dependencies](./architecture.mdx#dependencies) and [Upgrades](./architecture.mdx#upgrades)
 
 <Aside>
-  This design describes the chart's first slices. The chart's [README](https://github.com/arikkfir-org/cobranch/blob/main/chart/cobranch/README.md) says what it installs and takes today. This repository's CI no longer builds a preview for each pull request.
+  This design describes the chart's first slices. The chart's [README](https://cobranch.app/kfirs/cobranch/blob/main/chart/cobranch/README.md) says what it installs and takes today. This repository's CI no longer builds a preview for each pull request.
 </Aside>
 
 One chart, `chart/cobranch/`, installs Cobranch's first workloads (a REST server, a GraphQL server and the Console) and a Job that migrates their schema before they roll out, over a PostgreSQL the chart runs or the operator brings, which keeps Git's packs too unless the operator names a bucket. Every pull request proves it on a throwaway cluster.
@@ -89,7 +89,7 @@ Every value has a default; `values.schema.json` checks them at `helm install`.
 | `httpRoute.enabled`, `httpRoute.parentRefs`                         | Off                                                                                           | An HTTPRoute per workload, from its URL, on the operator's Gateway                                                                                                                                                                                                                                                     |
 | `postgresql.enabled`, `postgresql.auth.existingSecret`              | `true`, none                                                                                  | The bundled database and its password                                                                                                                                                                                                                                                                                  |
 | `postgresql.storage.size`                                           | `8Gi`                                                                                         | The bundled database's volume                                                                                                                                                                                                                                                                                          |
-| `seed.enabled`                                                      | `false`                                                                                       | Adds Cobranch's demo data after each migration (`COBRANCH_SEED`), for previews of Cobranch's own pull requests; the chart's notes warn while it is on                                                                                                                                                                  |
+| `seed.enabled`                                                      | `false`                                                                                       | Adds Cobranch's [demo data](#demo-data) (`COBRANCH_SEED`), for a demo installation; the chart's notes warn while it is on                                                                                                                                                                                              |
 | `migrate.activeDeadlineSeconds`                                     | `600`                                                                                         | How long the Job may wait for the database and migrate                                                                                                                                                                                                                                                                 |
 | `telemetry.logLevel`                                                | `info`                                                                                        | Every workload's; logs are JSON on stdout, for the cluster's log collector                                                                                                                                                                                                                                             |
 | `telemetry.traces.endpoint`, `telemetry.traces.headersSecret`       | None                                                                                          | Where every workload sends its spans over OTLP, an OpenTelemetry Collector or a vendor's endpoint, and a Secret with the headers it needs, such as a vendor's key. None: no span leaves a pod                                                                                                                          |
@@ -98,7 +98,7 @@ Every value has a default; `values.schema.json` checks them at `helm install`.
 | `telemetry.metrics.port`                                            | `9464`                                                                                        | Where `/metrics` listens with `prometheus`, which every server and the push worker then declare as container port `metrics`, for the operator's scraper                                                                                                                                                                |
 | `telemetry.env`                                                     | None                                                                                          | More of OpenTelemetry's variables, such as `OTEL_RESOURCE_ATTRIBUTES`                                                                                                                                                                                                                                                  |
 
-Every workload, the Job included, also takes `resources`, `nodeSelector`, `tolerations`, `affinity` and `podAnnotations`, and none has a CPU limit. The binary reads only environment variables, OpenTelemetry's own among them, and the Console's Caddy only `COBRANCH_REST_URL`, which it serves its pages as `/config.json`:
+Every workload, the Job included, also takes `resources`, `nodeSelector`, `tolerations`, `affinity` and `podAnnotations`, and none has a CPU limit. The seed Job takes `seed.resources`, and runs where the migrate Job does. The binary reads only environment variables, OpenTelemetry's own among them, and the Console's Caddy only `COBRANCH_REST_URL`, which it serves its pages as `/config.json`:
 
 `COBRANCH_BLOB_URL` `COBRANCH_DATABASE_URL` `PG*` `COBRANCH_CONSOLE_URL` `COBRANCH_HTTP_ADDR` `COBRANCH_LOG_LEVEL` `COBRANCH_LOG_FORMAT` `COBRANCH_SHUTDOWN_TIMEOUT` `COBRANCH_SEED` `OTEL_EXPORTER_OTLP_*` `OTEL_TRACES_SAMPLER*` `OTEL_METRICS_EXPORTER` `OTEL_EXPORTER_PROMETHEUS_*` `OTEL_RESOURCE_ATTRIBUTES`
 
@@ -116,7 +116,7 @@ The test stays light: the cluster has no Gateway, ingress controller or operator
 
 ## Previews
 
-Every pull request cobranch's members open gets a Cobranch of its own, and no fork's does; Argo CD installs it and the migrate Job seeds, so a reviewer tries the change at once. [ENG-208](https://linear.app/arikkfir/issue/ENG-208), done: [infra#94](https://github.com/arikkfir-org/infra/pull/94), [delivery#93](https://github.com/arikkfir-org/delivery/pull/93) and [cobranch#11](https://github.com/arikkfir-org/cobranch/pull/11).
+Every pull request cobranch's members open gets a Cobranch of its own, and no fork's does; Argo CD installs it and the migrate Job seeds, so a reviewer tries the change at once. [ENG-208](https://linear.app/arikkfir/issue/ENG-208), done: [infra#94](https://github.com/arikkfir-org/infra/pull/94), [delivery#93](https://github.com/arikkfir-org/delivery/pull/93) and [cobranch#11](https://cobranch.app/kfirs/cobranch/commit/3ebe05a23fbe4fbc314b9be2f7491d10300037ef).
 
 <Figure>
   <Drawing of={previews} />
@@ -132,6 +132,70 @@ Every pull request cobranch's members open gets a Cobranch of its own, and no fo
 </Aside>
 
 A preview is per pull request, as Fin's are: a branch gets one once it has a pull request open. Only pull requests that cobranch's owner or Dependabot opens get one: cobranch is public, GitHub lists forks' pull requests among its own, and the generator can't tell them apart, so the ApplicationSet keeps only those authors, and a new collaborator is added to it. Pipeline `preview` runs on every pull request as `ci-cobranch-preview`, which may write only repository `cobranch-previews`, never `main`'s or the versions' images (the repository's [CI](./repository.mdx#continuous-integration)). `delivery`'s ApplicationSet installs the chart at the head commit beside `platform/cobranch/pull-request`: the namespace, labelled `kfirs.com/cobranch-pull-request`, a quota, the database's password from a generator, and an HTTPRoute at `pr-<n>.cobranch.dev.kfirs.com` (the APIs under `/api` and `/graphql`), beside the demo, on the shared Gateway `traefik/cobranch-pull-requests`, which asks Middleware `admins` and then removes `Cookie`, so the hub's session never reaches a pull request's code. AppProject `cobranch-pull-requests` and the `cobranch-*` admission policies hold what the chart may render; the namespace gets no cloud role and no Secret but its own, and its pods run on pool `ci` only. `infra` adds the repository, its grants and the record `*.cobranch.dev.kfirs.com`. The hub's side is `delivery`'s design, Cobranch's previews ([docs](https://docs.dev.kfirs.com/delivery/designs/cobranch-previews.md), from [delivery#93](https://github.com/arikkfir-org/delivery/pull/93)).
+
+## Demo data
+
+A demo installation holds two sets of demo data, because they have two readers. The tests assert the seeds of `db/seeds/` row by row, so those stay small and exact. People look at the other set, organization Orchard, which has something on every screen.
+
+| Set                                | What it holds                                                                                                                                                      | Added by                                                                 | A new screen's data goes there |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | ------------------------------ |
+| `db/seeds/`                        | A user per role, and the few rows the tests expect                                                                                                                 | The migrate Job (`cobranch migrate` with `COBRANCH_SEED`), once per seed | When a test asserts it         |
+| Orchard (`internal/adapters/demo`) | Three weeks of a small shop: two repositories, an epic, an agent's plan and work, reviews, ended runs with logs, deliveries, transcripts, artifacts, conversations | The seed Job (`cobranch seed`), unless its people are there              | Always, in the same branch     |
+
+The [local stack](./repository.mdx#the-local-stack) adds both sets with the same two commands, so a checkout shows Orchard too.
+
+`cobranch seed` tells Orchard's story through the product's own services, in one transaction:
+
+<Sequence
+  id="fig-demo-story"
+  title="The story is told in one transaction, and dated back as it goes"
+  label="The seed Job runs cobranch seed, which opens one transaction in PostgreSQL. For each chapter of the story it calls the services as the chapter’s people and agents. A push goes to a Git server inside the same process, which keeps its packs in the object store and records the push in the transaction. The story then does the workers’ part: it processes the push and ends the runs, deliveries and tasks it queued. Before the clock moves on, Backdate moves every time the transaction wrote as now to the story’s time. At the end the logs go to the object store, the days of performance are counted again from the runs and deliveries as they are dated now, and the transaction commits, so the workers see the whole story at once, with nothing left to do."
+  number
+  actors={[
+      { id: 'j', name: 'cobranch seed', tone: 'accent' },
+      { id: 's', name: 'Services' },
+      { id: 'g', name: 'Git server, in process' },
+      { id: 'pg', name: 'PostgreSQL' },
+      { id: 'b', name: 'Object store' },
+    ]}
+  steps={[
+      { from: 'j', to: 'pg', text: 'begin, unless Rosa is there', wrap: 200 },
+      { frame: 'loop', label: 'Each moment of the story' },
+      { from: 'j', to: 's', text: 'what its people and agents do', wrap: 150 },
+      { from: 's', to: 'pg', text: 'the rows they leave' },
+      { from: 'j', to: 'g', text: '`git push` of a patch' },
+      { from: 'g', to: 'b', text: 'the pack' },
+      { from: 'g', to: 'pg', text: 'the push', wrap: 120 },
+      { from: 'j', to: 'pg', text: 'end the runs, deliveries and tasks it queued', wrap: 260 },
+      { from: 'j', to: 'pg', text: '`Backdate`: `now()` becomes the story’s time', wrap: 260 },
+      { end: true },
+      { from: 'j', to: 'b', text: 'the logs' },
+      { from: 'j', to: 'pg', text: 'count the days of performance again', wrap: 260 },
+      { from: 'j', to: 'pg', text: 'commit' },
+    ]}
+>
+  Steps 2 to 8 run in the transaction, the Git server's requests included, so a repository is there for no other connection before the commit.
+</Sequence>
+
+- **Through the services.** An issue's activity, a branch's status and a delivery's releases are what the product writes, so they stay true as it changes. A change that breaks the story fails its test, which signs Rosa in and reads each kind of data back, a run's log included. Only what a worker would do goes to a store: a run, a delivery or a task starts and ends there, with no pod behind it.
+- **No worker finds work.** Everything queued has ended before the commit. What a worker looks at by itself is settled too: the environment holds no render to compare with a cluster, the mirror is paused, the repositories' icons are picked, and the webhooks come last, when nothing is left to post. A test claims work as each worker does, and fails when one finds any, or when any work hasn't ended.
+- **Beside whatever is there.** The story does the workers' part for its own pushes, runs, deliveries and tasks, and leaves every other organization's to the workers. A test seeds an installation in use, where a push waits, and finds every row as it was. A name someone took doesn't stop the story: the organization takes the next free slug, such as `orchard-2`, and its people and agents a username that is free. Only the storefront's own agent can't, since `cobranch.yaml` names it: where another principal is called `orchard-link-checker`, the Job fails until they take another username.
+- **Relative to the seeding.** The story starts 21 days before it is told and ends hours before. `Backdate` moves every column of every table whose value is the transaction's `now()`, so a new table needs nothing; the audit log keeps when its rows really changed, and names nobody, as for any change of Cobranch's own. Who did what in the story is in its events, which the Console's activity reads. Each move is an update like any other, so a row's version, its ETag, starts higher than the story alone would leave it, and the audit log holds the moves too. The days of [performance](./performance.mdx) are counted again at the end: triggers count each run and delivery as it ends, before `Backdate` moves its times. A test fails for any time within the seeding, and for a day that counts anything but the runs and deliveries that ended in it.
+- **People of its own.** Rosa owns Orchard, Theo and Ines are members, and Sam asks to join. The sign-in page offers them with the other seeded users, and only while `COBRANCH_SEED` is on: without it, a database that holds them offers nobody and signs nobody in, which a test checks. `cobranch seed` refuses to run without it.
+- **All or nothing, once.** A story that fails leaves no row, only objects in the store that no repository names, and the Job tries again. An installation that has Rosa has the story, and what people changed since stays. An upgrade therefore never refreshes it: a demo installation that should tell a newer story starts from an empty database.
+- **After the model catalog.** Its agents run on a model of the [catalog](./model-catalog.mdx), which `cobranch migrate` fills after it commits the schema. Helm starts the seed Job without waiting for the migrate Job, and the servers it does wait for are ready once the schema is there. So `cobranch seed` waits up to a minute for the catalog to list that model, then fails and names it.
+- **It needs the servers' object store.** With `blob.url` a `file://` directory on an `emptyDir`, each pod has a store of its own, so the Job skips Orchard.
+
+Rejected: more rows in `db/seeds/`, which the tests count; SQL that inserts rows with dates, which repeats what the services know and rots when they change; and a script against the live servers, whose workers would take its runs and deliveries, and whose every time would be the install's.
+
+These screens stay empty, on purpose:
+
+| Screen                                                                                 | Why                                                                                                                             |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Running and queued work, anywhere                                                      | A worker would take it, or show it stuck                                                                                        |
+| The handbook's jobs, delivery, agents, reviewers, secrets, mirrors and webhooks        | It holds documents alone. The storefront has each of them                                                                       |
+| The environment of any branch but the storefront's `main`                              | The storefront delivers `main` alone, to production                                                                             |
+| Publication checks                                                                     | A check is a worker's scan of the whole history. An invented one would say something false, and **Start check** runs a true one |
 
 ## Decisions
 
@@ -152,13 +216,14 @@ A preview is per pull request, as Fin's are: a branch gets one once it has a pul
 | CI on kind, in a privileged dockerd; `helm test` from inside, no Gateway or operator                                | A real, empty cluster per run, kept light; it tests the chart itself                                                                          | A hub namespace per run; vcluster; Compose                             |
 | A preview per pull request, installed by Argo CD and seeded, on pool `ci` <Badge text="Agreed" variant="success" /> | A reviewer tries the change at once, with nothing to set up; the CI pool already runs pull requests' code and scales to zero                  | A shared staging installation                                          |
 | Seeds: a second migration set, on only with `seed.enabled` <Badge text="Agreed" variant="success" />                | Releases ship the image `main` tested; seeds keep their own versions                                                                          | Leaving seeds out of tagged builds                                     |
+| Demo data: `cobranch seed` tells a story through the services, in one transaction                                   | What it leaves is what the product writes, no worker sees it half told, and the tests' seeds keep their rows                                  | More rows in `db/seeds/`; SQL with dates; a script on live servers     |
 | Telemetry: OpenTelemetry's own `OTEL_` variables, set from `telemetry` values                                       | Any Collector or vendor that speaks OTLP; Google Cloud Trace through a Collector; any Prometheus scraper for metrics                          | A vendor's SDK; an exporter per backend in the binary                  |
 | Publishing is a slice of its own                                                                                    | Needs `infra` and `delivery`, as Octomaton's releases do                                                                                      | Folding it into ENG-195                                                |
 
 ## Security and failure modes
 
 - **Pods**: The restricted Pod Security Standard, read-only root filesystems, no ServiceAccount tokens.
-- **Database**: A NetworkPolicy admits only the servers and the Job. In-cluster traffic is unencrypted; an external URL sets `sslmode`.
+- **Database**: A NetworkPolicy admits only the servers and the Jobs. In-cluster traffic is unencrypted; an external URL sets `sslmode`.
 - **Argo CD**: Without `existingSecret`, each render mints a new password and nothing can connect.
 - **A bad bucket or database**: The new pod stays unready, and the surge keeps the old pods serving.
 - **A migration that dies midway**: Its transaction rolls back, the lock goes with its connection and the Job retries; the new pods stay unready and the old ones serve.
@@ -174,7 +239,7 @@ A preview is per pull request, as Fin's are: a branch gets one once it has a pul
   <Drawing of={rollout} />
 </Figure>
 
-Publishing landed with ENG-207: an operator installs a version of the chart from `oci://me-west1-docker.pkg.dev/arikkfir/cobranch/charts/cobranch` (the repository's [Releases](./repository.mdx#releases)). Previews ([ENG-208](https://linear.app/arikkfir/issue/ENG-208)) land in order: [infra#94](https://github.com/arikkfir-org/infra/pull/94), applied on merge, then [delivery#93](https://github.com/arikkfir-org/delivery/pull/93), with Argo CD's GitHub App installed on cobranch, then [cobranch#11](https://github.com/arikkfir-org/cobranch/pull/11), whose own pull request is the first preview.
+Publishing landed with ENG-207: an operator installs a version of the chart from `oci://me-west1-docker.pkg.dev/arikkfir/cobranch/charts/cobranch` (the repository's [Releases](./repository.mdx#releases)). Previews ([ENG-208](https://linear.app/arikkfir/issue/ENG-208)) land in order: [infra#94](https://github.com/arikkfir-org/infra/pull/94), applied on merge, then [delivery#93](https://github.com/arikkfir-org/delivery/pull/93), with Argo CD's GitHub App installed on cobranch, then [cobranch#11](https://cobranch.app/kfirs/cobranch/commit/3ebe05a23fbe4fbc314b9be2f7491d10300037ef), whose own pull request is the first preview.
 
 ## Open questions
 

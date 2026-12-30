@@ -135,6 +135,9 @@ func TestPublicAudienceLists(t *testing.T) {
 		if !slices.Equal(a.Permissions, []string{artifacts.PermList, artifacts.PermRead}) {
 			t.Errorf("%s: permissions = %v, want artifacts.list and artifacts.read", a.Title, a.Permissions)
 		}
+		if a.GrantCount != nil {
+			t.Errorf("%s says to a visitor that %d hold a role on it", a.Title, *a.GrantCount)
+		}
 	}
 	if !slices.Equal(ids, []uuid.UUID{f.plan.ID}) {
 		t.Errorf("listed %v, want the plan alone, not the report its repository's readers view", ids)
@@ -145,6 +148,11 @@ func TestPublicAudienceLists(t *testing.T) {
 	}
 	if len(own) != 2 {
 		t.Errorf("Olivia lists %d artifacts, want both, each once", len(own))
+	}
+	for _, a := range own {
+		if a.GrantCount == nil || *a.GrantCount != 1 {
+			t.Errorf("%s: grants = %v, want its owner's", a.Title, count(a))
+		}
 	}
 }
 

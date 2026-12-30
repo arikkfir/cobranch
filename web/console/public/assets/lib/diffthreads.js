@@ -1,29 +1,32 @@
 // A branch's chat's threads on the lines of its diff, as Branch · Files changed draws them: each thread about a line
-// shows under that line (Comment), drawn as the conversation pane draws it (lib/chat.js threadBoard): its messages
+// shows under that line (Diff thread), drawn as the conversation draws it (lib/chat.js threadBoard): its messages
 // oldest first, then Reply, Resolve and Open in conversation. A resolved thread folds to a row. A thread is drawn where
 // the API says its lines are in the branch's diff now (its position), which follows them from the commit it names
 // through every push. One whose lines were rewritten since shows under the lines that took their place, folded as
 // outdated, with the line and commit it was written on. One whose lines the branch no longer shows has no position,
 // and shows folded at the top of its file as outdated, with the line and commit it names; so does one whose line is
 // outside the change. The diff follows the chat's updates itself, so what anyone posts, edits, resolves or
-// reopens shows without a reload, whether the pane is open or not. A reviewer may also draft a reply to a thread
+// reopens shows without a reload, whether the conversation is open or not. A reviewer may also draft a reply to a thread
 // (Add to review), which shows under its messages until their review sends it.
 
 import { apiPage } from "./api.js";
 import { followChat, linkedMessage, threadBoard } from "./chat.js";
+import { openThread } from "./conversationhost.js";
 import { h } from "./dom.js";
-import { draftCard } from "./drafts.js";
+import { draftCard, finished } from "./drafts.js";
 import { commitLink } from "./format.js";
-import { openThread } from "./pane.js";
+import { ghostButton } from "./ui/actions.js";
+import { diffThread, diffThreads, threadDrafts } from "./ui/code.js";
+import { failure } from "./ui/containers.js";
 
 // pages bounds how many pages of a conversation's threads a diff reads: 1,000 threads.
 const pages = 10;
 
 // linesOf says which lines an anchor is on, for a thread that shows away from them.
-const linesOf = (a) => a.endLine > a.startLine ? "Lines " + a.startLine + "–" + a.endLine : "Line " + a.startLine;
+export const linesOf = (a) => a.endLine > a.startLine ? "Lines " + a.startLine + "–" + a.endLine : "Line " + a.startLine;
 
 // lineKey names the line an anchor or a position ends on, which its thread shows under.
-const lineKey = (a) => a.sha + "\n" + a.path + "\n" + a.endLine;
+export const lineKey = (a) => a.sha + "\n" + a.path + "\n" + a.endLine;
 
 // fileOf is the path of the file a thread shows in: where its lines are now, or, once they are gone, where they were.
 const fileOf = (t) => (t.position || t.anchor).path;
@@ -46,13 +49,14 @@ export const changedLabel = (at, t) => t.position?.changed
 //     each drawn once and kept, so a view moves with its line as the diff's layout changes;
 //   - countAt(sha, path) is how many are now on lines of the file at path in the commit sha names, and
 //     draftsAt(sha, path) how many replies to them drafting holds;
-//   - tally(paths) is how many on the files at paths are open and how many resolved (Badge/Threads), and
-//     listen(key, fn) calls fn after each change of a thread; key names what fn paints, so the same part drawn again
-//     replaces its fn;
+//   - tally(paths) is how many on the files at paths are open and how many resolved (threadCount), draftCount(paths)
+//     how many replies to them the viewer's review sends, and listen(key, fn) calls fn after each change of a thread;
+//     key names what fn paints, so the same part drawn again replaces its fn;
+//   - pathOf(id) is the path of the file that thread id shows in, null for one that isn't here;
 //   - follow(el) applies the chat's updates as they come, until el, which shows the diff, has left the page, or
 //     never joined it;
 //   - linked() is the element of the message the page's address names (#message-), whose thread opens as it
-//     draws, or null when no thread here holds it.
+//     draws, and linkedPath() the path of the file that thread shows in, each null when no thread here holds it.
 // With drafting, a viewer reviewing the branch's head drafts replies to the threads into drafting's.
 export async function lineThreads(c, drafting) {
   const stop = new AbortController();
@@ -62,7 +66,7 @@ export async function lineThreads(c, drafting) {
   const loose = (w, is) => { w.loose = is; board.fold(w.v); };
   // drafted draws the replies drafting holds to thread view v's thread under its messages, where they stay as it folds.
   const drafted = (v) => {
-    if (!v.drafts) v.status.after(v.drafts = h("div", { class: "diff-thread-drafts" }));
+    if (!v.drafts) v.status.after(v.drafts = threadDrafts());
     const replies = drafting.replies.filter((r) => r.threadID === v.t.id);
     v.drafts.replaceChildren(...replies.map((r) => draftCard(drafting.replies, r, () => drafting.changed(), (card) => {
       card.remove();
@@ -78,32 +82,34 @@ export async function lineThreads(c, drafting) {
   const board = threadBoard(c, { post: c.post, moderate: c.moderate, signal: stop.signal, inline: true, draftReply: drafting ? draftReply : null,
     fail: (err, v) => {
       const w = v && held.get(v.t.id);
-      if (w) Object.assign(w.error, { textContent: err.message, hidden: false });
+      if (w) w.error.fail(err);
     },
     folded: (t) => held.get(t.id)?.loose ? looseLabel(c.at, t) : changedLabel(c.at, t),
-    actions: (v) => h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => openThread(v.t.id) }, "Open in conversation"),
+    actions: (v) => ghostButton("Open in conversation", { size: "xs", onclick: () => openThread(v.t.id) }),
     // A thread that starts while the diff shows goes under its line, or to the top of its file.
     attach: (v) => {
       if (!v.t.anchor) return;
-      const error = h("p", { class: "alert", hidden: true });
-      const w = { v, error, loose: true, el: h("div", { class: "diff-thread", "data-thread": v.t.id }, h("div", { class: "diff-thread-comment" }, v.el), error) };
+      const error = failure();
+      const w = { v, error, loose: true, el: diffThread(v.t.id, v.el, error.el) };
       held.set(v.t.id, w);
       // A thread without a position is on no line the diff shows.
       const key = v.t.position ? lineKey(v.t.position) : "";
       if (key) byLine.set(key, [...(byLine.get(key) || []), w].sort((a, b) => a.v.t.createdAt < b.v.t.createdAt ? -1 : 1));
       let row = rows.get(key);
       if (row && row.isConnected) {
-        while (row.nextElementSibling && row.nextElementSibling.classList.contains("diff-thread")) row = row.nextElementSibling;
+        while (row.nextElementSibling?.hasAttribute("data-thread")) row = row.nextElementSibling;
         row.after(w.el);
         w.loose = false;
       } else tops.get(fileOf(v.t))?.append(w.el);
     },
     drawn: (v) => {
       const w = held.get(v.t.id);
-      if (w) w.error.hidden = true;
+      if (w) w.error.el.hidden = true;
       if (drafting && !v.drafts) drafted(v);
       listeners.forEach((fn) => fn());
     } });
+  const pathOf = (id) => (held.has(id) ? fileOf(held.get(id).v.t) : null);
+  const linkedView = () => [...held.values()].find((w) => w.v.messages.has(linkedMessage()));
   const at = (sha, path) => [...held.values()].filter((w) => w.v.t.position?.sha === sha && w.v.t.position.path === path);
   let page = await apiPage(c.chat + "?limit=100");
   const after = page.data.updatesCursor;
@@ -114,7 +120,7 @@ export async function lineThreads(c, drafting) {
   }
   return {
     top: (paths) => {
-      const el = tops.get(paths[0]) || h("div", { class: "diff-threads" });
+      const el = tops.get(paths[0]) || diffThreads();
       paths.forEach((p) => tops.set(p, el));
       on(paths).forEach((w) => { el.append(w.el); loose(w, true); });
       return el;
@@ -127,6 +133,8 @@ export async function lineThreads(c, drafting) {
     countAt: (sha, path) => at(sha, path).length,
     draftsAt: (sha, path) => drafting ? at(sha, path).reduce((n, w) => n + drafting.replies.filter((r) => r.threadID === w.v.t.id).length, 0) : 0,
     tally: (paths) => on(paths).reduce((counts, w) => { counts[w.v.t.resolvedAt ? "resolved" : "open"]++; return counts; }, { open: 0, resolved: 0 }),
+    draftCount: (paths) => finished(drafting.replies).filter((r) => paths.includes(pathOf(r.threadID))).length,
+    pathOf,
     listen: (key, fn) => listeners.set(key, fn),
     follow: (el) => {
       followChat(c.chat, after, board.apply, h("div", {}, h("p", {})), stop.signal);
@@ -138,6 +146,7 @@ export async function lineThreads(c, drafting) {
         clearInterval(timer);
       }, 5000);
     },
-    linked: () => [...held.values()].map((w) => w.v.messages.get(linkedMessage())).find(Boolean)?.el || null,
+    linked: () => linkedView()?.v.messages.get(linkedMessage()).el || null,
+    linkedPath: () => { const w = linkedView(); return w ? fileOf(w.v.t) : null; },
   };
 }

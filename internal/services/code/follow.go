@@ -58,6 +58,20 @@ func (s *Service) FollowBranches(ctx context.Context, v Viewer, repoID uuid.UUID
 	return list, recordFailure(span, "following the branches", err)
 }
 
+// FollowWrittenOverview sends the overview of the organization's repository, as WrittenOverview answers it, at once, then
+// again each time it changes (one written, or the organization's switch or default model changed), until ctx ends or a
+// read fails, and then closes the channel. The repository's home follows it while there is no README.
+func (s *Service) FollowWrittenOverview(ctx context.Context, v Viewer, orgID, repoID uuid.UUID) (<-chan WrittenOverview, error) {
+	ctx, span := tracer.Start(ctx, "code.Service.FollowWrittenOverview")
+	defer span.End()
+	span.SetAttributes(attribute.String("cobranch.repository.id", repoID.String()))
+	overviews, err := live.Follow(ctx, s.notifier, live.Poll, func(ctx context.Context) (WrittenOverview, error) {
+		o, err := s.WrittenOverview(ctx, v, repoID)
+		return o, gone(err)
+	}, repoID, orgID)
+	return overviews, recordFailure(span, "following the written overview", err)
+}
+
 // FollowMergeQueue sends the repository's merge queue, as MergeQueue answers it, at once, then again each time it
 // changes (a branch queued, unqueued or merged, a candidate built or ended, an annotation on it), until ctx ends or a
 // read fails, and then closes the channel. The Branches tab follows it.
@@ -102,7 +116,7 @@ func (s *Service) FollowHistory(ctx context.Context, v Viewer, repoID uuid.UUID,
 
 // FollowRuns sends the page of the repository's runs q asks for, as Runs lists them, at once, then again each time it
 // changes (a run queued, started, ended or cancelled), until ctx ends or a read fails, and then closes the channel. The
-// Jobs tab and a branch's Jobs tab follow their first page.
+// Jobs tab and a branch's stop Checks follow their first page.
 func (s *Service) FollowRuns(ctx context.Context, v Viewer, repoID uuid.UUID, q RunsQuery) (<-chan RunPage, error) {
 	ctx, span := tracer.Start(ctx, "code.Service.FollowRuns")
 	defer span.End()
@@ -145,7 +159,7 @@ func (s *Service) FollowReviews(ctx context.Context, v Viewer, repoID uuid.UUID,
 // FollowEnvironments sends the repository's live environments, those of branch alone when it is given, as
 // Environments lists them, at once, then again each time they change (one made or torn down, a delivery that moves,
 // its health, a pause), until ctx ends or a read fails, and then closes the channel. The Delivery page and a branch's
-// Environment tab follow them.
+// stop Preview, or main's Live, follow them.
 func (s *Service) FollowEnvironments(ctx context.Context, v Viewer, repoID uuid.UUID, branch string) (<-chan []Environment, error) {
 	ctx, span := tracer.Start(ctx, "code.Service.FollowEnvironments")
 	defer span.End()
@@ -255,6 +269,22 @@ func (s *Service) FollowArchivedBranches(ctx context.Context, v Viewer, repoID u
 		return page, gone(err)
 	}, repoID)
 	return pages, recordFailure(span, "following the archived branches", err)
+}
+
+// FollowArchivedBranchDeliveries sends the page of one of the repository's archived branches' deliveries that
+// ArchivedBranchDeliveries lists for kinds, before and limit, at once, then again each time it changes (the teardowns
+// its archiving queued run), until ctx ends or a read fails, and then closes the channel. An archived branch's
+// Environment tab follows its first page.
+func (s *Service) FollowArchivedBranchDeliveries(ctx context.Context, v Viewer, repoID, id uuid.UUID, kinds []DeliveryKind, before int64,
+	limit int) (<-chan DeliveryPage, error) {
+	ctx, span := tracer.Start(ctx, "code.Service.FollowArchivedBranchDeliveries")
+	defer span.End()
+	span.SetAttributes(attribute.String("cobranch.repository.id", repoID.String()), attribute.String("cobranch.branch.id", id.String()))
+	page, err := live.Follow(ctx, s.notifier, live.Poll, func(ctx context.Context) (DeliveryPage, error) {
+		page, err := s.ArchivedBranchDeliveries(ctx, v, repoID, id, kinds, before, limit)
+		return page, gone(err)
+	}, repoID)
+	return page, recordFailure(span, "following the archived branch's deliveries", err)
 }
 
 // gone marks err live.ErrGone when it says that what a follower reads is gone or no longer the viewer's to read (a

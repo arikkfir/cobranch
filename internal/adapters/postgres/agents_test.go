@@ -189,7 +189,8 @@ func TestAgentStoreAssign(t *testing.T) {
 		wrongUsername(t, f.pool, f.max, first.AssignedBy.Username) || first.RepoID != uuid.Nil || first.Kind != agents.KindAssigned || first.Version != 1 || first.ByCobranch() {
 		t.Errorf("Assign() = %+v", first)
 	}
-	if second.Number != 2 || second.RepoSlug != "website" || second.Branch != "feature" || second.ThreadID != thread.ID || second.OrgSlug != f.acme.Slug {
+	featureNumber := int32(count(t, f.pool, "SELECT number FROM branches WHERE id = $1", second.BranchID)) //nolint:gosec // a fixture's few branches
+	if second.Number != 2 || second.RepoSlug != "website" || second.Branch != "feature" || second.BranchNumber != featureNumber || second.ThreadID != thread.ID || second.OrgSlug != f.acme.Slug {
 		t.Errorf("Assign(on feature) = %+v", second)
 	}
 	if n := count(t, f.pool, "SELECT count(*) FROM audit_log WHERE table_name = 'agent_tasks' AND principal_id = $1", f.max); n != 2 {

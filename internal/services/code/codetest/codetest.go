@@ -34,14 +34,16 @@ type Store struct {
 	IssueBranches map[int64][]uuid.UUID
 	TagList       map[uuid.UUID][]code.Tag
 	Pushes        map[uuid.UUID]code.Push
-	SlugList      map[uuid.UUID][2]string
-	OrgIDs        map[uuid.UUID]uuid.UUID // repository → its organization, which Slugs answers with SlugList's
-	Notes         map[uuid.UUID]map[string][]code.Annotation
-	ReviewList    map[uuid.UUID][]code.Review
-	Submitted     map[uuid.UUID]code.ReviewInput
-	Names         map[uuid.UUID]string
-	Kinds         map[uuid.UUID]auth.Kind
-	RunList       map[uuid.UUID][]code.Run
+	// Landed are what pushes brought to the default branch, by push.
+	Landed     map[uuid.UUID]code.LandingFacts
+	SlugList   map[uuid.UUID][2]string
+	OrgIDs     map[uuid.UUID]uuid.UUID // repository → its organization, which Slugs answers with SlugList's
+	Notes      map[uuid.UUID]map[string][]code.Annotation
+	ReviewList map[uuid.UUID][]code.Review
+	Submitted  map[uuid.UUID]code.ReviewInput
+	Names      map[uuid.UUID]string
+	Kinds      map[uuid.UUID]auth.Kind
+	RunList    map[uuid.UUID][]code.Run
 	// IDTokens are the ID tokens each run or delivery was issued, by its ID, and Outside the runs whose ref's tip was pushed from
 	// outside their organization.
 	IDTokens map[uuid.UUID][]IssuedIDToken
@@ -114,13 +116,19 @@ type Store struct {
 	Queued          []code.QueuedMerge
 	Versions        int64
 	// Mains are the repositories whose icons IconsDue may list, each with main's head; Icons what SetIcon recorded and
-	// IconsFailed the repositories MarkIconFailed recorded, by repository ID; IconModels the organizations' default
-	// models, by organization ID; and IconSpends what RecordIconSpend recorded, in order.
+	// IconsFailed the repositories MarkIconFailed recorded, by repository ID.
 	Mains       []code.IconDue
 	Icons       map[uuid.UUID]code.IconFound
 	IconsFailed map[uuid.UUID]bool
-	IconModels  map[uuid.UUID]code.IconModel
-	IconSpends  []IconSpend
+	// DefaultModels are the organizations' default models, by organization ID, and Spends what RecordRepositorySpend
+	// recorded, in order.
+	DefaultModels map[uuid.UUID]code.DefaultModel
+	Spends        []code.RepositorySpend
+	// DueFacts are the repositories whose facts ClaimFacts may find due, and Facts what is held of them.
+	DueFacts []code.FactsDue
+	Facts    Facts
+	// Overviews is what is held of the written overviews.
+	Overviews Overviews
 }
 
 // TaskAtWork is an agent task at work on a branch, and its agent's ID.
@@ -134,7 +142,7 @@ func NewStore() *Store {
 	return &Store{Commits: map[uuid.UUID]map[string]code.Commit{}, BranchList: map[uuid.UUID][]code.Branch{},
 		Archived: map[uuid.UUID][]code.ArchivedBranch{}, TagList: map[uuid.UUID][]code.Tag{},
 		AtWork: map[uuid.UUID][]TaskAtWork{}, Deleted: map[uuid.UUID]uuid.UUID{},
-		Pushes: map[uuid.UUID]code.Push{}, SlugList: map[uuid.UUID][2]string{}, OrgIDs: map[uuid.UUID]uuid.UUID{}, Notes: map[uuid.UUID]map[string][]code.Annotation{},
+		Pushes: map[uuid.UUID]code.Push{}, Landed: map[uuid.UUID]code.LandingFacts{}, SlugList: map[uuid.UUID][2]string{}, OrgIDs: map[uuid.UUID]uuid.UUID{}, Notes: map[uuid.UUID]map[string][]code.Annotation{},
 		ReviewList: map[uuid.UUID][]code.Review{}, Submitted: map[uuid.UUID]code.ReviewInput{}, Names: map[uuid.UUID]string{},
 		Kinds: map[uuid.UUID]auth.Kind{}, RunList: map[uuid.UUID][]code.Run{}, Steps: map[uuid.UUID][]jobs.Step{}, EnvironmentList: map[uuid.UUID][]code.Environment{},
 		DeliveryList: map[uuid.UUID][]code.Delivery{}, Renders: map[uuid.UUID][]byte{}, RootNames: map[uuid.UUID][]string{}, RootRenders: map[uuid.UUID]map[string][]byte{},
@@ -507,22 +515,91 @@ func (s *Store) Slugs(_ context.Context, repoID uuid.UUID) (code.RepoSlugs, erro
 	return code.RepoSlugs{OrgID: s.OrgIDs[repoID], Org: slugs[0], Repo: slugs[1]}, nil
 }
 
-// OpenBranches lists, latest moved first, at most limit of the branches of the repositories of repoIDs that stand
-// Blocked, Ready or Processing, each with its repository's slug from SlugList.
-func (s *Store) OpenBranches(_ context.Context, repoIDs []uuid.UUID, limit int) ([]code.RepoBranch, error) {
+// OpenBranchStates lists, latest moved first, the branches of the repositories of repoIDs that are not main and not
+// merged, each reviewed when viewerID reviewed its head, and queued when its auto-merge has a place in the queue.
+func (s *Store) OpenBranchStates(_ context.Context, viewerID uuid.UUID, repoIDs []uuid.UUID) ([]code.BranchState, error) {
+	if s.Fail != nil {
+		return nil, s.Fail
+	}
+	var out []code.BranchState
+	for _, repoID := range repoIDs {
+		for _, b := range s.BranchList[repoID] {
+			if b.Name == git.DefaultBranch || b.Status == code.StatusMerged {
+				continue
+			}
+			state := code.BranchState{ID: b.ID, RepoID: repoID, Status: b.Status, Checks: b.Checks, Queued: b.AutoMerge != nil && b.AutoMerge.Queue != nil, UpdatedAt: b.UpdatedAt}
+			if c, ok := s.Commits[repoID][b.Head]; ok && c.Author.Principal != nil {
+				state.AuthorID = c.Author.Principal.ID
+			}
+			state.Reviewed = slices.ContainsFunc(s.ReviewList[repoID], func(r code.Review) bool {
+				return r.SHA == b.Head && r.Reviewer != nil && r.Reviewer.ID == viewerID
+			})
+			out = append(out, state)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b code.BranchState) int { return b.UpdatedAt.Compare(a.UpdatedAt) })
+	return out, nil
+}
+
+// BranchesAmong reads the branches of the repositories of repoIDs that ids names, each with its repository's slug from
+// SlugList.
+func (s *Store) BranchesAmong(_ context.Context, repoIDs, ids []uuid.UUID) ([]code.RepoBranch, error) {
 	if s.Fail != nil {
 		return nil, s.Fail
 	}
 	var out []code.RepoBranch
 	for _, repoID := range repoIDs {
 		for _, b := range s.BranchList[repoID] {
-			if b.Status == code.StatusBlocked || b.Status == code.StatusReady || b.Status == code.StatusProcessing {
+			if slices.Contains(ids, b.ID) {
 				out = append(out, code.RepoBranch{RepoID: repoID, Repo: s.SlugList[repoID][1], Branch: s.annotatedBranch(repoID, b)})
 			}
 		}
 	}
-	slices.SortStableFunc(out, func(a, b code.RepoBranch) int { return b.UpdatedAt.Compare(a.UpdatedAt) })
-	return out[:min(len(out), limit)], nil
+	return out, nil
+}
+
+// BranchSummaries reads the branches of the repositories of repoIDs that ids names, in the order of ids, each by who
+// wrote its head.
+func (s *Store) BranchSummaries(ctx context.Context, repoIDs, ids []uuid.UUID) ([]code.BranchSummary, error) {
+	branches, err := s.BranchesAmong(ctx, repoIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]code.BranchSummary, 0, len(branches))
+	for _, b := range branches {
+		summary := code.BranchSummary{ID: b.ID, RepoID: b.RepoID, Repo: b.Repo, Number: b.Number, Name: b.Name, Status: b.Status, UpdatedAt: b.UpdatedAt, Stops: b.Stops}
+		if b.Commit != nil && b.Commit.Author.Principal != nil {
+			author := b.Commit.Author.Principal
+			summary.Author = &code.Actor{ID: author.ID, DisplayName: author.DisplayName, Username: author.Username, Kind: string(auth.KindUser)}
+		}
+		out = append(out, summary)
+	}
+	slices.SortFunc(out, func(a, b code.BranchSummary) int {
+		return cmp.Compare(slices.Index(ids, a.ID), slices.Index(ids, b.ID))
+	})
+	return out, nil
+}
+
+// LandedBranches counts the branches of the repositories of repoIDs that merged from since on, those authorID wrote
+// alone unless it is uuid.Nil, and lists the latest limit of them.
+func (s *Store) LandedBranches(ctx context.Context, repoIDs []uuid.UUID, authorID uuid.UUID, since time.Time, limit int) (code.LandedBranches, error) {
+	var merged []code.Branch
+	for _, repoID := range repoIDs {
+		for _, b := range s.BranchList[repoID] {
+			c := s.Commits[repoID][b.Head]
+			wrote := authorID == uuid.Nil || (c.Author.Principal != nil && c.Author.Principal.ID == authorID)
+			if b.Merge != nil && b.Merge.Head == b.Head && !b.Merge.At.Before(since) && wrote {
+				merged = append(merged, b)
+			}
+		}
+	}
+	slices.SortFunc(merged, func(a, b code.Branch) int { return b.Merge.At.Compare(a.Merge.At) })
+	ids := make([]uuid.UUID, 0, len(merged))
+	for _, b := range merged[:min(len(merged), limit)] {
+		ids = append(ids, b.ID)
+	}
+	branches, err := s.BranchSummaries(ctx, repoIDs, ids)
+	return code.LandedBranches{Count: int64(len(merged)), Branches: branches}, err
 }
 
 // Activity lists, newest first, at most limit of the organization's activity in ActivityList, which holds it in the
@@ -583,6 +660,20 @@ func (s *Store) CommitsAt(_ context.Context, repoID uuid.UUID, shas []string) (m
 	for _, sha := range shas {
 		if c, ok := s.Commits[repoID][sha]; ok {
 			out[sha] = c
+		}
+	}
+	return out, nil
+}
+
+// Landings answers Landed's facts of those of the repository's pushes that pushIDs names, by push.
+func (s *Store) Landings(_ context.Context, _ uuid.UUID, pushIDs []uuid.UUID) (map[uuid.UUID]code.LandingFacts, error) {
+	if s.Fail != nil {
+		return nil, s.Fail
+	}
+	out := map[uuid.UUID]code.LandingFacts{}
+	for _, id := range pushIDs {
+		if f, ok := s.Landed[id]; ok {
+			out[id] = f
 		}
 	}
 	return out, nil

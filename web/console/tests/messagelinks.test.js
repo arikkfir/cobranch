@@ -1,13 +1,15 @@
-// Tests of opening a message's link (#message-<id>), in the conversation pane (lib/chat.js conversation) and on the lines
-// of a branch's diff (lib/diff.js, lib/diffthreads.js): the thread that holds the message opens, resolved or outdated
-// too, the message comes into view, unfolded from a file Not viewed hides, and is marked; a message the conversation
-// doesn't hold says so. A link the address names after the pane drew moves the mark, or clears it and the banner once it
+// Tests of opening a message's link (#message-<id>), in the page's conversation (lib/chat.js conversation) and on the lines
+// of an archived branch's diff (lib/diff.js, lib/diffthreads.js): the thread that holds the message opens, resolved or
+// outdated too, the message comes into view, in a file that With comments leaves out too, and is marked; a message the
+// conversation doesn't hold says so. The page that reviews a live branch's change has its own tests (change.test.js). A
+// link the address names after the conversation drew moves the mark, or clears it and the notice once it
 // names none, a Markdown file's thread shows its lines without changing the viewer's view, and a link to a branch only
-// archived opens it, on the tab and at the message the link names (pages/repo/branches.js noLiveBranch). And Copy link,
+// archived opens it, on the tab and at the message the link names (lib/branch.js noLiveBranch). And Copy link,
 // which copies the link the API answers. And a link inside a message, which keeps its title,
-// and opens in the Console only when it names one of its pages. Run with `node --test web/console/tests/`.
+// and opens in the Console, at its whole address, only when it names one of its pages. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { ScrolledPage } from "./support/scrolledpage.js";
 
 // Element is as much of a DOM element as lib/chat.js, lib/diff.js and the helpers they call use here.
 class Element {
@@ -80,6 +82,7 @@ const moved = []; // the addresses the Console moved to
 const stored = new Map(); // what this browser keeps, by key
 globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag), createTextNode: (text) => text, addEventListener() {},
   documentElement: {}, body: new Element("body") };
+new ScrolledPage();
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => "", colorScheme: "light", display: "block" });
 globalThis.ResizeObserver = class { observe() {} };
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
@@ -97,8 +100,8 @@ Object.defineProperty(globalThis, "navigator", { configurable: true, value: { cl
 
 const branch = "/orgs/acme/repos/web/branches/x";
 const at = { blob: (sha, path) => "/acme/web/blob/" + sha + "/" + path };
-// subject is the branch's conversation, as the pane shows it.
-const subject = { key: "branch:acme/web/x", chat: branch + "/chat", post: true, moderate: true, at };
+// subject is the branch's conversation, as the host shows it.
+const subject = { key: "branch:acme/web/x", placement: "beside", chat: branch + "/chat", post: true, moderate: true, at };
 const ada = { id: "p1", displayName: "Ada", username: "ada" };
 const message = (id, extra = {}) => ({ id, version: 1, body: "About " + id + ".", author: ada, createdAt: "2026-12-18T09:00:00Z", ...extra });
 const resolved = { resolvedAt: "2026-12-18T10:00:00Z" };
@@ -115,7 +118,6 @@ const codeFiles = [{ path: "a.go", status: "modified", additions: 1, deletions: 
 
 let files = codeFiles; // the diff's files
 let pages = []; // the chat's pages of threads, newest first, as the API answers them
-let viewed = {}; // the viewer's Viewed marks
 let archivedBranches = []; // the repository's archived branches
 const answer = (body, link) => Promise.resolve({ status: 200, ok: true, headers: { get: (k) => k === "Link" ? link : null }, json: async () => body });
 globalThis.fetch = (url) => {
@@ -125,40 +127,38 @@ globalThis.fetch = (url) => {
     return answer({ threads: pages[n - 1], updatesCursor: "c1" }, n < pages.length ? `<${branch}/chat?page=${n + 1}>; rel="next"` : null);
   }
   if (u.pathname.endsWith("/diff")) return answer({ base: "b0", head: "h1", additions: 2, deletions: 2, filesLeftOut: 0, files });
-  if (u.pathname.endsWith("/viewed")) return answer({ files: viewed });
   if (u.pathname.endsWith("/archived-branches")) return answer({ branches: archivedBranches });
   return new Promise(() => {}); // the chat's updates, a Markdown file's preview and a page drawn after a redirect, which never come
 };
-const { conversation, messageBody } = await import("../public/assets/lib/chat.js");
-const { diffView } = await import("../public/assets/lib/diff.js");
-const { noLiveBranch } = await import("../public/assets/pages/repo/branches.js");
+const { conversation, messageNodes } = await import("../public/assets/lib/chat.js");
+const { diffCards } = await import("./support/diffcards.js");
+const { noLiveBranch } = await import("../public/assets/lib/branch.js");
 const { follow } = await import("../public/assets/lib/markdown.js");
+const place = await import("../public/assets/lib/place.js");
 const { config, setConfig } = await import("../public/assets/lib/state.js");
-const { converse, paneElement, setOpen } = await import("../public/assets/lib/pane.js");
+const { converse, conversationElement, setOpen } = await import("../public/assets/lib/conversationhost.js");
 
-// addressing sets the page's address to one with anchor hash, a new address each time; opening, to the link of message
-// id.
-let opened = 0;
-const addressing = (hash) => Object.assign(globalThis.location, { hash, href: "http://console.test/acme/web/branches/x?n=" + ++opened + hash });
+// addressing has the viewer arrive at the page's address with anchor hash; opening, at the link of message id.
+const addressing = (hash) => { Object.assign(globalThis.location, { hash, href: "http://console.test/acme/web/branches/x" + hash }); place.arrive(); };
 const opening = (id) => addressing("#message-" + id);
 
 // shown is what a link shows: how many messages are marked, whether the thread of the one marked is open, what the
-// message brought into view last says ("Deleted" for one deleted), and whether the pane says the message isn't there.
+// message brought into view last says ("Deleted" for one deleted), and whether the conversation says the message isn't there.
 const shown = (el) => {
-  const linked = all(el, hasClass("chat-message-linked"));
-  const thread = linked[0] ? linked[0].closest(".app-thread-messages") : null;
-  const missing = find(el, hasClass("banner-info"));
+  const linked = all(el, hasClass("message-linked"));
+  const thread = linked[0] ? linked[0].closest(".thread-messages") : null;
+  const missing = find(el, hasClass("notice-info"));
   const said = scrolled.length ? textOf(find(scrolled.at(-1), (p) => p.tagName === "p")).replace(/^Deleted.*/, "Deleted") : null;
   return { marked: linked.length, open: !!thread && !thread.hidden, inView: said, missing: !!missing && !missing.hidden };
 };
 
-test("opening a message's link in the pane", async (t) => {
+test("opening a message's link in its conversation", async (t) => {
   const cases = [
     { name: "a reply in an open thread opens, comes into view and is marked", pages: [[thread("t1")]], id: "t1m2",
       want: { marked: 1, open: true, inView: "About t1m2.", missing: false } },
     { name: "a reply in a resolved thread opens it", pages: [[thread("t1", resolved)]], id: "t1m2",
       want: { marked: 1, open: true, inView: "About t1m2.", missing: false } },
-    { name: "a message on an older page shows once the pane reads it", pages: [[thread("t2")], [thread("t1")]], id: "t1m2",
+    { name: "a message on an older page shows once the conversation reads it", pages: [[thread("t2")], [thread("t1")]], id: "t1m2",
       want: { marked: 1, open: true, inView: "About t1m2.", missing: false } },
     { name: "a deleted message opens as deleted, marked", pages: [[thread("t1", {}, deleted)]], id: "t1m2",
       want: { marked: 1, open: true, inView: "Deleted", missing: false } },
@@ -177,72 +177,66 @@ test("opening a message's link in the pane", async (t) => {
   }
 });
 
-test("opening a message's link on a branch's changes", async (t) => {
+test("opening a message's link on a change's lines", async (t) => {
   const outdated = { outdated: true, position: undefined, anchor: { sha: "old", path: "a.go", startLine: 9, endLine: 9 } };
   const cases = [
-    { name: "a reply under its line comes into view, marked", threads: [thread("t1")], id: "t1m2", want: { marked: 1, open: true, inView: "About t1m2.", folded: false } },
-    { name: "a reply in a resolved thread opens it", threads: [thread("t1", resolved)], id: "t1m2", want: { marked: 1, open: true, inView: "About t1m2.", folded: false } },
+    { name: "a reply under its line comes into view, marked", threads: [thread("t1")], id: "t1m2", want: { marked: 1, open: true, inView: "About t1m2." } },
+    { name: "a reply in a resolved thread opens it", threads: [thread("t1", resolved)], id: "t1m2", want: { marked: 1, open: true, inView: "About t1m2." } },
     { name: "a reply in an outdated thread opens it at the top of its file", threads: [thread("t1", outdated)], id: "t1m2",
-      want: { marked: 1, open: true, inView: "About t1m2.", folded: false } },
-    { name: "a reply in a file Not viewed hides unfolds the file", threads: [thread("t1")], viewed: { "a.go": { object: "a1" } }, id: "t1m2",
-      want: { marked: 1, open: true, inView: "About t1m2.", folded: false } },
+      want: { marked: 1, open: true, inView: "About t1m2." } },
     { name: "a deleted message comes into view as deleted, marked", threads: [thread("t1", {}, deleted)], id: "t1m2",
-      want: { marked: 1, open: true, inView: "Deleted", folded: false } },
-    { name: "a message no thread on the lines holds leaves the diff where it was", threads: [thread("t1")], viewed: { "a.go": { object: "a1" } }, id: "gone",
-      want: { marked: 0, open: false, inView: null, folded: true } },
+      want: { marked: 1, open: true, inView: "Deleted" } },
+    { name: "a message no thread on the lines holds leaves the diff where it was", threads: [thread("t1")], id: "gone",
+      want: { marked: 0, open: false, inView: null } },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
       pages = [c.threads];
-      viewed = c.viewed || {};
-      stored.set("cobranch.diff.shown", "not-viewed");
       scrolled.length = 0;
       opening(c.id);
-      const [parts] = await diffView(branch + "/diff", at, null, subject, branch + "/viewed", null, null);
-      assert.deepEqual({ hiding: find(parts, hasClass("diff-cards")).classList.contains("diff-hide-viewed"), viewed: find(parts, hasClass("diff-card")).classList.contains("diff-card-viewed") },
-        { hiding: true, viewed: !!c.viewed }, "before the page shows");
+      const { el: parts } = await diffCards(branch + "/diff", at, { chat: subject });
       for (let i = 0; i < 3; i++) await tick();
       const { marked, open, inView } = shown(parts);
-      assert.deepEqual({ marked, open, inView, folded: find(parts, hasClass("diff-card")).classList.contains("diff-card-viewed") }, c.want);
+      assert.deepEqual({ marked, open, inView }, c.want);
     });
   }
 });
 
-test("the file a message's link showed stays shown in another layout", async (t) => {
+test("a message's link brings it into view on the lines once each time the viewer arrives at it", async (t) => {
   const cases = [
-    { name: "a file Not viewed hides", shown: "not-viewed", viewed: { "a.go": { object: "a1" } } },
-    { name: "a file With comments leaves out", shown: "with-comments", viewed: {} },
+    { name: "by the link again, or on Back", before: () => opening("t1m2"), want: ["About t1m2.", "About t1m2."] },
+    { name: "but not as the page draws again", before() {}, want: ["About t1m2."] },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
-      pages = [[thread("t1", resolved)]];
-      viewed = c.viewed;
-      stored.set("cobranch.diff.shown", c.shown);
+      pages = [[thread("t1")]];
+      scrolled.length = 0;
+      const drawn = async () => {
+        await diffCards(branch + "/diff", at, { chat: subject });
+        for (let i = 0; i < 3; i++) await tick();
+      };
       opening("t1m2");
-      const [parts] = await diffView(branch + "/diff", at, null, subject, branch + "/viewed", null, null);
-      for (let i = 0; i < 3; i++) await tick();
-      for (const label of ["Split", "Unified"]) {
-        find(parts, (b) => b.tagName === "button" && textOf(b) === label).click();
-        const card = find(parts, hasClass("diff-card"));
-        assert.deepEqual({ linked: card.classList.contains("diff-card-linked"), viewed: card.classList.contains("diff-card-viewed") }, { linked: true, viewed: false }, label);
-      }
+      await drawn();
+      c.before();
+      await drawn();
+      assert.deepEqual(scrolled.map((el) => textOf(find(el, (p) => p.tagName === "p"))), c.want);
     });
   }
 });
 
-// linkShown is what the messages marked say, and whether the pane says the message a link names isn't there.
-const linkShown = (el) => ({ marked: all(el, hasClass("chat-message-linked")).map((m) => textOf(find(m, (p) => p.tagName === "p"))),
-  missing: !!find(el, (b) => hasClass("banner-info")(b) && !b.hidden) });
+// linkShown is what the messages marked say, and whether the conversation says the message a link names isn't there.
+const linkShown = (el) => ({ marked: all(el, hasClass("message-linked")).map((m) => textOf(find(m, (p) => p.tagName === "p"))),
+  missing: !!find(el, (b) => hasClass("notice-info")(b) && !b.hidden) });
 
-test("a link the address names after the pane drew moves the mark", async (t) => {
+test("a link the address names after the conversation drew moves the mark", async (t) => {
   const cases = [
     { name: "another message's link marks it, and only it", from: "#message-t1m1", to: "#message-t1m2", want: { marked: ["About t1m2."], missing: false } },
     { name: "a thread's link marks no message", from: "#message-t1m1", to: "#thread-t1", want: { marked: [], missing: false } },
     { name: "a message's link marks it in a conversation drawn without one", from: "", to: "#message-t1m2", want: { marked: ["About t1m2."], missing: false } },
-    { name: "a message's link after one the conversation doesn't hold hides the banner", from: "#message-gone", to: "#message-t1m2",
+    { name: "a message's link after one the conversation doesn't hold hides the notice", from: "#message-gone", to: "#message-t1m2",
       want: { marked: ["About t1m2."], missing: false } },
     { name: "an address without a link marks nothing", from: "#message-t1m1", to: "", want: { marked: [], missing: false } },
-    { name: "an address without a link hides the banner", from: "#message-gone", to: "", want: { marked: [], missing: false } },
+    { name: "an address without a link hides the notice", from: "#message-gone", to: "", want: { marked: [], missing: false } },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
@@ -257,16 +251,16 @@ test("a link the address names after the pane drew moves the mark", async (t) =>
   }
 });
 
-test("the pane forgets the message a link named once the page's address names none", async (t) => {
+test("the conversation forgets the message a link named once the page's address names none", async (t) => {
   const cases = [
     { name: "the message marked", from: "#message-t1m1", want: { marked: [], missing: false } },
-    { name: "the banner a message the conversation doesn't hold showed", from: "#message-gone", want: { marked: [], missing: false } },
+    { name: "the notice a message the conversation doesn't hold showed", from: "#message-gone", want: { marked: [], missing: false } },
   ];
   setOpen(true);
   for (const c of cases) {
     await t.test(c.name, async () => {
       pages = [[thread("t1")]];
-      // Each case's own conversation, which the pane draws anew.
+      // Each case's own conversation, which the host draws anew.
       const page = { ...subject, key: subject.key + c.from };
       addressing(c.from);
       converse(page);
@@ -274,7 +268,7 @@ test("the pane forgets the message a link named once the page's address names no
       addressing("");
       converse(page);
       for (let i = 0; i < 3; i++) await tick();
-      assert.deepEqual(linkShown(paneElement()), c.want);
+      assert.deepEqual(linkShown(conversationElement()), c.want);
     });
   }
 });
@@ -289,16 +283,33 @@ test("opening a message's link on a Markdown file's lines", async (t) => {
     await t.test(c.name, async () => {
       files = [{ path: "a.md", status: "modified", additions: 1, deletions: 1, object: "m1", hunks: [hunk] }];
       pages = [[thread("t1", { anchor, position: { side: "head", ...anchor } })]];
-      viewed = {};
       stored.set("cobranch.diff.markdown", c.view);
       scrolled.length = 0;
       opening("t1m2");
-      const [parts] = await diffView(branch + "/diff", at, null, subject, branch + "/viewed", null, null);
+      const { el: parts } = await diffCards(branch + "/diff", at, { chat: subject });
       for (let i = 0; i < 3; i++) await tick();
       assert.deepEqual({ inView: shown(parts).inView, source: !find(parts, hasClass("diff-source")).hidden, kept: stored.get("cobranch.diff.markdown") }, c.want);
     });
   }
   files = codeFiles;
+});
+
+test("a message's link wins over the place its reader left the diff at", async (t) => {
+  const cases = [
+    { name: "a message that the diff holds", id: "t1m2", settled: true },
+    { name: "a message that it doesn't", id: "gone", settled: false },
+  ];
+  t.after(() => { history.state = null; });
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      pages = [[thread("t1")]];
+      history.state = { place: { scrollTop: 700, atEnd: false } };
+      opening(c.id);
+      await diffCards(branch + "/diff", at, { chat: subject });
+      for (let i = 0; i < 3; i++) await tick();
+      assert.equal(place.arrival.settled, c.settled);
+    });
+  }
 });
 
 test("a link to a branch only archived opens it, on the tab and at the message it names", async (t) => {
@@ -307,6 +318,7 @@ test("a link to a branch only archived opens it, on the tab and at the message i
   const cases = [
     { name: "a message's link on Files changed", search: "?tab=changes", hash: "#message-t1m2", archived, want: ["/acme/web/archived/a1?tab=changes#message-t1m2"] },
     { name: "a message's link on the overview", search: "", hash: "#message-t1m2", archived, want: ["/acme/web/archived/a1#message-t1m2"] },
+    { name: "all that the address asks for", search: "?tab=changes&x=1", hash: "#file-2", archived, want: ["/acme/web/archived/a1?tab=changes&x=1#file-2"] },
     { name: "a tab's link without a message", search: "?tab=jobs", hash: "", archived, want: ["/acme/web/archived/a1?tab=jobs"] },
     { name: "a name no branch has had stays", search: "", hash: "#message-t1m2", archived: [], want: [] },
   ];
@@ -358,7 +370,7 @@ test("a link in a message keeps its title", async (t) => {
   for (const c of cases) {
     await t.test(c.name, () => {
       globalThis.DOMParser = class { parseFromString() { return { body: { childNodes: [parsed(c.attributes)] } }; } };
-      const [link] = messageBody("");
+      const [link] = messageNodes("");
       assert.equal(link.title, c.want);
     });
   }
@@ -371,6 +383,7 @@ test("a link opens in the Console only when it names one of its pages", async (t
   const ownHosts = { restURL: "http://api.test", authURL: "http://auth.test" };
   const cases = [
     { name: "a branch's page", config: oneHost, href: "http://console.test/acme/web/412", console: true },
+    { name: "a message on a branch's changes, whose query names the tab", config: oneHost, href: "http://console.test/acme/web/branches/x?tab=changes#message-t1m1", console: true },
     { name: "a page whose path starts as the API's does", config: oneHost, href: "http://console.test/apiary/web", console: true },
     { name: "a file of the REST API, as a picture links to itself", config: oneHost, href: "http://console.test/api/v1/orgs/acme/repos/web/raw?path=a.webp", console: false },
     { name: "the auth server", config: oneHost, href: "http://console.test/auth/providers", console: false },
@@ -387,7 +400,7 @@ test("a link opens in the Console only when it names one of its pages", async (t
     await t.test(c.name, () => {
       setConfig(c.config);
       globalThis.DOMParser = class { parseFromString() { return { body: { childNodes: [parsed({ href: c.href })] } }; } };
-      const [link] = messageBody("");
+      const [link] = messageNodes("");
       assert.equal(link.getAttribute("data-nav") !== null, c.console);
       assert.equal(link.target === "_blank", !c.console);
       if (!c.console) assert.equal(link.href, c.href);
@@ -395,7 +408,7 @@ test("a link opens in the Console only when it names one of its pages", async (t
       const opened = [], movedBefore = moved.length;
       globalThis.open = (url) => opened.push(url);
       follow({ target: { closest: () => ({ getAttribute: () => c.href }) }, preventDefault() {} }, null);
-      assert.deepEqual(moved.slice(movedBefore), c.console ? ["pushed " + new URL(c.href).pathname] : []);
+      assert.deepEqual(moved.slice(movedBefore), c.console ? ["pushed " + c.href.slice(location.origin.length)] : []);
       assert.deepEqual(opened, c.console ? [] : [c.href]);
     });
   }

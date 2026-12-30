@@ -1,43 +1,12 @@
 // Tests of how a repository's pages show what changes elsewhere: the shell (lib/repository.js) follows what a page
-// read, and draws again once it changes, together with the mirrors its heading counts, whose count alone changes; and
-// of how a number alone opens the page of the branch that has it. Run with
-// `node --test web/console/tests/`.
+// read, and draws again once it changes, together with the mirrors its heading counts, whose count alone changes, and how
+// the repository stands, which changes the heading in place; and of how a number alone opens the page of the branch that
+// has it. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import "./support/dom.js";
 
-// Element is as much of a DOM element as the shell and the repository's pages use to draw.
-class Element {
-  constructor(tagName) {
-    Object.assign(this, { tagName: tagName.toUpperCase(), nodeName: tagName.toUpperCase(), nodeType: 1, className: "", innerHTML: "", textContent: "", value: "", childNodes: [], attributes: new Map(),
-      dataset: {}, ownerDocument: globalThis.document, style: { setProperty() {}, removeProperty() {} }, classList: { add() {}, remove() {}, toggle() {}, contains: () => false } });
-  }
-  get children() { return this.childNodes.filter((c) => c instanceof Element); }
-  get childElementCount() { return this.children.length; }
-  get lastElementChild() { return this.children.at(-1) || null; }
-  get isConnected() { return this === document.body || !!this.parentNode?.isConnected; }
-  setAttribute(k, v) { this.attributes.set(k, String(v)); }
-  getAttribute(k) { return this.attributes.get(k) ?? null; }
-  removeAttribute(k) { this.attributes.delete(k); }
-  addEventListener() {}
-  append(...children) { for (const c of children) { if (c instanceof Element) { c.remove(); c.parentNode = this; } this.childNodes.push(c); } }
-  after() {}
-  replaceChildren(...children) { this.children.forEach((c) => c.remove()); this.childNodes = []; this.append(...children); }
-  remove() { if (this.parentNode) this.parentNode.childNodes = this.parentNode.childNodes.filter((c) => c !== this); this.parentNode = null; }
-  // querySelector finds the descendant whose classes hold the last class its selector names.
-  querySelector(selector) {
-    const name = selector.split(".").pop();
-    for (const c of this.children) {
-      const found = c.className.split(" ").includes(name) ? c : c.querySelector(selector);
-      if (found) return found;
-    }
-    return null;
-  }
-  querySelectorAll() { return []; }
-}
-
-globalThis.document = { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], createTextNode: (text) => text };
-Object.assign(document, { createElement: (tag) => new Element(tag), createElementNS: (_, tag) => new Element(tag), documentElement: new Element("html"), body: new Element("body"), head: new Element("head") });
-const app = new Element("div");
+const app = document.createElement("div");
 document.getElementById = (id) => id === "app" ? app : null;
 document.body.append(app);
 globalThis.window = globalThis;
@@ -47,14 +16,19 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.addEventListener = () => {};
 globalThis.requestAnimationFrame = () => 0;
+globalThis.IntersectionObserver = globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+globalThis.HTMLTextAreaElement = class { get value() { return this.text ?? ""; } set value(text) { this.text = text; } }; // as lib/codemarks.js reads it
 globalThis.MutationObserver = class { observe() {} disconnect() {} };
 // lib/router.js reports page views every 30 seconds, and the timer would keep this test running.
 globalThis.setInterval = () => 0;
 
 const org = { id: "o1", slug: "acme", name: "Acme", visibility: "private", viewerPermissions: ["org.read"] };
-const repo = { id: "r1", slug: "web", name: "Website", description: "", visibility: "private", viewerPermissions: ["repo.read", "repo.manage"] };
-const answers = { "/orgs/acme/repos/web": repo, "/orgs/acme/repos/web/mirrors": { mirrors: [] }, "/orgs/acme/agents": { agents: [] },
-  "/orgs/acme/spend": { agents: [] }, "/installation": { publicAccess: "allowed" } };
+const repo = { id: "r1", slug: "web", name: "Website", description: "", visibility: "private", viewerPermissions: ["repo.read", "repo.manage", "issues.read"] };
+const standing = { main: { state: "undelivered", environments: [] }, branches: { openCount: 3, movingCount: 2 }, runningRunCount: 1, issues: { openCount: 4 } };
+const answers = { "/orgs/acme/repos/web": repo, "/orgs/acme/repos/web/standing": standing, "/orgs/acme/repos/web/mirrors": { mirrors: [] }, "/orgs/acme/agents": { agents: [] },
+  "/orgs/acme/tasks": { tasks: [] }, "/orgs/acme/spend": { agents: [] }, "/installation": { publicAccess: "allowed" },
+  "/orgs/acme/repos/web/settings-summary": { access: { memberCount: 1, agentCount: 0, apiKeyCount: 0 }, mirrors: { mirrorCount: 0, failingMirrorCount: 0, waitingMirrorCount: 0 }, reviewers: { reviewerCount: 0, requiredReviewerCount: 0 } },
+  "/orgs/acme/repos/web/branches/main": { name: "main", requirements: { annotations: [], linkedIssue: false, resolvedThreads: true } } };
 let reads = []; // the API paths read outright, in order
 let waits = []; // the reads that wait for a change, each { path, change } until the page abandons it
 globalThis.fetch = (url, { headers = {}, signal } = {}) => {
@@ -82,6 +56,12 @@ const within = async (holds) => {
   for (let i = 0; i < 100 && !holds(); i++) await new Promise((resolve) => setTimeout(resolve, 10));
   return holds();
 };
+
+// headingShown is the heading of the page shown last: the pages before it are still there, since nothing here observes a
+// page drawing.
+const headingShown = () => app.querySelector(".app-content").children.findLast((el) => el.classList.contains("app-page-heading"));
+// saidByTiles is what each of its Tiles says, by the Tile's words.
+const saidByTiles = () => Object.fromEntries(headingShown().querySelector(".tiles").children.map((tile) => [tile.firstChild.textContent, tile.querySelector(".tile-note").textContent]));
 
 test("a repository's page draws again once what it shows changes elsewhere", async (t) => {
   const root = "/orgs/acme/repos/web";
@@ -114,21 +94,63 @@ test("the mirrors a repository's heading counts change the count, and draw nothi
   location.pathname = "/acme/web/read";
   await showRepository(org, (p) => org.viewerPermissions.includes(p), { label: "Acme" }, {}, "web", "read", []);
   const follower = () => waits.find((w) => w.path === list);
-  // The last heading is this page's: the pages shown before it are still there, since nothing here observes a page drawing.
-  const count = app.querySelector(".app-content").children.findLast((el) => el.className === "app-page-heading").querySelector(".app-page-heading-title")
-    .children.find((el) => el.getAttribute("href")?.endsWith("/settings/mirrors"));
+  const count = headingShown().querySelector(".page-header-line").children.find((el) => el.getAttribute("href")?.endsWith("/settings/mirrors"));
   assert.ok(await within(follower), "the page doesn't follow the mirrors");
   assert.equal(count.hidden, true);
   answers[list] = { mirrors: [{ id: "m1" }] };
   const wait = follower();
   waits = waits.filter((w) => w !== wait);
+  reads = [];
   wait.change();
   assert.ok(await within(() => !count.hidden), "the heading still counts no mirror");
   assert.equal(count.textContent, "1 mirror");
   assert.ok(await within(follower), "the page stopped following the mirrors");
   await new Promise((resolve) => setTimeout(resolve, 400)); // longer than a page waits before it draws again
   assert.equal(draws, 1);
+  assert.deepEqual(reads, [], "a check of a mirror read what the heading says again");
   answers[list] = { mirrors: [] };
+  unfollow();
+});
+
+// A page that shows how its repository stands changes what it shows in place, and the shell tells the heading the same.
+test("how a repository stands changes its heading in place, and draws nothing again", async () => {
+  const path = "/orgs/acme/repos/web/standing";
+  let draws = 0;
+  repoPages.set("issues", await import("../public/assets/pages/repo/issues.js"));
+  repoPages.set("read", { under: "issues", default: async ({ follow, standing: { path, read } }) => {
+    draws++;
+    follow(path, (await read()).tag, () => true);
+    return [document.createElement("p")];
+  } });
+  location.pathname = "/acme/web/read";
+  await showRepository(org, (p) => ["org.read", "issues.read"].includes(p), { label: "Acme" }, {}, "web", "read", []);
+  const heading = headingShown(), follower = () => waits.find((w) => w.path === path);
+  assert.ok(await within(follower), "the page doesn't follow how the repository stands");
+  assert.equal(heading.hasAttribute("aria-busy"), false, "the heading is still hidden");
+  assert.equal(saidByTiles().Issues, "4 open");
+  answers[path] = { ...standing, issues: { openCount: 5 } };
+  reads = [];
+  follower().change();
+  assert.ok(await within(() => saidByTiles().Issues === "5 open"), "the heading still says " + saidByTiles().Issues);
+  assert.equal(headingShown(), heading);
+  assert.equal(draws, 1);
+  assert.ok(!reads.includes(path), "the heading read again what the page had just learnt");
+  answers[path] = standing;
+  unfollow();
+});
+
+test("a repository's Issues follow how many issues each group holds, beside the mirrors the heading counts", async () => {
+  const views = "/orgs/acme/issue-views", groups = "/orgs/acme/issues/groups";
+  const view = { id: "all", name: "All issues", builtIn: true, definition: { layout: "table", filter: { match: "all", conditions: [] }, groupBy: ["status"], sort: [], properties: [] } };
+  Object.assign(answers, { [views]: { views: [view] }, [views + "/all"]: view, [groups]: { count: 0, groups: [] }, "/orgs/acme/members": { members: [] },
+    "/orgs/acme/labels": { labels: [] }, "/orgs/acme/repos": { repositories: [repo] }, "/orgs/acme/issues": { issues: [] }, "/orgs/acme/home": {} });
+  repoPages.set("issues", await import("../public/assets/pages/repo/issues.js"));
+  location.pathname = "/acme/web/issues";
+  await showRepository(org, (p) => ["org.read", "issues.read"].includes(p), { label: "Acme" }, {}, "web", "issues", []);
+  const followed = () => new Set(waits.map((w) => w.path));
+  assert.ok(await within(() => followed().has("/orgs/acme/repos/web/mirrors")), "the page doesn't follow the mirrors");
+  await new Promise((resolve) => setTimeout(resolve, 50)); // the page has drawn, and follows all it follows
+  assert.ok(followed().has(groups), "the page doesn't follow its groups, only " + [...followed()]);
   unfollow();
 });
 
@@ -165,7 +187,7 @@ test("a number alone opens the page of the branch that has it", async (t) => {
     { name: "a live branch's, at the tab and message the address names", number: "412", search: "?tab=changes", hash: "#m1",
       want: "/acme/web/branches/feature/push%20worker?tab=changes#m1" },
     { name: "an archived branch's, by its ID", number: "7", want: "/acme/web/archived/b7" },
-    { name: "the repository's branches, for a number none has", number: "99", status: 404, want: "/acme/web" },
+    { name: "the repository's home, for a number no branch has", number: "99", status: 404, want: "/acme/web" },
   ];
   const { fetch } = globalThis;
   for (const c of cases) {

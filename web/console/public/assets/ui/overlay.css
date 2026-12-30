@@ -1,0 +1,176 @@
+/* Overlays: what opens over a page and goes away again, as Figma's Components page draws it. Each component is one class
+   named after it: Menu, Menu item, Menu heading, Menu divider, Menu note, Popover, Tooltip and Dialog. A Menu button is a
+   button of ui/actions.css. The builders of lib/ui/overlay.js write these classes, and no page does. All lie on opaque
+   grounds, so that they read alike over anything. */
+
+/* The layers of a page, the lowest first, each over all that the ones before it hold. Every z-index of the Console is one
+   of these, but for that of a tint behind the words of a document (ui/document.css), whose frame holds nothing else. A
+   dialog and a tooltip need none: the browser puts them above the page. */
+:root {
+  --layer-part: 1; /* what stays over the list, the card or the panel it is part of */
+  --layer-part-header: 2; /* the header that stays over such a part's own */
+  --layer-panel: 3; /* a panel that lies over a narrow window's page */
+  --layer-ask-bar: 4;
+  --layer-conversation: 5;
+  --layer-island: 6; /* the island, and the phone's bars, over whatever scrolls under them */
+  --layer-popover: 7;
+  --layer-progress: 8; /* the line that says a page is loading */
+}
+
+/* Menu: rows to do, to go to or to choose from, under the button that opens it. What opens it sets how high it can be,
+   and it scrolls past that. */
+.menu {
+  box-sizing: border-box; width: max-content; min-width: min(260px, 100vw - 2 * var(--space-8)); max-width: min(320px, 100vw - 2 * var(--space-8)); padding: var(--space-8); overflow-y: auto; scroll-padding-block: var(--space-8);
+  border: 1px solid var(--color-border-default); border-radius: var(--radius-2xl); background: var(--color-bg-surface); color: var(--color-fg-default); box-shadow: var(--shadow-floating);
+}
+.menu:focus { outline: none; }
+.menu-search { margin-bottom: var(--space-2); }
+.menu-of-field { max-width: none; }
+
+/* Menu item: a row of a menu. Its icon and its mark are in the colour of its words. One whose page shows has a ground of
+   its own. */
+.menu-item {
+  display: flex; align-items: center; gap: var(--space-10); box-sizing: border-box; width: 100%; min-height: var(--size-control-md); padding: 0 var(--space-10); border: 0; border-radius: var(--radius-lg);
+  background: none; color: var(--color-fg-default); font: var(--text-small-medium); text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer;
+}
+:is(.menu-item, .menu-item-mark) > .icon { color: inherit; }
+:is(.menu-item, .menu-item-mark) > .icon svg { stroke-width: calc(var(--size-icon-sm) / 12); }
+.menu-item-text { display: grid; flex: 1; min-width: 0; }
+.menu-item-words { overflow: hidden; text-overflow: ellipsis; }
+.menu-item-code { font: var(--text-code-regular); }
+.menu-item-tail { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.menu-item-mark { display: inline-grid; flex: none; width: var(--size-icon-sm); height: var(--size-icon-sm); }
+.menu-item:is(:hover, :active, [aria-selected="true"], [aria-current]):not([aria-disabled="true"]) { background-color: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
+.menu-item:active:not([aria-disabled="true"]) { background-image: linear-gradient(var(--color-bg-veil) 0 0); }
+.menu-item:active:not([aria-disabled="true"]) > .menu-item-tail { color: var(--color-fg-muted); }
+.menu-item-danger { color: var(--color-status-danger-fg); }
+.menu-item-danger:is(:hover, :active):not([aria-disabled="true"]) { background-color: var(--color-status-danger-bg); }
+.menu-item:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+/* Forced colours take the ground away that tells the row which a field's Enter takes. */
+@media (forced-colors: active) { .menu-item[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; } }
+/* One that can't be taken now, and why. */
+.menu-item[aria-disabled="true"], .menu-item[aria-disabled="true"] > .menu-item-tail { color: var(--color-fg-disabled); cursor: default; }
+.menu-item:has(.menu-item-why) { padding-block: var(--space-6); }
+.menu-item-why { color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: normal; overflow-wrap: anywhere; }
+
+/* The files that Go to file finds, by their paths. */
+.menu-files { width: 480px; max-width: calc(100vw - 2 * var(--space-8)); }
+.menu-item-path { color: var(--color-fg-muted); font: var(--text-code-small-regular); }
+.menu-item-typed { color: var(--color-fg-default); }
+.menu-files .menu-item[aria-selected="false"] > .menu-item-tail { visibility: hidden; }
+
+/* What sets a menu's rows apart: the name of a group, a line between two, and what the menu says of itself. */
+.menu-heading { padding: var(--space-8) var(--space-10) var(--space-4); color: var(--color-fg-subtle); font: var(--text-caption-semibold); overflow-wrap: anywhere; }
+.menu-divider { height: 1px; margin: var(--space-6) var(--space-4); border: 0; background: var(--color-border-default); }
+.menu-note { width: 0; min-width: 100%; box-sizing: border-box; margin: 0; padding: var(--space-6) var(--space-10) var(--space-8); color: var(--color-fg-muted); font: var(--text-caption-regular); overflow-wrap: anywhere; }
+
+/* Popover: what a button opens under it that isn't a list of rows, such as a few fields or a value to copy. */
+.popover {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); box-sizing: border-box; width: min(var(--popover-width, 320px), 100vw - 2 * var(--space-8)); padding: var(--space-16); overflow-y: auto; scroll-padding-block: var(--space-16);
+  border-radius: var(--radius-3xl); background: var(--color-bg-surface); color: var(--color-fg-default); box-shadow: var(--shadow-floating);
+}
+.popover:focus { outline: none; }
+
+/* Tooltip. The one that lib/tooltip.js shows is a popover of the browser's, which has a look of its own to undo. It takes
+   no press, so one goes to what it covers. */
+.tooltip {
+  box-sizing: border-box; width: max-content; max-width: min(320px, 100vw - 2 * var(--space-8)); margin: 0; padding: var(--space-6) var(--space-10); border: 0; border-radius: var(--radius-md);
+  background: var(--color-bg-inverse); color: var(--color-fg-inverse); font: var(--text-caption-medium); overflow-wrap: anywhere;
+}
+.tooltip[popover] { inset: auto; pointer-events: none; }
+
+/* Dialog: a question or a few fields over the page, on the scrim. Its title and its actions stay, and its body scrolls
+   between them, under a line where more of it is hidden: a part of the body's own ground covers each line while nothing
+   is. The page behind it stands still. */
+html:has(dialog:modal) { overflow: hidden; }
+.dialog {
+  box-sizing: border-box; width: min(520px, 100% - 2 * var(--space-16)); max-width: none; max-height: calc(100% - 2 * var(--space-16)); padding: 0; overflow: hidden;
+  border: 0; border-radius: var(--radius-4xl); background: var(--color-bg-surface); color: var(--color-fg-default); box-shadow: var(--shadow-floating);
+}
+.dialog-wide { width: min(720px, 100% - 2 * var(--space-16)); }
+.dialog[open] { display: flex; flex-direction: column; }
+.dialog::backdrop { background: var(--color-bg-overlay); }
+.dialog-header { display: flex; align-items: start; gap: var(--space-12); flex: none; padding: var(--space-24) var(--space-28) var(--space-16); }
+.dialog-title { flex: 1; min-width: 0; margin: 0; padding-top: var(--space-2); color: var(--color-fg-default); font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); overflow-wrap: anywhere; }
+.dialog-body {
+  --line: linear-gradient(var(--color-border-default) 0 0); --cover: linear-gradient(var(--color-bg-surface) 0 0);
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); min-height: 0; padding: var(--space-4) var(--space-28); overflow-y: auto; scroll-padding-block: var(--space-4); color: var(--color-fg-default); font: var(--text-body-regular);
+  background: var(--cover) top / 100% 1px no-repeat local, var(--cover) bottom / 100% 1px no-repeat local, var(--line) top / 100% 1px no-repeat, var(--line) bottom / 100% 1px no-repeat;
+}
+.dialog-body > p { margin: 0; color: var(--color-fg-muted); }
+.dialog-body > .dialog-note { color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-8); flex: none; padding: var(--space-20) var(--space-28) var(--space-24); }
+.dialog-lead { margin-right: auto; }
+/* On a phone, two actions stand one over the other, the first on top. */
+@media screen and (max-width: 767px) { .dialog-actions-two { flex-direction: column-reverse; align-items: stretch; } }
+/* One that lists things: its words stay, its rows scroll by themselves, and the row that adds one stands in its actions'
+   place. The rows' own padding hangs out of the dialog's, and a ring around one has room on every side. */
+.dialog-listing { --row-inset: var(--space-10); --ring-room: var(--space-4); width: min(640px, 100% - 2 * var(--space-16)); padding-bottom: var(--space-20); }
+.dialog-listing > .dialog-header { padding-bottom: var(--space-14); }
+.dialog-listing > .dialog-body { display: flex; flex-direction: column; gap: var(--space-14); padding-block: 0; overflow: hidden; background: none; }
+.dialog-listing > .dialog-body > :not(.dialog-rows) { flex: none; }
+.dialog-rows { display: flex; flex-direction: column; gap: var(--space-2); min-height: 0; margin: calc(-1 * var(--ring-room)) calc(-1 * (var(--row-inset) + var(--ring-room))); padding: var(--ring-room); overflow-y: auto; list-style: none; }
+.dialog-row { position: relative; display: flex; flex: none; align-items: center; gap: var(--space-12); box-sizing: border-box; min-height: calc(var(--size-control-xs) + 2 * var(--space-8)); padding: var(--space-8) var(--row-inset); border-radius: var(--radius-xl); }
+.dialog-row:is(:hover, :has([aria-expanded="true"])), .dialog-row[data-held="hover"] { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
+.dialog-row-tag { flex: none; min-width: 96px; color: inherit; text-decoration: none; }
+.dialog-row-tag::after { position: absolute; inset: 0; border-radius: inherit; content: ""; }
+.dialog-row-tag:focus-visible { box-shadow: none; }
+.dialog-row:has(> .dialog-row-tag:focus-visible) { box-shadow: var(--shadow-focus-ring); }
+.dialog-row-words { flex: 1; min-width: 0; color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
+.dialog-row-aside { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.dialog-row > .icon-button { position: relative; z-index: var(--layer-part); }
+.dialog-add { display: flex; flex: none; align-items: center; gap: var(--space-10); margin: var(--space-14) var(--space-28) 0; padding: var(--space-14) var(--space-16); border-radius: var(--radius-2xl); background: var(--color-bg-canvas); }
+.dialog-add-name { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: var(--color-fg-default); font: var(--text-body-medium); }
+.dialog-add-name::placeholder { color: var(--color-fg-subtle); opacity: 1; }
+.dialog-add-name:focus-visible { outline: none; box-shadow: none; }
+.dialog-add:has(> .dialog-add-name:focus-visible) { outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
+.dialog-add-rest { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--space-10); }
+@media screen and (max-width: 767px) {
+  .dialog-listing > .dialog-header { padding-inline: var(--space-20); }
+  .dialog-listing > .dialog-body { padding-inline: var(--space-20); }
+  .dialog-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--space-4) var(--space-12); }
+  .dialog-row-tag { justify-self: start; min-width: 0; }
+  .dialog-row-words { grid-area: 2 / 1; }
+  .dialog-row-words:empty { display: none; }
+  .dialog-row > :is(.dialog-row-aside, .icon-button) { grid-row: 1 / span 2; }
+  .dialog-add { flex-direction: column; align-items: stretch; gap: var(--space-12); margin-inline: var(--space-20); }
+  .dialog-add-name { flex: none; }
+}
+/* One that is written in rather than filled in, such as a new issue: its title is a small line beside what its words show
+   as, its words have no box, and a line stands over its actions. */
+.dialog-draft > .dialog-header { align-items: center; gap: var(--space-10); padding-bottom: var(--space-12); }
+.dialog-draft .dialog-title { padding-top: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); letter-spacing: normal; }
+.dialog-draft > .dialog-body { background: var(--cover) top / 100% 1px no-repeat local, var(--line) top / 100% 1px no-repeat; }
+.dialog-draft > .dialog-actions { gap: var(--space-8) var(--space-10); margin: var(--space-12) var(--space-28) 0; padding: var(--space-16) 0 var(--space-20); border-top: 1px solid var(--color-border-default); }
+.draft-words { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); }
+.draft-subject, .draft-text { display: block; box-sizing: border-box; width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--color-fg-default); overflow-wrap: anywhere; field-sizing: content; resize: none; }
+.draft-subject { font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); }
+.draft-text { min-height: 88px; font: var(--text-body-large-regular); letter-spacing: var(--text-body-large-regular-tracking); }
+.dialog-draft:not(:has(.draft-facts)) .draft-text { min-height: 200px; }
+:is(.draft-subject, .draft-text)::placeholder { color: var(--color-fg-subtle); opacity: 1; }
+:is(.draft-subject, .draft-text):focus-visible { outline: none; box-shadow: none; }
+.draft-facts { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.draft-fact { max-width: 100%; }
+.draft-fact[data-empty="true"] { color: var(--color-fg-muted); }
+.draft-fact-words { max-width: 180px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.draft-fact-pills { display: flex; gap: var(--space-4); }
+.draft-agent { color: var(--color-status-ai-fg); }
+@media screen and (max-width: 767px) {
+  .dialog-draft > .dialog-header { padding-inline: var(--space-20); }
+  .dialog-draft > .dialog-body { padding-inline: var(--space-20); }
+  .dialog-draft > .dialog-actions { margin-inline: var(--space-20); }
+  .draft-subject { font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); }
+}
+.dialog-full-size { width: fit-content; max-width: calc(100% - 2 * var(--space-16)); }
+.dialog-drawing { min-height: 0; padding: var(--space-32); overflow: auto; }
+.dialog-drawing > * { max-width: none; }
+.dialog-drawing:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; border-radius: inherit; box-shadow: none; }
+
+/* They come in, for whoever doesn't ask for less motion, and go at once. */
+@media (prefers-reduced-motion: no-preference) {
+  .menu, .popover, .tooltip { animation: overlay-in var(--duration-fast) var(--easing-out); }
+  .dialog[open] { animation: dialog-in var(--duration-slow) var(--easing-out); }
+  .dialog::backdrop { animation: overlay-in var(--duration-slow) var(--easing-out); }
+}
+@keyframes overlay-in { from { opacity: 0; } }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(var(--space-8)); } }

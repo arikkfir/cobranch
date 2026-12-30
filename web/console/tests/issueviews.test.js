@@ -14,9 +14,9 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.addEventListener = () => {};
 globalThis.setInterval = () => 0;
-const { agentStateOf, boardOf, changedParts, changesOf, conditionOf, conditionWords, listedKind, defaultProperties, editedCondition, filterParams, groupsPath, groupWords, issueNumber, laidOut, leafPath, movedCounts, movedIssue, movedPlace, movedProperty,
+const { agentStateOf, boardOf, changedParts, changesOf, conditionOf, conditionWords, listedKind, defaultProperties, editedCondition, filterParams, groupsPath, groupWords, isOnward, issueNumber, laidOut, leafPath, movedCounts, movedIssue, movedPlace, movedProperty,
   placeAmong, movedSelection, operatorOf,
-  patchOf, savedDefinition, selectedAfter, shownDefinition, shownGroups, sortWords, toggledProperty, viewAddress } = await import("../public/assets/lib/issueviews.js");
+  patchOf, savedDefinition, selectedAfter, shownDefinition, shownGroups, sortWords, toggledProperty, viewAddress, viewWords } = await import("../public/assets/lib/issueviews.js");
 
 const org = { slug: "acme" };
 const saved = savedDefinition({ definition: { groupBy: ["status"], sort: ["-priority"] } });
@@ -32,7 +32,7 @@ const choices = {
 
 test("savedDefinition", () => {
   const tt = [
-    { name: "nothing saved: every issue, ungrouped, newest first, the default columns, separate grids",
+    { name: "nothing saved: every issue, ungrouped, newest first, the default columns, sections",
       view: { definition: {} },
       want: { layout: "table", filter: { match: "all", conditions: [] }, groupBy: [], sort: [], properties: defaultProperties, groupLayout: "grids", emptyGroupsShown: false } },
     { name: "a board without a grouping takes its columns from the status", view: { definition: { layout: "board" } },
@@ -193,23 +193,42 @@ test("editedCondition", () => {
 
 test("conditionWords, sortWords and groupWords", () => {
   const tt = [
-    { name: "statuses", c: closed, want: "Status is not Delivered, Canceled" },
-    { name: "the viewer and someone since gone", c: { property: "assignee", operator: "any_of", values: ["me", "u9"] }, want: "Assignee is me, someone" },
-    { name: "nobody, by the viewer's own ID too", c: { property: "assignee", operator: "any_of", values: ["none", "u1"] }, meID: "u1", want: "Assignee is nobody, me" },
-    { name: "more than three", c: { property: "priority", operator: "any_of", values: ["urgent", "high", "medium", "low"] }, want: "Priority is Urgent, High and 2 more" },
-    { name: "labels and repositories by name", c: { property: "labels", operator: "is", values: ["l2"] }, want: "Labels is Api" },
-    { name: "a repository", c: { property: "repository", operator: "none_of", values: ["r2", "none"] }, want: "Repository is not api, no repository" },
-    { name: "a kind", c: { property: "kind", operator: "is", values: ["epic"] }, want: "Kind is epic" },
-    { name: "epics by their numbers or their keys, and none", c: { property: "epic", operator: "any_of", values: ["9", "ACME-3", "none"] }, want: "Epic is A public API, Dark mode, no epic" },
-    { name: "epics that aren't read", c: { property: "epic", operator: "any_of", values: ["55", "ACME-56"] }, want: "Epic is an epic, ACME-56" },
-    { name: "where the agent stands, and no agent", c: { property: "agent", operator: "any_of", values: ["needs_you", "asleep", "none"] }, want: "Agent is Needs you, Asleep, no agent" },
-    { name: "no value", c: { property: "branches", operator: "is_not_set" }, want: "Branches is not set" },
-    { name: "issues by their keys", c: { property: "identifier", operator: "any_of", values: ["ACME-1", "ACME-2"] }, want: "Identifier is ACME-1, ACME-2" },
-    { name: "text, which a view saved through the API may hold", c: { property: "text", operator: "contains", values: ["footer"] }, want: "Text contains “footer”" },
+    { name: "statuses", c: closed, want: ["Status", "is not", "Delivered, Canceled"] },
+    { name: "the viewer and someone since gone", c: { property: "assignee", operator: "any_of", values: ["me", "u9"] }, want: ["Assignee", "is", "me, someone"] },
+    { name: "nobody, by the viewer's own ID too", c: { property: "assignee", operator: "any_of", values: ["none", "u1"] }, meID: "u1", want: ["Assignee", "is", "nobody, me"] },
+    { name: "more than three", c: { property: "priority", operator: "any_of", values: ["urgent", "high", "medium", "low"] }, want: ["Priority", "is", "Urgent, High and 2 more"] },
+    { name: "labels and repositories by name", c: { property: "labels", operator: "is", values: ["l2"] }, want: ["Labels", "is", "Api"] },
+    { name: "a repository", c: { property: "repository", operator: "none_of", values: ["r2", "none"] }, want: ["Repository", "is not", "api, no repository"] },
+    { name: "a kind", c: { property: "kind", operator: "is", values: ["epic"] }, want: ["Kind", "is", "epic"] },
+    { name: "epics by their numbers or their keys, and none", c: { property: "epic", operator: "any_of", values: ["9", "ACME-3", "none"] }, want: ["Epic", "is", "A public API, Dark mode, no epic"] },
+    { name: "epics that aren't read", c: { property: "epic", operator: "any_of", values: ["55", "ACME-56"] }, want: ["Epic", "is", "an epic, ACME-56"] },
+    { name: "where the agent stands, and no agent", c: { property: "agent", operator: "any_of", values: ["needs_you", "asleep", "none"] }, want: ["Agent", "is", "Needs you, Asleep, no agent"] },
+    { name: "branches by how many it lists", c: { property: "branches", operator: "any_of", values: ["b1", "b2"] }, want: ["Branches", "is", "one of 2"] },
+    { name: "no value", c: { property: "branches", operator: "is_not_set" }, want: ["Branches", "is not set"] },
+    { name: "issues by their keys", c: { property: "identifier", operator: "any_of", values: ["ACME-1", "ACME-2"] }, want: ["Identifier", "is", "ACME-1, ACME-2"] },
+    { name: "text, which a view saved through the API may hold", c: { property: "text", operator: "contains", values: ["footer"] }, want: ["Text", "contains", "“footer”"] },
   ];
-  for (const { name, c, meID, want } of tt) assert.equal(conditionWords(c, choices, meID), want, name);
+  for (const { name, c, meID, want } of tt) assert.deepEqual(conditionWords(c, choices, meID), want, name);
   assert.deepEqual([sortWords([]), sortWords([], true), sortWords(["-priority", "title"], true), groupWords([]), groupWords(["status", "assignee"])],
     ["Newest first", "Manual", "Priority, Subject line", "None", "Status, Assignee"]);
+});
+
+test("viewWords", () => {
+  const waits = { property: "agent", operator: "is", values: ["needs_you"] }, todo = { property: "status", operator: "is", values: ["todo"] };
+  const shown = { filter: { match: "all", conditions: [] }, layout: "table", groupBy: [], sort: [] };
+  const tt = [
+    { name: "every issue", want: ["Every issue", "In one list, newest first"] },
+    { name: "in an epic, by hand", options: { inEpic: true }, want: ["Every issue", "In one list, in the epic’s order"] },
+    { name: "one condition, in groups", shown: { filter: { match: "all", conditions: [waits] }, groupBy: ["repository"] }, want: ["Agent is Needs you", "Grouped by Repository, newest first"] },
+    { name: "all of two, in groups of groups", shown: { filter: { match: "all", conditions: [waits, todo] }, groupBy: ["status", "assignee"], sort: ["-priority"] },
+      want: ["Agent is Needs you, Status is Todo", "Grouped by Status, then by Assignee, sorted by Priority"] },
+    { name: "any of two, on a board", shown: { filter: { match: "any", conditions: [waits, todo] }, layout: "board", groupBy: ["status"] }, want: ["Agent is Needs you or Status is Todo", "A board by Status, newest first"] },
+    { name: "a board in lanes", shown: { layout: "board", groupBy: ["status", "agent"] }, want: ["Every issue", "A board by Status, in lanes by Agent, newest first"] },
+  ];
+  for (const { name, shown: changes, options, want } of tt) {
+    const { issues, layout } = viewWords({ ...shown, ...changes }, choices, options);
+    assert.deepEqual([issues, layout], want, name);
+  }
 });
 
 test("placeAmong", () => {
@@ -283,6 +302,8 @@ test("boardOf", () => {
       want: { columns: ["urgent:0", "high:0", "medium:0", "low:2", "none:0"], lanes: null } },
     { name: "no column that the filter rules out", groupBy: ["priority"], groups: [], conditions: [{ property: "priority", operator: "any_of", values: ["high", "low"] }],
       want: { columns: ["high:0", "low:0"], lanes: null } },
+    { name: "the statuses in the order an issue goes through them, then those beside its way", groupBy: ["status"], groups: [{ value: "in_progress", count: 1 }, { value: "blocked", count: 2 }, { value: "delivered", count: 1 }],
+      want: { columns: ["backlog:0", "todo:0", "in_progress:1", "in_review:0", "merged:0", "delivered:1", "blocked:2", "canceled:0", "duplicate:0"], lanes: null } },
     { name: "a lane for each group of the second grouping that holds cards, in its order, with the cards of its row", groupBy: ["estimate", "repository"],
       groups: [{ value: "s", count: 3, groups: [{ ...website, count: 2 }, { value: "none", count: 1 }] }, { value: "m", count: 2, groups: [{ ...api, count: 1 }, { ...website, count: 1 }] }],
       want: { columns: ["xs:0", "s:3", "m:2", "l:0", "xl:0", "none:0"], lanes: ["r2:1", "r1:3", "none:1"] } },
@@ -290,6 +311,13 @@ test("boardOf", () => {
   for (const { name, groupBy, groups, conditions = [], want } of tt) {
     const got = boardOf({ count: 0, groups }, { ...saved, layout: "board", groupBy, filter: { match: "all", conditions } }, choices);
     assert.deepEqual({ columns: words(got.columns), lanes: words(got.lanes) }, want, name);
+  }
+});
+
+test("isOnward", async (t) => {
+  for (const { name, property = "status", values, want } of [{ name: "from a status to the next", values: ["todo", "in_progress"], want: true }, { name: "past one that no column has", values: ["todo", "merged"], want: true },
+    { name: "to a status beside the way", values: ["delivered", "blocked"], want: false }, { name: "from the last column", values: ["delivered"], want: false }, { name: "between priorities", property: "priority", values: ["urgent", "high"], want: false }]) {
+    await t.test(name, () => assert.equal(isOnward(property, ...values.map((value) => ({ value }))), want));
   }
 });
 

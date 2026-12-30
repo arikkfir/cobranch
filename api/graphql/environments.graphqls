@@ -1,6 +1,6 @@
 # A repository's environments: a target of main's /cobranch.yaml and a live branch it delivers, with the deliveries that
 # pushes and members queue for each, and what a member does to them
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/delivery.mdx, "The Console and APIs").
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/delivery.mdx, "The Console and APIs").
 
 extend type Repository {
   "The repository's environments, by target and then branch, each with its newest delivery; takes repo.read."
@@ -42,6 +42,8 @@ type Environment {
   target: PrincipalRef!
   "The branch's short name; null for an environment that delivers tags, which has no branch."
   branch: String
+  "The running number in the repository, such as 412 for kfirs/website#412, of the live branch of its name, or, while the environment is torn down, of the one archived last; null for an environment that delivers tags, and for a candidate of the merge queue."
+  branchNumber: Int
   "The tag an environment that delivers tags was last given, which its next delivery runs; null for a branch's environment. An environment has exactly one of branch and tag."
   tag: String
   "The ID of the secret that holds its cluster's kubeconfig; null for the installation's own cluster, and to a visitor, from whom the cluster stays private."

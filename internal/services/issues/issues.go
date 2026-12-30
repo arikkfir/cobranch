@@ -1,7 +1,7 @@
 // Package issues is the domain of an organization's issues: the work its members create, assign, relate to each other
 // and move through nine statuses, each named by the organization's issue key and a number, such as ACME-42. It knows nothing of HTTP or
 // PostgreSQL: adapters bring those through its port, Store, and every permission check goes through sign-in's
-// authorizer (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issues.mdx).
+// authorizer (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issues.mdx).
 package issues
 
 import (
@@ -17,6 +17,7 @@ import (
 
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/orgs"
 )
 
@@ -143,10 +144,18 @@ type Repository struct {
 // BranchSummary is a branch linked to an issue, as the issue itself and the lists of issues show it: its repository, by
 // ID and slug, its name, whether it was deleted since, and how far it got.
 type BranchSummary struct {
+	ID uuid.UUID
+	// Number is its running number in its repository, which it keeps once it is deleted.
+	Number     int
 	Repository Repository
 	Name       string
-	Deleted    bool
-	Stage      Stage
+	// Status is where it stands as a request to merge, empty until a push works it out.
+	Status  string
+	Deleted bool
+	Stage   Stage
+	// Stops are how far it got on its way to live; nil for main, and for a visitor while it is deleted and main doesn't
+	// hold its head.
+	Stops *code.BranchStops
 }
 
 // Issue is a piece of an organization's work, or an epic, which holds the issues of a large one.

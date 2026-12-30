@@ -507,6 +507,45 @@ func (q *Queries) RunChainHasJob(ctx context.Context, job uuid.UUID, causeRunID 
 	return column_1, err
 }
 
+const runCounts = `-- name: RunCounts :one
+SELECT count(*) FILTER (WHERE r.state = 'waiting') AS waiting_count,
+    count(*) FILTER (WHERE r.state = 'queued') AS queued_count,
+    count(*) FILTER (WHERE r.state = 'running') AS running_count,
+    count(*) FILTER (WHERE r.state = 'succeeded') AS succeeded_count,
+    count(*) FILTER (WHERE r.state = 'failed') AS failed_count,
+    count(*) FILTER (WHERE r.state = 'cancelled') AS cancelled_count
+FROM (
+    SELECT a.state FROM job_runs a WHERE a.repo_id = $1 AND a.state IN ('waiting', 'queued', 'running')
+    UNION ALL
+    SELECT e.state FROM job_runs e JOIN repositories p ON p.id = e.repo_id AND p.org_id = e.org_id
+    WHERE e.repo_id = $1 AND e.ended_at > now() - interval '24 hours'
+) r
+`
+
+type RunCountsRow struct {
+	WaitingCount   int64
+	QueuedCount    int64
+	RunningCount   int64
+	SucceededCount int64
+	FailedCount    int64
+	CancelledCount int64
+}
+
+// RunCounts counts a repository's runs that haven't ended, by state, and those that ended in the last 24 hours, by how.
+func (q *Queries) RunCounts(ctx context.Context, repoID uuid.UUID) (RunCountsRow, error) {
+	row := q.db.QueryRow(ctx, runCounts, repoID)
+	var i RunCountsRow
+	err := row.Scan(
+		&i.WaitingCount,
+		&i.QueuedCount,
+		&i.RunningCount,
+		&i.SucceededCount,
+		&i.FailedCount,
+		&i.CancelledCount,
+	)
+	return i, err
+}
+
 const runForUpdate = `-- name: RunForUpdate :one
 SELECT r.id, r.org_id, r.repo_id, r.number, r.job_id, r.sha, r.ref, r.trigger, r.cause_run_id, r.definition, r.state, r.reason, r.started_by, r.lease_until, r.queued_at, r.started_at, r.ended_at, r.version, r.attempt, r.rerun_of, r.id_tokens_issued, r.start_failed_at, r.start_attempt_count, r.start_error, r.start_stalled_at, r.queue, r.steps_started_at, j.name AS job_name
 FROM job_runs r JOIN jobs j ON j.principal_id = r.job_id

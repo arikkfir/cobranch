@@ -68,6 +68,9 @@ func (s *CodeStore) Branches(ctx context.Context, repoID uuid.UUID) ([]code.Bran
 	if err := s.withQueuePlaces(ctx, repoID, out); err != nil {
 		return nil, err
 	}
+	if err := withStops(ctx, s.db.Of(Repositories, repoID), out); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -99,62 +102,6 @@ func (s *CodeStore) withReviews(ctx context.Context, scope Scope, branches []cod
 	return nil
 }
 
-// OpenBranches lists, latest moved first, at most limit of the live branches of the repositories of repoIDs that stand
-// Blocked, Ready or Processing, each with its head commit and its repository (code.Store).
-func (s *CodeStore) OpenBranches(ctx context.Context, repoIDs []uuid.UUID, limit int) ([]code.RepoBranch, error) {
-	rows, err := s.db.OfAny(Repositories, repoIDs).OpenBranchesIn(ctx, repoIDs, int32(min(limit, 1000))) //nolint:gosec // at most 1000
-	if err != nil {
-		return nil, fmt.Errorf("listing the open branches: %w", err)
-	}
-	out := make([]code.RepoBranch, 0, len(rows))
-	heads := map[uuid.UUID][]string{}
-	for _, r := range rows {
-		b, err := branchFrom(liveRow(r))
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, code.RepoBranch{RepoID: r.RepoID, Repo: r.RepoSlug, Branch: b})
-		heads[r.RepoID] = append(heads[r.RepoID], r.Head)
-	}
-	for repoID, shas := range heads {
-		commits, err := s.CommitsAt(ctx, repoID, shas)
-		if err != nil {
-			return nil, err
-		}
-		for i := range out {
-			if c, ok := commits[out[i].Head]; ok && out[i].RepoID == repoID {
-				out[i].Commit = &c
-			}
-		}
-	}
-	branches := make([]code.Branch, len(out))
-	for i := range out {
-		branches[i] = out[i].Branch
-	}
-	if err := s.withReviews(ctx, s.db.OfAny(Repositories, repoIDs), branches); err != nil {
-		return nil, err
-	}
-	if err := s.withAutoMerges(ctx, s.db.OfAny(Repositories, repoIDs), branches); err != nil {
-		return nil, err
-	}
-	if err := s.withQueuePlacesIn(ctx, out, branches); err != nil {
-		return nil, err
-	}
-	for i := range out {
-		out[i].ReviewTasks, out[i].AutoMerge, out[i].AutoMergeEnded = branches[i].ReviewTasks, branches[i].AutoMerge, branches[i].AutoMergeEnded
-	}
-	return out, nil
-}
-
-// liveRow is an open branch's row as LiveBranches reads it, without its repository.
-func liveRow(r queries.OpenBranchesInRow) queries.LiveBranchesRow {
-	return queries.LiveBranchesRow{ID: r.ID, Number: r.Number, Name: r.Name, Head: r.Head, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, Base: r.Base, Ahead: r.Ahead,
-		Behind: r.Behind, Merges: r.Merges, Status: r.Status, Checks: r.Checks, RequiredAnnotations: r.RequiredAnnotations,
-		LinearHistory: r.LinearHistory, RequiredApprovals: r.RequiredApprovals, RequiredReviewers: r.RequiredReviewers,
-		RequiredMergeQueueTimeoutSeconds: r.RequiredMergeQueueTimeoutSeconds, RequiredResolvedThreads: r.RequiredResolvedThreads, RequiredLinkedIssue: r.RequiredLinkedIssue, MergedHead: r.MergedHead, MergedBase: r.MergedBase,
-		MergedBy: r.MergedBy, MergedByName: r.MergedByName, MergedByUsername: r.MergedByUsername, MergedAt: r.MergedAt, SettingsError: r.SettingsError, ManualJobs: r.ManualJobs}
-}
-
 // Branch finds one of the repository's live branches, with its head commit, its status and what a merge into it
 // needs, or repos.ErrNotFound (code.Store).
 func (s *CodeStore) Branch(ctx context.Context, repoID uuid.UUID, name string) (code.Branch, error) {
@@ -183,6 +130,9 @@ func (s *CodeStore) Branch(ctx context.Context, repoID uuid.UUID, name string) (
 	if err := s.withQueuePlaces(ctx, repoID, branches); err != nil {
 		return code.Branch{}, err
 	}
+	if err := withStops(ctx, s.db.Of(Repositories, repoID), branches); err != nil {
+		return code.Branch{}, err
+	}
 	return branches[0], nil
 }
 
@@ -205,11 +155,8 @@ func (s *CodeStore) ArchivedBranchNamed(ctx context.Context, repoID uuid.UUID, n
 	if err != nil {
 		return code.ArchivedBranch{}, wrapRepo("finding the archived branch", err)
 	}
-	list, err := s.withCommits(ctx, repoID, []code.ArchivedBranch{archivedBranchFrom(queries.ArchivedBranchesRow(r))})
+	list, err := s.wholeArchived(ctx, repoID, []code.ArchivedBranch{archivedBranchFrom(queries.ArchivedBranchesRow(r))})
 	if err != nil {
-		return code.ArchivedBranch{}, err
-	}
-	if list, err = s.withAutoMergesEnded(ctx, repoID, list); err != nil {
 		return code.ArchivedBranch{}, err
 	}
 	return list[0], nil
@@ -222,11 +169,8 @@ func (s *CodeStore) ArchivedBranch(ctx context.Context, repoID, id uuid.UUID) (c
 	if err != nil {
 		return code.ArchivedBranch{}, wrapRepo("finding the archived branch", err)
 	}
-	list, err := s.withCommits(ctx, repoID, []code.ArchivedBranch{archivedBranchFrom(queries.ArchivedBranchesRow(r))})
+	list, err := s.wholeArchived(ctx, repoID, []code.ArchivedBranch{archivedBranchFrom(queries.ArchivedBranchesRow(r))})
 	if err != nil {
-		return code.ArchivedBranch{}, err
-	}
-	if list, err = s.withAutoMergesEnded(ctx, repoID, list); err != nil {
 		return code.ArchivedBranch{}, err
 	}
 	return list[0], nil
@@ -260,10 +204,20 @@ func (s *CodeStore) ArchivedBranches(ctx context.Context, repoID uuid.UUID, filt
 	for _, r := range rows {
 		out = append(out, archivedBranchFrom(r))
 	}
-	if out, err = s.withCommits(ctx, repoID, out); err != nil {
+	return s.wholeArchived(ctx, repoID, out)
+}
+
+// wholeArchived is list, archived branches as their rows have them, each with its head commit, why its auto-merge last
+// went off and its stops.
+func (s *CodeStore) wholeArchived(ctx context.Context, repoID uuid.UUID, list []code.ArchivedBranch) ([]code.ArchivedBranch, error) {
+	list, err := s.withCommits(ctx, repoID, list)
+	if err != nil {
 		return nil, err
 	}
-	return s.withAutoMergesEnded(ctx, repoID, out)
+	if list, err = s.withAutoMergesEnded(ctx, repoID, list); err != nil {
+		return nil, err
+	}
+	return s.withArchivedStops(ctx, repoID, list)
 }
 
 // ArchivedBranchCount counts the repository's archived branches (code.Store).
@@ -476,7 +430,7 @@ func (s *CodeStore) CommitsAt(ctx context.Context, repoID uuid.UUID, shas []stri
 	out := make(map[string]code.Commit, len(rows))
 	for _, r := range rows {
 		c := commitOf(r.Commit, r.AuthorDisplayName, r.AuthorUsername, r.CommitterDisplayName, r.CommitterUsername)
-		c.Branch = commitBranchOf(r.Commit.FirstBranchID, r.FirstBranchName, r.FirstBranchArchivedAt)
+		c.Branch = commitBranchOf(r.Commit.FirstBranchID, r.FirstBranchNumber, r.FirstBranchName, r.FirstBranchArchivedAt)
 		c.Annotations, c.Reviews = annotations[c.SHA], reviews[c.SHA]
 		out[r.Commit.Sha] = c
 	}
@@ -505,7 +459,7 @@ func (s *CodeStore) FirstParents(ctx context.Context, repoID uuid.UUID, sha, gre
 	out := make([]code.Commit, 0, len(rows))
 	for _, r := range rows {
 		c := commitOf(r.Commit, r.AuthorDisplayName, r.AuthorUsername, r.CommitterDisplayName, r.CommitterUsername)
-		c.Branch = commitBranchOf(r.Commit.FirstBranchID, r.FirstBranchName, r.FirstBranchArchivedAt)
+		c.Branch = commitBranchOf(r.Commit.FirstBranchID, r.FirstBranchNumber, r.FirstBranchName, r.FirstBranchArchivedAt)
 		c.Annotations, c.Reviews = annotations[c.SHA], reviews[c.SHA]
 		out = append(out, c)
 	}
@@ -548,17 +502,22 @@ func (s *CodeStore) Commit(ctx context.Context, repoID uuid.UUID, sha string) (c
 // author and committer.
 func commitOf(c queries.Commit, author, authorUsername, committer, committerUsername *string) code.Commit {
 	return code.Commit{SHA: c.Sha, Tree: c.Tree, Parents: c.Parents, Message: c.Message, Signature: c.Signature, FirstPushID: c.FirstPushID,
-		Author:    code.Person{Name: c.AuthorName, Email: c.AuthorEmail, At: c.AuthoredAt, Zone: c.AuthorZone, Principal: principalOf(c.AuthorID, author, authorUsername)},
-		Committer: code.Person{Name: c.CommitterName, Email: c.CommitterEmail, At: c.CommittedAt, Zone: c.CommitterZone, Principal: principalOf(c.CommitterID, committer, committerUsername)}}
+		LandingPushID: orNil(c.LandingPushID),
+		Author:        code.Person{Name: c.AuthorName, Email: c.AuthorEmail, At: c.AuthoredAt, Zone: c.AuthorZone, Principal: principalOf(c.AuthorID, author, authorUsername)},
+		Committer:     code.Person{Name: c.CommitterName, Email: c.CommitterEmail, At: c.CommittedAt, Zone: c.CommitterZone, Principal: principalOf(c.CommitterID, committer, committerUsername)}}
 }
 
-// commitBranchOf is the branch that brought a commit, by its ID, its name and when it was archived, as a LEFT JOIN on
-// branches gives them, or nil when the commit names none.
-func commitBranchOf(id *uuid.UUID, name *string, archivedAt *time.Time) *code.CommitBranch {
+// commitBranchOf is the branch that brought a commit, by its ID, its number, its name and when it was archived, as a LEFT
+// JOIN on branches gives them, or nil when the commit names none. A branch only Cobranch writes has no number.
+func commitBranchOf(id *uuid.UUID, number *int32, name *string, archivedAt *time.Time) *code.CommitBranch {
 	if id == nil || name == nil {
 		return nil
 	}
-	return &code.CommitBranch{ID: *id, Name: *name, Archived: archivedAt != nil}
+	branch := &code.CommitBranch{ID: *id, Name: *name, Archived: archivedAt != nil}
+	if number != nil {
+		branch.Number = int(*number)
+	}
+	return branch
 }
 
 // principalOf is the principal id names, with its display name and username, or nil without a display name.

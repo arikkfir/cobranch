@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel"
@@ -61,6 +62,8 @@ type Store interface {
 	// CommitsAt finds those of the repository's commits that shas name, by name: none for a name no push recorded as
 	// a commit.
 	CommitsAt(ctx context.Context, repoID uuid.UUID, shas []string) (map[string]Commit, error)
+	// Landings reads what those of the repository's pushes that pushIDs names brought to its default branch, by push.
+	Landings(ctx context.Context, repoID uuid.UUID, pushIDs []uuid.UUID) (map[uuid.UUID]LandingFacts, error)
 	// Commit finds one of the repository's commits with the push that first brought it, or repos.ErrNotFound.
 	Commit(ctx context.Context, repoID uuid.UUID, sha string) (Commit, Push, error)
 	// Annotations lists the annotations on one of the repository's commits by name, or repos.ErrNotFound when the
@@ -94,9 +97,18 @@ type Store interface {
 	Tags(ctx context.Context, repoID uuid.UUID) ([]Tag, error)
 	// Slugs finds the repository's slug and its organization's, with its organization's ID, or repos.ErrNotFound.
 	Slugs(ctx context.Context, repoID uuid.UUID) (RepoSlugs, error)
-	// OpenBranches lists, latest moved first, at most limit of the live branches of the repositories of repoIDs that
-	// stand Blocked, Ready or Processing as requests to merge, each with its head commit and its repository.
-	OpenBranches(ctx context.Context, repoIDs []uuid.UUID, limit int) ([]RepoBranch, error)
+	// OpenBranchStates lists, latest moved first, every open branch of the repositories of repoIDs: those that are live,
+	// not main, and not merged. Reviewed says whether viewerID reviewed its head.
+	OpenBranchStates(ctx context.Context, viewerID uuid.UUID, repoIDs []uuid.UUID) ([]BranchState, error)
+	// BranchesAmong reads, in no order, those of ids that are live branches of the repositories of repoIDs, each with its
+	// head commit and its repository.
+	BranchesAmong(ctx context.Context, repoIDs, ids []uuid.UUID) ([]RepoBranch, error)
+	// BranchSummaries reads the branches of the repositories of repoIDs that ids names, live or archived, in the order of
+	// ids.
+	BranchSummaries(ctx context.Context, repoIDs, ids []uuid.UUID) ([]BranchSummary, error)
+	// LandedBranches counts the branches of the repositories of repoIDs, live or archived, that merged at their head from
+	// since on, those whose head authorID wrote, or everyone's for uuid.Nil, and lists the latest limit of them.
+	LandedBranches(ctx context.Context, repoIDs []uuid.UUID, authorID uuid.UUID, since time.Time, limit int) (LandedBranches, error)
 	// Activity lists, newest first, at most limit of what happened in the organization's repositories of repoIDs
 	// from before (the zero cursor for the newest).
 	Activity(ctx context.Context, orgID uuid.UUID, repoIDs []uuid.UUID, before ActivityCursor, limit int) ([]Activity, error)
@@ -113,6 +125,9 @@ type Store interface {
 	AutoMergeStore
 	MergeQueueReader
 	IconStore
+	FactsStore
+	OverviewStore
+	DefaultModelStore
 }
 
 // Service serves a repository's code to the viewers who read it: every operation checks repo.read through the
@@ -127,11 +142,16 @@ type Service struct {
 	artifacts runArtifacts
 	// rootLogs reads running roots' logs; nil in a Service that reads none.
 	rootLogs LiveRootLogs
-	// objectReaders opens repositories' objects, iconKeys their organizations' providers' keys and iconModels asks
-	// their default models, for the repositories' icons; nil in a Service that picks none.
-	objectReaders ObjectReaders
-	iconKeys      SecretOpener
-	iconModels    ModelAsker
+	// objectReaders opens repositories' objects, for their facts, their icons and their overviews; nil in a Service that
+	// works out none. For the icons and the overviews, modelKeys opens their organizations' providers' keys and models
+	// asks their default models; nil in a Service that asks none. secretValues opens every secret of an organization, to
+	// keep them out of what an overview's model reads, and overviewCleaner cleans its answer; nil in a Service that
+	// writes no overviews.
+	objectReaders   ObjectReaders
+	modelKeys       SecretOpener
+	models          ModelAsker
+	secretValues    SecretValues
+	overviewCleaner OverviewCleaner
 	// idTokens signs the runs' ID tokens; nil in a Service that issues none.
 	idTokens IDTokenSigner
 	// notifier says when an organization's branches or activity may have changed, for those who follow them; nil,
@@ -284,6 +304,21 @@ func (s *Service) applyArchivePolicy(ctx context.Context, repoID uuid.UUID, bran
 	return nil
 }
 
+// ArchivePolicy answers when the repository's policy archives its branches by itself, for the settings of the repository:
+// nil while main's /cobranch.yaml doesn't parse. It takes repo.read.
+func (s *Service) ArchivePolicy(ctx context.Context, v Viewer, repoID uuid.UUID) (*ArchivePolicy, error) {
+	ctx, span := tracer.Start(ctx, "code.Service.ArchivePolicy", trace.WithAttributes(attribute.String("cobranch.repository.id", repoID.String())))
+	defer span.End()
+	if err := s.requireRead(ctx, v, repoID); err != nil {
+		return nil, recordFailure(span, "reading the archive policy", err)
+	}
+	policy, err := s.store.ArchivePolicy(ctx, repoID)
+	if err != nil {
+		return nil, recordFailure(span, "reading the archive policy", err)
+	}
+	return policy, nil
+}
+
 // policyFor is the repository's archive policy as it applies to b: none for main or a branch main's /cobranch.yaml
 // names, which the policy never archives.
 func policyFor(policy *ArchivePolicy, b Branch) *ArchivePolicy {
@@ -312,8 +347,8 @@ func rank(b Branch) int {
 	return 1
 }
 
-// Commit finds one of the repository's commits by its full name, with the push that first brought it; it takes
-// repo.read, and a visitor reads only a commit a live branch or tag reaches.
+// Commit finds one of the repository's commits by its full name, with the push that first brought it and how it came into
+// the default branch; it takes repo.read, and a visitor reads only a commit a live branch or tag reaches.
 func (s *Service) Commit(ctx context.Context, v Viewer, repoID uuid.UUID, sha string) (Commit, Push, error) {
 	ctx, span := tracer.Start(ctx, "code.Service.Commit")
 	defer span.End()
@@ -323,13 +358,17 @@ func (s *Service) Commit(ctx context.Context, v Viewer, repoID uuid.UUID, sha st
 		return Commit{}, Push{}, recordFailure(span, "reading the commit", err)
 	}
 	commit, push, err := s.store.Commit(ctx, repoID, sha)
+	commits := []Commit{commit}
 	if err == nil {
-		err = s.readCommits(ctx, repoID, visiting, []Commit{commit})
+		err = s.readCommits(ctx, repoID, visiting, commits)
+	}
+	if err == nil {
+		err = s.readLandings(ctx, repoID, commits)
 	}
 	if err != nil {
 		return Commit{}, Push{}, recordFailure(span, "reading the commit", err)
 	}
-	return commit, push, nil
+	return commits[0], push, nil
 }
 
 // recordFailure records err on span and returns it with what's context, unless it is nil or one of the domain's own

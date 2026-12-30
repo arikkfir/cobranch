@@ -1,4 +1,4 @@
-// Tests of lib/releases.js, what the Console makes of a Helm release's data: how Helm's status of a revision draws,
+// Tests of lib/releases.js, what the Console makes of a Helm release's data: how Helm's status of a revision reads,
 // which chart it names, its notes' lines, what a dry run would change and why a release shows no notes. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -13,22 +13,20 @@ class Element {
   append(...children) { this.children.push(...children); }
 }
 globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag) };
-const { changesSentence, chartOf, notesLines, releaseNoteText, releaseTone, releaseWord } = await import("../public/assets/lib/releases.js");
+const { changesSentence, chartOf, notesLines, releaseNoteText, releaseStatus } = await import("../public/assets/lib/releases.js");
 
-test("releaseTone and releaseWord", async (t) => {
+test("releaseStatus", async (t) => {
   const cases = [
-    { status: "deployed", tone: "success", word: "Deployed" },
-    { status: "failed", tone: "danger", word: "Failed" },
-    { status: "pending-upgrade", tone: "info", word: "Pending upgrade" },
-    { status: "uninstalling", tone: "info", word: "Uninstalling" },
-    { status: "uninstalled", tone: "neutral", word: "Uninstalled" },
-    { status: "superseded", tone: "neutral", word: "Superseded" },
+    { status: "deployed", want: ["success", "circle-check", "Deployed"] },
+    { status: "failed", want: ["danger", "circle-x", "Failed"] },
+    { status: "pending-upgrade", want: ["info", "loader-circle", "Pending upgrade"] },
+    { status: "uninstalling", want: ["info", "loader-circle", "Uninstalling"] },
+    { status: "uninstalled", want: ["neutral", "trash-2", "Uninstalled"] },
+    { status: "superseded", want: ["neutral", "history", "Superseded"] },
+    { status: "unknown", want: ["neutral", "circle-dashed", "Unknown"] },
   ];
   for (const c of cases) {
-    await t.test(c.status, () => {
-      assert.equal(releaseTone(c.status), c.tone);
-      assert.equal(releaseWord(c.status), c.word);
-    });
+    await t.test(c.status, () => assert.deepEqual(releaseStatus(c.status), c.want));
   }
 });
 

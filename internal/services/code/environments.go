@@ -44,7 +44,7 @@ const (
 )
 
 // State is where an environment's reconciliation stands
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/delivery-reconciliation.mdx, "The state
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/delivery-reconciliation.mdx, "The state
 // machine").
 type State string
 
@@ -73,7 +73,7 @@ func StateOf(sync Sync, paused bool) State {
 }
 
 // Health is an environment's health: the worst of its objects', by the kstatus rules
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/delivery.mdx, "Health and revision").
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/delivery.mdx, "Health and revision").
 // Unknown until a delivery reads it.
 type Health string
 
@@ -113,7 +113,7 @@ const (
 	TriggeredByRetry     DeliveryTrigger = "retry"
 )
 
-// DeliveryState is where a delivery stands (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/
+// DeliveryState is where a delivery stands (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/
 // delivery.mdx, "A delivery's life").
 type DeliveryState string
 
@@ -142,6 +142,9 @@ type Environment struct {
 	// Target is the target's principal, named as the target.
 	Target Principal
 	Branch string
+	// BranchNumber is that branch's number in the repository; 0 without a branch, and for the merge queue's hidden
+	// ones, which have none.
+	BranchNumber int
 	// Tag is the tag an environment that delivers tags, which has no Branch, was last given; the push that makes it gives
 	// its first.
 	Tag string

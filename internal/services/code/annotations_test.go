@@ -109,6 +109,24 @@ func TestSetAnnotation(t *testing.T) {
 	})
 }
 
+func TestAnnotationSummary(t *testing.T) {
+	t.Parallel()
+	full := strings.Repeat("é", code.MaxAnnotationSummary)
+	for _, tt := range []struct{ name, text, want string }{
+		{name: "nothing"},
+		{name: "a short one", text: "2 of 309 tests failed", want: "2 of 309 tests failed"},
+		{name: "as long as it may be", text: full, want: full},
+		{name: "one character longer", text: full + "é", want: strings.TrimSuffix(full, "é") + "…"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := code.AnnotationSummary(tt.text); got != tt.want {
+				t.Errorf("AnnotationSummary() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestSetAnnotationVersions(t *testing.T) {
 	runSetCases(t, []setCase{
 		{name: "its principal changes the version it read", before: twice, viewer: func(f *annotators) code.Viewer { return f.ci },

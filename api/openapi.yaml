@@ -1,5 +1,5 @@
 # Cobranch's REST contract, written first: internal/adapters/rest generates its server from it, and the SDKs will be
-# generated from it too (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/architecture.mdx, "API conventions").
+# generated from it too (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/architecture.mdx, "API conventions").
 openapi: 3.1.0
 info:
   title: Cobranch API
@@ -17,8 +17,8 @@ info:
     a minute, and fewer costly reads (a diff, blame, a tree's last commits, a run's logs); past either, an operation
     answers 429 (`rate.limited`) with `Retry-After`, the seconds until it may ask again.
   license:
-    name: MIT
-    identifier: MIT
+    name: GNU Affero General Public License v3.0
+    identifier: AGPL-3.0-only
 servers:
   - url: /v1
 paths:
@@ -41,7 +41,7 @@ paths:
       operationId: getInstallation
       summary: >-
         What the installation allows of public organizations and repositories, which its administrator sets in the
-        Back-office, and where its Console and Git server answer; takes a signed-in caller.
+        Back-office, where its Console and Git server answer, and what ends its agents' tasks; takes a signed-in caller.
       parameters:
         - $ref: "#/components/parameters/ifNoneMatch"
       responses:
@@ -900,6 +900,7 @@ paths:
     get:
       operationId: listBuiltInRoles
       deprecated: true
+      x-sunset: "2027-01-31"
       summary: The built-in roles granted at a scope. Deprecated, since roles are an organization's; the organization's roles list them all.
       parameters:
         - name: scope
@@ -1181,9 +1182,10 @@ paths:
       summary: >-
         How the organization's work stands, and what it did over a period of days in a time zone: its members,
         repositories and agents, its open issues and those opened in the period, its Ready and Blocked branches, its
-        agents at work and tasks queued, the period's totals and each of its days, and each repository's share. Takes
-        org.read. Branches, repositories and issues are those the viewer reads, and a viewer who reads no issues gets no
-        count of them; the days count every task and job run of the organization, as its usage counts every repository.
+        agents at work and tasks queued, the period's totals and each of its days, how its tasks ended, and the shares of
+        each repository, of each agent and of the ten jobs that ran longest. Takes org.read. Branches, repositories,
+        their jobs and agents, and issues are those the viewer reads, and a viewer who reads no issues gets no count of
+        them; the days count every task and job run of the organization, as its usage counts every repository.
         With If-None-Match and wait, it waits up to wait seconds for the figures to change before it answers 304, so a
         client follows the figures by asking again with the answer's ETag.
       parameters:
@@ -1217,6 +1219,144 @@ paths:
                 $ref: "#/components/schemas/OrganizationOverview"
         "304":
           description: The figures are still the ones If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /orgs/{org}/settings-summary:
+    get:
+      operationId: getOrganizationSettingsSummary
+      summary: >-
+        How each part of the organization's settings stands, in a few counts each: its members, roles, API keys,
+        connected apps, secrets, webhooks, usage, agents, reviewers, publication check and models. Takes org.read. A
+        part that takes a permission of its own is absent for a viewer without it, never zero.
+        With If-None-Match and wait, it waits up to wait seconds for the summary to change before it answers 304, so a
+        client follows the summary by asking again with the answer's ETag.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/ifNoneMatch"
+        - $ref: "#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The summary.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationSettingsSummary"
+        "304":
+          description: The summary is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /orgs/{org}/today:
+    get:
+      operationId: getOrganizationToday
+      summary: >-
+        What the organization's work comes to right now: a page of 50 of the branches that wait for the viewer to fix,
+        review or merge them, by that need in that order, and then of those whose head moved in the last 7 days, the
+        latest moved first in each group; the issues whose agents wait for the viewer; the branches that merged since the
+        day began in the zone, the last merged first; where each repository's main runs; and what the viewer answered
+        since then. Takes org.read. Branches and mains are those of the repositories the viewer reads, and a viewer who
+        reads no issues gets none of them, nor their count.
+        With If-None-Match and wait, it waits up to wait seconds for the answer to change before it answers 304, so a
+        client follows it by asking again with the answer's ETag.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - name: zone
+          in: query
+          description: The IANA time zone the day begins in, such as Asia/Jerusalem; UTC when absent.
+          schema:
+            type: string
+        - name: principal
+          in: query
+          description: Only the branches, moving and landed, whose head this principal wrote, by its ID; everyone's when absent.
+          x-go-name: PrincipalID
+          schema:
+            type: string
+            format: uuid
+        - name: cursor
+          in: query
+          description: Where the page of moving branches starts, as the previous page's Link names it; the first when left out. Opaque.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/ifNoneMatch"
+        - $ref: "#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The organization's today.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Link:
+              description: The next page of moving branches, as rel="next" (RFC 8288), relative to this page's URL; absent after the last page.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationToday"
+        "304":
+          description: The answer is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /orgs/{org}/standings:
+    get:
+      operationId: listRepositoryStandings
+      x-visitor: true
+      summary: >-
+        How each of the organization's repositories that the viewer reads stands now, by slug, as getRepositoryStanding
+        says it of one. Takes org.view.
+        With If-None-Match and wait, it waits up to wait seconds for a standing to change before it answers 304, so a
+        client follows them by asking again with the answer's ETag.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/ifNoneMatch"
+        - $ref: "#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The repositories' standings.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [repositories]
+                properties:
+                  repositories:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ListedRepositoryStanding"
+        "304":
+          description: The standings are still the ones If-None-Match names, after waiting waitSeconds for a change.
           headers:
             ETag:
               $ref: "#/components/headers/ETag"
@@ -1810,7 +1950,7 @@ paths:
   /orgs/{org}/secrets:
     get:
       operationId: listSecrets
-      summary: The organization's own secrets, which its repositories' jobs share, by name and never with their values; takes secrets.manage at the organization. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
+      summary: The organization's own secrets, which its repositories' jobs share, by name and never with their values, each with who holds Secret reader on it; takes secrets.manage at the organization. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/ifNoneMatch"
@@ -2224,7 +2364,7 @@ paths:
   /orgs/{org}/webhooks:
     get:
       operationId: listWebhooks
-      summary: The organization's own webhooks, which get its repositories' events too, oldest first, never with their headers' values or their signing secrets; takes webhooks.manage at the organization. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
+      summary: The organization's own webhooks, which get its repositories' events too, oldest first, each with how its last call went and since when it fails, never with their headers' values or their signing secrets; takes webhooks.manage at the organization. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/ifNoneMatch"
@@ -3459,6 +3599,7 @@ paths:
     delete:
       operationId: removeModel
       deprecated: true
+      x-sunset: "2027-03-15"
       summary: >-
         Deprecated, as the installation's catalog, not the organization, keeps its models: it answers 409
         model.catalog_kept, with the route's end announced. Removing a provider takes its models with it. Takes
@@ -4667,6 +4808,15 @@ paths:
             Only the tasks that work on this branch, live or archived, by its ID: with states queued, running and
             waiting, those that archiving it cancels. Like repositoryID, it leaves out the private tasks of others.
           x-go-name: BranchID
+          schema:
+            type: string
+            format: uuid
+        - name: issueID
+          in: query
+          description: >-
+            Only the tasks about this issue, by its ID, whether they work on it or talk in its chat; none for an issue
+            the viewer doesn't read. Like repositoryID, it leaves out the private tasks of others.
+          x-go-name: IssueID
           schema:
             type: string
             format: uuid
@@ -6817,7 +6967,7 @@ paths:
     put:
       operationId: pinIssueView
       summary: >-
-        Pins one of the organization's saved views for the viewer, which the Console shows under Issues in the sidebar.
+        Pins one of the organization's saved views for the viewer, which the Console shows in the Issues menu.
         It takes a saved view the viewer reads; a visitor pins none. A built-in view always shows there, so it has no
         pin. Pinning a view again changes nothing.
       parameters:
@@ -7394,7 +7544,7 @@ paths:
   /orgs/{org}/repos/{repo}/secrets:
     get:
       operationId: listRepositorySecrets
-      summary: The repository's own secrets, by name and never with their values; takes secrets.manage on the repository. Each is read, changed and granted under /orgs/{org}/secrets/{id}. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
+      summary: The repository's own secrets, by name and never with their values, each with who holds Secret reader on it; takes secrets.manage on the repository. Each is read, changed and granted under /orgs/{org}/secrets/{id}. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/repo"
@@ -7501,7 +7651,7 @@ paths:
   /orgs/{org}/repos/{repo}/webhooks:
     get:
       operationId: listRepositoryWebhooks
-      summary: The repository's own webhooks, oldest first, never with their headers' values or their signing secrets; takes webhooks.manage on the repository. Each is read, changed and deleted under /orgs/{org}/webhooks/{webhookID}. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
+      summary: The repository's own webhooks, oldest first, each with how its last call went and since when it fails, never with their headers' values or their signing secrets; takes webhooks.manage on the repository. Each is read, changed and deleted under /orgs/{org}/webhooks/{webhookID}. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/repo"
@@ -8501,6 +8651,174 @@ paths:
           $ref: "#/components/responses/Problem"
         default:
           $ref: "#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/settings-summary:
+    get:
+      operationId: getRepositorySettingsSummary
+      summary: >-
+        How each part of the repository's settings stands, in a few counts each: who reaches it, its secrets, mirrors,
+        webhooks, reviewers and publication check. Takes repo.read, held rather than anyone's. A part that takes a
+        permission of its own is absent for a viewer without it, never zero.
+        With If-None-Match and wait, it waits up to wait seconds for the summary to change before it answers 304, so a
+        client follows the summary by asking again with the answer's ETag.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/repo"
+        - $ref: "#/components/parameters/ifNoneMatch"
+        - $ref: "#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The summary.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepositorySettingsSummary"
+        "304":
+          description: The summary is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/standing:
+    get:
+      operationId: getRepositoryStanding
+      x-visitor: true
+      summary: >-
+        How the repository stands now: main's commit and how far each environment that follows it got with it, how many
+        branches are open and which of them moved in the last week, who works on it, how many job runs are running, and
+        its open issues.
+        Takes repo.read. The issues are absent for a viewer who doesn't read them, and to a visitor so are the merge
+        queue's length and how many branches need the viewer.
+        With If-None-Match and wait, it waits up to wait seconds for the standing to change before it answers 304, so a
+        client follows the standing by asking again with the answer's ETag.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/repo"
+        - $ref: "#/components/parameters/ifNoneMatch"
+        - $ref: "#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The repository's standing.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepositoryStanding"
+        "304":
+          description: The standing is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/statistics:
+    get:
+      operationId: getRepositoryStatistics
+      x-visitor: true
+      summary: >-
+        What the repository did over a period of days in a time zone, the last 30 by default: the branches it merged, how
+        long a push took to go live, how its job runs and its deliveries ended, the commits of each day by people, by
+        agents and by automation, and who wrote them; and what it is now: its languages, its licenses, how many commits
+        it has, its latest tag and the size of its Git data. Takes repo.read.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/repo"
+        - name: from
+          in: query
+          description: The period's first day, such as 2026-11-01; the 30th day before to, to itself counted, when absent.
+          schema:
+            type: string
+        - name: to
+          in: query
+          description: The period's last day, such as 2026-11-30, at most 92 days from from; today in the zone when absent.
+          schema:
+            type: string
+        - name: zone
+          in: query
+          description: The IANA time zone the days begin and end in, such as Asia/Jerusalem; UTC when absent.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The repository's statistics.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepositoryStatistics"
+        "304":
+          description: The statistics are still the ones If-None-Match names.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/written-overview:
+    get:
+      operationId: getWrittenOverview
+      x-visitor: true
+      summary: >-
+        The overview that Cobranch wrote of a repository without a README, from the code on main, or why there is none.
+        Takes repo.read. A visitor reads one once it was searched for secrets, and state unavailable until then. Why
+        the last one failed is absent for a viewer without org.manage.
+        With If-None-Match and wait, it waits up to wait seconds for the overview to change before it answers 304, so a
+        client follows it by asking again with the answer's ETag.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/repo"
+        - $ref: "#/components/parameters/ifNoneMatch"
+        - $ref: "#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The overview, or why there is none.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WrittenOverview"
+        "304":
+          description: The overview is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
   /orgs/{org}/repos/{repo}/branches:
     get:
       operationId: listBranches
@@ -8936,6 +9254,7 @@ paths:
     get:
       operationId: getDeletedBranch
       deprecated: true
+      x-sunset: "2027-02-28"
       summary: The repository's branch of a name archived last, which no live branch has, as a deleted branch; takes repo.read. A name no archived branch had, or a live branch has, answers 404. Deprecated, since a deleted branch is an archived one, which the repository's archived branches list and name by its ID; Link names it there.
       parameters:
         - $ref: "#/components/parameters/org"
@@ -9263,7 +9582,9 @@ paths:
       summary: >-
         A page of the archived branch's deliveries, newest first, of the kinds the query names: those to every
         environment it had, whatever became of them, queued before another branch took its name, so the teardowns its
-        archiving queued are among them; takes repo.read. Each is read by its number as any delivery is.
+        archiving queued are among them; takes repo.read. Each is read by its number as any delivery is. With
+        If-None-Match and wait, it waits up to wait seconds for the page to change before it answers 304, so a client
+        follows the page by asking again with the answer's ETag.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/repo"
@@ -9291,6 +9612,7 @@ paths:
             maximum: 100
             default: 30
         - $ref: "#/components/parameters/ifNoneMatch"
+        - $ref: "#/components/parameters/waitForChange"
       responses:
         "200":
           description: The page's deliveries, newest first.
@@ -9312,7 +9634,7 @@ paths:
                     items:
                       $ref: "#/components/schemas/Delivery"
         "304":
-          description: The page is still the one If-None-Match names.
+          description: The page is still the one If-None-Match names, after waiting waitSeconds for a change.
           headers:
             ETag:
               $ref: "#/components/headers/ETag"
@@ -11118,8 +11440,9 @@ paths:
       x-visitor: true
       summary: >-
         A page of the repository's runs of its jobs, newest first, those its filters keep; the first page counts them
-        all. Takes repo.read. With If-None-Match and wait, it waits up to wait seconds for the page to change before it
-        answers 304, so a client follows the page by asking again with the answer's ETag.
+        all, and says how the repository's runs stand. Takes repo.read. With If-None-Match and wait, it waits up to
+        wait seconds for the page to change before it answers 304, so a client follows the page by asking again with
+        the answer's ETag.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/repo"
@@ -11200,6 +11523,8 @@ paths:
                   total:
                     type: integer
                     description: How many runs the filters keep, on every page; on the first page alone.
+                  counts:
+                    $ref: "#/components/schemas/RunCounts"
         "304":
           description: The page is still the one If-None-Match names, after waiting waitSeconds for a change.
           headers:
@@ -13806,13 +14131,20 @@ components:
         page:
           type: string
           description: The Console's page.
-          enum: [sign-in, home, welcome, authorize, settings, help, help.components, connect, person, organization, organization.members,
-            organization.roles, organization.api-keys, organization.connected-apps, organization.settings, organization.new-repository, organization.issues,
-            organization.agents, organization.agents-activity, organization.agents-quotas, organization.agent, organization.agent-task, organization.tasks,
-            organization.secrets, organization.webhooks, organization.publication, organization.usage, organization.artifacts, repository.code, repository.file,
-            repository.commits, repository.commit, repository.branches, repository.branch, repository.changes,
-            repository.runs, repository.environments, repository.issues, repository.secrets, repository.mirrors, repository.webhooks, repository.publication, repository.access, repository.settings, repository.artifacts,
-            repository.agents]
+          enum: [sign-in, home, welcome, authorize, settings, settings.ssh-keys, settings.tokens,
+            settings.connected-apps, settings.artifacts, settings.sessions, help, help.components, connect, person,
+            organization, organization.activity, organization.month, organization.repositories,
+            organization.conversation, organization.members, organization.roles, organization.api-keys,
+            organization.connected-apps, organization.settings, organization.new-repository, organization.issues,
+            organization.agents, organization.agents-activity, organization.agents-quotas, organization.agent,
+            organization.agent-issues, organization.agent-tasks, organization.agent-setup,
+            organization.agent-conversation, organization.agent-task, organization.tasks, organization.secrets,
+            organization.webhooks, organization.publication, organization.usage, organization.artifacts,
+            organization.artifact, repository.home, repository.code, repository.file, repository.commits,
+            repository.commit, repository.branches, repository.branch, repository.changes, repository.runs,
+            repository.run, repository.environments, repository.environment, repository.delivery, repository.issues,
+            repository.secrets, repository.mirrors, repository.webhooks, repository.publication, repository.access,
+            repository.settings, repository.artifacts, repository.agents, repository.conversation]
         navigation:
           type: string
           description: load, the browser loading the Console, timed from its navigation's start; route, a move inside it, timed from the click or Back.
@@ -13996,7 +14328,7 @@ components:
           description: Whether this is the session the request itself came with.
     Organization:
       type: object
-      description: An organization, with what the viewer may do there. Its settings (membershipRoleID, acceptsJoinRequests, providers and issueKey) are left out for a viewer without org.read there.
+      description: An organization, with what the viewer may do there. Its settings (membershipRoleID, acceptsJoinRequests, providers, issueKey and writesOverviews) are left out for a viewer without org.read there.
       required: [id, slug, name, createdAt, visibility, version, viewerPermissions]
       properties:
         id:
@@ -14022,6 +14354,11 @@ components:
         issueKey:
           type: string
           description: The key its issues' identifiers start with, such as ACME in ACME-42; left out for a viewer without org.read.
+        writesOverviews:
+          type: boolean
+          description: >-
+            Whether Cobranch may write an overview of each repository without a README, for which it sends parts of the
+            repository's code to the organization's default model; left out for a viewer without org.read.
         createdAt:
           type: string
           format: date-time
@@ -14074,6 +14411,11 @@ components:
         issueKey:
           type: string
           description: 1 to 10 uppercase letters and digits, starting with a letter; changing it renames every issue's identifier.
+        writesOverviews:
+          type: boolean
+          description: >-
+            Whether Cobranch may write an overview of each repository without a README, for which it sends parts of the
+            repository's code to the organization's default model; left out or null, as before.
     Role:
       type: object
       description: A role granted at the organization, built in or its own.
@@ -14099,6 +14441,19 @@ components:
         holderCount:
           type: integer
           description: How many principals (members, API keys, agents) hold it at the organization; only on the organization's list of roles.
+        holders:
+          $ref: "#/components/schemas/RoleHolders"
+    RoleHolders:
+      type: object
+      description: Who holds a role at the organization, counted by kind; only on the organization's list of roles.
+      required: [memberCount, agentCount, apiKeyCount]
+      properties:
+        memberCount:
+          type: integer
+        agentCount:
+          type: integer
+        apiKeyCount:
+          type: integer
     VisibilityChange:
       type: object
       description: The visibility an organization or a repository turns to.
@@ -14131,8 +14486,10 @@ components:
           description: The cursor of the page after this one; null on the last.
     HomeRow:
       type: object
-      description: A repository as the home lists it, with what a visitor reads of it and no more.
-      required: [organization, repository, pushedAt]
+      description: >-
+        A repository as the home lists it: in yours as the viewer sees it, and in public with what a visitor reads of it
+        and no more.
+      required: [organization, repository, pushedAt, standing]
       properties:
         organization:
           type: object
@@ -14160,6 +14517,8 @@ components:
           type: [string, "null"]
           format: date-time
           description: When its last push was recorded; null before its first.
+        standing:
+          $ref: "#/components/schemas/RepositoryStanding"
     Installation:
       type: object
       description: What the installation allows, and where its people reach it.
@@ -14187,6 +14546,20 @@ components:
           description: >-
             Where Git clients clone, fetch and push over SSH, such as ssh://git@git.cobranch.example.com, under which a
             repository's path is as under gitURL. Absent without a Git server, or one that doesn't serve SSH.
+        taskLimits:
+          $ref: "#/components/schemas/TaskLimits"
+    TaskLimits:
+      type: object
+      description: What ends an agent's task that hasn't finished, whatever its agent's cap; absent when the installation doesn't say.
+      required: [turnCount, timeoutSeconds]
+      properties:
+        turnCount:
+          type: integer
+          description: The most turns of its model a task takes, such as 200.
+        timeoutSeconds:
+          type: integer
+          format: int64
+          description: The longest a task lives, such as 86400 for a day.
     Repository:
       type: object
       description: One of an organization's Git repositories, with what the viewer may do there. Every repository opens on main, its default branch, which nobody changes.
@@ -14388,7 +14761,7 @@ components:
       description: >-
         How an organization's work stands, and what it did over a period of days in a time zone. Amounts are US
         dollars, as decimals with at most six digits after the point, such as 42.18.
-      required: [from, to, zone, members, repositories, agents, readyBranches, blockedBranches, workingAgents, queuedTasks, totals, days, byRepository]
+      required: [from, to, zone, members, repositories, agents, readyBranches, blockedBranches, movingBranches, workingAgents, queuedTasks, totals, days, outcomes, byAgent, byJob, byRepository]
       properties:
         from:
           type: string
@@ -14421,6 +14794,10 @@ components:
           type: integer
           format: int64
           description: Those that are Blocked.
+        movingBranches:
+          type: integer
+          format: int64
+          description: Those that aren't merged and whose head moved in the last 7 days, whatever the period.
         workingAgents:
           type: integer
           format: int64
@@ -14436,11 +14813,537 @@ components:
           description: Every day of the period, first to last.
           items:
             $ref: "#/components/schemas/OverviewDay"
+        outcomes:
+          description: How the tasks that totals counts stand now.
+          allOf:
+            - $ref: "#/components/schemas/TaskOutcomes"
+        byAgent:
+          type: array
+          description: >-
+            The organization's agents that did anything in the period, the one with the most tasks first, but those that
+            a repository the viewer doesn't read declares.
+          items:
+            $ref: "#/components/schemas/OverviewAgent"
+        byJob:
+          type: array
+          description: >-
+            The jobs of the repositories the viewer reads whose runs took the most minutes in the period, the longest
+            first, ten at most.
+          items:
+            $ref: "#/components/schemas/OverviewJob"
         byRepository:
           type: array
           description: The repositories the viewer reads that saw anything in the period, costliest first.
           items:
             $ref: "#/components/schemas/OverviewRepository"
+    RepositoryStanding:
+      type: object
+      description: How a repository stands now, as the viewer sees it.
+      required: [main, branches, moving, people, runningRunCount]
+      properties:
+        main:
+          $ref: "#/components/schemas/MainStanding"
+        branches:
+          $ref: "#/components/schemas/OpenBranchCounts"
+        moving:
+          type: array
+          description: The 30 of its open branches whose head moved last, of those that moved in the last 7 days, the latest first.
+          items:
+            $ref: "#/components/schemas/BranchSummary"
+        people:
+          type: array
+          description: >-
+            Who works on it, people and agents alike: whoever wrote the heads of moving, the one whose branch moved last
+            first; while none moves, whoever pushed last.
+          items:
+            $ref: "#/components/schemas/Actor"
+        runningRunCount:
+          type: integer
+          format: int64
+          description: The job runs that are running, those that wait or are queued left out.
+        issues:
+          $ref: "#/components/schemas/RepositoryIssueCounts"
+    ListedRepositoryStanding:
+      type: object
+      description: One of an organization's repositories, and how it stands.
+      required: [repository, standing]
+      properties:
+        repository:
+          type: string
+          description: The repository's slug.
+        standing:
+          $ref: "#/components/schemas/RepositoryStanding"
+    BranchSummary:
+      type: object
+      description: A branch, live or archived, with how far it got, as a list that shows no more of it names it.
+      required: [id, repository, number, name, status, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        repository:
+          type: string
+          description: The slug of the repository it is of.
+        number:
+          type: integer
+          description: Its own number in its repository, which it keeps for good.
+        name:
+          type: string
+          description: Its name, without refs/heads/.
+        status:
+          $ref: "#/components/schemas/BranchStatus"
+        author:
+          description: Who wrote its head; absent when no principal matches the author.
+          allOf:
+            - $ref: "#/components/schemas/Actor"
+        updatedAt:
+          type: string
+          format: date-time
+          description: When a push last moved its head.
+        stops:
+          $ref: "#/components/schemas/BranchStops"
+    OrganizationToday:
+      type: object
+      description: What an organization's work comes to right now, as the viewer sees it.
+      required: [moving, landed, mains, answered]
+      properties:
+        moving:
+          $ref: "#/components/schemas/MovingBranches"
+        issues:
+          $ref: "#/components/schemas/WaitingIssues"
+        landed:
+          $ref: "#/components/schemas/LandedBranches"
+        mains:
+          type: array
+          description: Where the main of each repository the viewer reads runs, by the repository's slug.
+          items:
+            $ref: "#/components/schemas/RepositoryMain"
+        answered:
+          $ref: "#/components/schemas/Answered"
+    MovingBranches:
+      type: object
+      description: A page of the branches that wait for the viewer, then of those that move.
+      required: [count, needsViewerCount, branches]
+      properties:
+        count:
+          type: integer
+          format: int64
+          description: Those on every page.
+        needsViewerCount:
+          type: integer
+          format: int64
+          description: Those of them that wait for the viewer, whether or not they moved in the last 7 days.
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/MovingBranch"
+    MovingBranch:
+      type: object
+      description: A branch that waits for the viewer or moves, and the repository it is of.
+      required: [repository, branch, issues]
+      properties:
+        repository:
+          type: string
+          description: The repository's slug.
+        branch:
+          $ref: "#/components/schemas/Branch"
+        need:
+          type: string
+          description: >-
+            Why it waits for the viewer: fix, a Blocked head they wrote; review, an approval they may give; merge, Ready
+            and theirs to merge. Absent for one that only moves.
+          enum: [fix, review, merge]
+          x-enum-varnames: [MovingBranchFix, MovingBranchReview, MovingBranchMerge]
+        issues:
+          type: array
+          description: The issues it works on that the viewer reads, those it fixes first, then those it is part of, each by number.
+          items:
+            $ref: "#/components/schemas/RelatedIssue"
+    WaitingIssues:
+      type: object
+      description: The issues whose agents wait for the viewer; absent for a viewer who reads no issues.
+      required: [count, issues]
+      properties:
+        count:
+          type: integer
+          format: int64
+          description: All of them.
+        issues:
+          type: array
+          description: The 50 of them that changed last, the latest first.
+          items:
+            $ref: "#/components/schemas/WaitingIssue"
+    WaitingIssue:
+      type: object
+      description: An issue whose agent waits for the viewer, as its drive's needs says.
+      required: [issue]
+      properties:
+        issue:
+          $ref: "#/components/schemas/Issue"
+        question:
+          type: string
+          description: >-
+            What the agent last wrote in the thread of its task, its first 1,000 characters, in Markdown; absent unless it
+            waits for an answer.
+    LandedBranches:
+      type: object
+      description: The branches that merged into main since the day began.
+      required: [count, branches]
+      properties:
+        count:
+          type: integer
+          format: int64
+          description: All of them.
+        branches:
+          type: array
+          description: The 50 of them that merged last, the latest first.
+          items:
+            $ref: "#/components/schemas/BranchSummary"
+    RepositoryMain:
+      type: object
+      description: Where the main of one of an organization's repositories runs.
+      required: [repository, main]
+      properties:
+        repository:
+          type: string
+          description: The repository's slug.
+        main:
+          $ref: "#/components/schemas/MainStanding"
+    Answered:
+      type: object
+      description: What the viewer did since the day began that others waited for.
+      required: [reviewCount, planCount, questionCount, mergedBranchCount]
+      properties:
+        reviewCount:
+          type: integer
+          format: int64
+          description: The reviews they gave.
+        planCount:
+          type: integer
+          format: int64
+          description: The agents' plans they approved or asked to change.
+        questionCount:
+          type: integer
+          format: int64
+          description: Their messages that answered an agent in the thread of its task.
+        mergedBranchCount:
+          type: integer
+          format: int64
+          description: The branches they merged.
+    MainStanding:
+      type: object
+      description: The repository's default branch, and where it runs.
+      required: [state, environments]
+      properties:
+        commit:
+          type: string
+          description: The commit it is at; absent before its first.
+        state:
+          $ref: "#/components/schemas/Liveness"
+        liveSince:
+          type: string
+          format: date-time
+          description: >-
+            When the last of its environments got the commit it holds; absent unless state is live, and once that isn't
+            known any more.
+        environments:
+          type: array
+          description: The environments that follow it, but those in dry mode, by target.
+          items:
+            $ref: "#/components/schemas/MainEnvironment"
+    Liveness:
+      type: string
+      description: >-
+        How far an environment that follows main got with it, and for main the worst of its environments. failed, its
+        newest delivery failed; unhealthy, its objects aren't all well; delivering, a delivery or the rollout after it is
+        on its way; undelivered, it got no commit yet, or no environment follows main; live, it runs its commit well.
+      enum: [failed, unhealthy, delivering, undelivered, live]
+      x-enum-varnames: [LivenessFailed, LivenessUnhealthy, LivenessDelivering, LivenessUndelivered, LivenessLive]
+    MainEnvironment:
+      type: object
+      description: An environment that follows main.
+      required: [id, target, state, health, paused]
+      properties:
+        id:
+          type: string
+          format: uuid
+        target:
+          $ref: "#/components/schemas/Principal"
+        state:
+          $ref: "#/components/schemas/Liveness"
+        commit:
+          type: string
+          description: The commit it holds; absent before its first delivery.
+        since:
+          type: string
+          format: date-time
+          description: When a delivery brought that commit there; absent when that isn't known any more.
+        health:
+          $ref: "#/components/schemas/EnvironmentHealth"
+        paused:
+          type: boolean
+          description: A paused environment takes no delivery until resumed.
+        delivery:
+          $ref: "#/components/schemas/MainDelivery"
+    MainDelivery:
+      type: object
+      description: The newest delivery to an environment that follows main, but those cancelled and the dry ones; absent before one.
+      required: [number, kind, commit, state]
+      properties:
+        number:
+          type: integer
+          format: int64
+          description: Counts the repository's deliveries from 1.
+        kind:
+          $ref: "#/components/schemas/DeliveryKind"
+        commit:
+          type: string
+          description: The commit it delivers.
+        state:
+          $ref: "#/components/schemas/DeliveryState"
+        endedAt:
+          type: string
+          format: date-time
+          description: When it succeeded or failed; absent while it is on its way.
+    OpenBranchCounts:
+      type: object
+      description: The repository's live branches, but main, that aren't merged.
+      required: [openCount, blockedCount, movingCount]
+      properties:
+        openCount:
+          type: integer
+          format: int64
+          description: All of them.
+        blockedCount:
+          type: integer
+          format: int64
+          description: Those that are Blocked.
+        movingCount:
+          type: integer
+          format: int64
+          description: Those whose head moved in the last 7 days; the others are quiet.
+        needsViewerCount:
+          type: integer
+          format: int64
+          description: Those that wait for the viewer to fix, review or merge them, as listOrganizationAttention says why; absent to a visitor.
+        queuedCount:
+          type: integer
+          format: int64
+          description: Those the merge queue holds; absent to a visitor.
+    RepositoryIssueCounts:
+      type: object
+      description: The repository's issues that are open, epics left out; absent for a viewer who doesn't read them.
+      required: [openCount, blockedCount]
+      properties:
+        openCount:
+          type: integer
+          format: int64
+        blockedCount:
+          type: integer
+          format: int64
+          description: Those of them that are Blocked.
+    WrittenOverview:
+      type: object
+      description: The overview that Cobranch wrote of a repository without a README, or why there is none.
+      required: [state]
+      properties:
+        state:
+          type: string
+          description: >-
+            not_needed, Cobranch found a README on main, or no file; off, the organization has Cobranch write none;
+            no_model, it has no default model; writing, the first one is on its way; written, there is one; failed, the last try
+            wrote nothing, and the overview before it, if there is one, stays; unavailable, the installation runs no
+            Git server, or a visitor has none to read.
+          enum: [not_needed, off, no_model, writing, written, failed, unavailable]
+          x-enum-varnames: [WrittenOverviewNotNeeded, WrittenOverviewOff, WrittenOverviewNoModel, WrittenOverviewWriting, WrittenOverviewWritten, WrittenOverviewFailed, WrittenOverviewUnavailable]
+        text:
+          type: string
+          description: The overview, in Markdown; absent without one, as html, commit and writtenAt are.
+        html:
+          type: string
+          description: >-
+            The overview rendered as a file's html is. It holds no image, and its links lead to files and directories
+            of the repository alone.
+        commit:
+          type: string
+          description: The commit of main it was written from.
+        writtenAt:
+          type: string
+          format: date-time
+        failure:
+          $ref: "#/components/schemas/WrittenOverviewFailure"
+    WrittenOverviewFailure:
+      type: object
+      description: Why the last try to write an overview wrote nothing; absent unless the viewer has org.manage.
+      required: [failedAt, reason, provider]
+      properties:
+        failedAt:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          description: >-
+            key_missing, the model's provider has no key that opens; key_refused, the provider refused the key;
+            provider_failed, it failed, or refused to answer; answer_unusable, the answer can't be shown.
+          enum: [key_missing, key_refused, provider_failed, answer_unusable]
+          x-enum-varnames: [OverviewKeyMissing, OverviewKeyRefused, OverviewProviderFailed, OverviewAnswerUnusable]
+        provider:
+          type: string
+          description: The provider of the model that was asked, such as anthropic.
+    RepositoryStatistics:
+      type: object
+      description: What a repository did over a period of days in a time zone.
+      required: [from, to, zone, mergedBranchCount, runs, deliveries, days, people, agents, gitDataBytes]
+      properties:
+        from:
+          type: string
+          description: The period's first day, such as 2026-11-01.
+        to:
+          type: string
+          description: The period's last day.
+        zone:
+          type: string
+          description: The time zone its days begin and end in.
+        mergedBranchCount:
+          type: integer
+          format: int64
+          description: The branches merged into main.
+        pushToLiveSeconds:
+          type: integer
+          format: int64
+          description: >-
+            The median time from the push of a merged head until every environment that follows main held the merge, over
+            the merges that went live in the period; absent when none did, as when no environment follows main.
+        runs:
+          $ref: "#/components/schemas/Outcomes"
+        deliveries:
+          $ref: "#/components/schemas/Outcomes"
+        days:
+          type: array
+          description: Every day of the period, first to last.
+          items:
+            $ref: "#/components/schemas/CommitDay"
+        people:
+          $ref: "#/components/schemas/CommitAuthors"
+        agents:
+          $ref: "#/components/schemas/CommitAuthors"
+        gitDataBytes:
+          type: integer
+          format: int64
+          description: The size of the repository's Git data now, in bytes.
+        facts:
+          $ref: "#/components/schemas/RepositoryFacts"
+    RepositoryFacts:
+      type: object
+      description: >-
+        What the code of the repository's main says of itself now, whatever the period. Cobranch works it out soon after
+        each push; absent before it first did, as for a repository without commits.
+      required: [commit, languages, licenses, commitCount, firstCommitAt]
+      properties:
+        commit:
+          type: string
+          description: The commit of main it was worked out at.
+        languages:
+          type: array
+          description: The programming languages main is written in, the one with the most bytes first, without prose, data and generated files.
+          items:
+            $ref: "#/components/schemas/Language"
+        licenses:
+          type: array
+          description: What the license files at main's root hold, by path; empty without such a file.
+          items:
+            $ref: "#/components/schemas/License"
+        commitCount:
+          type: integer
+          format: int64
+          description: The commits main's history holds, merges included.
+        firstCommitAt:
+          type: string
+          format: date-time
+          description: When the first of them was written, as it says itself.
+        latestTag:
+          $ref: "#/components/schemas/LatestTag"
+    Language:
+      type: object
+      description: A programming language, and how much is written in it.
+      required: [name, bytes]
+      properties:
+        name:
+          type: string
+          description: Its name, such as Go or JavaScript.
+        bytes:
+          type: integer
+          format: int64
+          description: The bytes of the files written in it.
+    License:
+      type: object
+      description: A license that a file at the repository's root holds.
+      required: [path]
+      properties:
+        path:
+          type: string
+          description: The file, such as LICENSE.
+        spdxID:
+          type: string
+          description: The license's SPDX identifier, such as MIT; absent when Cobranch doesn't recognize the file's text.
+    LatestTag:
+      type: object
+      description: The repository's newest tag; absent without tags.
+      required: [name, createdAt]
+      properties:
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+          description: The date of an annotated tag, else its commit's.
+    Outcomes:
+      type: object
+      description: How job runs or deliveries ended over the period's days in UTC. One that was cancelled counts in neither.
+      required: [successCount, failureCount]
+      properties:
+        successCount:
+          type: integer
+          format: int64
+        failureCount:
+          type: integer
+          format: int64
+    CommitDay:
+      type: object
+      description: >-
+        The commits made on one day and first pushed in the period, merges left out: those that a live branch or tag
+        holds, a commit rebased or cherry-picked counted once.
+      required: [date, peopleCommitCount, agentCommitCount, automationCommitCount]
+      properties:
+        date:
+          type: string
+          description: The day, such as 2026-11-05.
+        peopleCommitCount:
+          type: integer
+          format: int64
+          description: Those that people wrote, and authors Cobranch doesn't know.
+        agentCommitCount:
+          type: integer
+          format: int64
+          description: Those that agents wrote.
+        automationCommitCount:
+          type: integer
+          format: int64
+          description: Those of everything else, such as a job.
+    CommitAuthors:
+      type: object
+      description: Who wrote the period's commits.
+      required: [count, latest]
+      properties:
+        count:
+          type: integer
+          format: int64
+          description: How many they are.
+        latest:
+          type: array
+          description: Those of them who wrote last, latest first, at most 10; without those Cobranch doesn't know, or the viewer may not see.
+          items:
+            $ref: "#/components/schemas/Principal"
     OverviewIssues:
       type: object
       description: The organization's open issues, and those opened in the period, of those the viewer reads and epics left out; absent for a viewer who reads none of its issues.
@@ -14481,6 +15384,59 @@ components:
             date:
               type: string
               description: The day, such as 2026-11-05.
+    OverviewAgent:
+      type: object
+      description: "One agent's share of the period's figures: its tasks queued, and what its tasks' calls cost."
+      required: [agent, tasks, spentUSD]
+      properties:
+        agent:
+          $ref: "#/components/schemas/Principal"
+        tasks:
+          type: integer
+          format: int64
+        spentUSD:
+          type: string
+          description: In US dollars, such as 1.92.
+    OverviewJob:
+      type: object
+      description: "One job's share of the period's figures: its runs that ended, with the minutes they ran, each rounded up to a minute."
+      required: [repository, name, jobMinutes, jobs]
+      properties:
+        repository:
+          type: string
+          description: The slug of the repository that declares it.
+        name:
+          type: string
+          description: The job's name.
+        jobMinutes:
+          type: integer
+          format: int64
+        jobs:
+          type: integer
+          format: int64
+    TaskOutcomes:
+      type: object
+      description: "How a span's tasks stand now: each succeeded, failed, was cancelled or has yet to end."
+      required: [succeededCount, failedCount, cappedCount, cancelledCount, activeCount]
+      properties:
+        succeededCount:
+          type: integer
+          format: int64
+        failedCount:
+          type: integer
+          format: int64
+          description: Those that failed, cappedCount's among them.
+        cappedCount:
+          type: integer
+          format: int64
+          description: Those that failed on spending the most their agent let them.
+        cancelledCount:
+          type: integer
+          format: int64
+        activeCount:
+          type: integer
+          format: int64
+          description: Those still queued, running or waiting.
     OverviewRepository:
       description: One repository's share of the period's figures, with the commits first pushed to it and the branches merged into its main.
       allOf:
@@ -14497,6 +15453,244 @@ components:
             merged:
               type: integer
               format: int64
+    OrganizationSettingsSummary:
+      type: object
+      description: >-
+        How each part of an organization's settings stands, in a few counts each. A part that takes a permission of its
+        own is absent for a viewer without it.
+      required: [members, roles, usage, agents, reviewers, models]
+      properties:
+        members:
+          $ref: "#/components/schemas/MembersSummary"
+        roles:
+          $ref: "#/components/schemas/RolesSummary"
+        apiKeys:
+          $ref: "#/components/schemas/APIKeysSummary"
+          description: Absent without org.principals.manage.
+        connectedApps:
+          $ref: "#/components/schemas/ConnectedAppsSummary"
+          description: Absent without org.principals.manage.
+        secrets:
+          $ref: "#/components/schemas/SecretsSummary"
+          description: Absent without secrets.manage.
+        webhooks:
+          $ref: "#/components/schemas/WebhooksSummary"
+          description: Absent without webhooks.manage.
+        usage:
+          $ref: "#/components/schemas/UsageSummary"
+        agents:
+          $ref: "#/components/schemas/AgentsSummary"
+        reviewers:
+          $ref: "#/components/schemas/ReviewersSummary"
+        publication:
+          $ref: "#/components/schemas/PublicationSummary"
+          description: Absent without org.manage.
+        models:
+          $ref: "#/components/schemas/ModelsSummary"
+    RepositorySettingsSummary:
+      type: object
+      description: >-
+        How each part of a repository's settings stands, in a few counts each. A part that takes a permission of its own
+        is absent for a viewer without it.
+      required: [access, mirrors, reviewers]
+      properties:
+        archivePolicy:
+          $ref: "#/components/schemas/ArchivePolicy"
+          description: When Cobranch archives its branches by itself; absent before the first push to main, and while
+            main's /cobranch.yaml doesn't parse.
+        access:
+          $ref: "#/components/schemas/AccessSummary"
+        secrets:
+          $ref: "#/components/schemas/SecretsSummary"
+          description: Its own alone; absent without secrets.manage on the repository.
+        mirrors:
+          $ref: "#/components/schemas/MirrorsSummary"
+        webhooks:
+          $ref: "#/components/schemas/WebhooksSummary"
+          description: Its own alone; absent without webhooks.manage on the repository.
+        reviewers:
+          $ref: "#/components/schemas/ReviewersSummary"
+          description: Its own and its organization's that take it.
+        publication:
+          $ref: "#/components/schemas/PublicationSummary"
+          description: Absent without repo.manage.
+    AccessSummary:
+      type: object
+      description: >-
+        The people, agents and API keys that hold a role which reaches a repository, there or at its organization. Its
+        jobs, delivery targets and mirrors, which may hold Secret reader there, aren't counted.
+      required: [memberCount, agentCount, apiKeyCount]
+      properties:
+        memberCount:
+          type: integer
+          format: int64
+        agentCount:
+          type: integer
+          format: int64
+        apiKeyCount:
+          type: integer
+          format: int64
+    MirrorsSummary:
+      type: object
+      description: A repository's mirrors, but those being deleted.
+      required: [mirrorCount, waitingMirrorCount, failingMirrorCount]
+      properties:
+        mirrorCount:
+          type: integer
+          format: int64
+          description: Its mirrors.
+        waitingMirrorCount:
+          type: integer
+          format: int64
+          description: Those that wait for someone to confirm what their first sync would overwrite.
+        failingMirrorCount:
+          type: integer
+          format: int64
+          description: The active ones whose last sync failed, or whose remote takes others' writes.
+    MembersSummary:
+      type: object
+      description: An organization's people, and those who wait to join.
+      required: [memberCount]
+      properties:
+        memberCount:
+          type: integer
+          format: int64
+          description: Its members.
+        invitationCount:
+          type: integer
+          format: int64
+          description: The invitations nobody accepted yet; absent without org.members.manage.
+        joinRequestCount:
+          type: integer
+          format: int64
+          description: The requests to join that wait for an answer; absent without org.members.manage.
+    RolesSummary:
+      type: object
+      description: The roles an organization grants.
+      required: [roleCount, ownRoleCount]
+      properties:
+        roleCount:
+          type: integer
+          format: int64
+          description: Its roles, the built-in ones and its own.
+        ownRoleCount:
+          type: integer
+          format: int64
+          description: Those of its own.
+    APIKeysSummary:
+      type: object
+      description: An organization's API keys.
+      required: [apiKeyCount, unusedAPIKeyCount]
+      properties:
+        apiKeyCount:
+          type: integer
+          format: int64
+          description: Its API keys.
+        unusedAPIKeyCount:
+          type: integer
+          format: int64
+          description: Those with a secret that still works, though none of theirs was ever used.
+    ConnectedAppsSummary:
+      type: object
+      description: The apps an organization's members let act as them in it.
+      required: [appCount]
+      properties:
+        appCount:
+          type: integer
+          format: int64
+          description: The apps, each once however many members connected it.
+    SecretsSummary:
+      type: object
+      description: An organization's secrets.
+      required: [secretCount]
+      properties:
+        secretCount:
+          type: integer
+          format: int64
+          description: The organization's own secrets, its repositories' left out.
+    WebhooksSummary:
+      type: object
+      description: An organization's webhooks.
+      required: [webhookCount, failingWebhookCount]
+      properties:
+        webhookCount:
+          type: integer
+          format: int64
+          description: The organization's own webhooks, its repositories' left out.
+        failingWebhookCount:
+          type: integer
+          format: int64
+          description: "Those whose newest event that was tried has not been delivered: given up on, or still being tried again."
+    UsageSummary:
+      type: object
+      description: What an organization takes of what its limits cap, as the limit it is nearest to.
+      properties:
+        nearestLimit:
+          $ref: "#/components/schemas/NearestLimit"
+    NearestLimit:
+      type: object
+      description: The limit an organization has used the largest share of, and what it takes of it; absent where no limit applies.
+      required: [resource, amount, limit]
+      properties:
+        resource:
+          type: string
+          enum: [repositories, gitData, artifacts, runArtifacts]
+          x-enum-varnames: [LimitedRepositories, LimitedGitData, LimitedArtifacts, LimitedRunArtifacts]
+          description: What the limit caps, as OrganizationUsage names it.
+        amount:
+          type: integer
+          format: int64
+          description: How many it holds, or the bytes it stores.
+        limit:
+          type: integer
+          format: int64
+          description: The most it may hold or store.
+    AgentsSummary:
+      type: object
+      description: An organization's agents.
+      required: [agentCount]
+      properties:
+        agentCount:
+          type: integer
+          format: int64
+          description: Its agents, its repositories' included and those no longer declared left out.
+    ReviewersSummary:
+      type: object
+      description: An organization's reviewers.
+      required: [reviewerCount, requiredReviewerCount]
+      properties:
+        reviewerCount:
+          type: integer
+          format: int64
+          description: The organization's own reviewers, those its repositories declare left out.
+        requiredReviewerCount:
+          type: integer
+          format: int64
+          description: Those whose agent's approval is required wherever they review.
+    PublicationSummary:
+      type: object
+      description: What stands between an organization and being public.
+      properties:
+        newestCheck:
+          $ref: "#/components/schemas/PublicationCheck"
+          description: The newest check of what publishing the organization would make public of its own; absent before the first.
+    ModelsSummary:
+      type: object
+      description: An organization's model providers, and the models its agents run on.
+      required: [providerCount, brokenProviderCount, usedModelCount]
+      properties:
+        providerCount:
+          type: integer
+          format: int64
+          description: Its model providers.
+        brokenProviderCount:
+          type: integer
+          format: int64
+          description: Those that lost the secret with their API key, so that agents on their models cannot run.
+        usedModelCount:
+          type: integer
+          format: int64
+          description: The models its agents run on.
     AttentionBranch:
       type: object
       description: A branch that needs the viewer, the repository it is of, and why.
@@ -14733,6 +15927,195 @@ components:
           $ref: "#/components/schemas/AutoMerge"
         autoMergeEnded:
           $ref: "#/components/schemas/AutoMergeEnded"
+        stops:
+          $ref: "#/components/schemas/BranchStops"
+    BranchStops:
+      type: object
+      description: >-
+        How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its
+        preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the
+        one they are told in. main has none, and a visitor reads none of an archived branch whose head main doesn't hold.
+      required: [at, push, checks, preview, review, live]
+      properties:
+        at:
+          type: string
+          enum: [push, checks, preview, review, queue, live]
+          description: >-
+            The stop it stands at: the first with a requirement it doesn't meet, queue once it is Ready, and live once it
+            merged.
+        push:
+          $ref: "#/components/schemas/PushStop"
+        checks:
+          $ref: "#/components/schemas/ChecksStop"
+        preview:
+          $ref: "#/components/schemas/PreviewStop"
+        review:
+          $ref: "#/components/schemas/ReviewStop"
+        queue:
+          $ref: "#/components/schemas/QueueStop"
+        live:
+          $ref: "#/components/schemas/LiveStop"
+    StopState:
+      type: string
+      description: >-
+        How one of a branch's stops stands: nothing happened at it yet, a machine or an agent is at work on it, it waits
+        for a person, it went wrong, the branch passed it, or the branch doesn't go through it.
+      enum: [not_started, running, waiting, failed, done, skipped]
+    PushStop:
+      type: object
+      description: >-
+        What a branch brings. It is done once the branch has a commit its base lacks, running until Cobranch works a push
+        out, and waiting while its base requires a linked issue it doesn't have.
+      required: [state, pushedAt, issueMissing]
+      properties:
+        state:
+          $ref: "#/components/schemas/StopState"
+        commitCount:
+          type: integer
+          description: >-
+            How many commits its base lacks, or lacked when it merged; left out until a push works it out, and for a merge
+            Cobranch recorded before it counted them.
+        pushedAt:
+          type: string
+          format: date-time
+          description: When a push last moved it, which archiving or restoring it doesn't.
+        issueMissing:
+          type: boolean
+          description: Whether its base requires a linked issue and it has none.
+    ChecksStop:
+      type: object
+      description: >-
+        The annotations on a branch's head and those its base requires, the deliveries' left out. While its base requires
+        any, they alone decide the state: a failed one it doesn't require is named, and holds nothing back.
+      required: [state, count, passedCount, runningCount, requiredCount, requiredPassedCount, failedNames]
+      properties:
+        state:
+          $ref: "#/components/schemas/StopState"
+        count:
+          type: integer
+          description: How many there are, a required one that hasn't reported included.
+        passedCount:
+          type: integer
+        runningCount:
+          type: integer
+          description: How many run, or wait to.
+        requiredCount:
+          type: integer
+        requiredPassedCount:
+          type: integer
+        failedNames:
+          type: array
+          items:
+            type: string
+          description: Which failed, such as ci/test, the required ones first, each by name.
+    StopEnvironment:
+      type: object
+      description: An environment a branch, or its merge, runs in.
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: The name of its target in /cobranch.yaml, such as production.
+        url:
+          type: string
+          description: Where it answers; left out when its target names no URL.
+    PreviewStop:
+      type: object
+      description: >-
+        The environments a branch is delivered to before it merges. It is done once each of them is at its head, waiting
+        while a member paused one before it, and skipped when it has none.
+      required: [state, environments, paused, tornDown]
+      properties:
+        state:
+          $ref: "#/components/schemas/StopState"
+        environments:
+          type: array
+          items:
+            $ref: "#/components/schemas/StopEnvironment"
+        paused:
+          type: boolean
+          description: Whether a member paused one that isn't at the branch's head.
+        tornDown:
+          type: boolean
+          description: Whether it had environments, and they are gone or going.
+    ReviewStop:
+      type: object
+      description: >-
+        What the reviews of a branch's head say. It is done once what its base requires of them is met, failed when
+        someone asked for changes, running while an agent reads it, waiting for a review or for its comments to be
+        resolved, and skipped when its base requires no review and nobody reviewed it.
+      required: [state, approvalCount, requiredCount, openThreadCount]
+      properties:
+        state:
+          $ref: "#/components/schemas/StopState"
+        approvalCount:
+          type: integer
+          description: How many approvals count, its author's and its pusher's left out.
+        requiredCount:
+          type: integer
+          description: How many its base requires.
+        openThreadCount:
+          type: integer
+          description: How many of its review comments wait to be resolved; 0 while its base doesn't require it.
+        by:
+          description: >-
+            Who its state is about, the latest of them: who approved it once it is done, who asked for changes once it
+            failed, and the agent that reads it while it runs, which a visitor doesn't read. Left out otherwise.
+          allOf:
+            - $ref: "#/components/schemas/Principal"
+    QueueStop:
+      type: object
+      description: >-
+        A branch's way through its base's merge queue. It is running in the queue, waiting while the branch is Ready and
+        its auto-merge is off, failed when the queue took it out at the head it is at, done once it merged, and skipped
+        when it was archived without a merge. Left out for a visitor until the branch merged.
+      required: [state, autoMergeOn, testing]
+      properties:
+        state:
+          $ref: "#/components/schemas/StopState"
+        autoMergeOn:
+          type: boolean
+        position:
+          type: integer
+          description: Its place in the queue, from 1; left out outside it.
+        since:
+          type: string
+          format: date-time
+          description: When it entered the queue; left out outside it.
+        testing:
+          type: boolean
+          description: Whether the queue runs its jobs on main with it now.
+        message:
+          type: string
+          description: Why the queue took it out; left out unless it failed.
+        mergedBy:
+          $ref: "#/components/schemas/Principal"
+        mergedAt:
+          type: string
+          format: date-time
+          description: When it merged; left out before.
+    LiveStop:
+      type: object
+      description: >-
+        The environments that follow a branch's base, where its merge runs. Not started until it merges, it is then
+        running until each of them held the merge, waiting while a member paused one that doesn't, failed when a delivery
+        to one gave up or its workloads fail, and done from then on. It is skipped when no environment follows its base.
+      required: [state, environments, paused]
+      properties:
+        state:
+          $ref: "#/components/schemas/StopState"
+        environments:
+          type: array
+          items:
+            $ref: "#/components/schemas/StopEnvironment"
+        paused:
+          type: boolean
+          description: Whether a member paused one of them before it held the merge.
+        since:
+          type: string
+          format: date-time
+          description: >-
+            When each of them held its merge; left out before, and for a branch that merged before Cobranch recorded it.
     AutoMerge:
       type: object
       description: >-
@@ -15029,9 +16412,13 @@ components:
       type: object
       description: >-
         A branch linked to an issue, of a repository the viewer reads: the commit it is at, its status as a request to
-        merge while a push has worked it out, its stage, and its link. A deleted branch stays linked.
-      required: [repository, name, head, deleted, stage, verb, linkOrigin, verbOrigin, linkedAt]
+        merge while a push has worked it out, its stage and its stops, and its link. A deleted branch stays linked.
+      required: [number, repository, name, head, deleted, stage, verb, linkOrigin, verbOrigin, linkedAt]
       properties:
+        number:
+          type: integer
+          format: int32
+          description: Its running number in its repository, which it keeps for good, deleted too.
         repository:
           $ref: "#/components/schemas/IssueRepository"
         name:
@@ -15046,6 +16433,8 @@ components:
           type: boolean
         stage:
           $ref: "#/components/schemas/BranchStage"
+        stops:
+          $ref: "#/components/schemas/BranchStops"
         verb:
           $ref: "#/components/schemas/LinkVerb"
         linkOrigin:
@@ -15157,6 +16546,8 @@ components:
           $ref: "#/components/schemas/BranchDescription"
         autoMergeEnded:
           $ref: "#/components/schemas/AutoMergeEnded"
+        stops:
+          $ref: "#/components/schemas/BranchStops"
     BranchDescription:
       type: object
       description: >-
@@ -15443,6 +16834,53 @@ components:
           $ref: "#/components/schemas/Push"
         branch:
           $ref: "#/components/schemas/CommitBranch"
+        landing:
+          $ref: "#/components/schemas/CommitLanding"
+    CommitLanding:
+      type: object
+      description: >-
+        How a commit came into main: with the push that moved main to commitSHA, as part of its branch's merge. Its
+        branch needn't be the one that held the commit first. A commit read by itself, in a history or in a blame has
+        it, while main holds the commit.
+      required: [at, commitSHA, commitCount, approvals]
+      properties:
+        at:
+          type: string
+          format: date-time
+          description: When main moved.
+        by:
+          description: Who merged it, or pushed it to main; absent once they are gone.
+          allOf:
+            - $ref: "#/components/schemas/Actor"
+        commitSHA:
+          type: string
+          description: The commit main came to, the merge commit, or the branch's head when it merged by a fast-forward.
+        branch:
+          description: The branch whose merge brought it; absent for a commit pushed to main itself, for one a push of several merges doesn't tell the branch of, and once the branch was deleted for good.
+          allOf:
+            - $ref: "#/components/schemas/CommitBranch"
+        commitCount:
+          type: integer
+          description: How many of main's commits came with that push, the merge commits of the branches it merged left out.
+        approvals:
+          type: array
+          description: The approvals that counted at the head merged, the oldest first; none when the push merged no branch, and for a visitor once main no longer holds that head.
+          items:
+            $ref: "#/components/schemas/CommitApproval"
+        liveSince:
+          type: string
+          format: date-time
+          description: Since when every environment that follows main holds the merge; absent until one does, for a merge nobody recorded the delivery of, and once the branch was deleted for good.
+    CommitApproval:
+      type: object
+      description: A review that approved a merge's head, with who submitted it and when.
+      required: [by, at]
+      properties:
+        by:
+          $ref: "#/components/schemas/Actor"
+        at:
+          type: string
+          format: date-time
     NumberedBranch:
       type: object
       description: >-
@@ -15467,12 +16905,17 @@ components:
     CommitBranch:
       type: object
       description: >-
-        The branch that brought a commit, live or archived: the one the push that first brought the commit brought it
-        to, where the conversation and the reviews behind it are. A live one is read at branches/{name}, an archived
-        one at archived-branches/{archivedBranchID}. A commit leaves it out when its first push moved no branch to it, as a tag's
-        commits, or when the branch was deleted for good.
-      required: [id, name, archived]
+        The branch that brought a commit, live or archived, where the conversation and the reviews behind it are. A
+        commit's branch is the one the push that first brought the commit brought it to, and its landing's the one
+        whose merge brought it into main. A live one is read at branches/{name}, an archived one at
+        archived-branches/{archivedBranchID}. A commit leaves it out when its first push moved no branch to it, as a
+        tag's commits, or when the branch was deleted for good.
+      required: [number, id, name, archived]
       properties:
+        number:
+          type: integer
+          format: int32
+          description: Its running number in the repository.
         id:
           type: string
           format: uuid
@@ -15483,6 +16926,13 @@ components:
         archived:
           type: boolean
           description: Whether it is archived.
+        issues:
+          type: array
+          description: >-
+            The issues it works on that the viewer reads, those it fixes first, each by number. Only the branches of a
+            commit read by itself, in a history or in a blame have them.
+          items:
+            $ref: "#/components/schemas/RelatedIssue"
     Person:
       type: object
       description: A commit's author or committer as the commit writes them.
@@ -15681,7 +17131,7 @@ components:
           description: Whether everyone who can read the issue may open it.
     RelatedIssue:
       type: object
-      description: The other issue of a relation.
+      description: An issue that something else names, the other issue of a relation, or one that the branch behind a commit works on.
       required: [number, identifier, title, status]
       properties:
         number:
@@ -15904,7 +17354,7 @@ components:
     Drive:
       type: object
       description: One agent's work on one issue, from its assignment until the issue closes or is assigned away. Its tasks do the work, one at a time.
-      required: [id, agent, state, plans, createdAt, updatedAt, version]
+      required: [id, agent, state, plans, spentUSD, createdAt, updatedAt, version]
       properties:
         id:
           type: string
@@ -15948,6 +17398,11 @@ components:
             $ref: "#/components/schemas/DrivePlan"
         notes:
           $ref: "#/components/schemas/DriveNotes"
+        spentUSD:
+          type: string
+          description: >-
+            What the calls of all of its tasks cost so far, ended ones too and those the viewer doesn't read, in US
+            dollars such as 3.10.
         createdAt:
           type: string
           format: date-time
@@ -16089,8 +17544,12 @@ components:
     IssueBranchSummary:
       type: object
       description: A branch linked to an issue, as the issue shows it, with how far it got. A deleted branch stays linked.
-      required: [repository, name, deleted, stage]
+      required: [number, repository, name, deleted, stage]
       properties:
+        number:
+          type: integer
+          format: int32
+          description: Its running number in its repository, which it keeps for good, deleted too.
         repository:
           type: object
           required: [id, slug]
@@ -16102,10 +17561,14 @@ components:
               type: string
         name:
           type: string
+        status:
+          $ref: "#/components/schemas/BranchStatus"
         deleted:
           type: boolean
         stage:
           $ref: "#/components/schemas/BranchStage"
+        stops:
+          $ref: "#/components/schemas/BranchStops"
     IssueFilter:
       type: object
       description: >-
@@ -16730,7 +18193,7 @@ components:
     ProfileOrganization:
       type: object
       description: An organization a profile's person or agent belongs to.
-      required: [id, slug, name]
+      required: [id, slug, name, roles]
       properties:
         id:
           type: string
@@ -16739,6 +18202,11 @@ components:
           type: string
         name:
           type: string
+        roles:
+          type: array
+          description: The roles they hold at the organization, by name.
+          items:
+            $ref: "#/components/schemas/Role"
     Push:
       type: object
       description: The push that first brought a commit; getCommit alone answers it.
@@ -17279,7 +18747,7 @@ components:
           $ref: "#/components/schemas/RunState"
         reason:
           type: string
-          description: Why it waits, failed or was cancelled; empty otherwise. A visitor reads it without the secrets it names, nor the repository a grant on one may be made on.
+          description: Why it waits, failed or was cancelled, or how it succeeded; what its job said of itself stands in place of how it succeeded, and before why it failed. Empty while it runs, unless its pod waits. A visitor reads it without the secrets it names, nor the repository a grant on one may be made on.
         startProblem:
           description: Its start, which the controller tried and failed, and tries again, while the run is queued, or its pod, which the cluster hasn't started, while it runs; absent without one.
           allOf:
@@ -17377,6 +18845,29 @@ components:
       type: string
       description: Where a run stands. Waiting runs wait for a member to start them; queued ones for the controller.
       enum: [waiting, queued, running, succeeded, failed, cancelled]
+    RunCounts:
+      type: object
+      description: How a repository's runs stand, whatever the filters keep; on the first page of its runs alone.
+      required: [waitingCount, queuedCount, runningCount, succeededCount, failedCount, cancelledCount]
+      properties:
+        waitingCount:
+          type: integer
+          description: How many wait for a member to start them.
+        queuedCount:
+          type: integer
+          description: How many are queued.
+        runningCount:
+          type: integer
+          description: How many run now.
+        succeededCount:
+          type: integer
+          description: How many ended in the last 24 hours and succeeded.
+        failedCount:
+          type: integer
+          description: How many ended in the last 24 hours and failed.
+        cancelledCount:
+          type: integer
+          description: How many were cancelled in the last 24 hours.
     RunTrigger:
       type: object
       description: The event that queued a run.
@@ -17631,6 +19122,10 @@ components:
         branch:
           type: string
           description: The branch's short name; absent for an environment that delivers tags, which has no branch.
+        branchNumber:
+          type: integer
+          format: int32
+          description: The running number in the repository, such as 412 for kfirs/website#412, of the live branch of its name, or, while the environment is torn down, of the one archived last; absent for an environment that delivers tags, and for a candidate of the merge queue.
         tag:
           type: string
           description: The tag an environment that delivers tags was last given, which its next delivery runs; absent for a branch's environment. An environment has exactly one of branch and tag.
@@ -18660,6 +20155,10 @@ components:
         roleName:
           type: string
           description: The role's name; empty once a custom role it offered is gone.
+        invitedBy:
+          description: Who made the invitation; absent once they are gone.
+          allOf:
+            - $ref: "#/components/schemas/Principal"
         createdAt:
           type: string
           format: date-time
@@ -19552,6 +21051,11 @@ components:
         updatedAt:
           type: string
           format: date-time
+        access:
+          type: array
+          description: Who holds Secret reader on the secret itself, by name, in a list of secrets; absent from a secret read alone, whose listSecretAccess says it. Grants on its repository and at the organization reach it too.
+          items:
+            $ref: "#/components/schemas/Grantee"
     SecretList:
       type: object
       required: [secrets]
@@ -19878,6 +21382,37 @@ components:
         updatedAt:
           type: string
           format: date-time
+        lastDelivery:
+          $ref: "#/components/schemas/WebhookLastDelivery"
+        failingSince:
+          type: string
+          format: date-time
+          description: >-
+            When the oldest event that failed since the last one delivered was queued, in a list of webhooks; absent
+            unless its last call failed.
+    WebhookLastDelivery:
+      type: object
+      description: >-
+        How a webhook's last call went, in a list of webhooks: the delivery of its newest event that was tried; absent
+        when it was never called, and from a webhook read alone, whose listWebhookDeliveries says it.
+      required: [state, attemptedAt]
+      properties:
+        state:
+          $ref: "#/components/schemas/WebhookDeliveryState"
+        dueAt:
+          type: string
+          format: date-time
+          description: When a pending delivery is tried next.
+        attemptedAt:
+          type: string
+          format: date-time
+          description: When the receiver was called.
+        statusCode:
+          type: integer
+          description: What the receiver answered; absent when no answer came.
+        reason:
+          type: string
+          description: Why the call failed; absent when it didn't.
     WebhookList:
       type: object
       required: [webhooks]
@@ -20392,6 +21927,9 @@ components:
         username:
           type: string
           description: The username that names them installation-wide, a person's or an agent's; absent for any other principal and for one that holds none.
+        repository:
+          type: string
+          description: The slug of the repository that a job, a delivery target, a mirror or a repository's agent belongs to; absent for any other principal, and where the viewer doesn't read the repository.
     ArtifactKind:
       type: string
       description: >-
@@ -20458,6 +21996,23 @@ components:
         branch:
           type: string
           description: The branch it came from; empty for none.
+        branchNumber:
+          type: integer
+          description: >-
+            The number of that branch in its repository, absent for none and for a name no branch had; getArtifact and
+            updateArtifact alone answer it.
+        issues:
+          type: array
+          description: >-
+            The issues it is on that the caller reads, the first it was added to first; getArtifact and updateArtifact
+            alone answer them.
+          items:
+            $ref: "#/components/schemas/ArtifactIssue"
+        grantCount:
+          type: integer
+          description: >-
+            How many principals hold a role on it itself, its owner and the agent that wrote it among them, as
+            getArtifactAccess lists them; absent for a caller without org.read, such as a visitor, or who may only list it.
         head:
           type: integer
           format: int32
@@ -20494,6 +22049,21 @@ components:
           format: uuid
         slug:
           type: string
+    ArtifactIssue:
+      type: object
+      description: An issue an artifact is on.
+      required: [number, identifier, title, status]
+      properties:
+        number:
+          type: integer
+        identifier:
+          type: string
+          description: Its organization's issue key and its number, such as ACME-42.
+        title:
+          type: string
+          description: Its subject line, one line of Markdown.
+        status:
+          $ref: "#/components/schemas/IssueStatus"
     ArtifactList:
       type: object
       required: [artifacts]
@@ -20620,7 +22190,7 @@ components:
     ArtifactAccess:
       type: object
       description: Who reaches an artifact; grants on its repository and at its organization reach it too.
-      required: [repositoryAccess, organizationAccess, publicAccess, grants]
+      required: [repositoryAccess, organizationAccess, publicAccess, grants, memberCount, agentCount]
       properties:
         repositoryAccess:
           $ref: "#/components/schemas/ArtifactReach"
@@ -20632,6 +22202,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ArtifactGrant"
+        memberCount:
+          type: integer
+          description: >-
+            How many of the organization's members read it, whichever way it reaches them: a role on it, on its owner, on
+            its repository or at its organization, an audience, or an issue it is open on. Its public audience counts nobody.
+        agentCount:
+          type: integer
+          description: How many of the organization's agents read it, counted the same way.
     ArtifactGrant:
       type: object
       description: A role a principal holds on an artifact itself.
@@ -21573,6 +23151,12 @@ components:
           description: The branch of that repository it works on; absent for none.
         branch:
           type: string
+        branchNumber:
+          type: integer
+          format: int32
+          description: That branch's number in the repository; absent for none.
+        issue:
+          $ref: "#/components/schemas/TaskIssue"
         threadID:
           type: string
           format: uuid
@@ -21634,10 +23218,30 @@ components:
         cap:
           type: string
           description: The most it may spend, its agent's cap, in US dollars; absent for none. It fails once it reaches it.
+        capReached:
+          type: boolean
+          description: Whether it failed on spending the most its agent let it, whatever the cap is now; absent for one that didn't.
         version:
           type: integer
           format: int64
           description: Counts its changes from 1. Its ETag is this number and a digest of how it reads, which its people's, its agent's and its repository's names shape too, in quotes; If-Match names it, or this number alone in quotes, to refuse a change made meanwhile.
+    TaskIssue:
+      type: object
+      description: The issue a task is about, whether it works on it or talks in its chat; absent for none, and for an issue deleted since.
+      required: [number, identifier, title, taskIndex]
+      properties:
+        number:
+          type: integer
+        identifier:
+          type: string
+          description: Its organization's issue key and its number, such as ACME-42.
+        title:
+          type: string
+          description: Its subject line, one line of Markdown.
+        taskIndex:
+          type: integer
+          format: int64
+          description: "Which of the issue's tasks this one is, by number: 1 for its first."
     MyTask:
       type: object
       description: >-
@@ -21804,7 +23408,7 @@ components:
     AgentSpend:
       type: object
       description: What one of an organization's agents spent in a month, with the model it runs on and the cap it puts on each task now.
-      required: [agent, tasks, failedOnCap, active, spentUSD]
+      required: [agent, tasks, outcomes, failedOnCap, active, spentUSD]
       properties:
         agent:
           $ref: "#/components/schemas/Principal"
@@ -21821,14 +23425,18 @@ components:
           type: integer
           format: int64
           description: Its tasks queued in the month.
+        outcomes:
+          description: How those tasks stand now.
+          allOf:
+            - $ref: "#/components/schemas/TaskOutcomes"
         failedOnCap:
           type: integer
           format: int64
-          description: Those of them that failed having spent its cap.
+          description: Those of them that failed having spent its cap, as outcomes says too.
         active:
           type: integer
           format: int64
-          description: Those of them still queued, running or waiting.
+          description: Those of them still queued, running or waiting, as outcomes says too.
         spentUSD:
           type: string
           description: What its calls in the month cost.

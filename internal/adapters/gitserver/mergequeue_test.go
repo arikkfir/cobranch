@@ -148,6 +148,9 @@ func checkOpenCandidate(t *testing.T, q queueSetup) string {
 	if status := query[*string](t, q.s.pool, "SELECT status FROM branches WHERE repo_id = $1 AND name = 'cobranch/queue/1'", website); status != nil {
 		t.Errorf("the hidden branch's status = %s, want none", *status)
 	}
+	if paths := changedPaths(t, q.s, "cobranch/queue/1"); !slices.Equal(paths, []string{"feature.txt"}) {
+		t.Errorf("the hidden branch's changed paths = %v, want feature's alone", paths)
+	}
 	if brought := broughtBy(t, q, sha); brought != "" {
 		t.Errorf("candidate #1's commit came with %q, want no branch while it is under test", brought)
 	}
@@ -373,16 +376,12 @@ func TestMergeQueueDropped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	open, err := store.OpenBranches(t.Context(), []uuid.UUID{website}, 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	i := slices.IndexFunc(open, func(b code.RepoBranch) bool { return b.Name == "feature" })
-	if i < 0 {
-		t.Fatal("OpenBranches() lacks feature")
+	among, err := store.BranchesAmong(t.Context(), []uuid.UUID{website}, []uuid.UUID{b.ID})
+	if err != nil || len(among) != 1 {
+		t.Fatalf("BranchesAmong() = %+v, %v; want feature", among, err)
 	}
 	// Every answer that holds feature's auto-merge says where it stands in the queue.
-	for answer, am := range map[string]*code.AutoMerge{"Branch": b.AutoMerge, "AutoMergeOf": am, "OpenBranches": open[i].AutoMerge} {
+	for answer, am := range map[string]*code.AutoMerge{"Branch": b.AutoMerge, "AutoMergeOf": am, "BranchesAmong": among[0].AutoMerge} {
 		if am == nil || am.Queue == nil || am.Queue.Position != 1 || am.Queue.Candidate == nil || am.Queue.Candidate.Number != 2 {
 			t.Errorf("%s(): feature's auto-merge = %+v; want first in the queue with candidate #2", answer, am)
 		}
@@ -443,14 +442,15 @@ func TestMergeQueueWithoutSettings(t *testing.T) {
 	}
 }
 
-// TestMergeQueueRuns checks that a candidate runs the jobs a push of its branch runs, each knowing the candidate, and
-// that its runs are cancelled once it is ejected.
+// TestMergeQueueRuns checks that a candidate runs the jobs a push of its branch runs, each knowing the candidate, that
+// one whose paths the merge doesn't touch passes without a run, and that its runs are cancelled once it is ejected.
 func TestMergeQueueRuns(t *testing.T) {
 	t.Parallel()
 	q := queueFeature(t, true, "news.txt")
 	mustGit(t, q.dir, "checkout", "-q", "main")
 	commit(t, q.dir, "cobranch.yaml", requireAnnotation+"jobs:\n  feature-only:\n    on: {push: {branches: [feature]}}\n    script: make\n"+
-		"  main-only:\n    on: {push: {branches: [main]}}\n    script: make\n")
+		"  main-only:\n    on: {push: {branches: [main]}}\n    script: make\n"+
+		"  news-only:\n    on: {push: {branches: [feature], paths: [news.txt]}}\n    script: make\n")
 	mustGit(t, q.dir, "push", "-q", q.s.bypassURL(), "main")
 	q.s.process()
 	q.next(t) // builds candidate #1, with main's jobs merged in
@@ -460,6 +460,10 @@ func TestMergeQueueRuns(t *testing.T) {
 		t.Fatalf("the candidate's runs = %q, want feature-only queued for feature", jobsRun)
 	}
 	sha, _, _, _ := q.candidate(t, 1)
+	if skipped := query[string](t, q.s.pool, "SELECT coalesce((SELECT status || ': ' || summary FROM annotations WHERE repo_id = $1 AND sha = $2 AND name = 'news-only'), '')",
+		website, sha); skipped != "successful: Skipped: the change touches none of its paths" {
+		t.Errorf("news-only's annotation on the candidate = %q, want it skipped", skipped)
+	}
 	annotate(t, q.s, sha, code.AnnotationFailed)
 	q.next(t) // ejects it
 	if state := query[string](t, q.s.pool, "SELECT state FROM job_runs WHERE repo_id = $1 AND ref = 'refs/heads/cobranch/queue/1'", website); state != "cancelled" {

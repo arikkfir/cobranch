@@ -1,8 +1,8 @@
 // Tests of how long a run or a delivery has left, estimated from how its job's runs or its target's deliveries usually
-// do, and of how often they succeeded (lib/format.js, lib/runs.js, lib/environments.js, lib/delivery.js). Run with
+// do, and of how often they succeeded (lib/format.js, lib/runs.js, lib/deliveries.js). Run with
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 
 // Element is as much of a DOM element as lib/dom.js's h and lib/icons.js's icon use.
 class Element {
@@ -24,20 +24,17 @@ globalThis.addEventListener = () => {};
 // lib/router.js reports page views every 30 seconds. This test shows no pages, and the timer would keep it running.
 globalThis.setInterval = () => 0;
 const { secondsLeft, successRates, timeLeft } = await import("../public/assets/lib/format.js");
-const { ratesLine, runLeft, waitedThenRan } = await import("../public/assets/lib/runs.js");
-const { deliveryLeft, deliveryWaitedThenRan } = await import("../public/assets/lib/environments.js");
-const { metaLine } = await import("../public/assets/lib/delivery.js");
+const { runLeft, waitedThenRan } = await import("../public/assets/lib/runs.js");
+const { deliveryLeft, deliveryWaitedThenRan } = await import("../public/assets/lib/deliveries.js");
 
-// textOf is what an element says: its text and its children's, in order.
-const textOf = (el) => (typeof el === "string" ? el : el.children.map(textOf).join(""));
-
+// The clock stands still, so that however slow the machine is, a time that is said in seconds is the one that a test names.
+mock.timers.enable({ apis: ["Date"], now: Date.now() });
 // ago is the moment s seconds before now.
 const ago = (s) => new Date(Date.now() - s * 1000).toISOString();
 
 // usual is an estimate: what waits 40 seconds and runs 250 on average.
 const usual = { days: 7, successCount: 12, failureCount: 1, waitSeconds: 40, runSeconds: 250 };
 const pod = { kind: "pod" };
-const at = { commit: () => "#", branchPage: () => "#", branchIcon: () => "", environment: () => "#" };
 
 test("secondsLeft", async (t) => {
   const now = Date.parse("2026-12-25T12:00:00Z");
@@ -98,15 +95,6 @@ test("successRates", async (t) => {
   for (const c of cases) await t.test(c.name, () => assert.equal(successRates(c.performance, c.nouns), c.want));
 });
 
-test("ratesLine", async (t) => {
-  await t.test("a line of its own", () => {
-    const line = ratesLine([{ days: 7, successCount: 1, failureCount: 1 }], ["run", "runs"]);
-    assert.equal(line.className, "run-meta");
-    assert.equal(textOf(line), "Success rate: 50% of 2 runs in 7 days");
-  });
-  await t.test("no line when none ended", () => assert.equal(ratesLine([{ days: 7, successCount: 0, failureCount: 0 }], ["run", "runs"]), null));
-});
-
 test("a run says how long it has left", async (t) => {
   const stalled = { reason: "The cluster has no node for its pod", stalled: true };
   const cases = [
@@ -150,15 +138,4 @@ test("a delivery says how long it has left", async (t) => {
       assert.equal(deliveryWaitedThenRan(c.d), c.words);
     });
   }
-});
-
-test("a delivery's line says how long it has left", async (t) => {
-  const short = { ...usual, waitSeconds: 60, runSeconds: 60 };
-  const cases = [
-    { name: "one that waits says it after when it was queued", d: { state: "queued", queuedAt: ago(20), estimate: short }, want: /queued just now · about 2 min left $/ },
-    { name: "one that applies says it after how long it ran", d: { state: "applying", queuedAt: ago(52), startedAt: ago(40), estimate: short },
-      want: /waited 12 s · ran 40 s · about 20 s left $/ },
-    { name: "one that waits, without an estimate", d: { state: "queued", queuedAt: ago(20) }, want: /queued just now $/ },
-  ];
-  for (const c of cases) await t.test(c.name, () => assert.match(textOf(metaLine(at, { trigger: "push", ...c.d }, null)), c.want));
 });

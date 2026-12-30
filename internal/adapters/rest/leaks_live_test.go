@@ -39,6 +39,7 @@ func followed(t *testing.T, s *leakStack) []string {
 	return []string{
 		acme + "/repos", acme + "/issues", acme + "/issues/2", acme + "/issues/2/branches", acme + "/issues/2/activity", acme + "/artifacts",
 		websitePath, websitePath + "/branches", websitePath + "/branches/main", websitePath + "/archived-branches", archived,
+		archived + "/deliveries",
 		websitePath + "/commits?ref=main", websitePath + "/commits/" + sha + "/annotations", websitePath + "/commits/" + sha + "/reviews",
 		websitePath + "/runs", websitePath + "/environments", environment, environment + "/objects", environment + "/deliveries",
 		websitePath + "/targets", websitePath + "/artifacts",

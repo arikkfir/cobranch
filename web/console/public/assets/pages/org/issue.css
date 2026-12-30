@@ -1,0 +1,141 @@
+/* An issue's page: its head, the card that says where it is, its text, and under them its relations, its files and what
+   happened to it, one under another. The components draw everything else. */
+.page:has(> .issue-head) { gap: var(--space-32); }
+.issue-head { display: flex; flex-direction: column; gap: var(--space-16); }
+@media screen and (min-width: 768px) { .issue-head { padding-top: var(--space-10); } }
+.issue-text { max-width: 760px; }
+
+/* Its properties side by side, each a Value button, whose room its hover takes stands out of the page's column, or the same
+   without a menu. */
+.issue-facts { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-inline: calc(-1 * var(--space-12)); }
+.issue-fact { display: inline-flex; align-items: center; gap: var(--space-6); max-width: 100%; box-sizing: border-box; min-height: var(--size-control-sm); padding: 0 var(--space-12); color: var(--color-fg-default); font: var(--text-small-medium); }
+.issue-fact > .icon { width: var(--space-14); height: var(--space-14); }
+.issue-fact-opened { display: block; padding-block: var(--space-6); color: var(--color-fg-subtle); font: var(--text-small-regular); }
+.issue-facts code, .issue-fact-opened > *, .issue-event-words > * { color: inherit; font: inherit; }
+.issue-size-name { color: var(--color-fg-subtle); font: var(--text-small-regular); }
+
+/* Where it is: the sentence, the stops, whose discs stand under the sentence's first letter, and the branches. */
+.issue-standing { display: flex; flex-direction: column; gap: var(--space-20); padding: var(--space-24) var(--space-28) var(--space-20); }
+.issue-standing-link { color: inherit; text-decoration: none; }
+.issue-standing-link:hover { text-decoration: underline; }
+.issue-standing-blocker { color: var(--color-status-danger-fg); font: var(--text-lead-semibold); letter-spacing: var(--text-lead-semibold-tracking); }
+.issue-stops { margin-left: calc(-1 * var(--space-10)); }
+
+/* Where an epic is: the sentence, a part of the bar for each of its issues, over its key and its status where the parts are few, or
+   else over how many there are of each status, and what the epic waits for. */
+.epic-ask { color: var(--tone-fg); font: var(--text-lead-semibold); letter-spacing: var(--text-lead-semibold-tracking); }
+.epic-bar { display: flex; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.epic-bar-named { gap: var(--space-6); }
+.epic-part { flex: 1 1 0; min-width: 0; }
+.epic-part::before { content: ""; display: block; height: var(--space-8); border-radius: var(--radius-full); background: var(--tone-solid, var(--color-border-strong)); }
+.epic-part-agent::before { background: var(--color-status-ai-solid); }
+.epic-part-merged::before { opacity: 0.55; }
+.epic-part-says { display: flex; align-items: center; gap: var(--space-6); margin-top: var(--space-8); overflow: hidden; color: var(--color-fg-default); font: var(--text-code-small-regular); white-space: nowrap; }
+.epic-part-says > code { font: inherit; }
+.epic-part-status { min-width: 0; overflow: hidden; color: var(--color-fg-subtle); font: var(--text-caption-regular); text-overflow: ellipsis; }
+.epic-counts { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-16); margin: 0; padding: 0; list-style: none; color: var(--color-fg-muted); font: var(--text-caption-regular); }
+.epic-bar-named + .epic-counts { display: none; }
+.epic-count { display: flex; align-items: center; gap: var(--space-6); }
+.epic-foot { margin: 0; padding-top: var(--space-12); border-top: 1px solid var(--color-border-default); color: var(--color-fg-subtle); font: var(--text-small-regular); }
+/* An epic's description folds after eight lines. */
+.issue-text-folded { max-height: calc(8 * var(--space-24)); overflow: hidden; }
+.issue-text-folded:not(:has(+ [hidden])) { mask-image: linear-gradient(currentcolor calc(100% - var(--space-24)), transparent); }
+
+/* The branches of an issue, a row each, whose stops and words stand under each other. A row pointed at stands on a ground that
+   is wider than the row, and shows what takes it off, as a finger always sees it. */
+.issue-branches { display: flex; flex-direction: column; gap: var(--space-4); padding-top: var(--space-16); border-top: 1px solid var(--color-border-default); }
+.issue-branches-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); min-height: var(--size-control-xs); }
+.issue-branches-title { margin: 0; color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
+.issue-branches-none { margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
+.issue-branch-rows { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, auto); gap: var(--space-4) 0; margin: 0; padding: 0; list-style: none; }
+.issue-branch { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; margin-inline: calc(-1 * var(--space-12)); padding: var(--space-12); border-radius: var(--radius-xl); }
+.issue-branch-name { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
+.issue-branch-link { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-bold); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.issue-branch-link:hover { text-decoration: underline; }
+.issue-branch-code { flex: none; color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
+.issue-branch-stops { grid-column: 2; margin-left: var(--space-14); }
+.issue-branch-standing { grid-column: 3; justify-self: start; margin-left: var(--space-14); white-space: nowrap; }
+.issue-branch-standing:not(.issue-branch-stops + *) { grid-column: 2 / 4; justify-self: end; }
+.issue-branch > .issue-row-action { grid-column: 4; margin: calc(-1 * var(--space-4)) 0 calc(-1 * var(--space-4)) var(--space-14); }
+.issue-row-action { opacity: 0; }
+@media (hover: none) { .issue-row-action { opacity: 1; } }
+:is(.issue-branch, .issue-relation, .issue-file):is(:hover, :focus-within) { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
+:is(.issue-branch, .issue-relation, .issue-file):is(:hover, :focus-within, :has([aria-expanded="true"], [aria-busy="true"])) > .issue-row-action { opacity: 1; }
+
+/* A section under the text: its title, a few quiet words and what adds to it, over its rows. */
+.issue-section { position: relative; }
+.issue-section-head { display: flex; align-items: center; gap: var(--space-12); min-height: var(--size-control-lg); margin-bottom: var(--space-8); }
+.issue-section-meta { color: var(--color-fg-subtle); font: var(--text-body-regular); }
+.issue-section-action { margin-left: auto; }
+.issue-section-note { margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
+.issue-section-cover { position: absolute; inset: calc(-1 * var(--space-12)); z-index: var(--layer-part); display: flex; align-items: center; justify-content: center; gap: var(--space-8);
+  border: 2px dashed var(--color-status-info-solid); border-radius: var(--radius-2xl); background: linear-gradient(var(--color-status-info-bg) 0 0) var(--color-bg-canvas); color: var(--color-status-info-fg); font: var(--text-body-semibold); }
+
+/* Its relations, a row each: how it relates, then the other issue's status, key, subject line and status in words. */
+.issue-relations { display: grid; grid-template-columns: 92px auto auto minmax(0, 1fr) auto 36px; gap: var(--space-2) 0; margin: 0; padding: 0; list-style: none; }
+.issue-relation { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: var(--size-control-lg); margin-inline: calc(-1 * var(--space-12)); padding-inline: var(--space-12); border-radius: var(--radius-xl); }
+.issue-relation > :not(:first-child, .issue-row-action) { margin-left: var(--space-12); }
+.issue-relation-kind { color: var(--color-fg-subtle); font: var(--text-small-semibold); }
+.issue-relation-blocks > .issue-relation-kind { color: var(--color-status-danger-fg); }
+.issue-relation-key { color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
+.issue-relation-subject { justify-self: start; max-width: 100%; box-sizing: border-box; overflow: hidden; color: var(--color-fg-default); font: var(--text-body-medium); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.issue-relation-subject:hover, .issue-file-name:any-link:hover { text-decoration: underline; }
+.issue-relation-status { justify-self: end; color: var(--color-fg-subtle); font: var(--text-small-regular); }
+.issue-relation > .issue-row-action { grid-column: 6; justify-self: end; }
+
+/* Its files, a row each: a picture of it or its icon, its name, who added it and its size, and who may open it. */
+.issue-files { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.issue-file { display: flex; align-items: center; gap: var(--space-12); min-height: var(--size-control-lg); margin-inline: calc(-1 * var(--space-12)); padding-inline: var(--space-12); border-radius: var(--radius-xl); }
+.issue-file > .icon { flex: none; width: var(--size-icon-sm); height: var(--size-icon-sm); color: var(--color-fg-subtle); }
+.issue-file-picture { flex: none; box-sizing: border-box; width: 40px; height: 28px; border: 1px solid var(--color-border-default); border-radius: var(--radius-sm); background: var(--color-bg-sunken); object-fit: cover; }
+.issue-file-words { display: flex; flex: 1; align-items: center; gap: var(--space-12); min-width: 0; }
+.issue-file-name { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-body-medium); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.issue-file-code { font: var(--text-code-medium); }
+.issue-file-about, .issue-file-openers { flex: none; color: var(--color-fg-subtle); font: var(--text-small-regular); }
+.issue-file-openers { display: inline-flex; align-items: center; gap: var(--space-4); margin-left: auto; }
+.issue-file-openers > .icon { width: var(--space-12); height: var(--space-12); }
+.issue-file > .issue-row-action, .issue-file:not(:has(> .issue-row-action))::after { content: ""; flex: none; width: 36px; }
+.issue-file > .issue-row-action { display: flex; justify-content: flex-end; margin-left: calc(-1 * var(--space-12)); }
+
+/* What happened to it: a dot for each event, on a line from the newest to the first. */
+.issue-events { display: flex; flex-direction: column; gap: var(--space-14); margin: 0; padding: var(--space-4) 0 0; list-style: none; }
+.issue-event { position: relative; display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-16); padding-left: 36px; }
+.issue-event::before { content: ""; position: absolute; top: var(--space-6); left: var(--space-6); width: var(--space-10); height: var(--space-10); border-radius: var(--radius-full); background: var(--tone-solid, var(--color-border-strong)); }
+.issue-event:not(:last-child)::after { content: ""; position: absolute; top: 22px; bottom: calc(-1 * var(--space-14)); left: var(--space-10); width: 2px; border-radius: var(--radius-full); background: var(--color-border-strong); }
+.issue-event-words { min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-body-regular); overflow-wrap: anywhere; }
+.issue-event-code { font: var(--text-code-bold); }
+.issue-event-time { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+
+/* A phone has a card's room at its edges alone, and under a row's name what a wide window has beside it. */
+@media screen and (max-width: 767px) {
+  .issue-standing { gap: var(--space-16); padding: var(--space-16); }
+  .issue-stops { margin-left: 0; }
+  .issue-standing:has(> .epic-bar) { padding: var(--space-20); }
+  .epic-bar-named { gap: var(--space-4); }
+  .epic-bar-named + .epic-counts { display: flex; }
+  .epic-part-says, .epic-more, .epic-foot { display: none; }
+  .issue-branch-rows, .issue-branch { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .issue-branch-rows { gap: var(--space-8) 0; margin-block: calc(-1 * var(--space-4)); }
+  .issue-branch { gap: var(--space-8) 0; padding-block: var(--space-4); }
+  .issue-branch-name { grid-column: 1 / 3; }
+  :is(.issue-branch-verb, .issue-branch-repository) { display: none; }
+  .issue-branch-stops { grid-area: 2 / 1; margin-left: 0; }
+  .issue-branch-standing { grid-area: 2 / 2; }
+  .issue-branch-standing:not(.issue-branch-stops + *) { grid-area: 2 / 1 / auto / 3; justify-self: start; margin-left: 0; }
+  .issue-branch > .issue-row-action { grid-area: 1 / 3 / span 2; }
+  .issue-relations { grid-template-columns: minmax(0, 1fr); }
+  .issue-relation { grid-template-columns: auto auto auto minmax(0, 1fr) 36px; padding-block: var(--space-10); }
+  .issue-relation > :nth-child(2) { grid-area: 1 / 1; margin-left: 0; }
+  .issue-relation > .issue-relation-subject { grid-area: 1 / 2 / auto / 5; margin-left: var(--space-10); }
+  .issue-relation-kind, .issue-relation-key, .issue-relation-status { grid-row: 2; font: var(--text-small-regular); }
+  .issue-relation-kind { grid-column: 2; margin-left: var(--space-10); }
+  .issue-relation > .issue-relation-key { grid-column: 3; margin-left: var(--space-4); }
+  .issue-relation > .issue-relation-status { grid-column: 4; justify-self: start; margin-left: var(--space-4); }
+  .issue-relation-status::before { content: "\00b7\00a0"; }
+  .issue-relation-blocks > :is(.issue-relation-key, .issue-relation-status) { color: var(--color-status-danger-fg); }
+  .issue-relation > .issue-row-action { grid-area: 1 / 5 / span 2; }
+  .issue-file { align-items: flex-start; padding-block: var(--space-10); }
+  .issue-file-words { flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+  .issue-file-name { max-width: 100%; }
+  .issue-file-openers { margin-left: 0; }
+}

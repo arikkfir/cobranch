@@ -10,6 +10,7 @@ import (
 	"strconv"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"cobranch.dev/internal/adapters/postgres/queries"
 	"cobranch.dev/internal/services/publication"
@@ -29,7 +30,7 @@ type rowReader func(ctx context.Context, q Scope, checkedID uuid.UUID, visit fun
 // object store's.
 var rowReaders = map[publication.Source][]rowReader{
 	publication.SourceOrganization: {organizationRows},
-	publication.SourceRepository:   {repositoryRows, archivedBranchRows},
+	publication.SourceRepository:   {repositoryRows, overviewRows, archivedBranchRows},
 	publication.SourceAnnotations:  {annotationRows},
 	publication.SourceJobs:         {runRows},
 	publication.SourceIssues:       {issueRows, labelRows, issueCommentRows},
@@ -144,6 +145,18 @@ func repositoryRows(ctx context.Context, q Scope, repoID uuid.UUID, visit func(p
 	}
 	return visit(publication.Row{Kind: publication.ObjectRepository, ID: repoID, Fields: fields("slug", r.Slug, "name", r.Name,
 		"description", r.Description)})
+}
+
+// overviewRows reads the overview that Cobranch wrote of the repository, a field of the repository's.
+func overviewRows(ctx context.Context, q Scope, repoID uuid.UUID, visit func(publication.Row) error) error {
+	body, err := q.PublishedOverview(ctx, repoID)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return nil
+	case err != nil:
+		return fmt.Errorf("reading the written overview: %w", err)
+	}
+	return visit(publication.Row{Kind: publication.ObjectRepository, ID: repoID, Fields: fields("overview", body)})
 }
 
 func archivedBranchRows(ctx context.Context, q Scope, repoID uuid.UUID, visit func(publication.Row) error) error {

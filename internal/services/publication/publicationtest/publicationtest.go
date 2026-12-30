@@ -6,6 +6,8 @@ package publicationtest
 import (
 	"cmp"
 	"context"
+	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"time"
@@ -234,10 +236,31 @@ func (s *Store) Claim(_ context.Context, lease time.Duration) (publication.Claim
 	return publication.Claimed{Check: s.counted(*c), Attempts: s.Attempts[c.ID], LeaseUntil: s.Leases[c.ID]}, true, nil
 }
 
-// Finish records how the scan of a claimed check ended, if its claim still holds.
-func (s *Store) Finish(_ context.Context, claimed publication.Claimed, r publication.Result) (bool, error) {
+// Release gives a claimed check back unscanned, if its claim still holds.
+func (s *Store) Release(ctx context.Context, claimed publication.Claimed) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := errors.Join(ctx.Err(), s.Fail); err != nil {
+		return false, err
+	}
+	i := s.index(claimed.ID)
+	if i < 0 || !s.Leases[claimed.ID].Equal(claimed.LeaseUntil) {
+		return false, nil
+	}
+	s.Checks[i].State = publication.StatePending
+	s.Checks[i].Version++
+	delete(s.Leases, claimed.ID)
+	s.Due[claimed.ID] = s.Now
+	return true, nil
+}
+
+// Finish records how the scan of a claimed check ended, if its claim still holds.
+func (s *Store) Finish(ctx context.Context, claimed publication.Claimed, r publication.Result) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return false, fmt.Errorf("recording the scan: %w", err)
+	}
 	if s.Fail != nil {
 		return false, s.Fail
 	}

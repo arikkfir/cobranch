@@ -7,7 +7,7 @@
   {{- /* The Console's root: the path of its URL, without its trailing slash, where its files are. */ -}}
   {{- $root := regexReplaceAll "(?i)^[a-z][a-z0-9+.-]*://[^/]*|/$" (env "COBRANCH_CONSOLE_URL") "" }}
   <!-- The small mark (lib/brand.js) in the theme's colours, as the design system's tokens name them: gray/0 on
-       gray/900, and gray/950 on gray/50 in dark mode (favicon.svg); and in its light colours, at 16 to 64 pixels, for
+       gray/900, and gray/850 on gray/50 in dark mode (favicon.svg); and in its light colours, at 16 to 64 pixels, for
        whatever reads no SVG, such as the favicon services that show a site's icon beside a link to it (favicon.ico).
        Files rather than a data: URL, which those services don't read. -->
   <link rel="icon" href="{{ $root }}/favicon.ico" sizes="16x16 32x32 48x48 64x64">
@@ -35,9 +35,10 @@
   <script type="application/json" id="console">{{ dict
     "restURL" (env "COBRANCH_REST_URL") "authURL" (env "COBRANCH_AUTH_URL") "consoleURL" (env "COBRANCH_CONSOLE_URL")
     "gitURL" (env "COBRANCH_GIT_URL") "gitSSHURL" (env "COBRANCH_GIT_SSH_URL") "release" (env "COBRANCH_RELEASE")
-    "files" (dict "" (listFiles "/assets") "lib/" (listFiles "/assets/lib") "pages/" (listFiles "/assets/pages")
+    "files" (dict "" (listFiles "/assets") "ui/" (listFiles "/assets/ui") "lib/" (listFiles "/assets/lib") "lib/ui/" (listFiles "/assets/lib/ui") "lib/sentences/" (listFiles "/assets/lib/sentences")
+      "pages/" (listFiles "/assets/pages") "pages/settings/" (listFiles "/assets/pages/settings")
       "pages/org/" (listFiles "/assets/pages/org") "pages/repo/" (listFiles "/assets/pages/repo")
-      "pages/org/agents/" (listFiles "/assets/pages/org/agents") "pages/org/settings/" (listFiles "/assets/pages/org/settings")
+      "pages/org/activity/" (listFiles "/assets/pages/org/activity") "pages/org/agents/" (listFiles "/assets/pages/org/agents") "pages/org/settings/" (listFiles "/assets/pages/org/settings")
       "pages/repo/settings/" (listFiles "/assets/pages/repo/settings")
       "fonts/" (listFiles "/assets/fonts"))
     | toJson }}</script>

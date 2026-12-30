@@ -20,7 +20,11 @@ func (s *Server) markGenerated(ctx context.Context, dir, base string, files []co
 	if len(files) == 0 {
 		return nil
 	}
-	attributes, err := s.generatedAttributes(ctx, dir, base, files)
+	paths := make([]string, len(files))
+	for i, f := range files {
+		paths[i] = f.Path
+	}
+	attributes, err := s.generatedAttributes(ctx, dir, base, paths)
 	if err != nil {
 		return err
 	}
@@ -61,20 +65,16 @@ func headObject(f code.FileDiff) string {
 	return object
 }
 
-// generatedAttributes reads what the .gitattributes files of tree, a commit or a tree, say of each of files' paths
-// through linguist-generated, with git check-attr; a path missing from the answer said nothing.
-func (s *Server) generatedAttributes(ctx context.Context, dir, tree string, files []code.FileDiff) (map[string]code.GeneratedAttribute, error) {
-	var paths strings.Builder
-	for _, f := range files {
-		paths.WriteString(f.Path + "\x00")
-	}
-	out, err := s.read(ctx, dir, strings.NewReader(paths.String()), "check-attr", "-z", "--stdin", "--source="+tree, "linguist-generated")
+// generatedAttributes reads what the .gitattributes files of tree, a commit or a tree, say of each of paths through
+// linguist-generated, with git check-attr; a path missing from the answer said nothing.
+func (s *Server) generatedAttributes(ctx context.Context, dir, tree string, paths []string) (map[string]code.GeneratedAttribute, error) {
+	out, err := s.read(ctx, dir, strings.NewReader(strings.Join(paths, "\x00")+"\x00"), "check-attr", "-z", "--stdin", "--source="+tree, "linguist-generated")
 	if err != nil {
 		return nil, err
 	}
 	// Each answer is three tokens: the path, the attribute's name and its value.
 	tokens := strings.Split(string(out), "\x00")
-	attributes := make(map[string]code.GeneratedAttribute, len(files))
+	attributes := make(map[string]code.GeneratedAttribute, len(paths))
 	for i := 0; i+2 < len(tokens); i += 3 {
 		attributes[tokens[i]] = code.GeneratedAttributeOf(tokens[i+2])
 	}
@@ -167,33 +167,45 @@ func headReads(objects []string, sizes map[string]int64) (whole, large []string)
 	return whole, large
 }
 
-// readHeads reads count objects of git cat-file --batch's output into heads: each object's header line, then its
-// content, of which it keeps the first code.GeneratedHeadBytes. An object git doesn't find has no head.
+// readHeads reads count objects of git cat-file --batch's output into heads, by their names. An object git doesn't find
+// has no head.
 func readHeads(r *bufio.Reader, count int, heads map[string][]byte) error {
 	for range count {
-		line, err := r.ReadString('\n')
+		object, head, err := readHead(r)
 		if err != nil {
-			return fmt.Errorf("reading an object's header: %w", err)
+			return err
 		}
-		fields := strings.Fields(line)
-		if len(fields) == 2 && fields[1] == "missing" {
-			continue
+		if head != nil {
+			heads[object] = head
 		}
-		if len(fields) != 3 {
-			return fmt.Errorf("git cat-file printed %q", strings.TrimSpace(line))
-		}
-		size, err := strconv.ParseInt(fields[2], 10, 64)
-		if err != nil {
-			return fmt.Errorf("git cat-file printed %q", strings.TrimSpace(line))
-		}
-		head := make([]byte, min(size, code.GeneratedHeadBytes))
-		if _, err := io.ReadFull(r, head); err != nil {
-			return fmt.Errorf("reading object %s: %w", fields[0], err)
-		}
-		if _, err := io.CopyN(io.Discard, r, size-int64(len(head))+1); err != nil { // the rest, and its newline
-			return fmt.Errorf("reading object %s: %w", fields[0], err)
-		}
-		heads[fields[0]] = head
 	}
 	return nil
+}
+
+// readHead reads the next object of git cat-file --batch's output, its header line and then its content, and answers
+// its name and the first code.GeneratedHeadBytes of the content; nil for an object git doesn't find.
+func readHead(r *bufio.Reader) (string, []byte, error) {
+	line, err := r.ReadString('\n')
+	if err != nil {
+		return "", nil, fmt.Errorf("reading an object's header: %w", err)
+	}
+	fields := strings.Fields(line)
+	if len(fields) == 2 && fields[1] == "missing" {
+		return fields[0], nil, nil
+	}
+	if len(fields) != 3 {
+		return "", nil, fmt.Errorf("git cat-file printed %q", strings.TrimSpace(line))
+	}
+	size, err := strconv.ParseInt(fields[2], 10, 64)
+	if err != nil {
+		return "", nil, fmt.Errorf("git cat-file printed %q", strings.TrimSpace(line))
+	}
+	head := make([]byte, min(size, code.GeneratedHeadBytes))
+	if _, err := io.ReadFull(r, head); err != nil {
+		return "", nil, fmt.Errorf("reading object %s: %w", fields[0], err)
+	}
+	if _, err := io.CopyN(io.Discard, r, size-int64(len(head))+1); err != nil { // the rest, and its newline
+		return "", nil, fmt.Errorf("reading object %s: %w", fields[0], err)
+	}
+	return fields[0], head, nil
 }

@@ -94,7 +94,7 @@ func (q *Queries) DeleteBranchLink(ctx context.Context, branchID uuid.UUID, issu
 }
 
 const issueBranches = `-- name: IssueBranches :many
-SELECT b.repo_id, r.slug AS repo_slug, r.name AS repo_name, b.name, b.head, b.status, b.archived_at, b.stage, l.verb, l.link_origin,
+SELECT b.id, coalesce(b.number, 0)::integer AS number, b.repo_id, r.slug AS repo_slug, r.name AS repo_name, b.name, b.head, b.status, b.archived_at, b.stage, l.verb, l.link_origin,
        l.verb_origin, l.linked_at
 FROM branch_issues l
     JOIN branches b ON b.id = l.branch_id
@@ -104,6 +104,8 @@ ORDER BY b.archived_at IS NOT NULL, r.slug, b.name, b.created_at DESC
 `
 
 type IssueBranchesRow struct {
+	ID         uuid.UUID
+	Number     int32
 	RepoID     uuid.UUID
 	RepoSlug   string
 	RepoName   string
@@ -119,7 +121,7 @@ type IssueBranchesRow struct {
 }
 
 // IssueBranches lists the branches linked to an issue, the live ones first, by repository and name, with their
-// repositories, their status as requests to merge, their stages and their links.
+// repositories, their numbers, their status as requests to merge, their stages and their links.
 func (q *Queries) IssueBranches(ctx context.Context, issueID uuid.UUID) ([]IssueBranchesRow, error) {
 	rows, err := q.db.Query(ctx, issueBranches, issueID)
 	if err != nil {
@@ -130,6 +132,8 @@ func (q *Queries) IssueBranches(ctx context.Context, issueID uuid.UUID) ([]Issue
 	for rows.Next() {
 		var i IssueBranchesRow
 		if err := rows.Scan(
+			&i.ID,
+			&i.Number,
 			&i.RepoID,
 			&i.RepoSlug,
 			&i.RepoName,
@@ -158,7 +162,7 @@ SELECT i.id, i.org_id, i.number, i.title, i.description, i.status, i.priority, i
        c.display_name AS creator_name, c.username AS creator_username, r.slug AS repo_slug, r.name AS repo_name,
        (SELECT coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'name', l.name, 'color', l.color) ORDER BY lower(l.name), l.id), '[]')
         FROM issue_labels il JOIN labels l ON l.id = il.label_id WHERE il.issue_id = i.id)::jsonb AS labels,
-       (SELECT coalesce(jsonb_agg(jsonb_build_object('repo', b.repo_id, 'slug', br.slug, 'name', b.name, 'deleted', b.archived_at IS NOT NULL, 'stage', b.stage)
+       (SELECT coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'number', b.number, 'repo', b.repo_id, 'slug', br.slug, 'name', b.name, 'status', b.status, 'deleted', b.archived_at IS NOT NULL, 'stage', b.stage)
                                   ORDER BY b.archived_at IS NOT NULL, bl.linked_at DESC, b.name, b.id), '[]')
         FROM branch_issues bl JOIN branches b ON b.id = bl.branch_id JOIN repositories br ON br.id = b.repo_id
         WHERE bl.issue_id = i.id AND NOT bl.unlinked)::jsonb AS branches,
@@ -304,6 +308,56 @@ func (q *Queries) LinkedArchivedBranch(ctx context.Context, orgID uuid.UUID, rep
 		&i.RepoName,
 	)
 	return i, err
+}
+
+const linkedIssues = `-- name: LinkedIssues :many
+SELECT l.branch_id, i.id, i.repo_id, o.issue_key, i.number, i.title, i.status
+FROM branch_issues l
+    JOIN branches b ON b.id = l.branch_id
+    JOIN issues i ON i.id = l.issue_id
+    JOIN organizations o ON o.id = i.org_id
+WHERE b.repo_id = ANY ($1::uuid[]) AND l.branch_id = ANY ($2::uuid[]) AND NOT l.unlinked
+ORDER BY l.branch_id, l.verb = 'part-of', i.number
+`
+
+type LinkedIssuesRow struct {
+	BranchID uuid.UUID
+	ID       uuid.UUID
+	RepoID   uuid.UUID
+	IssueKey string
+	Number   int32
+	Title    string
+	Status   string
+}
+
+// LinkedIssues lists the issues that the branches branch_ids names, of the repositories of repo_ids, are linked to: those
+// a branch fixes first, then those it is part of, each by number.
+func (q *Queries) LinkedIssues(ctx context.Context, repoIDs []uuid.UUID, branchIds []uuid.UUID) ([]LinkedIssuesRow, error) {
+	rows, err := q.db.Query(ctx, linkedIssues, repoIDs, branchIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LinkedIssuesRow
+	for rows.Next() {
+		var i LinkedIssuesRow
+		if err := rows.Scan(
+			&i.BranchID,
+			&i.ID,
+			&i.RepoID,
+			&i.IssueKey,
+			&i.Number,
+			&i.Title,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const linkedLiveBranch = `-- name: LinkedLiveBranch :one

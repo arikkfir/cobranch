@@ -1,3 +1,9 @@
-/* A person's page (pages/person.js): its header sets their 40px avatar beside their name and @username, as an
-   agent's page does. */
-.person-header { align-items: center; gap: var(--space-12); }
+/* A person's page (person.js): who they are, over what they have moving, beside the organizations they share with the
+   viewer, which follow it where there is no room beside it. */
+.person { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-32); }
+.person-columns { display: grid; grid-template-columns: minmax(0, 776fr) minmax(0, 408fr); gap: var(--space-32); align-items: start; }
+.person-moving { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-10); }
+/* The rows' own words stand in line with the title over them, and a row that rises goes past it. */
+.person-list { margin: 0 calc(-1 * var(--space-16)); }
+@media screen and (max-width: 767px) { .person-list { margin: 0; } }
+@media screen and (max-width: 1023px) { .person-columns { grid-template-columns: minmax(0, 1fr); } }

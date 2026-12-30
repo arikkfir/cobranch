@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 
 	"cobranch.dev/internal/services/agents/agentstest"
+	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/orgs/orgstest"
 	"cobranch.dev/internal/services/repos"
@@ -46,12 +47,16 @@ type Store struct {
 	Tasks  *agentstest.Store
 	Drives []issues.Drive
 	Heads  map[uuid.UUID]string
+	// Asked holds what the agents of the drives last wrote to whoever they wait for, by the issue's ID.
+	Asked map[uuid.UUID]string
 
 	AutoMergesEnded []uuid.UUID
 
 	last map[uuid.UUID]int
 	// Stages holds the stages of the live branches, by ID: Active for one it doesn't hold.
 	Stages map[uuid.UUID]issues.Stage
+	// Stops holds the stops of the branches, by ID: none for one it doesn't hold.
+	Stops map[uuid.UUID]*code.BranchStops
 	// linkOrder orders the live branches' links, by branch and issue, the higher the newer, up to links.
 	linkOrder map[[2]uuid.UUID]int
 	links     int
@@ -76,7 +81,7 @@ func NewStore(o *orgstest.Store) *Store {
 	s := &Store{Orgs: o, Repos: map[uuid.UUID]repos.Repository{}, Events: map[uuid.UUID][]issues.Event{}, Comments: map[uuid.UUID][]issues.ImportedComment{},
 		Live: map[uuid.UUID]issues.Branch{}, Archived: map[uuid.UUID]issues.Branch{}, Kept: map[uuid.UUID]issues.Label{}, Agents: map[uuid.UUID]uuid.UUID{}, last: map[uuid.UUID]int{},
 		Orders: map[uuid.UUID][]uuid.UUID{},
-		Stages: map[uuid.UUID]issues.Stage{}, linkOrder: map[[2]uuid.UUID]int{},
+		Stages: map[uuid.UUID]issues.Stage{}, Stops: map[uuid.UUID]*code.BranchStops{}, linkOrder: map[[2]uuid.UUID]int{},
 		views:       views{saved: map[uuid.UUID]issues.View{}, orgOf: map[uuid.UUID]uuid.UUID{}, pins: map[[2]uuid.UUID]bool{}},
 		attachments: attachments{known: map[uuid.UUID]issues.AttachedArtifact{}}}
 	o.OpenOn, o.IssueAt = s.openOn, s.issueAt
@@ -873,7 +878,7 @@ func (s *Store) Branches(_ context.Context, issueID uuid.UUID) ([]issues.LinkedB
 	var out []issues.LinkedBranch
 	for _, b := range s.Live {
 		if l, ok := linkOf(b, issueID); ok && !l.Unlinked {
-			out = append(out, issues.LinkedBranch{Repository: b.Repository, Name: b.Name, Stage: s.stage(b.ID), Verb: l.Verb, LinkOrigin: l.LinkOrigin,
+			out = append(out, issues.LinkedBranch{Repository: b.Repository, Name: b.Name, Stage: s.stage(b.ID), Stops: s.Stops[b.ID], Verb: l.Verb, LinkOrigin: l.LinkOrigin,
 				VerbOrigin: l.VerbOrigin})
 		}
 	}
@@ -908,7 +913,7 @@ func (s *Store) branchesOf(issueID uuid.UUID) []issues.BranchSummary {
 		})
 		for _, b := range linked {
 			_, live := s.Live[b.ID]
-			out = append(out, issues.BranchSummary{Repository: issues.Repository{ID: b.Repository.ID, Slug: b.Repository.Slug}, Name: b.Name, Deleted: !live, Stage: s.stage(b.ID)})
+			out = append(out, issues.BranchSummary{Repository: issues.Repository{ID: b.Repository.ID, Slug: b.Repository.Slug}, Name: b.Name, Deleted: !live, Stage: s.stage(b.ID), Stops: s.Stops[b.ID]})
 		}
 	}
 	return out
@@ -922,6 +927,41 @@ func (s *Store) Branch(_ context.Context, orgID, repoID uuid.UUID, name string) 
 		}
 	}
 	return issues.Branch{}, issues.ErrBranchNotFound
+}
+
+// LinkedIssues lists the issues that those of the repository's branches that branchIDs names work on, by branch: those a
+// branch fixes first, then those it is part of, each by number.
+func (s *Store) LinkedIssues(_ context.Context, repoIDs, branchIDs []uuid.UUID) (map[uuid.UUID][]issues.RelatedIssue, error) {
+	if s.Fail != nil {
+		return nil, s.Fail
+	}
+	out := map[uuid.UUID][]issues.RelatedIssue{}
+	for _, id := range branchIDs {
+		b, live := s.Live[id]
+		if !live {
+			b = s.Archived[id]
+		}
+		if !slices.Contains(repoIDs, b.Repository.ID) {
+			continue
+		}
+		for _, verb := range []issues.Verb{issues.VerbFixes, issues.VerbPartOf} {
+			out[id] = append(out[id], s.linkedBy(b, verb)...)
+		}
+	}
+	return out, nil
+}
+
+// linkedBy lists the issues that b's links with verb name, by number.
+func (s *Store) linkedBy(b issues.Branch, verb issues.Verb) []issues.RelatedIssue {
+	var out []issues.RelatedIssue
+	for _, l := range b.Links {
+		if i, ok := s.byID(l.IssueID); ok && l.Verb == verb && !l.Unlinked {
+			out = append(out, issues.RelatedIssue{ID: i.ID, Key: s.Orgs.Orgs[i.OrgID].IssueKey, Number: i.Number, Title: i.Title, Status: i.Status,
+				RepositoryID: repoOf(i.Repository)})
+		}
+	}
+	slices.SortFunc(out, func(a, b issues.RelatedIssue) int { return a.Number - b.Number })
+	return out
 }
 
 // ArchivedBranch finds an archived branch by its ID.

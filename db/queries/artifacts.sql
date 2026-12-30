@@ -123,6 +123,35 @@ WHERE v.artifact_id = $1 AND v.number = $2;
 -- name: ArtifactTaskNumbers :many
 SELECT id, number FROM agent_tasks WHERE id = ANY (@ids::uuid[]);
 
+-- ArtifactBranchNumber finds the number of the branch that the artifact names. A later branch may take the name of one
+-- that is gone: it is the one that had the name when the artifact was made, or else the next to take it. No row for none.
+-- name: ArtifactBranchNumber :one
+SELECT b.number FROM artifacts a JOIN branches b ON b.repo_id = a.repo_id AND b.name = a.branch
+WHERE a.id = @artifact_id::uuid
+ORDER BY b.created_at > a.created_at, greatest(b.created_at, a.created_at) - least(b.created_at, a.created_at) LIMIT 1;
+
+-- ArtifactGrantCounts counts the roles principals hold on each of the artifacts that ids names, which visitors don't
+-- read. An artifact on which nobody holds one has no row.
+-- name: ArtifactGrantCounts :many
+SELECT scope_id::uuid AS artifact_id, count(*)::integer AS grant_count FROM grants
+WHERE scope = 'artifact' AND scope_id = ANY (@ids::uuid[]) GROUP BY scope_id;
+
+-- ArtifactIssues lists the issues the artifact is on in the scopes, repositories and single issues, that give the reader
+-- issues.read, the first it was added to first.
+-- name: ArtifactIssues :many
+SELECT i.number, o.issue_key, i.title, i.status FROM issue_artifacts ia
+JOIN issues i ON i.id = ia.issue_id JOIN organizations o ON o.id = i.org_id
+WHERE ia.artifact_id = @artifact_id::uuid AND (i.repo_id = ANY (@scope_ids::uuid[]) OR i.id = ANY (@scope_ids::uuid[]))
+ORDER BY ia.attached_at, i.number;
+
+-- ArtifactReaderCounts counts the organization's members and its agents that read the artifact, as artifact_permissions
+-- answers it for each.
+-- name: ArtifactReaderCounts :one
+SELECT count(*) FILTER (WHERE p.kind = 'user')::integer AS member_count, count(*) FILTER (WHERE p.kind = 'agent')::integer AS agent_count
+FROM principals p
+WHERE (p.id IN (SELECT m.user_id FROM memberships m WHERE m.org_id = @org_id::uuid) OR (p.kind = 'agent' AND p.org_id = @org_id::uuid))
+  AND EXISTS (SELECT 1 FROM artifact_permissions(p.id, @artifact_id::uuid) ap WHERE ap.permission = 'artifacts.read');
+
 -- ArtifactVersionByID finds the version a call wrote, by the call's ID.
 -- name: ArtifactVersionByID :one
 SELECT artifact_id, number, author_id FROM artifact_versions WHERE id = $1;

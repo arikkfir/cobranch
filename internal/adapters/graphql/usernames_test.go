@@ -77,9 +77,9 @@ func TestPrincipalQuery(t *testing.T) {
 		wantBody string
 	}{
 		{name: "a member of the same organization", viewer: func(f *orgFixture) *auth.Authentication { return &f.max }, username: "Olivia",
-			wantBody: `{"data":{"principal":{"kind":"USER","username":"olivia","displayName":"Olivia","organizations":[{"slug":"acme","name":"Acme"}]}}}`},
+			wantBody: `{"data":{"principal":{"kind":"USER","username":"olivia","displayName":"Olivia","organizations":[{"slug":"acme","name":"Acme","roles":[{"name":"Owner"}]}]}}}`},
 		{name: "an agent of the viewer's organization", viewer: func(f *orgFixture) *auth.Authentication { return &f.max }, username: "scout",
-			wantBody: `{"data":{"principal":{"kind":"AGENT","username":"scout","displayName":"Scout","organizations":[{"slug":"acme","name":"Acme"}]}}}`},
+			wantBody: `{"data":{"principal":{"kind":"AGENT","username":"scout","displayName":"Scout","organizations":[{"slug":"acme","name":"Acme","roles":[]}]}}}`},
 		{name: "oneself, in no organization", viewer: func(f *orgFixture) *auth.Authentication { return &f.nia }, username: "nia",
 			wantBody: `{"data":{"principal":{"kind":"USER","username":"nia","displayName":"Nia","organizations":[]}}}`},
 		{name: "someone who shares no organization", viewer: func(f *orgFixture) *auth.Authentication { return &f.nia }, username: "olivia",
@@ -91,7 +91,7 @@ func TestPrincipalQuery(t *testing.T) {
 			t.Parallel()
 			f := newOrgFixture()
 			f.store.AddAgent(uuid.New(), f.acme.ID, "Scout", "scout")
-			body := f.query(tt.viewer(f), `{ principal(username: "`+tt.username+`") { kind username displayName organizations { slug name } } }`)
+			body := f.query(tt.viewer(f), `{ principal(username: "`+tt.username+`") { kind username displayName organizations { slug name roles { name } } } }`)
 			if !strings.Contains(body, tt.wantBody) {
 				t.Errorf("body = %s, want %s in it", body, tt.wantBody)
 			}

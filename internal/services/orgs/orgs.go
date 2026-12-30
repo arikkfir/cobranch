@@ -1,7 +1,7 @@
 // Package orgs is the domain of organizations: creating one, its settings, its members, and the invitations and join
 // requests that make members. It knows nothing of HTTP or PostgreSQL: adapters bring those through its port, Store,
 // and every permission check goes through sign-in's authorizer
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/sign-in-and-organizations.mdx, "Organizations").
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/sign-in-and-organizations.mdx, "Organizations").
 package orgs
 
 import (
@@ -38,15 +38,18 @@ type Organization struct {
 	// an empty list is nil too.
 	Providers []string
 	// IssueKey starts its issues' identifiers, such as ACME in ACME-42.
-	IssueKey  string
-	CreatedAt time.Time
+	IssueKey string
+	// WritesOverviews lets Cobranch write an overview of each repository without a README, for which it sends parts of
+	// the repository's code to the organization's default model.
+	WritesOverviews bool
+	CreatedAt       time.Time
 	// Visibility is whether anyone sees it, as Anonymous's grants say: VisibilityPublic while Anonymous holds Visitor
 	// there, whatever the installation allows.
 	Visibility Visibility
 	// Version counts its changes, its visibility's among them: its ETag, which a deletion names.
 	Version int64
 	// SettingsWithheld says the viewer holds org.view there but not org.read, so Get left out the settings that only
-	// org.read shows: MembershipRoleID, AcceptsJoinRequests, Providers and IssueKey.
+	// org.read shows: MembershipRoleID, AcceptsJoinRequests, Providers, IssueKey and WritesOverviews.
 	SettingsWithheld bool
 }
 
@@ -65,6 +68,8 @@ type Settings struct {
 	Providers           []string
 	// IssueKey is the key its issues' identifiers start with; "" keeps it.
 	IssueKey string
+	// WritesOverviews is whether Cobranch writes overviews of its repositories; nil keeps it as it is.
+	WritesOverviews *bool
 }
 
 // Role is a role granted at an organization: one of the built-in ones, or a custom role the organization defined.
@@ -79,6 +84,13 @@ type Role struct {
 	// HolderCount is how many principals (members, API keys, agents) hold it at the organization, as Roles lists it; 0
 	// wherever else a role is read.
 	HolderCount int
+	// Holders counts them by kind, there too.
+	Holders RoleHolders
+}
+
+// RoleHolders counts who holds a role at an organization, by kind.
+type RoleHolders struct {
+	MemberCount, AgentCount, APIKeyCount int
 }
 
 // RoleInput is what defines a custom role: a name, a description, and the permissions it holds, from
@@ -304,11 +316,13 @@ type Invitation struct {
 	Email            string
 	RoleID           uuid.UUID
 	// RoleName names the role, for whoever reads the invitation; empty once a custom role is gone.
-	RoleName  string
-	InvitedBy uuid.UUID
-	State     State
-	CreatedAt time.Time
-	ExpiresAt time.Time
+	RoleName string
+	// InvitedBy is who made it, with their display name and their username; zero once they are gone.
+	InvitedBy                    uuid.UUID
+	InviterName, InviterUsername string
+	State                        State
+	CreatedAt                    time.Time
+	ExpiresAt                    time.Time
 }
 
 // JoinRequest is a user's request to join an organization, waiting for one of its member managers.
@@ -399,7 +413,7 @@ func ValidateName(name string) error {
 }
 
 // NewOrganization makes a new organization with slug and name, created at `at`, with the defaults every new one
-// starts from: Member for everyone who joins, and join requests accepted. It refuses a slug or name the rules refuse.
+// starts from: Member for everyone who joins, join requests accepted, and overviews written. It refuses a slug or name the rules refuse.
 func NewOrganization(slug, name string, at time.Time) (Organization, error) {
 	name = strings.TrimSpace(name)
 	if err := errors.Join(ValidateSlug(slug), ValidateName(name)); err != nil {
@@ -410,7 +424,7 @@ func NewOrganization(slug, name string, at time.Time) (Organization, error) {
 		return Organization{}, fmt.Errorf("making an ID: %w", err)
 	}
 	return Organization{ID: id, Slug: slug, Name: name, MembershipRoleID: auth.RoleMember, AcceptsJoinRequests: true,
-		IssueKey: DefaultIssueKey(slug), CreatedAt: at, Version: 1}, nil
+		IssueKey: DefaultIssueKey(slug), WritesOverviews: true, CreatedAt: at, Version: 1}, nil
 }
 
 // issueKeyPattern is 1 to 10 uppercase letters and digits, starting with a letter.

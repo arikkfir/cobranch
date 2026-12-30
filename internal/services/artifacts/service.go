@@ -201,7 +201,39 @@ func (s *Service) listed(ctx context.Context, v Viewer, orgID uuid.UUID, f Filte
 			list[i] = list[i].Listed()
 		}
 	}
+	if list, err = s.countGrants(ctx, v, orgID, list); err != nil {
+		return nil, err
+	}
 	return s.hideRepositories(ctx, v, orgID, list)
+}
+
+// countGrants is list, some of the organization's artifacts, each that v reads with how many principals hold a role on
+// it, for a viewer who holds org.read there: who holds one is the organization's own business (Access).
+func (s *Service) countGrants(ctx context.Context, v Viewer, orgID uuid.UUID, list []Artifact) ([]Artifact, error) {
+	if err := s.reads(ctx, v, orgID, uuid.Nil); errors.Is(err, ErrNotFound) {
+		return list, nil
+	} else if err != nil {
+		return nil, err
+	}
+	var ids []uuid.UUID
+	for _, a := range list {
+		if !a.Withheld() {
+			ids = append(ids, a.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return list, nil
+	}
+	countsByArtifact, err := s.store.GrantCounts(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("counting who holds a role on the artifacts: %w", err)
+	}
+	for i, a := range list {
+		if !a.Withheld() {
+			list[i].GrantCount = new(countsByArtifact[a.ID])
+		}
+	}
+	return list, nil
 }
 
 // hideRepositories is list, some of the organization's artifacts, each without its repository and branch unless v reads
@@ -231,6 +263,32 @@ func (s *Service) hideRepository(ctx context.Context, v Viewer, a Artifact) (Art
 	return list[0], nil
 }
 
+// placed is a, an artifact v reads, as its own page shows it to v: as hideRepository leaves it, with its branch's number,
+// the issues it is on that v reads, and how many principals hold a role on it (countGrants).
+func (s *Service) placed(ctx context.Context, v Viewer, a Artifact) (Artifact, error) {
+	a, err := s.hideRepository(ctx, v, a)
+	if err != nil {
+		return Artifact{}, err
+	}
+	if a.RepoID != uuid.Nil && a.Branch != "" {
+		if a.BranchNumber, err = s.store.BranchNumber(ctx, a.ID); err != nil {
+			return Artifact{}, fmt.Errorf("finding the number of the artifact's branch: %w", err)
+		}
+	}
+	scopeIDs, err := s.authz.IssueScopes(ctx, v.ID, a.OrgID, permIssuesRead)
+	if err != nil {
+		return Artifact{}, fmt.Errorf("listing where the viewer reads issues: %w", err)
+	}
+	if a.Issues, err = s.store.Issues(ctx, a.ID, scopeIDs); err != nil {
+		return Artifact{}, fmt.Errorf("listing the issues the artifact is on: %w", err)
+	}
+	list, err := s.countGrants(ctx, v, a.OrgID, []Artifact{a})
+	if err != nil {
+		return Artifact{}, err
+	}
+	return list[0], nil
+}
+
 // Get answers one of the organization's artifacts with what v holds on it; it takes artifacts.read on it.
 func (s *Service) Get(ctx context.Context, v Viewer, orgID, id uuid.UUID) (_ Artifact, err error) {
 	ctx, span := tracer.Start(ctx, "artifacts.Service.Get", trace.WithAttributes(orgAttr(orgID), artifactAttr(id)))
@@ -241,7 +299,7 @@ func (s *Service) Get(ctx context.Context, v Viewer, orgID, id uuid.UUID) (_ Art
 		return Artifact{}, err
 	}
 	a.Permissions = permissions
-	return s.hideRepository(ctx, v, a)
+	return s.placed(ctx, v, a)
 }
 
 // Create makes an artifact of the organization with its first version, attached to one of its repositories or, for
@@ -399,7 +457,7 @@ func (s *Service) Update(ctx context.Context, v Viewer, orgID, id uuid.UUID, ver
 	if err != nil {
 		return Artifact{}, wrap("changing the artifact", err)
 	}
-	return s.hideRepository(ctx, v, artifact)
+	return s.placed(ctx, v, artifact)
 }
 
 // Delete deletes an artifact still at version (any with AnyVersion), its versions and every grant on it; it takes
@@ -521,8 +579,8 @@ func (s *Service) version(ctx context.Context, v Viewer, orgID, id uuid.UUID, nu
 	return a, ver, err
 }
 
-// Access answers who reaches an artifact: its audiences and the roles principals hold on it itself. It takes
-// artifacts.read on it and org.read at its organization, since who holds a role there is the organization's own
+// Access answers who reaches an artifact: its audiences, the roles principals hold on it itself, and how many read it.
+// It takes artifacts.read on it and org.read at its organization, since who holds a role there is the organization's own
 // business: a visitor reading a public artifact learns nothing of who else reaches it.
 func (s *Service) Access(ctx context.Context, v Viewer, orgID, id uuid.UUID) (_ Access, err error) {
 	ctx, span := tracer.Start(ctx, "artifacts.Service.Access", trace.WithAttributes(orgAttr(orgID), artifactAttr(id)))
@@ -539,7 +597,11 @@ func (s *Service) Access(ctx context.Context, v Viewer, orgID, id uuid.UUID) (_ 
 	if err != nil {
 		return Access{}, fmt.Errorf("listing who holds a role on the artifact: %w", err)
 	}
-	return Access{RepositoryAccess: a.RepositoryAccess, OrganizationAccess: a.OrganizationAccess, PublicAccess: a.PublicAccess, Grants: grants}, nil
+	counts, err := s.store.ReaderCounts(ctx, orgID, id)
+	if err != nil {
+		return Access{}, fmt.Errorf("counting who reads the artifact: %w", err)
+	}
+	return Access{RepositoryAccess: a.RepositoryAccess, OrganizationAccess: a.OrganizationAccess, PublicAccess: a.PublicAccess, Grants: grants, ReaderCounts: counts}, nil
 }
 
 // Share gives one of the organization's members, API keys or agents role on an artifact, in place of any role it held

@@ -4,7 +4,8 @@
 // sight stops asking until it shows again, and its first ask then answers at once with what changed meanwhile.
 
 import { pause, readTagged, untilShown } from "./live.js";
-import { setOrgs } from "./state.js";
+import { publicAccessAllowed } from "./publication.js";
+import { setOrgs, setPublicAccess } from "./state.js";
 
 // tag is the ETag of the list the Console holds, null before the first read.
 let tag = null;
@@ -14,7 +15,10 @@ let tag = null;
 async function read(wait) {
   const answer = await readTagged("/me/organizations", tag, wait);
   if (!answer) return false;
-  setOrgs(answer.data.organizations);
+  const { organizations } = answer.data;
+  // The one place of whoever is in none is what is public, where there may be any (lib/island.js).
+  if (!organizations.length) setPublicAccess(await publicAccessAllowed());
+  setOrgs(organizations);
   tag = answer.tag;
   return true;
 }

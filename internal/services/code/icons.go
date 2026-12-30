@@ -6,12 +6,9 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
-
-	"cobranch.dev/internal/services/agents"
 )
 
 // IconsPerPass is the most repositories one RefreshIcons looks at. The rest wait for the next pass.
@@ -22,7 +19,7 @@ const IconsPerPass = 100
 const MaxIconREADME = 16 << 10
 
 // IconStore keeps the repositories' icons, which their organizations' default models pick from their READMEs
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/repository-icons.mdx).
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/repository-icons.mdx).
 type IconStore interface {
 	// IconsDue lists at most limit repositories whose icon is due to be picked again: main moved past the commit it was
 	// last picked at, or it never was, or its README was read but its organization's default model is no longer the
@@ -32,12 +29,6 @@ type IconStore interface {
 	SetIcon(ctx context.Context, orgID, repoID uuid.UUID, found IconFound) error
 	// MarkIconFailed records that picking the organization's repository's icon failed now, so it waits an hour.
 	MarkIconFailed(ctx context.Context, orgID, repoID uuid.UUID) error
-	// IconModel finds the organization's default model, with the secret that holds its provider's key and its prices;
-	// false when the organization has no default model that counts: one of a provider it has, which the catalog lists.
-	IconModel(ctx context.Context, orgID uuid.UUID) (IconModel, bool, error)
-	// RecordIconSpend records what a call of the organization's model that picked its repository's icon read, wrote
-	// and cost.
-	RecordIconSpend(ctx context.Context, orgID, repoID uuid.UUID, m IconModel, u agents.Usage, cost agents.USD) error
 }
 
 // IconDue is a repository whose icon is due to be picked again, with its organization, main's head, what was last found
@@ -60,21 +51,8 @@ type IconFound struct {
 	PickedBy string
 }
 
-// IconModel is an organization's default model, which picks its repositories' icons: its provider and name, the
-// secret that holds its provider's key, uuid.Nil once that secret is deleted, and its prices in the catalog, nil when
-// the catalog lacks them.
-type IconModel struct {
-	Provider string
-	Model    string
-	SecretID uuid.UUID
-	Prices   []byte
-}
-
-// String is the model as IconFound.PickedBy names it: provider/model.
-func (m IconModel) String() string { return m.Provider + "/" + m.Model }
-
-// ObjectReaders opens a repository's objects for work that acts for nobody, such as picking its icon: the Git server,
-// in its own process. It checks no permission.
+// ObjectReaders opens a repository's objects for work that acts for nobody, such as picking its icon or working out its
+// facts: the Git server, in its own process. It checks no permission.
 type ObjectReaders interface {
 	// OpenObjects opens the repository's objects as they are now. The caller closes the reader.
 	OpenObjects(ctx context.Context, repoID uuid.UUID) (ObjectReader, error)
@@ -87,27 +65,24 @@ type ObjectReader interface {
 	Tree(ctx context.Context, commit, path string) (Tree, error)
 	// Blob reads the file or symlink at path in commit, its content up to limit bytes.
 	Blob(ctx context.Context, commit, path string, limit int64) (Blob, error)
+	// WrittenFiles lists the files of commit's whole tree whose path counts takes and that aren't generated
+	// (Generated), without symlinks and submodules. A tree of very many lists the first of them.
+	WrittenFiles(ctx context.Context, commit string, counts func(path string) bool) ([]Entry, error)
+	// History counts the commits that commit's history holds, and says when the first was written.
+	History(ctx context.Context, commit string) (History, error)
+	// LatestTag finds the repository's newest tag; nil without one.
+	LatestTag(ctx context.Context) (*LatestTag, error)
+	// Contains reports whether commit's history holds earlier, commit itself included; false for one the repository
+	// lacks.
+	Contains(ctx context.Context, commit, earlier string) (bool, error)
 	// Close lets the reader's objects go.
 	Close()
-}
-
-// SecretOpener opens an organization's secret for Cobranch's own use, such as its provider's key: secrets.Service.
-type SecretOpener interface {
-	// Open opens the value of the secret id. It checks no permission.
-	Open(ctx context.Context, id uuid.UUID) ([]byte, error)
-}
-
-// ModelAsker asks an organization's model for one answer, for Cobranch's own use: the models adapter.
-type ModelAsker interface {
-	// Ask asks the model of provider, with its provider's key, for its answer to prompt under system: its text, and
-	// what the call read and wrote.
-	Ask(ctx context.Context, provider, model string, key []byte, system, prompt string) (string, agents.Usage, error)
 }
 
 // WithIcons has s pick the repositories' icons, reading their objects through readers, opening their organizations'
 // providers' keys through keys and asking their models through models, and returns s.
 func (s *Service) WithIcons(readers ObjectReaders, keys SecretOpener, models ModelAsker) *Service {
-	s.objectReaders, s.iconKeys, s.iconModels = readers, keys, models
+	s.objectReaders, s.modelKeys, s.models = readers, keys, models
 	return s
 }
 
@@ -115,7 +90,7 @@ func (s *Service) WithIcons(readers ObjectReaders, keys SecretOpener, models Mod
 // servers call it after pushes and every few minutes. It acts for nobody and checks no permission. It goes on past a
 // repository that fails, which waits an hour, and returns the failures joined.
 func (s *Service) RefreshIcons(ctx context.Context) error {
-	if s.objectReaders == nil || s.iconKeys == nil || s.iconModels == nil {
+	if s.objectReaders == nil || s.modelKeys == nil || s.models == nil {
 		return nil
 	}
 	ctx, span := tracer.Start(ctx, "code.Service.RefreshIcons")
@@ -197,44 +172,11 @@ func (s *Service) headREADME(ctx context.Context, repoID uuid.UUID, commit strin
 // what the call cost: the icon's name, "" for the folder when the model answers none of them, and the model, as
 // provider/model.
 func (s *Service) pickIcon(ctx context.Context, d IconDue, text string) (string, string, error) {
-	m, ok, err := s.store.IconModel(ctx, d.OrgID)
-	switch {
-	case err != nil:
-		return "", "", fmt.Errorf("finding the organization's default model: %w", err)
-	case !ok:
-		return "", "", errors.New("the organization has no default model with its provider")
-	case m.SecretID == uuid.Nil:
-		return "", "", fmt.Errorf("the organization's %s provider has no secret with its key", m.Provider)
-	}
-	key, err := s.iconKeys.Open(ctx, m.SecretID)
+	answer, err := s.askDefaultModel(ctx, modelQuestion{orgID: d.OrgID, repoID: d.RepoID, purpose: SpendOnIcon, system: iconSystem, prompt: iconPrompt(text)})
 	if err != nil {
-		return "", "", fmt.Errorf("opening the key of the organization's %s provider: %w", m.Provider, err)
-	}
-	answer, usage, err := s.iconModels.Ask(ctx, m.Provider, m.Model, key, iconSystem, iconPrompt(text))
-	if err != nil {
-		return "", "", fmt.Errorf("asking %s: %w", m, err)
-	}
-	if err := s.recordIconSpend(ctx, d, m, usage); err != nil {
 		return "", "", err
 	}
-	return iconAnswered(answer), m.String(), nil
-}
-
-// recordIconSpend records what the call of m that picked the icon of the repository d names cost, at the catalog's
-// prices; nothing but its tokens when the catalog lacks them.
-func (s *Service) recordIconSpend(ctx context.Context, d IconDue, m IconModel, u agents.Usage) error {
-	var cost agents.USD
-	if m.Prices != nil {
-		prices, err := agents.ParsePrices(m.Prices)
-		if err != nil {
-			return fmt.Errorf("reading the prices of %s: %w", m, err)
-		}
-		cost = max(prices.Cost(m.Provider, u, time.Now()), 0)
-	}
-	if err := s.store.RecordIconSpend(ctx, d.OrgID, d.RepoID, m, u, cost); err != nil {
-		return fmt.Errorf("recording what picking the icon cost: %w", err)
-	}
-	return nil
+	return iconAnswered(answer.text), answer.model.String(), nil
 }
 
 // iconSystem tells the model what to answer.
