@@ -181,6 +181,12 @@ test("older commits that came with the last stop's push correct what it says", a
   assert.deepEqual(words(".merge-stop-by").filter((by) => by.includes("5 commits")), []);
 });
 
+test("the line says that it moves only by merges where all of it is read", async () => {
+  const noteOf = async (first) => (await pageOf({ "ref=main&parents=first": first })).words(".section-header-description")[0];
+  assert.match(await noteOf(listed([merge])), /^It moves only by merges/);
+  for (const first of [listed([merge], { next: "cursor=2" }), listed([merge, pushed])]) assert.match(await noteOf(first), /^Every stop is a branch that landed, or a push straight to main\./);
+});
+
 test("a filter reads the commits that say it once its writer pauses, keeps it in the address, and goes again", async () => {
   mock.timers.enable({ apis: ["setTimeout"] });
   try {

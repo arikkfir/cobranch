@@ -157,7 +157,7 @@ async function commitList(ctx, shown, reader, start, follow) {
       return listed.replaceChildren(noCommits(why, clear));
     }
     if (drawing !== generation) return;
-    const { commits, total } = page.data, heading = headingOf(start.list, { ref: shown.ref, query, totalCount: total, isOnlyMerges: stopsOf(commits).every(({ commit }) => commit.landing?.branch) });
+    const { commits, total } = page.data, heading = headingOf(start.list, { ref: shown.ref, query, totalCount: total, isOnlyMerges: !page.next && stopsOf(commits).every(({ commit }) => commit.landing?.branch) });
     title.replaceChildren(...partsOf(heading.title));
     note.replaceChildren(...partsOf(heading.note));
     parents.hidden = Boolean(query || shown.file) || reader.isGitless();

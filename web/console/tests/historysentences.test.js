@@ -18,7 +18,7 @@ const keys = { id: "b1", number: 419, name: "keys", archived: true, issues: [{ i
 
 // merge is the commit m1 with which builder landed keys at a moment, with extra in place of what its landing has.
 const merge = (at, extra = {}, sha = "m1") => ({ sha, parents: ["m0", "k5"], message: "Merge branch 'keys'", author: wrote(builder, at), committer: wrote(builder, at), annotations: [],
-  landing: { at, by: builder, commitSHA: sha, branch: keys, commitCount: 5, approvals: [], ...extra } });
+  branch: { id: "b0", number: 1, name: "main" }, landing: { at, by: builder, commitSHA: sha, branch: keys, commitCount: 5, approvals: [], ...extra } });
 // push is a commit that arik pushed straight to main, one of commitCount.
 const push = (at, extra = {}, commit = {}) => ({ sha: "p1p1p1p1p1", parents: ["m1"], message: "chore(ci): turn the canary off\n\nIt waits.", author: wrote(arik, at), committer: wrote(arik, at), annotations: [],
   landing: { at, by: arik, commitSHA: "p1p1p1p1p1", commitCount: 1, approvals: [], ...extra }, ...commit });
@@ -36,7 +36,7 @@ test("what a stop of main's line says", async (t) => {
     { name: "a branch, by the issue it was for", c: merge(today(3), { approvals }), title: "Rotate API keys", words: "Builder, approved by Noa Levi and Arik Kfir · 5 commits · merged today " + clock(3), canOpen: true },
     { name: "a branch of no issue, that nobody approved", c: merge(daysAgo(1, 18), { branch: { ...keys, issues: [] }, commitCount: 1 }), title: "keys", isCode: true, words: "Builder · 1 commit · merged yesterday " + clock(18), canOpen: true },
     { name: "a branch by someone since gone, that merged by a fast-forward", c: { ...merge(daysAgo(20)), parents: ["m0"], landing: { ...merge(daysAgo(20)).landing, by: undefined } }, title: "Rotate API keys", words: "Someone since gone · 5 commits · merged " + dateOf(daysAgo(20)), canOpen: true },
-    { name: "a branch since deleted for good", c: merge(today(3), { branch: undefined }), title: "Merge branch 'keys'", words: "Builder · 5 commits · merged today " + clock(3), canOpen: true },
+    { name: "a branch since deleted for good", c: merge(today(3), { branch: undefined }), title: "Merge branch 'keys'", words: "Builder · merged today " + clock(3), canOpen: true },
     { name: "a branch whose commits had all landed before", c: merge(today(3), { commitCount: 0 }), title: "Rotate API keys", words: "Builder · 0 commits · merged today " + clock(3), canOpen: false },
     { name: "a push of one commit", c: push(today(4)), title: "Turn the canary off", words: "Arik Kfir pushed it to main today " + clock(4), canOpen: false },
     { name: "a push of more", c: push(today(4), { commitCount: 3 }), title: "Turn the canary off", words: "Arik Kfir pushed 3 commits to main today " + clock(4), canOpen: true },
@@ -65,6 +65,7 @@ test("which stops the commits of main make, and how many each brought", async (t
     { name: "two branches that one push merged", line: [on("m2", "m2", { branch: uses, isMerge: true }), on("m1", "m2", { branch: keys, isMerge: true })], want: ["m2: some", "m1: some"] },
     { name: "two branches that one push brought by a fast-forward", line: [on("u2", "u2", { branch: uses }), on("u1", "u2", { branch: uses }), on("k1", "u2", { branch: keys })], want: ["u2 u1: 2", "k1: 1"] },
     { name: "a whole history, in one push", line: [on("p9", "p9", { commitCount: 900 }), on("m8", "p9", { isMerge: true }), on("m7", "p9", { isMerge: true }), on("p6", "p9"), on("p5", "p9")], want: ["p9: 1", "m8: some", "m7: some", "p6 p5: 2"] },
+    { name: "a merge of no known branch, which the push's count may hold too", line: [on("m1", "m1", { isMerge: true, commitCount: 3 }), on("q1", "q1", { commitCount: 1 })], want: ["m1: some", "q1: 1"] },
     { name: "one that goes on in what isn't read yet", line: [on("p9", "p9", { commitCount: 900 }), on("m8", "p9", { isMerge: true }), on("p6", "p9"), on("p5", "p9")], hasMore: true, want: ["p9: 1", "m8: some", "p6 p5: some"] },
     { name: "a push of which only the first are read", line: [on("p9", "p9", { commitCount: 40 }), on("p8", "p9")], hasMore: true, want: ["p9 p8: 40"] },
     { name: "commits that the server doesn't tell the landing of", line: [on("c2"), on("c1")], want: ["c2: 1", "c1: 1"] },
@@ -137,6 +138,8 @@ test("what a commit's row says", async (t) => {
     { name: "one of yesterday", c: own(daysAgo(1)), title: "Compare hashes", whole: "fix(keys): compare hashes", words: "committed yesterday " + clock(12) },
     { name: "an older one", c: own(past(2)), title: "Compare hashes", whole: "fix(keys): compare hashes", words: "committed " + dateOf(past(2)) },
     { name: "the merge that landed a branch", c: merge(today(3)), title: "Rotate API keys", whole: "Merge branch 'keys'", words: "merged #419 today " + clock(3) },
+    { name: "the merge of a branch that a push brought beside others", c: merge(today(3), { commitSHA: "p2" }), title: "Rotate API keys", whole: "Merge branch 'keys'", words: "merged #419 today " + clock(3) },
+    { name: "main merged into a branch whose work another branch landed", c: { ...merge(past(2), { commitSHA: "p2" }), message: "Merge main into uses", branch: { id: "b2", name: "uses" } }, title: "Merge main into uses", whole: "Merge main into uses", words: "merged " + dateOf(past(2)) },
     { name: "main merged into the branch that then merged by a fast-forward", c: { ...merge(past(2)), message: "Merge main into keys", branch: keys }, title: "Merge main into keys", whole: "Merge main into keys", words: "merged " + dateOf(past(2)) },
     { name: "a merge on a branch", c: own(past(2), { parents: ["c0", "m1"], message: "Merge main into keys" }), title: "Merge main into keys", whole: "Merge main into keys", words: "merged " + dateOf(past(2)) },
     { name: "a merge of three", c: own(past(2), { parents: ["c0", "m1", "x1"], message: "Merge both" }), title: "Merge both", whole: "Merge both", words: "merged " + dateOf(past(2)) + " · 3 parents" },

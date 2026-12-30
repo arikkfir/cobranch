@@ -12,7 +12,7 @@ const coAuthor = /^co-authored-by:\s*(.*?)\s*(?:<([^>]*)>)?\s*$/i;
 export const nameOf = (person) => person.principal?.displayName ?? person.name;
 
 // isMain says whether b, the branch that brought a commit, is main, where the commit then came straight.
-const isMain = (b) => b?.name === "main";
+export const isMain = (b) => b?.name === "main";
 
 // branchOf is the branch that a commit came to main with, or while main doesn't hold it, the one it was pushed to first, live
 // or archived; none for a commit pushed to main itself, or with a tag alone, or where the API doesn't tell which brought it.

@@ -3,7 +3,7 @@
 // commit.
 
 import { capitalized, fromNow, plural, shortSHA, sinceWhen, whenExactly } from "../format.js";
-import { nameOf, namesOf } from "./commit.js";
+import { isMain, nameOf, namesOf } from "./commit.js";
 import { closed, summaryOf } from "./files.js";
 import { inFigures, inWords, opening } from "./words.js";
 
@@ -27,7 +27,7 @@ export function dayName(at, now = new Date()) {
 const actorName = (actor) => actor?.displayName ?? "Someone since gone";
 
 // isLanding says whether commit c is the one that main came to as its branch landed.
-export const isLanding = ({ sha, landing }) => landing?.commitSHA === sha;
+const isLanding = ({ sha, landing }) => landing?.commitSHA === sha;
 
 const isMerge = ({ parents }) => parents.length > 1;
 
@@ -42,15 +42,16 @@ const isSameStop = (newer, older) => isSamePush(newer, older) && isSameBranch(ne
 // stopsOf are the stops that commits make, main's along first parents, the newest first, of which hasMore are to be read. A
 // landing tells of a push, which may bring several branches, and commits beside them, each a stop of its own. So a stop is
 // lineCommits, those of the line that came together, whose newest is commit; isWholePush, whether nothing else came with its
-// push; and commitCount, how many commits it brought, or undefined where the line can't tell. The last one is taken for the
-// whole of its push until the commits beneath it say otherwise.
+// push; and commitCount, how many commits it brought, or undefined where the line can't tell, as of a merge of no branch that
+// Cobranch knows, which the push's count may hold too. The last one is taken for the whole of its push until the commits
+// beneath it say otherwise.
 export function stopsOf(commits, hasMore = false) {
   const lines = [];
   commits.forEach((c, i) => (i && isSameStop(commits[i - 1], c) ? lines.at(-1).push(c) : lines.push([c])));
   return lines.map((lineCommits, i) => {
     const [commit] = lineCommits, beneath = lines[i + 1]?.[0], isWholePush = isLanding(commit) && !(beneath && isSamePush(commit, beneath));
-    const isKnown = lineCommits.length > 1 || !isMerge(commit), isCut = hasMore && !beneath;
-    return { commit, lineCommits, isWholePush, commitCount: isWholePush ? commit.landing.commitCount : isKnown && !isCut ? lineCommits.length : undefined };
+    const isPlain = !isMerge(commit), isCut = hasMore && !beneath, isCounted = isWholePush && (isPlain || Boolean(commit.landing.branch));
+    return { commit, lineCommits, isWholePush, commitCount: isCounted ? commit.landing.commitCount : (isPlain || lineCommits.length > 1) && !isCut ? lineCommits.length : undefined };
   });
 }
 
@@ -69,8 +70,7 @@ export function stopOf({ commit: c, isWholePush, commitCount }, now = new Date()
     const approved = approvals.length ? ", approved by " + namesOf(approvals.map((a) => a.by)) : "";
     return { title: landedTitle(c), words: said(actorName(by) + approved, counted, "merged " + when), canOpen: commitCount !== 0 };
   }
-  if (isMerge(c) && !isWholePush) return { title: ownTitle(c), words: said(nameOf(c.author), "merged " + dayAndTime(c.committer.at, now)), canOpen: false };
-  if (isMerge(c)) return { title: ownTitle(c), words: said(actorName(by), counted, "merged " + when), canOpen: commitCount !== 0 };
+  if (isMerge(c)) return { title: ownTitle(c), words: isWholePush ? said(actorName(by), "merged " + when) : said(nameOf(c.author), "merged " + dayAndTime(c.committer.at, now)), canOpen: isWholePush };
   return { title: ownTitle(c), words: actorName(by) + " pushed " + (commitCount === 1 ? "it" : counted ?? "commits") + " to main " + when, canOpen: commitCount !== 1 };
 }
 
@@ -137,10 +137,14 @@ export function pathOpening(path, { totalCount, last }) {
   return { lead: [opening(totalCount, "commit") + " changed " + name + "."], rest: nameOf(last.author) + " made the last change " + closed(fromNow(last.committer.at)) };
 }
 
+// isBranchMerge says whether commit c is the merge that landed a branch: one made on main, unlike a merge that a branch took
+// in along its way, which landed with it.
+const isBranchMerge = (c) => isMerge(c) && Boolean(c.landing?.branch) && (!c.branch || isMain(c.branch));
+
 // rowOf is what commit c's row says: its title, { words, isCode, whole }, and what its author did, and when.
 export function rowOf(c, now = new Date()) {
   const [whole] = c.message.split("\n"), { landing, parents } = c;
-  if (isLanding(c) && landing.branch && isMerge(c) && c.branch?.id !== landing.branch.id) return { title: { ...landedTitle(c), whole }, words: "merged #" + landing.branch.number + " " + dayAndTime(landing.at, now) };
+  if (isBranchMerge(c)) return { title: { ...landedTitle(c), whole }, words: "merged #" + landing.branch.number + " " + dayAndTime(landing.at, now) };
   return { title: { ...ownTitle(c), whole }, words: (parents.length > 1 ? "merged " : "committed ") + (isSameDay(c.committer.at, now) ? fromNow(c.committer.at) : dayAndTime(c.committer.at, now)) + (parents.length > 2 ? " · " + plural(parents.length, "parent") : "") };
 }
 
