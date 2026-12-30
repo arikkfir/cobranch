@@ -134,6 +134,6 @@ function aroundIt({ org, at }, c, parents) {
   const last = branchOf(c), first = c.branch && c.branch.name !== "main" ? c.branch : null, isLanded = !!c.landing?.branch;
   const branchLine = (said, b) => line(isLanded && b === last ? statusIcon("merged", "git-merge", "Merged") : at.branchIcon(b), said, link(h("code", {}, "#" + b.number), branchHref(at, b), { "data-nav": "", title: b.name }), cameWith(c, b), copyBranchName(b.name));
   const branches = [first && first.id !== last?.id ? branchLine("First on", first) : null, last ? branchLine("Came with", last) : null];
-  const issues = (last?.issues ?? []).map((i) => line(issueIcon(org.slug, i), "For", link(h("code", {}, i.identifier), base + org.slug + "/issues/" + i.identifier, { "data-nav": "" }), plainSubject(i.title)));
+  const issues = ((last ?? first)?.issues ?? []).map((i) => line(issueIcon(org.slug, i), "For", link(h("code", {}, i.identifier), base + org.slug + "/issues/" + i.identifier, { "data-nav": "" }), plainSubject(i.title)));
   return sideSection("Around it", null, sideLines([...before.length ? before : [sideLine("git-commit-horizontal", h("span", { class: "commit-around-said" }, "Nothing came before it"))], ...branches, ...issues].filter(Boolean)));
 }

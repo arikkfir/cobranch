@@ -23,6 +23,7 @@ test("the branch a commit belongs to", async (t) => {
   const cases = [
     { name: "the one it is on", c: commitOf(), want: 419 },
     { name: "the one it came to main with, over the one it was pushed to first", c: commitOf(merged({ branch: other })), want: 420 },
+    { name: "none, in main with a push that doesn't tell with which branch", c: commitOf(merged({ branch: undefined })), want: undefined },
     { name: "none, pushed to main itself", c: commitOf(pushedToMain), want: undefined },
     { name: "none, pushed with a tag alone", c: commitOf({ branch: undefined }), want: undefined },
   ];
@@ -54,6 +55,7 @@ test("how far a commit got", async (t) => {
     { stop: "Pushed", name: "to main", c: commitOf(pushedToMain), want: ["done", "To main at " + clock(16), "send"] },
     { stop: "Pushed", name: "to a branch the API no longer tells of", c: commitOf({ branch: undefined }), want: ["done", "To keys at " + clock(15, 40), "send"] },
     { stop: "Pushed", name: "with no branch", c: commitOf({ branch: undefined, push: { transport: "https", at: today(9), branches: [] } }), want: ["done", "With no branch, at " + clock(9), "send"] },
+    { stop: "Pushed", name: "to what a server of the release before doesn't say", c: commitOf({ branch: undefined, push: { transport: "https", at: today(9) } }), want: ["done", "With no branch, at " + clock(9), "send"] },
     { stop: "Checked", name: "by nothing", c: commitOf(), want: ["next", "No checks", "minus"] },
     { stop: "Checked", name: "all passed", c: commitOf({ annotations: [check("successful"), check("successful", today(16, 1), today(16, 3))] }), want: ["done", "2 of 2 passed in 4 min"] },
     { stop: "Checked", name: "in seconds", c: commitOf({ annotations: [check("successful", today(16), new Date(Date.parse(today(16)) + 40_000).toISOString())] }), want: ["done", "1 of 1 passed in 40 s"] },
@@ -74,6 +76,7 @@ test("how far a commit got", async (t) => {
     { stop: "In main", name: "merged", c: commitOf(merged()), want: ["done", "Merged with #419 at " + clock(16, 44), "git-merge"] },
     { stop: "In main", name: "and live", c: commitOf(merged({ liveSince: today(16, 50) })), want: ["live", "Merged with #419 at " + clock(16, 44) + ", live since " + clock(16, 50), "git-merge"] },
     { stop: "In main", name: "pushed there", c: commitOf(pushedToMain), want: ["done", "Pushed at " + clock(16), "git-merge"] },
+    { stop: "In main", name: "with a branch that isn't known", c: commitOf({ ...merged({ branch: undefined }), push: { transport: "https", at: today(15, 40) } }), want: ["done", "Merged at " + clock(16, 44), "git-merge"] },
     { stop: "In main", name: "its branch merged without it", c: commitOf({ branch: archived }), options: { isBranchMerged: true }, want: ["next", "#419 merged without it", "minus"] },
     { stop: "In main", name: "its branch archived", c: commitOf({ branch: archived }), options: { isBranchMerged: false }, want: ["next", "#419 was archived without a merge", "minus"] },
     { stop: "In main", name: "its branch archived, how isn't known", c: commitOf({ branch: archived }), want: ["next", "#419 is archived", "minus"] },
@@ -111,6 +114,7 @@ test("what it came with", async (t) => {
     { name: "a branch that merged", c: commitOf(merged()), b: archived, want: "merged at " + clock(16, 44) },
     { name: "one that didn't yet", c: commitOf(), b: live, want: "not merged yet" },
     { name: "one that is gone", c: commitOf({ branch: archived }), b: archived, want: "archived" },
+    { name: "one that may have brought it to main", c: commitOf(merged({ branch: undefined })), b: live, want: null },
   ];
   for (const { name, c, b, want } of cases) await t.test(name, () => assert.equal(cameWith(c, b, now), want));
 });

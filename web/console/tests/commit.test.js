@@ -64,6 +64,7 @@ test("what stands around a commit", async (t) => {
     { name: "its branch, not merged yet", c: commitOf(), want: ["Before it 3f09c12 Rotate a key", "Came with #419 not merged yet", "For ACME-61 Rotate API keys"] },
     { name: "a merge of two", c: commitOf({ parents: ["3f09c12", "9999999"] }), answers: { "/commits/9999999": refused(404) }, want: ["Before it 3f09c12 Rotate a key", "And 9999999", "Came with #419 not merged yet", "For ACME-61 Rotate API keys"] },
     { name: "the first of all, with no branch", c: commitOf({ parents: [], branch: undefined }), want: ["Nothing came before it"] },
+    { name: "in main, with a branch the API doesn't tell", c: commitOf({ branch: archived, landing: { ...landed.landing, branch: undefined } }), want: [/^Before it/, "First on #419 archived", /^For ACME-61/] },
     { name: "another branch had it first", c: commitOf({ ...landed, branch: { ...live, id: "b2", number: 420, name: "first" } }), want: [/^Before it/, "First on #420 not merged yet", /^Came with #419 merged on/, /^For ACME-61/] },
   ];
   for (const { name, c, answers, want } of cases) {
@@ -71,6 +72,22 @@ test("what stands around a commit", async (t) => {
       const { section } = await pageOf(c, { answers }), lines = section("Around it").querySelectorAll(".side-line-words").map((line) => line.textContent.trim());
       assert.equal(lines.length, want.length, lines.join("; "));
       want.forEach((words, i) => (words instanceof RegExp ? assert.match(lines[i], words) : assert.equal(lines[i], words)));
+    });
+  }
+});
+
+test("who is behind a commit, a line each, and whether it is signed", async (t) => {
+  const gone = { name: "Rui", email: "rui@x.test", at: when }, pushed = { id: "u1", pusher: noa, transport: "ssh", at: when, branches: ["keys"] };
+  const cases = [
+    { name: "one who did it all", c: commitOf(), want: ["Omer Katz wrote it and pushed it over HTTPS"], signed: null },
+    { name: "each a step, one of whom no account holds, signed", c: commitOf({ ...landed, author: gone, push: pushed, signature: "-----BEGIN SSH SIGNATURE-----" }),
+      want: ["Rui wrote it", "Omer Katz committed it", "Noa Levi pushed it over SSH", "Dana Paz merged #419"], signed: "It is signed, which Cobranch doesn’t check yet" },
+  ];
+  for (const { name, c, want, signed } of cases) {
+    await t.test(name, async () => {
+      const { section } = await pageOf(c), people = section("Who").querySelectorAll(".commit-person"), line = section("Who").querySelector(".commit-signed");
+      assert.deepEqual(people.filter((row) => row !== line).map((row) => row.querySelector(".commit-person-did").textContent), want);
+      assert.equal(line?.textContent ?? null, signed);
     });
   }
 });

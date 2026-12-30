@@ -14,9 +14,12 @@ const nameOf = (person) => person.principal?.displayName ?? person.name;
 // isMain says whether b, the branch that brought a commit, is main, where the commit then came straight.
 const isMain = (b) => b?.name === "main";
 
-// branchOf is the branch that a commit came to main with, or else the one it was pushed to first, live or archived; none
-// for a commit pushed to main itself, or with a tag alone.
-export const branchOf = ({ landing, branch }) => landing?.branch ?? (isMain(branch) || !branch ? undefined : branch);
+// branchOf is the branch that a commit came to main with, or while main doesn't hold it, the one it was pushed to first, live
+// or archived; none for a commit pushed to main itself, or with a tag alone, or where the API doesn't tell which brought it.
+export const branchOf = ({ landing, branch }) => (landing ? landing.branch : isMain(branch) ? undefined : branch);
+
+// pushedTo are the names of the branches that push moved. A server of the release before, mid-upgrade, may name none.
+const pushedTo = (push) => push.branches ?? [];
 
 // commitOpening is what commit c's page opens with: what c does, by its own title, then who wrote it and when, up to
 // whether main holds it, which the page says after it: "and it is in main.", or "isn't", with yet while its branch may
@@ -70,7 +73,7 @@ function reviewedStop({ reviews, landing, branch }) {
 // branch, archived, merged, undefined where that isn't known.
 function landedStop({ landing, branch, push }, isBranchMerged, now) {
   if (landing) {
-    const how = landing.branch ? "Merged with #" + landing.branch.number : isMain(branch) || push.branches.includes("main") ? "Pushed" : "Merged";
+    const how = landing.branch ? "Merged with #" + landing.branch.number : isMain(branch) || pushedTo(push).includes("main") ? "Pushed" : "Merged";
     return { state: landing.liveSince ? "live" : "done", glyph: "git-merge", note: how + " " + atWhen(landing.at, now) + (landing.liveSince ? ", live since " + sinceWhen(landing.liveSince, now) : "") };
   }
   if (!branch || isMain(branch)) return { state: "next", note: "Not in main" };
@@ -80,7 +83,7 @@ function landedStop({ landing, branch, push }, isBranchMerged, now) {
 
 // commitStops are the stops of commit c, from who wrote it to main, each as lineOfStops (lib/ui/data.js) takes one.
 export function commitStops(c, { isBranchMerged, now = new Date() } = {}) {
-  const { author, push, branch } = c, to = branch ? (isMain(branch) ? "main" : "#" + branch.number) : push.branches[0];
+  const { author, push, branch } = c, to = branch ? (isMain(branch) ? "main" : "#" + branch.number) : pushedTo(push)[0];
   return [{ word: "Written", state: "done", glyph: "git-commit-horizontal", note: "By " + nameOf(author) + ", " + atWhen(author.at, now) },
     { word: "Pushed", state: "done", glyph: "send", note: (to ? "To " + to + " " : "With no branch, ") + atWhen(push.at, now) },
     { word: "Checked", ...checkedStop(c) }, { word: "Reviewed", ...reviewedStop(c) }, { word: "In main", ...landedStop(c, isBranchMerged, now) }];
@@ -134,5 +137,9 @@ export function peopleOf(c, now = new Date()) {
 }
 
 // cameWith is what follows #n, the number of branch b, on the line that says what a commit came with: that it merged, and
-// when, or that it didn't yet, or is archived.
-export const cameWith = ({ landing }, b, now = new Date()) => (landing?.branch?.id === b.id ? "merged " + atWhen(landing.at, now) : b.archived ? "archived" : "not merged yet");
+// when, or that it didn't yet, or is archived; null for a live one that may have brought the commit to main.
+export function cameWith({ landing }, b, now = new Date()) {
+  if (landing?.branch?.id === b.id) return "merged " + atWhen(landing.at, now);
+  if (b.archived) return "archived";
+  return landing && !landing.branch ? null : "not merged yet";
+}
