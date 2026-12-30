@@ -572,7 +572,7 @@ func TestProcessGivesBackAStoppedScan(t *testing.T) {
 	c := store.Add(publication.Check{ID: uuid.New(), OrgID: uuid.New(), RepoID: uuid.New(), State: publication.StatePending})
 	ctx, stop := context.WithCancel(context.Background())
 	readers := fakes{}.readers()
-	readers.History = stoppedHistory{stop}
+	readers.History = stoppedHistory{stop: stop, err: context.Canceled}
 	if found, err := publication.NewChecker(store, readers, publication.DefaultCheckerSettings).Process(ctx); !found || err != nil {
 		t.Fatalf("Process = %t, %v; want it processed", found, err)
 	}
@@ -585,14 +585,32 @@ func TestProcessGivesBackAStoppedScan(t *testing.T) {
 	}
 }
 
-// stoppedHistory is a history whose worker stops while it is read.
-type stoppedHistory struct {
-	stop context.CancelFunc
+// TestProcessRecordsAScanThatEndedAsItsWorkerStopped stops a worker once it has read everything: what the scan found is
+// recorded, rather than scanned again.
+func TestProcessRecordsAScanThatEndedAsItsWorkerStopped(t *testing.T) {
+	t.Parallel()
+	store := publicationtest.NewStore(orgstest.NewStore())
+	c := store.Add(publication.Check{ID: uuid.New(), OrgID: uuid.New(), RepoID: uuid.New(), State: publication.StatePending})
+	ctx, stop := context.WithCancel(context.Background())
+	readers := fakes{}.readers()
+	readers.History = stoppedHistory{stop: stop}
+	if found, err := publication.NewChecker(store, readers, publication.DefaultCheckerSettings).Process(ctx); !found || err != nil {
+		t.Fatalf("Process = %t, %v; want it processed", found, err)
+	}
+	if got, _ := store.Get(context.Background(), c.ID); got.State != publication.StateDone {
+		t.Errorf("check = %+v, want it done", got)
+	}
 }
 
-func (h stoppedHistory) Walk(ctx context.Context, _ uuid.UUID, _ git.Snapshot, _ int64, _ func(publication.Object) error) error {
+// stoppedHistory is a history whose worker stops while it is read, which ends with err.
+type stoppedHistory struct {
+	stop context.CancelFunc
+	err  error
+}
+
+func (h stoppedHistory) Walk(context.Context, uuid.UUID, git.Snapshot, int64, func(publication.Object) error) error {
 	h.stop()
-	return fmt.Errorf("reading the history: %w", ctx.Err())
+	return h.err
 }
 
 func TestProcessLosesItsLease(t *testing.T) {
