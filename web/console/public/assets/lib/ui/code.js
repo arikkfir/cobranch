@@ -32,16 +32,18 @@ export const fileLink = (href, target, note) => h("div", { class: "file-card-lin
 // they are in their language, a comment, a string or a keyword (lib/codecolours.js).
 const codeText = (line) => (typeof line === "string" ? line : line.map((part) => (typeof part === "string" ? part : h("span", { class: "code-" + part.kind }, part.text))));
 
-// codeLines are the Code lines of texts (codeText), numbered from 1. With picking, { pick, copy }, each number is a button:
+// codeLines are the Code lines of texts (codeText), numbered from 1, or from firstNumber, with those from commented[0] to
+// commented[1], which a comment is on, in the warning's tint. With picking, { pick, copy }, each number is a button:
 // a press calls pick(number, extend), extend with Shift held, and the numbers are one stop of the Tab key, between which
 // the arrows, Home and End move. It answers the element, its rows, brought(numbered), which shows the lines numbered so
 // as those that one commit brought, and mark(range), which shows the lines from range[0] to range[1] as picked, the first
 // with a button that calls copy, or none of them without a range.
-export function codeLines(texts, picking = null) {
+export function codeLines(texts, picking = null, { firstNumber = 1, commented = [0, 0] } = {}) {
   const numbers = texts.map((_, i) => picking
     ? h("button", { class: "code-line-number", type: "button", tabindex: i ? "-1" : "0", "aria-label": "Line " + (i + 1), "aria-pressed": "false" }, String(i + 1))
-    : h("span", { class: "code-line-number" }, String(i + 1)));
-  const rows = texts.map((text, i) => h("div", { class: "code-line" }, numbers[i], h("span", { class: "code-line-text" }, codeText(text))));
+    : h("span", { class: "code-line-number" }, String(i + firstNumber)));
+  const isCommented = (number) => number >= commented[0] && number <= commented[1];
+  const rows = texts.map((text, i) => h("div", { class: "code-line" + (isCommented(i + firstNumber) ? " code-line-commented" : "") }, numbers[i], h("span", { class: "code-line-text" }, codeText(text))));
   const list = h("div", { class: "code-lines-rows" }, rows);
   const el = h("div", { class: "code-lines" }, list);
   const brought = (numbered) => { const brings = new Set(numbered); rows.forEach((row, i) => row.classList.toggle("code-line-brought", brings.has(i + 1))); };
@@ -141,7 +143,7 @@ const laneClass = (lane) => "commit-lane-" + (lane ? 1 + ((lane - 1) % 3) : 0);
 // each of days.
 export const commitDays = (attrs) => h("div", { class: "commit-days", ...attrs });
 export const commitDay = (title, rows, graph) => h("section", { class: "commit-day" }, h("h3", { class: "commit-day-title" }, graph, title), rows);
-export const commitRows = () => h("ol", { class: "commit-rows" });
+export const commitRows = (rows) => h("ol", { class: "commit-rows" }, rows);
 export const roomForLanes = (days, laneCount) => days.style.setProperty("--commit-lanes-width", laneAt(laneCount) + "px");
 
 // commitRow is a Commit row: a commit of a history, beside graph, its part of the lines. face is its author's, title leads to

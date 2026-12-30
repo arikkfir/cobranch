@@ -1,20 +1,19 @@
 import { annotationIcons } from "../../lib/annotations.js";
 import { api, apiPage } from "../../lib/api.js";
-import { broughtByLink } from "../../lib/branches.js";
 import { branchSubject } from "../../lib/chat.js";
-import { copyBranchName, copyIcon, refPicker } from "../../lib/code.js";
+import { copyIcon, refPicker } from "../../lib/code.js";
 import { commitLanes } from "../../lib/commitlanes.js";
 import { h } from "../../lib/dom.js";
 import { fileCrumbs } from "../../lib/filecrumbs.js";
 import { hasLines, kindOf } from "../../lib/filekind.js";
-import { dayName, shortSHA, whenExactly } from "../../lib/format.js";
-import { author, authorParts } from "../../lib/principal.js";
+import { dayName, shortSHA } from "../../lib/format.js";
+import { commitRowOf, shaLink } from "../../lib/history.js";
+import { author } from "../../lib/principal.js";
 import { go } from "../../lib/router.js";
-import { branchOf } from "../../lib/sentences/commit.js";
-import { broughtWords, emptyWords, headingOf, isSameBranch, isSamePush, liveOf, mainOpening, pathOpening, refOpening, rowOf, stopOf, stopsOf, unreadableWords } from "../../lib/sentences/history.js";
+import { broughtWords, emptyWords, headingOf, isSameBranch, isSamePush, liveOf, mainOpening, pathOpening, refOpening, stopOf, stopsOf, unreadableWords } from "../../lib/sentences/history.js";
 import { base, follows } from "../../lib/state.js";
 import { ghostButton, link, secondaryButton, segmentedControl, showBusy, showReady, tiles } from "../../lib/ui/actions.js";
-import { broughtCommit, broughtCommits, broughtNote, commitDay, commitDays, commitGraph, commitRow, commitRows, mergeStop, mergeStops, openMergeStop, openStopKeys, roomForLanes } from "../../lib/ui/code.js";
+import { broughtCommit, broughtCommits, broughtNote, commitDay, commitDays, commitGraph, commitRows, mergeStop, mergeStops, openMergeStop, openStopKeys, roomForLanes } from "../../lib/ui/code.js";
 import { emptyCard, hero, notice, sectionHeader } from "../../lib/ui/containers.js";
 import { clearSearch, searchField } from "../../lib/ui/forms.js";
 import { pill, statusWord } from "../../lib/ui/status.js";
@@ -183,8 +182,6 @@ async function commitList(ctx, shown, reader, start, follow) {
   return h("section", { class: "commits" }, sectionHeader(title, note, filter, parents), listed, h("div", {}, older));
 }
 
-const shaLink = (at, sha) => h("a", { href: at.commit(sha), "data-nav": "" }, shortSHA(sha));
-
 // daysView lists commits under their days, with isGraphed beside the lines that they are on, one line where isFirst, along
 // first parents. A row leaves out the branch that its commit is of where that is shownBranch, whose commits these are.
 function daysView(at, shownBranch, { isGraphed, isFirst }) {
@@ -202,35 +199,30 @@ function daysView(at, shownBranch, { isGraphed, isFirst }) {
   return { el, add };
 }
 
-// commitRowOf is commit c's row: its author's avatar, what it does, or what the branch it merged was for, who committed it,
-// and when, the branch that brought it, whose name a press copies, its annotations' icons and its SHA.
-function commitRowOf(at, c, shownBranch, graph) {
-  const { title, words } = rowOf(c), { avatar, name } = authorParts(c.author, { size: 24 }), b = branchOf(c);
-  const branch = b && b.id !== shownBranch?.id ? [broughtByLink(at, b, "#" + b.number), copyBranchName(b.name)] : null;
-  return commitRow({ graph, face: avatar, title: title.words, isCode: title.isCode, whole: title.whole, href: at.commit(c.sha), by: [name, " ", h("span", { title: whenExactly(c.committer.at) }, words)], branch,
-    marks: annotationIcons(c.annotations), sha: shaLink(at, c.sha), copy: copyIcon(c.sha, "Copy the commit’s SHA") });
-}
-
 // mergesView lists the commits of main as the stops of its line. Those that were open in the page that this one is drawn in
 // place of open again.
 function mergesView(ctx) {
   const el = mergeStops({ "aria-label": "What landed on main, the newest first" }), line = [], drawn = [];
   const openKeys = new Set(ctx.again ? openStopKeys(document) : []);
-  // add shows the stops of commits under those drawn, whose last is drawn again where commits tell how much it brought.
+  // add shows the stops of commits under those drawn, whose last is drawn again where commits tell more of what it brought,
+  // open where it was.
   const add = (commits, hasMore) => {
     line.push(...commits);
-    const stops = stopsOf(line, hasMore), lives = liveOf(stops.map(({ commit }) => commit)), last = drawn.at(-1);
-    if (last && last.commitCount !== stops[drawn.length - 1].commitCount) drawn.pop().el.remove();
+    const stops = stopsOf(line, hasMore), lives = liveOf(stops.map(({ commit }) => commit)), last = drawn.at(-1), told = stops[drawn.length - 1];
+    if (last && (last.commitCount !== told.commitCount || last.isWholePush !== told.isWholePush)) {
+      if (openStopKeys(el).includes(last.commit.sha)) openKeys.add(last.commit.sha);
+      drawn.pop().el.remove();
+    }
     const added = stops.slice(drawn.length).map((stop, i) => ({ ...stop, ...mergeStopOf(ctx, stop, lives[drawn.length + i]) }));
     drawn.push(...added);
     el.append(...added.map((stop) => stop.el));
-    return Promise.all(added.filter(({ commit }) => openKeys.delete(commit.sha)).map(({ open }) => open()));
+    return Promise.all(added.filter(({ commit }) => openKeys.delete(commit.sha)).map(({ open }) => open?.()));
   };
   return { el, add };
 }
 
 // mergeStopOf draws a stop of main's line (stopsOf): el, with since when it is live, and open(), which shows the commits that
-// it brought, as a press does, and a second one hides.
+// it brought, as a press does, and a second one hides; null for a stop that can't.
 function mergeStopOf({ path, at }, stop, live) {
   const { commit: c } = stop, { title, words, canOpen } = stopOf(stop), b = c.landing?.branch;
   let brought, isOpen = false;
@@ -247,7 +239,7 @@ function mergeStopOf({ path, at }, stop, live) {
     branch: b ? h("a", { href: b.archived ? at.archived(b.id) : at.branchPage(b.name), "data-nav": "" }, "#" + b.number + (title.isCode ? "" : " " + b.name)) : null,
     chip: live ? pill(live.words, { tone: live.isLive ? "success" : "neutral", glyph: "rocket", title: live.whole }) : null,
     sha: shaLink(at, c.sha), copy: copyIcon(c.sha, "Copy the commit’s SHA"), toggle: canOpen ? () => (isOpen ? close() : open()) : undefined });
-  return { el, open };
+  return { el, open: canOpen ? open : null };
 }
 
 // readBrought reads the commits that a stop brought, the last of them first, as { commits, ref, allCount, isAll }: from the

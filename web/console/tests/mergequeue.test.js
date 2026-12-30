@@ -5,7 +5,7 @@ import { test } from "node:test";
 
 // lib/dom.js, which lib/format.js imports, looks the page's root up as it loads.
 globalThis.document = { getElementById: () => null };
-const { branchCount, candidateAnnotations, candidateFor, candidateName, candidateWords, ejectedWhy, newestRuns, ordinal, queueNext, queueStanding, shownStatus, timeoutWords } =
+const { branchCount, candidateAnnotations, candidateFor, candidateName, candidateWords, ejectedWhy, mayMerge, newestRuns, ordinal, queueStanding, shownStatus, timeoutWords } =
   await import("../public/assets/lib/mergequeue.js");
 
 const dana = { id: "p-dana", displayName: "Dana" };
@@ -90,17 +90,14 @@ test("candidateName names the queued branch and the candidate, or the merge queu
   assert.equal(candidateName({ number: 17 }), "merge queue · candidate #17");
 });
 
-test("queueNext says what the queue does next with a Ready branch", () => {
-  const candidate = { number: 17, branch: "cobranch/queue/17", commit: "c0ffee", base: "05f5a7b", since: "2026-12-17T21:00:00Z" };
-  const on = (queue) => ({ holder: dana, since: "2026-12-17T20:00:00Z", version: 1, ...(queue ? { queue } : {}) });
+test("mayMerge is whether the viewer may merge a branch into its base", () => {
   const cases = [
-    { name: "not in the queue", branch: {}, want: "Add it to the merge queue to merge it." },
-    { name: "left the queue", branch: { autoMergeEnded: { reason: "ejected", message: "it conflicts with main" } }, want: "Add it to the merge queue to merge it." },
-    { name: "about to join", branch: { autoMerge: on() }, want: "The merge queue merges it when its turn comes." },
-    { name: "waiting at its place", branch: { autoMerge: on({ position: 2 }) }, want: "It is 2nd in the queue and merges when its turn comes." },
-    { name: "being tested", branch: { autoMerge: on({ position: 1, candidate }) }, want: "The queue is testing it with main now, as candidate #17." },
+    { name: "one who may merge", branch: { base: "main", status: "blocked" }, held: ["repo.merge"], want: true },
+    { name: "one who may not", branch: { base: "main", status: "ready" }, held: ["repo.push"], want: false },
+    { name: "a merged branch", branch: { base: "main", status: "merged" }, held: ["repo.merge"], want: false },
+    { name: "the default branch", branch: {}, held: ["repo.merge"], want: false },
   ];
-  for (const { name, branch, want } of cases) assert.equal(queueNext({ base: "main", status: "ready", ...branch }), want, name);
+  for (const { name, branch, held, want } of cases) assert.equal(mayMerge(branch, (permission) => held.includes(permission)), want, name);
 });
 
 test("shownStatus shows a Ready branch in the queue as queued", () => {

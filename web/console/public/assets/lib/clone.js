@@ -6,6 +6,8 @@ import { card, cardBody, noticeWith, statusSentence, well } from "./ui/container
 import { lineOfStops } from "./ui/data.js";
 import { copyButton, copyField, groupField } from "./ui/forms.js";
 
+export { cloneURL };
+
 // How a repository's code reaches a machine and comes back from it: the addresses to clone it from, and its first push.
 
 // cloneURL is the repository's address at the Git server of serverURL, over HTTPS or over SSH.

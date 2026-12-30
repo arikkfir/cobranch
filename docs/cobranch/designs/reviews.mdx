@@ -380,7 +380,7 @@ sequenceDiagram
   [![A thread's reply box with Add to review: Figma beside the Console, light above dark](./reviews/draft-replies/reply-open.webp)](./reviews/draft-replies/reply-open.webp)
 
   [![A drafted reply under its thread: Figma beside the Console, light above dark](./reviews/draft-replies/draft-reply.webp)](./reviews/draft-replies/draft-reply.webp)
-- **Not in the branch's conversation.** It shows with every page of the branch (its commits, runs and Overview), where no review is being drafted; a draft there would be sent by a form it can't see. Drafts are made where the review is, and the conversation shows a reply once the review posts it.
+- **Not in the branch's conversation.** It shows with every page of the branch (its own page, its commits and its runs), where no review is being drafted; a draft there would be sent by a form it can't see. Drafts are made where the review is, and the conversation shows a reply once the review posts it.
 - **Agents.** The plugin's review skill answers open threads in the review's `replies`, and its event hook takes a reply its own review sent as its own, as it takes the review's comments. The built-in review agents keep settling their own threads with `settle_thread`, posted before their verdict ([A reviewer settles its own threads](#a-reviewer-settles-its-own-threads)).
 
 ## Diffs
@@ -414,7 +414,7 @@ Reviewing needs the change, which [code browsing](./code-browsing.mdx) left for 
 - **Held to paths:** a request may name up to 100 paths (`path`, repeated), and the diff then holds only the files at them or under them, matched as literal paths ([ENG-392](https://linear.app/arikkfir/issue/ENG-392)).
 - **Whitespace ignored, on request:** with `whitespace=ignore` (GraphQL's `whitespace: IGNORE`), the Git server compares lines as `git diff --ignore-all-space` does: a line whose change is whitespace alone shows unchanged, and a file whose change is whitespace alone isn't listed or counted. A diff's counts alone stay whole, whitespace and all ([ENG-425](https://linear.app/arikkfir/issue/ENG-425)).
 - **Up to limits:** 3,000 files, and 20,000 lines and 4 MiB of their text in all, past which the answer says what it left out; a file past 5,000 lines or 1 MiB, or with a line past 64 KiB, or binary, is listed with its counts but without hunks. The limits bound the Git server's work and memory, and the API servers', as well as the answer: it reads `git diff`'s listing of files as Git prints it, only as far as the files it lists while counting the rest, and the patch only as far as the limits, going through no more than 4 MiB of the files it leaves out before it leaves out the rest. An answer's ETag is the pair of commits, which never change, the paths it is held to and whether it ignores whitespace, so a client revalidates rather than reads it again.
-- **Its counts alone:** a branch's diff's counts (its files, and the lines it adds and removes, in full, whatever the limits) come from `git diff`'s count of each file's lines alone, with no listing of files and no patch, so a branch's page counts its Files changed tab on every tab without reading the change.
+- **Its counts alone:** a branch's diff's counts (its files, and the lines it adds and removes, in full, whatever the limits) come from `git diff`'s count of each file's lines alone, with no listing of files and no patch, so a branch's page says how much it changes, at its stop Push, without reading the change.
 - **Generated files marked:** each file says whether Cobranch recognizes it as `generated`, which review agents leave out ([generated files](#generated-files)).
 
 ### Generated files
@@ -499,12 +499,12 @@ Generated code can be most of a change: a new REST route or GraphQL field brings
 <Flow
   id="fig-console"
   title="The Console reviews where it shows the change"
-  label="A branch’s change has a page of its own, which shows the diff against main one file at a time with the chat’s threads under their lines, and the viewer’s review beside it; the branch’s page has a Reviews panel with each reviewer’s latest verdict on the head and earlier heads folded, and a Reviewers card that asks each agent for another review; a commit’s page lists its reviews and its diff; the requirements panel names the reviews main requires"
+  label="A branch’s change has a page of its own, which shows the diff against main one file at a time with the chat’s threads under their lines, and the viewer’s review beside it; the branch’s page says in a sentence which reviews main still waits for, and its stop Review shows the review that holds the merge, then how each reviewer stands with the head, and asks an agent for another review; a commit’s page lists its reviews and its diff"
   nodes={[
-      { id: 'branch', x: 16, y: 24, w: 236, h: 100, title: '`…/branches/<branch>`', lines: ['Reviews: each reviewer’s verdict', 'on the head; Reviewers asks', 'each agent for another review'], tone: 'accent' },
+      { id: 'branch', x: 16, y: 24, w: 236, h: 100, title: '`…/branches/<branch>`', lines: ['its stop Review: how each', 'reviewer stands with the head;', 'asks an agent for another review'], tone: 'accent' },
       { id: 'changes', x: 270, y: 24, w: 236, h: 100, title: '`…/<branch>?tab=changes`', lines: ['the diff against `main`, a file at', 'a time, threads under their', 'lines; your review beside it'], tone: 'accent' },
       { id: 'commit', x: 524, y: 24, w: 220, h: 100, title: '`…/commits/<sha>`', lines: ['its reviews; its diff', 'against its parent'], tone: 'accent' },
-      { id: 'reqs', x: 16, y: 168, w: 236, h: 52, title: 'Requirements panel', lines: ['approvals and required reviewers from `main`'] },
+      { id: 'reqs', x: 16, y: 168, w: 236, h: 52, title: 'How it stands, in a sentence', lines: ['the reviews `main` still waits for'] },
       { id: 'chat', x: 270, y: 168, w: 236, h: 52, title: 'The branch’s chat', lines: ['the comments’ threads'], tone: 'ai' },
     ]}
   edges={[
@@ -517,7 +517,7 @@ Generated code can be most of a change: a new REST route or GraphQL field brings
   Comments drafted on lines stay in the browser until the review is submitted, so a review arrives whole. The status words, icons and tones are [the design system’s](./design-system.mdx#status-language).
 </Flow>
 
-- **A branch's page** shows each reviewer's latest verdict on the head, earlier heads' reviews folded, and each agent's review task: Waiting, Queued, Running, Failed with its reason, or its review. Its Reviewers card lists each agent reviewing it and each person its base requires, how they stand and why one can't approve, and asks an agent for another review, or starts one that waits; a person's row has no button. The organization's and the repository's settings list the reviewers ([review agents](./review-agents.mdx#the-console)).
+- **A branch's page** shows each reviewer's latest verdict on the head, earlier heads' reviews folded, and each agent's review task: Waiting, Queued, Running, Failed with its reason, or its review. All of it stands at the stop Review: the review that holds the merge first, whole, with the comments it left open; then a row for each agent reviewing it and each person its base requires, with how they stand and why one can't approve, which asks an agent for another review, or starts one that waits (a person's row has no button); and the viewer's own review. The organization's and the repository's settings list the reviewers ([review agents](./review-agents.mdx#the-console)).
 
 - **Reviewing a change** has a page of its own, at the branch's `?tab=changes` (a query, since a branch's name may hold `/`; `…/changes/<branch>` sends there). It opens with how many commits change how many files, and where the review stands for whoever reads it: it waits for their review, or for others', or they approved it. Under that stand who wrote its head, how its checks stand, where it runs, who approves it and how many lines it adds and removes. Then come the files at the left, the change of the one that shows in the middle, and the reader's review at the right. In a narrower window the review goes under the file, and in one column the list of files folds to one line, which says how many are read.
 
@@ -553,7 +553,7 @@ Generated code can be most of a change: a new REST route or GraphQL field brings
 
 - **A Markdown file, rendered,** in every diff: its card has Source, its lines, and Preview, the document rendered with what the change added, removed and changed marked on it ([Markdown diffs](./markdown-diffs.mdx)). Source shows first, and the browser keeps the last choice for every Markdown file. Comments stay on Source's lines: Preview counts the threads and drafted comments the file's lines carry and leads back to them. Preview folds the blocks the change left alone, a row counting them that opens in place, and its Whole file opens them all; with the page's layout Split, it shows the old document beside the new.
 
-- **The requirements panel** names `main`'s required approvals and reviewers, people and agents by username, and a Blocked branch says which failed, as [branch status](./branch-status.mdx#the-console) lists its other checks.
+- **The sentence over a branch's stops** names the approvals and reviewers `main` still waits for, people and agents by name, and whose request for changes blocks it, as [branch status](./branch-status.mdx#a-branchs-page) says what else a merge waits for. The rows of the stop Review say how each of them stands.
 
 ## APIs
 

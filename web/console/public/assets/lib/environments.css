@@ -12,31 +12,12 @@
 /* The Delivery of a repository: how its environments stand, over them and the targets that make them. */
 .delivery-page { display: flex; flex-direction: column; gap: var(--space-20); }
 .delivery-page > .targets-card { margin-top: var(--space-12); }
-/* An environment's card on its branch's page: its status lines under the header, and the widths of its releases' and its
-   objects' tables; the components draw everything else. */
+/* The card of the deliveries that an archived branch had, and a repository's targets. */
 .environment-card, .targets-card { align-self: stretch; container-type: inline-size; }
-.environment-status { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-8) var(--space-16) var(--space-4); }
-.environment-line { display: flex; align-items: flex-start; gap: var(--space-8); min-width: 0; margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
-.environment-line > .icon { margin-top: var(--space-2); vertical-align: 0; }
-.environment-url { overflow-wrap: anywhere; }
-.environment-text { flex: 1; min-width: 0; }
-.environment-text.tone-danger, .environment-message.tone-danger { color: var(--tone-fg); }
 .delivery-failed { color: var(--color-status-danger-fg); white-space: normal; overflow-wrap: anywhere; }
 .environment-sha { flex: none; padding-top: 1px; font: var(--text-code-small-regular); }
 .environment-sha-plain { color: var(--color-fg-muted); }
 .environment-quiet { color: var(--color-fg-muted); }
-.environment-objects th:nth-child(2) { width: 172px; }
-.environment-objects th:nth-child(3) { width: 252px; }
-.environment-objects th:nth-child(4) { width: 88px; }
-.environment-objects th:nth-child(5) { width: 122px; }
-.environment-objects td:nth-child(2) { overflow-wrap: break-word; }
-.environment-objects td:has(> .environment-message) { padding-block: var(--space-12); }
-.environment-releases th:nth-child(2) { width: 276px; }
-.environment-releases th:nth-child(3) { width: 176px; }
-.environment-releases th:nth-child(4) { width: 80px; }
-.environment-releases th:nth-child(5) { width: 126px; }
-.environment-releases th:nth-child(6) { width: 96px; }
-.environment-message { margin: var(--space-2) 0 0; color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
 .environment-older { align-self: flex-start; margin: 0 var(--space-16) var(--space-12); }
 .environment-older[hidden] { display: none; }
 
@@ -48,11 +29,7 @@
 /* As the public reads it, without Cluster: Namespace takes its width. */
 .targets-table-public th:nth-child(3) { width: 282px; }
 .targets-table-public th:nth-child(4) { width: auto; }
-/* In a narrower window, the objects' table narrows Kind and Health, and Targets drops URL. */
+/* In a narrower window, Targets drops URL. */
 @container (max-width: 1000px) {
-  .environment-objects th:nth-child(2) { width: 120px; }
-  .environment-objects th:nth-child(3) { width: 200px; }
-  .environment-releases th:nth-child(2) { width: 200px; }
-  .environment-releases th:nth-child(3) { width: 152px; }
   .targets-table:not(.targets-table-public) :is(th, td):nth-child(5), .targets-table-public :is(th, td):nth-child(4) { display: none; }
 }

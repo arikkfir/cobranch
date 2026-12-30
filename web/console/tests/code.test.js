@@ -112,6 +112,9 @@ for (const { name, drawn, markup } of [
   { name: "lines without a way to pick them", drawn: codeLines(["a", ""]).el,
     markup: `<div class="code-lines"><div class="code-lines-rows"><div class="code-line"><span class="code-line-number">1</span><span class="code-line-text">a</span></div>` +
       `<div class="code-line"><span class="code-line-number">2</span><span class="code-line-text"></span></div></div></div>` },
+  { name: "lines further on in their file, one of which a comment is on", drawn: codeLines(["a", "b"], null, { firstNumber: 141, commented: [142, 142] }).el,
+    markup: `<div class="code-lines"><div class="code-lines-rows"><div class="code-line"><span class="code-line-number">141</span><span class="code-line-text">a</span></div>` +
+      `<div class="code-line code-line-commented"><span class="code-line-number">142</span><span class="code-line-text">b</span></div></div></div>` },
   { name: "the blame of a run's first line", drawn: blameCell(0.5, { face: face(), title: { href: "/c1", words: "Compare hashes" }, when: { words: "2 hours ago", exactly: "Dec 28, 07:10" } }),
     markup: `<span class="blame blame-first">${age("0.50")}${face().outerHTML}<a class="blame-title" href="/c1" data-nav="" title="Compare hashes">Compare hashes</a><span class="blame-when" title="Dec 28, 07:10">2 hours ago</span></span>` },
   { name: "the blame of a run of one line, with its branch", drawn: blameCell(1, { face: face(), title: { href: "/c1", words: "Compare hashes" }, branch: branch(), when: { words: "now" } }),

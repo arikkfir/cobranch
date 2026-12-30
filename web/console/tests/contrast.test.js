@@ -125,7 +125,7 @@ test("a change's text passes AA on its line and on its mark", async (t) => {
 });
 
 test("a file's text passes AA on a line that was picked or brought, and a commit's on its stop, pointed at and picked", async (t) => {
-  const lineGrounds = [null, ".code-line-picked", ".code-line-brought"], stopGrounds = [null, ".commit-stop:has(> * > button:hover)", '.commit-stop:has(> * > button[aria-pressed="true"])'];
+  const lineGrounds = [null, ".code-line-picked", ".code-line-brought", ".code-line-commented"], stopGrounds = [null, ".commit-stop:has(> * > button:hover)", '.commit-stop:has(> * > button[aria-pressed="true"])'];
   const cases = [
     ...["comment", "string", "keyword"].map((kind) => ({ name: "a " + kind, text: ".code-" + kind, on: lineGrounds, grounds: ["surface"] })),
     ...["title", "by"].map((part) => ({ name: "a commit's " + part, text: ".commit-stop-" + part, on: stopGrounds, grounds: ["canvas"] })),

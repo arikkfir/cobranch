@@ -1,5 +1,5 @@
-// Tests of the Facets of a branch's page and an archived branch's (lib/branch.js): which tabs they lead to, at
-// which addresses, and which reads count them. Run with `node --test web/console/tests/`.
+// Tests of the Facets of an archived branch's page (lib/archived.js): which tabs they lead to, at which addresses, and which
+// reads count them. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
@@ -12,18 +12,15 @@ globalThis.fetch = async (url) => {
   const body = answers.get(url.replace(/^.*\/v1/, ""));
   return { status: body ? 200 : 500, ok: !!body, statusText: "", headers: { get: () => null }, json: async () => body || { title: "Broken" } };
 };
-const { branchFacets } = await import("../public/assets/lib/branch.js");
+const { branchFacets } = await import("../public/assets/lib/archived.js");
 
 const path = "/orgs/acme/repos/web";
 const cases = [
-  { name: "a branch counts the files it changes and its head's runs", hasChanges: true, branchPath: path + "/branches/fix%2Fheader", runFilter: { sha: "f00d" },
-    counts: { [path + "/branches/fix%2Fheader/diff-counts"]: { fileCount: 3 }, [path + "/runs?sha=f00d&limit=1"]: { total: 2 } },
-    want: ["Overview", "Files changed3", "Jobs2", "Environment"] },
   { name: "an archived branch counts every run it had", hasChanges: true, branchPath: path + "/archived-branches/b1", runFilter: { branchID: "b1" },
     counts: { [path + "/archived-branches/b1/diff-counts"]: { fileCount: 1 }, [path + "/runs?branchID=b1&limit=1"]: { total: 5 } },
     want: ["Overview", "Files changed1", "Jobs5", "Environment"] },
-  { name: "a branch without changes to show has no Files changed, and none for no run", hasChanges: false, branchPath: path + "/branches/main", runFilter: { sha: "beef" },
-    counts: { [path + "/runs?sha=beef&limit=1"]: { total: 0 } }, want: ["Overview", "Jobs", "Environment"] },
+  { name: "one without changes to show has no Files changed, and none for no run", hasChanges: false, branchPath: path + "/archived-branches/b2", runFilter: { branchID: "b2" },
+    counts: { [path + "/runs?branchID=b2&limit=1"]: { total: 0 } }, want: ["Overview", "Jobs", "Environment"] },
 ];
 for (const [i, c] of cases.entries()) test(c.name, async () => {
   for (const [at, body] of Object.entries(c.counts)) answers.set(at, body);

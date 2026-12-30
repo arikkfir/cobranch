@@ -36,8 +36,9 @@ export function viewerStanding(b, can, pusher) {
 // yourReview is the aside, of b's head, which pusher pushed, for the viewer that standing tells of (viewerStanding), with the
 // comments, the replies and the words that drafting holds (lib/drafts.js), null for a viewer who can't draft any. shows(path)
 // tells whether the page shows the change of the file at path, and threadPath(id) the file that a thread is on, if known: what
-// they drafted on any other file shows here.
-export function yourReview(ctx, b, { drafting, standing, pusher, shows, threadPath }) {
+// they drafted on any other file shows here. isOnBranch says that the branch's own page shows it, beside no change: what they
+// drafted goes with it all the same, and nothing leads back to the branch.
+export function yourReview(ctx, b, { drafting, standing, pusher, shows, threadPath, isOnBranch = false }) {
   const el = card({ tag: "aside", class: "change-review", "aria-label": standing.mayReview ? "Your review" : "Reviews" });
   if (!standing.mayReview) {
     el.append(reviewTitle("Reviews"), needsList(b, standing), ...withoutReview(ctx));
@@ -45,14 +46,14 @@ export function yourReview(ctx, b, { drafting, standing, pusher, shows, threadPa
   }
   const draftCount = () => (drafting ? finished(drafting.comments).length + finished(drafting.replies).length : 0);
   const isGiven = () => !!standing.verdict && changing !== b.head && !draftCount();
-  const form = reviewForm(ctx, b, { drafting, standing, away: drafting ? awayDrafts(drafting, shows, threadPath) : null });
+  const form = reviewForm(ctx, b, { drafting, standing, away: drafting && !isOnBranch ? awayDrafts(drafting, shows, threadPath) : null });
   let wasGiven = null;
   // paint shows the form, or what the verdict did, once either takes the other's place.
   const paint = () => {
     form.count();
     if (wasGiven === isGiven()) return;
     wasGiven = isGiven();
-    el.replaceChildren(...(wasGiven ? verdictGiven(ctx, b, standing, () => { changing = b.head; paint(); form.focus(); })
+    el.replaceChildren(...(wasGiven ? verdictGiven(ctx, b, standing, isOnBranch, () => { changing = b.head; paint(); form.focus(); })
       : [earlierNotice(ctx, b, drafting, pusher), reviewTitle("Your review"), needsList(b, standing), form.el].filter(Boolean)));
   };
   drafting?.listen("review", paint);
@@ -77,11 +78,11 @@ function withoutReview({ org, can }) {
 const reviewNote = (...words) => h("p", { class: "change-review-note" }, words);
 
 // verdictGiven is what stands in the form's place once the viewer gave their verdict: what it did, the way back to the branch,
-// and Change your review, which change follows.
-function verdictGiven({ at }, b, standing, change) {
+// unless its page shows it (isOnBranch), and Change your review, which change follows.
+function verdictGiven({ at }, b, standing, isOnBranch, change) {
   const { tone, glyph, title, text } = verdictSaid(b, standing.verdict, standing);
   return [statusDisc(tone, glyph, { size: 40 }), h("div", { class: "change-review-said" }, reviewTitle(worded(title)), reviewNote(worded(text))),
-    h("div", { class: "change-review-verdicts" }, primaryButton("Back to the branch", { size: "l", href: at.branchPage(b.name), "data-nav": "" }), ghostButton("Change your review", { size: "l", onclick: change }))];
+    h("div", { class: "change-review-verdicts" }, isOnBranch ? null : primaryButton("Back to the branch", { size: "l", href: at.branchPage(b.name), "data-nav": "" }), (isOnBranch ? secondaryButton : ghostButton)("Change your review", { size: "l", onclick: change }))];
 }
 
 // earlierNotice says that a push came while the viewer reviewed the head before it, with what they drafted there and didn't
@@ -125,8 +126,8 @@ const verdicts = [["approved", "Approve", (words, attrs) => primaryButton(words,
 const ownVerdicts = [["neutral", "Comment", secondaryButton]];
 
 // reviewForm writes the viewer's review of b's head: what goes with it of what drafting holds, what it says, which drafting
-// keeps until it is sent, and the verdicts, each of which sends it all. away are the drafts that show nowhere else, if any. It
-// answers the element, count(), which counts again what goes with it, and focus().
+// keeps until it is sent, and the verdicts, each of which sends it all. away are the drafts that show nowhere else, where the
+// change shows beside it for its reader to comment on. It answers the element, count(), which counts again what goes with it, and focus().
 function reviewForm({ path, at }, b, { drafting, standing, away }) {
   const goes = h("p", { class: "change-review-goes", "aria-live": "polite" }), problem = failure();
   const text = textArea({ value: drafting?.body, size: "l", maxlength: 65536, "aria-label": "What you say about the whole change", placeholder: "Say something about the whole change, if you like", oninput: () => {
@@ -161,6 +162,6 @@ function reviewForm({ path, at }, b, { drafting, standing, away }) {
   };
   const buttons = (standing.isOwn ? ownVerdicts : verdicts).map(([state, words, draw]) => draw(words, { size: "l", onclick: send(state) }));
   const el = h("div", { class: "change-review-form" }, standing.isOwn ? reviewNote("You wrote or pushed its last commit, so your approval wouldn’t count. You can comment on it.") : null,
-    goes, away, field, problem.el, h("div", { class: "change-review-verdicts" }, buttons), drafting ? h("p", { class: "change-review-foot" }, "Each comment opens a thread in the branch’s conversation.") : null);
+    goes, away, field, problem.el, h("div", { class: "change-review-verdicts" }, buttons), away ? h("p", { class: "change-review-foot" }, "Each comment opens a thread in the branch’s conversation.") : null);
   return { el, count, focus: () => text.focus() };
 }

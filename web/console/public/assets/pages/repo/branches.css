@@ -12,8 +12,6 @@
 .branch-older { display: flex; justify-content: center; padding: var(--space-12); border-top: 1px solid var(--color-border-default); }
 .branch-older:has(> [hidden]) { display: none; }
 
-/* A merge queue candidate's annotations, a row each under the row that names the candidate, indented to its words. */
-.merge-status-candidate { padding-left: calc(var(--space-8) + var(--space-16) + var(--space-12)); }
 /* A queued branch's place in the merge queue, which leads its row. */
 .queue-place { flex: none; width: var(--space-32); color: var(--color-fg-muted); font: var(--text-small-regular); text-align: center; }
 /* Branch · Link to an issue: the issues the branch works on, a row each, then, under a line, the fields that link

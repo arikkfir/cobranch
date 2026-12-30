@@ -6,7 +6,6 @@ import { beforeEach, test } from "node:test";
 import { answers, asked, sent, settled, statuses } from "./support/shell.js";
 
 const { default: page, heading } = await import("../public/assets/pages/repo/environments.js");
-const { environmentsOf } = await import("../public/assets/lib/environment.js");
 const { follows, setConfig } = await import("../public/assets/lib/state.js");
 setConfig({ restURL: "https://api.test" });
 
@@ -102,21 +101,6 @@ test("an environment with nothing in a cluster says what it delivers, and no clu
       assert.deepEqual([words(el, ".part-name"), words(el, ".card-note")[0]], [c.parts || [], c.note]);
       assert.deepEqual(words(el, ".fact-label"), c.facts || ["Branch", "Torn down"]);
       if (c.delivers) assert.equal(words(el, ".fact-value")[1], c.delivers);
-    });
-  }
-});
-
-test("the card on a branch's tab names a cluster and a namespace where the environment has one", async (t) => {
-  const cases = [
-    { name: "with a namespace", more: {}, facts: ["Cluster", "Namespace", "Renders", "Torn down"] },
-    { name: "without one", more: { namespace: "", renders: [] }, facts: ["Renders", "Torn down"] },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, async () => {
-      const e = environment("a", "feature/a", c.more), may = () => true;
-      answer([e]);
-      const [card] = await environmentsOf({ path, root, at: links, orgCan: may, can: may, fail: assert.fail, follow() {} }, { name: "feature/a", head: sha }, [e]);
-      assert.deepEqual(words(card, ".fact-label"), c.facts);
     });
   }
 });

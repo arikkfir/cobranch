@@ -212,9 +212,9 @@ Every live branch other than `main` is a request to merge into its base, `main` 
 | Merged     | Its head is in `main`, and a merge took it there, by the principal it names                                                                                                    |
 | Ready      | Anything else: it has commits to merge and nothing blocks them                                                                                                                 |
 
-- **Blocked says why.** A Blocked branch lists each requirement and how it stands, as the [design system's branch screen](./design-system.mdx#screens) draws it: each required annotation on the head. Being behind `main` blocks nothing: the merge queue brings `main` in. Reviews join the list with [ENG-216](https://linear.app/arikkfir/issue/ENG-216).
+- **Blocked says why.** A Blocked branch's page says in a sentence what holds it, and opens at the stop that does, which lists what `main` requires there and how it stands ([a branch's page](#a-branchs-page)). Being behind `main` blocks nothing: the merge queue brings `main` in.
 - **Merged is recorded, not inferred.** Git can't tell a branch merged by a fast-forward, `main` having moved on since, from a branch created at an old commit of `main` with nothing of its own; both are in `main`. So a branch is Merged only when a merge was recorded for its head; the other is Empty. A new commit on a Merged branch makes it a request again.
-- **A merge keeps the tip it was made onto.** The merge recorded holds `main`'s tip before the push that made it, so a Merged branch's Files changed still shows what it merged ([diffs](./reviews.mdx#diffs)), where the merge base with `main`'s tip, now its own head, would show nothing.
+- **A merge keeps the tip it was made onto.** The merge recorded holds `main`'s tip before the push that made it, so a Merged branch's diff still shows what it merged ([diffs](./reviews.mdx#diffs)), where the merge base with `main`'s tip, now its own head, would show nothing.
 
 ### Graph facts
 
@@ -488,16 +488,16 @@ A merged branch has done its job, and left on the list it crowds the branches st
 
 <Flow
   id="fig-delete-console"
-  title="The Console offers Archive branch to those who may push, and says so when commits would be left behind"
-  label="On a branch’s page, or its row on the repository’s Branches tab: main offers nothing; a viewer without repo.push, or without repo.bypass on a branch /cobranch.yaml names, sees nothing; a Merged or Empty branch gets Archive branch with a plain confirmation; a branch with commits main lacks gets an Archive branch whose confirmation names how many. Merging archives it as the repository's policy says: at once by default, or, under a wait or never, when Archive it once merged is checked, at the head it merged. Afterwards the branch’s address opens the archived branch’s page, and the Branches tab is drawn without the branch"
+  title="The Console offers Archive it to those who may push, and says so when commits would be left behind"
+  label="On a branch’s page, or its row on the repository’s Branches tab: main offers nothing; a viewer without repo.push, or without repo.bypass on a branch /cobranch.yaml names, sees nothing; a Merged or Empty branch gets Archive it with a plain confirmation; a branch with commits main lacks gets an Archive it whose confirmation names how many. Merging archives it as the repository's policy says: at once by default, or, under a wait or never, when Archive it once merged is checked, at the head it merged. Afterwards the branch’s address opens the archived branch’s page, and the Branches tab is drawn without the branch"
   nodes={[
       { id: 'p', kind: 'pill', x: 210, y: 12, w: 240, h: 30, title: 'A branch’s page, or its row' },
       { id: 'd1', kind: 'decision', x: 130, y: 66, w: 400, h: 92, title: 'Is it a branch but `main`, and does the', lines: ['viewer hold `repo.push`, and `repo.bypass`', 'where `/cobranch.yaml` names it?'] },
       { id: 'none', x: 568, y: 88, w: 176, h: 48, title: 'No Archive', tone: 'muted' },
       { id: 'd2', kind: 'decision', x: 150, y: 188, w: 360, h: 76, title: 'Has it commits', lines: ['`main` lacks?'] },
-      { id: 'plain', x: 16, y: 300, w: 200, h: 64, title: 'Archive branch', lines: ['Merged or Empty: a', 'plain confirmation'], tone: 'accent' },
+      { id: 'plain', x: 16, y: 300, w: 200, h: 64, title: 'Archive it', lines: ['Merged or Empty: a', 'plain confirmation'], tone: 'accent' },
       { id: 'merge', x: 232, y: 300, w: 196, h: 64, title: 'Merge', lines: ['archived as the policy says,', 'or once merged, if checked'], tone: 'accent' },
-      { id: 'danger', x: 524, y: 300, w: 220, h: 64, title: 'Archive branch, which', lines: ['says in its confirmation', 'the commits main lacks'], tone: 'danger' },
+      { id: 'danger', x: 524, y: 300, w: 220, h: 64, title: 'Archive it, which', lines: ['says in its confirmation', 'the commits main lacks'], tone: 'danger' },
       { id: 'gone', x: 16, y: 414, w: 728, h: 52, title: 'The archived branch’s page, or the Branches tab without it', lines: ['who archived it and when, its head, and what it was: its changes, jobs and deliveries; its merge is in `main`’s history'], tone: 'success' },
     ]}
   edges={[
@@ -518,9 +518,9 @@ A merged branch has done its job, and left on the list it crowds the branches st
   A branch of that name pushed again later is a new branch, and its page shows it instead. What the Console says is Archive, since a branch whose ref is removed is [archived](./branch-archiving.mdx#in-the-console) ([ENG-320](https://linear.app/arikkfir/issue/ENG-320)).
 </Flow>
 
-- **A branch's page** offers Archive branch, in its menu, to a viewer who may archive it: a plain confirmation on a Merged or Empty branch, and on any other one that names how many commits `main` lacks. It archives at the head the page shows.
+- **A branch's page** offers Archive it, in its menu and, once it merged, beside its tools, to a viewer who may archive it: a plain confirmation on a Merged or Empty branch, and on any other one that names how many commits `main` lacks. It archives at the head the page shows.
 - **A repository's Branches tab** offers the same on each branch's row, main's excepted, to a viewer who may archive that branch: an archive icon at the row's end, so cleaning up merged branches needs no visit to each one ([ENG-314](https://linear.app/arikkfir/issue/ENG-314)). It asks with the same confirmation, archives at the head the list shows, and draws the list again without the branch.
-- **Merging says what the repository's archive policy does with the branch** ([branch archiving](./branch-archiving.mdx#in-the-console)): under the default, `merged: 0d`, that merging archives it, with nothing to choose. Under a wait or `never` it offers Archive it once merged, unchecked, next to the Merge button. The Console then merges, and archives the branch at the head it merged; a branch that moved in between is kept, and the merge stands.
+- **Merging says what the repository's archive policy does with the branch** ([branch archiving](./branch-archiving.mdx#in-the-console)): under the default, `merged: 0d`, that merging archives it, with nothing to choose. Under a wait or `never` it offers Archive it once merged, unchecked, in the dialog of Merge now. The Console then merges, and archives the branch at the head it merged; a branch that moved in between is kept, and the merge stands.
 - **The branch's address then opens the archived branch's page,** `…/archived/<id>`, since `GET …/branches/{branch}` answers only for a live one: the latest branch archived under that name, which [the archived branch's page](./branch-archiving.mdx#in-the-console) describes.
 - **Later:** archiving merged branches automatically, a setting in `/cobranch.yaml`, and restoring an archived branch ([the plan](./branch-archiving.mdx#rollout)).
 
@@ -557,10 +557,10 @@ flowchart LR
 <Flow
   id="fig-console"
   title="The Console shows status where branches are listed, and why on each branch’s page"
-  label="A repository’s Branches tab shows each branch’s status and what it would merge, main’s merge requirements and the environments its branches deliver to; a branch’s page shows why it is blocked, its commits, the annotations on its head and the Merge button; a commit’s page lists its annotations and offers to delete those the viewer may; history rows carry annotation icons"
+  label="A repository’s Branches tab shows each branch’s status and what it would merge, main’s merge requirements and the environments its branches deliver to; a branch’s page says how it stands over its six stops, with the part of the stop that matters now, and holds the Merge button; a commit’s page lists its annotations and offers to delete those the viewer may; history rows carry annotation icons"
   nodes={[
       { id: 'repo', x: 16, y: 24, w: 230, h: 84, title: '`…/<repo>/branches`', lines: ['each branch’s status and what', 'it would merge; `main`’s merge', 'requirements, environments'], tone: 'accent' },
-      { id: 'branch', x: 270, y: 24, w: 230, h: 84, title: '`…/branches/<branch>`', lines: ['why it is Blocked, its commits,', 'the annotations on its head,', 'and Merge'], tone: 'accent' },
+      { id: 'branch', x: 270, y: 24, w: 230, h: 84, title: '`…/branches/<branch>`', lines: ['how it stands, over its stops,', 'the part of the stop that', 'matters now, and Merge'], tone: 'accent' },
       { id: 'commit', x: 524, y: 24, w: 220, h: 84, title: '`…/commits/<sha>`', lines: ['its annotations; delete', 'those the viewer may'], tone: 'accent' },
       { id: 'hist', x: 16, y: 156, w: 230, h: 52, title: 'A branch’s history', lines: ['annotation icons on each row'], tone: 'accent' },
     ]}
@@ -575,10 +575,44 @@ flowchart LR
 </Flow>
 
 - **A repository's branches**, a tab of their own, list each branch with its status badge ("In queue" for a Ready branch in the [merge queue](./merge-queue.mdx)), what it would merge, when it moved and by whose head, and what holds it back, the latest pushed first, `main` above them ([ENG-284](https://linear.app/arikkfir/issue/ENG-284)); filters pick Ready, Blocked or the viewer's own. Beside them a card names `main`'s merge requirements, from `/cobranch.yaml`, and another the environments the branches deliver to.
-- **A branch's page** says who wants to merge how many commits into `main`, why it is Blocked, requirement by requirement, its commits, and the annotations on its head; its tabs show its Jobs and Environment (`…/branches/<branch>?tab=…`), and Files changed leads to the page that [reviews its change](./reviews.mdx#the-console). Its **Queue when ready** button adds it to `main`'s [merge queue](./merge-queue.mdx) for a principal with `repo.merge`, and its menu offers a principal with `repo.bypass` to merge it now, skipping the queue, by a merge commit or a fast-forward; that sends the head the page shows, so a branch that moved meanwhile isn't merged.
-- **A branch's description** ([ENG-379](https://linear.app/arikkfir/issue/ENG-379)) says what it changes and why, as a pull request's description does: one Markdown document per branch, rendered as an issue's is, in the Description card at the top of its Overview tab. Whoever may push to the repository edits it (Edit opens Edit description, which saves from the version the page shows, so a change made meanwhile is refused, not lost), and so does an agent working on the branch, with the MCP server's `set_branch_description`; whoever reads the branch reads it, visitors too. Each change is audited. An archived branch keeps it, read-only, and a new branch pushed under the same name starts without one. `main` merges into nothing and has none. A viewer who can't edit a branch without one sees no card.
+- **A branch's page** opens on its name, its number and its status, its description, and who wants to merge how many commits into `main`. A card then says in a sentence how it stands and what it waits for, over its [six stops](#the-six-stops), and the part of one of them shows under it ([a branch's page](#a-branchs-page)). Read the change leads to the page that [reviews its change](./reviews.mdx#the-console). Its **Merge when ready** button adds it to `main`'s [merge queue](./merge-queue.mdx) for a principal with `repo.merge`, and its menu offers a principal with `repo.bypass` to merge it now, skipping the queue, by a merge commit or a fast-forward; that sends the head the page shows, so a branch that moved meanwhile isn't merged.
+- **A branch's description** ([ENG-379](https://linear.app/arikkfir/issue/ENG-379)) says what it changes and why, as a pull request's description does: one Markdown document per branch, rendered as an issue's is, under the branch's name. Its first paragraph shows, and Read all of it unfolds the rest. Whoever may push to the repository edits it (Edit, under the unfolded text, and Edit the description, in the branch's menu, open Edit description, which saves from the version the page shows, so a change made meanwhile is refused, not lost), and so does an agent working on the branch, with the MCP server's `set_branch_description`; whoever reads the branch reads it, visitors too. Each change is audited. An archived branch keeps it, read-only, and a new branch pushed under the same name starts without one. `main` merges into nothing and has none. A viewer who can't edit a branch without one sees nothing in its place.
 - **A commit's page** lists its annotations beside its changes, each with its status, its summary, and how long it took, whose tooltip names its principal: its name opens its run, its environment or its link, and its menu deletes it for a viewer who may. Its stop Checked counts those that passed. History rows show their commits' annotations as icons.
 - **The status language** is the design system's: one word, one icon, one tone for each branch and annotation status, as [the design system](./design-system.mdx) lists them.
+
+### A branch's page
+
+<Flow
+  id="fig-branch-page"
+  title="One sentence says how a branch stands, and one stop's part shows under it"
+  label="The API answers the branch with its six stops. The card says how the branch stands in a sentence over the stops. The address, or else the stop the branch stands at, picks the part that shows: Push, Checks, Preview, Review, Queue or Live, each with what it reads"
+  nodes={[
+      { id: 'api', x: 16, y: 24, w: 216, h: 64, title: 'The branch, with its stops', lines: ['one read, which the page follows'], tone: 'muted' },
+      { id: 'way', x: 272, y: 24, w: 216, h: 64, title: 'How it stands', lines: ['a sentence over six stops'], tone: 'accent' },
+      { id: 'tab', x: 528, y: 24, w: 216, h: 64, title: 'The address', lines: ['`?tab=` names a stop, or none'], tone: 'muted' },
+      { id: 'push', x: 16, y: 148, w: 112, h: 84, title: 'Push', lines: ['its commits', 'and its files'] },
+      { id: 'checks', x: 139, y: 148, w: 112, h: 84, title: 'Checks', lines: ['each check,', 'earlier pushes'] },
+      { id: 'preview', x: 262, y: 148, w: 112, h: 84, title: 'Preview', lines: ['its own', 'environments'] },
+      { id: 'review', x: 385, y: 148, w: 112, h: 84, title: 'Review', lines: ['who reviews it,', 'and yours'] },
+      { id: 'queue', x: 508, y: 148, w: 112, h: 84, title: 'Queue', lines: ['its place, its', 'candidate'] },
+      { id: 'live', x: 631, y: 148, w: 112, h: 84, title: 'Live', lines: ['main’s', 'environments'] },
+    ]}
+  edges={[
+      { from: 'api', to: 'way' },
+      { from: 'tab', to: 'way' },
+      { points: [[380, 88], [380, 148]], label: ['one of them shows'], label_at: [392, 120], label_anchor: 'start' },
+    ]}
+>
+  `lib/branch.js` draws the page, `lib/branchchecks.js`, `lib/branchreviews.js` and `lib/branchqueue.js` the three largest parts, and `lib/sentences/branch.js` says every sentence.
+</Flow>
+
+- **The stop that matters now shows.** The page opens at the stop that the branch stands at, `stops.at`, and stays there while it is drawn again as the branch moves on. A press on another stop opens that one, at an address of its own.
+- **Every older address still leads somewhere.** `?tab=jobs` opens Checks, and `?tab=environment` opens Preview, or Live on `main`'s page.
+- **The sentence is a function of what the API answers,** tested case by case: how the branch stands, then why, naming the check, the comment, the reviewer or the run it waits for. Where a member can act on it, the words are the link.
+- **Push names the four files that change the most,** each a link to its change, with one more to the whole change. It reads the branch's diff for them, since the diff's counts name no file, and only while this part shows.
+- **`main`'s page has no stops,** since it merges into nothing: it shows the checks of its newest commit, what runs it, what it asks of a merge, and its latest commits.
+- **A visitor reads the same page** without what the API keeps from them: the queue, agents' tasks and every action.
+- **The page follows at most three reads:** the branch, and what the part that shows reads besides. An environment's objects and releases, which its tab once listed, are on [the environment's own page](./delivery.mdx#the-console).
 
 ## APIs
 

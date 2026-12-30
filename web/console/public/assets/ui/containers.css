@@ -49,6 +49,8 @@
   .page-header-large .page-header-title { font: var(--text-code-title-bold); }
   .page-header-large .page-header-description:has(+ .page-header-standing:not(:empty)) { display: none; }
   .page-header-standing:not(:empty) { display: block; }
+  .page-header-marks-over .page-header-line { gap: var(--space-6) var(--space-10); }
+  .page-header-marks-over .page-header-title { flex: 1 0 100%; order: 1; font: var(--text-code-heading-bold); }
 }
 
 /* The page of one thing that happened, such as a task: its title, over the sentence of how it came to be. */

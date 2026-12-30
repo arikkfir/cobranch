@@ -295,6 +295,7 @@ export const codeSpecimens = () => [
   section("Files", "A file on a page of its own, its lines, who last changed them, the commits that did, and a directory's rows. A press of a commit marks the lines it brought.",
     [["File card", "fileCard() fileEditor() fileDocument() fileText() filePicture() fileLink()"], ["Code line", "codeLines()"], ["Blame", "blameCell()"], ["Commit stop", "commitStops() commitStop() pickCommitStop()"], ["Tree row", "tree() treeRow()"]],
     () => states(["Its lines", fileCard("file-code", "rotate.go", "4 lines · 156 B · Go", [ghost("Raw"), ghost("Blame"), ghost("History", "history"), iconButton("copy", "Copy")], pickedLines().el)],
+      ["Its lines that a comment is on", fileCard("file-code", "rotate.go", "lines 142 to 143", null, codeLines(linesOfCode, null, { firstNumber: 141, commented: [142, 143] }).el)],
       ["The document its page is about", fileCard("book-open", h("a", { href: "#" }, "README.md"), [fileEditor(null, "Noa Levi edited it 3 weeks ago · "), "Its first 1 MiB"], link("Open the file", "#"), fileDocument(renderedFrame(writtenDocument), { leading: true }))],
       ["Its text", fileCard("file-text", h("a", { href: "#" }, "README"), "", null, fileText(plainText))],
       ["Its picture", fileCard("file-code", "logo.png", "32 × 32 · 1.2 KB · PNG", [ghost("Download"), ghost("History", "history")], filePicture(mark("logo.png")))],

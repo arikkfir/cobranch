@@ -116,7 +116,7 @@ function autoMergeWord(b) {
 // a branch joins it.
 function queueCard(at, main, { branches, candidate }) {
   const header = (meta) => cardHeader({ title: "Merge queue", meta });
-  if (!branches.length) return card({}, header("One branch at a time"), cardNote("No branch is in the queue. A Ready branch joins it from its page, with Queue when ready."));
+  if (!branches.length) return card({}, header("One branch at a time"), cardNote("No branch is in the queue. A Ready branch joins it from its page, with Merge when ready."));
   const required = (main.requirements && main.requirements.annotations) || [];
   const row = (q) => {
     const tested = candidate && candidate.queued === q.name ? candidate : null;
