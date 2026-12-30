@@ -106,7 +106,7 @@ li:last-child > .line-stop::after { content: none; }
 .stop-row:not(:has(> .line-of-stops)) > .stop-row-thing { grid-column: 1 / 3; }
 @container (max-width: 900px) {
   .stop-rows-names { display: none; }
-  .stop-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--space-6); padding: var(--space-12) var(--space-16); }
+  .stop-row { grid-template-columns: minmax(0, 1fr) fit-content(50%); row-gap: var(--space-6); padding: var(--space-12) var(--space-16); }
   .stop-row-thing { grid-row: 1 / span 2; gap: var(--space-12); padding-right: var(--space-12); }
   .stop-row > .stop-row-words { grid-area: 1 / 2; align-self: end; }
   .stop-row > .line-of-stops { grid-area: 2 / 2; align-self: start; justify-self: end; height: var(--space-10); }
