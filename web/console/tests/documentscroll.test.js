@@ -48,10 +48,11 @@ test("the focus moving into the shell leaves the page where it is", async (t) =>
   }
 });
 
-test("an issue's side panel ends as far over the window's foot as it starts under what is above it", () => {
-  const { top, "max-height": maxHeight } = rules.find(({ path, selectorText }) => path === "pages/org/issues.css" && selectorText === ".issue-panel").declarations;
-  assert.equal(top, "calc(var(--inset-top) + var(--app-content-padding) + var(--space-24))");
-  assert.equal(maxHeight, "calc(100dvh - var(--inset-top) - var(--inset-bottom) - var(--app-content-padding) - 2 * var(--space-24))");
+test("an issue's side panel stands clear of what the shell covers, above and below", () => {
+  const [panel, onPhone] = rules.filter(({ path, selectorText }) => path === "pages/org/issues.css" && selectorText === ".issue-panel").map(({ declarations }) => declarations);
+  assert.equal(panel.top, "calc(var(--inset-top) + var(--space-20) + var(--space-2))");
+  assert.equal(panel.bottom, "calc(var(--inset-bottom) + var(--space-10))");
+  assert.equal(onPhone.inset, "var(--inset-top) 0 var(--inset-bottom)");
 });
 
 // What is fixed takes no room by itself.
@@ -87,9 +88,8 @@ test("a board is as high on paper as its cards, wherever a screen gives it a hei
   assert.deepEqual(onPaper, onScreen.map(([selector]) => [selector, "auto"]));
 });
 
-test("an issue's side panel, which lies over a narrow window's page, lies over none on paper", () => {
-  const fixing = blocksOf(sourceOf("pages/org/issues.css")).filter((block) => /\.issue-panel \{ position: fixed/.test(block));
-  assert.deepEqual(fixing.map((block) => block.slice(0, block.indexOf("{")).trim()), ["@media screen and (max-width: 1100px)"]);
+test("an issue's side panel, which floats over the ground, lies over nothing on paper", () => {
+  assert.equal(printed.find(({ selectorText }) => selectorText === ".issue-panel").declarations.position, "static");
 });
 
 // A sheet of A4 is 718px wide between its margins: a phone's width, but no phone.

@@ -1,4 +1,5 @@
-// Tests of an issue's files in the Console (lib/issuefiles.js): the Files card and what each viewer may do from it, the
+// Tests of an issue's files in the Console (lib/issuefiles.js): the Files card and the side
+// panel's section, and what each viewer may do from them, the
 // question that comes with a file and what is sent once it is answered, and the files a text takes from a paste or a
 // drop. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
@@ -31,7 +32,7 @@ globalThis.fetch = async (url, { method = "GET", body: sent, headers = {} } = {}
 };
 const { config } = await import("../public/assets/lib/state.js");
 config.restURL = "/api";
-const { addFiles, fileMarkdown, filesCard, takeFiles } = await import("../public/assets/lib/issuefiles.js");
+const { addFiles, fileMarkdown, filesCard, filesSection, takeFiles } = await import("../public/assets/lib/issuefiles.js");
 
 const org = { id: "o1", slug: "acme", name: "Acme" };
 const issue = { id: "i2", identifier: "ACME-2", number: 2, repository: { id: "r1", slug: "website" } };
@@ -100,6 +101,35 @@ test("the Files card shows each file, who may open it and what the viewer may do
     assert.ok(buttonNamed(card, "Add files"));
     assert.equal(byClass(card, "card-note").length, 1);
   });
+});
+
+test("the side panel's section says of a file its size and who may open it", async (t) => {
+  const closed = "Its owner, and those it is shared with, open it", open = "Everyone who reads this issue opens it";
+  const cases = [
+    { name: "a writer's own closed log", permissions: writer, file: file(), says: "2.0 KiB", access: closed, menu: ["Download", "Open to readers", "Remove from issue"] },
+    { name: "a writer's own open file", permissions: writer, file: file({ openToReaders: true }), says: "2.0 KiB", access: open, menu: ["Download", "Close to readers", "Remove from issue"] },
+    { name: "a report, which has no size to say", permissions: reader, file: file({ kind: "report", openToReaders: true, manageable: false }), says: "", access: open, menu: ["Download"] },
+    { name: "a closed file, for a reader", permissions: reader, file: file({ readable: false, manageable: false }), says: "2.0 KiB", access: closed, unlinked: true, menu: null },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, () => {
+      const section = filesSection(page(c.permissions), [c.file]), [line] = byClass(section, "side-line"), [name] = byClass(line, "side-line-name", "side-line-words"), [aside] = byClass(line, "side-line-aside");
+      body.replaceChildren(section);
+      assert.equal(byClass(section, "side-section-meta")[0].textContent, "1 file");
+      assert.equal(byClass(line, "side-line-words")[0].textContent, c.file.title);
+      assert.equal(name?.getAttribute("href"), c.unlinked ? undefined : "/acme/artifacts/a1");
+      assert.equal(aside.textContent, c.says);
+      assert.equal(all(aside).map((x) => x.getAttribute("aria-label")).find(Boolean), c.access);
+      const more = buttonNamed(line, "More for " + c.file.title);
+      assert.equal(!!more, !!c.menu);
+      if (!more) return;
+      more.click();
+      assert.deepEqual(byClass(body.children.at(-1), "menu-item").map((x) => x.textContent), c.menu);
+      more.click();
+    });
+  }
+  assert.equal(filesSection(page(reader), []), null, "a reader sees none while there is no file");
+  assert.ok(buttonNamed(filesSection(page(writer), []), "Add files"));
 });
 
 test("a file's row changes it from the version it shows", async (t) => {

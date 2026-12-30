@@ -1,5 +1,5 @@
 // Tests of the issues table (lib/issuetable.js): the one table that its groups share, which of them start closed, what
-// stands in the place of a group's issues while they load or once they didn't, the boxes that pick its issues, and the two
+// stands in the place of a group's issues while they load or once they didn't, the columns it leaves out beside the side panel, the boxes that pick its issues, and the two
 // lines a phone shows of each. Its cells are in issuefacts.test.js, its drags in issueboard.test.js and how it reads its
 // groups in issuegroups.test.js. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
@@ -16,9 +16,12 @@ const phone = { matches: false, addEventListener(type, listener, { signal }) {
   this.heard = listener;
   signal.addEventListener("abort", () => { this.heard = null; });
 } };
-globalThis.matchMedia = (query) => (query.includes("max-width: 767px") ? phone : { matches: false, addEventListener() {} });
+// beside is whether the window has room for the side panel beside the table.
+const beside = { matches: false, addEventListener() {} };
+globalThis.matchMedia = (query) => (query.includes("max-width: 767px") ? phone : query.includes("min-width: 1101px") ? beside : { matches: false, addEventListener() {} });
 globalThis.setInterval = () => 0; // lib/router.js reports page views every 30 seconds
-globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+const observers = new Map(); // of an element's size, by the element
+globalThis.ResizeObserver = class { constructor(callback) { this.callback = callback; } observe(el) { observers.set(el, this.callback); } unobserve() {} disconnect() {} };
 // Every group is in sight as soon as something observes it.
 globalThis.IntersectionObserver = class {
   constructor(callback) { this.callback = callback; }
@@ -53,12 +56,12 @@ const until = async (done, what) => {
   }
 };
 
-let table, selection;
+let table, selection, isPanelShown;
 // show puts the table on the page with what more says of its definition.
 async function show(more = {}) {
   selection = { numbers: new Set(), anchor: null };
   table = issueTable({ org: { id: "o1", slug: "acme" }, viewID: "all", choices: { members: [], agents: [], labels: [], epics: [], repositories: [] }, can: () => true, empty: () => document.createElement("p"), fail: (err) => assert.fail(err),
-    onChange() {}, onProperties() {}, selection, onSelect() {} });
+    onChange() {}, onProperties() {}, isPanelShown: () => isPanelShown, selection, onSelect() {} });
   body.replaceChildren(table.el);
   await table.show({ filter: { match: "all", conditions: [] }, groupBy: ["status"], groupLayout: "grids", sort: [], properties: ["identifier", "status", "updated"], ...more }, "");
 }
@@ -68,7 +71,7 @@ const group = (name) => body.querySelectorAll(".table-group-toggle").find((el) =
 
 beforeEach(() => {
   table?.stop();
-  phone.matches = false;
+  phone.matches = beside.matches = isPanelShown = false;
   failing = [];
   issues = [issue(1, "in_progress"), issue(2, "in_progress", { assignee: builder }), issue(3, "delivered")];
 });
@@ -125,6 +128,30 @@ test("a group whose issues didn't load says why in their place, and loads them a
   assert.equal(document.activeElement, group("In progress"));
   await until(() => numbers().join() === "1,2", "its issues show");
   assert.equal(body.querySelector('[role="alert"]'), null);
+});
+
+test("beside the side panel the table leaves out the last columns, those it has no room for", async (t) => {
+  const all = ["Issue", "Status", "Priority", "Updated"], names = () => body.querySelectorAll("th").map((el) => el.textContent).filter(Boolean);
+  const cases = [
+    { name: "room for them all", width: 1000, want: all },
+    { name: "room for two", width: 640, want: all.slice(0, 3) },
+    { name: "room for none", width: 400, want: all.slice(0, 1) },
+    { name: "no panel, so the table scrolls sideways", width: 400, isPanelShown: false, want: all },
+    { name: "a panel that lies over the page", width: 400, beside: false, want: all },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      await show({ groupBy: [], properties: ["identifier", "status", "priority", "updated"] });
+      isPanelShown = c.isPanelShown ?? true;
+      beside.matches = c.beside ?? true;
+      table.el.clientWidth = c.width;
+      observers.get(table.el)();
+      assert.deepEqual([names(), numbers()], [c.want, ["1", "2", "3"]]);
+      isPanelShown = false;
+      observers.get(table.el)();
+      assert.deepEqual(names(), all, "they come back as the panel closes");
+    });
+  }
 });
 
 test("a row names the branch that was linked last, the live ones first, and says how far it got", async (t) => {

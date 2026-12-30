@@ -17,6 +17,9 @@ export const viewHref = (org, { repository, epic }, id) => (epic ? issuePath(org
 // phoneWidth is whether the window is as narrow as a phone's, where quick choices narrow a list (lib/sentences/issues.js).
 // Paper isn't, however narrow.
 export const phoneWidth = matchMedia("screen and (max-width: 767px)");
+// besideWidth is whether the window has the room for the side panel beside a view, which it then narrows, rather than over it
+// (pages/org/issues.css).
+export const besideWidth = matchMedia("screen and (min-width: 1101px)");
 // offeredOn are the quick choices that the definition shown leaves to make in a view saved as saved, for someone who works
 // in the organization: none where they could only widen the list.
 export const offeredOn = (v, shown = v.shown, saved = v.saved) => (me && !visiting(v.org) && chosenFilter(shown.filter, quickChoices[0]) ? offeredChoices(saved.filter) : []);

@@ -5,7 +5,8 @@
 // issue start closed beside others. lib/issuegroups.js reads and follows the groups, and draws again only the rows whose
 // issue changed. Status, priority, size, assignee, labels and epic change in place, from a cell's menu, for a viewer with
 // issues.write. A click on a row picks its issue, which opens beside the table, Shift a range and ⌘, Ctrl or the row's box
-// one more; the arrow keys move from row to row, and Enter or a click on its identifier opens an issue's page. On an epic's
+// one more; the arrow keys move from row to row, and Enter or a click on its identifier opens an issue's page. Beside the
+// side panel, the table leaves out the last columns, those it has no room for, rather than scroll sideways. On an epic's
 // page, without a sort, dragging a row moves it within its group (lib/issuedrag.js). The viewer moves a column by dragging
 // its name and resizes it by dragging its edge; this browser keeps each view's widths. On a phone each issue is two lines,
 // which say what it waits for.
@@ -34,13 +35,13 @@ import { checkbox } from "./ui/forms.js";
 import { choicesButton, menuButton, showSaving } from "./ui/overlay.js";
 import { unclaimedAvatar } from "./ui/people.js";
 import { statusIcon } from "./ui/status.js";
-import { phoneWidth } from "./viewchange.js";
+import { besideWidth, phoneWidth } from "./viewchange.js";
 
 // issueTable is a view's table for org's issues, those about repository on its tab, or those of epic on its page, with choices (issueChoices) for
 // its cells' menus: show(shown, q) draws it for a definition shown (lib/issueviews.js) and the search text q, and
 // answers once it shows. empty() is what it
 // shows when it holds none; onProperties(properties) hears the columns' new order once the viewer moves one; fail shows
-// what went wrong. selection and onSelect are the issues selected (createGroups), which mark() shows again once
+// what went wrong. isPanelShown() is whether the side panel shows. selection and onSelect are the issues selected (createGroups), which mark() shows again once
 // something else changed them. stop() stops following the groups.
 export function issueTable({ org, viewID, ...options }) {
   const t = createGroups({ org, ...options, root: h("div"), sync, box: () => tableBody(), itemOf: issueRow, noteOf, selectedClass: selectedRowClass });
@@ -49,6 +50,7 @@ export function issueTable({ org, viewID, ...options }) {
   t.widthsKey = "cobranch.issue-columns." + org.id + "." + viewID;
   t.widths = { ...columnWidths, ...storedWidths(t.widthsKey) };
   for (const [p, w] of Object.entries(t.widths)) t.root.style.setProperty("--issues-col-" + p, w + "px");
+  new ResizeObserver(() => fitColumns(t)).observe(t.root);
   t.root.addEventListener("click", (e) => clickedIssue(t, e));
   t.root.addEventListener("keydown", (e) => keyed(t, e));
   takeDrags(t, { boxSelector: "tbody", draggingClass: draggedRowClass, drop: ({ leaf, issue }, { place }) => placeItem(t, leaf, issue.number, place), targetIn: (leaf, e) => {
@@ -74,13 +76,28 @@ function storedWidths(key) {
 function show(t, shown, q) {
   if (t.shown?.groupLayout !== shown.groupLayout || t.shown.groupBy.join() !== shown.groupBy.join()) t.opened.clear();
   const done = showGroups(t, shown, q);
-  phoneWidth.addEventListener("change", () => {
-    if (!t.answer) return;
-    drawItems(t);
-    sync(t);
-  }, { signal: t.stop.signal });
+  phoneWidth.addEventListener("change", () => drawAnew(t), { signal: t.stop.signal });
   return done;
 }
+
+// drawAnew draws the whole table again, for a change of what a row holds.
+function drawAnew(t) {
+  if (!t.answer) return;
+  drawItems(t);
+  sync(t);
+}
+
+// fitColumns gives the columns after the Issue column the room they have (room), which only the side panel beside the table
+// takes from them: elsewhere the table scrolls sideways where they are wider.
+function fitColumns(t) {
+  const { clientWidth } = t.root, before = shownColumns(t).join();
+  if (!clientWidth) return; // it isn't on the page
+  t.room = besideWidth.matches && t.isPanelShown() ? clientWidth - besidePanelWidth : null;
+  if (shownColumns(t).join() !== before) drawAnew(t);
+}
+// besidePanelWidth is what a table beside the panel keeps for the box that picks a row, the Issue column, whose subject
+// lines are read there, and the end of the row, in pixels.
+const besidePanelWidth = 44 + 296 + 16;
 
 // sync draws the table's groups as its counts say, keeping each group it already shows with its rows, and gives the
 // focus back to what held it: a group's row is drawn again, so its button by the group's key. With first, it answers
@@ -254,8 +271,15 @@ function noteOf(t, leaf) {
   return noteRow("circle-x", [h("span", { role: "alert" }, noteWords(leaf)), again], columnCount(t), { failed: true });
 }
 
-// shownColumns are the columns the table draws after the Issue column: the view's, without those every issue has alike.
-const shownColumns = (t) => columnsOf(t.shown).filter((p) => !alikeProperties(t).includes(p));
+// shownColumns are the columns the table draws after the Issue column: the view's, without those every issue has alike, as
+// far as there is room for them (fitColumns).
+function shownColumns(t) {
+  const columns = columnsOf(t.shown).filter((p) => !alikeProperties(t).includes(p));
+  let { room } = t;
+  if (typeof room !== "number") return columns;
+  const end = columns.findIndex((p) => (room -= t.widths[p]) < 0);
+  return end < 0 ? columns : columns.slice(0, end);
+}
 // columnCount is how many columns the table has, with the boxes' and the Issue column.
 const columnCount = (t) => (phoneWidth.matches ? 1 : 2 + shownColumns(t).length);
 
@@ -299,7 +323,7 @@ export function cellOf(t, i, p) {
     case "priority": return propertyCell(t, i, "Priority", [propertyIcon("priority", i.priority), issuePriorities[i.priority].word],
       (choose) => choiceItems("priority", issuePriorities, i.priority, choose));
     case "estimate": return propertyCell(t, i, "Size", i.estimate === "none" ? cellNothing() : h("span", { class: "issue-size" }, issueEstimates[i.estimate].word),
-      (choose) => choiceItems("estimate", issueEstimates, i.estimate, ([, word], patch) => choose(word, patch)));
+      (choose) => choiceItems("estimate", issueEstimates, i.estimate, (value, patch) => choose(patch.estimate === "none" ? cellNothing() : value, patch)));
     case "assignee": return propertyCell(t, i, "Assignee", i.assignee ? [principalAvatar(i.assignee), i.assignee.displayName] : [unclaimedAvatar(), cellNothing("Unassigned")],
       (choose) => assigneeItems({ members: t.choices.members, agents: agentsFor(t, i) }, i.assignee?.id ?? null, (value, patch) => choose(patch.assigneeID ? value : "Unassigned", patch)));
     case "agent": {
