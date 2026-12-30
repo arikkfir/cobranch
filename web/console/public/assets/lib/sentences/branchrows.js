@@ -51,7 +51,7 @@ function syncedTitle(e, name, runs, isLive) {
 // main came to with its merge, where that is known.
 export function liveNote(b, environments, mergeSHA) {
   const { live } = b.stops, only = environments.length === 1 ? environments[0] : null;
-  if (!environments.length) return [b.status === "merged" || live.state === "skipped" ? "This stop is skipped" : "Not delivered yet"];
+  if (!environments.length) return [live.state === "skipped" ? "This stop is skipped" : b.status === "merged" ? "Delivered" : "Not delivered yet"];
   if (b.status !== "merged") return [only ? "Takes it after the merge" : "They take it after the merge"];
   if (live.state === "done") return only && mergeSHA && only.revision === mergeSHA ? ["Runs ", commit(mergeSHA), ", the merge"] : [only ? "Runs the merge" : "All of them run the merge"];
   if (live.state !== "running" && only?.revision && only.revision !== mergeSHA) return ["Still runs ", commit(only.revision)];

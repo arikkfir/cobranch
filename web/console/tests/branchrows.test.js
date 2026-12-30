@@ -50,7 +50,7 @@ test("how main's environments stand with a branch", () => {
   const production = environment({ target: { displayName: "production" }, branch: "main", revision: older }), withMerge = { ...production, revision: merge };
   const merged = (state) => ({ status: "merged", stops: { live: { state } } }), open = (state) => ({ status: "ready", stops: { live: { state } } });
   const cases = [[open("skipped"), [], "This stop is skipped"], [open("not_started"), [production], "Takes it after the merge"], [open("not_started"), [production, production], "They take it after the merge"],
-    [merged("skipped"), [], "This stop is skipped"], [merged("done"), [withMerge], "Runs `050b646`, the merge"], [merged("done"), [{ ...production, revision: head }], "Runs the merge"], [merged("done"), [withMerge, withMerge], "All of them run the merge"],
+    [merged("skipped"), [], "This stop is skipped"], [merged("done"), [], "Delivered"], [merged("done"), [withMerge], "Runs `050b646`, the merge"], [merged("done"), [{ ...production, revision: head }], "Runs the merge"], [merged("done"), [withMerge, withMerge], "All of them run the merge"],
     [merged("running"), [production], "Takes `050b646`, the merge"], [merged("running"), [production, production], "They take `050b646`, the merge"], [merged("failed"), [production], "Still runs `e41b6a2`"], [merged("waiting"), [production], "Still runs `e41b6a2`"]];
   for (const [b, environments, want] of cases) assert.equal(said(liveNote(b, environments, merge)), want);
   assert.equal(said(liveNote(merged("running"), [production], undefined)), "Takes the merge");

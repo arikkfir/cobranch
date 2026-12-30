@@ -209,7 +209,8 @@ async function previewPart(ctx, b, reads) {
   const { path, tag, environments } = await reads.previews();
   ctx.follow(path, tag);
   if (environments.length) return branchPart("Preview", { note: said(ctx, b, previewNote(environments, b.head)) }, environmentsCard(ctx, b, environments));
-  const { tornDown } = b.stops.preview;
+  const { tornDown, state } = b.stops.preview;
+  if (!tornDown && state !== "skipped") return branchPart("Preview", { note: "Not delivered yet" }, partNote("No delivery has made it an environment."));
   return branchPart("Preview", { note: tornDown ? "Torn down" : "This stop is skipped" }, partNote(tornDown ? "Its environments were torn down" + (b.status === "merged" ? " once it merged." : ".")
     : ["No target under ", h("code", {}, "delivery"), " in ", h("code", {}, "/cobranch.yaml"), " on main matches this branch."]));
 }
@@ -219,7 +220,7 @@ async function livePart(ctx, b, reads) {
   const [{ path, tag, environments }, commit] = await Promise.all([reads.lives(), b.status === "merged" ? reads.commit().catch(() => undefined) : undefined]);
   ctx.follow(path, tag);
   return branchPart("Live", { note: said(ctx, b, liveNote(b, environments, commit?.landing?.commitSHA)) },
-    environments.length ? environmentsCard(ctx, b, environments, { isLive: true }) : partNote("No target delivers main, so the merge is the end of its way."));
+    environments.length ? environmentsCard(ctx, b, environments, { isLive: true }) : partNote(b.stops.live.state === "skipped" ? "No target delivers main, so the merge is the end of its way." : "main has no environment now."));
 }
 
 // mainPage is the page of the default branch b, which merges into nothing: the checks of its newest commit, what runs it, what
