@@ -26,7 +26,7 @@ func (s *CodeStore) Environments(ctx context.Context, repoID uuid.UUID, branch s
 	}
 	out := make([]code.Environment, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, environmentView(r.Environment, r.TargetName))
+		out = append(out, environmentView(r.Environment, r.TargetName, r.BranchNumber))
 	}
 	if err := s.withLatest(ctx, out); err != nil {
 		return nil, err
@@ -47,7 +47,7 @@ func (s *CodeStore) Environment(ctx context.Context, repoID, id uuid.UUID) (code
 	if err != nil {
 		return code.Environment{}, fmt.Errorf("finding environment %s: %w", id, err)
 	}
-	out := []code.Environment{environmentView(row.Environment, row.TargetName)}
+	out := []code.Environment{environmentView(row.Environment, row.TargetName, row.BranchNumber)}
 	if err := s.withLatest(ctx, out); err != nil {
 		return code.Environment{}, err
 	}
@@ -466,7 +466,7 @@ func environmentForUpdate(ctx context.Context, q *queries.Queries, repoID, id uu
 }
 
 // environmentView is the domain's view of an environments row, its target named target.
-func environmentView(e queries.Environment, target string) code.Environment {
+func environmentView(e queries.Environment, target string, branchNumber *int32) code.Environment {
 	sync := code.Sync(e.SyncStatus)
 	out := code.Environment{ID: e.ID, Target: code.Principal{ID: e.TargetID, DisplayName: target}, Branch: derefString(e.Branch), Tag: derefString(e.Tag),
 		ClusterSecretID: e.ClusterSecretID, Namespace: e.Namespace, SyncedAt: e.SyncedAt, Sync: sync, State: code.StateOf(sync, e.Paused),
@@ -481,6 +481,9 @@ func environmentView(e queries.Environment, target string) code.Environment {
 	}
 	if e.Revision != nil {
 		out.Revision = *e.Revision
+	}
+	if branchNumber != nil {
+		out.BranchNumber = int(*branchNumber)
 	}
 	return out
 }

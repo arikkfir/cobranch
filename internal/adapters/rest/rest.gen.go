@@ -5259,6 +5259,9 @@ type Environment struct {
 	// Branch The branch's short name; absent for an environment that delivers tags, which has no branch.
 	Branch *string `json:"branch,omitempty"`
 
+	// BranchNumber The running number in the repository, such as 412 for kfirs/website#412, of the live branch of its name, or, while the environment is torn down, of the one archived last; absent for an environment that delivers tags, and for a candidate of the merge queue.
+	BranchNumber *int32 `json:"branchNumber,omitempty"`
+
 	// Candidate The merge queue's candidate that a run or an environment on its hidden branch is of; left out of any other. Cobranch keeps it after the hidden branch is gone.
 	Candidate *CandidateRef `json:"candidate,omitempty"`
 
@@ -8528,7 +8531,7 @@ type Run struct {
 	Performance *[]Performance `json:"performance,omitempty"`
 	QueuedAt    time.Time      `json:"queuedAt"`
 
-	// Reason Why it waits, failed or was cancelled; empty otherwise. A visitor reads it without the secrets it names, nor the repository a grant on one may be made on.
+	// Reason Why it waits, failed or was cancelled, or how it succeeded; what its job said of itself stands in place of how it succeeded, and before why it failed. Empty while it runs, unless its pod waits. A visitor reads it without the secrets it names, nor the repository a grant on one may be made on.
 	Reason string `json:"reason"`
 
 	// Ref The branch or tag it runs on, in full.
@@ -8588,6 +8591,27 @@ type RunArtifactUpload struct {
 // RunArtifacts defines model for RunArtifacts.
 type RunArtifacts struct {
 	Artifacts []RunArtifact `json:"artifacts"`
+}
+
+// RunCounts How a repository's runs stand, whatever the filters keep; on the first page of its runs alone.
+type RunCounts struct {
+	// CancelledCount How many were cancelled in the last 24 hours.
+	CancelledCount int `json:"cancelledCount"`
+
+	// FailedCount How many ended in the last 24 hours and failed.
+	FailedCount int `json:"failedCount"`
+
+	// QueuedCount How many are queued.
+	QueuedCount int `json:"queuedCount"`
+
+	// RunningCount How many run now.
+	RunningCount int `json:"runningCount"`
+
+	// SucceededCount How many ended in the last 24 hours and succeeded.
+	SucceededCount int `json:"succeededCount"`
+
+	// WaitingCount How many wait for a member to start them.
+	WaitingCount int `json:"waitingCount"`
 }
 
 // RunIDToken An ID token issued to a run.
@@ -10478,6 +10502,9 @@ type ListArchivedBranchDeliveriesParams struct {
 
 	// Limit How many deliveries the page holds at most.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// WaitSeconds How many seconds to wait for the list to change while it is still the one If-None-Match names; at most 15, so a server that stops lets every wait end first.
+	WaitSeconds *WaitForChange `form:"waitSeconds,omitempty" json:"waitSeconds,omitempty"`
 
 	// IfNoneMatch The ETag of the answer the caller holds; while it is still theirs, the answer is 304.
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
@@ -12388,7 +12415,7 @@ type ServerInterface interface {
 	// ListArchivedChatUpdates The changes to the archived branch's chat after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
 	// (GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/chat/updates)
 	ListArchivedChatUpdates(w http.ResponseWriter, r *http.Request, org Org, repo Repo, archivedBranchID ArchivedBranchID, params ListArchivedChatUpdatesParams)
-	// ListArchivedBranchDeliveries A page of the archived branch's deliveries, newest first, of the kinds the query names: those to every environment it had, whatever became of them, queued before another branch took its name, so the teardowns its archiving queued are among them; takes repo.read. Each is read by its number as any delivery is.
+	// ListArchivedBranchDeliveries A page of the archived branch's deliveries, newest first, of the kinds the query names: those to every environment it had, whatever became of them, queued before another branch took its name, so the teardowns its archiving queued are among them; takes repo.read. Each is read by its number as any delivery is. With If-None-Match and wait, it waits up to wait seconds for the page to change before it answers 304, so a client follows the page by asking again with the answer's ETag.
 	// (GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/deliveries)
 	ListArchivedBranchDeliveries(w http.ResponseWriter, r *http.Request, org Org, repo Repo, archivedBranchID ArchivedBranchID, params ListArchivedBranchDeliveriesParams)
 	// GetArchivedBranchDiff The archived branch's change as it was when archived: from the merge base of main's tip then and its head to its head, or, for one that merged at its head, from main's tip before its merge, so it still shows what it merged; takes repo.read. One archived while the repository had no main answers 400 branch.no_base. It reads the Git server: an installation without one answers 503.
@@ -12696,7 +12723,7 @@ type ServerInterface interface {
 	// ListRepositoryRoles The roles the repository grants, each with the permissions it gives there; takes repo.read.
 	// (GET /orgs/{org}/repos/{repo}/roles)
 	ListRepositoryRoles(w http.ResponseWriter, r *http.Request, org Org, repo Repo)
-	// ListRuns A page of the repository's runs of its jobs, newest first, those its filters keep; the first page counts them all. Takes repo.read. With If-None-Match and wait, it waits up to wait seconds for the page to change before it answers 304, so a client follows the page by asking again with the answer's ETag.
+	// ListRuns A page of the repository's runs of its jobs, newest first, those its filters keep; the first page counts them all, and says how the repository's runs stand. Takes repo.read. With If-None-Match and wait, it waits up to wait seconds for the page to change before it answers 304, so a client follows the page by asking again with the answer's ETag.
 	// (GET /orgs/{org}/repos/{repo}/runs)
 	ListRuns(w http.ResponseWriter, r *http.Request, org Org, repo Repo, params ListRunsParams)
 	// GetRun One of the repository's runs by its number; takes repo.read.
@@ -22390,6 +22417,19 @@ func (siw *ServerInterfaceWrapper) ListArchivedBranchDeliveries(w http.ResponseW
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "waitSeconds" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "waitSeconds", r.URL.Query(), &params.WaitSeconds, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "waitSeconds"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "waitSeconds", Err: err})
 		}
 		return
 	}
@@ -64870,7 +64910,9 @@ type ListRuns200ResponseHeaders struct {
 
 type ListRuns200JSONResponse struct {
 	Body struct {
-		Runs []Run `json:"runs"`
+		// Counts How a repository's runs stand, whatever the filters keep; on the first page of its runs alone.
+		Counts *RunCounts `json:"counts,omitempty"`
+		Runs   []Run      `json:"runs"`
 
 		// Total How many runs the filters keep, on every page; on the first page alone.
 		Total *int `json:"total,omitempty"`
@@ -72586,7 +72628,7 @@ type StrictServerInterface interface {
 	// ListArchivedChatUpdates The changes to the archived branch's chat after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
 	// (GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/chat/updates)
 	ListArchivedChatUpdates(ctx context.Context, request ListArchivedChatUpdatesRequestObject) (ListArchivedChatUpdatesResponseObject, error)
-	// ListArchivedBranchDeliveries A page of the archived branch's deliveries, newest first, of the kinds the query names: those to every environment it had, whatever became of them, queued before another branch took its name, so the teardowns its archiving queued are among them; takes repo.read. Each is read by its number as any delivery is.
+	// ListArchivedBranchDeliveries A page of the archived branch's deliveries, newest first, of the kinds the query names: those to every environment it had, whatever became of them, queued before another branch took its name, so the teardowns its archiving queued are among them; takes repo.read. Each is read by its number as any delivery is. With If-None-Match and wait, it waits up to wait seconds for the page to change before it answers 304, so a client follows the page by asking again with the answer's ETag.
 	// (GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/deliveries)
 	ListArchivedBranchDeliveries(ctx context.Context, request ListArchivedBranchDeliveriesRequestObject) (ListArchivedBranchDeliveriesResponseObject, error)
 	// GetArchivedBranchDiff The archived branch's change as it was when archived: from the merge base of main's tip then and its head to its head, or, for one that merged at its head, from main's tip before its merge, so it still shows what it merged; takes repo.read. One archived while the repository had no main answers 400 branch.no_base. It reads the Git server: an installation without one answers 503.
@@ -72894,7 +72936,7 @@ type StrictServerInterface interface {
 	// ListRepositoryRoles The roles the repository grants, each with the permissions it gives there; takes repo.read.
 	// (GET /orgs/{org}/repos/{repo}/roles)
 	ListRepositoryRoles(ctx context.Context, request ListRepositoryRolesRequestObject) (ListRepositoryRolesResponseObject, error)
-	// ListRuns A page of the repository's runs of its jobs, newest first, those its filters keep; the first page counts them all. Takes repo.read. With If-None-Match and wait, it waits up to wait seconds for the page to change before it answers 304, so a client follows the page by asking again with the answer's ETag.
+	// ListRuns A page of the repository's runs of its jobs, newest first, those its filters keep; the first page counts them all, and says how the repository's runs stand. Takes repo.read. With If-None-Match and wait, it waits up to wait seconds for the page to change before it answers 304, so a client follows the page by asking again with the answer's ETag.
 	// (GET /orgs/{org}/repos/{repo}/runs)
 	ListRuns(ctx context.Context, request ListRunsRequestObject) (ListRunsResponseObject, error)
 	// GetRun One of the repository's runs by its number; takes repo.read.

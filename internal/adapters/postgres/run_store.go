@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -100,7 +102,7 @@ func (s *RunStore) FailStart(ctx context.Context, runID uuid.UUID, failed jobs.F
 		if err != nil {
 			return fmt.Errorf("keeping run %s's failed start: %w", runID, err)
 		}
-		in := code.AnnotationInput{Status: code.AnnotationPending, Summary: "Can't start yet: " + failed.Reason}
+		in := code.AnnotationInput{Status: code.AnnotationPending, Summary: prefixCantStart + failed.Reason}
 		return annotateRun(ctx, q, runRef(row), in, false)
 	})
 }
@@ -112,7 +114,7 @@ func (s *RunStore) KeepPodWait(ctx context.Context, runID uuid.UUID, failed *job
 	if failed != nil {
 		params = queries.KeepRunPodWaitParams{ID: runID, RetryAt: &failed.RetryAt, Reason: failed.Reason, Since: &failed.Since, Error: failed.Error,
 			Stalled: failed.Stalled}
-		in = code.AnnotationInput{Status: code.AnnotationPending, Summary: "Can't start yet: " + failed.Reason}
+		in = code.AnnotationInput{Status: code.AnnotationPending, Summary: prefixCantStart + failed.Reason}
 	}
 	return s.db.Everywhere(controllerQueues).Transact(ctx, "keeping what the run's pod waits for", uuid.Nil, func(ctx context.Context, q *queries.Queries) error {
 		if err := q.LockRunQueueOfRun(ctx, runID); err != nil {
@@ -150,7 +152,8 @@ func (s *RunStore) MarkRunning(ctx context.Context, runID uuid.UUID) (bool, erro
 }
 
 // Finish ends a run that hasn't ended, in state with reason, sets its job's annotation to match, works out the status
-// of the branches at its commit again, and deletes its token (runner.Store).
+// of the branches at its commit again, and deletes its token (runner.Store). What its job said on that annotation while
+// it ran stays there and becomes the run's reason, ahead of why a run failed.
 func (s *RunStore) Finish(ctx context.Context, runID uuid.UUID, state jobs.State, reason string) (bool, error) {
 	finished := false
 	err := s.db.Everywhere(controllerQueues).Transact(ctx, "ending the run", uuid.Nil, func(ctx context.Context, q *queries.Queries) error {
@@ -160,6 +163,11 @@ func (s *RunStore) Finish(ctx context.Context, runID uuid.UUID, state jobs.State
 		if err := q.DeleteRunToken(ctx, runID); err != nil {
 			return fmt.Errorf("deleting run %s's token: %w", runID, err)
 		}
+		said, link, err := saidByJob(ctx, q, runID)
+		if err != nil {
+			return err
+		}
+		reason := endReason(said, state, reason)
 		row, err := q.FinishRun(ctx, string(state), reason, runID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
@@ -168,9 +176,53 @@ func (s *RunStore) Finish(ctx context.Context, runID uuid.UUID, state jobs.State
 			return fmt.Errorf("ending run %s: %w", runID, err)
 		}
 		finished = true
-		return annotateRun(ctx, q, runRef(row), annotationOfState(state, reason), true)
+		in := annotationOfState(state, reason)
+		in.Link = link
+		if said != "" {
+			in.Summary = reason // as the job wrote it, which may start with a name in lower case
+		}
+		return annotateRun(ctx, q, runRef(row), in, true)
 	})
 	return finished, err
+}
+
+// saidByJob is what the job of a run that runs said on its own annotation, and the link it set there; empty when it said
+// nothing, so that the annotation holds the controller's words alone, or when another principal holds it.
+func saidByJob(ctx context.Context, q *queries.Queries, runID uuid.UUID) (said, link string, err error) {
+	a, err := q.RunningRunAnnotation(ctx, runID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", nil
+	}
+	if err != nil {
+		return "", "", fmt.Errorf("reading what run %s's job said: %w", runID, err)
+	}
+	if a.Summary == summaryRunning || strings.HasPrefix(a.Summary, prefixCantStart) {
+		return "", a.Link, nil
+	}
+	return strings.TrimSpace(a.Summary), a.Link, nil
+}
+
+// endReason is the reason of a run that ends in state for reason, once its job said said: its words alone when it
+// succeeded, and otherwise its words, cut to what an annotation's summary holds, then reason.
+func endReason(said string, state jobs.State, reason string) string {
+	if said == "" {
+		return reason
+	}
+	if state == jobs.StateSucceeded {
+		return said
+	}
+	why := capitalize(reason)
+	words, room := []rune(said), code.MaxAnnotationSummary-utf8.RuneCountInString(why)-len(". ")
+	switch {
+	case room < 1:
+		return reason
+	case len(words) > room:
+		said = string(words[:room-1]) + "…"
+	}
+	if !strings.ContainsAny(said[len(said)-1:], ".!?") && !strings.HasSuffix(said, "…") {
+		said += "."
+	}
+	return said + " " + why
 }
 
 // annotateRun sets the run's job's annotation on its commit to in, as the job, and when moved says the run started or

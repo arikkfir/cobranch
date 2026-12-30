@@ -258,11 +258,25 @@ function environmentName(e) {
 
 // archivedDeliveries is an archived branch's Environment tab: the deliveries of commits and teardowns to every
 // environment it had, newest first, the teardowns its archiving queued among them; or that it had none. Nobody starts
-// one there. It follows the first page with ctx.follow(path, tag).
+// one there. It follows them with ctx.follow(path, tag) until every environment there is torn down, after which none has
+// another delivery. A page of nothing but teardowns that succeeded may leave out older ones still under way, so it reads
+// on until a page says, and follows that page beside the first.
 export async function archivedDeliveries(ctx, b) {
   const deliveries = ctx.path + "/archived-branches/" + b.id + "/deliveries?" + new URLSearchParams([["kind", "deliver"], ["kind", "teardown"]]);
   const first = await apiPage(deliveries);
-  ctx.follow(deliveries, first.tag);
+  const isTornDown = (d) => d.kind === "teardown" && d.state === "succeeded";
+  let path = deliveries, page = first;
+  const listed = [...first.data.deliveries];
+  while (page.next && page.data.deliveries.every(isTornDown)) {
+    path = deliveries + "&" + new URLSearchParams({ cursor: new URL(page.next).searchParams.get("cursor") });
+    page = await apiPage(path);
+    listed.push(...page.data.deliveries);
+  }
+  const newest = new Map(listed.toReversed().map((d) => [d.environmentID, d]));
+  if (![...newest.values()].every(isTornDown)) {
+    ctx.follow(deliveries, first.tag);
+    if (page !== first) ctx.follow(path, page.tag);
+  }
   if (!first.data.deliveries.length) return [emptyCard("globe", "No environment", "No target delivered " + b.name + " while it lived.")];
   return [card({ title: "Environments", meta: "Torn down when the branch was archived", class: "environment-card", "aria-label": "Deliveries of " + b.name },
     deliveriesList({ ...ctx, can: () => false }, { branch: b.name }, first, false))];

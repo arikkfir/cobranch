@@ -94,7 +94,7 @@ func (a api) ListRuns(ctx context.Context, req ListRunsRequestObject) (ListRunsR
 	}, func(page code.RunPage) (ListRunsResponseObject, bool, error) {
 		out := ListRuns200JSONResponse{}
 		out.Body.Runs = make([]Run, 0, len(page.Runs))
-		out.Body.Total = page.Total
+		out.Body.Total, out.Body.Counts = page.Total, runCounts(page.Counts)
 		for _, r := range page.Runs {
 			apiRun, err := run(r)
 			if err != nil {
@@ -116,6 +116,15 @@ func (a api) ListRuns(ctx context.Context, req ListRunsRequestObject) (ListRunsR
 		out.Headers.ETag = etag
 		return out, false, nil
 	})
+}
+
+// runCounts is c as the API shows it; nil for none.
+func runCounts(c *code.RunCounts) *RunCounts {
+	if c == nil {
+		return nil
+	}
+	return &RunCounts{WaitingCount: c.WaitingCount, QueuedCount: c.QueuedCount, RunningCount: c.RunningCount,
+		SucceededCount: c.SucceededCount, FailedCount: c.FailedCount, CancelledCount: c.CancelledCount}
 }
 
 // runsQuery is the page of runs p asks for: its filters, where it starts and how long it is.
