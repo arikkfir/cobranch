@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -61,7 +63,7 @@ func (s *Server) infoRefs(w http.ResponseWriter, r *http.Request, req request) {
 
 // fetchEnv is what git upload-pack runs with for a fetch, beside protocol, its variables of the protocol. Git keeps up
 // to 96 MiB of the objects it expands while it builds a pack, for each fetch, and a burst of fetches ran the server out
-// of memory. With 8 MiB a fetch takes a tenth longer at most.
+// of memory. On Cobranch's own repository, in ten packs, a checkout with 8 MiB takes a tenth longer.
 func fetchEnv(protocol ...string) []string {
 	return append([]string{"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=core.deltaBaseCacheLimit", "GIT_CONFIG_VALUE_0=8m"}, protocol...)
 }
@@ -82,6 +84,18 @@ func (s *Server) uploadPack(w http.ResponseWriter, r *http.Request, req request)
 		}
 	}
 	env := s.protocolEnv(r, uploadPack, req.visiting)
+	if len(env) > 0 {
+		start, err := io.ReadAll(io.LimitReader(body, maxCheckoutRequestSize+1))
+		if err != nil {
+			http.Error(w, "the fetch's request can't be read", http.StatusBadRequest)
+			return
+		}
+		if len(start) <= maxCheckoutRequestSize && isCheckout(string(start)) {
+			s.serveCheckout(w, r, req, env, start)
+			return
+		}
+		body = io.MultiReader(bytes.NewReader(start), body)
+	}
 	dir, remove, ok := s.serveWorkspace(w, r, req, opUploadPack)
 	if !ok {
 		return
@@ -93,6 +107,43 @@ func (s *Server) uploadPack(w http.ResponseWriter, r *http.Request, req request)
 	w.Header().Set("Content-Type", "application/x-git-upload-pack-result")
 	noCache(w)
 	s.run(r.Context(), w, body, fetchEnv(env...), "upload-pack", "--stateless-rpc", dir)
+}
+
+// serveCheckout serves a checkout's request (isCheckout) with the answer that every request like it gets, which the
+// first of them builds from a snapshot read then.
+func (s *Server) serveCheckout(w http.ResponseWriter, r *http.Request, req request, env []string, body []byte) {
+	key := checkoutKey(sha256.Sum256(slices.Concat(req.repo.ID[:], []byte(strings.Join(env, "\n")+"\n"), body)))
+	checkout, err := s.checkouts.open(r.Context(), key, func(ctx context.Context, answer io.Writer) error {
+		err := s.buildCheckout(ctx, req.repo.ID, env, body, answer)
+		if err != nil && ctx.Err() == nil {
+			slog.ErrorContext(ctx, "Building a checkout failed", "repository", req.repo.ID, "error", err)
+		}
+		return err
+	})
+	if err != nil {
+		slog.ErrorContext(r.Context(), "Starting a checkout failed", "repository", req.repo.ID, "error", err)
+		http.Error(w, "the checkout could not start", http.StatusInternalServerError)
+		return
+	}
+	defer s.checkouts.leave(key, checkout)
+	if _, err := checkout.wait(r.Context(), 0); err != nil && !errors.Is(err, io.EOF) {
+		http.Error(w, "the repository could not be read", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/x-git-upload-pack-result")
+	noCache(w)
+	// A client gone away gets nothing more, and a build cut short was logged where it failed.
+	_ = checkout.copyTo(r.Context(), flushing{w: w, rc: http.NewResponseController(w)})
+}
+
+// buildCheckout writes to answer what git upload-pack answers a checkout's request.
+func (s *Server) buildCheckout(ctx context.Context, repoID uuid.UUID, env []string, body []byte, answer io.Writer) error {
+	dir, remove, err := s.snapshotWorkspace(ctx, repoID, opUploadPack, false)
+	if err != nil {
+		return err
+	}
+	defer remove()
+	return s.gitTo(ctx, answer, bytes.NewReader(body), fetchEnv(env...), "upload-pack", "--stateless-rpc", dir)
 }
 
 // receivePack serves a push: Git checks and indexes its objects into the throwaway repository's quarantine, and its
@@ -199,12 +250,20 @@ func requestBody(w http.ResponseWriter, r *http.Request, service string) (io.Rea
 // run runs the git CLI's args with stdin, streaming its output to w as it comes, so a client sees progress. Once
 // output has started, a failure can only end the response, so it is logged.
 func (s *Server) run(ctx context.Context, w http.ResponseWriter, stdin io.Reader, env []string, args ...string) {
+	if err := s.gitTo(ctx, flushing{w: w, rc: http.NewResponseController(w)}, stdin, env, args...); err != nil && ctx.Err() == nil {
+		slog.ErrorContext(ctx, "Running git failed", "command", args[0], "error", err)
+	}
+}
+
+// gitTo runs the git CLI's args with stdin, and writes its output to out as it comes.
+func (s *Server) gitTo(ctx context.Context, out io.Writer, stdin io.Reader, env []string, args ...string) error {
 	var stderr bytes.Buffer
 	cmd := s.git(ctx, env, args...)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, flushing{w: w, rc: http.NewResponseController(w)}, &limited{buf: &stderr, n: 4096}
-	if err := cmd.Run(); err != nil && ctx.Err() == nil {
-		slog.ErrorContext(ctx, "Running git failed", "command", args[0], "error", err, "stderr", strings.TrimSpace(stderr.String()))
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, out, &limited{buf: &stderr, n: 4096}
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("git %s: %w: %s", args[0], err, strings.TrimSpace(stderr.String()))
 	}
+	return nil
 }
 
 // flushing writes to a response and flushes it at once.
