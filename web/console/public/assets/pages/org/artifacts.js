@@ -1,4 +1,5 @@
 import { artifactItem, artifactSubject, showArtifact } from "../../lib/artifact.js";
+import { addArtifact } from "../../lib/artifactdialogs.js";
 import { audienceOf, audienceWord, changedAt, filteredArtifacts, formatOf, taskOf, waysToArtifacts, writerOf } from "../../lib/artifactlist.js";
 import { artifactHref, kinds, listedOnly, readArtifacts, titleOf, updatedLabel } from "../../lib/artifacts.js";
 import { h } from "../../lib/dom.js";
@@ -7,6 +8,7 @@ import { leadsTo } from "../../lib/island.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
 import { organizationArtifacts } from "../../lib/sentences/artifacts.js";
 import { base } from "../../lib/state.js";
+import { primaryButton } from "../../lib/ui/actions.js";
 import { coverCard, coverCards, hero } from "../../lib/ui/containers.js";
 import { menuItem } from "../../lib/ui/overlay.js";
 import { pill } from "../../lib/ui/status.js";
@@ -44,7 +46,8 @@ async function showArtifacts(org, main, can) {
   const [{ data: { artifacts }, tag }, { data: { repositories }, tag: reposTag }] = await Promise.all([readArtifacts(artifactsPath), readTagged(reposPath)]);
   const repositoriesByID = new Map(repositories.map((r) => [r.id, r]));
   const audience = (a) => audienceOf(a, repositoriesByID.get(a.repository?.id));
-  const opening = hero(...organizationArtifacts(artifacts));
+  const add = primaryButton("Add an artifact", { size: "m", glyph: "plus", onclick: () => addArtifact(org, repositories.filter((r) => r.viewerPermissions.includes("artifacts.create"))) });
+  const opening = hero(...organizationArtifacts(artifacts), { end: add });
   main.replaceChildren(opening, ...(artifacts.length ? filteredArtifacts(artifacts, { audience, menus: menusOf(repositories), draw: (shown) => coverCards(shown.map((a) => artifactCard(org, a, audience(a)))) })
     : can("agents.assign") ? [waysToArtifacts()] : []));
   const still = () => opening.isConnected;

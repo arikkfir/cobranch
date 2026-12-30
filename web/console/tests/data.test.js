@@ -40,6 +40,9 @@ for (const { name, drawn, markup } of [
     `<li>${stopMarkup("vertical", "failed", "x", "Failed: out of memory", "test", "1 min", ` aria-current="true" href="?step=test"`)}</li></ol></nav>` },
   { name: "a stop with an icon of its own", drawn: lineOfStops("Roots", [{ state: "next", says: "Skipped", glyph: "minus", word: "docs" }], { size: "medium" }),
     markup: `<div class="line-of-stops line-of-stops-medium" role="group" aria-label="Roots"><ol><li>${stopMarkup("medium", "next", "minus", "Skipped", "docs")}</li></ol></div>` },
+  { name: "a small Line of stops, one picture with its words under it", drawn: lineOfStops("The way", [{ state: "done", word: "Push" }, { state: "next", word: "Live" }], { size: "small" }),
+    markup: `<span class="line-of-stops line-of-stops-small" role="img" aria-label="The way: Push, Done; Live, Not started"><span class="line-stop line-stop-small line-stop-done"><span class="line-stop-word">Push</span></span>` +
+      `<span class="line-stop line-stop-small line-stop-next"><span class="line-stop-word">Live</span></span></span>` },
   { name: "a mini Line of stops, one picture that says them all", drawn: lineOfStops("#412", [{ state: "done", word: "Push" }, { state: "failed", says: "ci/test failed", word: "Checks" }, { state: "next", word: "Live" }], { size: "mini" }),
     markup: `<span class="line-of-stops line-of-stops-mini" role="img" aria-label="#412: Push, Done; Checks, ci/test failed; Live, Not started"><span class="line-stop line-stop-mini line-stop-done"></span>` +
       `<span class="line-stop line-stop-mini line-stop-failed"></span><span class="line-stop line-stop-mini line-stop-next"></span></span>` },
