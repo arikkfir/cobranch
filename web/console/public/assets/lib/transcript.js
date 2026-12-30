@@ -184,9 +184,13 @@ function callItem(s, came, t, opened) {
   const asked = change ? change.asked : words ? rest : args, { line, cut } = callLine(asked);
   const content = [cut ? terminalAnswer(callText(asked)) : null, change?.lines.length ? terminalChange(change.lines) : null, words ? terminalWords(linesOf(words)) : null, s.result ? terminalAnswer(s.result.text || "No output.") : null].filter(Boolean);
   const answer = !content.length ? null : { content, open: opened.has(id), toggle: (open) => { if (open) opened.add(id); else opened.delete(id); }, note: s.result?.cut ? cutNote(s.result) : "" };
-  const went = !s.result || s.result.error || !change && !words ? callNote(s, t) : change ? "+" + change.addedCount + (change.removedCount ? " \u2212" + change.removedCount : "") : plural(linesOf(words).length, "line");
+  const went = !s.result || s.result.error || !change && !words ? callNote(s, t) : change ? changedCounts(change) : plural(linesOf(words).length, "line");
   return terminalCall(came, { glyph: toolGlyph(name), name: name || "?", asked: line, went, failed: Boolean(s.result?.error) }, answer);
 }
+
+// changedCounts says how many lines a change adds and removes, but for none of either: +5 −1, +5 or −1.
+const changedCounts = ({ addedCount, removedCount }) =>
+  [addedCount || !removedCount ? "+" + addedCount : null, removedCount ? "\u2212" + removedCount : null].filter(Boolean).join(" ");
 
 // linesOf are the lines of an agent's Markdown, but for its empty ones, with what is marked within them drawn: a heading is
 // bold, and a list keeps its signs.
