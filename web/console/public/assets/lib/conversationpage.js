@@ -216,8 +216,9 @@ const openedPlaces = new Map();
 
 // conversationPageHeading is what a Conversation page draws itself, over its threads: the switch between the viewer's
 // conversations of org, by what they are about, and the sentence that says whom this one is with, name, then rest. kind is
-// this one's. The switch leads to the repository and to the agent whose conversation was open last in this tab, or else to
-// the latest that the island's menus show, and has no Segment for a kind that the organization has none of.
+// this one's. The switch always leads to the organization's, and to those of the repository and of the agent whose
+// conversations were open last in this tab, or else of the latest that the island's menus show. It has no Segment for a
+// kind that the organization has none of.
 export function conversationPageHeading(org, kind, name, rest) {
   openedPlaces.set(org.slug + "/" + kind, { note: name, href: location.pathname });
   const latestOfPart = (part) => latestItems(org, part)[0];
