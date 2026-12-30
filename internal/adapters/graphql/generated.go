@@ -171,6 +171,7 @@ type ComplexityRoot struct {
 		CostliestTask func(childComplexity int) int
 		FailedOnCap   func(childComplexity int) int
 		Model         func(childComplexity int) int
+		Outcomes      func(childComplexity int) int
 		Provider      func(childComplexity int) int
 		SpentUsd      func(childComplexity int) int
 		Tasks         func(childComplexity int) int
@@ -649,6 +650,7 @@ type ComplexityRoot struct {
 		PausedAt   func(childComplexity int) int
 		PausedBy   func(childComplexity int) int
 		Plans      func(childComplexity int) int
+		SpentUsd   func(childComplexity int) int
 		State      func(childComplexity int) int
 		Task       func(childComplexity int) int
 		ThreadID   func(childComplexity int) int
@@ -1554,7 +1556,7 @@ type ComplexityRoot struct {
 		Slug                    func(childComplexity int) int
 		Spend                   func(childComplexity int, month *string, zone *string) int
 		Task                    func(childComplexity int, number int) int
-		Tasks                   func(childComplexity int, agent *string, states []TaskState, repositoryID *string, branchID *string, first int, after *string) int
+		Tasks                   func(childComplexity int, agent *string, states []TaskState, repositoryID *string, branchID *string, issueID *string, first int, after *string) int
 		Usage                   func(childComplexity int) int
 		Version                 func(childComplexity int) int
 		ViewerIssuePermissions  func(childComplexity int) int
@@ -1566,11 +1568,14 @@ type ComplexityRoot struct {
 	OrganizationOverview struct {
 		Agents          func(childComplexity int) int
 		BlockedBranches func(childComplexity int) int
+		ByAgent         func(childComplexity int) int
+		ByJob           func(childComplexity int) int
 		ByRepository    func(childComplexity int) int
 		Days            func(childComplexity int) int
 		From            func(childComplexity int) int
 		Issues          func(childComplexity int) int
 		Members         func(childComplexity int) int
+		Outcomes        func(childComplexity int) int
 		QueuedTasks     func(childComplexity int) int
 		ReadyBranches   func(childComplexity int) int
 		Repositories    func(childComplexity int) int
@@ -1597,6 +1602,12 @@ type ComplexityRoot struct {
 		RunArtifacts func(childComplexity int) int
 	}
 
+	OverviewAgent struct {
+		Agent    func(childComplexity int) int
+		SpentUsd func(childComplexity int) int
+		Tasks    func(childComplexity int) int
+	}
+
 	OverviewDay struct {
 		Date       func(childComplexity int) int
 		JobMinutes func(childComplexity int) int
@@ -1615,6 +1626,13 @@ type ComplexityRoot struct {
 	OverviewIssues struct {
 		OpenCount   func(childComplexity int) int
 		OpenedCount func(childComplexity int) int
+	}
+
+	OverviewJob struct {
+		JobMinutes func(childComplexity int) int
+		Jobs       func(childComplexity int) int
+		Name       func(childComplexity int) int
+		Repository func(childComplexity int) int
 	}
 
 	OverviewRepository struct {
@@ -2162,15 +2180,18 @@ type ComplexityRoot struct {
 		AssignedBy       func(childComplexity int) int
 		Branch           func(childComplexity int) int
 		BranchID         func(childComplexity int) int
+		BranchNumber     func(childComplexity int) int
 		CacheReadTokens  func(childComplexity int) int
 		CacheWriteTokens func(childComplexity int) int
 		CancelledBy      func(childComplexity int) int
 		Cap              func(childComplexity int) int
+		CapReached       func(childComplexity int) int
 		CreatedAt        func(childComplexity int) int
 		EndedAt          func(childComplexity int) int
 		ID               func(childComplexity int) int
 		InputTokens      func(childComplexity int) int
 		Instructions     func(childComplexity int) int
+		Issue            func(childComplexity int) int
 		Kind             func(childComplexity int) int
 		Number           func(childComplexity int) int
 		OrganizationID   func(childComplexity int) int
@@ -2197,6 +2218,21 @@ type ComplexityRoot struct {
 		Number   func(childComplexity int) int
 		SpentUsd func(childComplexity int) int
 		Title    func(childComplexity int) int
+	}
+
+	TaskIssue struct {
+		Identifier func(childComplexity int) int
+		Number     func(childComplexity int) int
+		TaskIndex  func(childComplexity int) int
+		Title      func(childComplexity int) int
+	}
+
+	TaskOutcomes struct {
+		ActiveCount    func(childComplexity int) int
+		CancelledCount func(childComplexity int) int
+		CappedCount    func(childComplexity int) int
+		FailedCount    func(childComplexity int) int
+		SucceededCount func(childComplexity int) int
 	}
 
 	TaskPage struct {
@@ -2531,7 +2567,7 @@ type OrganizationResolver interface {
 	ConnectedApps(ctx context.Context, obj *Organization) ([]*ConnectedApp, error)
 	Agents(ctx context.Context, obj *Organization) ([]*Agent, error)
 	Agent(ctx context.Context, obj *Organization, id string) (*Agent, error)
-	Tasks(ctx context.Context, obj *Organization, agent *string, states []TaskState, repositoryID *string, branchID *string, first int, after *string) (*TaskPage, error)
+	Tasks(ctx context.Context, obj *Organization, agent *string, states []TaskState, repositoryID *string, branchID *string, issueID *string, first int, after *string) (*TaskPage, error)
 	Task(ctx context.Context, obj *Organization, number int) (*Task, error)
 	ModelProviders(ctx context.Context, obj *Organization) ([]*ModelProvider, error)
 	AvailableModelProviders(ctx context.Context, obj *Organization) ([]string, error)
@@ -3191,6 +3227,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.AgentSpend.Model(childComplexity), true
+	case "AgentSpend.outcomes":
+		if e.ComplexityRoot.AgentSpend.Outcomes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AgentSpend.Outcomes(childComplexity), true
 	case "AgentSpend.provider":
 		if e.ComplexityRoot.AgentSpend.Provider == nil {
 			break
@@ -5265,6 +5307,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Drive.Plans(childComplexity), true
+	case "Drive.spentUSD":
+		if e.ComplexityRoot.Drive.SpentUsd == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Drive.SpentUsd(childComplexity), true
 	case "Drive.state":
 		if e.ComplexityRoot.Drive.State == nil {
 			break
@@ -10155,7 +10203,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Organization.Tasks(childComplexity, args["agent"].(*string), args["states"].([]TaskState), args["repositoryID"].(*string), args["branchID"].(*string), args["first"].(int), args["after"].(*string)), true
+		return e.ComplexityRoot.Organization.Tasks(childComplexity, args["agent"].(*string), args["states"].([]TaskState), args["repositoryID"].(*string), args["branchID"].(*string), args["issueID"].(*string), args["first"].(int), args["after"].(*string)), true
 	case "Organization.usage":
 		if e.ComplexityRoot.Organization.Usage == nil {
 			break
@@ -10205,6 +10253,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.OrganizationOverview.BlockedBranches(childComplexity), true
+	case "OrganizationOverview.byAgent":
+		if e.ComplexityRoot.OrganizationOverview.ByAgent == nil {
+			break
+		}
+
+		return e.ComplexityRoot.OrganizationOverview.ByAgent(childComplexity), true
+	case "OrganizationOverview.byJob":
+		if e.ComplexityRoot.OrganizationOverview.ByJob == nil {
+			break
+		}
+
+		return e.ComplexityRoot.OrganizationOverview.ByJob(childComplexity), true
 	case "OrganizationOverview.byRepository":
 		if e.ComplexityRoot.OrganizationOverview.ByRepository == nil {
 			break
@@ -10235,6 +10295,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.OrganizationOverview.Members(childComplexity), true
+	case "OrganizationOverview.outcomes":
+		if e.ComplexityRoot.OrganizationOverview.Outcomes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.OrganizationOverview.Outcomes(childComplexity), true
 	case "OrganizationOverview.queuedTasks":
 		if e.ComplexityRoot.OrganizationOverview.QueuedTasks == nil {
 			break
@@ -10346,6 +10412,25 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.OrganizationUsage.RunArtifacts(childComplexity), true
 
+	case "OverviewAgent.agent":
+		if e.ComplexityRoot.OverviewAgent.Agent == nil {
+			break
+		}
+
+		return e.ComplexityRoot.OverviewAgent.Agent(childComplexity), true
+	case "OverviewAgent.spentUSD":
+		if e.ComplexityRoot.OverviewAgent.SpentUsd == nil {
+			break
+		}
+
+		return e.ComplexityRoot.OverviewAgent.SpentUsd(childComplexity), true
+	case "OverviewAgent.tasks":
+		if e.ComplexityRoot.OverviewAgent.Tasks == nil {
+			break
+		}
+
+		return e.ComplexityRoot.OverviewAgent.Tasks(childComplexity), true
+
 	case "OverviewDay.date":
 		if e.ComplexityRoot.OverviewDay.Date == nil {
 			break
@@ -10414,6 +10499,31 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.OverviewIssues.OpenedCount(childComplexity), true
+
+	case "OverviewJob.jobMinutes":
+		if e.ComplexityRoot.OverviewJob.JobMinutes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.OverviewJob.JobMinutes(childComplexity), true
+	case "OverviewJob.jobs":
+		if e.ComplexityRoot.OverviewJob.Jobs == nil {
+			break
+		}
+
+		return e.ComplexityRoot.OverviewJob.Jobs(childComplexity), true
+	case "OverviewJob.name":
+		if e.ComplexityRoot.OverviewJob.Name == nil {
+			break
+		}
+
+		return e.ComplexityRoot.OverviewJob.Name(childComplexity), true
+	case "OverviewJob.repository":
+		if e.ComplexityRoot.OverviewJob.Repository == nil {
+			break
+		}
+
+		return e.ComplexityRoot.OverviewJob.Repository(childComplexity), true
 
 	case "OverviewRepository.commits":
 		if e.ComplexityRoot.OverviewRepository.Commits == nil {
@@ -13053,6 +13163,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Task.BranchID(childComplexity), true
+	case "Task.branchNumber":
+		if e.ComplexityRoot.Task.BranchNumber == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Task.BranchNumber(childComplexity), true
 	case "Task.cacheReadTokens":
 		if e.ComplexityRoot.Task.CacheReadTokens == nil {
 			break
@@ -13077,6 +13193,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Task.Cap(childComplexity), true
+	case "Task.capReached":
+		if e.ComplexityRoot.Task.CapReached == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Task.CapReached(childComplexity), true
 	case "Task.createdAt":
 		if e.ComplexityRoot.Task.CreatedAt == nil {
 			break
@@ -13107,6 +13229,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Task.Instructions(childComplexity), true
+	case "Task.issue":
+		if e.ComplexityRoot.Task.Issue == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Task.Issue(childComplexity), true
 	case "Task.kind":
 		if e.ComplexityRoot.Task.Kind == nil {
 			break
@@ -13251,6 +13379,62 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.TaskCost.Title(childComplexity), true
+
+	case "TaskIssue.identifier":
+		if e.ComplexityRoot.TaskIssue.Identifier == nil {
+			break
+		}
+
+		return e.ComplexityRoot.TaskIssue.Identifier(childComplexity), true
+	case "TaskIssue.number":
+		if e.ComplexityRoot.TaskIssue.Number == nil {
+			break
+		}
+
+		return e.ComplexityRoot.TaskIssue.Number(childComplexity), true
+	case "TaskIssue.taskIndex":
+		if e.ComplexityRoot.TaskIssue.TaskIndex == nil {
+			break
+		}
+
+		return e.ComplexityRoot.TaskIssue.TaskIndex(childComplexity), true
+	case "TaskIssue.title":
+		if e.ComplexityRoot.TaskIssue.Title == nil {
+			break
+		}
+
+		return e.ComplexityRoot.TaskIssue.Title(childComplexity), true
+
+	case "TaskOutcomes.activeCount":
+		if e.ComplexityRoot.TaskOutcomes.ActiveCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.TaskOutcomes.ActiveCount(childComplexity), true
+	case "TaskOutcomes.cancelledCount":
+		if e.ComplexityRoot.TaskOutcomes.CancelledCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.TaskOutcomes.CancelledCount(childComplexity), true
+	case "TaskOutcomes.cappedCount":
+		if e.ComplexityRoot.TaskOutcomes.CappedCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.TaskOutcomes.CappedCount(childComplexity), true
+	case "TaskOutcomes.failedCount":
+		if e.ComplexityRoot.TaskOutcomes.FailedCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.TaskOutcomes.FailedCount(childComplexity), true
+	case "TaskOutcomes.succeededCount":
+		if e.ComplexityRoot.TaskOutcomes.SucceededCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.TaskOutcomes.SucceededCount(childComplexity), true
 
 	case "TaskPage.nextCursor":
 		if e.ComplexityRoot.TaskPage.NextCursor == nil {
@@ -13971,8 +14155,8 @@ extend type Organization {
   agents: [Agent!]!
   "One of the organization's agents by ID: null unless it is there; takes org.read."
   agent(id: ID!): Agent
-  "A page of the organization's tasks, newest first, leaving out those on repositories the viewer doesn't read, and those of issues the viewer doesn't read: only agent's, those in states, those in repositoryID and those on branchID, live or archived, when they are given (repositoryID and branchID leave out the private tasks of others), from the newest or from after, where the previous page's nextCursor says the next one starts; takes org.read. first is 1 to 100."
-  tasks(agent: ID, states: [TaskState!], repositoryID: ID, branchID: ID, first: Int! = 30, after: String): TaskPage!
+  "A page of the organization's tasks, newest first, leaving out those on repositories the viewer doesn't read, and those of issues the viewer doesn't read: only agent's, those in states, those in repositoryID, those on branchID, live or archived, and those about issueID, when they are given (repositoryID, branchID and issueID leave out the private tasks of others), from the newest or from after, where the previous page's nextCursor says the next one starts; takes org.read. first is 1 to 100."
+  tasks(agent: ID, states: [TaskState!], repositoryID: ID, branchID: ID, issueID: ID, first: Int! = 30, after: String): TaskPage!
   "One of the organization's tasks by number: null unless it is there, the viewer reads the repository it names, and, for an issue's task, holds issues.read on the issue, its repository or the organization; takes org.read."
   task(number: Int!): Task
   "The model providers the organization added, by name; takes org.read. The names of their secrets show to a viewer holding secrets.manage at the organization."
@@ -14010,14 +14194,28 @@ type AgentSpend {
   cap: String
   "Its tasks queued in the month."
   tasks: Int!
-  "Those of them that failed having spent its cap."
+  "How those tasks stand now."
+  outcomes: TaskOutcomes!
+  "Those of them that failed having spent its cap, as outcomes says too."
   failedOnCap: Int!
-  "Those of them still queued, running or waiting."
+  "Those of them still queued, running or waiting, as outcomes says too."
   active: Int!
   "What its calls in the month cost."
   spentUSD: String!
   "The task of its queued in the month that spent most in all, of those the viewer sees; null for none."
   costliestTask: TaskCost
+}
+
+"How a span's tasks stand now: each succeeded, failed, was cancelled or has yet to end."
+type TaskOutcomes {
+  succeededCount: Int64!
+  "Those that failed, cappedCount's among them."
+  failedCount: Int64!
+  "Those that failed on spending the most their agent let them."
+  cappedCount: Int64!
+  cancelledCount: Int64!
+  "Those still queued, running or waiting."
+  activeCount: Int64!
 }
 
 "A task and what it spent in all."
@@ -14160,6 +14358,17 @@ enum TaskState {
   CANCELLED
 }
 
+"The issue a task is about, and which of the issue's tasks it is."
+type TaskIssue {
+  number: Int!
+  "Its organization's issue key and its number, such as ACME-42."
+  identifier: String!
+  "Its subject line, one line of Markdown."
+  title: String!
+  "Which of the issue's tasks this one is, by number: 1 for its first."
+  taskIndex: Int!
+}
+
 "A page of an organization's tasks, newest first."
 type TaskPage {
   tasks: [Task!]!
@@ -14190,6 +14399,10 @@ type Task {
   "The branch of that repository it works on; null for none."
   branchID: ID
   branch: String
+  "That branch's number in the repository; null for none."
+  branchNumber: Int
+  "The issue it is about, whether it works on it or talks in its chat; null for none, and for an issue deleted since."
+  issue: TaskIssue
   "The thread of the chat it talks in, its branch's, its issue's or a private conversation; null for none."
   threadID: ID
   "The commit it works at, such as the head a review task reviews; null for none."
@@ -14225,6 +14438,8 @@ type Task {
   outputTokens: Int64!
   "The most it may spend, its agent's cap, in US dollars; null for none. It fails once it reaches it."
   cap: String
+  "Whether it failed on spending the most its agent let it, whatever the cap is now; false too for another's private task."
+  capReached: Boolean!
   "Its transcript's entries numbered above after, in order: at most first of them, 1 to 500, 100 unless given. The task's own token reads them, and so do its assigner, a principal holding org.principals.manage, and whoever reads the repository it names; others are refused (FORBIDDEN)."
   transcript(after: Int, first: Int): [TranscriptEntry!]!
 }
@@ -16197,6 +16412,8 @@ type Drive {
   plans: [DrivePlan!]!
   "What its agent last wrote of its work; null until it did, and once their artifact was deleted."
   notes: DriveNotes
+  "What the calls of all of its tasks cost so far, ended ones too and those the viewer doesn't read, in US dollars such as 3.10."
+  spentUSD: String!
   createdAt: Time!
   updatedAt: Time!
   "Counts its changes from 1."
@@ -19400,6 +19617,12 @@ type OrganizationOverview {
   totals: OverviewFigures!
   "Every day of the period, first to last."
   days: [OverviewDay!]!
+  "How the tasks that totals counts stand now."
+  outcomes: TaskOutcomes!
+  "The organization's agents that did anything in the period, the one with the most tasks first, but those that a repository the viewer doesn't read declares."
+  byAgent: [OverviewAgent!]!
+  "The jobs of the repositories the viewer reads whose runs took the most minutes in the period, the longest first, ten at most."
+  byJob: [OverviewJob!]!
   "The repositories the viewer reads that saw anything in the period, costliest first."
   byRepository: [OverviewRepository!]!
 }
@@ -19426,6 +19649,24 @@ type OverviewDay {
   tasks: Int64!
   "In US dollars, such as 1.92."
   spentUSD: String!
+  jobMinutes: Int64!
+  jobs: Int64!
+}
+
+"One agent's share of a period's figures: its tasks queued, and what its tasks' calls cost."
+type OverviewAgent {
+  agent: PrincipalRef!
+  tasks: Int64!
+  "In US dollars, such as 1.92."
+  spentUSD: String!
+}
+
+"One job's share of a period's figures: its runs that ended, with the minutes they ran, each rounded up to a minute."
+type OverviewJob {
+  "The slug of the repository that declares it."
+  repository: String!
+  "The job's name."
+  name: String!
   jobMinutes: Int64!
   jobs: Int64!
 }
@@ -19861,6 +20102,8 @@ func (ec *executionContext) childFields_AgentSpend(ctx context.Context, field gr
 		return ec.fieldContext_AgentSpend_cap(ctx, field)
 	case "tasks":
 		return ec.fieldContext_AgentSpend_tasks(ctx, field)
+	case "outcomes":
+		return ec.fieldContext_AgentSpend_outcomes(ctx, field)
 	case "failedOnCap":
 		return ec.fieldContext_AgentSpend_failedOnCap(ctx, field)
 	case "active":
@@ -20823,6 +21066,8 @@ func (ec *executionContext) childFields_Drive(ctx context.Context, field graphql
 		return ec.fieldContext_Drive_plans(ctx, field)
 	case "notes":
 		return ec.fieldContext_Drive_notes(ctx, field)
+	case "spentUSD":
+		return ec.fieldContext_Drive_spentUSD(ctx, field)
 	case "createdAt":
 		return ec.fieldContext_Drive_createdAt(ctx, field)
 	case "updatedAt":
@@ -22385,6 +22630,12 @@ func (ec *executionContext) childFields_OrganizationOverview(ctx context.Context
 		return ec.fieldContext_OrganizationOverview_totals(ctx, field)
 	case "days":
 		return ec.fieldContext_OrganizationOverview_days(ctx, field)
+	case "outcomes":
+		return ec.fieldContext_OrganizationOverview_outcomes(ctx, field)
+	case "byAgent":
+		return ec.fieldContext_OrganizationOverview_byAgent(ctx, field)
+	case "byJob":
+		return ec.fieldContext_OrganizationOverview_byJob(ctx, field)
 	case "byRepository":
 		return ec.fieldContext_OrganizationOverview_byRepository(ctx, field)
 	}
@@ -22425,6 +22676,18 @@ func (ec *executionContext) childFields_OrganizationUsage(ctx context.Context, f
 	return nil, fmt.Errorf("no field named %q was found under type OrganizationUsage", field.Name)
 }
 
+func (ec *executionContext) childFields_OverviewAgent(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "agent":
+		return ec.fieldContext_OverviewAgent_agent(ctx, field)
+	case "tasks":
+		return ec.fieldContext_OverviewAgent_tasks(ctx, field)
+	case "spentUSD":
+		return ec.fieldContext_OverviewAgent_spentUSD(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type OverviewAgent", field.Name)
+}
+
 func (ec *executionContext) childFields_OverviewDay(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "date":
@@ -22463,6 +22726,20 @@ func (ec *executionContext) childFields_OverviewIssues(ctx context.Context, fiel
 		return ec.fieldContext_OverviewIssues_openedCount(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type OverviewIssues", field.Name)
+}
+
+func (ec *executionContext) childFields_OverviewJob(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "repository":
+		return ec.fieldContext_OverviewJob_repository(ctx, field)
+	case "name":
+		return ec.fieldContext_OverviewJob_name(ctx, field)
+	case "jobMinutes":
+		return ec.fieldContext_OverviewJob_jobMinutes(ctx, field)
+	case "jobs":
+		return ec.fieldContext_OverviewJob_jobs(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type OverviewJob", field.Name)
 }
 
 func (ec *executionContext) childFields_OverviewRepository(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -23527,6 +23804,10 @@ func (ec *executionContext) childFields_Task(ctx context.Context, field graphql.
 		return ec.fieldContext_Task_branchID(ctx, field)
 	case "branch":
 		return ec.fieldContext_Task_branch(ctx, field)
+	case "branchNumber":
+		return ec.fieldContext_Task_branchNumber(ctx, field)
+	case "issue":
+		return ec.fieldContext_Task_issue(ctx, field)
 	case "threadID":
 		return ec.fieldContext_Task_threadID(ctx, field)
 	case "sha":
@@ -23565,6 +23846,8 @@ func (ec *executionContext) childFields_Task(ctx context.Context, field graphql.
 		return ec.fieldContext_Task_outputTokens(ctx, field)
 	case "cap":
 		return ec.fieldContext_Task_cap(ctx, field)
+	case "capReached":
+		return ec.fieldContext_Task_capReached(ctx, field)
 	case "transcript":
 		return ec.fieldContext_Task_transcript(ctx, field)
 	}
@@ -23581,6 +23864,36 @@ func (ec *executionContext) childFields_TaskCost(ctx context.Context, field grap
 		return ec.fieldContext_TaskCost_spentUSD(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type TaskCost", field.Name)
+}
+
+func (ec *executionContext) childFields_TaskIssue(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "number":
+		return ec.fieldContext_TaskIssue_number(ctx, field)
+	case "identifier":
+		return ec.fieldContext_TaskIssue_identifier(ctx, field)
+	case "title":
+		return ec.fieldContext_TaskIssue_title(ctx, field)
+	case "taskIndex":
+		return ec.fieldContext_TaskIssue_taskIndex(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type TaskIssue", field.Name)
+}
+
+func (ec *executionContext) childFields_TaskOutcomes(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "succeededCount":
+		return ec.fieldContext_TaskOutcomes_succeededCount(ctx, field)
+	case "failedCount":
+		return ec.fieldContext_TaskOutcomes_failedCount(ctx, field)
+	case "cappedCount":
+		return ec.fieldContext_TaskOutcomes_cappedCount(ctx, field)
+	case "cancelledCount":
+		return ec.fieldContext_TaskOutcomes_cancelledCount(ctx, field)
+	case "activeCount":
+		return ec.fieldContext_TaskOutcomes_activeCount(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type TaskOutcomes", field.Name)
 }
 
 func (ec *executionContext) childFields_TaskPage(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -28848,22 +29161,30 @@ func (ec *executionContext) field_Organization_tasks_args(ctx context.Context, r
 		return nil, err
 	}
 	args["branchID"] = arg3
-	arg4, err := graphql.ProcessArgField(ctx, rawArgs, "first",
+	arg4, err := graphql.ProcessArgField(ctx, rawArgs, "issueID",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOID2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["issueID"] = arg4
+	arg5, err := graphql.ProcessArgField(ctx, rawArgs, "first",
 		func(ctx context.Context, v any) (int, error) {
 			return ec.unmarshalNInt2int(ctx, v)
 		})
 	if err != nil {
 		return nil, err
 	}
-	args["first"] = arg4
-	arg5, err := graphql.ProcessArgField(ctx, rawArgs, "after",
+	args["first"] = arg5
+	arg6, err := graphql.ProcessArgField(ctx, rawArgs, "after",
 		func(ctx context.Context, v any) (*string, error) {
 			return ec.unmarshalOString2ᚖstring(ctx, v)
 		})
 	if err != nil {
 		return nil, err
 	}
-	args["after"] = arg5
+	args["after"] = arg6
 	return args, nil
 }
 
@@ -32135,6 +32456,38 @@ func (ec *executionContext) _AgentSpend_tasks(ctx context.Context, field graphql
 }
 func (ec *executionContext) fieldContext_AgentSpend_tasks(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("AgentSpend", field, false, false, "Int")
+}
+
+func (ec *executionContext) _AgentSpend_outcomes(ctx context.Context, field graphql.CollectedField, obj *AgentSpend) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AgentSpend_outcomes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Outcomes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *TaskOutcomes) graphql.Marshaler {
+			return ec.marshalNTaskOutcomes2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐTaskOutcomes(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AgentSpend_outcomes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AgentSpend",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_TaskOutcomes(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _AgentSpend_failedOnCap(ctx context.Context, field graphql.CollectedField, obj *AgentSpend) (ret graphql.Marshaler) {
@@ -40705,6 +41058,29 @@ func (ec *executionContext) fieldContext_Drive_notes(_ context.Context, field gr
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _Drive_spentUSD(ctx context.Context, field graphql.CollectedField, obj *Drive) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Drive_spentUSD(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SpentUsd, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Drive_spentUSD(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Drive", field, false, false, "String")
 }
 
 func (ec *executionContext) _Drive_createdAt(ctx context.Context, field graphql.CollectedField, obj *Drive) (ret graphql.Marshaler) {
@@ -59252,7 +59628,7 @@ func (ec *executionContext) _Organization_tasks(ctx context.Context, field graph
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Organization().Tasks(ctx, obj, fc.Args["agent"].(*string), fc.Args["states"].([]TaskState), fc.Args["repositoryID"].(*string), fc.Args["branchID"].(*string), fc.Args["first"].(int), fc.Args["after"].(*string))
+			return ec.Resolvers.Organization().Tasks(ctx, obj, fc.Args["agent"].(*string), fc.Args["states"].([]TaskState), fc.Args["repositoryID"].(*string), fc.Args["branchID"].(*string), fc.Args["issueID"].(*string), fc.Args["first"].(int), fc.Args["after"].(*string))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *TaskPage) graphql.Marshaler {
@@ -60682,6 +61058,102 @@ func (ec *executionContext) fieldContext_OrganizationOverview_days(_ context.Con
 	return fc, nil
 }
 
+func (ec *executionContext) _OrganizationOverview_outcomes(ctx context.Context, field graphql.CollectedField, obj *OrganizationOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_OrganizationOverview_outcomes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Outcomes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *TaskOutcomes) graphql.Marshaler {
+			return ec.marshalNTaskOutcomes2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐTaskOutcomes(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_OrganizationOverview_outcomes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "OrganizationOverview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_TaskOutcomes(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _OrganizationOverview_byAgent(ctx context.Context, field graphql.CollectedField, obj *OrganizationOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_OrganizationOverview_byAgent(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ByAgent, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*OverviewAgent) graphql.Marshaler {
+			return ec.marshalNOverviewAgent2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐOverviewAgentᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_OrganizationOverview_byAgent(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "OrganizationOverview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_OverviewAgent(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _OrganizationOverview_byJob(ctx context.Context, field graphql.CollectedField, obj *OrganizationOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_OrganizationOverview_byJob(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ByJob, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*OverviewJob) graphql.Marshaler {
+			return ec.marshalNOverviewJob2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐOverviewJobᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_OrganizationOverview_byJob(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "OrganizationOverview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_OverviewJob(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _OrganizationOverview_byRepository(ctx context.Context, field graphql.CollectedField, obj *OrganizationOverview) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -61030,6 +61502,84 @@ func (ec *executionContext) fieldContext_OrganizationUsage_byRepository(_ contex
 	return fc, nil
 }
 
+func (ec *executionContext) _OverviewAgent_agent(ctx context.Context, field graphql.CollectedField, obj *OverviewAgent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_OverviewAgent_agent(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Agent, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *PrincipalRef) graphql.Marshaler {
+			return ec.marshalNPrincipalRef2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐPrincipalRef(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_OverviewAgent_agent(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "OverviewAgent",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_PrincipalRef(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _OverviewAgent_tasks(ctx context.Context, field graphql.CollectedField, obj *OverviewAgent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_OverviewAgent_tasks(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Tasks, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_OverviewAgent_tasks(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("OverviewAgent", field, false, false, "Int64")
+}
+
+func (ec *executionContext) _OverviewAgent_spentUSD(ctx context.Context, field graphql.CollectedField, obj *OverviewAgent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_OverviewAgent_spentUSD(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SpentUsd, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_OverviewAgent_spentUSD(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("OverviewAgent", field, false, false, "String")
+}
+
 func (ec *executionContext) _OverviewDay_date(ctx context.Context, field graphql.CollectedField, obj *OverviewDay) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -61281,6 +61831,98 @@ func (ec *executionContext) _OverviewIssues_openedCount(ctx context.Context, fie
 }
 func (ec *executionContext) fieldContext_OverviewIssues_openedCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("OverviewIssues", field, false, false, "Int64")
+}
+
+func (ec *executionContext) _OverviewJob_repository(ctx context.Context, field graphql.CollectedField, obj *OverviewJob) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_OverviewJob_repository(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Repository, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_OverviewJob_repository(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("OverviewJob", field, false, false, "String")
+}
+
+func (ec *executionContext) _OverviewJob_name(ctx context.Context, field graphql.CollectedField, obj *OverviewJob) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_OverviewJob_name(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Name, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_OverviewJob_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("OverviewJob", field, false, false, "String")
+}
+
+func (ec *executionContext) _OverviewJob_jobMinutes(ctx context.Context, field graphql.CollectedField, obj *OverviewJob) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_OverviewJob_jobMinutes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.JobMinutes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_OverviewJob_jobMinutes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("OverviewJob", field, false, false, "Int64")
+}
+
+func (ec *executionContext) _OverviewJob_jobs(ctx context.Context, field graphql.CollectedField, obj *OverviewJob) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_OverviewJob_jobs(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Jobs, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_OverviewJob_jobs(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("OverviewJob", field, false, false, "Int64")
 }
 
 func (ec *executionContext) _OverviewRepository_repository(ctx context.Context, field graphql.CollectedField, obj *OverviewRepository) (ret graphql.Marshaler) {
@@ -72071,6 +72713,61 @@ func (ec *executionContext) fieldContext_Task_branch(_ context.Context, field gr
 	return graphql.NewScalarFieldContext("Task", field, false, false, "String")
 }
 
+func (ec *executionContext) _Task_branchNumber(ctx context.Context, field graphql.CollectedField, obj *Task) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Task_branchNumber(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.BranchNumber, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Task_branchNumber(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Task", field, false, false, "Int")
+}
+
+func (ec *executionContext) _Task_issue(ctx context.Context, field graphql.CollectedField, obj *Task) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Task_issue(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Issue, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *TaskIssue) graphql.Marshaler {
+			return ec.marshalOTaskIssue2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐTaskIssue(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Task_issue(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Task",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_TaskIssue(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Task_threadID(ctx context.Context, field graphql.CollectedField, obj *Task) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -72526,6 +73223,29 @@ func (ec *executionContext) fieldContext_Task_cap(_ context.Context, field graph
 	return graphql.NewScalarFieldContext("Task", field, false, false, "String")
 }
 
+func (ec *executionContext) _Task_capReached(ctx context.Context, field graphql.CollectedField, obj *Task) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Task_capReached(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CapReached, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Task_capReached(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Task", field, false, false, "Boolean")
+}
+
 func (ec *executionContext) _Task_transcript(ctx context.Context, field graphql.CollectedField, obj *Task) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -72637,6 +73357,213 @@ func (ec *executionContext) _TaskCost_spentUSD(ctx context.Context, field graphq
 }
 func (ec *executionContext) fieldContext_TaskCost_spentUSD(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("TaskCost", field, false, false, "String")
+}
+
+func (ec *executionContext) _TaskIssue_number(ctx context.Context, field graphql.CollectedField, obj *TaskIssue) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_TaskIssue_number(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Number, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_TaskIssue_number(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("TaskIssue", field, false, false, "Int")
+}
+
+func (ec *executionContext) _TaskIssue_identifier(ctx context.Context, field graphql.CollectedField, obj *TaskIssue) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_TaskIssue_identifier(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Identifier, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_TaskIssue_identifier(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("TaskIssue", field, false, false, "String")
+}
+
+func (ec *executionContext) _TaskIssue_title(ctx context.Context, field graphql.CollectedField, obj *TaskIssue) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_TaskIssue_title(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Title, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_TaskIssue_title(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("TaskIssue", field, false, false, "String")
+}
+
+func (ec *executionContext) _TaskIssue_taskIndex(ctx context.Context, field graphql.CollectedField, obj *TaskIssue) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_TaskIssue_taskIndex(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TaskIndex, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_TaskIssue_taskIndex(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("TaskIssue", field, false, false, "Int")
+}
+
+func (ec *executionContext) _TaskOutcomes_succeededCount(ctx context.Context, field graphql.CollectedField, obj *TaskOutcomes) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_TaskOutcomes_succeededCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SucceededCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_TaskOutcomes_succeededCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("TaskOutcomes", field, false, false, "Int64")
+}
+
+func (ec *executionContext) _TaskOutcomes_failedCount(ctx context.Context, field graphql.CollectedField, obj *TaskOutcomes) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_TaskOutcomes_failedCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.FailedCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_TaskOutcomes_failedCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("TaskOutcomes", field, false, false, "Int64")
+}
+
+func (ec *executionContext) _TaskOutcomes_cappedCount(ctx context.Context, field graphql.CollectedField, obj *TaskOutcomes) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_TaskOutcomes_cappedCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CappedCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_TaskOutcomes_cappedCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("TaskOutcomes", field, false, false, "Int64")
+}
+
+func (ec *executionContext) _TaskOutcomes_cancelledCount(ctx context.Context, field graphql.CollectedField, obj *TaskOutcomes) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_TaskOutcomes_cancelledCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CancelledCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_TaskOutcomes_cancelledCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("TaskOutcomes", field, false, false, "Int64")
+}
+
+func (ec *executionContext) _TaskOutcomes_activeCount(ctx context.Context, field graphql.CollectedField, obj *TaskOutcomes) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_TaskOutcomes_activeCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ActiveCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_TaskOutcomes_activeCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("TaskOutcomes", field, false, false, "Int64")
 }
 
 func (ec *executionContext) _TaskPage_tasks(ctx context.Context, field graphql.CollectedField, obj *TaskPage) (ret graphql.Marshaler) {
@@ -80207,6 +81134,11 @@ func (ec *executionContext) _AgentSpend(ctx context.Context, sel ast.SelectionSe
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "outcomes":
+			out.Values[i] = ec._AgentSpend_outcomes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "failedOnCap":
 			out.Values[i] = ec._AgentSpend_failedOnCap(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -83229,6 +84161,11 @@ func (ec *executionContext) _Drive(ctx context.Context, sel ast.SelectionSet, ob
 		case "notes":
 			out.Values[i] = ec._Drive_notes(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "spentUSD":
+			out.Values[i] = ec._Drive_spentUSD(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
 		case "createdAt":
@@ -89255,6 +90192,21 @@ func (ec *executionContext) _OrganizationOverview(ctx context.Context, sel ast.S
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "outcomes":
+			out.Values[i] = ec._OrganizationOverview_outcomes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "byAgent":
+			out.Values[i] = ec._OrganizationOverview_byAgent(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "byJob":
+			out.Values[i] = ec._OrganizationOverview_byJob(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "byRepository":
 			out.Values[i] = ec._OrganizationOverview_byRepository(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -89368,6 +90320,49 @@ func (ec *executionContext) _OrganizationUsage(ctx context.Context, sel ast.Sele
 			}
 		case "byRepository":
 			out.Values[i] = ec._OrganizationUsage_byRepository(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var overviewAgentImplementors = []string{"OverviewAgent"}
+
+func (ec *executionContext) _OverviewAgent(ctx context.Context, sel ast.SelectionSet, obj *OverviewAgent) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, overviewAgentImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("OverviewAgent")
+		case "agent":
+			out.Values[i] = ec._OverviewAgent_agent(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "tasks":
+			out.Values[i] = ec._OverviewAgent_tasks(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "spentUSD":
+			out.Values[i] = ec._OverviewAgent_spentUSD(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -89507,6 +90502,54 @@ func (ec *executionContext) _OverviewIssues(ctx context.Context, sel ast.Selecti
 			}
 		case "openedCount":
 			out.Values[i] = ec._OverviewIssues_openedCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var overviewJobImplementors = []string{"OverviewJob"}
+
+func (ec *executionContext) _OverviewJob(ctx context.Context, sel ast.SelectionSet, obj *OverviewJob) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, overviewJobImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("OverviewJob")
+		case "repository":
+			out.Values[i] = ec._OverviewJob_repository(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "name":
+			out.Values[i] = ec._OverviewJob_name(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "jobMinutes":
+			out.Values[i] = ec._OverviewJob_jobMinutes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "jobs":
+			out.Values[i] = ec._OverviewJob_jobs(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -93020,6 +94063,16 @@ func (ec *executionContext) _Task(ctx context.Context, sel ast.SelectionSet, obj
 			if out.Values[i] == graphql.RequiredNull {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
+		case "branchNumber":
+			out.Values[i] = ec._Task_branchNumber(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "issue":
+			out.Values[i] = ec._Task_issue(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
 		case "threadID":
 			out.Values[i] = ec._Task_threadID(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
@@ -93115,6 +94168,11 @@ func (ec *executionContext) _Task(ctx context.Context, sel ast.SelectionSet, obj
 			if out.Values[i] == graphql.RequiredNull {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
+		case "capReached":
+			out.Values[i] = ec._Task_capReached(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
 		case "transcript":
 			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
 				true, true,
@@ -93161,6 +94219,107 @@ func (ec *executionContext) _TaskCost(ctx context.Context, sel ast.SelectionSet,
 			}
 		case "spentUSD":
 			out.Values[i] = ec._TaskCost_spentUSD(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var taskIssueImplementors = []string{"TaskIssue"}
+
+func (ec *executionContext) _TaskIssue(ctx context.Context, sel ast.SelectionSet, obj *TaskIssue) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, taskIssueImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("TaskIssue")
+		case "number":
+			out.Values[i] = ec._TaskIssue_number(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "identifier":
+			out.Values[i] = ec._TaskIssue_identifier(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "title":
+			out.Values[i] = ec._TaskIssue_title(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "taskIndex":
+			out.Values[i] = ec._TaskIssue_taskIndex(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var taskOutcomesImplementors = []string{"TaskOutcomes"}
+
+func (ec *executionContext) _TaskOutcomes(ctx context.Context, sel ast.SelectionSet, obj *TaskOutcomes) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, taskOutcomesImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("TaskOutcomes")
+		case "succeededCount":
+			out.Values[i] = ec._TaskOutcomes_succeededCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "failedCount":
+			out.Values[i] = ec._TaskOutcomes_failedCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "cappedCount":
+			out.Values[i] = ec._TaskOutcomes_cappedCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "cancelledCount":
+			out.Values[i] = ec._TaskOutcomes_cancelledCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "activeCount":
+			out.Values[i] = ec._TaskOutcomes_activeCount(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -97211,6 +98370,30 @@ func (ec *executionContext) marshalNOrganizationVisibility2cobranchᚗdevᚋinte
 	return v
 }
 
+func (ec *executionContext) marshalNOverviewAgent2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐOverviewAgentᚄ(ctx context.Context, sel ast.SelectionSet, v []*OverviewAgent) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNOverviewAgent2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐOverviewAgent(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNOverviewAgent2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐOverviewAgent(ctx context.Context, sel ast.SelectionSet, v *OverviewAgent) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "OverviewAgent!")
+		return graphql.Null
+	}
+	return ec._OverviewAgent(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNOverviewDay2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐOverviewDayᚄ(ctx context.Context, sel ast.SelectionSet, v []*OverviewDay) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
@@ -97241,6 +98424,30 @@ func (ec *executionContext) marshalNOverviewFigures2ᚖcobranchᚗdevᚋinternal
 		return graphql.Null
 	}
 	return ec._OverviewFigures(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNOverviewJob2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐOverviewJobᚄ(ctx context.Context, sel ast.SelectionSet, v []*OverviewJob) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNOverviewJob2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐOverviewJob(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNOverviewJob2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐOverviewJob(ctx context.Context, sel ast.SelectionSet, v *OverviewJob) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "OverviewJob!")
+		return graphql.Null
+	}
+	return ec._OverviewJob(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNOverviewRepository2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐOverviewRepositoryᚄ(ctx context.Context, sel ast.SelectionSet, v []*OverviewRepository) graphql.Marshaler {
@@ -98290,6 +99497,14 @@ func (ec *executionContext) marshalNTask2ᚖcobranchᚗdevᚋinternalᚋadapters
 func (ec *executionContext) unmarshalNTaskInput2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐTaskInput(ctx context.Context, v any) (TaskInput, error) {
 	res, err := ec.unmarshalInputTaskInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNTaskOutcomes2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐTaskOutcomes(ctx context.Context, sel ast.SelectionSet, v *TaskOutcomes) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "TaskOutcomes!")
+		return graphql.Null
+	}
+	return ec._TaskOutcomes(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNTaskPage2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐTaskPage(ctx context.Context, sel ast.SelectionSet, v *TaskPage) graphql.Marshaler {
@@ -100583,6 +101798,13 @@ func (ec *executionContext) marshalOTaskCost2ᚖcobranchᚗdevᚋinternalᚋadap
 		return graphql.Null
 	}
 	return ec._TaskCost(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalOTaskIssue2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐTaskIssue(ctx context.Context, sel ast.SelectionSet, v *TaskIssue) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._TaskIssue(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalOTaskState2ᚕcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐTaskStateᚄ(ctx context.Context, v any) ([]TaskState, error) {

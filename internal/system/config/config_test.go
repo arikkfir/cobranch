@@ -60,11 +60,10 @@ func TestLoadServer(t *testing.T) {
 				"COBRANCH_AUTH_PROVIDERS":           `[{"id":"google","name":"Google","preset":"google","clientID":"c1"}]`,
 				"COBRANCH_SECRETS_KEY":              "a secrets key of at least 32 characters",
 				"COBRANCH_GIT_INTERNAL_URL":         "http://cobranch-git-server-internal",
-				"COBRANCH_BLOB_URL":                 "gs://objects",
-				"COBRANCH_BLOB_MOVE_FROM_URL":       "postgres://",
-				"COBRANCH_JOBS_PODS_ENABLED":        "true",
-				"COBRANCH_JOBS_NAMESPACE_PREFIX":    "cobranch-jobs-",
-				"COBRANCH_JOBS_LOGS_MAX_BYTES":      "1Mi", "COBRANCH_JOBS_ARTIFACTS_MAX_SIZE": "2Gi",
+				"COBRANCH_BLOB_URL":                 "gs://objects", "COBRANCH_BLOB_MOVE_FROM_URL": "postgres://",
+				"COBRANCH_JOBS_PODS_ENABLED": "true", "COBRANCH_JOBS_NAMESPACE_PREFIX": "cobranch-jobs-",
+				"COBRANCH_JOBS_LOGS_MAX_BYTES": "1Mi", "COBRANCH_JOBS_ARTIFACTS_MAX_SIZE": "2Gi",
+				"COBRANCH_AGENTS_MAX_TURNS": "200", "COBRANCH_AGENTS_TIMEOUT": "24h",
 			},
 			want: func(t *testing.T) Server {
 				return Server{
@@ -77,6 +76,7 @@ func TestLoadServer(t *testing.T) {
 					GitInternalURL: mustURL(t, "http://cobranch-git-server-internal"),
 					RunLogs:        RunLogs{BlobURL: "gs://objects", BlobMoveFromURL: "postgres://", JobsPodsEnabled: true, JobsNamespacePrefix: "cobranch-jobs-", JobsLogsMaxBytes: 1 << 20, JobsArtifactsMaxSize: 2 << 30},
 					Visitors:       Visitors{RequestsPerMinute: 300, CostlyReadsPerMinute: 30},
+					TaskLimits:     TaskLimits{TurnCount: 200, Timeout: 24 * time.Hour},
 				}
 			},
 		},

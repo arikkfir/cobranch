@@ -13,6 +13,70 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const overviewAgents = `-- name: OverviewAgents :many
+WITH queued AS (
+    SELECT t.agent_id, count(*) AS tasks FROM agent_tasks t
+    WHERE t.org_id = $1 AND t.created_at >= $3 AND t.created_at < $4 GROUP BY t.agent_id
+), calls AS (
+    SELECT s.agent_id, sum(s.cost) AS spent FROM task_spend s
+    WHERE s.org_id = $1 AND s.created_at >= $3 AND s.created_at < $4 GROUP BY s.agent_id
+)
+SELECT ag.principal_id, ag.name, p.username, coalesce(q.tasks, 0)::bigint AS tasks, coalesce(c.spent, 0)::bigint AS spent
+FROM agents ag JOIN principals p ON p.id = ag.principal_id
+    LEFT JOIN queued q ON q.agent_id = ag.principal_id LEFT JOIN calls c ON c.agent_id = ag.principal_id
+WHERE ag.org_id = $1 AND (ag.repo_id IS NULL OR ag.repo_id = ANY ($2::uuid[])) AND (q.tasks > 0 OR c.spent > 0)
+ORDER BY tasks DESC, spent DESC, lower(ag.name), ag.principal_id
+`
+
+type OverviewAgentsParams struct {
+	OrgID   uuid.UUID
+	RepoIDs []uuid.UUID
+	Since   time.Time
+	Until   time.Time
+}
+
+type OverviewAgentsRow struct {
+	PrincipalID uuid.UUID
+	Name        string
+	Username    *string
+	Tasks       int64
+	Spent       int64
+}
+
+// OverviewAgents sums up what each of the organization's agents did from since until until, the busiest first: its tasks
+// queued, and what its tasks' calls cost. It leaves out agents that did nothing then, and those that a repository out of
+// repo_ids declares.
+func (q *Queries) OverviewAgents(ctx context.Context, arg OverviewAgentsParams) ([]OverviewAgentsRow, error) {
+	rows, err := q.db.Query(ctx, overviewAgents,
+		arg.OrgID,
+		arg.RepoIDs,
+		arg.Since,
+		arg.Until,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OverviewAgentsRow
+	for rows.Next() {
+		var i OverviewAgentsRow
+		if err := rows.Scan(
+			&i.PrincipalID,
+			&i.Name,
+			&i.Username,
+			&i.Tasks,
+			&i.Spent,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const overviewCounts = `-- name: OverviewCounts :one
 SELECT
     (SELECT count(*) FROM memberships m WHERE m.org_id = $1)::bigint AS member_count,
@@ -145,6 +209,95 @@ func (q *Queries) OverviewDays(ctx context.Context, arg OverviewDaysParams) ([]O
 		return nil, err
 	}
 	return items, nil
+}
+
+const overviewJobs = `-- name: OverviewJobs :many
+SELECT r.slug AS repo_slug, j.name, sum(ceil(extract(epoch FROM n.ended_at - coalesce(n.started_at, n.ended_at)) / 60))::bigint AS job_minutes,
+    count(*)::bigint AS jobs
+FROM job_runs n JOIN jobs j ON j.principal_id = n.job_id JOIN repositories r ON r.id = n.repo_id
+WHERE n.org_id = $1 AND n.repo_id = ANY ($2::uuid[]) AND n.ended_at >= $3::timestamptz AND n.ended_at < $4::timestamptz
+GROUP BY j.principal_id, r.slug
+ORDER BY job_minutes DESC, jobs DESC, r.slug, j.name
+LIMIT $5
+`
+
+type OverviewJobsParams struct {
+	OrgID   uuid.UUID
+	RepoIDs []uuid.UUID
+	Since   time.Time
+	Until   time.Time
+	Lim     int32
+}
+
+type OverviewJobsRow struct {
+	RepoSlug   string
+	Name       string
+	JobMinutes int64
+	Jobs       int64
+}
+
+// OverviewJobs sums up the lim jobs of the repositories of repo_ids whose runs that ended from since until until ran
+// longest, the longest first: the minutes each run took, rounded up, and the runs.
+func (q *Queries) OverviewJobs(ctx context.Context, arg OverviewJobsParams) ([]OverviewJobsRow, error) {
+	rows, err := q.db.Query(ctx, overviewJobs,
+		arg.OrgID,
+		arg.RepoIDs,
+		arg.Since,
+		arg.Until,
+		arg.Lim,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OverviewJobsRow
+	for rows.Next() {
+		var i OverviewJobsRow
+		if err := rows.Scan(
+			&i.RepoSlug,
+			&i.Name,
+			&i.JobMinutes,
+			&i.Jobs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const overviewOutcomes = `-- name: OverviewOutcomes :one
+SELECT count(*) FILTER (WHERE t.state = 'succeeded')::bigint AS succeeded, count(*) FILTER (WHERE t.state = 'failed')::bigint AS failed,
+    count(*) FILTER (WHERE t.cap_reached)::bigint AS capped, count(*) FILTER (WHERE t.state = 'cancelled')::bigint AS cancelled,
+    count(*) FILTER (WHERE t.state IN ('queued', 'running', 'waiting'))::bigint AS active
+FROM agent_tasks t
+WHERE t.org_id = $1 AND t.created_at >= $2 AND t.created_at < $3
+`
+
+type OverviewOutcomesRow struct {
+	Succeeded int64
+	Failed    int64
+	Capped    int64
+	Cancelled int64
+	Active    int64
+}
+
+// OverviewOutcomes counts how the organization's tasks queued from since until until stand now: those that succeeded,
+// failed, of them those that reached their agent's cap, were cancelled, and have yet to end.
+func (q *Queries) OverviewOutcomes(ctx context.Context, orgID uuid.UUID, since time.Time, until time.Time) (OverviewOutcomesRow, error) {
+	row := q.db.QueryRow(ctx, overviewOutcomes, orgID, since, until)
+	var i OverviewOutcomesRow
+	err := row.Scan(
+		&i.Succeeded,
+		&i.Failed,
+		&i.Capped,
+		&i.Cancelled,
+		&i.Active,
+	)
+	return i, err
 }
 
 const overviewRepositories = `-- name: OverviewRepositories :many

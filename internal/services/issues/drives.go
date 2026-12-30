@@ -116,7 +116,9 @@ type Drive struct {
 	// Plans are its plans, the first first.
 	Plans []Plan
 	// Notes are what its agent last wrote of its work; nil until it did, and once their artifact was deleted.
-	Notes     *Notes
+	Notes *Notes
+	// Spent is what the calls of all of its tasks cost, those the viewer doesn't read too: the organization's money.
+	Spent     agents.USD
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	// Version counts its changes from 1: it is its ETag.

@@ -231,6 +231,27 @@ func wantTasks(want ...int64) func(*testing.T, *orgFixture, []byte) {
 	}
 }
 
+// flakyIssueID is the ID of ACME-7, Fix a flaky test, which onFlakyTasks has Scout work on.
+const flakyIssueID = "0190b3a0-0000-7000-8000-000000000007"
+
+// onFlakyTasks is a path with Scout's tasks 4 and 5 about ACME-7, the second on its branch 12, where it failed on
+// Scout's cap.
+func onFlakyTasks(path string) func(*orgFixture) string {
+	return func(f *orgFixture) string {
+		for i := int64(1); i <= 2; i++ {
+			task := agents.Task{OrgID: f.acme.ID, Agent: agents.Principal{ID: f.scout.ID}, Kind: agents.KindAssigned, Title: "Fix a flaky test", SubjectIssueID: uuid.MustParse(flakyIssueID),
+				Issue: &agents.TaskIssue{Number: 7, Identifier: "ACME-7", Title: "Fix a flaky test", TaskIndex: i}, State: agents.TaskQueued}
+			if i == 2 {
+				task.State, task.BranchNumber, task.CapReached = agents.TaskFailed, 12, true
+			}
+			if _, err := f.agentStore.Assign(context.Background(), f.max.User.ID, task); err != nil {
+				panic(err)
+			}
+		}
+		return path
+	}
+}
+
 func TestTasks(t *testing.T) {
 	t.Parallel()
 	runOrgCases(t, []orgCase{
@@ -247,9 +268,40 @@ func TestTasks(t *testing.T) {
 			path: func(f *orgFixture) string { return "/v1/orgs/acme/tasks?branchID=" + loginBranch(f).String() }},
 		{name: "list another branch's", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/tasks?branchID=0190b3a0-0000-7000-8000-000000000009"),
 			wantStatus: 200, check: wantTasks()},
+		{name: "list an issue's, a page", viewer: maxim, method: "GET", path: onFlakyTasks("/v1/orgs/acme/tasks?limit=1&issueID=" + flakyIssueID), wantStatus: 200,
+			wantHeader: http.Header{"Link": {`<?cursor=5&issueID=` + flakyIssueID + `&limit=1>; rel="next"`}}, check: wantTasks(5)},
+		{name: "list an issue's next page", viewer: maxim, method: "GET", path: onFlakyTasks("/v1/orgs/acme/tasks?cursor=5&issueID=" + flakyIssueID), wantStatus: 200, check: wantTasks(4)},
+		{name: "list the tasks of what is no issue's ID", viewer: maxim, method: "GET", path: fixed("/v1/orgs/acme/tasks?issueID=ACME-1"), wantStatus: 400},
 		{name: "list a state not there", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/tasks?state=lost"), wantStatus: 400},
 		{name: "list from a bad cursor", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/tasks?cursor=x"), wantStatus: 400, wantCode: "cursor.invalid"},
 		{name: "list as an outsider", viewer: nia, method: "GET", path: fixed("/v1/orgs/acme/tasks"), wantStatus: 404, wantCode: "organization.not_found"},
+	})
+}
+
+func TestTask(t *testing.T) {
+	t.Parallel()
+	runOrgCases(t, []orgCase{
+		{name: "get", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/tasks/2"), wantStatus: 200, wantTag: `"1-`,
+			check: func(t *testing.T, f *orgFixture, body []byte) {
+				if task := decode[Task](t, body); task.Number != 2 || task.Title != "Fix the login" || task.RepositoryID == nil || *task.RepositoryID != f.website.ID {
+					t.Errorf("task = %s", body)
+				}
+			}},
+		{name: "get an issue's, which its cap stopped", viewer: maxim, method: "GET", path: onFlakyTasks("/v1/orgs/acme/tasks/5"), wantStatus: 200,
+			check: func(t *testing.T, _ *orgFixture, body []byte) {
+				if task := decode[Task](t, body); task.Issue == nil || *task.Issue != (TaskIssue{Number: 7, Identifier: "ACME-7", Title: "Fix a flaky test", TaskIndex: 2}) ||
+					task.BranchNumber == nil || *task.BranchNumber != 12 || task.CapReached == nil || !*task.CapReached {
+					t.Errorf("task = %s", body)
+				}
+			}},
+		{name: "get one about no issue, on no branch", viewer: maxim, method: "GET", path: fixed("/v1/orgs/acme/tasks/1"), wantStatus: 200,
+			check: func(t *testing.T, _ *orgFixture, body []byte) {
+				if task := decode[Task](t, body); task.Issue != nil || task.BranchNumber != nil || task.CapReached != nil {
+					t.Errorf("task = %s, want no issue, branch's number or capReached", body)
+				}
+			}},
+		{name: "get what the caller holds", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/tasks/2"), headerFor: held(olivia, fixed("/v1/orgs/acme/tasks/2")), wantStatus: 304},
+		{name: "get on a repository the viewer doesn't read", viewer: maxim, method: "GET", path: fixed("/v1/orgs/acme/tasks/2"), wantStatus: 404, wantCode: "task.not_found"},
 	})
 }
 
@@ -285,14 +337,6 @@ func TestTaskChanges(t *testing.T) {
 			body: `{"agentID":"` + uuid.NewString() + `","title":"Lost"}`},
 		{name: "assign as an outsider", viewer: nia, method: "POST", path: fixed("/v1/orgs/acme/tasks"), wantStatus: 404, wantCode: "organization.not_found",
 			bodyOf: func(f *orgFixture) string { return `{"agentID":"` + f.scout.ID.String() + `","title":"Mine"}` }},
-		{name: "get", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/tasks/2"), wantStatus: 200, wantTag: `"1-`,
-			check: func(t *testing.T, f *orgFixture, body []byte) {
-				if task := decode[Task](t, body); task.Number != 2 || task.Title != "Fix the login" || task.RepositoryID == nil || *task.RepositoryID != f.website.ID {
-					t.Errorf("task = %s", body)
-				}
-			}},
-		{name: "get what the caller holds", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/tasks/2"), headerFor: held(olivia, fixed("/v1/orgs/acme/tasks/2")), wantStatus: 304},
-		{name: "get on a repository the viewer doesn't read", viewer: maxim, method: "GET", path: fixed("/v1/orgs/acme/tasks/2"), wantStatus: 404, wantCode: "task.not_found"},
 		{name: "cancel", viewer: maxim, method: "POST", path: fixed("/v1/orgs/acme/tasks/1/cancel"), wantStatus: 200, wantTag: `"2-`,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
 				task := decode[Task](t, body)

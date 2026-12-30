@@ -38,11 +38,11 @@ func wantSpend(zone, since string, costliest *TaskCost) func(*testing.T, *orgFix
 			t.Fatalf("spend = %s", body)
 		}
 		reviewer, scout := got.Agents[0], got.Agents[1]
-		if reviewer.Agent.DisplayName != "Reviewer" || reviewer.Tasks != 0 || reviewer.SpentUSD != "0.00" || reviewer.Cap != nil || reviewer.CostliestTask != nil {
+		if reviewer.Agent.DisplayName != "Reviewer" || reviewer.Tasks != 0 || reviewer.SpentUSD != "0.00" || reviewer.Cap != nil || reviewer.Outcomes != (TaskOutcomes{}) || reviewer.CostliestTask != nil {
 			t.Errorf("Reviewer's = %+v", reviewer)
 		}
 		if scout.Agent.Id != f.scout.ID || scout.Provider == nil || *scout.Provider != "anthropic" || scout.Model == nil || *scout.Model != "a-model" ||
-			scout.Cap == nil || *scout.Cap != "8.00" || scout.Tasks != 3 || scout.Active != 2 || scout.FailedOnCap != 0 || scout.SpentUSD != "3.30" ||
+			scout.Cap == nil || *scout.Cap != "8.00" || scout.Tasks != 3 || scout.Active != 2 || scout.FailedOnCap != 0 || scout.Outcomes != (TaskOutcomes{SucceededCount: 1, ActiveCount: 2}) || scout.SpentUSD != "3.30" ||
 			(scout.CostliestTask == nil) != (costliest == nil) || (costliest != nil && *scout.CostliestTask != *costliest) {
 			t.Errorf("Scout's = %s", body)
 		}

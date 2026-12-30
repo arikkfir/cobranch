@@ -3,12 +3,16 @@ package postgres
 import (
 	"context"
 	"errors"
+	"fmt"
+	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
 
 	"cobranch.dev/db/migrations"
 	"cobranch.dev/internal/services/agents"
+	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/issues"
 )
 
@@ -104,6 +108,68 @@ func TestIssueStoreAgentTask(t *testing.T) {
 	}
 	if task, err := f.a.Task(ctx, f.acme.ID, 1); err != nil || task.IssueID != uuid.Nil {
 		t.Errorf("the deleted issue's task = %+v, %v; want it, naming no issue", task, err)
+	}
+}
+
+// TestTasksOfAnIssue has Scout work on ACME-1 twice, with a question in its chat between them, then on ACME-2: each task
+// names its issue and which of the issue's tasks it is, and an issue's tasks are listed alone.
+func TestTasksOfAnIssue(t *testing.T) {
+	t.Parallel()
+	f := newIssueTaskFixture(t)
+	ctx := context.Background()
+	issueIDs := map[int]uuid.UUID{1: v7(), 2: v7()}
+	for number := 1; number <= 2; number++ {
+		issue := issues.Issue{ID: issueIDs[number], OrgID: f.acme.ID, Repository: &issues.Repository{ID: f.website.ID}, Kind: issues.KindIssue, Title: fmt.Sprintf("Fix %d", number),
+			Status: issues.StatusTodo, CreatedBy: &issues.Principal{ID: f.max}, CreatedAt: now, UpdatedAt: now, Version: 1}
+		if _, err := f.is.Create(ctx, f.max, issue); err != nil {
+			t.Fatal(err)
+		}
+	}
+	threadID := v7()
+	exec(ctx, t, f.pool, "INSERT INTO chat_threads (id, org_id, issue_id, created_by) VALUES ($1, $2, $3, $4)", threadID, f.acme.ID, issueIDs[1], f.max)
+	for _, task := range []agents.Task{{Kind: agents.KindAssigned}, {IssueID: issueIDs[1], Kind: issues.KindTask}, {ThreadID: threadID, Kind: chats.KindIssueTask},
+		{IssueID: issueIDs[1], ThreadID: threadID, Kind: issues.KindTask}, {IssueID: issueIDs[2], Kind: issues.KindTask}} {
+		task.ID, task.OrgID, task.Agent, task.AssignedBy, task.Title = v7(), f.acme.ID, agents.Principal{ID: f.scout.ID}, &agents.Principal{ID: f.max}, "Work"
+		if _, err := f.a.Assign(ctx, f.max, task); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := map[int64]*agents.TaskIssue{1: nil, 2: {Number: 1, Identifier: "ACME-1", Title: "Fix 1", TaskIndex: 1}, 3: {Number: 1, Identifier: "ACME-1", Title: "Fix 1", TaskIndex: 2},
+		4: {Number: 1, Identifier: "ACME-1", Title: "Fix 1", TaskIndex: 3}, 5: {Number: 2, Identifier: "ACME-2", Title: "Fix 2", TaskIndex: 1}}
+	for number, wantIssue := range want {
+		if task, err := f.a.Task(ctx, f.acme.ID, number); err != nil || !reflect.DeepEqual(task.Issue, wantIssue) {
+			t.Errorf("task %d is about %+v, %v; want %+v", number, task.Issue, err, wantIssue)
+		}
+	}
+	all := agents.ReadableTasks{RepoIDs: []uuid.UUID{f.website.ID}}
+	noIssues := agents.ReadableTasks{RepoIDs: all.RepoIDs, IssueKinds: []string{issues.KindTask, chats.KindIssueTask}}
+	tests := []struct {
+		name     string
+		filter   agents.TaskFilter
+		readable agents.ReadableTasks
+		want     []int64
+	}{
+		{name: "ACME-1's", filter: agents.TaskFilter{IssueID: issueIDs[1]}, readable: all, want: []int64{4, 3, 2}},
+		{name: "ACME-1's before the last", filter: agents.TaskFilter{IssueID: issueIDs[1], Before: 4}, readable: all, want: []int64{3, 2}},
+		{name: "ACME-2's", filter: agents.TaskFilter{IssueID: issueIDs[2]}, readable: all, want: []int64{5}},
+		{name: "those of an issue the viewer doesn't read", filter: agents.TaskFilter{IssueID: issueIDs[1]}, readable: noIssues},
+		{name: "no issue's", filter: agents.TaskFilter{IssueID: uuid.New()}, readable: all},
+	}
+	for _, tt := range tests {
+		list, err := f.a.Tasks(ctx, f.acme.ID, tt.filter, tt.readable, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var numbers []int64
+		for _, task := range list {
+			numbers = append(numbers, task.Number)
+			if !reflect.DeepEqual(task.Issue, want[task.Number]) {
+				t.Errorf("%s: task %d is about %+v, want %+v", tt.name, task.Number, task.Issue, want[task.Number])
+			}
+		}
+		if !slices.Equal(numbers, tt.want) {
+			t.Errorf("%s: Tasks() = %v, want %v", tt.name, numbers, tt.want)
+		}
 	}
 }
 

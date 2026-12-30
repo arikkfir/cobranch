@@ -81,6 +81,18 @@ func TestAgentQueries(t *testing.T) {
 				}
 				return ""
 			}},
+		{name: "an issue's task, which its cap stopped", viewer: maxim, document: func(f *orgFixture) string {
+			issueID := uuid.New()
+			if _, err := f.agentStore.Assign(context.Background(), f.max.User.ID, agents.Task{OrgID: f.acme.ID, Agent: agents.Principal{ID: f.scout.ID}, Kind: agents.KindAssigned,
+				Title: "Fix it", SubjectIssueID: issueID, Issue: &agents.TaskIssue{Number: 7, Identifier: "ACME-7", Title: "Fix a flaky test", TaskIndex: 2}, BranchNumber: 12,
+				State: agents.TaskFailed, CapReached: true}); err != nil {
+				panic(err)
+			}
+			return `{ organization(slug: "acme") { tasks(issueID: "` + issueID.String() + `") { tasks { number branchNumber capReached issue { number identifier title taskIndex } } } } }`
+		}, want: []string{`"tasks":[{"number":4,"branchNumber":12,"capReached":true,"issue":{"number":7,"identifier":"ACME-7","title":"Fix a flaky test","taskIndex":2}}]`}},
+		{name: "a task about no issue, on no branch", viewer: maxim, document: ofAcme(`task(number: 1) { branchNumber capReached issue { number } }`),
+			want: []string{`"task":{"branchNumber":null,"capReached":false,"issue":null}`}},
+		{name: "tasks about an issue of no ID", viewer: olivia, document: ofAcme(`tasks(issueID: "x") { tasks { number } }`), wantCode: "BAD_USER_INPUT", wantReason: "issue.invalid"},
 		{name: "tasks on a branch of no ID", viewer: olivia, document: ofAcme(`tasks(branchID: "x") { tasks { number } }`), wantCode: "BAD_USER_INPUT", wantReason: "branch.invalid"},
 		{name: "tasks from a bad cursor", viewer: olivia, document: ofAcme(`tasks(after: "x") { tasks { number } }`), wantCode: "BAD_USER_INPUT", wantReason: "cursor.invalid"},
 		{name: "tasks past a page", viewer: olivia, document: ofAcme(`tasks(first: 101) { tasks { number } }`), wantCode: "BAD_USER_INPUT", wantReason: "limit.invalid"},

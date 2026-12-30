@@ -32,7 +32,7 @@ func (s *Service) visible(ctx context.Context, v Viewer, permissions []string, t
 // Tasks lists a page of at most limit, 1 to MaxPage, of the organization's tasks that match the filter, newest first,
 // leaving out those on repositories v doesn't read and those about issues v doesn't read; it takes org.read. A task
 // private to another than v comes Redacted, holding its place in its agent's queue, unless the filter names a
-// repository, which would tell where it works.
+// repository, a branch or an issue, which would tell what it works on.
 func (s *Service) Tasks(ctx context.Context, v Viewer, orgID uuid.UUID, f TaskFilter, limit int) (TaskPage, error) {
 	ctx, span := tracer.Start(ctx, "agents.Service.Tasks", onOrg(orgID))
 	defer span.End()
@@ -61,7 +61,7 @@ func (s *Service) Tasks(ctx context.Context, v Viewer, orgID uuid.UUID, f TaskFi
 		page.Tasks = tasks[:limit]
 		page.Next = page.Tasks[limit-1].Number
 	}
-	page.Tasks = redact(page.Tasks, auth.PrivateFor(ctx, v.ID), f.RepoID != uuid.Nil || f.BranchID != uuid.Nil)
+	page.Tasks = redact(page.Tasks, auth.PrivateFor(ctx, v.ID), f.RepoID != uuid.Nil || f.BranchID != uuid.Nil || f.IssueID != uuid.Nil)
 	for i := range page.Tasks {
 		if err := s.renderSummary(ctx, &page.Tasks[i]); err != nil {
 			return TaskPage{}, recordFailure(span, "listing the tasks", err)
