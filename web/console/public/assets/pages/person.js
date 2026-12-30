@@ -6,11 +6,12 @@ import { replaceKeeping } from "../lib/keepstate.js";
 import { drawAgain, followLists, readPages } from "../lib/live.js";
 import { redirect, unlessLeft } from "../lib/router.js";
 import { branchStanding, commitsBrought, issueStanding, movingTitle, nobodyBy, nothingMoving, ownPage, readersNote, rolesHeld, waitingBranches } from "../lib/sentences/person.js";
+import { showMoreButton } from "../lib/showmore.js";
 import { base, me } from "../lib/state.js";
 import { issueStatuses } from "../lib/statusicons.js";
 import { branchStops } from "../lib/stops.js";
 import { subjectLine } from "../lib/subjectline.js";
-import { secondaryButton, showBusy, showReady } from "../lib/ui/actions.js";
+import { secondaryButton } from "../lib/ui/actions.js";
 import { emptyState, failure, hero, inkTile, listOf, listRow, rowAside, sectionHeader, sideNote, sideSection } from "../lib/ui/containers.js";
 import { personAvatar } from "../lib/ui/people.js";
 import { statusDisc, statusWord } from "../lib/ui/status.js";
@@ -92,11 +93,7 @@ const byNeed = (a, b) => needOrder.indexOf(a.need) - needOrder.indexOf(b.need) |
 function movingPart(main, p, works, { isViewer, shown }) {
   const branches = works.flatMap(({ org, branches }) => branches.map((moved) => ({ ...moved, org }))).sort(byNeed), issues = works.flatMap(({ org, issues }) => (issues ?? []).map((issue) => ({ issue, org })));
   const { el: failed, fail } = failure();
-  const more = works.some((work) => work.hasMore) ? secondaryButton("Show more", { size: "m", "data-key": "more", onclick: () => {
-    showBusy(more);
-    shown.pageCount++;
-    showPerson(main, p, shown).catch((err) => { shown.pageCount--; showReady(more); fail(err); });
-  } }) : null;
+  const more = works.some((work) => work.hasMore) ? showMoreButton(shown, () => showPerson(main, p, shown), fail) : null;
   const rows = [...branches.map((moved) => branchRow(moved, works.length > 1)), ...issues.map(({ issue, org }) => issueRow(org, issue, p, isViewer))];
   const [title, text] = nothingMoving(p.displayName, isViewer, works.every(({ issues }) => issues));
   return h("section", { class: "person-moving" }, sectionHeader(movingTitle(p.displayName, isViewer)), failed,

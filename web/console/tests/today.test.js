@@ -6,6 +6,7 @@ import { beforeEach, mock, test } from "node:test";
 import { answers, app, asked, change, hold, sent, settled, statuses } from "./support/shell.js";
 
 const { h } = await import("../public/assets/lib/dom.js");
+const { turnMillis } = await import("../public/assets/lib/listchange.js");
 const { greeting } = await import("../public/assets/lib/sentences/today.js");
 const { setConfig, setMe } = await import("../public/assets/lib/state.js");
 const { default: show } = await import("../public/assets/pages/org/index.js");
@@ -226,9 +227,10 @@ test("Show more reads on, keeps what it brought as the page draws again, and say
   assert.deepEqual([textsOf(".list-row-name"), textsOf("button")], [["feature/9 #9", "feature/8 #8"], []]);
 });
 
-// followed runs what in a page whose clock stands still, which done lets go on by millis.
-async function followed(what) {
-  mock.timers.enable({ apis: ["setTimeout"] });
+// followed runs what in a page whose clock stands still for apis, which done lets go on by millis. While an interval waits, a
+// mocked setTimeout without a delay never fires.
+async function followed(what, apis = ["setTimeout"]) {
+  mock.timers.enable({ apis });
   try {
     const done = async (millis = 0) => { mock.timers.tick(millis); for (let i = 0; i < 200; i++) await Promise.resolve(); };
     const drawn = drawToday();
@@ -255,6 +257,19 @@ test("it draws again once the day, an agent or a task changed, and asks about no
     await done(250);
     assert.deepEqual(textsOf(".list-row-name"), ["feature/421 #421", "feature/8 #8"]);
   });
+});
+
+test("an agent's words change once it reviews pushes", async () => {
+  answers["/orgs/acme/agents"] = { agents: [reviewer] };
+  await followed(async (done) => {
+    assert.deepEqual(textsOf(".agent-chip-words"), ["free"]);
+    answers["/orgs/acme/reviewers"] = { reviewers: [{ agent: { id: "reviewer" }, takes: ["web"] }] };
+    await done(turnMillis);
+    assert.ok(change("/orgs/acme/reviewers"), "its turn to be asked about");
+    await done();
+    await done(250);
+    assert.deepEqual(textsOf(".agent-chip-words"), ["reads new pushes"]);
+  }, ["setTimeout", "setInterval"]);
 });
 
 test("a change that arrived before Show more doesn't take away what it brought", async () => {

@@ -1,65 +1,84 @@
+// Settings · Access of a repository (Figma "Settings", Access): who holds a role that reaches it, those given one here first,
+// then those whose roles at the organization reach every repository of it. Someone who manages the organization's grants gives
+// access, and changes from anyone's row but their own the roles held here.
+
 import { api } from "../../../lib/api.js";
 import { openDialog } from "../../../lib/dialog.js";
-import { h } from "../../../lib/dom.js";
-import { since } from "../../../lib/format.js";
 import { readTagged } from "../../../lib/live.js";
-import { principal } from "../../../lib/principal.js";
+import { changeRoles, rolesMenu } from "../../../lib/organization.js";
+import { principalParts } from "../../../lib/principal.js";
 import { render } from "../../../lib/router.js";
-import { me } from "../../../lib/state.js";
-import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
-import { card, sectionHeader } from "../../../lib/ui/containers.js";
-import { actionsCell, actionsColumn, cell, cellNothing, mutedCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
-import { formField, select } from "../../../lib/ui/forms.js";
+import { filteredList } from "../../../lib/rowsearch.js";
+import { accessWords, givenHere } from "../../../lib/sentences/access.js";
+import { agents, base, me } from "../../../lib/state.js";
+import { link, primaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
+import { listRow, rowAside, settingsCard } from "../../../lib/ui/containers.js";
+import { fieldRow, formField, select, showChoices } from "../../../lib/ui/forms.js";
 
-export const tab = { label: "Access", order: 10 };
-export default ({ org, repo, path, orgCan, fail, follow }) =>
-  showAccess(org, repo, path, orgCan("org.grants.manage"), orgCan("org.principals.manage"), fail, follow);
+export const tab = { label: "Access", order: 10, glyph: "users" };
 
-// grantsOf are the roles that reach the repository for a's principal. A rest-server of the release before, which a
-// rollout may still answer from, says only the roles held on the repository, and not since when.
-const grantsOf = (a) => a.grants || a.roles.map((role) => ({ role, through: "repository", since: null }));
+export default async ({ org, repo, path, can, orgCan, fail, follow }) => {
+  const manages = orgCan("org.grants.manage"), listPath = path + "/access";
+  const [{ data: { access }, tag }, { roles }] = await Promise.all([readTagged(listPath), manages ? api("GET", path + "/roles") : { roles: [] }]);
+  follow(listPath, tag);
+  // The API takes a grant, and takes one back, only from whoever holds all that its role allows here.
+  const isGiveable = (role) => role.permissions.every(can);
+  const place = { org, repo, listPath, access, roles, isGiveable, manages, listsKeys: orgCan("org.principals.manage"), fail };
+  const isHere = (a) => a.grants.some(givenHere), rows = [...access.filter(isHere), ...access.filter((a) => !isHere(a))].map((a) => accessRow(place, a));
+  const { listing, search } = filteredList(rows, "Filter by name or role", "Nobody matches.", "Look for another name, or for a role.");
+  return [settingsCard({ title: "Access", about: "Who may do what here: given here first, then what " + org.name + " gives.",
+    actions: [search, manages && roles.some(isGiveable) ? primaryButton("Give access", { size: "l", glyph: "plus", onclick: (e) => giveAccess(place, e.currentTarget).catch(fail) }) : null],
+    foot: ["Roles at " + org.name + " reach every repository, and change under ", link("Members", base + org.slug + "/settings/members", { inSentence: true, "data-nav": "" }), "."] }, ...listing)];
+};
 
-// showAccess lists every role that reaches the repository, a row each: who holds it, an agent linking to its page, how
-// (granted here, or a role at the organization, which reaches every repository of it) and since when. A viewer who
-// manages the organization's grants grants roles here, to its API keys too when listsKeys says they list them, and
-// revokes those granted here, but their own; the organization's roles change on its Members page. It follows them
-// with follow(path, tag).
-async function showAccess(org, repo, path, manage, listsKeys, fail, follow) {
-  const answer = await readTagged(path + "/access");
-  const access = answer.data.access;
-  follow(path + "/access", answer.tag);
-  const through = (g) => g.through === "repository" ? "Direct" : org.name + " · " + (g.role.id === org.membershipRoleID ? "default role" : g.role.name);
-  const revoke = (a, g) => ghostButton("Revoke", { size: "xs", onclick: () => api("DELETE", path + "/access/" + a.principalID + "/roles/" + g.role.id).then(render).catch(fail) });
-  const row = (a, g) => tableRow([
-    cell(principal(a, { org })),
-    cell(g.role.name),
-    (g.through === "repository" ? cell : mutedCell)(through(g)),
-    mutedCell(g.since ? since(g.since) : cellNothing(), { title: g.since ? new Date(g.since).toLocaleString() : null }),
-    actionsCell(manage && g.through === "repository" && a.principalID !== me.id ? revoke(a, g) : null)]);
-  const grant = manage ? primaryButton("Grant role", { glyph: "plus", onclick: () => grantRole(org, path, listsKeys) }) : null;
-  return [
-    sectionHeader("Access", "Who holds this repository's roles: granted here, or through a role at " + org.name + ", which changes on its Members page.", grant),
-    card({}, table("Access", ["Who", "Role", "Through", "Since", actionsColumn], tableBody(access.flatMap((a) => grantsOf(a).map((g) => row(a, g)))), { fixed: true, class: "access-table" })),
-  ];
+// isOwnAgent is whether the principal at id is an agent that repo's own cobranch.yaml declares.
+const isOwnAgent = (repo, id) => agents.get(id)?.repositorySlug === repo.slug;
+
+// rolesFor are those of roles that a principal may be given here: Secret reader alone for what the repository's own file
+// declares the rest of, its jobs, its delivery targets, its mirrors and its agents.
+const rolesFor = ({ repo, roles }, { kind, principalID }) => (["job", "target", "mirror"].includes(kind) || isOwnAgent(repo, principalID) ? roles.filter((role) => role.builtIn && role.name === "Secret reader") : roles);
+
+// glyphs stand before a holder without a face, by its kind.
+const glyphs = { api_key: "key-round", job: "cog", target: "server", mirror: "git-fork" };
+
+// accessRow is somebody with a role that reaches the repository: who they are, how they came to it, and the roles they hold
+// here, if any beside those they have at the organization.
+function accessRow(place, a) {
+  const { org, repo, listPath, isGiveable, manages, fail } = place, rolesPath = listPath + "/" + a.principalID + "/roles";
+  const who = glyphs[a.kind] ? { name: a.displayName } : principalParts(a, { size: 32 }), among = rolesFor(place, a);
+  const held = manages && a.principalID !== me.id ? rolesMenu(a.roles, "The roles " + a.displayName + " holds here", (granted, revoked) =>
+    changeRoles(granted, revoked, (role) => api("POST", rolesPath, { roleID: role.id }), (role) => api("DELETE", rolesPath + "/" + role.id)).then(render, fail),
+  { among: [...among, ...a.roles.filter((role) => !among.some((one) => one.id === role.id))], empty: "Same here",
+    whyLocked: (role, isHeld) => (isGiveable(role) ? null : "Only someone who holds all it allows here " + (isHeld ? "takes it back." : "gives it.")) })
+    : rowAside(a.roles.map((role) => role.name).join(", ") || "Same here");
+  return listRow({ lead: who.avatar, glyph: glyphs[a.kind], title: who.name, code: !!glyphs[a.kind], wrapped: true, meta: accessWords(a, org.name, isOwnAgent(repo, a.principalID)),
+    "data-filter": [a.displayName, a.username, ...a.grants.map((grant) => grant.role.name)].filter(Boolean).join(" ").toLowerCase() }, held);
 }
 
-// grantRole asks who to grant which of the repository's roles, and grants it here: the organization's members, API
-// keys when listsKeys says the viewer lists them, and agents, and the roles whose every permission the viewer holds on
-// the repository, which the API checks.
-async function grantRole(org, path, listsKeys) {
-  const [roles, members, keys, agents] = await Promise.all([
-    api("GET", path + "/roles").then((d) => d.roles),
-    api("GET", "/orgs/" + org.slug + "/members").then((d) => d.members),
-    listsKeys ? api("GET", "/orgs/" + org.slug + "/api-keys").then((d) => d.apiKeys) : [],
-    // A repository's agent holds no role but Secret reader, and only on its own repository; a retired one, none.
-    api("GET", "/orgs/" + org.slug + "/agents").then((d) => d.agents.filter((a) => !a.retiredAt && (!a.repositorySlug || path.endsWith("/repos/" + a.repositorySlug)))),
-  ]);
-  const who = select([{ label: "Members", choices: members.map((m) => [m.userID, m.displayName]) }, { label: "API keys", choices: keys.map((k) => [k.id, k.name]) },
-    { label: "Agents", choices: agents.map((a) => [a.id, a.name]) }], { name: "principalID", required: true });
-  const role = select(roles.map((r) => [r.id, r.name]), { name: "roleID", required: true });
-  openDialog({ title: "Grant a role", action: "Grant",
-    body: [h("p", {}, "A grant made here is direct: it shows under Access and is revoked there."),
-      formField("Who", who, "A member, API key or agent of " + org.name),
-      formField("Role", role, "Only roles whose every permission you hold on this repository yourself.")],
-    submit: () => api("POST", path + "/access/" + who.value + "/roles", { roleID: role.value }).then(render) });
+// giveAccess asks who gets which role here, and gives it: a member, an agent or, for someone who lists them, an API key of the
+// organization that a role is left for, and those of its roles that the viewer may give and they don't hold here yet. button
+// shows that they are being read.
+async function giveAccess(place, button) {
+  const { org, listPath, access, isGiveable, listsKeys } = place, orgPath = "/orgs/" + org.slug;
+  showBusy(button);
+  const [{ members }, { apiKeys }] = await Promise.all([api("GET", orgPath + "/members"), listsKeys ? api("GET", orgPath + "/api-keys") : { apiKeys: [] }]).finally(() => showReady(button));
+  const left = (principal) => {
+    const held = access.find((a) => a.principalID === principal.principalID)?.roles ?? [];
+    return rolesFor(place, principal).filter((role) => isGiveable(role) && !held.some((one) => one.id === role.id));
+  };
+  // The agent of another repository holds nothing here.
+  const ofKind = (kind, list, idOf, nameOf) => list.map((one) => ({ kind, principalID: idOf(one), name: nameOf(one) })).filter((principal) => principal.principalID !== me.id && left(principal).length);
+  const groups = [["Members", ofKind("user", members, (m) => m.userID, (m) => m.displayName)], ["API keys", ofKind("api_key", apiKeys, (k) => k.id, (k) => k.name)],
+    ["Agents", ofKind("agent", [...agents.values()].filter((a) => !a.retiredAt && (!a.repositorySlug || a.repositorySlug === place.repo.slug)), (a) => a.id, (a) => a.name)]];
+  const principals = groups.flatMap(([, principals]) => principals);
+  const showRoles = () => {
+    const picked = principals.find((principal) => principal.principalID === who.value);
+    showChoices(role, [["", "Pick a role"], ...(picked ? left(picked) : place.roles.filter(isGiveable)).map((one) => [one.id, one.name])], role.value);
+  };
+  const who = select([["", "Pick someone"], ...groups.map(([label, list]) => ({ label, choices: list.map((principal) => [principal.principalID, principal.name]) }))], { name: "principalID", size: "l", required: true, onchange: showRoles });
+  const role = select([], { name: "roleID", size: "l", required: true });
+  showRoles();
+  openDialog({ title: "Give access", action: "Give access",
+    body: fieldRow([formField("Who", who), formField("Role", role)], "It holds here alone, beside the roles they have at " + org.name + ". Only roles whose every permission you hold here yourself."),
+    submit: () => api("POST", listPath + "/" + who.value + "/roles", { roleID: role.value }).then(render) });
 }

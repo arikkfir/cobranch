@@ -341,8 +341,9 @@ export const eventRow = ({ face, name, when, more = null, aside = null, amount =
   h("span", { class: "event-words" }, name ? h("span", { class: "event-name" }, name) : null, did, more ? h("span", { class: "event-more" }, more) : null), aside ? h("span", { class: "event-aside" }, aside) : null,
   amount ? h("span", { class: "event-amount" }, amount) : null, when ? h("time", { class: "event-time", datetime: when.at, title: when.exactly }, when.words) : null);
 
-// eventSubject is what an Event on a line is about, as its words name it: a link, given its href.
-export const eventSubject = (content, attrs = {}) => h(attrs.href ? "a" : "span", { class: "event-subject", ...attrs }, content);
+// eventSubject is what an Event on a line is about, as its words name it: a link, given its href; code sets a branch's name or a
+// commit in code type.
+export const eventSubject = (content, { code = false, ...attrs } = {}) => h(attrs.href ? "a" : "span", { class: "event-subject" + (code ? " event-subject-code" : ""), ...attrs }, content);
 
 // factsOf is what a card says of its thing, a property to a line, each a Fact (fact), and sideFacts what a panel or a side
 // column says of its own, on its own ground, closer to each other.

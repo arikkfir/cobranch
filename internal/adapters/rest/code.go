@@ -214,9 +214,7 @@ func branch(b code.Branch) Branch {
 	if b.SettingsError != "" {
 		out.SettingsError = &b.SettingsError
 	}
-	if p := b.ArchivePolicy; p != nil {
-		out.ArchivePolicy = &ArchivePolicy{MergedAfterSeconds: p.MergedAfterSeconds, InactiveAfterSeconds: p.InactiveAfterSeconds}
-	}
+	out.ArchivePolicy = archivePolicy(b.ArchivePolicy)
 	if b.ReviewTasks != nil {
 		tasks := make([]ReviewTask, 0, len(b.ReviewTasks))
 		for _, t := range b.ReviewTasks {
@@ -242,6 +240,14 @@ const (
 	checkRetired   code.CheckKind = "changes_requested"
 	checkRetiredAI code.CheckKind = "ai"
 )
+
+// archivePolicy is p as the API shows it: nil for none, whether none applies or main's /cobranch.yaml doesn't parse.
+func archivePolicy(p *code.ArchivePolicy) *ArchivePolicy {
+	if p == nil {
+		return nil
+	}
+	return &ArchivePolicy{MergedAfterSeconds: p.MergedAfterSeconds, InactiveAfterSeconds: p.InactiveAfterSeconds}
+}
 
 // check is one of a branch's checks as the API shows it, each field only where its kind has it.
 func check(c code.Check) BranchCheck {

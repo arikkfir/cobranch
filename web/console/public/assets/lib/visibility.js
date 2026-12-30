@@ -1,29 +1,17 @@
-// The switches that make an organization or a repository public and private again, in their Settings · General: the
-// dialogs they open, and a repository's row, which says who reads it beside the action that changes that (the public access
-// design, docs/cobranch/designs/public-access.mdx, "Making something public").
+// The dialogs that make an organization or a repository public, and private again, which its Settings · General open from the
+// word that says who reads it (the public access design, docs/cobranch/designs/public-access.mdx, "Making something public").
 
 import { api } from "./api.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { previewButton } from "./preview.js";
 import { publicationGate } from "./publication.js";
-import { ghostButton, secondaryButton } from "./ui/actions.js";
-import { card, listOf, listRow } from "./ui/containers.js";
 import { formField, textField } from "./ui/forms.js";
 import { pill } from "./ui/status.js";
-
-// visibilityRow is a card of one row: who reads the organization or repository (title, over meta, which wraps), aside,
-// a Pill beside it, when there is one, and the action that changes it, when the viewer may take one.
-export const visibilityRow = ({ glyph, title, meta, aside, action }) => card({}, listOf(listRow({ glyph, title, meta, wrapped: true }, aside, action)));
 
 // pausedPill is the Pill of something public that nobody outside reads for now, since the installation doesn't allow
 // public access.
 export const pausedPill = () => pill("Paused", { tone: "warning", glyph: "circle-pause" });
-
-// switchButton is the button that opens a switch's dialog: Make public…, a secondary button, which disabled keeps shut
-// while the switch can't be taken, or Make private…, a ghost one.
-export const switchButton = (toPublic, open, disabled = false) => (toPublic ? secondaryButton("Make public…", { size: "xs", disabled, onclick: open })
-  : ghostButton("Make private…", { size: "xs", disabled, onclick: open }));
 
 // paragraphs are a dialog's sentences, a paragraph each.
 const paragraphs = (texts) => texts.map((t) => h("p", {}, t));

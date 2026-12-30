@@ -4,7 +4,7 @@
 import { render } from "../../../lib/router.js";
 import { secretsCard } from "../../../lib/secrets.js";
 
-export const tab = { label: "Secrets", order: 20 };
+export const tab = { label: "Secrets", order: 20, glyph: "lock" };
 export const allowed = (can) => can("secrets.manage");
 
 export default async ({ org, repo, path, orgCan, fail, follow }) => {

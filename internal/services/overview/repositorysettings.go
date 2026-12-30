@@ -10,6 +10,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/live"
 	"cobranch.dev/internal/services/repos"
 	"cobranch.dev/internal/services/reviewers"
@@ -33,12 +34,14 @@ type RepositorySettingsCounts struct {
 // RepositorySettingsSummary is how each part of a repository's settings stands, in a few counts each, for a viewer: a
 // part that takes a permission of its own is nil for a viewer without it, so that nothing hidden reads as none.
 type RepositorySettingsSummary struct {
-	Access      AccessSummary
-	Secrets     *SecretsSummary
-	Mirrors     MirrorsSummary
-	Webhooks    *WebhooksSummary
-	Reviewers   ReviewersSummary
-	Publication *PublicationSummary
+	// ArchivePolicy is when Cobranch archives its branches by itself; nil while main's /cobranch.yaml doesn't parse.
+	ArchivePolicy *code.ArchivePolicy
+	Access        AccessSummary
+	Secrets       *SecretsSummary
+	Mirrors       MirrorsSummary
+	Webhooks      *WebhooksSummary
+	Reviewers     ReviewersSummary
+	Publication   *PublicationSummary
 }
 
 // AccessSummary counts who holds a role that reaches a repository, there or at its organization, by kind.
@@ -84,6 +87,10 @@ func (s *Service) repositorySettingsSummary(ctx context.Context, v Viewer, orgID
 	if err != nil {
 		return RepositorySettingsSummary{}, fmt.Errorf("counting what the settings hold: %w", err)
 	}
+	policy, err := s.branches.ArchivePolicy(ctx, v, repoID)
+	if err != nil {
+		return RepositorySettingsSummary{}, fmt.Errorf("reading when its branches are archived: %w", err)
+	}
 	access, err := s.repositories.Access(ctx, v, repoID)
 	if err != nil {
 		return RepositorySettingsSummary{}, fmt.Errorf("listing who reaches the repository: %w", err)
@@ -92,7 +99,7 @@ func (s *Service) repositorySettingsSummary(ctx context.Context, v Viewer, orgID
 	if err != nil {
 		return RepositorySettingsSummary{}, fmt.Errorf("listing the repository's reviewers: %w", err)
 	}
-	summary := RepositorySettingsSummary{Access: accessSummary(access), Mirrors: counts.Mirrors, Reviewers: reviewersSummary(list)}
+	summary := RepositorySettingsSummary{ArchivePolicy: policy, Access: accessSummary(access), Mirrors: counts.Mirrors, Reviewers: reviewersSummary(list)}
 	if slices.Contains(permissions, secrets.PermManage) {
 		summary.Secrets = &counts.Secrets
 	}

@@ -16,14 +16,6 @@ const daysSince = (at, now) => Math.round((new Date(now).setHours(0, 0, 0, 0) - 
 // dayAndTime is a moment as a stop says when it came: today 16:44, yesterday 18:03, then Dec 23, and its year in another one.
 const dayAndTime = (at, now) => (isSameDay(at, now) ? "today " : "") + sinceWhen(at, now).replace("yesterday at", "yesterday");
 
-// dayName is a moment's day, as the heading over its commits says it: Today, Yesterday, or its date.
-export function dayName(at, now = new Date()) {
-  const dayCount = daysSince(at, now), then = new Date(at);
-  if (dayCount === 0) return "Today";
-  if (dayCount === 1) return "Yesterday";
-  return then.toLocaleDateString(undefined, then.getFullYear() === now.getFullYear() ? { month: "short", day: "numeric" } : { dateStyle: "medium" });
-}
-
 const actorName = (actor) => actor?.displayName ?? "Someone since gone";
 
 // isLanding says whether commit c is the one that main came to as its branch landed.

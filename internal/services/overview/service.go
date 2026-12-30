@@ -55,12 +55,13 @@ type Store interface {
 	AuthorDays(ctx context.Context, repoID uuid.UUID, p Period) ([]AuthorDay, error)
 }
 
-// Branches answers what an organization's branches come to for a viewer: the service of the repositories' code
-// (code.Service).
+// Branches answers what an organization's branches come to for a viewer, and when a repository's policy archives its
+// branches: the service of the repositories' code (code.Service).
 type Branches interface {
 	OpenBranches(ctx context.Context, v Viewer, orgID uuid.UUID, repoIDs []uuid.UUID) (map[uuid.UUID]*code.OpenBranches, error)
 	MovingBranches(ctx context.Context, v Viewer, orgID uuid.UUID, q code.MovingQuery) (code.MovingPage, error)
 	LandedBranches(ctx context.Context, v Viewer, orgID, authorID uuid.UUID, since time.Time) (code.LandedBranches, error)
+	ArchivePolicy(ctx context.Context, v Viewer, repoID uuid.UUID) (*code.ArchivePolicy, error)
 }
 
 // Service answers the figures of an organization and of its repositories.

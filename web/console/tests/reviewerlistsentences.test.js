@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/shell.js";
-import { goneWords, reviewerLine } from "../public/assets/lib/sentences/reviewers.js";
+import { goneWords, reviewerHereLine, reviewerLine } from "../public/assets/lib/sentences/reviewers.js";
 
 const every = ["**"];
 const reviewer = (more) => ({ agent: { displayName: "Critic" }, repositories: every, branches: every, paths: every, takes: ["web"], include: [], maxDiffLines: 5000, required: false, instructions: "Look for races.", ...more });
@@ -30,6 +30,11 @@ test("a reviewer says which pushes it reviews, where, and what it is told", asyn
     { name: "nothing", reviewer: reviewer({ repositories: ["web"], instructions: undefined }), want: "Every push, in web · no instructions beyond its own" },
   ];
   for (const c of cases) await t.test(c.name, () => assert.equal(reviewerLine(c.reviewer, c.seesAll ?? true), c.want));
+});
+
+test("in one repository's list, a reviewer says no repository", () => {
+  assert.equal(reviewerHereLine(reviewer({ repositories: ["team-*"], paths: ["docs/**"], include: ["docs/review.md"] })), "Pushes that touch docs/**" + told + " · also reads docs/review.md of main");
+  assert.equal(reviewerHereLine(reviewer({ repositories: undefined, takes: undefined })), "Every push" + told);
 });
 
 test("a reviewer to delete says what stops, and what stays", async (t) => {

@@ -273,12 +273,14 @@ export const sentences = (...list) => h("div", { class: "sentences" }, list);
 // one of them was refused, until the next.
 export const sentence = (...content) => h("div", { class: "sentence" }, h("p", { class: "sentence-words" }, joined(content.flat(Infinity))), h("p", { class: "sentence-refusal", role: "alert" }));
 
-// joined is parts with the comma or the full stop that follows an Editable word on the word's own line, since a line may end
-// after a button, whatever comes next.
-const joined = (parts) => parts.reduce((line, part) => {
-  const sign = typeof part === "string" && line.at(-1)?.tagName === "BUTTON" ? part.match(/^[.,:]/)?.[0] : null;
-  return sign ? [...line.slice(0, -1), h("span", { class: "sentence-joint" }, line.at(-1), sign), part.slice(1)] : [...line, part];
-}, []);
+// joined is parts with the comma or the full stop that follows an Editable word in the word's button, after its words: a line
+// may end after a button, whatever comes next, and one whose words take several lines is as wide as the Sentence.
+const joined = (parts) => parts.map((part, i) => {
+  const word = parts[i - 1], sign = typeof part === "string" && word?.tagName === "BUTTON" ? part.match(/^[.,:]/)?.[0] : null;
+  if (!sign) return part;
+  word.firstElementChild.after(h("span", { class: "editable-word-sign" }, sign));
+  return part.slice(1);
+});
 
 // showRefusal has the Sentence that holds el, an Editable word, say why a change to it was refused, or nothing.
 export const showRefusal = (el, why) => el.closest(".sentence")?.querySelector(".sentence-refusal").replaceChildren(...(why ? [icon("circle-alert"), h("span", {}, why)] : []));
@@ -300,10 +302,13 @@ export function editableWord(name, words, { choices, asks, picks, keepOne, why, 
   value = picks ? picks.filter((one) => one.checked).map((one) => one.id) : choices?.find((choice) => choice[1] === words)?.[0] ?? words, wordsOf = (one) => choices?.find((choice) => choice[0] === one)?.[1] ?? one } = {}) {
   const look = { class: classes("editable-word", code && "editable-word-code", layoutClass) };
   if (!save && !opens) return h("span", look, words);
+  const text = h("span");
   const show = (said, shown) => {
     el.setAttribute("aria-label", name + ": " + said + (shown ? ", " + shown : ""));
     el.setAttribute("aria-busy", String(shown === "saving"));
-    el.replaceChildren(h("span", {}, said), ...(shown ? [icon(shown === "saving" ? "loader-circle" : "check")] : []));
+    text.textContent = said;
+    el.querySelector(".icon")?.remove();
+    if (shown) el.append(icon(shown === "saving" ? "loader-circle" : "check"));
   };
   const several = picks?.map((one) => ({ ...one }));
   const hold = (held) => {
@@ -337,7 +342,7 @@ export function editableWord(name, words, { choices, asks, picks, keepOne, why, 
     const form = wordPanel(field(value), (typed) => (typed === value ? null : change(typed).catch((err) => { if (!form.isConnected) refuse(err); throw err; })), close);
     return form;
   };
-  const el = h("button", { ...look, type: "button" });
+  const el = h("button", { ...look, type: "button" }, text);
   show(words, state);
   if (opens) {
     el.setAttribute("aria-haspopup", "dialog");
