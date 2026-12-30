@@ -35,7 +35,7 @@ setMe({ id: "u1" });
 const choices = { members: [{ userID: "u1", displayName: "Alice" }], agents: [], labels: [],
   epics: [{ number: 7, identifier: "ACME-7", title: "Billing", open: true }, { number: 3, identifier: "ACME-3", title: "Dark mode", open: false }],
   repositories: [{ id: "r1", slug: "website", viewerPermissions: [], summary: { icon: "app-window" } }, { id: "r2", slug: "infra", viewerPermissions: [], summary: {} }] };
-const org = { id: "o1", slug: "acme" };
+const org = { id: "o1", slug: "acme", name: "Acme" };
 const issue = { id: "i2", identifier: "ACME-2", number: 2, kind: "issue", title: "Fix the footer", status: "in_review", priority: "high", estimate: "m", assignee: null, branches: [],
   repository: null, labels: [], createdAt: "2026-12-01T10:00:00Z", version: 1 };
 // factsOf are the issue's Facts by their label, for a viewer who holds permissions.
@@ -289,4 +289,19 @@ test("an epic shows its icon and its progress where an issue shows its epic", as
     }
   }
   await t.test("an epic is in none, so its properties say no epic", () => assert.equal(factsOf(["issues.write"], epic).rows.has("Epic"), false));
+});
+
+test("an issue's Labels, before there is one, opens the labels to whoever makes them, and says who does to anyone else", async (t) => {
+  const cases = [
+    { name: "a manager", permissions: ["issues.write", "issues.manage"], says: "No labels yet: make one", opens: "Labels of Acme" },
+    { name: "a writer", permissions: ["issues.write"], says: "No labels yet. Whoever manages issues makes them.", opens: undefined },
+  ];
+  for (const { name, permissions, says, opens } of cases) {
+    await t.test(name, () => {
+      const [row] = opened(factsOf(permissions).rows.get("Labels").querySelector("button"));
+      assert.equal(body.querySelector(".menu").textContent, says);
+      row?.click();
+      assert.equal(body.querySelector(".dialog-title")?.textContent, opens);
+    });
+  }
 });

@@ -28,6 +28,14 @@ export function showDialog(el, isBusy = () => false) {
 
 const pageAddress = () => location.pathname + location.search;
 
+// dialogLink are the attributes of a link to href, the address that shows a dialog over a page of its own. Pressed, it has
+// open show the dialog over this page instead, and leaves another tab to the browser.
+export const dialogLink = (href, open) => ({ href, onclick: (e) => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault();
+  open();
+} });
+
 // openDialog opens a dialog of the rest, as dialog takes it (lib/ui/overlay.js), whose action calls submit once its
 // fields are valid. It closes once submit's promise is kept. When that fails it stays, to try again, and says why over
 // its body, unless the error is marked shown: a field then says what is wrong with it. question, where given, answers what

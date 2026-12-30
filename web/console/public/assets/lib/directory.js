@@ -8,8 +8,8 @@ import { link, secondaryButton } from "./ui/actions.js";
 import { fileCard, fileDocument, fileEditor, fileText, treeRow } from "./ui/code.js";
 import { emptyState } from "./ui/containers.js";
 
-// A directory of a repository at a ref, as its Files (lib/code.js) and its home (pages/repo/index.js) both show it: its
-// entries, each beside the commit that last changed it, and its README.
+// A directory of a repository at a ref, as its Files (lib/code.js) and its home (pages/repo/index.js and
+// lib/writtenoverview.js) both show it: its entries, each beside the commit that last changed it, and its README.
 
 // readDirectory reads the directory at dir of ref in the repository at path: directory, as the API answers it, with its
 // entries and its README; last, which commit last changed each entry and how many changed the directory, null when
