@@ -226,6 +226,7 @@ func (f *orgFixture) addChats() {
 	}
 	f.chatStore.SetBranch(chats.Subject{OrgID: f.acme.ID, RepoID: f.website.ID, Branch: "feature/login", Head: shaOf("c"), OrgSlug: "acme", RepoSlug: "website"})
 	f.chatStore.SetIssue(chats.Subject{OrgID: f.acme.ID, Number: 7, IssueIdentifier: "ACME-7", IssueRepoID: f.website.ID, OrgSlug: "acme"})
+	f.chatStore.SetDelivery(chats.Subject{OrgID: f.acme.ID, RepoID: f.website.ID, Number: 1, Branch: "main", OrgSlug: "acme", RepoSlug: "website"})
 	f.chats = chats.NewService(f.chatStore, f.notifier, markdown.New(nil, nil), auth.NewAuthorizer(f.store)).
 		WithLines(&chatstest.Lines{Head: shaOf("c")}).WithConsoleURL("https://cobranch.test")
 }

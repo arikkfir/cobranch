@@ -21,6 +21,7 @@ func TestMessagePath(t *testing.T) {
 	issue := chats.Subject{OrgID: org, IssueID: uuid.New(), Number: 7, IssueIdentifier: "ACME-7", OrgSlug: "acme"}
 	unnamed := issue
 	unnamed.IssueIdentifier = ""
+	delivery := chats.Subject{OrgID: org, RepoID: uuid.New(), DeliveryID: uuid.New(), EnvironmentID: branchID, Number: 12, Branch: "main", OrgSlug: "acme", RepoSlug: "website"}
 	conversation := chats.Subject{OrgID: org, OwnerID: uuid.New(), ConversationID: uuid.New(), OrgSlug: "acme"}
 	repository := conversation
 	repository.RepoID, repository.RepoSlug = uuid.New(), "website"
@@ -40,6 +41,7 @@ func TestMessagePath(t *testing.T) {
 			want: "acme/website/archived/" + branchID.String() + "?tab=changes#message-" + message.String()},
 		{name: "an issue's comment", subj: issue, want: "acme/issues/ACME-7#message-" + message.String()},
 		{name: "an issue without its identifier", subj: unnamed, want: "acme/issues/7#message-" + message.String()},
+		{name: "a delivery's message", subj: delivery, want: "acme/website/environments/" + branchID.String() + "/12#message-" + message.String()},
 		{name: "a conversation about the organization", subj: conversation, want: "acme#message-" + message.String()},
 		{name: "a conversation about a repository", subj: repository, want: "acme/website#message-" + message.String()},
 		{name: "a conversation with an agent", subj: withAgent, want: "acme/agents/" + agent.String() + "#message-" + message.String()},

@@ -307,16 +307,17 @@ var visitorReads = map[string]string{
 	"branch_issues":       "branch_id IN (SELECT id FROM branches WHERE repo_id = $2) AND issue_id IN (SELECT id FROM issues WHERE repo_id = $2)",
 	"issue_relations":     "from_issue_id IN (SELECT id FROM issues WHERE repo_id = $2) AND to_issue_id IN (SELECT id FROM issues WHERE repo_id = $2)",
 	"epic_orders":         "epic_id IN (SELECT id FROM issues WHERE repo_id = $2)",
-	"chat_threads":        "branch_id IN (SELECT id FROM branches WHERE repo_id = $2) OR issue_id IN (SELECT id FROM issues WHERE repo_id = $2)",
+	"chat_threads": `branch_id IN (SELECT id FROM branches WHERE repo_id = $2) OR issue_id IN (SELECT id FROM issues WHERE repo_id = $2)
+		OR delivery_id IN (SELECT id FROM deliveries WHERE repo_id = $2)`,
 	"chat_messages": `thread_id IN (SELECT id FROM chat_threads WHERE branch_id IN (SELECT id FROM branches WHERE repo_id = $2)
-		OR issue_id IN (SELECT id FROM issues WHERE repo_id = $2))`,
+		OR issue_id IN (SELECT id FROM issues WHERE repo_id = $2) OR delivery_id IN (SELECT id FROM deliveries WHERE repo_id = $2))`,
 	"artifacts":         visitorArtifacts,
 	"artifact_versions": "artifact_id IN (SELECT id FROM artifacts WHERE " + visitorArtifacts + ")",
 	"issue_artifacts":   visitorIssueArtifacts,
 	"events": `org_id = $1 AND ((kind LIKE 'issue.%' AND NOT starts_with(kind, 'issue.drive_') AND subject_id IN (SELECT id FROM issues WHERE repo_id = $2)
 			AND (NOT starts_with(kind, 'issue.artifact_')
 			OR EXISTS (SELECT 1 FROM issue_artifacts WHERE issue_id = subject_id AND artifact_id::text = details ->> 'artifactID' AND ` + visitorIssueArtifacts + `)))
-		OR (kind LIKE 'chat.%' AND subject_id IN (SELECT id FROM branches WHERE repo_id = $2 UNION SELECT id FROM issues WHERE repo_id = $2)))`,
+		OR (kind LIKE 'chat.%' AND subject_id IN (SELECT id FROM branches WHERE repo_id = $2 UNION SELECT id FROM issues WHERE repo_id = $2 UNION SELECT id FROM deliveries WHERE repo_id = $2)))`,
 	"timeline_entries": `(issue_id IN (SELECT id FROM issues WHERE repo_id = $2) OR branch_id IN (SELECT id FROM branches WHERE repo_id = $2)
 			OR delivery_id IN (SELECT id FROM deliveries WHERE repo_id = $2))
 		AND NOT starts_with(coalesce(event ->> 'kind', ''), 'issue.drive_') AND coalesce(event ->> 'kind', '') NOT IN ('issue.task_started', 'delivery.root_ended')

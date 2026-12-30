@@ -24,9 +24,9 @@ import (
 
 var tracer = otel.Tracer("cobranch.dev/internal/services/chats")
 
-// Store keeps the chats. Every change it makes appends the chat's event, whose subject is the chat's branch, issue or
-// conversation, and wakes the servers that follow it once its transaction commits; a change to the chat of a branch
-// deleted for good, of a deleted issue, or of a conversation whose subject or owner is gone, is repos.ErrNotFound. An
+// Store keeps the chats. Every change it makes appends the chat's event, whose subject is the chat's branch, issue,
+// delivery or conversation, and wakes the servers that follow it once its transaction commits; a change to the chat of a branch
+// deleted for good, of a deleted issue or delivery, or of a conversation whose subject or owner is gone, is repos.ErrNotFound. An
 // archived branch's chat takes changes as a live one's does. A change to a conversation makes it, the first time.
 type Store interface {
 	// Subject finds a repository's branch by name as a chat's subject: the live one, or else the one of that name archived
@@ -36,6 +36,8 @@ type Store interface {
 	ArchivedBranch(ctx context.Context, repoID, branchID uuid.UUID) (Subject, error)
 	// Issue finds one of the organization's issues by number as a chat's subject, or repos.ErrNotFound.
 	Issue(ctx context.Context, orgID uuid.UUID, number int) (Subject, error)
+	// Delivery finds one of a repository's deliveries by number as a chat's subject, or repos.ErrNotFound.
+	Delivery(ctx context.Context, repoID uuid.UUID, number int) (Subject, error)
 	// Conversation finds owner's private conversation as a chat's subject: about the organization, about its repository
 	// repoID, or with its agent agentID, the other uuid.Nil; repos.ErrNotFound when the organization has no such
 	// repository or agent. A conversation without threads yet has its subject too, which its first thread makes.
@@ -57,7 +59,8 @@ type Store interface {
 	// none yet.
 	StartThread(ctx context.Context, by Poster, subj Subject, id, messageID uuid.UUID, anchor *Anchor, content MessageContent) (Thread, bool, error)
 	// Post posts message id to one of the subject's threads for by, and answers it and true; or, when a message of id
-	// is there, answers it and false, and ErrIDTaken when it isn't the thread's.
+	// is there, answers it and false, and ErrIDTaken when it isn't the thread's. A content that
+	// answers a message the thread doesn't have is refused with ErrNoAnswered.
 	Post(ctx context.Context, by Poster, subj Subject, threadID, id uuid.UUID, content MessageContent) (Message, bool, error)
 	// Artifact finds an artifact as a card names it, or repos.ErrNotFound.
 	Artifact(ctx context.Context, id uuid.UUID) (ArtifactRef, error)
@@ -80,8 +83,8 @@ type Store interface {
 
 // Notifier tells the servers that follow a chat when it may have changed.
 type Notifier interface {
-	// Watch returns a channel that receives soon after a change to the chat of one of the subjects, branches, issues
-	// or conversations, commits, and a function that stops it. Changes that come while the channel is full make one
+	// Watch returns a channel that receives soon after a change to the chat of one of the subjects, branches, issues,
+	// deliveries or conversations, commits, and a function that stops it. Changes that come while the channel is full make one
 	// receive.
 	Watch(subjectIDs ...uuid.UUID) (<-chan struct{}, func())
 }
@@ -149,12 +152,12 @@ type rules struct {
 }
 
 var (
-	// branchRules are a branch's chat's: on its repository, which isn't there for a viewer who doesn't read it.
+	// branchRules are a branch's chat's and a delivery's: on its repository, which isn't there for a viewer who doesn't read it.
 	branchRules = rules{scope: auth.ScopeRepository, view: repos.PermRead, read: repos.PermRead, post: PermPost, moderate: PermModerate,
 		where: "on the repository"}
-	// issueRules are an issue's chat's: on its repository, as the issues service takes them, where whoever holds them
+	// issueRules are an issue's chat's: on its repository, where whoever holds them
 	// at the organization holds them too, or on the issue itself (permissions).
-	issueRules = rules{scope: auth.ScopeRepository, view: permIssueRead, read: permIssueRead, post: permIssuePost, moderate: permIssueModerate,
+	issueRules = rules{scope: auth.ScopeRepository, view: permIssueRead, read: permIssueRead, post: PermPost, moderate: PermModerate,
 		where: "on the issue's repository or on the issue"}
 	// issuesRules refuse a viewer who sees the organization but none of its issues (readsIssues).
 	issuesRules = rules{scope: auth.ScopeOrganization, view: orgs.PermView, read: permIssueRead, where: "at the organization, on one of its repositories or on one of its issues"}
@@ -209,13 +212,14 @@ func (s *Service) holds(ctx context.Context, v Viewer, subj Subject) (access, er
 }
 
 // permissions lists what principalID holds in the subject's chat, whose rules r hold at scopeID: what it holds there,
-// and in an issue's chat, unless it posts by that, what it holds on the issue itself, which may be all it was given.
+// and in an issue's chat, unless it reads the issue and posts by that, what it holds on the issue itself, which may be
+// all it was given.
 func (s *Service) permissions(ctx context.Context, principalID uuid.UUID, r rules, scopeID uuid.UUID, subj Subject) ([]string, error) {
 	permissions, err := s.authz.Holds(ctx, principalID, r.scope, scopeID)
 	if err != nil {
 		return nil, fmt.Errorf("reading the permissions of %s at the %s: %w", principalID, r.scope, err)
 	}
-	if !subj.OfIssue() || slices.Contains(permissions, r.post) {
+	if !subj.OfIssue() || slices.Contains(permissions, r.read) && slices.Contains(permissions, r.post) {
 		return permissions, nil
 	}
 	issuePermissions, err := s.authz.Holds(ctx, principalID, auth.ScopeIssue, subj.IssueID)
@@ -297,6 +301,8 @@ func subjectAttributes(subj Subject) []attribute.KeyValue {
 			attribute.String("cobranch.conversation.id", subj.ConversationID.String()), attribute.String("cobranch.conversation.kind", string(subj.Kind()))}
 	case subj.OfIssue():
 		return []attribute.KeyValue{attribute.String("cobranch.organization.id", subj.OrgID.String()), attribute.String("cobranch.issue.id", subj.IssueID.String())}
+	case subj.Kind() == KindDelivery:
+		return []attribute.KeyValue{attribute.String("cobranch.repository.id", subj.RepoID.String()), attribute.String("cobranch.delivery.id", subj.DeliveryID.String())}
 	}
 	return []attribute.KeyValue{attribute.String("cobranch.repository.id", subj.RepoID.String()), attribute.String("cobranch.branch.id", subj.BranchID.String())}
 }
@@ -348,6 +354,19 @@ func (s *Service) Issue(ctx context.Context, v Viewer, orgID uuid.UUID, number i
 		return Subject{}, recordFailure(span, "finding the chat", err)
 	}
 	return subj, nil
+}
+
+// Delivery finds the chat of one of the repository's deliveries by number; it takes repo.read. A number no delivery of
+// the repository has is repos.ErrNotFound.
+func (s *Service) Delivery(ctx context.Context, v Viewer, repoID uuid.UUID, number int) (Subject, error) {
+	ctx, span := tracer.Start(ctx, "chats.Service.Delivery")
+	defer span.End()
+	span.SetAttributes(attribute.String("cobranch.repository.id", repoID.String()), attribute.Int("cobranch.delivery.number", number))
+	if _, err := s.holdsBy(ctx, v, branchRules, repoID); err != nil {
+		return Subject{}, recordFailure(span, "finding the chat", err)
+	}
+	subj, err := s.store.Delivery(ctx, repoID, number)
+	return subj, recordFailure(span, "finding the chat", err)
 }
 
 // Organization finds the viewer's own conversation about the organization, which only they read; it takes org.read.
@@ -475,8 +494,7 @@ func (s *Service) Message(ctx context.Context, v Viewer, subj Subject, threadID,
 
 // StartThread starts a thread on the chat for the viewer with its first message, perhaps anchored to lines of a file at
 // one of the repository's commits, perhaps asking one of the organization's agents, whose task then talks in the
-// thread; it takes messages.post, or issues.write for an issue's, whose threads have no anchor, and agents.assign to
-// ask. In an agent's conversation, a thread asks that agent unless it asks another. Its first message may name one of
+// thread; it takes messages.post, and agents.assign to ask. An issue's threads and a delivery's have no anchor. In an agent's conversation, a thread asks that agent unless it asks another. Its first message may name one of
 // the organization's artifacts the viewer reads as its card. Starting the viewer's thread again by its ID answers it
 // as it is; an ID of another thread is ErrIDTaken.
 func (s *Service) StartThread(ctx context.Context, v Viewer, subj Subject, in ThreadInput) (Thread, error) {
@@ -531,7 +549,7 @@ func (s *Service) StartThread(ctx context.Context, v Viewer, subj Subject, in Th
 }
 
 // validateThread reports whether in starts a thread: a UUIDv7 or no ID, a message, and an anchor, if any, at lines
-// of a file at a commit the repository holds, which an issue's chat has none of.
+// of a file at a commit the repository holds, which only a branch's chat takes.
 func (s *Service) validateThread(ctx context.Context, subj Subject, in ThreadInput) error {
 	if err := validateID(in.ID); err != nil {
 		return err
@@ -544,6 +562,9 @@ func (s *Service) validateThread(ctx context.Context, subj Subject, in ThreadInp
 	}
 	if subj.OfIssue() {
 		return &orgs.ValidationError{Field: "anchor", Code: "anchor.not_allowed", Message: "an issue's threads point at no file"}
+	}
+	if subj.Kind() == KindDelivery {
+		return &orgs.ValidationError{Field: "anchor", Code: "anchor.not_allowed", Message: "a delivery's threads point at no file"}
 	}
 	if subj.Private() {
 		return &orgs.ValidationError{Field: "anchor", Code: "anchor.not_allowed", Message: "a conversation's threads point at no file"}
@@ -588,8 +609,10 @@ func (s *Service) card(ctx context.Context, v Viewer, subj Subject, id uuid.UUID
 }
 
 // Post posts a message to one of the chat's threads for the viewer, perhaps asking one of the organization's agents,
-// whose task then talks in the thread, once no other task talks there; it takes messages.post, or issues.write for an
-// issue's, and agents.assign to ask. It may name one of the organization's artifacts the viewer reads as its card.
+// whose task then talks in the thread, once no other task talks there; it takes messages.post, and
+// agents.assign to ask. It answers the message of the thread it names, or the thread's first; one the thread doesn't
+// have is AnsweredMessageID's message.not_found. It may name one of the organization's artifacts the viewer reads as
+// its card.
 // Posting the viewer's message to the thread again by its ID answers it as it is; an ID of another message is
 // ErrIDTaken.
 func (s *Service) Post(ctx context.Context, v Viewer, subj Subject, threadID uuid.UUID, in MessageInput) (Message, error) {
@@ -624,7 +647,8 @@ func (s *Service) Post(ctx context.Context, v Viewer, subj Subject, threadID uui
 	err = s.record(ctx, v, task, func(ctx context.Context) (uuid.UUID, bool, error) {
 		var created bool
 		var err error
-		m, created, err = s.store.Post(ctx, asker(ctx, v, task), subj, threadID, id, MessageContent{Body: in.Body, ArtifactID: in.ArtifactID})
+		m, created, err = s.store.Post(ctx, asker(ctx, v, task), subj, threadID, id,
+			MessageContent{Body: in.Body, ArtifactID: in.ArtifactID, AnsweredMessageID: in.AnsweredMessageID})
 		if err == nil && !created && (m.Author == nil || m.Author.ID != v.ID) {
 			err = ErrIDTaken
 		}
@@ -640,7 +664,7 @@ func (s *Service) Post(ctx context.Context, v Viewer, subj Subject, threadID uui
 }
 
 // Edit changes the body of one of the viewer's messages in one of the chat's threads, at version or at any version
-// for AnyVersion; it takes messages.post, or issues.write for an issue's, and only a message's author edits it. A message at another version is
+// for AnyVersion; it takes messages.post, and only a message's author edits it. A message at another version is
 // ErrChanged, a deleted one ErrDeleted, an agent's plan ErrPlan, and the reply to one ErrPlanReply. An edit that changes
 // nothing answers the message as it is.
 func (s *Service) Edit(ctx context.Context, v Viewer, subj Subject, threadID, id uuid.UUID, body string, version int64) (Message, error) {
@@ -677,7 +701,7 @@ func (s *Service) Edit(ctx context.Context, v Viewer, subj Subject, threadID, id
 
 // Delete deletes a message of one of the chat's threads, at version or at any version for AnyVersion, which empties it
 // and keeps its place, marked with who deleted it; it takes messages.post for the viewer's own and messages.moderate
-// for another's, or issues.write and issues.manage for an issue's. A message at another version is ErrChanged, and the
+// for another's. A message at another version is ErrChanged, and the
 // reply to an agent's plan ErrPlanReply; deleting a deleted one again changes nothing.
 func (s *Service) Delete(ctx context.Context, v Viewer, subj Subject, threadID, id uuid.UUID, version int64) error {
 	ctx, span := tracer.Start(ctx, "chats.Service.Delete", trace.WithAttributes(subjectAttributes(subj)...))
@@ -712,7 +736,7 @@ func (s *Service) Delete(ctx context.Context, v Viewer, subj Subject, threadID, 
 // Resolve resolves one of the chat's threads, or opens it again when resolved is false, at version or at any version
 // for AnyVersion, and answers it with its messages; it takes messages.post for a thread the viewer started, and for a
 // review's comment on a branch whose head the viewer wrote or pushed, which holds their merge until it is resolved,
-// and messages.moderate for another's, or issues.write and issues.manage for an issue's. A thread at another version is ErrChanged; one already so is answered as it is.
+// and messages.moderate for another's. A thread at another version is ErrChanged; one already so is answered as it is.
 func (s *Service) Resolve(ctx context.Context, v Viewer, subj Subject, id uuid.UUID, resolved bool, version int64) (Thread, error) {
 	ctx, span := tracer.Start(ctx, "chats.Service.Resolve", trace.WithAttributes(subjectAttributes(subj)...))
 	defer span.End()
@@ -936,6 +960,13 @@ func (s *Service) current(ctx context.Context, subj Subject) (Subject, error) {
 			return Subject{}, fmt.Errorf("reading the issue: %w", err)
 		}
 		return issueSubject, nil
+	}
+	if subj.Kind() == KindDelivery {
+		deliverySubject, err := s.store.Delivery(ctx, subj.RepoID, subj.Number)
+		if err != nil {
+			return Subject{}, fmt.Errorf("reading the delivery: %w", err)
+		}
+		return deliverySubject, nil
 	}
 	current, err := s.store.Conversation(ctx, subj.OwnerID, subj.OrgID, repoOf(subj), subj.AgentID)
 	if err != nil {

@@ -165,12 +165,12 @@ export const archivedSubject = (org, repo, path, at, b, can) => ({
 });
 
 // issueSubject is an issue's conversation, its comments: shared with everyone who may see the issue, agents
-// included, to which a viewer with issues.write on it posts, and which one with issues.manage moderates. A file pasted
+// included, to which a viewer with messages.post on it posts, and which one with messages.moderate moderates. A file pasted
 // or dropped into the text of a comment goes on the issue (takeFiles). A plan the issue's agent posted there is answered
 // under it (drive).
 export const issueSubject = (org, number, identifier, can) => ({
   key: "issue:" + org.slug + "/" + number, title: identifier, code: true, scope: "Shared with everyone who can see the issue",
-  chat: "/orgs/" + org.slug + "/issues/" + number + "/chat", drive: "/orgs/" + org.slug + "/issues/" + number + "/drive", post: can("issues.write"), moderate: can("issues.manage"),
+  chat: "/orgs/" + org.slug + "/issues/" + number + "/chat", drive: "/orgs/" + org.slug + "/issues/" + number + "/drive", post: can("messages.post"), moderate: can("messages.moderate"),
   takeFiles: (text, fail) => takeFiles(text, org, number, fail), placeholder: "Comment on the issue", none: "Comments on the issue show here, to everyone who can see it.",
   readers: everyoneWhoReads("this issue", identifier), hint: "Ask about this issue, or give an agent work",
 });

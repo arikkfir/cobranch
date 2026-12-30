@@ -15,6 +15,7 @@ import (
 
 	"cobranch.dev/internal/services/artifacts"
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/limits"
 	"cobranch.dev/internal/services/live"
@@ -222,10 +223,10 @@ func (r reach) empty() bool {
 }
 
 // sight is what a viewer holds on the organization's issues, which says how each looks to them: the issues they read,
-// change and manage, and the repositories they read.
+// change, manage, comment on and moderate, and the repositories they read.
 type sight struct {
-	readable, writable, manageable reach
-	repoIDs                        []uuid.UUID
+	readable, writable, manageable, commentable, moderatable reach
+	repoIDs                                                  []uuid.UUID
 }
 
 // of is issue as g's viewer sees it, with what they may do with it.
@@ -236,7 +237,7 @@ func (g sight) of(issue Issue) Issue {
 	for _, held := range []struct {
 		permission string
 		r          reach
-	}{{PermRead, g.readable}, {PermWrite, g.writable}, {PermManage, g.manageable}} {
+	}{{PermRead, g.readable}, {PermWrite, g.writable}, {PermManage, g.manageable}, {chats.PermPost, g.commentable}, {chats.PermModerate, g.moderatable}} {
 		if held.r.coversIssue(issue.ID, repoID) {
 			issue.ViewerPermissions = append(issue.ViewerPermissions, held.permission)
 		}
@@ -355,7 +356,8 @@ func (s *Service) sees(ctx context.Context, v Viewer, orgID uuid.UUID) (sight, e
 	for _, held := range []struct {
 		permission string
 		r          *reach
-	}{{PermRead, &g.readable}, {PermWrite, &g.writable}, {PermManage, &g.manageable}} {
+	}{{PermRead, &g.readable}, {PermWrite, &g.writable}, {PermManage, &g.manageable},
+		{chats.PermPost, &g.commentable}, {chats.PermModerate, &g.moderatable}} {
 		if *held.r, err = s.reachBy(ctx, v, orgID, permissions, held.permission); err != nil {
 			return sight{}, err
 		}

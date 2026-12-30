@@ -231,13 +231,14 @@ Four permissions in the [catalog](./principals-and-permissions.mdx#permissions).
   Owner and Member are roles at the organization; Maintainer, Developer and Reader are held on a repository, and give what they say on its issues alone.
 </Flow>
 
-| Permission      | Allows                                                                                                             |
-| --------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `issues.read`   | See issues, their activity, comments and links                                                                     |
-| `issues.write`  | Create issues, change any field of them, their labels included, comment on them, link and unlink branches          |
-| `issues.manage` | Delete issues, and other people's comments on them; at the organization, also create, change and delete its labels |
-| `issues.import` | [Import issues](./issue-import.mdx#the-permission) with the creators, authors and times they had                   |
+| Permission      | Allows                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------ |
+| `issues.read`   | See issues, their activity, comments and links                                                   |
+| `issues.write`  | Create issues, change any field of them, their labels included, link and unlink branches         |
+| `issues.manage` | Delete issues; at the organization, also create, change and delete its labels                    |
+| `issues.import` | [Import issues](./issue-import.mdx#the-permission) with the creators, authors and times they had |
 
+- **Commenting takes the messages' permissions,** as on a branch: `messages.post` comments, and `messages.moderate` deletes other people's comments, held where the issues' permissions are ([activity](./activity.mdx#who-posts)).
 - **A repository's roles carry them.** A Reader reads the repository's issues, a Developer writes them too, and a Maintainer also manages them. An Issue reader and an Issue editor hold one issue alone, which someone who manages it [shared with them](./issue-access.mdx#three-places-to-hold-a-permission). At the organization an Owner holds all four, and Members and Guests none. A custom role takes any of them.
 - **`issues.read` on a repository reads its issues.** Held through a repository role, or the Public reader of a [public repository](./public-access.mdx), it reads the issues that belong to that repository, their activity and their links. An issue of another repository answers as one that isn't there. Whoever reads any issue reads the organization's labels, and a visitor only those on public issues.
 - **Moving an issue takes `issues.write` in both repositories.** It keeps its number. Whoever reads the new repository's issues reads it from then on. A move its assignee couldn't follow is refused.
@@ -311,7 +312,7 @@ An issue's comments are a chat, as a branch's are ([agents](./agents.mdx#branch-
 <Sequence
   id="fig-comments"
   title="A comment is a message in the issue’s chat, which its followers read live"
-  label="Another viewer follows the comments of ACME-7, which takes issues.read; a member comments on it; the API server checks issues.write and that the thread has no anchor, then in one transaction locks the issue’s chat, holds the issue, writes the thread, its first message and event chat.thread.started naming the issue, and notifies; the server that holds the follower’s wait reads the events after its cursor and answers with the update"
+  label="Another viewer follows the comments of ACME-7, which takes issues.read; a member comments on it; the API server checks messages.post and that the thread has no anchor, then in one transaction locks the issue’s chat, holds the issue, writes the thread, its first message and event chat.thread.started naming the issue, and notifies; the server that holds the follower’s wait reads the events after its cursor and answers with the update"
   number
   actors={[
       { id: 'u', name: 'Member' },
@@ -322,7 +323,7 @@ An issue's comments are a chat, as a branch's are ([agents](./agents.mdx#branch-
   steps={[
       { from: 'f', to: 'api', text: 'follow `ACME-7`’s comments: `issues.read`', wrap: 200 },
       { from: 'u', to: 'api', text: 'comment on `ACME-7`', wrap: 150 },
-      { from: 'api', to: 'api', text: '`issues.write`; no anchor', wrap: 160 },
+      { from: 'api', to: 'api', text: '`messages.post`; no anchor', wrap: 160 },
       { from: 'api', to: 'pg', text: 'one transaction: lock the issue’s chat, hold the issue, write the thread, its message and event `chat.thread.started` naming the issue; `NOTIFY`', wrap: 240 },
       { from: 'pg', to: 'api', text: 'notified', reply: true },
       { from: 'api', to: 'f', text: 'the update, after its cursor', reply: true },
@@ -333,11 +334,11 @@ An issue's comments are a chat, as a branch's are ([agents](./agents.mdx#branch-
 </Sequence>
 
 - **Threads, not a flat list.** A comment starts a thread, and its answers stay under it, so a question and its answer read together and resolve together. An issue's threads point at no file: its branches may be in several repositories. The service and the schema both refuse an anchor on one.
-- **The issue's permissions rule it,** at the organization, on the issue's repository or on the issue itself: `issues.read` reads the comments, `issues.write` comments, answers, edits and deletes the viewer's own, and resolves and reopens their own threads, and `issues.manage` deletes anyone's and resolves anyone's. A viewer who may not read the issue finds none.
+- **What the viewer holds on the issue rules it,** at the organization, on the issue's repository or on the issue itself: `issues.read` reads the comments, `messages.post` comments, answers, edits and deletes the viewer's own, and resolves and reopens their own threads, and `messages.moderate` deletes anyone's and resolves anyone's. A viewer who may not read the issue finds none.
 - **Live, as a branch chat is.** Each change appends its event, `chat.thread.started` to `chat.thread.reopened`, naming the issue as its subject, under a lock on the issue's chat, so followers read them in order; GraphQL's `issueChatUpdates` and REST's `…/chat/updates?waitSeconds=15` follow them. Each read checks the viewer's permissions again, and reads the issue again: a deleted issue ends its followers.
 - **Messages render as the description does,** in the Markdown the Console renders a repository's in, with no repository of their own to link into.
 - **They go with the issue.** Deleting an issue deletes its chat, its messages and their events with it; the audit log keeps what they said. A comment made while the issue is deleted either lands first, and goes with it, or finds no issue.
-- **The issue's conversation shows them** beside its page, newest thread first, with a box to comment for `issues.write`.
+- **The issue's conversation shows them** beside its page, newest thread first, with a box to comment for `messages.post`.
 
 ## Agents
 
@@ -443,8 +444,8 @@ REST under `/v1/orgs/{org}`, GraphQL beside it, by the house's API rules: an ETa
 | A branch's issues, each with its verb and what linked it                                     | `GET /repos/{repo}/branches/{branch}/issues`, and the branch's `issues`                     | `Branch.issues`, `ArchivedBranch.issues`                                   | `repo.read`, and `issues.read` per issue                                                |
 | Link, set the verb or unlink by hand                                                         | `PUT` (with `verb`) or `DELETE /repos/{repo}/branches/{branch}/issues/{number}`             | `linkBranch` (with `verb`), `unlinkBranch`                                 | `issues.write`, and `repo.read` on the branch's repository                              |
 | Its comments, newest thread first, with their messages                                       | `GET /issues/{number}/chat`                                                                 | `Issue.chat`                                                               | `issues.read`                                                                           |
-| Comment: start a thread, or answer one                                                       | `POST /issues/{number}/chat/threads`, `POST …/threads/{thread}/messages`                    | `startIssueChatThread`, `postIssueChatMessage`                             | `issues.write`                                                                          |
-| Edit or delete a message, resolve or reopen a thread                                         | `PATCH` or `DELETE …/messages/{message}`, `PATCH …/threads/{thread}`, `If-Match`            | `editIssueChatMessage`, `deleteIssueChatMessage`, `resolveIssueChatThread` | `issues.write` for the viewer's own, `issues.manage` for anyone's                       |
+| Comment: start a thread, or answer one                                                       | `POST /issues/{number}/chat/threads`, `POST …/threads/{thread}/messages`                    | `startIssueChatThread`, `postIssueChatMessage`                             | `messages.post`                                                                         |
+| Edit or delete a message, resolve or reopen a thread                                         | `PATCH` or `DELETE …/messages/{message}`, `PATCH …/threads/{thread}`, `If-Match`            | `editIssueChatMessage`, `deleteIssueChatMessage`, `resolveIssueChatThread` | `messages.post` for the viewer's own, `messages.moderate` for anyone's                  |
 | Follow them live                                                                             | `GET /issues/{number}/chat/updates?updatesCursor=&waitSeconds=`                             | `issueChatUpdates`                                                         | `issues.read`                                                                           |
 | The key                                                                                      | the organization's `issueKey`                                                               | `Organization.issueKey`, `updateOrganization`                              | `org.manage` to change                                                                  |
 | List labels, by name, with their issues' count                                               | `GET /labels`                                                                               | `Organization.labels`                                                      | `issues.read` on any issue                                                              |
@@ -471,7 +472,7 @@ An organization has Issues beside its repositories, and each issue a page of its
       { id: 'r', x: 24, y: 280, w: 448, h: 68, title: 'Relations', lines: ['Blocked by `ACME-17` · In review', 'Add a relation'], tone: 'accent' },
       { id: 'f', x: 24, y: 360, w: 448, h: 68, title: 'Files', lines: ['`push-timeout.png` · Open to everyone who reads the issue', 'Add a file'], tone: 'accent' },
       { id: 'a', x: 24, y: 440, w: 448, h: 84, title: 'What happened', lines: ['website/acme-42-login got a review, so the issue moved to In review', 'Alice assigned Builder'] },
-      { id: 'c', x: 520, y: 40, w: 216, h: 132, title: 'Comments', lines: ['Bob: Is this on the', 'login page too?', '  Alice: Yes, both.', 'a box to comment, for', 'issues.write'], tone: 'accent' },
+      { id: 'c', x: 520, y: 40, w: 216, h: 132, title: 'Comments', lines: ['Bob: Is this on the', 'login page too?', '  Alice: Yes, both.', 'a box to comment, for', 'messages.post'], tone: 'accent' },
     ]}
 >
   Each property saves as soon as it changes, and its labels once their menu closes, naming the version it was made from; a change someone else made first reloads the page instead of overwriting it.

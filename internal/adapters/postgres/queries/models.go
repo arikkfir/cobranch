@@ -102,20 +102,21 @@ type Blob struct {
 }
 
 type ChatMessage struct {
-	ID          uuid.UUID
-	ThreadID    uuid.UUID
-	OrgID       uuid.UUID
-	AuthorID    *uuid.UUID
-	Body        string
-	CreatedAt   time.Time
-	EditedAt    *time.Time
-	DeletedAt   *time.Time
-	DeletedBy   *uuid.UUID
-	Version     int64
-	TaskID      *uuid.UUID
-	ArtifactID  *uuid.UUID
-	AskedTaskID *uuid.UUID
-	ReviewID    *uuid.UUID
+	ID                uuid.UUID
+	ThreadID          uuid.UUID
+	OrgID             uuid.UUID
+	AuthorID          *uuid.UUID
+	Body              string
+	CreatedAt         time.Time
+	EditedAt          *time.Time
+	DeletedAt         *time.Time
+	DeletedBy         *uuid.UUID
+	Version           int64
+	TaskID            *uuid.UUID
+	ArtifactID        *uuid.UUID
+	AskedTaskID       *uuid.UUID
+	ReviewID          *uuid.UUID
+	AnsweredMessageID *uuid.UUID
 }
 
 type ChatThread struct {
@@ -135,6 +136,7 @@ type ChatThread struct {
 	ReviewID       *uuid.UUID
 	IssueID        *uuid.UUID
 	ConversationID *uuid.UUID
+	DeliveryID     *uuid.UUID
 }
 
 type Commit struct {

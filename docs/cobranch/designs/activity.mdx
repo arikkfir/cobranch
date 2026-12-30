@@ -12,7 +12,7 @@ Everything that happens to an issue, a branch or a delivery leaves an entry in i
 
 ## Scope
 
-What happened to a branch is spread over some ten tables: its pushes are events, its chat is threads and messages, its reviews, runs and deliveries have tables of their own, and its merge is a column. A timeline that merges them for each page would read all of them, sort them, and page through them with a cursor into each. This design gives the timelines one table, `timeline_entries`. It covers the table, what writes it, and the entries of what happened before it. Nothing reads it yet: the API and the Console's timelines come next.
+What happened to a branch is spread over some ten tables: its pushes are events, its chat is threads and messages, its reviews, runs and deliveries have tables of their own, and its merge is a column. A timeline that merges them for each page would read all of them, sort them, and page through them with a cursor into each. This design gives the timelines one table, `timeline_entries`. It covers the table, what writes it, and the entries of what happened before it. It also covers what the messages of a timeline need: replies that name what they answer, and messages on a delivery. Nothing reads the table yet: the API and the Console's timelines come next.
 
 <Flow
   id="fig-writers"
@@ -98,15 +98,40 @@ Triggers write the entries, each named `write_timeline`. What the entries of a r
 
 The triggers wait for the commit because an entry's foreign key holds its branch. Every transaction locks the run queue and the annotations before the branches ([job queues](./job-queues.mdx)). An entry written at once would hold the branch first, and two transactions could wait for each other.
 
+## Messages
+
+A timeline's messages are its subject's chat: a [branch's](./agents.mdx), an [issue's](./issues.mdx#comments), and a delivery's, which works as they do.
+
+- **A reply names the message it answers,** any message of its thread, at any depth: `answeredMessageID` on `ChatMessage`, and on what posts one. Left out, it answers the thread's first message, as every reply did before. A deleted message keeps its place, so its answers do too. The thread stays one flat list: the Console may indent it.
+- **A delivery has a chat.** Its threads point at no file, are read by whoever reads the repository, and are never resolved through the API. `chat_threads` gains `delivery_id` as a fourth subject beside a branch, an issue and a private conversation. A message there is a `message.posted` event of webhooks, which carries the delivery.
+- **No agent is asked on a delivery yet,** by a person or by another agent: an agent's task talks in the chat of a branch, an issue or a private conversation, and has no delivery to read. An agent posts there like anyone else.
+
+| REST, under `/v1/orgs/{org}/repos/{repo}/deliveries/{number}` | GraphQL | MCP | Takes |
+| --- | --- | --- | --- |
+| `POST /chat/threads` | `startDeliveryChatThread` | `start_delivery_thread` | `messages.post` |
+| `GET /chat/threads/{thread}` | | `get_delivery_thread` | `repo.read` |
+| `POST /chat/threads/{thread}/messages` | `postDeliveryChatMessage` | `post_delivery_message` | `messages.post` |
+| `GET /chat/threads/{thread}/messages/{message}` | | `get_delivery_message` | `repo.read` |
+| `PATCH`, `DELETE /chat/threads/{thread}/messages/{message}` | `editDeliveryChatMessage`, `deleteDeliveryChatMessage` | `edit_delivery_message`, `delete_delivery_message` | `messages.post` on one's own, `messages.moderate` to delete another's |
+
+### Who posts
+
+`messages.post` posts, and `messages.moderate` deletes others' messages, on an issue as on a branch and a delivery. Commenting on an issue used to take `issues.write`, and deleting others' comments `issues.manage`. So that nobody loses either:
+
+- **Migration `00202`** gives `messages.post` to every role, API key, token and agent that held `issues.write`, and `messages.moderate` to those that held `issues.manage`. The runs that were going keep both too.
+- **A `cobranch.yaml`** that gives a job or an agent `issues.write` or `issues.manage` gives it the messages' permission with it.
+- **An issue shared with an Editor** gives `messages.post` on that issue.
+
 ## Decisions
 
-| Decision                                                   | Why                                                                                                                                                                                      | Instead of                                                                                                                                         |
-| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A table of entries                                         | One index gives a page of a timeline in order, whatever its entries are, and its filters                                                                                                 | Merging some ten tables at each read, which grows with the history and needs a cursor into each                                                    |
-| Triggers                                                   | They run wherever a row is written, so no writer forgets one, today's or a later one                                                                                                     | Calls in each store: more than thirty places, and a new one is easily missed                                                                       |
-| A table beside `events`                                    | `events` is the outbox of webhooks and jobs, with one subject and no order that a reply changes. Runs, reviews and messages aren't all in it                                             | More kinds of events, which every subscriber would then have to skip                                                                               |
-| Threads and reviews by reference                           | Their texts are edited and deleted in one place                                                                                                                                          | A copy in the entry, which would keep a deleted text                                                                                               |
-| One view for each source, for triggers and migration alike | What happened before the table and after it read the same, which a test holds: it writes one of everything, then runs the migration over it again                                          | A mapping in the triggers and another in the migration                                                                                             |
+| Decision                                                   | Why                                                                                                                                               | Instead of                                                                                      |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| A table of entries                                         | One index gives a page of a timeline in order, whatever its entries are, and its filters                                                          | Merging some ten tables at each read, which grows with the history and needs a cursor into each |
+| Triggers                                                   | They run wherever a row is written, so no writer forgets one, today's or a later one                                                              | Calls in each store: more than thirty places, and a new one is easily missed                    |
+| A table beside `events`                                    | `events` is the outbox of webhooks and jobs, with one subject and no order that a reply changes. Runs, reviews and messages aren't all in it      | More kinds of events, which every subscriber would then have to skip                            |
+| Threads and reviews by reference                           | Their texts are edited and deleted in one place                                                                                                   | A copy in the entry, which would keep a deleted text                                            |
+| `messages.post` and `messages.moderate` for every chat     | One rule for a timeline, wherever it is. A role can now let someone comment on issues without letting them change issues                          | `issues.write` on issues, and a third rule for deliveries                                       |
+| One view for each source, for triggers and migration alike | What happened before the table and after it read the same, which a test holds: it writes one of everything, then runs the migration over it again | A mapping in the triggers and another in the migration                                          |
 
 ## Security and failure modes
 
@@ -120,6 +145,8 @@ The triggers wait for the commit because an entry's foreign key holds its branch
 Migration `00201_timeline_entries.sql` makes the table, its triggers and the entries of what is kept: messages, reviews, pushes, merges, an issue's changes, and the ends of runs and deliveries. Some things were never kept with their time, so only new ones have entries: a branch's conflict with `main`, a description's change, a delivery's next retry, and all but the last of a branch's merges and of the results of a check. A branch that is in conflict as the migration runs still says so in its checks.
 
 While it runs, pages still read, and every write to those tables waits. On generated data of cobranch.app's size (15,000 runs, 3,000 deliveries, 37,500 events, 22,500 messages), it took 3 seconds and wrote 96,000 entries, which take 40 MB with their indexes.
+
+Migration `00202_answers_and_delivery_threads.sql` adds the message answered, a delivery's chat and the permissions above. It only adds. Each reply posted before it answers its thread's first message.
 
 ## Open questions
 

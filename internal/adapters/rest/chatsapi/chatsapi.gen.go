@@ -78,6 +78,9 @@ type ChatArtifact struct {
 
 // ChatMessage One of a thread's messages, in Markdown.
 type ChatMessage struct {
+	// AnsweredMessageID The message of its thread it answers, deleted or not; absent for the thread's first message, which answers none.
+	AnsweredMessageID *openapi_types.UUID `json:"answeredMessageID,omitempty"`
+
 	// Artifact The artifact a message names, which the conversation draws as a card that opens it; absent for none, and once the artifact is deleted. The card shows to whoever reads the thread, and the artifact opens only for those whose grants reach it.
 	Artifact *ChatArtifact `json:"artifact,omitempty"`
 
@@ -129,6 +132,9 @@ type ChatMessage struct {
 
 // ChatMessageInput A message to post.
 type ChatMessageInput struct {
+	// AnsweredMessageID The message of the thread it answers, a deleted one too; the thread's first when it is left out, and 400 message.not_found for one the thread doesn't have.
+	AnsweredMessageID *openapi_types.UUID `json:"answeredMessageID,omitempty"`
+
 	// ArtifactID An artifact of the organization that the poster reads, which the message names as its card; 400 message.artifact_invalid for any other.
 	ArtifactID *openapi_types.UUID `json:"artifactID,omitempty"`
 
@@ -539,6 +545,30 @@ type ListRepositoryConversationUpdatesParams struct {
 	WaitSeconds *int `form:"waitSeconds,omitempty" json:"waitSeconds,omitempty"`
 }
 
+// GetDeliveryChatThreadParams defines parameters for GetDeliveryChatThread.
+type GetDeliveryChatThreadParams struct {
+	// IfNoneMatch The ETag of the answer the caller holds; while it is still theirs, the answer is 304.
+	IfNoneMatch *externalRef0.IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
+// DeleteDeliveryChatMessageParams defines parameters for DeleteDeliveryChatMessage.
+type DeleteDeliveryChatMessageParams struct {
+	// IfMatch The ETag of the thread or the message the change was made from, which refuses with 412 one made meanwhile; * names whichever is there.
+	IfMatch *IfMatchChat `json:"If-Match,omitempty"`
+}
+
+// GetDeliveryChatMessageParams defines parameters for GetDeliveryChatMessage.
+type GetDeliveryChatMessageParams struct {
+	// IfNoneMatch The ETag of the answer the caller holds; while it is still theirs, the answer is 304.
+	IfNoneMatch *externalRef0.IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
+// EditDeliveryChatMessageParams defines parameters for EditDeliveryChatMessage.
+type EditDeliveryChatMessageParams struct {
+	// IfMatch The ETag of the thread or the message the change was made from, which refuses with 412 one made meanwhile; * names whichever is there.
+	IfMatch *IfMatchChat `json:"If-Match,omitempty"`
+}
+
 // StartAgentConversationThreadJSONRequestBody defines body for StartAgentConversationThread for application/json ContentType.
 type StartAgentConversationThreadJSONRequestBody = ChatThreadInput
 
@@ -611,6 +641,15 @@ type PostRepositoryConversationMessageJSONRequestBody = ChatMessageInput
 // EditRepositoryConversationMessageApplicationMergePatchPlusJSONRequestBody defines body for EditRepositoryConversationMessage for application/merge-patch+json ContentType.
 type EditRepositoryConversationMessageApplicationMergePatchPlusJSONRequestBody = ChatMessagePatch
 
+// StartDeliveryChatThreadJSONRequestBody defines body for StartDeliveryChatThread for application/json ContentType.
+type StartDeliveryChatThreadJSONRequestBody = ChatThreadInput
+
+// PostDeliveryChatMessageJSONRequestBody defines body for PostDeliveryChatMessage for application/json ContentType.
+type PostDeliveryChatMessageJSONRequestBody = ChatMessageInput
+
+// EditDeliveryChatMessageApplicationMergePatchPlusJSONRequestBody defines body for EditDeliveryChatMessage for application/merge-patch+json ContentType.
+type EditDeliveryChatMessageApplicationMergePatchPlusJSONRequestBody = ChatMessagePatch
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// ListAgentConversationThreads A page of the viewer's own conversation with the agent, which only they read: its threads newest first, each with its messages in the order they were posted; takes org.read. Its updatesCursor is where the conversation's updates stood when the page was read: listAgentConversationUpdates after it answers every change the page may lack.
@@ -670,25 +709,25 @@ type ServerInterface interface {
 	// ListIssueChatThreads A page of the issue's chat, its comments: its threads newest first, each with its messages in the order they were posted; takes issues.read, on the issue, its repository or the organization. Its updatesCursor is where the chat's updates stood when the page was read: listIssueChatUpdates after it answers every change the page may lack.
 	// (GET /orgs/{org}/issues/{number}/chat)
 	ListIssueChatThreads(w http.ResponseWriter, r *http.Request, org externalRef0.Org, number externalRef0.Number, params ListIssueChatThreadsParams)
-	// StartIssueChatThread Starts a thread on the issue's chat for the viewer, with its first message; takes issues.write, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	// StartIssueChatThread Starts a thread on the issue's chat for the viewer, with its first message; takes messages.post, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 	// (POST /orgs/{org}/issues/{number}/chat/threads)
 	StartIssueChatThread(w http.ResponseWriter, r *http.Request, org externalRef0.Org, number externalRef0.Number)
 	// GetIssueChatThread One of the issue's chat threads, with its messages in the order they were posted; takes issues.read, on the issue, its repository or the organization.
 	// (GET /orgs/{org}/issues/{number}/chat/threads/{thread})
 	GetIssueChatThread(w http.ResponseWriter, r *http.Request, org externalRef0.Org, number externalRef0.Number, threadID ThreadID, params GetIssueChatThreadParams)
-	// UpdateIssueChatThread Resolves one of the issue's chat threads, or opens it again; takes issues.write for a thread the viewer started and issues.manage for another's, on the issue, its repository or the organization. The change names the thread's ETag in If-Match; without it, the answer is 428. A thread already so is answered as it is.
+	// UpdateIssueChatThread Resolves one of the issue's chat threads, or opens it again; takes messages.post for a thread the viewer started and messages.moderate for another's, on the issue, its repository or the organization. The change names the thread's ETag in If-Match; without it, the answer is 428. A thread already so is answered as it is.
 	// (PATCH /orgs/{org}/issues/{number}/chat/threads/{thread})
 	UpdateIssueChatThread(w http.ResponseWriter, r *http.Request, org externalRef0.Org, number externalRef0.Number, threadID ThreadID, params UpdateIssueChatThreadParams)
-	// PostIssueChatMessage Posts a message to one of the issue's chat threads for the viewer; takes issues.write, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+	// PostIssueChatMessage Posts a message to one of the issue's chat threads for the viewer; takes messages.post, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
 	// (POST /orgs/{org}/issues/{number}/chat/threads/{thread}/messages)
 	PostIssueChatMessage(w http.ResponseWriter, r *http.Request, org externalRef0.Org, number externalRef0.Number, threadID ThreadID)
-	// DeleteIssueChatMessage Deletes a message, which empties it and keeps its place in its thread, marked with who deleted it; takes issues.write for the viewer's own and issues.manage for another's, on the issue, its repository or the organization. The deletion names the message's ETag in If-Match; without it, the answer is 428. What a person answered an agent's plan with answers 409 while the agent works on the issue (message.plan_reply).
+	// DeleteIssueChatMessage Deletes a message, which empties it and keeps its place in its thread, marked with who deleted it; takes messages.post for the viewer's own and messages.moderate for another's, on the issue, its repository or the organization. The deletion names the message's ETag in If-Match; without it, the answer is 428. What a person answered an agent's plan with answers 409 while the agent works on the issue (message.plan_reply).
 	// (DELETE /orgs/{org}/issues/{number}/chat/threads/{thread}/messages/{message})
 	DeleteIssueChatMessage(w http.ResponseWriter, r *http.Request, org externalRef0.Org, number externalRef0.Number, threadID ThreadID, messageID MessageID, params DeleteIssueChatMessageParams)
 	// GetIssueChatMessage One of the messages of one of the issue's chat threads; takes issues.read, on the issue, its repository or the organization.
 	// (GET /orgs/{org}/issues/{number}/chat/threads/{thread}/messages/{message})
 	GetIssueChatMessage(w http.ResponseWriter, r *http.Request, org externalRef0.Org, number externalRef0.Number, threadID ThreadID, messageID MessageID, params GetIssueChatMessageParams)
-	// EditIssueChatMessage Changes the body of one of the viewer's messages; takes issues.write, on the issue, its repository or the organization, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409, and so does an agent's plan (message.plan), whose agent posts a new version instead, and what a person answered a plan with, while its agent works on the issue (message.plan_reply).
+	// EditIssueChatMessage Changes the body of one of the viewer's messages; takes messages.post, on the issue, its repository or the organization, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409, and so does an agent's plan (message.plan), whose agent posts a new version instead, and what a person answered a plan with, while its agent works on the issue (message.plan_reply).
 	// (PATCH /orgs/{org}/issues/{number}/chat/threads/{thread}/messages/{message})
 	EditIssueChatMessage(w http.ResponseWriter, r *http.Request, org externalRef0.Org, number externalRef0.Number, threadID ThreadID, messageID MessageID, params EditIssueChatMessageParams)
 	// ListIssueChatUpdates The changes to the issue's chat after a cursor, in order, each with its thread and message as they are now; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
@@ -775,6 +814,24 @@ type ServerInterface interface {
 	// ListRepositoryConversationUpdates The changes to the viewer's conversation about the repository after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is.
 	// (GET /orgs/{org}/repos/{repo}/conversation/updates)
 	ListRepositoryConversationUpdates(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, params ListRepositoryConversationUpdatesParams)
+	// StartDeliveryChatThread Starts a thread on the delivery's chat for the viewer, with its first message; takes messages.post. A delivery's threads point at no file and ask no agents, so an anchor or an asked agent answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	// (POST /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads)
+	StartDeliveryChatThread(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber)
+	// GetDeliveryChatThread One of the delivery's chat threads, with its messages in the order they were posted; takes repo.read.
+	// (GET /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread})
+	GetDeliveryChatThread(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID, params GetDeliveryChatThreadParams)
+	// PostDeliveryChatMessage Posts a message to one of the delivery's chat threads for the viewer; takes messages.post. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+	// (POST /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread}/messages)
+	PostDeliveryChatMessage(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID)
+	// DeleteDeliveryChatMessage Deletes a message, which empties it and keeps its place in its thread, marked with who deleted it; takes messages.post for the viewer's own and messages.moderate for another's. The deletion names the message's ETag in If-Match; without it, the answer is 428.
+	// (DELETE /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread}/messages/{message})
+	DeleteDeliveryChatMessage(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID, messageID MessageID, params DeleteDeliveryChatMessageParams)
+	// GetDeliveryChatMessage One of the messages of one of the delivery's chat threads; takes repo.read.
+	// (GET /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread}/messages/{message})
+	GetDeliveryChatMessage(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID, messageID MessageID, params GetDeliveryChatMessageParams)
+	// EditDeliveryChatMessage Changes the body of one of the viewer's messages; takes messages.post, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409.
+	// (PATCH /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread}/messages/{message})
+	EditDeliveryChatMessage(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID, messageID MessageID, params EditDeliveryChatMessageParams)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -4311,6 +4368,438 @@ func (siw *ServerInterfaceWrapper) ListRepositoryConversationUpdates(w http.Resp
 	handler.ServeHTTP(w, r)
 }
 
+// StartDeliveryChatThread operation middleware
+func (siw *ServerInterfaceWrapper) StartDeliveryChatThread(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org externalRef0.Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repo" -------------
+	var repo externalRef0.Repo
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repo", r.PathValue("repo"), &repo, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repo", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "number" -------------
+	var number externalRef0.DeliveryNumber
+
+	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartDeliveryChatThread(w, r, org, repo, number)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDeliveryChatThread operation middleware
+func (siw *ServerInterfaceWrapper) GetDeliveryChatThread(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org externalRef0.Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repo" -------------
+	var repo externalRef0.Repo
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repo", r.PathValue("repo"), &repo, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repo", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "number" -------------
+	var number externalRef0.DeliveryNumber
+
+	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "thread" -------------
+	var threadID ThreadID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "thread", r.PathValue("thread"), &threadID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "thread", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetDeliveryChatThreadParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch externalRef0.IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDeliveryChatThread(w, r, org, repo, number, threadID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostDeliveryChatMessage operation middleware
+func (siw *ServerInterfaceWrapper) PostDeliveryChatMessage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org externalRef0.Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repo" -------------
+	var repo externalRef0.Repo
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repo", r.PathValue("repo"), &repo, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repo", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "number" -------------
+	var number externalRef0.DeliveryNumber
+
+	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "thread" -------------
+	var threadID ThreadID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "thread", r.PathValue("thread"), &threadID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "thread", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostDeliveryChatMessage(w, r, org, repo, number, threadID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteDeliveryChatMessage operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDeliveryChatMessage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org externalRef0.Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repo" -------------
+	var repo externalRef0.Repo
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repo", r.PathValue("repo"), &repo, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repo", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "number" -------------
+	var number externalRef0.DeliveryNumber
+
+	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "thread" -------------
+	var threadID ThreadID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "thread", r.PathValue("thread"), &threadID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "thread", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "message" -------------
+	var messageID MessageID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "message", r.PathValue("message"), &messageID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "message", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteDeliveryChatMessageParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchChat
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDeliveryChatMessage(w, r, org, repo, number, threadID, messageID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDeliveryChatMessage operation middleware
+func (siw *ServerInterfaceWrapper) GetDeliveryChatMessage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org externalRef0.Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repo" -------------
+	var repo externalRef0.Repo
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repo", r.PathValue("repo"), &repo, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repo", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "number" -------------
+	var number externalRef0.DeliveryNumber
+
+	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "thread" -------------
+	var threadID ThreadID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "thread", r.PathValue("thread"), &threadID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "thread", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "message" -------------
+	var messageID MessageID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "message", r.PathValue("message"), &messageID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "message", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetDeliveryChatMessageParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch externalRef0.IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDeliveryChatMessage(w, r, org, repo, number, threadID, messageID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EditDeliveryChatMessage operation middleware
+func (siw *ServerInterfaceWrapper) EditDeliveryChatMessage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org externalRef0.Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repo" -------------
+	var repo externalRef0.Repo
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repo", r.PathValue("repo"), &repo, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repo", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "number" -------------
+	var number externalRef0.DeliveryNumber
+
+	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "thread" -------------
+	var threadID ThreadID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "thread", r.PathValue("thread"), &threadID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "thread", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "message" -------------
+	var messageID MessageID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "message", r.PathValue("message"), &messageID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "message", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params EditDeliveryChatMessageParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchChat
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EditDeliveryChatMessage(w, r, org, repo, number, threadID, messageID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -4485,6 +4974,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/conversation/threads/{thread}/messages/{message}", wrapper.GetRepositoryConversationMessage)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/conversation/threads/{thread}/messages/{message}", wrapper.EditRepositoryConversationMessage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/conversation/updates", wrapper.ListRepositoryConversationUpdates)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads", wrapper.StartDeliveryChatThread)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread}", wrapper.GetDeliveryChatThread)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread}/messages", wrapper.PostDeliveryChatMessage)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread}/messages/{message}", wrapper.DeleteDeliveryChatMessage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread}/messages/{message}", wrapper.GetDeliveryChatMessage)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread}/messages/{message}", wrapper.EditDeliveryChatMessage)
 
 	return m
 }
@@ -10880,6 +11375,737 @@ func (response ListRepositoryConversationUpdatesdefaultApplicationProblemPlusJSO
 	return err
 }
 
+type StartDeliveryChatThreadRequestObject struct {
+	Org    externalRef0.Org            `json:"org"`
+	Repo   externalRef0.Repo           `json:"repo"`
+	Number externalRef0.DeliveryNumber `json:"number"`
+	Body   *StartDeliveryChatThreadJSONRequestBody
+}
+
+type StartDeliveryChatThreadResponseObject interface {
+	VisitStartDeliveryChatThreadResponse(w http.ResponseWriter) error
+}
+
+type StartDeliveryChatThread201ResponseHeaders struct {
+	ETag     string
+	Location string
+}
+
+type StartDeliveryChatThread201JSONResponse struct {
+	Body    ChatThread
+	Headers StartDeliveryChatThread201ResponseHeaders
+}
+
+func (response StartDeliveryChatThread201JSONResponse) VisitStartDeliveryChatThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.Header().Set("Location", fmt.Sprint(response.Headers.Location))
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartDeliveryChatThread400ApplicationProblemPlusJSONResponse struct {
+	externalRef0.ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response StartDeliveryChatThread400ApplicationProblemPlusJSONResponse) VisitStartDeliveryChatThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartDeliveryChatThread401ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response StartDeliveryChatThread401ApplicationProblemPlusJSONResponse) VisitStartDeliveryChatThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartDeliveryChatThread403ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response StartDeliveryChatThread403ApplicationProblemPlusJSONResponse) VisitStartDeliveryChatThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartDeliveryChatThread404ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response StartDeliveryChatThread404ApplicationProblemPlusJSONResponse) VisitStartDeliveryChatThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartDeliveryChatThread409ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response StartDeliveryChatThread409ApplicationProblemPlusJSONResponse) VisitStartDeliveryChatThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartDeliveryChatThreaddefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	StatusCode int
+}
+
+func (response StartDeliveryChatThreaddefaultApplicationProblemPlusJSONResponse) VisitStartDeliveryChatThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDeliveryChatThreadRequestObject struct {
+	Org      externalRef0.Org            `json:"org"`
+	Repo     externalRef0.Repo           `json:"repo"`
+	Number   externalRef0.DeliveryNumber `json:"number"`
+	ThreadID ThreadID                    `json:"thread"`
+	Params   GetDeliveryChatThreadParams
+}
+
+type GetDeliveryChatThreadResponseObject interface {
+	VisitGetDeliveryChatThreadResponse(w http.ResponseWriter) error
+}
+
+type GetDeliveryChatThread200ResponseHeaders struct {
+	ETag string
+}
+
+type GetDeliveryChatThread200JSONResponse struct {
+	Body    ChatThread
+	Headers GetDeliveryChatThread200ResponseHeaders
+}
+
+func (response GetDeliveryChatThread200JSONResponse) VisitGetDeliveryChatThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDeliveryChatThread304ResponseHeaders struct {
+	ETag string
+}
+
+type GetDeliveryChatThread304Response struct {
+	Headers GetDeliveryChatThread304ResponseHeaders
+}
+
+func (response GetDeliveryChatThread304Response) VisitGetDeliveryChatThreadResponse(w http.ResponseWriter) error {
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(304)
+	return nil
+}
+
+type GetDeliveryChatThread401ApplicationProblemPlusJSONResponse struct {
+	externalRef0.ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetDeliveryChatThread401ApplicationProblemPlusJSONResponse) VisitGetDeliveryChatThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDeliveryChatThread403ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response GetDeliveryChatThread403ApplicationProblemPlusJSONResponse) VisitGetDeliveryChatThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDeliveryChatThread404ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response GetDeliveryChatThread404ApplicationProblemPlusJSONResponse) VisitGetDeliveryChatThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDeliveryChatThreaddefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	StatusCode int
+}
+
+func (response GetDeliveryChatThreaddefaultApplicationProblemPlusJSONResponse) VisitGetDeliveryChatThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostDeliveryChatMessageRequestObject struct {
+	Org      externalRef0.Org            `json:"org"`
+	Repo     externalRef0.Repo           `json:"repo"`
+	Number   externalRef0.DeliveryNumber `json:"number"`
+	ThreadID ThreadID                    `json:"thread"`
+	Body     *PostDeliveryChatMessageJSONRequestBody
+}
+
+type PostDeliveryChatMessageResponseObject interface {
+	VisitPostDeliveryChatMessageResponse(w http.ResponseWriter) error
+}
+
+type PostDeliveryChatMessage201ResponseHeaders struct {
+	ETag     string
+	Location string
+}
+
+type PostDeliveryChatMessage201JSONResponse struct {
+	Body    ChatMessage
+	Headers PostDeliveryChatMessage201ResponseHeaders
+}
+
+func (response PostDeliveryChatMessage201JSONResponse) VisitPostDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.Header().Set("Location", fmt.Sprint(response.Headers.Location))
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostDeliveryChatMessage400ApplicationProblemPlusJSONResponse struct {
+	externalRef0.ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response PostDeliveryChatMessage400ApplicationProblemPlusJSONResponse) VisitPostDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostDeliveryChatMessage401ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response PostDeliveryChatMessage401ApplicationProblemPlusJSONResponse) VisitPostDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostDeliveryChatMessage403ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response PostDeliveryChatMessage403ApplicationProblemPlusJSONResponse) VisitPostDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostDeliveryChatMessage404ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response PostDeliveryChatMessage404ApplicationProblemPlusJSONResponse) VisitPostDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostDeliveryChatMessage409ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response PostDeliveryChatMessage409ApplicationProblemPlusJSONResponse) VisitPostDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostDeliveryChatMessagedefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	StatusCode int
+}
+
+func (response PostDeliveryChatMessagedefaultApplicationProblemPlusJSONResponse) VisitPostDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDeliveryChatMessageRequestObject struct {
+	Org       externalRef0.Org            `json:"org"`
+	Repo      externalRef0.Repo           `json:"repo"`
+	Number    externalRef0.DeliveryNumber `json:"number"`
+	ThreadID  ThreadID                    `json:"thread"`
+	MessageID MessageID                   `json:"message"`
+	Params    DeleteDeliveryChatMessageParams
+}
+
+type DeleteDeliveryChatMessageResponseObject interface {
+	VisitDeleteDeliveryChatMessageResponse(w http.ResponseWriter) error
+}
+
+type DeleteDeliveryChatMessage204Response struct {
+}
+
+func (response DeleteDeliveryChatMessage204Response) VisitDeleteDeliveryChatMessageResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteDeliveryChatMessage401ApplicationProblemPlusJSONResponse struct {
+	externalRef0.ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteDeliveryChatMessage401ApplicationProblemPlusJSONResponse) VisitDeleteDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDeliveryChatMessage403ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response DeleteDeliveryChatMessage403ApplicationProblemPlusJSONResponse) VisitDeleteDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDeliveryChatMessage404ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response DeleteDeliveryChatMessage404ApplicationProblemPlusJSONResponse) VisitDeleteDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDeliveryChatMessage412ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response DeleteDeliveryChatMessage412ApplicationProblemPlusJSONResponse) VisitDeleteDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDeliveryChatMessage428ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response DeleteDeliveryChatMessage428ApplicationProblemPlusJSONResponse) VisitDeleteDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDeliveryChatMessagedefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	StatusCode int
+}
+
+func (response DeleteDeliveryChatMessagedefaultApplicationProblemPlusJSONResponse) VisitDeleteDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDeliveryChatMessageRequestObject struct {
+	Org       externalRef0.Org            `json:"org"`
+	Repo      externalRef0.Repo           `json:"repo"`
+	Number    externalRef0.DeliveryNumber `json:"number"`
+	ThreadID  ThreadID                    `json:"thread"`
+	MessageID MessageID                   `json:"message"`
+	Params    GetDeliveryChatMessageParams
+}
+
+type GetDeliveryChatMessageResponseObject interface {
+	VisitGetDeliveryChatMessageResponse(w http.ResponseWriter) error
+}
+
+type GetDeliveryChatMessage200ResponseHeaders struct {
+	ETag string
+}
+
+type GetDeliveryChatMessage200JSONResponse struct {
+	Body    ChatMessage
+	Headers GetDeliveryChatMessage200ResponseHeaders
+}
+
+func (response GetDeliveryChatMessage200JSONResponse) VisitGetDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDeliveryChatMessage304ResponseHeaders struct {
+	ETag string
+}
+
+type GetDeliveryChatMessage304Response struct {
+	Headers GetDeliveryChatMessage304ResponseHeaders
+}
+
+func (response GetDeliveryChatMessage304Response) VisitGetDeliveryChatMessageResponse(w http.ResponseWriter) error {
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(304)
+	return nil
+}
+
+type GetDeliveryChatMessage401ApplicationProblemPlusJSONResponse struct {
+	externalRef0.ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetDeliveryChatMessage401ApplicationProblemPlusJSONResponse) VisitGetDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDeliveryChatMessage403ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response GetDeliveryChatMessage403ApplicationProblemPlusJSONResponse) VisitGetDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDeliveryChatMessage404ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response GetDeliveryChatMessage404ApplicationProblemPlusJSONResponse) VisitGetDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDeliveryChatMessagedefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	StatusCode int
+}
+
+func (response GetDeliveryChatMessagedefaultApplicationProblemPlusJSONResponse) VisitGetDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EditDeliveryChatMessageRequestObject struct {
+	Org       externalRef0.Org            `json:"org"`
+	Repo      externalRef0.Repo           `json:"repo"`
+	Number    externalRef0.DeliveryNumber `json:"number"`
+	ThreadID  ThreadID                    `json:"thread"`
+	MessageID MessageID                   `json:"message"`
+	Params    EditDeliveryChatMessageParams
+	Body      *EditDeliveryChatMessageApplicationMergePatchPlusJSONRequestBody
+}
+
+type EditDeliveryChatMessageResponseObject interface {
+	VisitEditDeliveryChatMessageResponse(w http.ResponseWriter) error
+}
+
+type EditDeliveryChatMessage200ResponseHeaders struct {
+	ETag string
+}
+
+type EditDeliveryChatMessage200JSONResponse struct {
+	Body    ChatMessage
+	Headers EditDeliveryChatMessage200ResponseHeaders
+}
+
+func (response EditDeliveryChatMessage200JSONResponse) VisitEditDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EditDeliveryChatMessage400ApplicationProblemPlusJSONResponse struct {
+	externalRef0.ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response EditDeliveryChatMessage400ApplicationProblemPlusJSONResponse) VisitEditDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EditDeliveryChatMessage401ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response EditDeliveryChatMessage401ApplicationProblemPlusJSONResponse) VisitEditDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EditDeliveryChatMessage403ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response EditDeliveryChatMessage403ApplicationProblemPlusJSONResponse) VisitEditDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EditDeliveryChatMessage404ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response EditDeliveryChatMessage404ApplicationProblemPlusJSONResponse) VisitEditDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EditDeliveryChatMessage409ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response EditDeliveryChatMessage409ApplicationProblemPlusJSONResponse) VisitEditDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EditDeliveryChatMessage412ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response EditDeliveryChatMessage412ApplicationProblemPlusJSONResponse) VisitEditDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EditDeliveryChatMessage428ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response EditDeliveryChatMessage428ApplicationProblemPlusJSONResponse) VisitEditDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EditDeliveryChatMessagedefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	StatusCode int
+}
+
+func (response EditDeliveryChatMessagedefaultApplicationProblemPlusJSONResponse) VisitEditDeliveryChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// ListAgentConversationThreads A page of the viewer's own conversation with the agent, which only they read: its threads newest first, each with its messages in the order they were posted; takes org.read. Its updatesCursor is where the conversation's updates stood when the page was read: listAgentConversationUpdates after it answers every change the page may lack.
@@ -10939,25 +12165,25 @@ type StrictServerInterface interface {
 	// ListIssueChatThreads A page of the issue's chat, its comments: its threads newest first, each with its messages in the order they were posted; takes issues.read, on the issue, its repository or the organization. Its updatesCursor is where the chat's updates stood when the page was read: listIssueChatUpdates after it answers every change the page may lack.
 	// (GET /orgs/{org}/issues/{number}/chat)
 	ListIssueChatThreads(ctx context.Context, request ListIssueChatThreadsRequestObject) (ListIssueChatThreadsResponseObject, error)
-	// StartIssueChatThread Starts a thread on the issue's chat for the viewer, with its first message; takes issues.write, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	// StartIssueChatThread Starts a thread on the issue's chat for the viewer, with its first message; takes messages.post, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 	// (POST /orgs/{org}/issues/{number}/chat/threads)
 	StartIssueChatThread(ctx context.Context, request StartIssueChatThreadRequestObject) (StartIssueChatThreadResponseObject, error)
 	// GetIssueChatThread One of the issue's chat threads, with its messages in the order they were posted; takes issues.read, on the issue, its repository or the organization.
 	// (GET /orgs/{org}/issues/{number}/chat/threads/{thread})
 	GetIssueChatThread(ctx context.Context, request GetIssueChatThreadRequestObject) (GetIssueChatThreadResponseObject, error)
-	// UpdateIssueChatThread Resolves one of the issue's chat threads, or opens it again; takes issues.write for a thread the viewer started and issues.manage for another's, on the issue, its repository or the organization. The change names the thread's ETag in If-Match; without it, the answer is 428. A thread already so is answered as it is.
+	// UpdateIssueChatThread Resolves one of the issue's chat threads, or opens it again; takes messages.post for a thread the viewer started and messages.moderate for another's, on the issue, its repository or the organization. The change names the thread's ETag in If-Match; without it, the answer is 428. A thread already so is answered as it is.
 	// (PATCH /orgs/{org}/issues/{number}/chat/threads/{thread})
 	UpdateIssueChatThread(ctx context.Context, request UpdateIssueChatThreadRequestObject) (UpdateIssueChatThreadResponseObject, error)
-	// PostIssueChatMessage Posts a message to one of the issue's chat threads for the viewer; takes issues.write, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+	// PostIssueChatMessage Posts a message to one of the issue's chat threads for the viewer; takes messages.post, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
 	// (POST /orgs/{org}/issues/{number}/chat/threads/{thread}/messages)
 	PostIssueChatMessage(ctx context.Context, request PostIssueChatMessageRequestObject) (PostIssueChatMessageResponseObject, error)
-	// DeleteIssueChatMessage Deletes a message, which empties it and keeps its place in its thread, marked with who deleted it; takes issues.write for the viewer's own and issues.manage for another's, on the issue, its repository or the organization. The deletion names the message's ETag in If-Match; without it, the answer is 428. What a person answered an agent's plan with answers 409 while the agent works on the issue (message.plan_reply).
+	// DeleteIssueChatMessage Deletes a message, which empties it and keeps its place in its thread, marked with who deleted it; takes messages.post for the viewer's own and messages.moderate for another's, on the issue, its repository or the organization. The deletion names the message's ETag in If-Match; without it, the answer is 428. What a person answered an agent's plan with answers 409 while the agent works on the issue (message.plan_reply).
 	// (DELETE /orgs/{org}/issues/{number}/chat/threads/{thread}/messages/{message})
 	DeleteIssueChatMessage(ctx context.Context, request DeleteIssueChatMessageRequestObject) (DeleteIssueChatMessageResponseObject, error)
 	// GetIssueChatMessage One of the messages of one of the issue's chat threads; takes issues.read, on the issue, its repository or the organization.
 	// (GET /orgs/{org}/issues/{number}/chat/threads/{thread}/messages/{message})
 	GetIssueChatMessage(ctx context.Context, request GetIssueChatMessageRequestObject) (GetIssueChatMessageResponseObject, error)
-	// EditIssueChatMessage Changes the body of one of the viewer's messages; takes issues.write, on the issue, its repository or the organization, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409, and so does an agent's plan (message.plan), whose agent posts a new version instead, and what a person answered a plan with, while its agent works on the issue (message.plan_reply).
+	// EditIssueChatMessage Changes the body of one of the viewer's messages; takes messages.post, on the issue, its repository or the organization, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409, and so does an agent's plan (message.plan), whose agent posts a new version instead, and what a person answered a plan with, while its agent works on the issue (message.plan_reply).
 	// (PATCH /orgs/{org}/issues/{number}/chat/threads/{thread}/messages/{message})
 	EditIssueChatMessage(ctx context.Context, request EditIssueChatMessageRequestObject) (EditIssueChatMessageResponseObject, error)
 	// ListIssueChatUpdates The changes to the issue's chat after a cursor, in order, each with its thread and message as they are now; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
@@ -11044,6 +12270,24 @@ type StrictServerInterface interface {
 	// ListRepositoryConversationUpdates The changes to the viewer's conversation about the repository after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is.
 	// (GET /orgs/{org}/repos/{repo}/conversation/updates)
 	ListRepositoryConversationUpdates(ctx context.Context, request ListRepositoryConversationUpdatesRequestObject) (ListRepositoryConversationUpdatesResponseObject, error)
+	// StartDeliveryChatThread Starts a thread on the delivery's chat for the viewer, with its first message; takes messages.post. A delivery's threads point at no file and ask no agents, so an anchor or an asked agent answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	// (POST /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads)
+	StartDeliveryChatThread(ctx context.Context, request StartDeliveryChatThreadRequestObject) (StartDeliveryChatThreadResponseObject, error)
+	// GetDeliveryChatThread One of the delivery's chat threads, with its messages in the order they were posted; takes repo.read.
+	// (GET /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread})
+	GetDeliveryChatThread(ctx context.Context, request GetDeliveryChatThreadRequestObject) (GetDeliveryChatThreadResponseObject, error)
+	// PostDeliveryChatMessage Posts a message to one of the delivery's chat threads for the viewer; takes messages.post. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+	// (POST /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread}/messages)
+	PostDeliveryChatMessage(ctx context.Context, request PostDeliveryChatMessageRequestObject) (PostDeliveryChatMessageResponseObject, error)
+	// DeleteDeliveryChatMessage Deletes a message, which empties it and keeps its place in its thread, marked with who deleted it; takes messages.post for the viewer's own and messages.moderate for another's. The deletion names the message's ETag in If-Match; without it, the answer is 428.
+	// (DELETE /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread}/messages/{message})
+	DeleteDeliveryChatMessage(ctx context.Context, request DeleteDeliveryChatMessageRequestObject) (DeleteDeliveryChatMessageResponseObject, error)
+	// GetDeliveryChatMessage One of the messages of one of the delivery's chat threads; takes repo.read.
+	// (GET /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread}/messages/{message})
+	GetDeliveryChatMessage(ctx context.Context, request GetDeliveryChatMessageRequestObject) (GetDeliveryChatMessageResponseObject, error)
+	// EditDeliveryChatMessage Changes the body of one of the viewer's messages; takes messages.post, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409.
+	// (PATCH /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread}/messages/{message})
+	EditDeliveryChatMessage(ctx context.Context, request EditDeliveryChatMessageRequestObject) (EditDeliveryChatMessageResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -12809,6 +14053,207 @@ func (sh *strictHandler) ListRepositoryConversationUpdates(w http.ResponseWriter
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListRepositoryConversationUpdatesResponseObject); ok {
 		if err := validResponse.VisitListRepositoryConversationUpdatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartDeliveryChatThread operation middleware
+func (sh *strictHandler) StartDeliveryChatThread(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber) {
+	var request StartDeliveryChatThreadRequestObject
+
+	request.Org = org
+	request.Repo = repo
+	request.Number = number
+
+	var body StartDeliveryChatThreadJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.StartDeliveryChatThread(ctx, request.(StartDeliveryChatThreadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartDeliveryChatThread")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartDeliveryChatThreadResponseObject); ok {
+		if err := validResponse.VisitStartDeliveryChatThreadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDeliveryChatThread operation middleware
+func (sh *strictHandler) GetDeliveryChatThread(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID, params GetDeliveryChatThreadParams) {
+	var request GetDeliveryChatThreadRequestObject
+
+	request.Org = org
+	request.Repo = repo
+	request.Number = number
+	request.ThreadID = threadID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetDeliveryChatThread(ctx, request.(GetDeliveryChatThreadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDeliveryChatThread")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDeliveryChatThreadResponseObject); ok {
+		if err := validResponse.VisitGetDeliveryChatThreadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostDeliveryChatMessage operation middleware
+func (sh *strictHandler) PostDeliveryChatMessage(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID) {
+	var request PostDeliveryChatMessageRequestObject
+
+	request.Org = org
+	request.Repo = repo
+	request.Number = number
+	request.ThreadID = threadID
+
+	var body PostDeliveryChatMessageJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PostDeliveryChatMessage(ctx, request.(PostDeliveryChatMessageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostDeliveryChatMessage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostDeliveryChatMessageResponseObject); ok {
+		if err := validResponse.VisitPostDeliveryChatMessageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteDeliveryChatMessage operation middleware
+func (sh *strictHandler) DeleteDeliveryChatMessage(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID, messageID MessageID, params DeleteDeliveryChatMessageParams) {
+	var request DeleteDeliveryChatMessageRequestObject
+
+	request.Org = org
+	request.Repo = repo
+	request.Number = number
+	request.ThreadID = threadID
+	request.MessageID = messageID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteDeliveryChatMessage(ctx, request.(DeleteDeliveryChatMessageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteDeliveryChatMessage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteDeliveryChatMessageResponseObject); ok {
+		if err := validResponse.VisitDeleteDeliveryChatMessageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDeliveryChatMessage operation middleware
+func (sh *strictHandler) GetDeliveryChatMessage(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID, messageID MessageID, params GetDeliveryChatMessageParams) {
+	var request GetDeliveryChatMessageRequestObject
+
+	request.Org = org
+	request.Repo = repo
+	request.Number = number
+	request.ThreadID = threadID
+	request.MessageID = messageID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetDeliveryChatMessage(ctx, request.(GetDeliveryChatMessageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDeliveryChatMessage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDeliveryChatMessageResponseObject); ok {
+		if err := validResponse.VisitGetDeliveryChatMessageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EditDeliveryChatMessage operation middleware
+func (sh *strictHandler) EditDeliveryChatMessage(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID, messageID MessageID, params EditDeliveryChatMessageParams) {
+	var request EditDeliveryChatMessageRequestObject
+
+	request.Org = org
+	request.Repo = repo
+	request.Number = number
+	request.ThreadID = threadID
+	request.MessageID = messageID
+	request.Params = params
+
+	var body EditDeliveryChatMessageApplicationMergePatchPlusJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.EditDeliveryChatMessage(ctx, request.(EditDeliveryChatMessageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EditDeliveryChatMessage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EditDeliveryChatMessageResponseObject); ok {
+		if err := validResponse.VisitEditDeliveryChatMessageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

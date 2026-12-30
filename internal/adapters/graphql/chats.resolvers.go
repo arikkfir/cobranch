@@ -113,6 +113,42 @@ func (r *mutationResolver) ResolveIssueChatThread(ctx context.Context, organizat
 	return r.resolveThread(ctx, v, subj, threadID, resolved, expectedVersion)
 }
 
+// StartDeliveryChatThread is the resolver for the startDeliveryChatThread field.
+func (r *mutationResolver) StartDeliveryChatThread(ctx context.Context, repositoryID string, number int, input models.ChatThreadInput) (*models.ChatThread, error) {
+	v, subj, err := r.deliveryChatOf(ctx, repositoryID, number)
+	if err != nil {
+		return nil, err
+	}
+	return r.startThread(ctx, v, subj, input)
+}
+
+// PostDeliveryChatMessage is the resolver for the postDeliveryChatMessage field.
+func (r *mutationResolver) PostDeliveryChatMessage(ctx context.Context, repositoryID string, number int, threadID string, input models.ChatMessageInput) (*models.ChatMessage, error) {
+	v, subj, err := r.deliveryChatOf(ctx, repositoryID, number)
+	if err != nil {
+		return nil, err
+	}
+	return r.postMessage(ctx, v, subj, threadID, input)
+}
+
+// EditDeliveryChatMessage is the resolver for the editDeliveryChatMessage field.
+func (r *mutationResolver) EditDeliveryChatMessage(ctx context.Context, repositoryID string, number int, threadID string, messageID string, body string, expectedVersion *int) (*models.ChatMessage, error) {
+	v, subj, err := r.deliveryChatOf(ctx, repositoryID, number)
+	if err != nil {
+		return nil, err
+	}
+	return r.editMessage(ctx, v, subj, threadID, messageID, body, expectedVersion)
+}
+
+// DeleteDeliveryChatMessage is the resolver for the deleteDeliveryChatMessage field.
+func (r *mutationResolver) DeleteDeliveryChatMessage(ctx context.Context, repositoryID string, number int, threadID string, messageID string, expectedVersion *int) (bool, error) {
+	v, subj, err := r.deliveryChatOf(ctx, repositoryID, number)
+	if err != nil {
+		return false, err
+	}
+	return r.deleteMessage(ctx, v, subj, threadID, messageID, expectedVersion)
+}
+
 // Chat is the resolver for the chat field.
 func (r *repositoryResolver) Chat(ctx context.Context, obj *models.Repository, branch *string, archivedBranchID *string, first int, after *string) (*models.ChatPage, error) {
 	v, repoID, err := repoOf(ctx, obj)

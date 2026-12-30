@@ -11,6 +11,7 @@ import (
 
 	"cobranch.dev/db/migrations"
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/issues"
 )
 
@@ -28,7 +29,7 @@ func TestIssueShare(t *testing.T) {
 	t.Parallel()
 	f := newAttachedFixture(t)
 	ctx := context.Background()
-	read, write := []string{issues.PermRead}, []string{issues.PermRead, issues.PermWrite}
+	read, write := []string{issues.PermRead}, []string{issues.PermRead, issues.PermWrite, chats.PermPost}
 	for _, step := range []struct {
 		name string
 		do   func() error

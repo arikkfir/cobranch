@@ -55,6 +55,15 @@ components:
       schema:
         type: integer
         minimum: 1
+    deliveryNumber:
+      name: number
+      in: path
+      required: true
+      description: The delivery's number in its repository.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
     number:
       name: number
       in: path
@@ -1609,8 +1618,8 @@ components:
         viewerPermissions:
           type: array
           description: >-
-            Which of issues.read, issues.write and issues.manage the viewer holds on it: on the issue itself, on its
-            repository or at the organization.
+            Which of issues.read, issues.write, issues.manage, messages.post and messages.moderate the viewer holds on
+            it: on the issue itself, on its repository or at the organization.
           items:
             type: string
         group:

@@ -20,6 +20,7 @@ import (
 	"cobranch.dev/internal/adapters/rest/issuesapi"
 	"cobranch.dev/internal/services/artifacts"
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/issues"
 )
 
@@ -152,7 +153,7 @@ func issueTag(i issues.Issue) string {
 	if i.Repository == nil { // one its viewer doesn't read
 		tag += "-r"
 	}
-	if !slices.Equal(i.ViewerPermissions, []string{issues.PermRead, issues.PermWrite, issues.PermManage}) {
+	if !slices.Equal(i.ViewerPermissions, []string{issues.PermRead, issues.PermWrite, issues.PermManage, chats.PermPost, chats.PermModerate}) {
 		h := fnv.New32a()
 		_, _ = fmt.Fprintln(h, i.ViewerPermissions) // a hash's Write never fails
 		tag += "-v" + strconv.FormatUint(uint64(h.Sum32()), 36)

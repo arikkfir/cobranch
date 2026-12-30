@@ -53,6 +53,8 @@ func (f *askFixture) subject(t *testing.T, kind chats.Kind) chats.Subject {
 		return f.feature
 	case chats.KindIssue:
 		return f.issue
+	case chats.KindDelivery:
+		return f.store.SetDelivery(chats.Subject{OrgID: f.org, RepoID: f.repo, Number: 1, OrgSlug: "acme", RepoSlug: "website"})
 	}
 	return f.mine(t, f.mem, kind)
 }
@@ -147,6 +149,8 @@ func TestAskRefused(t *testing.T) {
 			agent: func(f *askFixture) uuid.UUID { return f.reader }, wantErr: invalid("ask.readonly")},
 		{name: "an agent that reads the branch's chat but can't post there", kind: chats.KindBranch, viewer: func(f *askFixture) chats.Viewer { return f.mem },
 			agent: func(f *askFixture) uuid.UUID { return f.reader }, wantErr: invalid("ask.readonly")},
+		{name: "an agent on a delivery", kind: chats.KindDelivery, viewer: func(f *askFixture) chats.Viewer { return f.mem },
+			agent: func(f *askFixture) uuid.UUID { return f.agent }, wantErr: invalid("ask.unavailable")},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

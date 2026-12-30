@@ -1,8 +1,9 @@
-// Package chats holds the chats on branches and issues: every branch carries a chat of threads of Markdown messages, a
+// Package chats holds the chats on branches, issues and deliveries: every branch carries a chat of threads of Markdown messages, a
 // thread perhaps anchored to lines of a file at a commit, which its viewers follow live
 // (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "Branch chats"), and an
 // issue's comments are a chat of its own, whose threads point at no file
-// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issues.mdx, "Comments"). Beside them, each
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issues.mdx, "Comments"), as are a delivery's
+// messages. Beside them, each
 // person has a private conversation, a chat only they read, about their organization, each of its repositories and
 // each of its agents (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/conversations.mdx).
 package chats
@@ -22,7 +23,8 @@ import (
 	"cobranch.dev/internal/services/orgs"
 )
 
-// The permissions a branch's chat takes, on the repository.
+// The permissions a chat takes: on the repository for a branch's or a delivery's, and on the issue, on its repository or
+// at the organization for an issue's.
 const (
 	// PermPost starts threads and posts messages, and resolves, opens again, edits and deletes the viewer's own.
 	PermPost = code.PermPostMessages
@@ -30,15 +32,8 @@ const (
 	PermModerate = "messages.moderate"
 )
 
-// The permissions an issue's chat takes, at the organization or on the issue's repository: the issues' own,
-// issues.PermRead, issues.PermWrite and
-// issues.PermManage, named here so that the issues service may use this one. Reading the issue reads its chat, writing
-// it posts there as messages.post does, and managing it moderates there.
-const (
-	permIssueRead     = "issues.read"
-	permIssuePost     = "issues.write"
-	permIssueModerate = "issues.manage"
-)
+// permIssueRead reads an issue and its chat: issues.PermRead, named here so that the issues service may use this one.
+const permIssueRead = "issues.read"
 
 // Viewer is who an operation runs for: a signed-in user, or the user or API key a credential acts as.
 type Viewer = auth.User
@@ -49,31 +44,33 @@ type Principal = code.Principal
 // Kind is what a chat belongs to.
 type Kind string
 
-// The kinds of chats: a branch's and an issue's, which their subjects' readers share, and a person's private
-// conversations about an organization, one of its repositories or one of its agents.
+// The kinds of chats: a branch's, an issue's and a delivery's, which their subjects' readers share, and a person's
+// private conversations about an organization, one of its repositories or one of its agents.
 const (
 	KindBranch       Kind = "branch"
 	KindIssue        Kind = "issue"
+	KindDelivery     Kind = "delivery"
 	KindOrganization Kind = "organization"
 	KindRepository   Kind = "repository"
 	KindAgent        Kind = "agent"
 )
 
 // Subject is what a chat belongs to: one of a repository's branches, by its row, so a branch archived and pushed again
-// is another, with a chat of its own; one of an organization's issues, whose comments it holds; or a person's private
+// is another, with a chat of its own; one of an organization's issues, whose comments it holds; one of a repository's deliveries; or a person's private
 // conversation about the organization, one of its repositories or one of its agents. The service answers it to a
 // viewer who reads the repository or the issue, or whose conversation it is and who reads what it is about, and every
 // operation on it checks that again.
 type Subject struct {
 	OrgID uuid.UUID
-	// RepoID is the branch's repository, or the repository a conversation is about; uuid.Nil otherwise.
+	// RepoID is the branch's or the delivery's repository, or the repository a conversation is about; uuid.Nil otherwise.
 	RepoID uuid.UUID
 	// BranchID is the branch's; uuid.Nil for any other chat.
 	BranchID uuid.UUID
-	// Branch is the branch's name, without refs/heads/, or for a repository's conversation its default branch, where
-	// its messages' relative links lead.
+	// Branch is the branch's name, without refs/heads/, or for a repository's conversation its default branch and for a
+	// delivery the branch it delivers, where its messages' relative links lead; empty for a delivery of tags.
 	Branch string
-	// Head is the object that branch is at; empty for a repository without it.
+	// Head is the object that branch is at, or the commit a delivery delivers; empty for a repository or a delivery
+	// without it.
 	Head string
 	// HeadAuthorID and HeadPusherID are who is behind the commit the branch is at: its author's principal and the
 	// pusher who first brought it, whose approvals of it don't count and who settle its review comments; uuid.Nil
@@ -86,10 +83,13 @@ type Subject struct {
 	// IssueRepoID is the repository the issue belongs to, where its chat's permissions are held too; uuid.Nil for
 	// any other chat.
 	IssueRepoID uuid.UUID
-	// Number is the issue's number in its organization, and IssueIdentifier its identifier, such as ACME-42.
+	// DeliveryID and EnvironmentID are the delivery's and its environment's; uuid.Nil for any other chat.
+	DeliveryID, EnvironmentID uuid.UUID
+	// Number is the issue's number in its organization, or the delivery's in its repository, and IssueIdentifier the
+	// issue's identifier, such as ACME-42.
 	Number          int
 	IssueIdentifier string
-	// ConversationID is a private conversation's (ConversationID); uuid.Nil for a branch's chat or an issue's.
+	// ConversationID is a private conversation's (ConversationID); uuid.Nil for a shared chat.
 	ConversationID uuid.UUID
 	// OwnerID is the principal whose private conversation it is, who alone reads it; uuid.Nil for a shared chat.
 	OwnerID uuid.UUID
@@ -103,13 +103,15 @@ type Subject struct {
 	RepoSlug string
 }
 
-// ID is the subject's own ID, its branch's, its issue's or its conversation's, which its chat's events name.
+// ID is the subject's own ID, its branch's, its issue's, its delivery's or its conversation's, which its chat's events name.
 func (s Subject) ID() uuid.UUID {
 	switch {
 	case s.ConversationID != uuid.Nil:
 		return s.ConversationID
 	case s.IssueID != uuid.Nil:
 		return s.IssueID
+	case s.DeliveryID != uuid.Nil:
+		return s.DeliveryID
 	}
 	return s.BranchID
 }
@@ -125,6 +127,8 @@ func (s Subject) Kind() Kind {
 		return KindOrganization
 	case s.IssueID != uuid.Nil:
 		return KindIssue
+	case s.DeliveryID != uuid.Nil:
+		return KindDelivery
 	}
 	return KindBranch
 }
@@ -141,7 +145,7 @@ func (s Subject) Private() bool {
 
 // MessagePath is the address of message m on the Console's page that shows the subject's chat, from the Console's
 // root: the branch's page, on Files changed for a thread on lines, which the diff shows beside them; the archived
-// branch's, by its ID, since its name is free for another; the issue's; the organization's or the repository's page
+// branch's, by its ID, since its name is free for another; the issue's; the delivery's; the organization's or the repository's page
 // for a conversation about it, the agent's for one with it. The fragment #message- and m's ID ends it, which that page
 // opens, or the Conversation page it leads to: the conversation opens at m, and a diff that shows m's thread opens it
 // there too.
@@ -151,6 +155,8 @@ func (s Subject) MessagePath(m Message) string {
 	switch s.Kind() {
 	case KindIssue:
 		page = org + "/issues/" + url.PathEscape(cmp.Or(s.IssueIdentifier, strconv.Itoa(s.Number)))
+	case KindDelivery:
+		page = org + "/" + url.PathEscape(s.RepoSlug) + "/environments/" + s.EnvironmentID.String() + "/" + strconv.Itoa(s.Number)
 	case KindOrganization:
 		page = org
 	case KindRepository:
@@ -260,6 +266,8 @@ type Message struct {
 	// ReviewID is the review that sent it as its reply to the thread; nil for a message posted on its own, for a
 	// review's comment, whose thread names the review instead, and once the review is gone.
 	ReviewID *uuid.UUID
+	// AnsweredMessageID is the message of its thread it answers; nil for the thread's first message, which answers none.
+	AnsweredMessageID *uuid.UUID
 	// Version counts its changes from 1: it is its ETag, which an edit or a deletion names.
 	Version int64
 }
@@ -273,10 +281,12 @@ type ArtifactRef struct {
 	Kind  string
 }
 
-// MessageContent is what a new message says: its Markdown, and the artifact it names, uuid.Nil for none.
+// MessageContent is what a new message says: its Markdown, the artifact it names, uuid.Nil for none, and the message of
+// its thread it answers, uuid.Nil for the thread's first.
 type MessageContent struct {
-	Body       string
-	ArtifactID uuid.UUID
+	Body              string
+	ArtifactID        uuid.UUID
+	AnsweredMessageID uuid.UUID
 }
 
 // TaskRef names an agent's task: its ID, and its number in its organization.
@@ -310,7 +320,8 @@ type Page struct {
 // UpdateKind is what changed in a chat.
 type UpdateKind string
 
-// The changes to a chat. Each is event chat.<kind>, whose subject is the chat's branch or issue.
+// The changes to a chat. Each is event chat.<kind>, whose subject is the chat's branch, issue, delivery or
+// conversation.
 const (
 	ThreadStarted  UpdateKind = "thread.started"
 	MessagePosted  UpdateKind = "message.posted"
@@ -362,6 +373,9 @@ type MessageInput struct {
 	// ArtifactID names an artifact of the organization, which the poster reads, as the message's card; uuid.Nil for
 	// none.
 	ArtifactID uuid.UUID
+	// AnsweredMessageID names the message of the thread it answers, a deleted one too; uuid.Nil answers the thread's
+	// first message.
+	AnsweredMessageID uuid.UUID
 }
 
 // The versions an edit, a deletion or a resolution names that are no message's or thread's own.
@@ -386,6 +400,9 @@ var ErrIDTaken = errors.New("another thread or message has this ID")
 // ErrBranchArchived is a review's comments for the chat of a branch archived meanwhile: an archived branch takes no
 // review, though its chat stays open.
 var ErrBranchArchived = errors.New("the branch is archived; it takes no review")
+
+// ErrNoAnswered is a message that answers one its thread doesn't have.
+var ErrNoAnswered = &orgs.ValidationError{Field: "answeredMessageID", Code: "message.not_found", Message: "the thread has no such message to answer"}
 
 // ErrDeleted is an edit of a message that was deleted.
 var ErrDeleted = errors.New("the message was deleted")

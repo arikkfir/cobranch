@@ -439,7 +439,7 @@ paths:
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
-        - $ref: "#/components/parameters/deliveryNumber"
+        - $ref: "common.yaml#/components/parameters/deliveryNumber"
         - $ref: "common.yaml#/components/parameters/ifNoneMatch"
       responses:
         "200":
@@ -473,7 +473,7 @@ paths:
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
-        - $ref: "#/components/parameters/deliveryNumber"
+        - $ref: "common.yaml#/components/parameters/deliveryNumber"
       responses:
         "200":
           description: The delivery's roots.
@@ -499,7 +499,7 @@ paths:
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
-        - $ref: "#/components/parameters/deliveryNumber"
+        - $ref: "common.yaml#/components/parameters/deliveryNumber"
         - $ref: "common.yaml#/components/parameters/fromLine"
         - $ref: "common.yaml#/components/parameters/lineCount"
       responses:
@@ -528,7 +528,7 @@ paths:
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
-        - $ref: "#/components/parameters/deliveryNumber"
+        - $ref: "common.yaml#/components/parameters/deliveryNumber"
         - name: root
           in: path
           required: true
@@ -585,7 +585,7 @@ paths:
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
-        - $ref: "#/components/parameters/deliveryNumber"
+        - $ref: "common.yaml#/components/parameters/deliveryNumber"
         - name: Last-Event-ID
           in: header
           required: false
@@ -629,7 +629,7 @@ paths:
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
-        - $ref: "#/components/parameters/deliveryNumber"
+        - $ref: "common.yaml#/components/parameters/deliveryNumber"
       responses:
         "202":
           description: The delivery, queued; Location names it, where it reports how it goes.
@@ -662,7 +662,7 @@ paths:
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
-        - $ref: "#/components/parameters/deliveryNumber"
+        - $ref: "common.yaml#/components/parameters/deliveryNumber"
         - name: root
           in: query
           description: The name of the root this render is of, among the delivery's roots; `*` for the one root of a delivery to a target that lists none. Without it the render is the whole delivery's, which the one pod of a delivery that an older version started uploads.
@@ -715,7 +715,7 @@ paths:
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
-        - $ref: "#/components/parameters/deliveryNumber"
+        - $ref: "common.yaml#/components/parameters/deliveryNumber"
         - name: audience
           in: query
           required: true
@@ -756,7 +756,7 @@ paths:
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
-        - $ref: "#/components/parameters/deliveryNumber"
+        - $ref: "common.yaml#/components/parameters/deliveryNumber"
       requestBody:
         required: true
         content:
@@ -791,7 +791,7 @@ paths:
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
-        - $ref: "#/components/parameters/deliveryNumber"
+        - $ref: "common.yaml#/components/parameters/deliveryNumber"
         - $ref: "common.yaml#/components/parameters/ifNoneMatch"
       responses:
         "200":
@@ -826,7 +826,7 @@ paths:
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
-        - $ref: "#/components/parameters/deliveryNumber"
+        - $ref: "common.yaml#/components/parameters/deliveryNumber"
       requestBody:
         required: true
         content:
@@ -861,7 +861,7 @@ paths:
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
-        - $ref: "#/components/parameters/deliveryNumber"
+        - $ref: "common.yaml#/components/parameters/deliveryNumber"
         - $ref: "common.yaml#/components/parameters/ifNoneMatch"
       responses:
         "200":
@@ -896,7 +896,7 @@ paths:
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
-        - $ref: "#/components/parameters/deliveryNumber"
+        - $ref: "common.yaml#/components/parameters/deliveryNumber"
       requestBody:
         required: true
         content:
@@ -931,7 +931,7 @@ paths:
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
-        - $ref: "#/components/parameters/deliveryNumber"
+        - $ref: "common.yaml#/components/parameters/deliveryNumber"
         - $ref: "common.yaml#/components/parameters/ifNoneMatch"
       responses:
         "200":
@@ -966,7 +966,7 @@ paths:
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
-        - $ref: "#/components/parameters/deliveryNumber"
+        - $ref: "common.yaml#/components/parameters/deliveryNumber"
       requestBody:
         required: true
         content:
@@ -1004,15 +1004,6 @@ components:
       schema:
         type: string
         format: uuid
-    deliveryNumber:
-      name: number
-      in: path
-      required: true
-      description: The delivery's number in its repository.
-      schema:
-        type: integer
-        format: int64
-        minimum: 1
   schemas:
     DeliveryIDToken:
       type: object

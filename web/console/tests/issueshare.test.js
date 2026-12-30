@@ -117,9 +117,9 @@ test("an issue whose repository the viewer can't read says so", () => {
   assert.ok(facts.some((f) => f && f.textContent === "RepositoryOne you can’t read"), facts.map((f) => f?.textContent).join(" | "));
 });
 
-test("whoever writes the issue comments on it, with a role on it alone too", async (t) => {
+test("whoever posts on the issue comments on it, with a role on it alone too", async (t) => {
   const org = { slug: "acme", viewerPermissions: ["org.view", "org.read"], viewerIssuePermissions: ["issues.read"] };
-  for (const [name, permissions, post] of [["an editor", ["issues.read", "issues.write"], true], ["a reader", ["issues.read"], false]]) {
+  for (const [name, permissions, post] of [["an editor", ["issues.read", "issues.write", "messages.post"], true], ["a reader", ["issues.read"], false]]) {
     await t.test(name, async () => {
       answers["/orgs/acme/issues/2"] = { ...issue, viewerPermissions: permissions };
       const conversation = await subject({ org, can: () => false, sub: "ACME-2" });

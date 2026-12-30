@@ -40,7 +40,7 @@ var (
 	ArtifactLister = orgs.Role{ID: auth.RoleArtifactLister, Name: "Artifact lister", BuiltIn: true, Permissions: []string{"artifacts.list"}}
 	// The built-in issue roles migration 185 writes.
 	IssueReader = orgs.Role{ID: auth.RoleIssueReader, Name: "Issue reader", BuiltIn: true, Permissions: []string{"issues.read"}}
-	IssueEditor = orgs.Role{ID: auth.RoleIssueEditor, Name: "Issue editor", BuiltIn: true, Permissions: []string{"issues.read", "issues.write"}}
+	IssueEditor = orgs.Role{ID: auth.RoleIssueEditor, Name: "Issue editor", BuiltIn: true, Permissions: []string{"issues.read", "issues.write", "messages.post"}}
 	// The roles Anonymous holds, which migration 94 writes: at a public organization and on a public repository.
 	Visitor      = orgs.Role{ID: auth.RoleVisitor, Name: "Visitor", BuiltIn: true, Permissions: []string{"org.view"}}
 	PublicReader = orgs.Role{ID: auth.RolePublicReader, Name: "Public reader", BuiltIn: true, Permissions: []string{"issues.read", "repo.read"}}

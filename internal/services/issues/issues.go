@@ -213,7 +213,7 @@ type Issue struct {
 	ClosedAt *time.Time
 	// Version counts its changes from 1: it is its ETag, which a change names to refuse one made meanwhile.
 	Version int64
-	// ViewerPermissions are which of issues.read, issues.write and issues.manage its viewer holds on it, through a role on
+	// ViewerPermissions are which of issues.read, issues.write, issues.manage, messages.post and messages.moderate its viewer holds on it, through a role on
 	// it, on its repository or at the organization. The service sets them.
 	ViewerPermissions []string
 	// Group is the value of each group a grouped list lists it under, one for each level of the grouping. It is empty

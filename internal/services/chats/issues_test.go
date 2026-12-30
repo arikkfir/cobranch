@@ -11,6 +11,7 @@ import (
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/chats/chatstest"
+	"cobranch.dev/internal/services/orgs"
 	"cobranch.dev/internal/services/orgs/orgstest"
 	"cobranch.dev/internal/services/repos"
 )
@@ -126,6 +127,23 @@ type issueOp struct {
 	wantErr error
 }
 
+// holding is Gus, holding role on the issue's repository.
+func holding(role uuid.UUID) func(f *issueFixture) chats.Viewer {
+	return func(f *issueFixture) chats.Viewer {
+		f.grants.o.Grant(f.gus.ID, role, auth.ScopeRepository, f.website)
+		return f.gus
+	}
+}
+
+// holdingAlone is Gus, holding permissions alone on the issue's repository.
+func holdingAlone(permissions ...string) func(f *issueFixture) chats.Viewer {
+	return func(f *issueFixture) chats.Viewer {
+		role := orgs.Role{ID: uuid.New(), Name: "Commenter", Permissions: permissions}
+		f.grants.o.RepositoryRoles = append(f.grants.o.RepositoryRoles, role)
+		return holding(role.ID)(f)
+	}
+}
+
 func TestIssueChanges(t *testing.T) {
 	post := func(ctx context.Context, f *issueFixture, v chats.Viewer, th chats.Thread) error {
 		_, err := f.service.Post(ctx, v, f.issue, th.ID, chats.MessageInput{Body: "Agreed"})
@@ -145,12 +163,6 @@ func TestIssueChanges(t *testing.T) {
 	mem := func(f *issueFixture) chats.Viewer { return f.mem }
 	oz := func(f *issueFixture) chats.Viewer { return f.oz }
 	gus := func(f *issueFixture) chats.Viewer { return f.gus }
-	holding := func(role uuid.UUID) func(f *issueFixture) chats.Viewer {
-		return func(f *issueFixture) chats.Viewer {
-			f.grants.o.Grant(f.gus.ID, role, auth.ScopeRepository, f.website)
-			return f.gus
-		}
-	}
 	tests := []issueOp{
 		{name: "an owner replies", viewer: oz, do: post},
 		{name: "a guest replies", viewer: gus, do: post, wantErr: auth.ErrForbidden},
@@ -161,6 +173,11 @@ func TestIssueChanges(t *testing.T) {
 		{name: "its starter resolves", viewer: mem, do: resolve},
 		{name: "an owner resolves", viewer: oz, do: resolve},
 		{name: "a reader replies", viewer: holding(auth.RoleReader), do: post, wantErr: auth.ErrForbidden},
+		{name: "a holder of messages.post alone replies", viewer: holdingAlone(chats.PermPost), do: post, wantErr: auth.ErrForbidden},
+		{name: "a holder of issues.write without messages.post replies", viewer: holdingAlone("issues.read", "issues.write"), do: post, wantErr: auth.ErrForbidden},
+		{name: "a holder of messages.post who reads the issues replies", viewer: holdingAlone("issues.read", chats.PermPost), do: post},
+		{name: "a holder of issues.manage without messages.moderate deletes", viewer: holdingAlone("issues.read", "issues.manage", chats.PermPost), do: remove, wantErr: auth.ErrForbidden},
+		{name: "a holder of messages.moderate deletes", viewer: holdingAlone("issues.read", chats.PermPost, chats.PermModerate), do: remove},
 		{name: "a maintainer deletes", viewer: holding(auth.RoleMaintainer), do: remove},
 		{name: "a maintainer of another repository deletes", viewer: func(f *issueFixture) chats.Viewer {
 			docs := uuid.New()

@@ -9,6 +9,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/orgs"
 )
 
@@ -29,7 +30,7 @@ var roles = map[Role]struct {
 	permissions []string
 }{
 	RoleReader: {auth.RoleIssueReader, []string{PermRead}},
-	RoleEditor: {auth.RoleIssueEditor, []string{PermRead, PermWrite}},
+	RoleEditor: {auth.RoleIssueEditor, []string{PermRead, PermWrite, chats.PermPost}},
 }
 
 // RoleOf is the name of the built-in role of id; false for a role that isn't an issue's.

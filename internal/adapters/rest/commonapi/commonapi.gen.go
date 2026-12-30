@@ -1854,7 +1854,7 @@ type Issue struct {
 	// Version Counts its changes from 1; its ETag.
 	Version int64 `json:"version"`
 
-	// ViewerPermissions Which of issues.read, issues.write and issues.manage the viewer holds on it: on the issue itself, on its repository or at the organization.
+	// ViewerPermissions Which of issues.read, issues.write, issues.manage, messages.post and messages.moderate the viewer holds on it: on the issue itself, on its repository or at the organization.
 	ViewerPermissions []string `json:"viewerPermissions"`
 }
 
@@ -2967,6 +2967,9 @@ type ArtifactID = openapi_types.UUID
 
 // BranchName defines model for branchName.
 type BranchName = string
+
+// DeliveryNumber defines model for deliveryNumber.
+type DeliveryNumber = int64
 
 // FromLine defines model for fromLine.
 type FromLine = int

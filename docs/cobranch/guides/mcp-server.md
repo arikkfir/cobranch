@@ -147,7 +147,7 @@ A log tool answers a log's last 200 lines as `text`, or 200 from line `fromLine`
 
 ### Conversation and reviews
 
-A branch's chat is its review comments and discussion, and an issue's chat is its comments: threads of Markdown messages, some on lines of a file. Each person also has conversations of their own, about an organization, a repository or with an agent, which only they read. Each holder of a chat has its own tools, by the same names.
+A branch's chat is its review comments and discussion, an issue's chat is its comments, and a delivery has messages too: threads of Markdown messages, some on lines of a file. Each person also has conversations of their own, about an organization, a repository or with an agent, which only they read. Each holder of a chat has its own tools, by the same names.
 
 | Tool | What it does |
 | --- | --- |
@@ -158,13 +158,14 @@ A branch's chat is its review comments and discussion, and an issue's chat is it
 | `edit_branch_message`, `delete_branch_message` | Changes the body of one of the caller's messages; deletes a message, which keeps its place marked deleted |
 | `…_archived_branch_…` | The same for an archived branch's chat, by its `archivedBranchID` |
 | `…_issue_…` | The same for an issue's chat, by its `number` |
+| `start_delivery_thread`, `get_delivery_thread`, `post_delivery_message`, `get_delivery_message`, `edit_delivery_message`, `delete_delivery_message` | The same for a delivery's messages, by its `number`: they point at no lines and ask no agent |
 | `…_repository_conversation_…`, `…_organization_conversation_…`, `…_agent_conversation_…` | The same for the caller's own conversations; a thread with an agent asks it |
 | `list_reviews`, `get_review` | The reviews of a commit, such as a branch's head; one review |
 | `submit_review` | Reviews a commit: approved, changes_requested or neutral, with comments on lines that open threads on the branch's chat, and replies to threads already open there, posted with it |
 | `request_review` | Asks one of the agents reviewing a branch's head, by username or the only one, to review it again |
 | `get_viewed_files`, `update_viewed_files` | The files of a branch the caller marked Viewed; marks files or, with `null`, takes their marks off |
 
-A message that names `askedAgentID` asks one of the organization's agents, whose task answers in the thread. Resolving a thread and editing or deleting a message take `ifMatch`: its `version`, as a list of threads shows it, or its `etag`. Reading a branch's chat takes `repo.read` and writing in it `messages.post`, and resolving another's thread or deleting another's message `messages.moderate`, but a review's comment on a branch whose head you wrote or pushed, which `messages.post` resolves; an issue's takes `issues.read`, `issues.write` and `issues.manage`; submitting a review takes `reviews.submit`.
+A message that names `askedAgentID` asks one of the organization's agents, whose task answers in the thread. A reply answers its thread's first message, or the one `answeredMessageID` names. Resolving a thread and editing or deleting a message take `ifMatch`: its `version`, as a list of threads shows it, or its `etag`. Reading a branch's chat or a delivery's takes `repo.read`, reading an issue's `issues.read`, and writing in any of them `messages.post`, and resolving another's thread or deleting another's message `messages.moderate`, but a review's comment on a branch whose head you wrote or pushed, which `messages.post` resolves; submitting a review takes `reviews.submit`.
 
 ### Organizations, members and keys
 

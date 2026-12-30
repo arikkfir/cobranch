@@ -57,7 +57,7 @@ func ValidateDeclared(d Declared) (Declared, error) {
 }
 
 // declaredPermissions sorts a repository agent's permissions, or refuses them: repository permissions, each once,
-// none of an artifact's or a secret's.
+// none of an artifact's or a secret's, with the messages' permissions that the issues' bring.
 func declaredPermissions(list []string) ([]string, error) {
 	if list == nil {
 		return slices.Clone(DefaultDeclaredPermissions), nil
@@ -78,6 +78,7 @@ func declaredPermissions(list []string) ([]string, error) {
 		}
 		out = append(out, p)
 	}
+	out = auth.WithMessagePermissions(out)
 	slices.Sort(out)
 	return out, nil
 }

@@ -24,6 +24,7 @@ type Chats interface {
 	Branch(ctx context.Context, v chats.Viewer, repoID uuid.UUID, name string) (chats.Subject, error)
 	ArchivedBranch(ctx context.Context, v chats.Viewer, repoID, branchID uuid.UUID) (chats.Subject, error)
 	Issue(ctx context.Context, v chats.Viewer, orgID uuid.UUID, number int) (chats.Subject, error)
+	Delivery(ctx context.Context, v chats.Viewer, repoID uuid.UUID, number int) (chats.Subject, error)
 	Organization(ctx context.Context, v chats.Viewer, orgID uuid.UUID) (chats.Subject, error)
 	Repository(ctx context.Context, v chats.Viewer, orgID, repoID uuid.UUID) (chats.Subject, error)
 	Agent(ctx context.Context, v chats.Viewer, orgID, agentID uuid.UUID) (chats.Subject, error)
@@ -85,7 +86,7 @@ func chatMessage(m chats.Message) chatsapi.ChatMessage {
 	if a := m.Artifact; a != nil {
 		out.Artifact = &chatsapi.ChatArtifact{Id: a.ID, Title: a.Title, Kind: commonapi.ArtifactKind(a.Kind)}
 	}
-	out.ReviewID = m.ReviewID
+	out.ReviewID, out.AnsweredMessageID = m.ReviewID, m.AnsweredMessageID
 	return out
 }
 
@@ -131,6 +132,8 @@ func chatPath(subj chats.Subject, parts ...string) string {
 	switch subj.Kind() {
 	case chats.KindIssue:
 		p = org + "/issues/" + strconv.Itoa(subj.Number) + "/chat"
+	case chats.KindDelivery:
+		p = org + "/repos/" + url.PathEscape(subj.RepoSlug) + "/deliveries/" + strconv.Itoa(subj.Number) + "/chat"
 	case chats.KindOrganization:
 		p = org + "/conversation"
 	case chats.KindRepository:
@@ -275,6 +278,9 @@ func (a api) postMessage(ctx context.Context, v chats.Viewer, subj chats.Subject
 	}
 	if req.ArtifactID != nil {
 		in.ArtifactID = *req.ArtifactID
+	}
+	if req.AnsweredMessageID != nil {
+		in.AnsweredMessageID = *req.AnsweredMessageID
 	}
 	m, err := a.chats.Post(ctx, v, subj, threadID, in)
 	if err != nil {

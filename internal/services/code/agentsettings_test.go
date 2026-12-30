@@ -36,6 +36,8 @@ func TestParseSettingsAgents(t *testing.T) {
 		{name: "an agent of nothing but its name, by name", settings: "agents:\n  writer:\n  checker: {}\n", want: []agents.Declared{
 			{Name: "checker", Permissions: []string{"messages.post", "repo.read"}, Line: 3},
 			{Name: "writer", Permissions: []string{"messages.post", "repo.read"}, Line: 2}}},
+		{name: "writing issues brings posting on them", settings: "agents:\n  triager:\n    permissions: [issues.read, issues.write]\n", want: []agents.Declared{
+			{Name: "triager", Permissions: []string{"issues.read", "issues.write", "messages.post"}, Line: 2}}},
 		{name: "no permissions", settings: "agents:\n  quiet:\n    permissions: []\n", want: []agents.Declared{
 			{Name: "quiet", Permissions: []string{}, Line: 2}}},
 	}

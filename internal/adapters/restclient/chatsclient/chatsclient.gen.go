@@ -78,6 +78,9 @@ type ChatArtifact struct {
 
 // ChatMessage One of a thread's messages, in Markdown.
 type ChatMessage struct {
+	// AnsweredMessageID The message of its thread it answers, deleted or not; absent for the thread's first message, which answers none.
+	AnsweredMessageID *openapi_types.UUID `json:"answeredMessageID,omitempty"`
+
 	// Artifact The artifact a message names, which the conversation draws as a card that opens it; absent for none, and once the artifact is deleted. The card shows to whoever reads the thread, and the artifact opens only for those whose grants reach it.
 	Artifact *ChatArtifact `json:"artifact,omitempty"`
 
@@ -129,6 +132,9 @@ type ChatMessage struct {
 
 // ChatMessageInput A message to post.
 type ChatMessageInput struct {
+	// AnsweredMessageID The message of the thread it answers, a deleted one too; the thread's first when it is left out, and 400 message.not_found for one the thread doesn't have.
+	AnsweredMessageID *openapi_types.UUID `json:"answeredMessageID,omitempty"`
+
 	// ArtifactID An artifact of the organization that the poster reads, which the message names as its card; 400 message.artifact_invalid for any other.
 	ArtifactID *openapi_types.UUID `json:"artifactID,omitempty"`
 
@@ -596,14 +602,14 @@ type ClientInterface interface {
 	// Corresponds with GET /orgs/{org}/issues/{number}/chat (the `ListIssueChatThreads` operationId).
 	ListIssueChatThreads(ctx context.Context, org externalRef0.Org, number externalRef0.Number, params *ListIssueChatThreadsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// StartIssueChatThreadWithBody Starts a thread on the issue's chat for the viewer, with its first message; takes issues.write, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	// StartIssueChatThreadWithBody Starts a thread on the issue's chat for the viewer, with its first message; takes messages.post, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /orgs/{org}/issues/{number}/chat/threads (the `StartIssueChatThread` operationId).
 	StartIssueChatThreadWithBody(ctx context.Context, org externalRef0.Org, number externalRef0.Number, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// StartIssueChatThread Starts a thread on the issue's chat for the viewer, with its first message; takes issues.write, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	// StartIssueChatThread Starts a thread on the issue's chat for the viewer, with its first message; takes messages.post, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -615,14 +621,14 @@ type ClientInterface interface {
 	// Corresponds with GET /orgs/{org}/issues/{number}/chat/threads/{thread} (the `GetIssueChatThread` operationId).
 	GetIssueChatThread(ctx context.Context, org externalRef0.Org, number externalRef0.Number, threadID ThreadID, params *GetIssueChatThreadParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PostIssueChatMessageWithBody Posts a message to one of the issue's chat threads for the viewer; takes issues.write, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+	// PostIssueChatMessageWithBody Posts a message to one of the issue's chat threads for the viewer; takes messages.post, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /orgs/{org}/issues/{number}/chat/threads/{thread}/messages (the `PostIssueChatMessage` operationId).
 	PostIssueChatMessageWithBody(ctx context.Context, org externalRef0.Org, number externalRef0.Number, threadID ThreadID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PostIssueChatMessage Posts a message to one of the issue's chat threads for the viewer; takes issues.write, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+	// PostIssueChatMessage Posts a message to one of the issue's chat threads for the viewer; takes messages.post, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1019,7 +1025,7 @@ func (c *Client) ListIssueChatThreads(ctx context.Context, org externalRef0.Org,
 	return c.Client.Do(req)
 }
 
-// StartIssueChatThreadWithBody Starts a thread on the issue's chat for the viewer, with its first message; takes issues.write, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+// StartIssueChatThreadWithBody Starts a thread on the issue's chat for the viewer, with its first message; takes messages.post, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1036,7 +1042,7 @@ func (c *Client) StartIssueChatThreadWithBody(ctx context.Context, org externalR
 	return c.Client.Do(req)
 }
 
-// StartIssueChatThread Starts a thread on the issue's chat for the viewer, with its first message; takes issues.write, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+// StartIssueChatThread Starts a thread on the issue's chat for the viewer, with its first message; takes messages.post, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -1068,7 +1074,7 @@ func (c *Client) GetIssueChatThread(ctx context.Context, org externalRef0.Org, n
 	return c.Client.Do(req)
 }
 
-// PostIssueChatMessageWithBody Posts a message to one of the issue's chat threads for the viewer; takes issues.write, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+// PostIssueChatMessageWithBody Posts a message to one of the issue's chat threads for the viewer; takes messages.post, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1085,7 +1091,7 @@ func (c *Client) PostIssueChatMessageWithBody(ctx context.Context, org externalR
 	return c.Client.Do(req)
 }
 
-// PostIssueChatMessage Posts a message to one of the issue's chat threads for the viewer; takes issues.write, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+// PostIssueChatMessage Posts a message to one of the issue's chat threads for the viewer; takes messages.post, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3761,14 +3767,14 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /orgs/{org}/issues/{number}/chat (the `ListIssueChatThreads` operationId).
 	ListIssueChatThreadsWithResponse(ctx context.Context, org externalRef0.Org, number externalRef0.Number, params *ListIssueChatThreadsParams, reqEditors ...RequestEditorFn) (*ListIssueChatThreadsResponse, error)
 
-	// StartIssueChatThreadWithBodyWithResponse Starts a thread on the issue's chat for the viewer, with its first message; takes issues.write, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	// StartIssueChatThreadWithBodyWithResponse Starts a thread on the issue's chat for the viewer, with its first message; takes messages.post, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /orgs/{org}/issues/{number}/chat/threads (the `StartIssueChatThread` operationId).
 	StartIssueChatThreadWithBodyWithResponse(ctx context.Context, org externalRef0.Org, number externalRef0.Number, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartIssueChatThreadResponse, error)
 
-	// StartIssueChatThreadWithResponse Starts a thread on the issue's chat for the viewer, with its first message; takes issues.write, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	// StartIssueChatThreadWithResponse Starts a thread on the issue's chat for the viewer, with its first message; takes messages.post, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3782,14 +3788,14 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /orgs/{org}/issues/{number}/chat/threads/{thread} (the `GetIssueChatThread` operationId).
 	GetIssueChatThreadWithResponse(ctx context.Context, org externalRef0.Org, number externalRef0.Number, threadID ThreadID, params *GetIssueChatThreadParams, reqEditors ...RequestEditorFn) (*GetIssueChatThreadResponse, error)
 
-	// PostIssueChatMessageWithBodyWithResponse Posts a message to one of the issue's chat threads for the viewer; takes issues.write, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+	// PostIssueChatMessageWithBodyWithResponse Posts a message to one of the issue's chat threads for the viewer; takes messages.post, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /orgs/{org}/issues/{number}/chat/threads/{thread}/messages (the `PostIssueChatMessage` operationId).
 	PostIssueChatMessageWithBodyWithResponse(ctx context.Context, org externalRef0.Org, number externalRef0.Number, threadID ThreadID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostIssueChatMessageResponse, error)
 
-	// PostIssueChatMessageWithResponse Posts a message to one of the issue's chat threads for the viewer; takes issues.write, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+	// PostIssueChatMessageWithResponse Posts a message to one of the issue's chat threads for the viewer; takes messages.post, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -6879,7 +6885,7 @@ func (c *ClientWithResponses) ListIssueChatThreadsWithResponse(ctx context.Conte
 	return ParseListIssueChatThreadsResponse(rsp)
 }
 
-// StartIssueChatThreadWithBodyWithResponse Starts a thread on the issue's chat for the viewer, with its first message; takes issues.write, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+// StartIssueChatThreadWithBodyWithResponse Starts a thread on the issue's chat for the viewer, with its first message; takes messages.post, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -6892,7 +6898,7 @@ func (c *ClientWithResponses) StartIssueChatThreadWithBodyWithResponse(ctx conte
 	return ParseStartIssueChatThreadResponse(rsp)
 }
 
-// StartIssueChatThreadWithResponse Starts a thread on the issue's chat for the viewer, with its first message; takes issues.write, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+// StartIssueChatThreadWithResponse Starts a thread on the issue's chat for the viewer, with its first message; takes messages.post, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -6918,7 +6924,7 @@ func (c *ClientWithResponses) GetIssueChatThreadWithResponse(ctx context.Context
 	return ParseGetIssueChatThreadResponse(rsp)
 }
 
-// PostIssueChatMessageWithBodyWithResponse Posts a message to one of the issue's chat threads for the viewer; takes issues.write, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+// PostIssueChatMessageWithBodyWithResponse Posts a message to one of the issue's chat threads for the viewer; takes messages.post, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -6931,7 +6937,7 @@ func (c *ClientWithResponses) PostIssueChatMessageWithBodyWithResponse(ctx conte
 	return ParsePostIssueChatMessageResponse(rsp)
 }
 
-// PostIssueChatMessageWithResponse Posts a message to one of the issue's chat threads for the viewer; takes issues.write, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+// PostIssueChatMessageWithResponse Posts a message to one of the issue's chat threads for the viewer; takes messages.post, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
