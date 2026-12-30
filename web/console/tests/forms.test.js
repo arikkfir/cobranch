@@ -6,7 +6,7 @@ import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { closeMenu } from "../public/assets/lib/menu.js";
-import { checkbox, clearSearch, copyButton, copyField, dateField, editableWord, fieldRow, formField, groupField, option, optionsField, pickField, radio, searchField, select, selectBox, sentence, sentences, showChoices, showError, showHelp, showPicked, showRefusal, showValue, switchControl, textArea,
+import { checkbox, clearSearch, copyButton, copyField, dateField, editableWord, fieldRow, formField, groupField, option, optionsField, pickedSwatch, pickField, radio, searchField, select, selectBox, sentence, sentences, showChoices, showError, showHelp, showPicked, showRefusal, showValue, swatches, switchControl, textArea,
   textField, wordPanel } from "../public/assets/lib/ui/forms.js";
 import { rulesOf, sourceOf } from "./support/stylesheet.js";
 
@@ -83,6 +83,9 @@ for (const { name, drawn, markup } of [
   { name: "an Option", drawn: option(checkbox({ value: "owner" }), "Owner"), markup: `<label class="option"><input class="checkbox" type="checkbox" value="owner"></input><span>Owner</span></label>` },
   { name: "an Option with help, which describes its control and isn't in its name", drawn: option(radio({ name: "where", value: "all" }), "Everywhere", "Including what comes later."),
     markup: `<label class="option"><input class="radio" type="radio" name="where" value="all" aria-labelledby="form-1" aria-describedby="form-2"></input><span id="form-1">Everywhere</span><span class="option-help" id="form-2">Including what comes later.</span></label>` },
+  { name: "Swatches, one of which is picked", drawn: swatches("color", [["blue", "Blue", "info"], ["red", "Red", "danger"]], "red", { class: "label-colors", "aria-label": "Colour" }),
+    markup: `<div class="swatches label-colors" aria-label="Colour"><label class="swatch swatch-info" title="Blue"><input type="radio" name="color" value="blue" aria-label="Blue"></input></label>` +
+      `<label class="swatch swatch-danger" title="Red"><input type="radio" name="color" value="red" aria-label="Red"></input></label></div>` },
   { name: "an Option of code that its page lays out", drawn: option(checkbox(), h("code", {}, "repo.read"), null, { class: "row-pick" }),
     markup: `<label class="option row-pick"><input class="checkbox" type="checkbox"></input><span><code>repo.read</code></span></label>` },
 ]) {
@@ -513,4 +516,13 @@ test("a Form field says why its form refuses a control, and the first refused ta
     assert.deepEqual(refuse(refused.form, () => outer), { focused: null, bubbleCount: 1 });
     assert.equal(outer.children.at(-1).textContent, "One a line.");
   });
+});
+
+test("pickedSwatch answers the colour picked since the Swatches were drawn", () => {
+  const el = swatches("color", [["blue", "Blue", "info"], ["red", "Red", "danger"]], "red");
+  const [blue, red] = el.querySelectorAll("input");
+  assert.equal(pickedSwatch(el), "red");
+  Object.assign(red, { checked: false });
+  Object.assign(blue, { checked: true });
+  assert.equal(pickedSwatch(el), "blue");
 });

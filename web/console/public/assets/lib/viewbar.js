@@ -16,6 +16,7 @@ import { holdsIssues, issueCan, issueChoices } from "./issues.js";
 import { issueTable } from "./issuetable.js";
 import { changedParts, groupProperties, groupWords, issueNumber, laidOut, laneProperties, patchOf, propertyWords, savedDefinition, shownDefinition, shownProperties, sortProperties, sortWords,
   toggledProperty, viewAddress, viewWords } from "./issueviews.js";
+import { labelsLink } from "./labels.js";
 import { readTagged } from "./live.js";
 import { visiting } from "./organization.js";
 import { go } from "./router.js";
@@ -115,7 +116,7 @@ function viewBar(v) {
   const match = menuButton(settingButton("Match", "", { glyph: "list-filter" }), () => matchItems(v), { name: "Match" });
   const group = popoverButton(settingButton("Group", "", { glyph: "layers" }), () => groupPanel(v), { name: "Group" });
   const sort = popoverButton(settingButton("Sort", "", { glyph: "arrow-up-down" }), () => sortPanel(v), { name: "Sort", class: "view-sort-panel" });
-  const labels = visiting(v.org) ? null : iconButton("tag", "Labels", { size: 32, href: base + v.org.slug + "/issues/labels", "data-nav": "" });
+  const labels = visiting(v.org) ? null : iconButton("tag", "Labels", { size: 32, ...labelsLink(v, () => refresh()) });
   const properties = menuButton(iconButton("list-checks", "Properties", { size: 32 }), () => propertyItems(v));
   const el = h("div", { class: "view-bar" }, h("div", { class: "view-bar-part" }, layout, conditions.chips, conditions.add, search.parts, clear),
     h("div", { class: "view-bar-part" }, note, match, group, sort, labels, properties));

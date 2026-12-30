@@ -185,9 +185,10 @@ const escapeCalls = (leave) => ({
 // table or many fields. The x, Cancel and a press on the scrim close it, unless done names the one button that does, for
 // what is lost once it closes, or leave is what they do instead, such as ask first. With draft, it is something written in
 // it, such as a new issue: 720 wide, its title a small line beside tools, over what draftWords and draftFacts draw, and its
-// actions under a line, with other, another way to send it, in Cancel's place. It answers its element, its form and its
-// action's button, and refusal, the failure at its body's head.
-export function dialog({ title, body, action, danger = false, ai = false, lead, wide = false, done, leave, draft = false, tools, other }) {
+// actions under a line, with other, another way to send it, in Cancel's place. With foot, it lists things (dialogRows): 640
+// wide, and foot, what adds one (dialogAdd), or null for who may not, stands in its actions' place. It answers its element,
+// its form and its action's button, and refusal, the failure at its body's head.
+export function dialog({ title, body, action, danger = false, ai = false, lead, wide = false, done, leave, draft = false, tools, other, foot }) {
   const id = "dialog-" + ++dialogCount;
   const refusal = failure();
   const close = leave ?? (() => el.close());
@@ -195,14 +196,28 @@ export function dialog({ title, body, action, danger = false, ai = false, lead, 
   const form = h("form", { class: "dialog-body", id: id + "-form" }, refusal.el, body);
   // A browser that doesn't know closedby has Escape cancel the dialog, which oncancel stops.
   const closing = done ? { closedby: "none", oncancel: (e) => e.preventDefault() } : { ...scrimClose(leave), ...(leave ? escapeCalls(leave) : {}) };
-  const el = h("dialog", { class: "dialog" + (wide || draft ? " dialog-wide" : "") + (draft ? " dialog-draft" : ""), "aria-labelledby": id + "-title", ...closing, onclose: () => closeMenu() },
+  const kind = draft ? " dialog-wide dialog-draft" : foot !== undefined ? " dialog-listing" : wide ? " dialog-wide" : "";
+  const el = h("dialog", { class: "dialog" + kind, "aria-labelledby": id + "-title", ...closing, onclose: () => closeMenu() },
     h("header", { class: "dialog-header" }, h("h2", { class: "dialog-title", id: id + "-title" }, title), tools, done ? null : iconButton("x", "Close", { size: 32, onclick: close })),
-    form, h("footer", { class: "dialog-actions" }, lead ? h("div", { class: "dialog-lead" }, lead) : null, draft ? other : secondaryButton(done || (action ? "Cancel" : "Close"), { size: "l", onclick: close }), button));
+    form, foot !== undefined ? foot : h("footer", { class: "dialog-actions" }, lead ? h("div", { class: "dialog-lead" }, lead) : null, draft ? other : secondaryButton(done || (action ? "Cancel" : "Close"), { size: "l", onclick: close }), button));
   return { el, form, button, refusal };
 }
 
 // dialogNote is a word at the end of a Dialog's body on what is over it.
 export const dialogNote = (words) => h("p", { class: "dialog-note" }, words);
+
+// dialogRows are the things that a Dialog lists, which scroll between its words and its foot where they don't all fit, and
+// name names them. dialogRow is one: tag, a Pill that names it, in a column of its own, words on it, which a phone puts
+// under it, and at its end aside, a few words such as a count, and more, its More button. The whole row goes to href, and
+// onclick hears it.
+export const dialogRows = (name, rows) => h("ul", { class: "dialog-rows", "aria-label": name }, rows);
+export const dialogRow = ({ tag, words, aside, more, ...attrs }) => h("li", { class: "dialog-row" }, h("a", { class: "dialog-row-tag", "data-nav": "", ...attrs }, tag),
+  h("span", { class: "dialog-row-words" }, words), h("span", { class: "dialog-row-aside" }, aside), more);
+
+// dialogAdd is the row at the foot of a Dialog that lists things, which adds one: name, a dialogAddName, in which its name
+// is typed with no box around it, then what else it takes and the button that sends it.
+export const dialogAdd = ({ name, ...attrs }, ...rest) => h("form", { class: "dialog-add", ...attrs }, name, h("div", { class: "dialog-add-rest" }, rest));
+export const dialogAddName = (attrs) => h("input", { class: "dialog-add-name", type: "text", autocomplete: "off", ...attrs });
 
 // draftSubject and draftText are what a draft is written in, its subject line and its text, which have no box, grow with what
 // they hold, and are called what their placeholders say unless attrs name them. Enter in the subject goes on to what
