@@ -87,8 +87,17 @@ func TestAnswersMigration(t *testing.T) {
 	for name, role := range held {
 		exec(ctx, t, f.pool, "INSERT INTO roles (id, scope, org_id, name, description, permissions, built_in) VALUES (uuidv7(), 'organization', $1, $2, '', $3, false)", f.acme.ID, name, role.before)
 	}
+	job := uuid.New()
+	exec(ctx, t, f.pool, "INSERT INTO principals (id, kind, display_name, org_id) VALUES ($1, 'job', 'build', $2)", job, f.acme.ID)
+	exec(ctx, t, f.pool, "INSERT INTO jobs (principal_id, org_id, repo_id, name) VALUES ($1, $2, $3, 'build')", job, f.acme.ID, f.website.ID)
+	exec(ctx, t, f.pool, `INSERT INTO job_runs (id, org_id, repo_id, number, job_id, sha, ref, trigger, definition, state)
+		SELECT uuidv7(), $1, $2, n, $3, (SELECT sha FROM commits WHERE repo_id = $2 ORDER BY sha OFFSET n - 1 LIMIT 1), 'refs/heads/feature', '{}', '{"permissions": ["issues.manage", "issues.write"]}', state
+		FROM unnest('{waiting,queued}'::text[]) WITH ORDINALITY r (state, n)`, f.acme.ID, f.website.ID, job)
 	if err := schema.Migrate(ctx); err != nil {
 		t.Fatalf("migrating up again = %v", err)
+	}
+	if n := count(t, f.pool, `SELECT count(*) FROM job_runs WHERE definition -> 'permissions' @> '["messages.post", "messages.moderate"]'`); n != 2 {
+		t.Errorf("%d of the waiting and the queued run keep commenting, want both", n)
 	}
 	for id, want := range map[uuid.UUID]int{first: 0, second: 1, third: 1} {
 		if n := count(t, f.pool, "SELECT count(*) FROM chat_messages WHERE id = $1 AND answered_message_id = $2", id, first); n != want {

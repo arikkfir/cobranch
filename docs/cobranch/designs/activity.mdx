@@ -118,7 +118,7 @@ A timeline's messages are its subject's chat: a [branch's](./agents.mdx), an [is
 
 `messages.post` posts, and `messages.moderate` deletes others' messages, on an issue as on a branch and a delivery. Commenting on an issue used to take `issues.write`, and deleting others' comments `issues.manage`. So that nobody loses either:
 
-- **Migration `00202`** gives `messages.post` to every role, API key, token and agent that held `issues.write`, and `messages.moderate` to those that held `issues.manage`. The runs that were going keep both too.
+- **Migration `00202`** gives `messages.post` to every role, API key, token and agent that held `issues.write`, and `messages.moderate` to those that held `issues.manage`. The runs that were going or waiting keep both too, and an older run gets them when it runs again.
 - **A `cobranch.yaml`** that gives a job or an agent `issues.write` or `issues.manage` gives it the messages' permission with it.
 - **An issue shared with an Editor** gives `messages.post` on that issue.
 

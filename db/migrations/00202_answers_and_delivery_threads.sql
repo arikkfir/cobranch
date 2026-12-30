@@ -120,12 +120,12 @@ UPDATE roles SET permissions = permissions || '{messages.post}' WHERE permission
 UPDATE credentials SET permissions = permissions || '{messages.post}' WHERE permissions @> '{issues.write}' AND NOT permissions @> '{messages.post}';
 UPDATE agents SET permissions = permissions || '{messages.post}' WHERE permissions @> '{issues.write}' AND NOT permissions @> '{messages.post}';
 UPDATE job_runs SET definition = jsonb_set(definition, '{permissions}', definition -> 'permissions' || '["messages.post"]')
-WHERE state IN ('queued', 'running') AND definition -> 'permissions' ? 'issues.write' AND NOT definition -> 'permissions' ? 'messages.post';
+WHERE state IN ('waiting', 'queued', 'running') AND definition -> 'permissions' ? 'issues.write' AND NOT definition -> 'permissions' ? 'messages.post';
 UPDATE roles SET permissions = permissions || '{messages.moderate}' WHERE permissions @> '{issues.manage}' AND NOT permissions @> '{messages.moderate}';
 UPDATE credentials SET permissions = permissions || '{messages.moderate}' WHERE permissions @> '{issues.manage}' AND NOT permissions @> '{messages.moderate}';
 UPDATE agents SET permissions = permissions || '{messages.moderate}' WHERE permissions @> '{issues.manage}' AND NOT permissions @> '{messages.moderate}';
 UPDATE job_runs SET definition = jsonb_set(definition, '{permissions}', definition -> 'permissions' || '["messages.moderate"]')
-WHERE state IN ('queued', 'running') AND definition -> 'permissions' ? 'issues.manage' AND NOT definition -> 'permissions' ? 'messages.moderate';
+WHERE state IN ('waiting', 'queued', 'running') AND definition -> 'permissions' ? 'issues.manage' AND NOT definition -> 'permissions' ? 'messages.moderate';
 
 -- +goose Down
 -- Rolling back forgets the deliveries' threads and their events, which the audit log keeps, and which message each one
