@@ -286,6 +286,20 @@ func (s *PublicationStore) Finish(ctx context.Context, c publication.Claimed, r 
 	return held, err
 }
 
+// Release gives a claimed check back unscanned, if its claim still holds (publication.ScanStore).
+func (s *PublicationStore) Release(ctx context.Context, c publication.Claimed) (bool, error) {
+	held := false
+	err := s.db.Of(PublicationChecks, c.ID).Transact(ctx, "giving back a check", uuid.Nil, func(ctx context.Context, q *queries.Queries) error {
+		rowCount, err := q.ReleasePublicationCheck(ctx, c.ID, &c.LeaseUntil)
+		if err != nil {
+			return fmt.Errorf("releasing the check: %w", err)
+		}
+		held = rowCount > 0
+		return nil
+	})
+	return held, err
+}
+
 // setRowCounts sets what a scan read beyond the history among params.
 func setRowCounts(params *queries.FinishPublicationCheckParams, c publication.RowCounts) {
 	for to, from := range map[*int32]int{&params.AnnotationCount: c.AnnotationCount, &params.RunCount: c.RunCount, &params.LogCount: c.LogCount,

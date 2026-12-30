@@ -252,14 +252,19 @@ func (s *Service) FollowRepositoryStandings(ctx context.Context, v Viewer, orgID
 	return standings, recordFailure(span, "following the repositories' standings", err)
 }
 
-// reads answers repos.ErrNotFound when v doesn't read the repository.
-func (s *Service) reads(ctx context.Context, v Viewer, repoID uuid.UUID) error {
+// reads lists what v holds at the repository, or answers repos.ErrNotFound when v doesn't read it, and reports whether
+// v visits it: reads it only as anyone may, holding no repo.read of their own.
+func (s *Service) reads(ctx context.Context, v Viewer, repoID uuid.UUID) ([]string, bool, error) {
 	permissions, err := s.authz.Holds(ctx, v.ID, auth.ScopeRepository, repoID)
 	if err != nil {
-		return fmt.Errorf("reading the viewer's permissions: %w", err)
+		return nil, false, fmt.Errorf("reading the viewer's permissions: %w", err)
 	}
 	if !slices.Contains(permissions, repos.PermRead) {
-		return repos.ErrNotFound
+		return nil, false, repos.ErrNotFound
 	}
-	return nil
+	own, err := s.authz.Own(ctx, v.ID, auth.ScopeRepository, repoID)
+	if err != nil {
+		return nil, false, fmt.Errorf("reading the viewer's own permissions: %w", err)
+	}
+	return permissions, !slices.Contains(own, repos.PermRead), nil
 }

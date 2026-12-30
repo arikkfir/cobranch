@@ -218,6 +218,7 @@ func newServices(ctx context.Context, a api, cfg config.Server, pool *pgxpool.Po
 	issueService := issues.NewService(postgres.NewIssueStore(pool), renderer, authorizer).WithAgents(agentService, agentStore, chatStore).WithNotifier(changeHub).WithFiles(artifactService).WithFileUploads(authService)
 	repositoryService := repos.NewService(postgres.NewRepoStore(pool), authorizer).WithLimits(quotas).WithNotifier(changeHub).WithChecks(publicationService).
 		WithGitCredentials(authService).WithIssues(issueService)
+	reviewerService := reviewers.NewService(postgres.NewReviewerStore(pool), authorizer).WithNotifier(changeHub)
 	return services{sessions: authService, organizations: orgs.NewService(orgStore, authorizer).WithLimits(quotas).WithNotifier(orgHub).WithChanges(changeHub).
 		WithChecks(publicationService),
 		repositories: repositoryService, code: codeService,
@@ -226,11 +227,11 @@ func newServices(ctx context.Context, a api, cfg config.Server, pool *pgxpool.Po
 		agents:      agentService,
 		secrets:     secrets.NewService(postgres.NewSecretStore(pool), authorizer, box).WithNotifier(changeHub),
 		webhooks:    webhooks.NewService(postgres.NewWebhookStore(pool), authorizer, box).WithNotifier(changeHub).WithRESTURL(publicURL(cfg.REST)),
-		reviewers:   reviewers.NewService(postgres.NewReviewerStore(pool), authorizer).WithNotifier(changeHub),
+		reviewers:   reviewerService,
 		mirrors:     mirrors.NewService(mirrorStore, authorizer).WithChecks(publicationService).WithNotifier(changeHub).WithGitHub(mirrorStore, box, gitHubClient(gitHubServerWait)),
 		publication: publicationService,
 		artifacts:   artifactService.WithNotifier(changeHub),
-		overview:    overview.NewService(postgres.NewOverviewStore(pool), authorizer, repositoryService, publicationService, codeService, issueService).WithNotifier(changeHub),
+		overview:    overview.NewService(postgres.NewOverviewStore(pool), authorizer, repositoryService, publicationService, reviewerService, codeService, issueService).WithNotifier(changeHub),
 		idTokens:    idTokens, administration: administration, gitURL: cfg.GitURL.URL,
 		consoleURL: cfg.Console.URL, gitSSHURL: cfg.GitSSHURL, taskLimits: cfg.TaskLimits, restURL: cfg.REST.URL}, closeStore, nil
 }

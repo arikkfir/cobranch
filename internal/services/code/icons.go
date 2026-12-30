@@ -73,8 +73,8 @@ type IconModel struct {
 // String is the model as IconFound.PickedBy names it: provider/model.
 func (m IconModel) String() string { return m.Provider + "/" + m.Model }
 
-// ObjectReaders opens a repository's objects for work that acts for nobody, such as picking its icon: the Git server,
-// in its own process. It checks no permission.
+// ObjectReaders opens a repository's objects for work that acts for nobody, such as picking its icon or working out its
+// facts: the Git server, in its own process. It checks no permission.
 type ObjectReaders interface {
 	// OpenObjects opens the repository's objects as they are now. The caller closes the reader.
 	OpenObjects(ctx context.Context, repoID uuid.UUID) (ObjectReader, error)
@@ -87,6 +87,13 @@ type ObjectReader interface {
 	Tree(ctx context.Context, commit, path string) (Tree, error)
 	// Blob reads the file or symlink at path in commit, its content up to limit bytes.
 	Blob(ctx context.Context, commit, path string, limit int64) (Blob, error)
+	// WrittenFiles lists the files of commit's whole tree whose path counts takes and that aren't generated
+	// (Generated), without symlinks and submodules. A tree of very many lists the first of them.
+	WrittenFiles(ctx context.Context, commit string, counts func(path string) bool) ([]Entry, error)
+	// History counts the commits that commit's history holds, and says when the first was written.
+	History(ctx context.Context, commit string) (History, error)
+	// LatestTag finds the repository's newest tag; nil without one.
+	LatestTag(ctx context.Context) (*LatestTag, error)
 	// Close lets the reader's objects go.
 	Close()
 }

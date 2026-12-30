@@ -60,6 +60,57 @@ func TestSettingsCounts(t *testing.T) {
 	}
 }
 
+// TestRepositorySettingsCounts checks what each count of a repository's settings counts and what it leaves out, one
+// change after the other.
+func TestRepositorySettingsCounts(t *testing.T) {
+	t.Parallel()
+	f := newAgentFixture(t)
+	s := NewOverviewStore(f.pool)
+	ctx := context.Background()
+	const secret = `INSERT INTO secrets (id, org_id, repo_id, name, sealed_value) VALUES ($1, $2, $3, $4, '\x00')`
+	const webhook = `INSERT INTO webhooks (id, org_id, repo_id, url, events, sealed_signing_secret, signing_secret_hint) VALUES ($1, $2, $3, 'https://hooks.example.com', '{push}', '\x00', 'whsec')`
+	const delivery = `INSERT INTO webhook_deliveries (org_id, webhook_id, event_id, event_kind, event, state, attempt_count, ended_at, queued_at)
+		VALUES ($1, $2, $3, 'push', '{}', $4::text, 1, CASE WHEN $4::text = 'pending' THEN NULL ELSE now() END, now() + $5::interval)`
+	hook := uuid.New()
+	mirror := func(state, sync, protection string) []any {
+		id := uuid.New()
+		exec(ctx, t, f.pool, "INSERT INTO principals (id, kind, display_name, org_id) VALUES ($1, 'mirror', 'git.example.com', $2)", id, f.acme.ID)
+		return []any{f.acme.ID, f.website.ID, id, "https://git.example.com/" + id.String(), state, sync, protection}
+	}
+	const mirrored = `INSERT INTO mirrors (id, org_id, repo_id, principal_id, url, host, username, visibility, on_drift, state, sync, protection)
+		VALUES (gen_random_uuid(), $1, $2, $3, $4, 'git', 'git', 'private', 'repair', $5, $6, $7)`
+	var want overview.RepositorySettingsCounts
+	for _, step := range []struct {
+		name, change string
+		args         []any
+		moved        func()
+	}{
+		{name: "nothing of its own", change: "SELECT 1"},
+		{name: "a secret of its own", change: secret, args: []any{uuid.New(), f.acme.ID, f.website.ID, "TOKEN"}, moved: func() { want.Secrets.SecretCount++ }},
+		{name: "a secret of its organization's", change: secret, args: []any{uuid.New(), f.acme.ID, nil, "TOKEN"}},
+		{name: "a secret of another repository's", change: secret, args: []any{uuid.New(), f.acme.ID, f.secret.ID, "TOKEN"}},
+		{name: "a webhook", change: webhook, args: []any{hook, f.acme.ID, f.website.ID}, moved: func() { want.Webhooks.WebhookCount++ }},
+		{name: "a webhook of its organization's", change: webhook, args: []any{uuid.New(), f.acme.ID, nil}},
+		{name: "its webhook fails", change: delivery, args: []any{f.acme.ID, hook, uuid.New(), "pending", "1 minute"}, moved: func() { want.Webhooks.FailingWebhookCount++ }},
+		{name: "its webhook delivers again", change: delivery, args: []any{f.acme.ID, hook, uuid.New(), "delivered", "2 minutes"}, moved: func() { want.Webhooks.FailingWebhookCount-- }},
+		{name: "a mirror in sync", change: mirrored, args: mirror("active", "in_sync", "enforced"), moved: func() { want.Mirrors.MirrorCount++ }},
+		{name: "one that waits for its first sync's yes", change: mirrored, args: mirror("waiting", "pending", "unverified"),
+			moved: func() { want.Mirrors.MirrorCount++; want.Mirrors.WaitingMirrorCount++ }},
+		{name: "one whose sync failed", change: mirrored, args: mirror("active", "failed", "enforced"), moved: func() { want.Mirrors.MirrorCount++; want.Mirrors.FailingMirrorCount++ }},
+		{name: "one that takes others' writes", change: mirrored, args: mirror("active", "in_sync", "broken"), moved: func() { want.Mirrors.MirrorCount++; want.Mirrors.FailingMirrorCount++ }},
+		{name: "one paused after it failed", change: mirrored, args: mirror("paused", "failed", "enforced"), moved: func() { want.Mirrors.MirrorCount++ }},
+		{name: "one being deleted", change: mirrored, args: mirror("deleting", "failed", "enforced")},
+	} {
+		exec(ctx, t, f.pool, step.change, step.args...)
+		if step.moved != nil {
+			step.moved()
+		}
+		if got, err := s.RepositorySettingsCounts(ctx, f.website.ID); err != nil || got != want {
+			t.Fatalf("%s: RepositorySettingsCounts() = %+v, %v; want %+v", step.name, got, err, want)
+		}
+	}
+}
+
 // settingsSteps are the changes TestSettingsCounts makes to Acme, in order.
 func (f *agentFixture) settingsSteps() []settingsStep {
 	steps := append(f.peopleSteps(), f.keySteps()...)

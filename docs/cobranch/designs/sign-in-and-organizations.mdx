@@ -645,7 +645,7 @@ Every change is an event in the [architecture](./architecture.mdx#events-and-bac
   Organization pages live under the organization’s slug, such as `/acme/settings/members`, which is why the Console’s own paths are reserved slugs.
 </Flow>
 
-The [design system](./design-system.mdx#screens) has drawn Sign in, the username and the first organization, the organization's home and its members. This browser remembers the provider it last signed in through and offers it first, until a sign-in through it fails. Settings is one page whose tabs are General, Members, Roles, API keys, Secrets, Models and Usage, and the old addresses (`/acme/members`) open their tab. The API keys tab lists each key's roles and secrets with their state, makes a key, rotates and revokes, and shows a new secret once with a copy button. The profile page is drawn there before the Console builds it.
+The [design system](./design-system.mdx#screens) has drawn Sign in, the username and the first organization, the organization's home and its members. This browser remembers the provider it last signed in through and offers it first, until a sign-in through it fails. Settings is one page with a tile for each of its parts, among them General, Members, Roles, API keys, Secrets, Models and Usage, and the old addresses (`/acme/members`) open their part. The API keys part lists each key's roles and secrets with their state, makes a key, rotates and revokes, and shows a new secret once with a copy button. The profile page is drawn there before the Console builds it.
 
 ## Configuration
 

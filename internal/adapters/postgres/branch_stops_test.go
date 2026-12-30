@@ -357,6 +357,50 @@ func TestBranchStopsOfRewrittenMerge(t *testing.T) {
 	f.checkStops(auth.AsVisitor(ctx), t, "rewritten, to a visitor", "none")
 }
 
+// TestBranchStopsOfWaitingPush checks that a branch whose push the push worker hasn't worked out yet stands at its push,
+// to a member and to a visitor, whatever the checks and the reviews of the commit before it said.
+func TestBranchStopsOfWaitingPush(t *testing.T) {
+	t.Parallel()
+	const worked = "push done 1, checks %s, preview running [previews https://acme-1-login.example.com], live not_started [production https://shop.example.com], review %s"
+	const waiting = "at push, push running 1, checks not_started 0/1, preview running [previews https://acme-1-login.example.com], live not_started [production https://shop.example.com], review waiting 0/1"
+	for name, tt := range map[string]struct {
+		status   code.AnnotationStatus
+		approved bool
+		before   string
+	}{
+		"while the checks of the first run":           {status: code.AnnotationInProgress, before: "at checks, " + fmt.Sprintf(worked, "running 0/1", "waiting 0/1")},
+		"once the first met everything main requires": {status: code.AnnotationSuccessful, approved: true, before: "at queue, " + fmt.Sprintf(worked, "done 1/1", "done 1/1 by Olivia")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			f := newStopsFixture(t)
+			push := func(pack, old, sha string) git.Push {
+				p := pushOf(f.website.ID, f.max, pack, []git.RefUpdate{{Name: "refs/heads/acme-1-login", Old: old, New: sha}}, commit(sha, person("Max", "max@example.com"), shaA))
+				p.Facts, p.MayMerge, p.Settings = []git.Facts{{Branch: "acme-1-login", Ahead: 1}}, true, []git.TipSettings{tip(t, "acme-1-login", "blob-1", stopsFile)}
+				return p
+			}
+			f.recordPush(t, push("pack-2", git.ZeroSHA, shaB))
+			if _, err := f.cs.SetAnnotation(ctx, f.olivia, f.website.ID, shaB, code.AnnotationInput{Name: "ci/build", Status: tt.status}); err != nil {
+				t.Fatal(err)
+			}
+			if tt.approved {
+				f.review(t, f.olivia)
+			}
+			queue := ", queue not_started"
+			if tt.approved {
+				queue = ", queue waiting"
+			}
+			f.checkStops(ctx, t, "the first push", tt.before+queue)
+			if err := f.g.Record(ctx, push("pack-3", shaB, shaC)); err != nil {
+				t.Fatal(err)
+			}
+			f.checkStops(ctx, t, "the second push", waiting+", queue not_started")
+			f.checkStops(auth.AsVisitor(ctx), t, "the second push, to a visitor", waiting+", no queue")
+		})
+	}
+}
+
 // TestBranchStopsPushedAt checks that a branch's stops say when a push last moved it, and not when it was archived or
 // restored.
 func TestBranchStopsPushedAt(t *testing.T) {

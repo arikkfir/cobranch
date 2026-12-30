@@ -47,6 +47,28 @@ func webhook(w webhooks.Webhook) Webhook {
 	return out
 }
 
+// listedWebhook is w as a list shows it, with how its last call went and since when it fails.
+func listedWebhook(w webhooks.Webhook) Webhook {
+	out := webhook(w)
+	if !w.FailingSince.IsZero() {
+		at := w.FailingSince.UTC()
+		out.FailingSince = &at
+	}
+	last := w.LastDelivery
+	if last == nil {
+		return out
+	}
+	out.LastDelivery = &WebhookLastDelivery{State: WebhookDeliveryState(last.State), AttemptedAt: last.AttemptedAt.UTC(), Reason: optional(last.Reason)}
+	if !last.DueAt.IsZero() {
+		at := last.DueAt.UTC()
+		out.LastDelivery.DueAt = &at
+	}
+	if last.StatusCode != 0 {
+		out.LastDelivery.StatusCode = &last.StatusCode
+	}
+	return out
+}
+
 // signedWebhook is s as the API shows it: once, when the webhook is added or its signing secret replaced.
 func signedWebhook(s webhooks.Signed) SignedWebhook {
 	return SignedWebhook{Webhook: webhook(s.Webhook), SigningSecret: s.SigningSecret}
@@ -191,7 +213,7 @@ func listWebhooks[R any](ctx context.Context, a api, v webhooks.Viewer, orgID, r
 		lists, err := a.webhooks.FollowList(ctx, v, orgID, repoID)
 		return lists, webhookFail(err, kind)
 	}, func(list []webhooks.Webhook) (R, bool, error) {
-		body := WebhookList{Webhooks: nonNil(mapAll(list, webhook))}
+		body := WebhookList{Webhooks: nonNil(mapAll(list, listedWebhook))}
 		return listAnswer("webhooks", body, tag, func(etag string) R { return ok(body, etag) }, notModified)
 	})
 }

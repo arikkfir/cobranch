@@ -35,6 +35,8 @@ type Store interface {
 	Overview(ctx context.Context, orgID uuid.UUID, repoIDs, issueScopeIDs []uuid.UUID, p Period) (Overview, error)
 	// SettingsCounts counts what each part of the organization's settings holds now, every count set.
 	SettingsCounts(ctx context.Context, orgID uuid.UUID) (SettingsCounts, error)
+	// RepositorySettingsCounts counts what the parts of the repository's settings hold of its own now.
+	RepositorySettingsCounts(ctx context.Context, repoID uuid.UUID) (RepositorySettingsCounts, error)
 	// RepositoryStandings reads how each of the repositories of repoIDs stands, by slug: main's commit and the
 	// environments that follow it, its running runs, and in People whoever pushed last. It leaves the rest unset, every
 	// Liveness with it.
@@ -44,8 +46,11 @@ type Store interface {
 	RepositoryIssues(ctx context.Context, repoIDs []uuid.UUID) (map[uuid.UUID]RepositoryIssues, error)
 	// Answered counts what the principal did in the organization from since on that others waited for.
 	Answered(ctx context.Context, orgID, principalID uuid.UUID, since time.Time) (Answered, error)
-	// RepositoryStatistics sums up what the repository did over p. It leaves Period, Days, People and Agents unset.
+	// RepositoryStatistics sums up what the repository did over p. It leaves Period, Days, People, Agents and
+	// Facts unset.
 	RepositoryStatistics(ctx context.Context, repoID uuid.UUID, p Period) (RepositoryStatistics, error)
+	// RepositoryFacts finds what the repository's code says of itself; nil before the Git servers worked it out.
+	RepositoryFacts(ctx context.Context, repoID uuid.UUID) (*code.RepositoryFacts, error)
 	// AuthorDays lists, by day of p in its zone, who wrote the commits the repository got then, and how many.
 	AuthorDays(ctx context.Context, repoID uuid.UUID, p Period) ([]AuthorDay, error)
 }
@@ -62,10 +67,11 @@ type Branches interface {
 type Service struct {
 	store Store
 	authz *auth.Authorizer
-	// repositories and checks answer the parts of the settings' summary that other services know, and repositories the
-	// home's lists.
+	// repositories, checks and reviewers answer the parts of the settings' summaries that other services know, and
+	// repositories the home's lists.
 	repositories Repositories
 	checks       CheckLister
+	reviewers    ReviewerLister
 	// branches says which branches need whoever reads, and which move, and issues which issues wait for them.
 	branches Branches
 	issues   IssueReader
@@ -74,11 +80,11 @@ type Service struct {
 	notifier live.Notifier
 }
 
-// NewService returns a Service over store, checking permissions with authz, which takes an organization's usage and the
-// home's lists from repositories, its publication checks from checks, what its branches come to from branches, and the
-// issues of its Today from issues.
-func NewService(store Store, authz *auth.Authorizer, repositories Repositories, checks CheckLister, branches Branches, issues IssueReader) *Service {
-	return &Service{store: store, authz: authz, repositories: repositories, checks: checks, branches: branches, issues: issues}
+// NewService returns a Service over store, checking permissions with authz, which takes an organization's usage, who
+// reaches a repository and the home's lists from repositories, their publication checks from checks, a repository's
+// reviewers from reviewers, what its branches come to from branches, and the issues of its Today from issues.
+func NewService(store Store, authz *auth.Authorizer, repositories Repositories, checks CheckLister, reviewers ReviewerLister, branches Branches, issues IssueReader) *Service {
+	return &Service{store: store, authz: authz, repositories: repositories, checks: checks, reviewers: reviewers, branches: branches, issues: issues}
 }
 
 // Viewer is who an operation runs for: a signed-in user, or the user or API key a credential acts as.

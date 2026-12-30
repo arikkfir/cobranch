@@ -125,7 +125,10 @@ func onFigures(path string) func(*orgFixture) string {
 				{ID: idOf("production"), Target: target("production"), Commit: shaOf("c"), HeldSince: &since, Health: code.Healthy,
 					Delivery: &overview.MainDelivery{Number: 28, Kind: code.DeliverCommit, State: code.DeliverySucceeded, Commit: shaOf("c"), EndedAt: &since}}}}}
 		f.overviewStore.Statistics[f.website.ID] = overview.RepositoryStatistics{MergedBranchCount: 31, PushToLive: &pushToLive, GitDataBytes: 84 << 20,
-			Runs: overview.Outcomes{SuccessCount: 1053, FailureCount: 67}, Deliveries: overview.Outcomes{SuccessCount: 27, FailureCount: 1}}
+			Runs: overview.Outcomes{SuccessCount: 1053, FailureCount: 67}, Deliveries: overview.Outcomes{SuccessCount: 27, FailureCount: 1},
+			Facts: &code.RepositoryFacts{Commit: shaOf("c"), Languages: []code.Language{{Name: "Go", Bytes: 7100}, {Name: "SQL", Bytes: 800}},
+				Licenses: []code.License{{Path: "COPYING"}, {Path: "LICENSE", SPDXID: "MIT"}}, History: code.History{CommitCount: 1284, FirstCommitAt: since},
+				LatestTag: &code.LatestTag{Name: "v0.0.2", CreatedAt: since}}}
 		f.codeStore.UpdateBranch(f.website.ID, "feature/login", func(b *code.Branch) { b.UpdatedAt = justNow })
 		day := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
 		f.overviewStore.Authors[f.website.ID] = []overview.AuthorDay{
@@ -192,11 +195,16 @@ func TestRepositoryStatistics(t *testing.T) {
 				if got.People.Count != 1 || got.People.Latest[0].DisplayName != "Olivia" || got.Agents.Count != 1 || got.Agents.Latest[0].DisplayName != "Scout" {
 					t.Errorf("statistics = %s", body)
 				}
+				if want := `"facts":{"commit":"` + shaOf("c") + `","commitCount":1284,"firstCommitAt":"2026-11-02T14:20:00Z",` +
+					`"languages":[{"bytes":7100,"name":"Go"},{"bytes":800,"name":"SQL"}],"latestTag":{"createdAt":"2026-11-02T14:20:00Z","name":"v0.0.2"},` +
+					`"licenses":[{"path":"COPYING"},{"path":"LICENSE","spdxID":"MIT"}]}`; !strings.Contains(string(body), want) {
+					t.Errorf("statistics = %s, want %s in it", body, want)
+				}
 			}},
 		{name: "the last 30 days by default, with nothing in them", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/repos/website/statistics"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
 				got := decode[RepositoryStatistics](t, body)
-				if len(got.Days) != 30 || got.Days[29].Date != got.To || got.PushToLiveSeconds != nil || got.People.Latest == nil {
+				if len(got.Days) != 30 || got.Days[29].Date != got.To || got.PushToLiveSeconds != nil || got.People.Latest == nil || got.Facts != nil {
 					t.Errorf("statistics = %s", body)
 				}
 			}},

@@ -1,4 +1,5 @@
 import { workingTask } from "../../lib/agent.js";
+import { tabPages } from "../../lib/assets.js";
 import { branchPill, reviewingCheck } from "../../lib/branches.js";
 import { copyBranchName } from "../../lib/code.js";
 import { h } from "../../lib/dom.js";
@@ -20,20 +21,25 @@ import { pill } from "../../lib/ui/status.js";
 export const nav = { label: "Activity", order: 5, icon: "history", inMenu: "always" };
 // allowed keeps the activity to members: a visitor reads no agent, task or member.
 export const allowed = (can) => can("org.read");
-export const crumbs = [{ label: "Activity" }];
-export const view = "organization.activity";
+// pageUnder is the module of the page under Activity's own address at a part of the route, such as the month in numbers, if
+// one is there (pages/org/activity/).
+const pageUnder = (part) => tabPages.get("org/activity")?.get(part);
+export const crumbs = ({ sub }) => pageUnder(sub)?.crumbs ?? [{ label: "Activity" }];
+export const view = ([part]) => pageUnder(part)?.view ?? "organization.activity";
+export const hint = ({ sub }) => pageUnder(sub)?.hint;
 
-export const heading = () => pageHeading({ title: "Activity", description: "What needs you, what the agents are doing, and what happened" });
+export const heading = ({ sub }) => pageUnder(sub) ? null : pageHeading({ title: "Activity", description: "What needs you, what the agents are doing, and what happened" });
 
 // How many repositories the page shows, and how much of what happened.
 const shownRepositories = 3;
 const shownActivity = 10;
 
-// The organization's Activity: the branches that need the viewer and the repositories pushed to last in its main
+// The page under Activity that the route names, or the organization's Activity itself: the branches that need the viewer and the repositories pushed to last in its main
 // column, and beside them its agents at work, with what its reviewers have them review, and what happened last in the
 // repositories the viewer reads. It follows them all while it shows. Tasks and reviewers that fail to arrive leave no
 // agent working or reviewing.
-export default async function show({ org, main, can }) {
+export default async function show({ org, main, can, sub }) {
+  if (pageUnder(sub)) return pageUnder(sub).default({ org, main });
   const path = "/orgs/" + org.slug;
   const paths = [path + "/attention", path + "/repos", path + "/agents", path + "/tasks?state=running&state=waiting&limit=100",
     path + "/activity?limit=" + shownActivity, path + "/reviewers"];
@@ -45,7 +51,7 @@ export default async function show({ org, main, can }) {
     h("div", { class: "activity-side" }, agentsCard(org, agents.filter((a) => !a.retiredAt), working, reviewers, can), activityCard(org, activity))));
   const drawn = main.firstElementChild;
   const still = () => drawn.isConnected;
-  followLists(paths.map((p, i) => [p, answers[i]?.tag]), still, () => drawAgain(() => show({ org, main, can }), still));
+  followLists(paths.map((p, i) => [p, answers[i]?.tag]), still, () => drawAgain(() => show({ org, main, can, sub }), still));
 }
 
 // branches is how many branches n is, as a count says it.

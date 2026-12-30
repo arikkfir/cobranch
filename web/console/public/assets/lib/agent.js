@@ -133,3 +133,6 @@ export async function spendReport(org) {
 export const mayEdit = (a, can) => !a.repositoryID && ((a.createdBy && a.createdBy.id === me.id) || can("org.principals.manage"));
 // editorPage is the address of Settings · Agents with agent a's editor open.
 export const editorPage = (org, a) => base + org.slug + "/settings/agents?" + new URLSearchParams({ agent: a.id });
+// mayCancel is whether the viewer may cancel t: its assigner may, and so may whoever manages the organization's
+// principals, while it hasn't ended.
+export const mayCancel = (t, can) => activeTask(t) && ((t.assignedBy && t.assignedBy.id === me.id) || can("org.principals.manage"));

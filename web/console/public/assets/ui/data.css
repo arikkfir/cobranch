@@ -214,20 +214,36 @@ a.part-name:hover { text-decoration: underline; }
 .steps > ol > li > :last-child { margin-bottom: 0; }
 
 /* Meter: how much of a limit is used, or how much of a set is done. Its label and its amount stand over a 6px track. */
-.meter { display: grid; flex: 1; gap: var(--space-8); min-width: 0; }
+.meter { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; gap: var(--space-8); min-width: 0; }
 a.meter { border-radius: var(--radius-sm); color: inherit; text-decoration: none; }
+a.meter .meter-label { color: var(--color-fg-link); }
 a.meter:hover .meter-label { text-decoration: underline; }
 .meter-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
 .meter-label { min-width: 0; overflow: hidden; color: var(--color-fg-muted); font: var(--text-small-regular); text-overflow: ellipsis; white-space: nowrap; }
 .meter-value { flex: none; color: var(--color-fg-subtle); font: var(--text-small-regular); font-variant-numeric: tabular-nums; }
 .meter-amount { color: var(--color-fg-default); font: var(--text-small-semibold); font-variant-numeric: tabular-nums; }
 .meter-track { display: block; overflow: hidden; height: var(--space-6); border-radius: var(--radius-full); background: var(--fill-bg, var(--color-bg-sunken)); }
+.meter-low { gap: var(--space-4); }
+.meter-low .meter-label { color: var(--color-fg-default); }
+.meter-low > .meter-track { height: var(--space-4); }
 .meter-bar { display: block; height: 100%; border-radius: var(--radius-full); background: var(--tone-solid); }
 /* Meter Kind=Share: a 100px track, or one that fills what its words leave of the width, and the words beside it. */
 .meter-share { display: flex; align-items: center; gap: var(--space-10); min-width: 0; }
 .meter-share > .meter-track { flex: none; width: 100px; }
 .meter-share-fill > .meter-track { flex: 1 1 100px; width: auto; }
 .meter-words { color: var(--color-fg-muted); font: var(--text-small-medium); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Meter Kind=Amount: the amount in a column of its own, 62px or as wide as it needs, and a track that fills what is left. */
+.meter-led { display: flex; align-items: center; gap: var(--space-10); min-width: 0; }
+.meter-led-amount { flex: none; min-width: 62px; color: var(--row-fg, var(--color-fg-default)); font: var(--text-small-medium); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.meter-led > .meter-track { flex: 1 1 60px; }
+
+/* Count: how many of a thing there are now, in a row that wraps, whose first icon lines up with what is over it. */
+.counts { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-16); margin: 0 calc(-1 * var(--space-10)); padding: 0; list-style: none; }
+.count { display: flex; align-items: center; gap: var(--space-10); padding: var(--space-8) var(--space-10); border-radius: var(--radius-xl); color: var(--color-fg-muted); font: var(--text-body-regular); letter-spacing: var(--text-body-regular-tracking); text-decoration: none; }
+.count > .icon { color: var(--color-fg-subtle); }
+.count-amount { color: var(--color-fg-default); font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); font-variant-numeric: tabular-nums; }
+a.count:hover { background: var(--color-bg-sunken); }
+a.count:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
 
 /* Figure: one number of a page under the words that say what it counts, and a note on its baseline. */
 .figure { display: grid; gap: var(--space-4); min-width: 0; }
@@ -235,6 +251,8 @@ a.meter:hover .meter-label { text-decoration: underline; }
 .figure-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-6); }
 .figure-value { color: var(--color-fg-default); font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); font-variant-numeric: tabular-nums; }
 .figure-note { color: var(--tone-fg, var(--color-fg-subtle)); font: var(--text-caption-regular); }
+.figure-large .figure-value { font: var(--text-title-large-semibold); letter-spacing: var(--text-title-large-semibold-tracking); }
+.figure-large .figure-note { font: var(--text-small-regular); }
 
 /* Statistic: one number over the words that say what it counts, a few of them in a grid beside a page's main column. */
 .statistic { display: grid; min-width: 0; }
@@ -301,6 +319,13 @@ a.meter:hover .meter-label { text-decoration: underline; }
 .table .cell-muted { color: var(--row-fg, var(--color-fg-muted)); }
 .table .cell-mono { font: var(--text-code-small-regular); }
 .table .cell-number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table .cell-amount { width: 232px; }
+/* On a phone an amount stands alone, under the end of its column's name, as a number does. */
+@media screen and (max-width: 767px) {
+  .table .cell-amount { width: auto; text-align: right; }
+  .cell-amount > .meter-led { justify-content: flex-end; }
+  .cell-amount > .meter-led > .meter-track { display: none; }
+}
 .table .cell-menu { padding: 0 var(--space-8); }
 .table .cell-actions { width: 1%; text-align: right; white-space: nowrap; }
 .table .cell-actions > * { vertical-align: middle; }
@@ -332,10 +357,10 @@ a.meter:hover .meter-label { text-decoration: underline; }
   .table .cell-wide:has(.cell-lines) { min-width: 15rem; }
 }
 .cell-led { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
-.cell-led:has(> .cell-lines) { gap: var(--space-12); }
+.cell-led:has(> .cell-lines) { --cell-icon: var(--size-icon-md); --cell-icon-stroke: calc(var(--size-icon-md) / 12); gap: var(--space-12); }
 .cell-led > .icon { color: var(--color-fg-muted); }
 .cell-led:has(> .cell-lines) > .status-icon { --status-glyph: var(--size-icon-md); }
-.cell-led:has(> .cell-lines) > .icon svg { width: var(--size-icon-md); height: var(--size-icon-md); stroke-width: calc(var(--size-icon-md) / 12); }
+.cell-led > .icon svg { width: var(--cell-icon, var(--size-icon-sm)); height: var(--cell-icon, var(--size-icon-sm)); stroke-width: var(--cell-icon-stroke, 1.5); }
 .table td a:is(.meter, .cell-led:has(> .cell-lines)):hover { text-decoration: none; }
 a.cell-led:hover .cell-line { text-decoration: underline; }
 .cell-tags { display: flex; align-items: center; gap: var(--space-4); min-width: 0; overflow: hidden; }

@@ -1338,6 +1338,20 @@ func (q *Queries) PublishedRuns(ctx context.Context, repoID uuid.UUID, afterNumb
 	return items, nil
 }
 
+const releasePublicationCheck = `-- name: ReleasePublicationCheck :execrows
+UPDATE publication_checks SET state = 'pending', lease_until = NULL, due_at = now() WHERE id = $1 AND lease_until = $2
+`
+
+// ReleasePublicationCheck gives a check back unscanned, if the worker still holds it under the lease it claimed: it is
+// pending again and due at once, and the scan that was cut short counts as no attempt.
+func (q *Queries) ReleasePublicationCheck(ctx context.Context, iD uuid.UUID, leaseUntil *time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, releasePublicationCheck, iD, leaseUntil)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const unfinishedPublicationCheck = `-- name: UnfinishedPublicationCheck :one
 SELECT c.id, c.org_id, c.repo_id, c.state, c.reason, c.sources, c.refs, c.file_count, c.skipped_file_count, c.commit_count, c.tag_count,
     c.searched_secret_count, c.unsearched_secret_count, c.annotation_count, c.run_count, c.log_count, c.skipped_log_count, c.issue_count,

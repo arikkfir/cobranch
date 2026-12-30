@@ -6,9 +6,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
+	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/live/livetest"
 	"cobranch.dev/internal/services/orgs"
 	"cobranch.dev/internal/services/overview"
+	"cobranch.dev/internal/services/publication"
 	"cobranch.dev/internal/services/repos"
 )
 
@@ -79,5 +83,42 @@ func TestFollowRepositoryStanding(t *testing.T) {
 	notifier.Wake(f.website)
 	if got := next(t, standings); got.RunningRunCount != 3 {
 		t.Errorf("after a run started elsewhere = %d running runs; want 3", got.RunningRunCount)
+	}
+}
+
+// TestFollowRepositorySettingsSummary checks that a follower of a repository's settings hears of what notifies of its
+// organization, as its secrets do, and of what notifies of the repository itself, as a grant there does, and that
+// whoever can't see the repository can't follow them.
+func TestFollowRepositorySettingsSummary(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	f := newFixture(t)
+	notifier := &livetest.Notifier{}
+	f.service.WithNotifier(notifier)
+	counts := overview.RepositorySettingsCounts{Secrets: overview.SecretsSummary{SecretCount: 3}}
+	f.fillRepositorySettings(counts, publication.Check{ID: uuid.New()})
+	if _, err := f.service.FollowRepositorySettingsSummary(ctx, f.nia, f.org, f.website); !errors.Is(err, repos.ErrNotFound) {
+		t.Errorf("an outsider follows them: %v; want %v", err, repos.ErrNotFound)
+	}
+	summaries, err := f.service.FollowRepositorySettingsSummary(ctx, f.ona, f.org, f.website)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := next(t, summaries); got.Secrets.SecretCount != 3 || got.Access.AgentCount != 1 {
+		t.Errorf("first = %d secrets and %d agents; want 3 and 1", got.Secrets.SecretCount, got.Access.AgentCount)
+	}
+	counts.Secrets.SecretCount = 4
+	f.store.RepositorySettings[f.website] = counts
+	notifier.Wake(f.org)
+	if got := next(t, summaries); got.Secrets.SecretCount != 4 {
+		t.Errorf("after another secret = %d secrets; want 4", got.Secrets.SecretCount)
+	}
+	agentID := uuid.New()
+	f.grants.AgentOrgs[agentID] = f.org
+	f.grants.Grant(agentID, auth.RoleDeveloper, auth.ScopeRepository, f.website)
+	notifier.Wake(f.website)
+	if got := next(t, summaries); got.Access.AgentCount != 2 {
+		t.Errorf("after a grant to another agent = %d agents; want 2", got.Access.AgentCount)
 	}
 }

@@ -1,5 +1,5 @@
 // Tests of what a person presses (lib/ui/actions.js): the markup of a Button of each type, an Icon button, a Title
-// menu, a Setting button, a Link, a Segmented control, a Facet, Facets, a Tile, a Filter chip and a Change note in each state, their names and roles, what pressing them does,
+// menu, a Setting button, a Link, a Segmented control, a Facet, Facets, a Tile, Settings tiles, a Filter chip and a Change note in each state, their names and roles, what pressing them does,
 // and how a button shows that it is busy. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -7,7 +7,7 @@ import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { aiButton, changeNote, chooseFacet, chooseSegment, chooseTile, copyingButton, dangerButton, destructiveButton, facet, facets, filterChip, ghostButton, iconButton, inverseButton, link,
-  primaryButton, secondaryButton, segmentedControl, segmentedLinks, setIcon, settingButton, showBusy, showFacetCount, showReady, showSetting, softButton, tile, tiles, titleMenu, valueButton } from "../public/assets/lib/ui/actions.js";
+  primaryButton, secondaryButton, segmentedControl, segmentedLinks, setIcon, settingButton, settingsTiles, showBusy, showFacetCount, showReady, showSetting, softButton, tile, tiles, titleMenu, valueButton } from "../public/assets/lib/ui/actions.js";
 import { rulesOf, sourceOf } from "./support/stylesheet.js";
 
 const glyph = (name) => icon(name).outerHTML;
@@ -82,6 +82,12 @@ for (const { name, drawn, markup } of [
     markup: `<button class="tile" type="button" aria-pressed="true"><span>Changes</span><span class="tile-note">6 files</span></button>` },
   { name: "Tiles that all lead somewhere, a navigation", drawn: tiles("The repository", [{ words: "Code", note: "main at c0", href: "/code" }]),
     markup: `<nav class="tiles" aria-label="The repository"><a class="tile" href="/code"><span>Code</span><span class="tile-note">main at c0</span></a></nav>` },
+  { name: "Settings tiles: the part that shows, one where something waits, and one that isn't known to stand anyhow",
+    drawn: settingsTiles("Settings", [{ words: "Members", glyph: "users", note: "6 people", href: "/m", current: true }, { words: "Webhooks", glyph: "webhook", note: "1 failing", waits: true, href: "/w" }, { words: "Usage", glyph: "gauge", href: "/u" }]),
+    markup: `<nav class="settings-tiles" aria-label="Settings">` +
+      `<a class="settings-tile" data-nav="" aria-current="page" href="/m">${glyph("users")}<span class="settings-tile-text"><span class="settings-tile-words">Members</span><span class="settings-tile-note">6 people</span></span>${glyph("chevron-right")}</a>` +
+      `<a class="settings-tile settings-tile-waits" data-nav="" href="/w">${glyph("webhook")}<span class="settings-tile-text"><span class="settings-tile-words">Webhooks<span class="settings-tile-dot" role="img" aria-label="Needs a look"></span></span><span class="settings-tile-note">1 failing</span></span>${glyph("chevron-right")}</a>` +
+      `<a class="settings-tile" data-nav="" href="/u">${glyph("gauge")}<span class="settings-tile-text"><span class="settings-tile-words">Usage</span></span>${glyph("chevron-right")}</a></nav>` },
   { name: "Tiles, each a Tile with what its element takes", drawn: tiles("The file", [{ words: "File", note: "3 lines", chosen: true }, { words: "Commits", note: "Each change", href: "/c", "data-nav": "" }]),
     markup: `<div class="tiles" role="group" aria-label="The file"><button class="tile" type="button" aria-pressed="true"><span>File</span><span class="tile-note">3 lines</span></button>` +
       `<a class="tile" href="/c" data-nav=""><span>Commits</span><span class="tile-note">Each change</span></a></div>` },

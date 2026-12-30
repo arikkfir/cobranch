@@ -1182,9 +1182,10 @@ paths:
       summary: >-
         How the organization's work stands, and what it did over a period of days in a time zone: its members,
         repositories and agents, its open issues and those opened in the period, its Ready and Blocked branches, its
-        agents at work and tasks queued, the period's totals and each of its days, and each repository's share. Takes
-        org.read. Branches, repositories and issues are those the viewer reads, and a viewer who reads no issues gets no
-        count of them; the days count every task and job run of the organization, as its usage counts every repository.
+        agents at work and tasks queued, the period's totals and each of its days, how its tasks ended, and the shares of
+        each repository, of each agent and of the ten jobs that ran longest. Takes org.read. Branches, repositories,
+        their jobs and agents, and issues are those the viewer reads, and a viewer who reads no issues gets no count of
+        them; the days count every task and job run of the organization, as its usage counts every repository.
         With If-None-Match and wait, it waits up to wait seconds for the figures to change before it answers 304, so a
         client follows the figures by asking again with the answer's ETag.
       parameters:
@@ -2363,7 +2364,7 @@ paths:
   /orgs/{org}/webhooks:
     get:
       operationId: listWebhooks
-      summary: The organization's own webhooks, which get its repositories' events too, oldest first, never with their headers' values or their signing secrets; takes webhooks.manage at the organization. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
+      summary: The organization's own webhooks, which get its repositories' events too, oldest first, each with how its last call went and since when it fails, never with their headers' values or their signing secrets; takes webhooks.manage at the organization. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/ifNoneMatch"
@@ -7643,7 +7644,7 @@ paths:
   /orgs/{org}/repos/{repo}/webhooks:
     get:
       operationId: listRepositoryWebhooks
-      summary: The repository's own webhooks, oldest first, never with their headers' values or their signing secrets; takes webhooks.manage on the repository. Each is read, changed and deleted under /orgs/{org}/webhooks/{webhookID}. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
+      summary: The repository's own webhooks, oldest first, each with how its last call went and since when it fails, never with their headers' values or their signing secrets; takes webhooks.manage on the repository. Each is read, changed and deleted under /orgs/{org}/webhooks/{webhookID}. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/repo"
@@ -8643,6 +8644,45 @@ paths:
           $ref: "#/components/responses/Problem"
         default:
           $ref: "#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/settings-summary:
+    get:
+      operationId: getRepositorySettingsSummary
+      summary: >-
+        How each part of the repository's settings stands, in a few counts each: who reaches it, its secrets, mirrors,
+        webhooks, reviewers and publication check. Takes repo.read, held rather than anyone's. A part that takes a
+        permission of its own is absent for a viewer without it, never zero.
+        With If-None-Match and wait, it waits up to wait seconds for the summary to change before it answers 304, so a
+        client follows the summary by asking again with the answer's ETag.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/repo"
+        - $ref: "#/components/parameters/ifNoneMatch"
+        - $ref: "#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The summary.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepositorySettingsSummary"
+        "304":
+          description: The summary is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
   /orgs/{org}/repos/{repo}/standing:
     get:
       operationId: getRepositoryStanding
@@ -8690,7 +8730,8 @@ paths:
       summary: >-
         What the repository did over a period of days in a time zone, the last 30 by default: the branches it merged, how
         long a push took to go live, how its job runs and its deliveries ended, the commits of each day by people, by
-        agents and by automation, and who wrote them; and the size of its Git data now. Takes repo.read.
+        agents and by automation, and who wrote them; and what it is now: its languages, its licenses, how many commits
+        it has, its latest tag and the size of its Git data. Takes repo.read.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/repo"
@@ -14345,6 +14386,19 @@ components:
         holderCount:
           type: integer
           description: How many principals (members, API keys, agents) hold it at the organization; only on the organization's list of roles.
+        holders:
+          $ref: "#/components/schemas/RoleHolders"
+    RoleHolders:
+      type: object
+      description: Who holds a role at the organization, counted by kind; only on the organization's list of roles.
+      required: [memberCount, agentCount, apiKeyCount]
+      properties:
+        memberCount:
+          type: integer
+        agentCount:
+          type: integer
+        apiKeyCount:
+          type: integer
     VisibilityChange:
       type: object
       description: The visibility an organization or a repository turns to.
@@ -15074,6 +15128,72 @@ components:
           type: integer
           format: int64
           description: The size of the repository's Git data now, in bytes.
+        facts:
+          $ref: "#/components/schemas/RepositoryFacts"
+    RepositoryFacts:
+      type: object
+      description: >-
+        What the code of the repository's main says of itself now, whatever the period. Cobranch works it out soon after
+        each push; absent before it first did, as for a repository without commits.
+      required: [commit, languages, licenses, commitCount, firstCommitAt]
+      properties:
+        commit:
+          type: string
+          description: The commit of main it was worked out at.
+        languages:
+          type: array
+          description: The programming languages main is written in, the one with the most bytes first, without prose, data and generated files.
+          items:
+            $ref: "#/components/schemas/Language"
+        licenses:
+          type: array
+          description: What the license files at main's root hold, by path; empty without such a file.
+          items:
+            $ref: "#/components/schemas/License"
+        commitCount:
+          type: integer
+          format: int64
+          description: The commits main's history holds, merges included.
+        firstCommitAt:
+          type: string
+          format: date-time
+          description: When the first of them was written, as it says itself.
+        latestTag:
+          $ref: "#/components/schemas/LatestTag"
+    Language:
+      type: object
+      description: A programming language, and how much is written in it.
+      required: [name, bytes]
+      properties:
+        name:
+          type: string
+          description: Its name, such as Go or JavaScript.
+        bytes:
+          type: integer
+          format: int64
+          description: The bytes of the files written in it.
+    License:
+      type: object
+      description: A license that a file at the repository's root holds.
+      required: [path]
+      properties:
+        path:
+          type: string
+          description: The file, such as LICENSE.
+        spdxID:
+          type: string
+          description: The license's SPDX identifier, such as MIT; absent when Cobranch doesn't recognize the file's text.
+    LatestTag:
+      type: object
+      description: The repository's newest tag; absent without tags.
+      required: [name, createdAt]
+      properties:
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+          description: The date of an annotated tag, else its commit's.
     Outcomes:
       type: object
       description: How job runs or deliveries ended over the period's days in UTC. One that was cancelled counts in neither.
@@ -15264,6 +15384,60 @@ components:
           description: Absent without org.manage.
         models:
           $ref: "#/components/schemas/ModelsSummary"
+    RepositorySettingsSummary:
+      type: object
+      description: >-
+        How each part of a repository's settings stands, in a few counts each. A part that takes a permission of its own
+        is absent for a viewer without it.
+      required: [access, mirrors, reviewers]
+      properties:
+        access:
+          $ref: "#/components/schemas/AccessSummary"
+        secrets:
+          $ref: "#/components/schemas/SecretsSummary"
+          description: Its own alone; absent without secrets.manage on the repository.
+        mirrors:
+          $ref: "#/components/schemas/MirrorsSummary"
+        webhooks:
+          $ref: "#/components/schemas/WebhooksSummary"
+          description: Its own alone; absent without webhooks.manage on the repository.
+        reviewers:
+          $ref: "#/components/schemas/ReviewersSummary"
+          description: Its own and its organization's that take it.
+        publication:
+          $ref: "#/components/schemas/PublicationSummary"
+          description: Absent without repo.manage.
+    AccessSummary:
+      type: object
+      description: Who holds a role that reaches a repository, there or at its organization, counted by kind.
+      required: [memberCount, agentCount, apiKeyCount]
+      properties:
+        memberCount:
+          type: integer
+          format: int64
+        agentCount:
+          type: integer
+          format: int64
+        apiKeyCount:
+          type: integer
+          format: int64
+    MirrorsSummary:
+      type: object
+      description: A repository's mirrors, but those being deleted.
+      required: [mirrorCount, waitingMirrorCount, failingMirrorCount]
+      properties:
+        mirrorCount:
+          type: integer
+          format: int64
+          description: Its mirrors.
+        waitingMirrorCount:
+          type: integer
+          format: int64
+          description: Those that wait for someone to confirm what their first sync would overwrite.
+        failingMirrorCount:
+          type: integer
+          format: int64
+          description: The active ones whose last sync failed, or whose remote takes others' writes.
     MembersSummary:
       type: object
       description: An organization's people, and those who wait to join.
@@ -21085,6 +21259,37 @@ components:
         updatedAt:
           type: string
           format: date-time
+        lastDelivery:
+          $ref: "#/components/schemas/WebhookLastDelivery"
+        failingSince:
+          type: string
+          format: date-time
+          description: >-
+            When the oldest event that failed since the last one delivered was queued, in a list of webhooks; absent
+            unless its last call failed.
+    WebhookLastDelivery:
+      type: object
+      description: >-
+        How a webhook's last call went, in a list of webhooks: the delivery of its newest event that was tried; absent
+        when it was never called, and from a webhook read alone, whose listWebhookDeliveries says it.
+      required: [state, attemptedAt]
+      properties:
+        state:
+          $ref: "#/components/schemas/WebhookDeliveryState"
+        dueAt:
+          type: string
+          format: date-time
+          description: When a pending delivery is tried next.
+        attemptedAt:
+          type: string
+          format: date-time
+          description: When the receiver was called.
+        statusCode:
+          type: integer
+          description: What the receiver answered; absent when no answer came.
+        reason:
+          type: string
+          description: Why the call failed; absent when it didn't.
     WebhookList:
       type: object
       required: [webhooks]

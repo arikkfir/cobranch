@@ -397,6 +397,10 @@ func TestVisitorsReadRepositoryFigures(t *testing.T) {
 			statistics, err := store.RepositoryStatistics(ctx, repoID, days)
 			return statistics.GitDataBytes > 0, err
 		},
+		"RepositoryFacts": func(repoID uuid.UUID) (bool, error) {
+			facts, err := store.RepositoryFacts(ctx, repoID)
+			return facts != nil, err
+		},
 	}
 	for _, tt := range []struct {
 		name   string

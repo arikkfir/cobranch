@@ -1,5 +1,5 @@
-// Settings · Roles of an organization (Figma "Settings", Roles): each role, built in or its own, with what it is for and how
-// many hold it. A role's menu shows what it may do, and whoever manages roles defines, changes and deletes the
+// Settings · Roles of an organization (Figma "Settings", Roles): each role, built in or its own, with what it is for and who
+// holds it. A role's menu shows what it may do, and whoever manages roles defines, changes and deletes the
 // organization's own.
 
 import { api } from "../../../lib/api.js";
@@ -13,7 +13,7 @@ import { listOf, listRow, rowAside, settingsCard } from "../../../lib/ui/contain
 import { checkbox, fieldRow, formField, groupField, option, optionsField, textField } from "../../../lib/ui/forms.js";
 import { menuItem, moreButton } from "../../../lib/ui/overlay.js";
 
-export const tab = { label: "Roles", order: 20 };
+export const tab = { label: "Roles", order: 20, glyph: "shield-check" };
 export const view = "organization.roles";
 export default ({ org, main, can }) => showRoles(org, main, can);
 
@@ -30,13 +30,17 @@ function purpose(r, labels) {
   return r.builtIn ? said.replace(/\.$/, "") : "Yours: " + said.replace(/\.$/, "");
 }
 
+// heldBy counts who holds a role, by kind, as its row says it.
+const heldBy = ({ memberCount, agentCount, apiKeyCount }) =>
+  [[memberCount, "member"], [agentCount, "agent"], [apiKeyCount, "API key"]].filter(([count]) => count).map(([count, kind]) => plural(count, kind)).join(", ") || "Nobody yet";
+
 // showRoles draws the page from the roles, which it follows while it shows, and again once they change, here or elsewhere.
 async function showRoles(org, main, can) {
   const path = "/orgs/" + org.slug + "/roles", manages = can("org.grants.manage");
   const [list, labels] = await Promise.all([readTagged(path), api("GET", "/permissions?scope=organization").then((d) => d.labels)]);
   const { roles } = list.data, refresh = () => showRoles(org, main, can);
   setRoles(roles);
-  const row = (r) => listRow({ glyph: "shield-check", title: r.name, meta: purpose(r, labels), wrapped: true }, rowAside(r.holderCount ? plural(r.holderCount, "holder") : "Nobody yet"),
+  const row = (r) => listRow({ glyph: "shield-check", title: r.name, meta: purpose(r, labels), wrapped: true }, rowAside(heldBy(r.holders)),
     moreButton("More for " + r.name, () => manages && !r.builtIn ? [
       menuItem("Change the role", { glyph: "pencil", onclick: () => define(path, labels, refresh, r) }),
       menuItem("Delete the role", { glyph: "trash-2", danger: true, why: whyKept(org, r), onclick: () => remove(path, r, refresh) })]

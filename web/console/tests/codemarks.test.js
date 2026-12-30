@@ -24,6 +24,36 @@ test("the marks end where the text box does, or at its scrollbar, without a widt
   }
 });
 
+test("boxes drawn in one frame are all read before any is written, so that the page's styles are worked out once", async (t) => {
+  const frames = [], observers = [], steps = [], globals = { requestAnimationFrame, getComputedStyle, ResizeObserver: globalThis.ResizeObserver };
+  t.after(() => Object.assign(globalThis, globals));
+  Object.assign(globalThis, {
+    requestAnimationFrame: (draw) => frames.push(draw),
+    getComputedStyle: (text) => { steps.push("read " + text.typed); return {}; },
+    ResizeObserver: class { constructor(resized) { observers.push(resized); } observe() {} },
+  });
+  const drawFrame = () => { for (const draw of frames.splice(0)) draw(); };
+  document.body.replaceChildren(...["one", "two"].map((typed) => {
+    const text = Object.assign(h("textarea"), { typed });
+    Object.defineProperty(text, "classList", { value: { add() {} } });
+    const box = markCode(text), [marks] = box.children, { replaceChildren } = marks;
+    marks.replaceChildren = (...nodes) => { steps.push("write " + typed); replaceChildren.apply(marks, nodes); };
+    return box;
+  }));
+  const cases = [
+    { name: "once they are on the page", change() {} },
+    { name: "once their sizes changed", change: () => { for (const resized of observers) resized(); } },
+    { name: "once a size changed twice before the frame", change: () => { for (const resized of [...observers, ...observers]) resized(); } },
+  ];
+  for (const { name, change } of cases) {
+    await t.test(name, () => {
+      change();
+      drawFrame();
+      assert.deepEqual(steps.splice(0), ["read one", "read two", "write one", "write two"]);
+    });
+  }
+});
+
 // drawnWith is value with each var() in place of what properties hold, or its fallback, as a browser reads it: nothing
 // when it names one that has neither.
 function drawnWith(value, properties) {

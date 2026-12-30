@@ -54,26 +54,34 @@
 /* Hero: the sentence an area opens with, which is its page's title: what is true now, then the rest of it. */
 .hero { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-14); max-width: 900px; }
 .hero-over { margin: 0; color: var(--color-fg-subtle); font: var(--text-body-large-regular); letter-spacing: var(--text-body-large-regular-tracking); }
-.hero-title { margin: 0; color: var(--color-fg-default); font: var(--text-hero-semibold); letter-spacing: var(--text-hero-semibold-tracking); overflow-wrap: anywhere; }
+.hero-title { margin: 0; color: var(--color-fg-default); font: var(--text-hero-semibold); letter-spacing: var(--text-hero-semibold-tracking); overflow-wrap: anywhere; text-wrap: pretty; }
 .hero-rest { color: var(--color-fg-muted); font: var(--text-hero-medium); letter-spacing: var(--text-hero-medium-tracking); }
-.hero-m > .hero-title { font: var(--text-title-large-semibold); letter-spacing: var(--text-title-large-semibold-tracking); }
+.hero-m .hero-title { font: var(--text-title-large-semibold); letter-spacing: var(--text-title-large-semibold-tracking); }
 .hero-m .hero-rest { font: var(--text-title-large-medium); letter-spacing: var(--text-title-large-medium-tracking); }
 .hero-rest-waits { color: var(--color-status-warning-fg); }
+.hero-ended { max-width: none; }
+/* What is at a hero's end stands on the sentence's last line, or under it where there is no room beside. */
+.hero-line { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-14) var(--space-24); width: 100%; }
+.hero-line > .hero-title { flex: 1 1 480px; max-width: 900px; }
+/* The face of whom a hero is about stands before its words, and what is at its end beside both. */
+.hero-led { max-width: none; }
+.hero-led > .hero-line { align-items: center; gap: var(--space-16) var(--space-20); }
+.hero-text { display: grid; flex: 1 1 240px; gap: var(--space-2); min-width: 0; }
+.hero-text > .hero-title { max-width: 900px; }
 .hero .hero-rest-toned { color: var(--tone-fg); font: inherit; letter-spacing: inherit; }
 .hero-title code { color: inherit; }
-.hero-m > .hero-title code { font: var(--text-code-title-large-bold); letter-spacing: var(--text-code-title-large-bold-tracking); }
-.hero-under { max-width: 720px; margin: 0; color: var(--color-fg-muted); font: var(--text-lead-regular); letter-spacing: var(--text-lead-regular-tracking); }
+.hero-m .hero-title code { font: var(--text-code-title-large-bold); letter-spacing: var(--text-code-title-large-bold-tracking); }
+.hero-under { max-width: 720px; margin: 0; color: var(--color-fg-muted); font: var(--text-lead-regular); letter-spacing: var(--text-lead-regular-tracking); overflow-wrap: anywhere; }
+.hero-under code { white-space: nowrap; }
 .hero-actions, .page-hero-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
-.hero-ended { flex-flow: row wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-14) var(--space-20); max-width: none; }
-.hero-ended > .hero-over { flex: 1 0 100%; }
-.hero-ended > .hero-title { flex: 1 1 360px; max-width: 900px; }
 .page-hero { display: flex; flex-direction: column; gap: var(--space-32); }
 .page-hero-actions { align-items: center; }
 .page-hero-note { margin: 0 0 0 var(--space-4); color: var(--color-fg-muted); font: var(--text-small-regular); }
 @media screen and (max-width: 767px) {
-  .hero > .hero-title { font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); }
+  .hero .hero-title { font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); }
   .hero .hero-rest:not(.hero-rest-toned) { font: var(--text-title-medium); letter-spacing: var(--text-title-medium-tracking); }
-  .hero > .hero-title code { font: var(--text-code-title-bold); letter-spacing: var(--text-code-title-bold-tracking); }
+  .hero .hero-title code { font: var(--text-code-title-bold); letter-spacing: var(--text-code-title-bold-tracking); }
+  .hero-under { font: var(--text-body-regular); letter-spacing: normal; }
 }
 
 /* Status sentence: how the thing a page or a card is about stands, in its tone, then why, and what to do about it at the
@@ -218,6 +226,19 @@
 .card-header + .card-body, .card-header + .card-note, .card-section + .card-body, .card-section + .card-note { padding-top: var(--space-8); }
 .card-footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-8); padding: var(--space-12) var(--space-16); border-top: 1px solid var(--color-border-default); }
 .card-footnote { flex: 1; margin: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); }
+/* A large card is one of the few that a page of figures is made of. The line over its foot starts and ends with its words,
+   unless it goes on from a table's, and the foot takes the height that the cards beside it leave. */
+.card-large { display: flex; flex-direction: column; }
+.card-large > .card-header { padding: var(--space-24) var(--space-24) var(--space-12); }
+.card-large > .card-header > .card-title { font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); }
+.card-large > .card-body { padding: var(--space-20) var(--space-24) var(--space-14); }
+.card-large > .card-body:last-child { padding-bottom: var(--space-20); }
+.card-large > .card-note { padding: 0 var(--space-24) var(--space-20); }
+.card-large > .card-footer { flex: 1; align-items: flex-start; margin-inline: var(--space-24); padding: var(--space-12) 0 var(--space-20); }
+.card-large > .table + .card-footer { margin-inline: 0; padding-inline: var(--space-24); }
+.card-large > .card-footer > .card-footnote { color: var(--color-fg-muted); }
+.card-large > .table :is(th, td):first-child { padding-left: var(--space-24); }
+.card-large > .table :is(th, td):last-child { padding-right: var(--space-24); }
 
 /* Settings card: one part of the settings, with more room around what it says than another card has, since it is all that its
    page shows. */
@@ -232,7 +253,8 @@
 .settings-card > .status-sentence { padding: 0; }
 .settings-card .list-row-aside { color: var(--color-fg-muted); font: var(--text-small-medium); }
 /* The value that ends a row without a menu lines up with those before the menus of the others. */
-.settings-card .list:has(.list-row-ends > * + [aria-haspopup]) .list-row-ends > :only-child:not(.button-secondary, .status-word) { margin-right: calc(var(--size-control-xs) + var(--space-12)); }
+.settings-card .list:has(.list-row-ends > * + [aria-haspopup]) { --menu-width: calc(var(--size-control-xs) + var(--space-12)); }
+.settings-card .list-row-ends > :only-child:not(.button-secondary, .status-word) { margin-right: var(--menu-width, 0); }
 @media screen and (max-width: 767px) {
   .settings-card { padding: var(--space-20) var(--space-16); }
 }
@@ -403,7 +425,28 @@ a.standing:hover .standing-title { text-decoration: underline; }
 .event-words, .event-time { align-self: baseline; }
 .event-words { flex: 1; min-width: 0; color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
 .event-name { color: var(--color-fg-default); font: var(--text-small-medium); }
-.event-time { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
+.event-time, .event-amount { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.event-more { display: block; color: var(--color-fg-muted); font: var(--text-small-regular); }
+
+/* Event on a line: a day of what somebody did, whose line runs from the middle of each face to the next one's. What it
+   needs and what it cost stand at its end, or under its words where there is no room beside. */
+.events-on-line { padding: 0; }
+.events-on-line > .event { position: relative; gap: var(--space-14); padding: var(--space-10) var(--space-14); }
+.events-on-line > .event:has(~ .event:not([hidden]))::before { position: absolute; top: calc(var(--space-10) + var(--space-28)); bottom: calc(-1 * var(--space-10)); left: 27px; width: 2px; background: var(--color-border-default); content: ""; }
+.events-on-line .event-words { align-self: auto; padding-top: var(--space-4); color: var(--color-fg-default); font: var(--text-body-regular); }
+.events-on-line :is(.event-name, .principal) { color: var(--color-fg-default); font: var(--text-body-semibold); }
+.events-on-line :is(.event-amount, .event-time) { align-self: auto; min-width: 56px; padding-top: var(--space-6); text-align: right; }
+.event-aside { display: flex; flex: none; }
+.events-on-line .event-aside { padding-top: 3px; }
+.event-subject { border-radius: var(--radius-xs); color: var(--color-fg-default); font: var(--text-body-medium); text-decoration: none; }
+a.event-subject:hover { text-decoration: underline; }
+.event-subject > code:first-child { margin-right: var(--space-4); color: var(--color-fg-muted); font: var(--text-code-small-regular); }
+@media screen and (max-width: 767px) {
+  .events-on-line > .event { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; row-gap: var(--space-4); }
+  .events-on-line .event-time { grid-row: 1; grid-column: 3; }
+  .events-on-line .event-amount { display: none; }
+  .events-on-line .event-aside { grid-row: 2; grid-column: 2; justify-self: start; }
+}
 
 /* Fact: one property of a card's thing. The names of a card's facts share a column, 104px or as wide as the widest, and a
    value wraps beside its own. */

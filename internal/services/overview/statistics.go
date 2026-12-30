@@ -38,6 +38,8 @@ type RepositoryStatistics struct {
 	Agents Authors
 	// GitDataBytes is the size of its Git data now.
 	GitDataBytes int64
+	// Facts are what its code says of itself now; nil before the Git servers worked them out.
+	Facts *code.RepositoryFacts
 }
 
 // Outcomes counts what ended well and what failed; one that was cancelled did neither.
@@ -93,7 +95,7 @@ func (s *Service) RepositoryStatistics(ctx context.Context, v Viewer, repoID uui
 		attribute.String("cobranch.overview.to", p.To.Format(dateLayout)),
 		attribute.String("cobranch.overview.zone", p.Zone)))
 	defer span.End()
-	if err := s.reads(ctx, v, repoID); err != nil {
+	if _, _, err := s.reads(ctx, v, repoID); err != nil {
 		return RepositoryStatistics{}, recordFailure(span, "reading the repository's statistics", err)
 	}
 	st, err := s.store.RepositoryStatistics(ctx, repoID, p)
@@ -103,6 +105,9 @@ func (s *Service) RepositoryStatistics(ctx context.Context, v Viewer, repoID uui
 	authorDays, err := s.store.AuthorDays(ctx, repoID, p)
 	if err != nil {
 		return RepositoryStatistics{}, recordFailure(span, "reading the repository's authors", err)
+	}
+	if st.Facts, err = s.store.RepositoryFacts(ctx, repoID); err != nil {
+		return RepositoryStatistics{}, recordFailure(span, "reading the repository's facts", err)
 	}
 	st.Period, st.Days = p, commitDays(p, authorDays)
 	st.People = authorsOf(authorDays, isPerson)

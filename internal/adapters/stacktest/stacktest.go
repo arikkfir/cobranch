@@ -36,6 +36,7 @@ import (
 	"cobranch.dev/internal/services/overview"
 	"cobranch.dev/internal/services/publication"
 	"cobranch.dev/internal/services/repos"
+	"cobranch.dev/internal/services/reviewers"
 	"cobranch.dev/internal/services/secrets"
 )
 
@@ -138,7 +139,7 @@ func (s *Stack) wire(ctx context.Context) {
 	s.Secrets = secrets.NewService(postgres.NewSecretStore(s.Pool), authorizer, nil).WithNotifier(changes)
 	s.Publication = publication.NewService(postgres.NewPublicationStore(s.Pool), authorizer).WithNotifier(changes)
 	s.Mirrors = mirrors.NewService(postgres.NewMirrorStore(s.Pool), authorizer).WithChecks(s.Publication).WithNotifier(changes)
-	s.Overview = overview.NewService(postgres.NewOverviewStore(s.Pool), authorizer, s.Repos, s.Publication, s.Code, s.Issues).WithNotifier(changes)
+	s.Overview = overview.NewService(postgres.NewOverviewStore(s.Pool), authorizer, s.Repos, s.Publication, reviewers.NewService(postgres.NewReviewerStore(s.Pool), authorizer), s.Code, s.Issues).WithNotifier(changes)
 }
 
 // migrate brings the database at url to Cobranch's schema, then adds the demo data.

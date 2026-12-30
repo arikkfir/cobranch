@@ -387,6 +387,50 @@ func (q *Queries) OverviewRepositories(ctx context.Context, arg OverviewReposito
 	return items, nil
 }
 
+const repositorySettingsCounts = `-- name: RepositorySettingsCounts :one
+SELECT
+    (SELECT count(*) FROM secrets s WHERE s.repo_id = $1::uuid)::bigint AS secret_count,
+    (SELECT count(*) FROM mirrors m WHERE m.repo_id = $1::uuid AND m.state <> 'deleting')::bigint AS mirror_count,
+    (SELECT count(*) FROM mirrors m WHERE m.repo_id = $1::uuid AND m.state = 'waiting')::bigint AS waiting_mirror_count,
+    (SELECT count(*) FROM mirrors m
+     WHERE m.repo_id = $1::uuid AND m.state = 'active' AND (m.sync = 'failed' OR m.protection = 'broken'))::bigint AS failing_mirror_count,
+    (SELECT count(*) FROM webhooks w WHERE w.repo_id = $1::uuid)::bigint AS webhook_count,
+    (SELECT count(*) FROM webhooks w
+     CROSS JOIN LATERAL (
+         SELECT d.state FROM webhook_deliveries d
+         WHERE d.webhook_id = w.id AND (d.state <> 'pending' OR d.attempt_count > 0)
+         ORDER BY d.queued_at DESC, d.id DESC LIMIT 1
+     ) newest
+     WHERE w.repo_id = $1::uuid AND newest.state <> 'delivered')::bigint AS failing_webhook_count
+`
+
+type RepositorySettingsCountsRow struct {
+	SecretCount         int64
+	MirrorCount         int64
+	WaitingMirrorCount  int64
+	FailingMirrorCount  int64
+	WebhookCount        int64
+	FailingWebhookCount int64
+}
+
+// RepositorySettingsCounts counts what the parts of the repository's settings hold of its own: its secrets, its mirrors but
+// those being deleted, those waiting for someone to confirm their first sync and the active ones that failed or whose
+// remote takes others' writes among them, and its webhooks, those whose newest event that was tried wasn't delivered
+// among them.
+func (q *Queries) RepositorySettingsCounts(ctx context.Context, repoID uuid.UUID) (RepositorySettingsCountsRow, error) {
+	row := q.db.QueryRow(ctx, repositorySettingsCounts, repoID)
+	var i RepositorySettingsCountsRow
+	err := row.Scan(
+		&i.SecretCount,
+		&i.MirrorCount,
+		&i.WaitingMirrorCount,
+		&i.FailingMirrorCount,
+		&i.WebhookCount,
+		&i.FailingWebhookCount,
+	)
+	return i, err
+}
+
 const settingsCounts = `-- name: SettingsCounts :one
 SELECT
     (SELECT count(*) FROM memberships m WHERE m.org_id = $1)::bigint AS member_count,

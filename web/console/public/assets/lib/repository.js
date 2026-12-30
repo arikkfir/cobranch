@@ -8,6 +8,7 @@ import { showNothing } from "./pagefailure.js";
 import { busyUntil } from "./reads.js";
 import { repositoryHeading, standingReader } from "./repositoryheading.js";
 import { redirect, render } from "./router.js";
+import { forgetRepository, rememberRepository } from "./settings.js";
 import { base, carried, config, setCarried } from "./state.js";
 import { branchIcon } from "./statusicons.js";
 import { failure } from "./ui/containers.js";
@@ -41,6 +42,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
     repo = await api("GET", "/orgs/" + org.slug + "/repos/" + encodeURIComponent(slug));
   } catch (err) {
     if (err.status !== 404) throw err;
+    forgetRepository(org, slug);
     const main = frame({ org, can: orgCan, crumbs: [orgCrumb, { label: slug, code: true }], subject: visiting(org) ? null : orgSubject });
     return showNothing({ main, org, can: orgCan });
   }
@@ -49,6 +51,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
     const page = await numberedPage(org, repo, sub);
     if (page) return redirect(page);
   }
+  if (!visiting(org)) rememberRepository(org, repo.slug);
   const can = (p) => repo.viewerPermissions.includes(p);
   const pageModule = repoPages.get(sub);
   const allowed = (m) => !m.allowed || m.allowed(can, orgCan);

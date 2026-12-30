@@ -6,10 +6,11 @@ import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
-import { agentAvatar, agentPill, asPrincipal, avatarStack, initialsOf, machineAvatar, personAvatar, principal, principalCard, principalFace, unclaimedAvatar } from "../public/assets/lib/ui/people.js";
+import { answeringDots } from "../public/assets/lib/ui/conversation.js";
+import { agentAvatar, agentCard, agentPill, asPrincipal, avatarStack, initialsOf, machineAvatar, personAvatar, principal, principalCard, principalFace, smallAgentCard, unclaimedAvatar } from "../public/assets/lib/ui/people.js";
 
 const glyph = (name) => icon(name).outerHTML;
-const sizes = [20, 24, 28, 32, 36, 40];
+const sizes = [20, 24, 28, 32, 36, 40, 64];
 const noa = `<span class="avatar avatar-20 avatar-person" data-initials="NL" aria-hidden="true"></span>`;
 
 for (const { name, of, want } of [
@@ -33,7 +34,7 @@ for (const { name, drawn, markup } of [
     markup: `<span class="avatar avatar-24 avatar-person row-face" data-initials="NL" role="img" aria-label="Noa Levi" title="Noa Levi"></span>` },
   { name: "a person whose name has no letter", drawn: personAvatar("—"), markup: `<span class="avatar avatar-20 avatar-person" aria-hidden="true">${glyph("user")}</span>` },
   { name: "an agent", drawn: agentAvatar("Builder"), markup: `<span class="avatar avatar-20 avatar-agent avatar-agent-present" aria-hidden="true">${glyph("bot")}</span>` },
-  ...["present", "working", "free"].map((state) => ({ name: "an agent that is " + state, drawn: agentAvatar("Builder", { state, size: 32, alone: true }),
+  ...["present", "working", "free", "retired"].map((state) => ({ name: "an agent that is " + state, drawn: agentAvatar("Builder", { state, size: 32, alone: true }),
     markup: `<span class="avatar avatar-32 avatar-agent avatar-agent-${state}" role="img" aria-label="Builder" title="Builder">${glyph("bot")}</span>` })),
   ...[["job", "cog"], ["api_key", "key-round"], ["app", "server"], ["workload", "server"]].map(([kind, drawnGlyph]) => ({ name: "a machine of kind " + kind, drawn: machineAvatar("ci/test", { kind }),
     markup: `<span class="avatar avatar-20 avatar-machine" aria-hidden="true">${glyph(drawnGlyph)}</span>` })),
@@ -56,6 +57,16 @@ for (const { name, drawn, markup } of [
   { name: "an agent's card, which says more of it", drawn: principalCard(null, "Builder", { isAgent: true, words: "An agent of Acme." }),
     markup: `<div class="principal-card" role="tooltip"><div class="principal-card-head"><div class="principal-card-names"><span class="principal-card-name">Builder</span></div><span class="pill pill-ai">Agent</span></div>` +
       `<p class="principal-card-words">An agent of Acme.</p></div>` },
+  { name: "the card of an agent at work, which waits for the viewer too", drawn: agentCard({ avatar: "", name: "Builder", href: "/a", stands: "Working", about: "Builds", now: { title: "KF-1", line: "for 6 min", href: "/t", working: true, ask: { words: "Answer it", href: "/i" } },
+    facts: [["Nothing waits", "1 done today"]], actions: ["Open"], "data-filter": "builder" }),
+    markup: `<article class="agent-card" aria-label="Builder" data-filter="builder"><header class="agent-card-head"><div class="agent-card-text"><div class="agent-card-line"><h2 class="agent-card-name"><a href="/a" data-nav="">Builder</a></h2><span class="agent-card-stands">Working</span></div>` +
+      `<p class="agent-card-about">Builds</p></div></header><div class="agent-card-now agent-card-now-ai"><p class="agent-card-title"><a href="/t" data-nav="">KF-1</a> <span class="agent-card-dots">${answeringDots().outerHTML}</span></p><p class="agent-card-more">for 6 min</p>` +
+      `<a class="agent-card-ask" href="/i" data-nav="">${glyph("user")}Answer it</a></div><dl class="agent-card-facts"><div><dt>Nothing waits</dt><dd>1 done today</dd></div></dl><div class="agent-card-actions">Open</div></article>` },
+  { name: "the card of an agent on nothing, which lacks a model and says nothing of what it is for", drawn: agentCard({ avatar: "", name: "Reader", href: "/a", stands: "Free", now: { title: "Nothing right now", line: "No task of late" }, facts: [["Runs on", "No model yet", true]] }),
+    markup: `<article class="agent-card" aria-label="Reader"><header class="agent-card-head"><div class="agent-card-text"><div class="agent-card-line"><h2 class="agent-card-name"><a href="/a" data-nav="">Reader</a></h2><span class="agent-card-stands">Free</span></div></div></header>` +
+      `<div class="agent-card-now"><p class="agent-card-title"><span>Nothing right now</span></p><p class="agent-card-more">No task of late</p></div><dl class="agent-card-facts"><div><dt>Runs on</dt><dd class="agent-card-lacking">No model yet</dd></div></dl></article>` },
+  { name: "an agent's small card", drawn: smallAgentCard({ avatar: "", name: "Links", place: "docs", about: "Reads every page", stands: "Free", href: "/a" }),
+    markup: `<a class="agent-card-small" data-nav="" href="/a"><span class="agent-card-small-text"><span class="agent-card-small-name">Links <code>docs</code></span><span class="agent-card-small-about" title="Reads every page">Reads every page</span></span>Free</a>` },
 ]) {
   test(name, () => assert.equal(drawn.outerHTML, markup));
 }

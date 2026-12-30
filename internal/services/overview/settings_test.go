@@ -3,6 +3,7 @@ package overview_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"cobranch.dev/internal/services/overview"
 	"cobranch.dev/internal/services/publication"
 	"cobranch.dev/internal/services/repos"
+	"cobranch.dev/internal/services/reviewers"
 )
 
 // fixedLimits are the limits of every organization.
@@ -124,6 +126,88 @@ func TestSettingsSummaryCounts(t *testing.T) {
 	}
 	if got.Publication.NewestCheck != nil || got.NearestLimit != nil {
 		t.Errorf("SettingsSummary() has check %+v and limit %+v, want neither before the first check and without limits", got.Publication.NewestCheck, got.NearestLimit)
+	}
+}
+
+// fillRepositorySettings gives website what its settings count: Max, Gus, Ona and an agent who reach it, style, which it
+// declares its reviewer, a required reviewer of the organization's, and its publication check.
+func (f *fixture) fillRepositorySettings(counts overview.RepositorySettingsCounts, check publication.Check) {
+	agentID := uuid.New()
+	f.grants.AgentOrgs[agentID] = f.org
+	f.grants.Grant(agentID, auth.RoleDeveloper, auth.ScopeRepository, f.website)
+	f.repoStore.Repos[f.website] = repos.Repository{ID: f.website, OrgID: f.org, Slug: "website"}
+	f.reviewerStore.Declared[f.website] = []reviewers.Declared{{Agent: "style"}}
+	f.reviewerStore.Add(reviewers.Reviewer{ID: uuid.New(), OrgID: f.org, Required: true, Rules: reviewers.Rules{Repositories: []string{"**"}}})
+	check.OrgID, check.RepoID = f.org, f.website
+	f.checkStore.Add(check)
+	f.store.RepositorySettings[f.website] = counts
+}
+
+// newestCheckID is the check that a summary's publication names, uuid.Nil without one.
+func newestCheckID(summary *overview.PublicationSummary) uuid.UUID {
+	if summary == nil || summary.NewestCheck == nil {
+		return uuid.Nil
+	}
+	return summary.NewestCheck.ID
+}
+
+// TestRepositorySettingsSummary checks that a viewer gets the parts of a repository's settings they may open and no trace
+// of the others, and that whoever doesn't read the repository on their own gets nothing.
+func TestRepositorySettingsSummary(t *testing.T) {
+	t.Parallel()
+	boom := errors.New("boom")
+	counts := overview.RepositorySettingsCounts{Secrets: overview.SecretsSummary{SecretCount: 3}, Webhooks: overview.WebhooksSummary{WebhookCount: 2, FailingWebhookCount: 1},
+		Mirrors: overview.MirrorsSummary{MirrorCount: 4, WaitingMirrorCount: 1, FailingMirrorCount: 2}}
+	check := publication.Check{ID: uuid.New(), State: publication.StateDone}
+	tests := []struct {
+		name        string
+		permissions []string
+		public      bool
+		fail        error
+		want        overview.RepositorySettingsSummary
+		wantCheckID uuid.UUID
+		wantErr     error
+	}{
+		{name: "who reads it", permissions: []string{"repo.read"}},
+		{name: "who manages its secrets", permissions: []string{"repo.read", "secrets.manage"}, want: overview.RepositorySettingsSummary{Secrets: &counts.Secrets}},
+		{name: "who manages its webhooks", permissions: []string{"repo.read", "webhooks.manage"}, want: overview.RepositorySettingsSummary{Webhooks: &counts.Webhooks}},
+		{name: "who manages it", permissions: []string{"repo.read", "repo.manage"}, wantCheckID: check.ID},
+		{name: "a visitor of a public one", public: true, wantErr: auth.ErrForbidden},
+		{name: "somebody who can't see it", wantErr: repos.ErrNotFound},
+		{name: "the store failing", permissions: []string{"repo.read"}, fail: boom, wantErr: boom},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			f.fillRepositorySettings(counts, check)
+			if tt.permissions != nil {
+				role := orgs.Role{ID: uuid.New(), Name: "Keeper", Permissions: tt.permissions}
+				f.grants.RoleList = append(f.grants.RoleList, role)
+				f.grants.Grant(f.nia.ID, role.ID, auth.ScopeRepository, f.website)
+			}
+			if tt.public {
+				f.publish(f.website)
+			}
+			f.store.Fail = tt.fail
+			got, err := f.service.RepositorySettingsSummary(context.Background(), f.nia, f.org, f.website)
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("RepositorySettingsSummary() error = %v, want %v", err, tt.wantErr)
+			}
+			if tt.wantErr != nil {
+				return
+			}
+			want := tt.want
+			want.Access, want.Mirrors = overview.AccessSummary{MemberCount: 4, AgentCount: 1}, counts.Mirrors
+			want.Reviewers = overview.ReviewersSummary{ReviewerCount: 2, RequiredReviewerCount: 1}
+			if checkID := newestCheckID(got.Publication); checkID != tt.wantCheckID {
+				t.Errorf("RepositorySettingsSummary() has check %v, want %v", checkID, tt.wantCheckID)
+			}
+			got.Publication = nil
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("RepositorySettingsSummary() = %+v, want %+v", got, want)
+			}
+		})
 	}
 }
 

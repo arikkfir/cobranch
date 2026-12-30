@@ -14,7 +14,7 @@ import { formField, select } from "../../../lib/ui/forms.js";
 import { menuItem, moreButton } from "../../../lib/ui/overlay.js";
 import { pill, statusWord } from "../../../lib/ui/status.js";
 
-export const tab = { label: "Models", order: 60 };
+export const tab = { label: "Models", order: 70, glyph: "brain" };
 export const allowed = (can) => can("org.manage");
 export const view = "organization.settings";
 export default ({ org, main, can }) => showModels(org, main, can);

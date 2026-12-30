@@ -16,6 +16,8 @@ type Overview interface {
 	FollowOverview(ctx context.Context, v overview.Viewer, orgID uuid.UUID, p overview.Period) (<-chan overview.Overview, error)
 	SettingsSummary(ctx context.Context, v overview.Viewer, orgID uuid.UUID) (overview.SettingsSummary, error)
 	FollowSettingsSummary(ctx context.Context, v overview.Viewer, orgID uuid.UUID) (<-chan overview.SettingsSummary, error)
+	RepositorySettingsSummary(ctx context.Context, v overview.Viewer, orgID, repoID uuid.UUID) (overview.RepositorySettingsSummary, error)
+	FollowRepositorySettingsSummary(ctx context.Context, v overview.Viewer, orgID, repoID uuid.UUID) (<-chan overview.RepositorySettingsSummary, error)
 	Today(ctx context.Context, v overview.Viewer, orgID uuid.UUID, q overview.TodayQuery) (overview.Today, error)
 	FollowToday(ctx context.Context, v overview.Viewer, orgID uuid.UUID, q overview.TodayQuery) (<-chan overview.Today, error)
 	Home(ctx context.Context, v overview.Viewer, yoursAfter, publicAfter string) (overview.Home, error)

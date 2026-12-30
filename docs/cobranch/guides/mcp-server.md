@@ -177,7 +177,7 @@ A message that names `askedAgentID` asks one of the organization's agents, whose
 | `get_organization_usage`, `get_organization_spend` | What it takes of its limits; what its agents spent in a month |
 | `get_organization_settings_summary` | How each part of its settings stands, in a few counts: only the parts the caller may open |
 | `list_members`, `remove_member`, `grant_member_role`, `revoke_member_role` | Its members with their roles; removes one; gives or takes a role |
-| `list_roles`, `create_role`, `update_role`, `delete_role`, `list_permissions` | Its roles, built-in and custom; defines, redefines and deletes a custom one; the permissions a role may hold |
+| `list_roles`, `create_role`, `update_role`, `delete_role`, `list_permissions` | Its roles, built-in and custom, each with how many members, agents and API keys hold it; defines, redefines and deletes a custom one; the permissions a role may hold |
 | `invite_member`, `list_invitations`, `cancel_invitation` | Invites an email address; the invitations that wait; cancels one |
 | `list_my_invitations`, `accept_invitation`, `decline_invitation` | The caller's invitations; joins through one or declines it |
 | `request_to_join`, `list_join_requests`, `approve_join_request`, `decline_join_request`, `list_my_join_requests` | Asks to join; the requests that wait; approves or declines one; the caller's own |
@@ -197,7 +197,8 @@ Each takes the permission its operation takes in the REST API, or in the Admin A
 | Tool | What it does |
 | --- | --- |
 | `update_repository`, `delete_repository`, `set_repository_visibility` | Changes a repository's slug, name or description; deletes it with everything it holds; turns it public or private |
-| `get_repository_standing`, `get_repository_statistics` | Where its main runs, what is open now and who works on it; what it did over a period of days, and who wrote its commits |
+| `get_repository_standing`, `get_repository_statistics` | Where its main runs, what is open now and who works on it; what it did over a period of days, who wrote its commits, and its languages, licenses, commit count and latest tag |
+| `get_repository_settings_summary` | How each part of its settings stands, in a few counts: only the parts the caller may open |
 | `get_directory_history` | What last changed a directory and each of its entries, as `git log -- path` tells it |
 | `list_repository_access`, `list_repository_roles`, `grant_repository_role`, `revoke_repository_role` | Who holds roles on a repository; the roles it grants; gives or takes one |
 | `list_secrets`, `list_repository_secrets`, `create_secret`, `create_repository_secret` | An organization's or a repository's secrets, by name, and who receives each; adds one |
@@ -234,7 +235,7 @@ Making an agent takes `agents.create`, and changing one `org.principals.manage`;
 
 | Tool | What it does |
 | --- | --- |
-| `list_webhooks`, `list_repository_webhooks`, `get_webhook` | An organization's or a repository's webhooks; one of them. Never a signing secret or a header's value |
+| `list_webhooks`, `list_repository_webhooks`, `get_webhook` | An organization's or a repository's webhooks, each with how its last call went and since when it fails; one of them, without either. Never a signing secret or a header's value |
 | `create_webhook`, `create_repository_webhook` | Adds a webhook, and answers its signing secret, this once |
 | `replace_webhook`, `delete_webhook` | Changes a webhook, keeping a header's value where the header is given without one; deletes it |
 | `replace_webhook_signing_secret` | Replaces a webhook's signing secret, and answers the new one, this once |

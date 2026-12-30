@@ -297,6 +297,47 @@ type RepositoryStatistics {
   agents: CommitAuthors!
   "The size of its Git data now, in bytes."
   gitDataBytes: Int64!
+  "What its code says of itself now, whatever the period; null before Cobranch first worked it out, as for a repository without commits."
+  facts: RepositoryFacts
+}
+
+"What the code of a repository's main says of itself. Cobranch works it out soon after each push."
+type RepositoryFacts {
+  "The commit of main it was worked out at."
+  commit: String!
+  "The programming languages main is written in, the one with the most bytes first, without prose, data and generated files."
+  languages: [Language!]!
+  "What the license files at main's root hold, by path; empty without such a file."
+  licenses: [License!]!
+  "The commits main's history holds, merges included."
+  commitCount: Int64!
+  "When the first of them was written, as it says itself."
+  firstCommitAt: Time!
+  "The repository's newest tag; null without tags."
+  latestTag: LatestTag
+}
+
+"A programming language, and how much is written in it."
+type Language {
+  "Its name, such as Go or JavaScript."
+  name: String!
+  "The bytes of the files written in it."
+  bytes: Int64!
+}
+
+"A license that a file at a repository's root holds."
+type License {
+  "The file, such as LICENSE."
+  path: String!
+  "The license's SPDX identifier, such as MIT; null when Cobranch doesn't recognize the file's text."
+  spdxID: String
+}
+
+"A repository's newest tag."
+type LatestTag {
+  name: String!
+  "The date of an annotated tag, else its commit's."
+  createdAt: Time!
 }
 
 "How job runs or deliveries ended over a period's days in UTC. One that was cancelled counts in neither."

@@ -79,6 +79,13 @@ type Role struct {
 	// HolderCount is how many principals (members, API keys, agents) hold it at the organization, as Roles lists it; 0
 	// wherever else a role is read.
 	HolderCount int
+	// Holders counts them by kind, there too.
+	Holders RoleHolders
+}
+
+// RoleHolders counts who holds a role at an organization, by kind.
+type RoleHolders struct {
+	MemberCount, AgentCount, APIKeyCount int
 }
 
 // RoleInput is what defines a custom role: a name, a description, and the permissions it holds, from

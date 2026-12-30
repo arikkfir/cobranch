@@ -504,6 +504,7 @@ func (a api) ListRoles(ctx context.Context, req ListRolesRequestObject) (ListRol
 		out.Body.Roles = mapAll(list, func(r orgs.Role) Role {
 			apiRole := role(r)
 			apiRole.HolderCount = &r.HolderCount
+			apiRole.Holders = &RoleHolders{MemberCount: r.Holders.MemberCount, AgentCount: r.Holders.AgentCount, ApiKeyCount: r.Holders.APIKeyCount}
 			return apiRole
 		})
 		return listAnswer("roles", out.Body, req.Params.IfNoneMatch,

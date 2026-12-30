@@ -106,7 +106,7 @@ agents:
 - **Its secrets work as a job's**: an environment variable from a secret's ID, received only once someone with `org.grants.manage` grants the agent Secret reader on the repository or on that secret.
 - **Who starts its tasks:** a member with `agents.assign`, in its repository alone (its issues and branch chats), and runs of the repository's jobs. Each task does no more than both the agent and whoever started it may, as today.
 - **Retired, not deleted.** An agent main's file no longer declares takes no new task, holds nothing on its repository, runs on no model (so a sync may drop that model from the catalog), and its running tasks are cancelled; its principal keeps its tasks, commits and audit trail. Declared again under the same name, it comes back, with its username unless another took it meanwhile, which refuses the push. The API changes no repository agent: its file does.
-- **The Console lists them** on the repository's Agents page and in Settings › Agents under their repository, read-only, each with a link to its lines of main's file.
+- **The Console lists them** on the repository's Agents page and in Settings › Agents under their repository, read-only, each with a link to its lines of main's file. The organization's Agents page has them under its own agents, and the retired ones apart.
 
 ## Jobs that name an agent
 
