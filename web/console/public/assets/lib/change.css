@@ -12,7 +12,7 @@
 .change-file { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); min-width: 0; }
 .change-file-holder { border-radius: var(--radius-4xl); scroll-margin-top: var(--space-16); }
 .change-foot { display: flex; align-items: center; gap: var(--space-12); padding: 0 var(--space-4); }
-.change-foot-words { flex: 1; margin: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); }
+.change-foot-words { flex: 1; margin: 0 auto 0 0; color: var(--color-fg-subtle); font: var(--text-small-regular); }
 
 /* The files: in one column, a card that folds to how many are read. */
 .change-files { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; border-radius: var(--radius-3xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); --fill-bg: var(--color-bg-sunken); }

@@ -43,7 +43,7 @@
    written. */
 .agent-setup-rule { color: var(--color-fg-muted); }
 .agent-setup-broken { color: var(--color-status-danger-fg); }
-.agent-instructions { color: var(--color-fg-default); font: var(--text-small-regular); overflow-wrap: anywhere; white-space: pre-wrap; }
+.agent-instructions { max-width: var(--text-width); color: var(--color-fg-default); font: var(--text-small-regular); overflow-wrap: anywhere; white-space: pre-wrap; }
 
 /* The agents: their cards, the repositories' in a line each, then what they did today beside what the month came to. */
 .agents { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-32); min-width: 0; }

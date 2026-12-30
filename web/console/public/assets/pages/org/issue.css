@@ -3,7 +3,7 @@
 .page:has(> .issue-head) { gap: var(--space-32); }
 .issue-head { display: flex; flex-direction: column; gap: var(--space-16); }
 @media screen and (min-width: 768px) { .issue-head { padding-top: var(--space-10); } }
-.issue-text { max-width: 760px; }
+.issue-text { max-width: var(--text-width); }
 
 /* Its properties side by side, each a Value button, whose room its hover takes stands out of the page's column, or the same
    without a menu. */

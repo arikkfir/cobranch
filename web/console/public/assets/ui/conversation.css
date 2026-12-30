@@ -20,6 +20,7 @@
 :where(.message-body) a { color: var(--color-fg-link); }
 .message-body-small .mention { font: var(--text-small-medium); }
 .message-body :is(ul, ol) { padding-left: var(--space-24); }
+.message-body :is(ul, ol, blockquote) { max-width: var(--text-width); }
 .message-body ul { padding-left: var(--space-20); }
 .message-body :is(li + li, li > :is(ul, ol)) { margin-top: var(--space-2); }
 .message-body li::marker { color: var(--color-fg-muted); }
