@@ -75,13 +75,18 @@ export default function show({ org, main, can, sub, rest, head }) {
   return tab[1].default({ org, main, can, rest, actions: head.querySelector(".page-header-actions") });
 }
 
+const activeTaskLimit = 100; // the most tasks that the API lists at once
 // readLatest reads the organization's agents, but the retired, who keep their avatar where they acted, each with the task
-// that it works on, if any. It follows the running tasks, which say who is at work, or the agents where it can't read them.
+// that it works on, if any, and whether it is busy: one of its tasks is queued, runs or waits. It follows those tasks, or
+// the agents where it can't read them. isBusy is undefined where that isn't known: for want of the tasks, or of the rest
+// of them, past those that the API lists at once.
 async function readLatest({ org }) {
-  const runningPath = "/orgs/" + org.slug + "/tasks?state=running&limit=100";
-  const [{ agents: all, follow }, running] = await Promise.all([readAgents(org, true), readTagged(runningPath).catch(() => null)]);
-  const tasks = new Map((running?.data.tasks ?? []).map((t) => shownTask(t)).filter(workingTask).map((t) => [t.agent.id, t.number]));
-  return { whole: true, items: all.filter((a) => !a.retiredAt).map((a) => ({ ...agentItem(org, a), taskNumber: tasks.get(a.id) })), follow: running ? [runningPath, running.tag] : follow };
+  const activePath = "/orgs/" + org.slug + "/tasks?state=queued&state=running&state=waiting&limit=" + activeTaskLimit;
+  const [{ agents: all, follow }, active] = await Promise.all([readAgents(org, true), readTagged(activePath).catch(() => null)]);
+  const tasks = active?.data.tasks ?? [], busy = new Set(tasks.map((t) => t.agent.id)), isWhole = active && tasks.length < activeTaskLimit;
+  const numbers = new Map(tasks.map((t) => shownTask(t)).filter(workingTask).map((t) => [t.agent.id, t.number]));
+  return { whole: true, follow: active ? [activePath, active.tag] : follow, items: all.filter((a) => !a.retiredAt).map((a) => ({ ...agentItem(org, a), taskNumber: numbers.get(a.id),
+    hasModel: !!a.model, repositoryID: a.repositoryID, isBusy: busy.has(a.id) || (isWhole ? false : undefined) })) };
 }
 // agentRows are the rows of the island's Agents: every agent's page, the latest, and what they all did and spent.
 function agentRows({ org, href, read, latest }) {

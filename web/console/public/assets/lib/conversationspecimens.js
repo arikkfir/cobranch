@@ -2,7 +2,7 @@
 // the section Conversation of Figma's Components page draws, under Figma's names and with its words, so that the two are
 // held side by side. A state that a page needs and Figma lacks is drawn there first, then here.
 
-import { conversationGone, messageNodes, noConversation } from "./chat.js";
+import { askBarNotes, conversationGone, messageNodes, noConversation } from "./chat.js";
 import { markCode } from "./codemarks.js";
 import { h } from "./dom.js";
 import { renderedFrame } from "./markdown.js";
@@ -11,11 +11,11 @@ import { section, states } from "./specimens.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedLinks, showBusy } from "./ui/actions.js";
 import { diffThread, diffThreads } from "./ui/code.js";
 import { card, hero } from "./ui/containers.js";
-import { answering, artifactCard, askMenu, askMenuNote, askMenuRow, asMention, composer, composerAsk, composerNote, composerSend, composerText, conversationColumns, conversationEmpty, conversationFrame, conversationHeading,
+import { answering, artifactCard, askMenu, askMenuNobody, askMenuNote, askMenuRow, asMention, composer, composerAsk, composerNote, composerSend, composerText, conversationColumns, conversationEmpty, conversationFrame, conversationHeading,
   conversationMessages, conversationThreads, markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, openThread, openThreadFoot, openThreadHeader, showAsked, showOnPhone, statusReply, thread, threadAnchor,
   threadCount, threadEnd, threadFold, threadFoot, threadItem, threadLines, threadList, threadMessages, threadRow, threadRows } from "./ui/conversation.js";
 import { textArea } from "./ui/forms.js";
-import { menuHeading } from "./ui/overlay.js";
+import { menuDivider, menuHeading } from "./ui/overlay.js";
 import { agentAvatar, personAvatar } from "./ui/people.js";
 import { statusWord } from "./ui/status.js";
 
@@ -112,7 +112,7 @@ function listOf({ isNew = false, older = null } = {}) {
   const count = threadCount(), rows = threadRows();
   count.textContent = older ? "The latest 3 threads" : "3 threads";
   rows.append(...[rowOf(slow, { isCurrent: !isNew }), rowOf(retry), rowOf(queue)].map((row) => { const item = threadItem(); item.append(row); return item; }));
-  return threadList(count, secondaryButton("New thread", { size: "xs", glyph: "plus" }), rows, older);
+  return threadList(count, secondaryButton("New thread", { size: "xs", glyph: "plus" }), rows, older, askBarNotes.repository);
 }
 // opened is an Open thread under header, which holds content over the composer that says placeholder.
 function opened(header, content, placeholder) {
@@ -173,7 +173,7 @@ export const conversationSpecimens = () => [
     states(["Threads", listOf()], ["A new thread shows", listOf({ isNew: true })], ["Older threads", listOf({ older: ghost("Older threads") })]),
     states(...openedStates()), states(["The page", onPage()])]),
   section("Composer", "The box that writes a message, and the menus that pick whom it asks: Ask's, and the one an @ opens. Enter sends it, and Shift+Enter starts a new line.",
-    [["Composer", "composer() composerText() composerAsk() composerSend() showAsked() composerNote()"], ["Ask menu", "askMenu() askMenuRow() askMenuNote()"]],
+    [["Composer", "composer() composerText() composerAsk() composerSend() showAsked() composerNote()"], ["Ask menu", "askMenu() askMenuRow() askMenuNobody() askMenuNote()"]],
     () => [states(["At rest", ground(writing("", [composerAsk()]))], ["Focus", ground(writing("", [composerAsk()], { held: "focus" }))],
       ["Many lines", ground(writing(push + " A client that returns early shows the old status, and nobody can tell why.", [composerAsk()]))], ["Asks an agent", ground(writing("The push should not return early.", [send()], { asked: "Builder" }))],
       ["Asks nobody", ground(writing("", [send()], { placeholder: "Comment on the issue" }))], ["Sending", ground(writing("The push should not return early.", [busy(composerAsk())]))],
@@ -182,5 +182,7 @@ export const conversationSpecimens = () => [
     states(["Ask", menuOf(menuHeading("Ask an agent"), agentRow("Builder", "Writes the change an issue asks for", { "data-held": "hover" }), agentRow("Reviewer", "Reviews every push"))],
       ["Ask, focus", menuOf(menuHeading("Ask an agent"), agentRow("Builder", "Writes the change an issue asks for", { "data-held": "focus" }), agentRow("Reviewer", "Reviews every push"))],
       ["An @", menuOf(menuHeading("Agents"), agentRow("Builder", "@builder", { "data-held": "hover" }), menuHeading("People"), askMenuRow(personAvatar("Noa Levi", { size: 24 }), "Noa Levi", "@noa"))],
-      ["No agents yet", menuOf(menuHeading("Ask an agent"), askMenuNote("The organization has no agents yet."))])]),
+      ["No agents yet", menuOf(menuHeading("Ask an agent"), askMenuNote("The organization has no agents yet."))],
+      ["Which agent", askMenu("Ask which agent?", [menuHeading("Ask which agent?"), agentRow("Builder", "Writes the change an issue asks for"), agentRow("Reviewer", "Reviews every push"), menuDivider(),
+        askMenuNobody("No agent, just post it", "Everyone who reads this branch sees it")], { isWide: true, "data-held": "focus" })])]),
 ];

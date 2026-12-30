@@ -59,3 +59,21 @@ test("a status that says something else takes its place", async () => {
   board.apply({ kind: "message.deleted", thread: threadOf(), message: { ...asked(omer), version: 2, deletedAt: "2026-12-18T10:00:00Z" } });
   assert.equal(view.status.textContent, "", "the message that asked is gone");
 });
+
+test("a list whose newest messages show still shows them once a status comes under one", async (t) => {
+  const cases = [
+    { name: "why nobody will answer", messages: [said("m1", noa)], subject: { alone: true, ask: true } },
+    { name: "why a task failed", messages: [asked(omer)], task: { ...running, state: "failed" } },
+  ];
+  for (const { name, messages, subject, task = null } of cases) {
+    for (const isAtEnd of [true, false]) {
+      await t.test(name + (isAtEnd ? "" : ", but not one whose reader is further up"), async () => {
+        Object.assign(api, { task, agents: [] });
+        const shownAsKept = []; // whether the status shows by the time the list is held at its end
+        const { view } = await boardOf(threadOf(messages), subject, { atBottom: () => isAtEnd, keepDown: (was) => { if (was) shownAsKept.push(!!document.querySelector(".status-reply")); } });
+        assert.notEqual(view.status.textContent, "");
+        assert.equal(shownAsKept.at(-1), isAtEnd ? true : undefined);
+      });
+    }
+  }
+});

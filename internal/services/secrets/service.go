@@ -108,8 +108,29 @@ func (s *Service) managed(ctx context.Context, v Viewer, orgID, id uuid.UUID) (S
 	return secret, nil
 }
 
+// access lists who holds a grant on each of the organization's secrets that ids names, by display name. It names the
+// repository a principal belongs to only where v reads it.
+func (s *Service) access(ctx context.Context, v Viewer, orgID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID][]Principal, error) {
+	access, err := s.store.Access(ctx, orgID, ids)
+	if err != nil {
+		return nil, fmt.Errorf("listing who receives the secrets: %w", err)
+	}
+	readableRepoIDs, err := s.authz.Repositories(ctx, v.ID, orgID, repos.PermRead)
+	if err != nil {
+		return nil, fmt.Errorf("listing the repositories the viewer reads: %w", err)
+	}
+	for _, principals := range access {
+		for i, p := range principals {
+			if !slices.Contains(readableRepoIDs, p.RepoID) {
+				principals[i].RepoID, principals[i].Repo = uuid.Nil, ""
+			}
+		}
+	}
+	return access, nil
+}
+
 // List lists the secrets of the organization (repoID uuid.Nil) or of one of its repositories, by name, without
-// their values; it takes secrets.manage there.
+// their values, each with who holds a grant on it; it takes secrets.manage there.
 func (s *Service) List(ctx context.Context, v Viewer, orgID, repoID uuid.UUID) (_ []Secret, err error) {
 	ctx, span := tracer.Start(ctx, "secrets.Service.List", trace.WithAttributes(orgAttr(orgID), repoAttr(repoID)))
 	defer span.End()
@@ -120,6 +141,17 @@ func (s *Service) List(ctx context.Context, v Viewer, orgID, repoID uuid.UUID) (
 	list, err := s.store.List(ctx, orgID, repoID)
 	if err != nil {
 		return nil, fmt.Errorf("listing the secrets: %w", err)
+	}
+	ids := make([]uuid.UUID, len(list))
+	for i, secret := range list {
+		ids[i] = secret.ID
+	}
+	access, err := s.access(ctx, v, orgID, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i, id := range ids {
+		list[i].Access = access[id]
 	}
 	return list, nil
 }
@@ -132,7 +164,7 @@ func (s *Service) WithNotifier(n live.Notifier) *Service {
 }
 
 // FollowList sends the secrets List lists at once, then again each time they change, until ctx ends or a read fails,
-// and then closes the channel. Settings · Secrets follows them this way, so a secret added, renamed or deleted
+// and then closes the channel. Settings · Secrets follows them this way, so a secret added, renamed, granted or deleted
 // elsewhere shows.
 func (s *Service) FollowList(ctx context.Context, v Viewer, orgID, repoID uuid.UUID) (_ <-chan []Secret, err error) {
 	ctx, span := tracer.Start(ctx, "secrets.Service.FollowList", trace.WithAttributes(orgAttr(orgID), repoAttr(repoID)))
@@ -146,7 +178,7 @@ func (s *Service) FollowList(ctx context.Context, v Viewer, orgID, repoID uuid.U
 
 // FollowAccess sends who holds a grant on the secret, as Access lists them, at once, then again each time they change
 // (a grant made or revoked), until ctx ends or a read fails (the secret deleted among them), and then closes the
-// channel. Settings · Secrets follows each secret's this way, so a grant on one alone shows.
+// channel. A client that shows one secret follows it this way.
 func (s *Service) FollowAccess(ctx context.Context, v Viewer, orgID, id uuid.UUID) (_ <-chan []Principal, err error) {
 	ctx, span := tracer.Start(ctx, "secrets.Service.FollowAccess", trace.WithAttributes(orgAttr(orgID), secretAttr(id)))
 	defer span.End()
@@ -272,11 +304,11 @@ func (s *Service) Access(ctx context.Context, v Viewer, orgID, id uuid.UUID) (_ 
 			return nil, fmt.Errorf("checking the viewer's permissions: %w", err)
 		}
 	}
-	access, err := s.store.Access(ctx, id)
+	access, err := s.access(ctx, v, orgID, []uuid.UUID{id})
 	if err != nil {
-		return nil, fmt.Errorf("listing who receives the secret: %w", err)
+		return nil, err
 	}
-	return access, nil
+	return access[id], nil
 }
 
 // grantable finds the secret and checks the principal a grant or a revocation names, for a viewer with

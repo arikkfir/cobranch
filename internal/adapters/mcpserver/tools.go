@@ -295,6 +295,8 @@ var organizationTools = []Tool{
 		Description: "The organization's branches that need the caller, at most 20: Blocked ones they wrote to fix, others' heads to review, Ready ones to merge, and Processing ones of theirs to watch."},
 	{Name: "get_organization_usage", Operation: "getOrganizationUsage",
 		Description: "What an organization takes of what its limits cap, such as repositories, Git data, artifacts and run artifacts, each against its limit, with each repository's Git data."},
+	{Name: "get_organization_settings_summary", Operation: "getOrganizationSettingsSummary",
+		Description: "How each part of an organization's settings stands, in a few counts: members, roles, API keys never used, connected apps, secrets, failing webhooks, its nearest limit, agents, reviewers, publication check, models. A part the caller may not open is absent."},
 	{Name: "get_organization_spend", Operation: "getOrganizationSpend",
 		Description: "What an organization's agents spent in a month: each agent's tasks and their cost, its costliest tasks, and what each model's calls read, wrote and cost."},
 	// Members and roles.
@@ -524,9 +526,9 @@ var repositoryTools = []Tool{
 	// Secrets: an organization's, which its repositories' jobs share, and each repository's own, read, changed and
 	// granted alike by their IDs. A value goes in and never comes out.
 	{Name: "list_secrets", Operation: "listSecrets",
-		Description: "An organization's own secrets, which its repositories' jobs share, by name and never with their values; takes secrets.manage at the organization."},
+		Description: "An organization's own secrets, which its repositories' jobs share, by name and never with their values, each with who receives it; takes secrets.manage at the organization."},
 	{Name: "list_repository_secrets", Operation: "listRepositorySecrets",
-		Description: "A repository's own secrets, by name and never with their values; takes secrets.manage on the repository. get_secret and the other secret tools take their IDs."},
+		Description: "A repository's own secrets, by name and never with their values, each with who receives it; takes secrets.manage on the repository. get_secret and the other secret tools take their IDs."},
 	{Name: "create_secret", Operation: "createSecret",
 		Description: "Adds a secret to an organization's settings, sealed and never shown again; takes secrets.manage at the organization. Its value comes from the caller, so pass only one the person gave you for it."},
 	{Name: "create_repository_secret", Operation: "createRepositorySecret",

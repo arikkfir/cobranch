@@ -5,8 +5,9 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { app, answers, asked, hold, resizeWindow, settled, tellWindow } from "./support/shell.js";
 
+const { artifactSubject } = await import("../public/assets/lib/artifact.js");
 const { orgPages } = await import("../public/assets/lib/assets.js");
-const { privateSubject } = await import("../public/assets/lib/chat.js");
+const { agentSubject, privateSubject } = await import("../public/assets/lib/chat.js");
 const { closeOverPage, compose, conversationElement, goToThread, openMessage, setOpen } = await import("../public/assets/lib/conversationhost.js");
 const { conversationPageHeading, peopleOf, threadWords } = await import("../public/assets/lib/conversationpage.js");
 const { h } = await import("../public/assets/lib/dom.js");
@@ -103,12 +104,43 @@ test("peopleOf names the viewer first, everyone once, and an agent that was aske
   assert.equal(peopleOf([said("m1", "Hi.", { author: omer })]), "Omer Katz");
 });
 
+test("an artifact's page writes to the conversation of its repository, whose note says so", async () => {
+  const can = () => true;
+  Object.assign(answers, { "/orgs/acme/artifacts/a1": { id: "a1", title: "Queue times", repository: { slug: "web" } }, "/orgs/acme/repos/web": { slug: "web" } });
+  const { chat, askBarNote } = await artifactSubject(org, can, "a1"), repository = privateSubject("repo:acme/web", "web", true, web, can);
+  assert.deepEqual([chat, askBarNote], [repository.chat, repository.askBarNote]);
+});
+
 test("without a thread in its address, the newest shows whole beside the list, which marks it", async () => {
   await show();
   assert.deepEqual([rows().length, page().querySelector(".thread-list-count").textContent, shownRow(), title(), shownMessages()],
     [2, "2 threads", ["Two secrets share a limit."], "Two secrets share a limit.", ["message-m3", "message-m4"]]);
   assert.equal(rowNamed("The mirror").querySelector(".thread-row-foot").textContent.startsWith("ResolvedYou and Omer Katz"), true);
   assert.equal(page().querySelector(".app-conversation-header"), null, "the page has a heading of its own");
+});
+
+test("under the list, a note says which pages' ask bar writes there too, to whoever may start a thread there", async (t) => {
+  const can = () => true, notes = () => page().querySelectorAll(".thread-list-note").map((el) => el.textContent);
+  const organization = privateSubject("org:acme", "Acme", false, "/orgs/acme/conversation", can);
+  const repository = privateSubject("repo:acme/web", "web", true, web, can), agent = agentSubject(org, builder, can);
+  const cases = [
+    { name: "a repository's, whose branches have their own", subject: repository, want: ["On the pages of this repository and of its artifacts, the ask bar writes here too, unless the page is about a branch. What you ask there starts a thread in this list."] },
+    { name: "the organization's, whose repositories, with their artifacts, agents and issues have their own", subject: organization,
+      want: ["On the organization’s pages, the ask bar writes here too, unless the page is about a repository or one of its artifacts, an agent or an issue. What you ask there starts a thread in this list."] },
+    { name: "an agent's", subject: agent, want: ["On this agent’s pages, the ask bar writes here too. What you ask there starts a thread in this list."] },
+    { name: "one who only reads it", subject: { ...repository, post: false }, want: [] },
+  ];
+  for (const { name, subject, want } of cases) {
+    await t.test(name, async () => {
+      await showOther();
+      answers[subject.chat] = { threads: [secrets] };
+      location.href = "https://cobranch.test" + subject.pageHref;
+      frame({ org, can, crumbs: [{ label: "Conversation" }], subject: { ...subject, placement: "page" } }).append(h("h1", {}, "Conversation"));
+      await settled();
+      await settled();
+      assert.deepEqual(notes(), want);
+    });
+  }
 });
 
 test("a thread, or a message, that the address names shows, a resolved one too, and says how it was resolved", async (t) => {
@@ -273,6 +305,34 @@ test("what the viewer wrote goes with the conversation to its other places", asy
   assert.equal(page().querySelectorAll(".composer-text").some((el) => el.value === "Half a thought"), true);
   assert.equal(page().querySelector(".app-conversation-page-link").getAttribute("href"), "/acme/web/conversation");
   setOpen(false);
+});
+
+test("the ask bar has no place there, and what was written in it waits in New thread", async () => {
+  const askBar = () => app.querySelector(".app-ask-bar"), askBarText = () => askBar().querySelector(".composer-text");
+  await showPane();
+  askBarText().value = "Which runs wait?";
+  await show();
+  assert.deepEqual([askBar().hidden, title(), composerText().value === "Which runs wait?"], [true, "Two secrets share a limit.", false]);
+  press(button("New thread"));
+  await settled();
+  assert.equal(composerText().value, "Which runs wait?");
+  await showPane();
+  assert.deepEqual([askBar().hidden, askBarText().value], [false, "Which runs wait?"]);
+  askBarText().value = "";
+});
+
+test("a composer has the height of its words as its thread shows, since one that is out of the page has none", async () => {
+  await show();
+  press(button("New thread"));
+  await settled();
+  composerText().value = "Which runs wait?\n\nAnd which failed?";
+  composerText().scrollHeight = 76;
+  press(rowNamed("The mirror"));
+  await settled();
+  press(button("New thread"));
+  await settled();
+  assert.deepEqual([composerText().value.length, composerText().style.height], [35, "76px"]);
+  composerText().value = "";
 });
 
 test("the switch between conversations", async (t) => {

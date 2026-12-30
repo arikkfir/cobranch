@@ -32,6 +32,8 @@ var organizationListings = []listedTool{
 		wantAnswered: "branches"},
 	{tool: "get_organization_usage", wantRequired: []string{"org"}, wantOptional: []string{"ifNoneMatch", "waitSeconds"}, wantReadOnly: true,
 		wantAnswered: "repositories"},
+	{tool: "get_organization_settings_summary", wantRequired: []string{"org"}, wantOptional: []string{"ifNoneMatch", "waitSeconds"}, wantReadOnly: true,
+		wantAnswered: "connectedApps"},
 	{tool: "get_organization_spend", wantRequired: []string{"org"}, wantOptional: []string{"ifNoneMatch", "month", "zone"}, wantReadOnly: true,
 		wantAnswered: "models"},
 	{tool: "list_members", wantRequired: []string{"org"}, wantReadOnly: true, wantAnswered: "members"},

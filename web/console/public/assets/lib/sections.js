@@ -45,6 +45,10 @@ export function remember(org, part, item) {
   } catch { /* a convenience: the section shows its own items instead */ }
 }
 
+// openedKeys are the keys of the items of an organization's section that the viewer opened last in this browser, the last
+// first.
+export const openedKeys = (org, part) => recent(org, part).map((i) => i.key);
+
 // latestItems are the items a section shows (latestOf).
 export const latestItems = (org, part) => latestOf(sectionEntry(org, part)?.value, recent(org, part), orgPages.get(part).nav);
 
@@ -69,7 +73,7 @@ export function latestOf(read, visited, { itemOrder, shownCount = latestCount } 
 // one list that a menu follows (follow), its path in the API and the ETag of what it read, the one whose change means that
 // the others may have changed too, and what else its rows draw.
 export function readSection(org, part) {
-  const visited = recent(org, part).map((i) => i.key);
+  const visited = openedKeys(org, part);
   return sections.read(sectionKey(org, part), () => orgPages.get(part).nav.items({ org, visited }));
 }
 

@@ -21,6 +21,7 @@ export const crumbs = ({ root, rest }) => (rest.length === 2 ? [{ label: "Delive
 // subject is an environment's branch's conversation, on the environment's page and on its deliveries'. A merge queue
 // candidate's environment shows the queued branch's conversation. It opens over the page.
 export const placement = "over";
+export const hint = "Ask what is live, or why a delivery failed";
 export const subject = ({ org, repo, path, at, rest, can }) => rest.length ? api("GET", path + "/environments/" + encodeURIComponent(rest[0]))
   .then((e) => {
     // A visitor's candidate names no queued branch, so its environment shows no conversation.

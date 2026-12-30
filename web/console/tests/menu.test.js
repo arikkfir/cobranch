@@ -114,6 +114,47 @@ test("Escape closes only what is open, and gives its button the focus back", () 
   }
 });
 
+test("what opens from a form's button gives its field the focus, where that is the heir", () => {
+  const field = h("input", { "aria-label": "Message" });
+  body.append(field);
+  for (const leave of [() => pressKey("Escape"), () => shown().querySelector(".menu-item").click()]) {
+    openOver(menu("Ask", [menuItem("Builder")]), sort, { heir: field });
+    leave();
+    assert.deepEqual([shown(), document.activeElement === field], [null, true]);
+  }
+});
+
+test("a menu that takes the focus itself picks no row by a key, and one that writes goes on in the heir", async (t) => {
+  const field = h("input", { "aria-label": "Message" }), pressRow = (key) => () => { pressKey("ArrowDown"); return pressKey(key); };
+  const cases = [
+    { name: "Enter", press: () => pressKey("Enter"), wantOpen: true },
+    { name: "Enter held", press: () => pressKey("Enter", { repeat: true }), wantOpen: true },
+    { name: "an arrow", press: () => pressKey("ArrowDown"), wantOpen: true, wantRow: true },
+    { name: "a letter", press: () => pressKey("a") },
+    { name: "a letter on a row", press: pressRow("é") },
+    { name: "Space", press: () => pressKey(" ") },
+    { name: "Space on a row, which presses it", press: pressRow(" "), wantOpen: true, wantRow: true },
+    { name: "Backspace", press: () => pressKey("Backspace") },
+    { name: "a word being composed", press: () => pressKey("Process", { isComposing: true }) },
+    { name: "a shortcut", press: () => pressKey("a", { ctrlKey: true }), wantOpen: true },
+  ];
+  for (const { name, press, wantOpen = false, wantRow = false } of cases) {
+    await t.test(name, () => {
+      body.replaceChildren(sort, field);
+      const el = menu("Ask", [menuItem("Builder", { onclick: () => taken.push("Builder") })]);
+      openOver(el, sort, { heir: field, focusOn: "itself" });
+      assert.equal(document.activeElement === el, true);
+      press();
+      const at = document.activeElement;
+      assert.deepEqual([!!shown(), at === field, at === el.querySelector(".menu-item"), taken], [wantOpen, !wantOpen, wantRow, []]);
+    });
+  }
+  await t.test("a menu whose button has the focus back keeps such a key", () => {
+    sort.click();
+    assert.deepEqual([pressKey("a").defaultPrevented, focusedWords()], [false, "Name"]);
+  });
+});
+
 test("Tab leaves a menu from its button, so that what follows the button is next", () => {
   sort.click();
   assert.deepEqual([pressKey("Tab").defaultPrevented, shown(), document.activeElement === sort], [false, null, true]);

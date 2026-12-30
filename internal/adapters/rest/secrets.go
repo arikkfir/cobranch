@@ -40,7 +40,15 @@ func secret(s secrets.Secret) Secret {
 }
 
 func grantee(p secrets.Principal) Grantee {
-	return Grantee{PrincipalID: p.ID, Kind: GranteeKind(p.Kind), DisplayName: p.DisplayName, Username: optional(p.Username)}
+	return Grantee{PrincipalID: p.ID, Kind: GranteeKind(p.Kind), DisplayName: p.DisplayName, Username: optional(p.Username), Repository: optional(p.Repo)}
+}
+
+// listedSecret is s as a list shows it, with who holds a grant on it.
+func listedSecret(s secrets.Secret) Secret {
+	out := secret(s)
+	access := nonNil(mapAll(s.Access, grantee))
+	out.Access = &access
+	return out
 }
 
 // secretTag is s's ETag: its version, quoted.
@@ -99,7 +107,7 @@ func (a api) ListSecrets(ctx context.Context, req ListSecretsRequestObject) (Lis
 		lists, err := a.secrets.FollowList(ctx, v, org.ID, uuid.Nil)
 		return lists, secretFail(err, "organization")
 	}, func(list []secrets.Secret) (ListSecretsResponseObject, bool, error) {
-		out := ListSecrets200JSONResponse{Body: SecretList{Secrets: nonNil(mapAll(list, secret))}}
+		out := ListSecrets200JSONResponse{Body: SecretList{Secrets: nonNil(mapAll(list, listedSecret))}}
 		return listAnswer("secrets", out.Body, req.Params.IfNoneMatch,
 			func(etag string) ListSecretsResponseObject { out.Headers.ETag = etag; return out },
 			func(etag string) ListSecretsResponseObject {
@@ -147,7 +155,7 @@ func (a api) ListRepositorySecrets(ctx context.Context, req ListRepositorySecret
 		lists, err := a.secrets.FollowList(ctx, v, repo.OrgID, repo.ID)
 		return lists, secretFail(err, "repository")
 	}, func(list []secrets.Secret) (ListRepositorySecretsResponseObject, bool, error) {
-		out := ListRepositorySecrets200JSONResponse{Body: SecretList{Secrets: nonNil(mapAll(list, secret))}}
+		out := ListRepositorySecrets200JSONResponse{Body: SecretList{Secrets: nonNil(mapAll(list, listedSecret))}}
 		return listAnswer("secrets", out.Body, req.Params.IfNoneMatch,
 			func(etag string) ListRepositorySecretsResponseObject { out.Headers.ETag = etag; return out },
 			func(etag string) ListRepositorySecretsResponseObject {
