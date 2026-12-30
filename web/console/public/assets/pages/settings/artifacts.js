@@ -20,40 +20,42 @@ export const tab = { label: "Your artifacts", order: 50, glyph: "file-text" };
 const roleWords = { lister: ["Lists them", "Lists them, by title", "List them, by title"], viewer: ["Reads them", "Reads them", "Read them"] };
 
 export default async ({ acting, refresh, fail }) => {
-  const grants = await acting.grants, known = grants.length ? await readKnown() : new Map();
+  const grants = await acting.grants, { known, isWhole } = grants.length ? await readKnown() : {};
   const share = ({ currentTarget: button }) => {
     showBusy(button);
-    return readKnown().then((people) => shareAll(people, grants, refresh)).catch(fail).finally(() => showReady(button));
+    return readKnown().then((read) => shareAll(read.known, grants, refresh)).catch(fail).finally(() => showReady(button));
   };
-  const { listing, search } = filteredList(grants.map((grant) => granteeRow(grant, known.get(grant.principalID), refresh, fail)), "Filter by name", "Nobody matches.", "Look for another name.");
+  const { listing, search } = filteredList(grants.map((grant) => granteeRow(grant, known.get(grant.principalID) ?? (isWhole ? { orgs: [] } : null), refresh, fail)), "Filter by name", "Nobody matches.", "Look for another name.");
   return settingsCard({ title: "Your artifacts", about: "Who lists or reads every artifact you own, in the organizations you share with them.",
     actions: [search, primaryButton("Share them all", { size: "l", glyph: "plus", onclick: share })], foot: "An artifact shared by itself says so on its own page." },
   ...(grants.length ? listing : [statusSentence("neutral", "lock", "Only you.", "What agents write for you is private until you share it: one artifact from its page, or all of them here.")]));
 };
 
 // readKnown reads whom the viewer shares an organization with, by their ID: each member and each agent at work, with the
-// organizations both are in, and an agent's record. One whose members or agents they may not read is left out.
+// organizations both are in, and an agent's record; and isWhole, whether every one of those lists could be read.
 async function readKnown() {
   const known = new Map();
+  let isWhole = true;
+  const listOf = (org, list) => api("GET", "/orgs/" + org.slug + "/" + list).then((answer) => answer[list], () => { isWhole = false; return []; });
   const add = (org, principal) => known.set(principal.principalID, { ...principal, orgs: [...(known.get(principal.principalID)?.orgs ?? []), org] });
-  const listed = await Promise.all(orgs.map((org) => Promise.all([api("GET", "/orgs/" + org.slug + "/members").then(({ members }) => members, () => []), api("GET", "/orgs/" + org.slug + "/agents").then(({ agents }) => agents, () => [])])));
-  listed.forEach(([members, agents], i) => {
-    members.filter((m) => m.userID !== me.id).forEach((m) => add(orgs[i], { principalID: m.userID, kind: "user", name: m.displayName }));
-    agents.forEach((a) => add(orgs[i], { principalID: a.id, kind: "agent", name: a.name, record: a }));
+  const listed = await Promise.all(orgs.map((org) => Promise.all([org, listOf(org, "members"), listOf(org, "agents")])));
+  listed.forEach(([org, members, agents]) => {
+    members.filter((m) => m.userID !== me.id).forEach((m) => add(org, { principalID: m.userID, kind: "user", name: m.displayName }));
+    agents.forEach((a) => add(org, { principalID: a.id, kind: "agent", name: a.name, record: a }));
   });
-  return known;
+  return { known, isWhole };
 }
 
 // giveRole gives the principal at principalID role on all of the viewer's artifacts, in place of the one they held.
 const giveRole = (principalID, role) => api("POST", "/me/artifact-access", { principalID, role });
 
-// granteeRow is somebody who sees all of the viewer's artifacts: how the viewer knows them, who as readKnown read them, if it
-// did, and what they see, which a menu changes.
+// granteeRow is somebody who sees all of the viewer's artifacts: how the viewer knows them, who as readKnown read them, where
+// that is known, and what they see, which a menu changes.
 function granteeRow(grant, who, refresh, fail) {
   const { displayName, principalID, role, kind } = grant, parts = principalParts(grant, { size: 32, org: who?.orgs[0], record: who?.record });
   const roles = () => Object.entries(roleWords).map(([value, [, words]]) => menuItem(words, { checked: value === role, onclick: () => { if (value !== role) giveRole(principalID, value).then(refresh).catch(fail); } }));
   const stop = () => ask("Stop sharing with " + displayName + "?", "They keep what is shared with them one artifact at a time, and what their own roles reach.", "Stop sharing", () => api("DELETE", "/me/artifact-access/" + principalID).then(refresh));
-  return listRow({ lead: parts.avatar, title: parts.name, meta: granteeWords(kind, who?.orgs ?? []), wrapped: true, "data-filter": displayName.toLowerCase() },
+  return listRow({ lead: parts.avatar, title: parts.name, meta: who && granteeWords(kind, who.orgs), wrapped: true, "data-filter": displayName.toLowerCase() },
     menuButton(valueButton(roleWords[role][0], { size: "xs", menu: true }), roles, { name: "What " + displayName + " sees", align: "end" }),
     moreButton("More for " + displayName, () => [menuItem("Stop sharing with them", { glyph: "x", danger: true, onclick: stop })]));
 }

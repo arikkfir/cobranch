@@ -24,7 +24,9 @@ test("a token says what it does, naming three things at most", async (t) => {
     { name: "more than three", permissions: ["repo.read", "repo.push", "repo.merge", "reviews.submit"], want: "reads code, pushes and creates branches, merges, and 1 more" },
     { name: "reading more than three", permissions: ["org.read", "repo.read", "issues.read", "artifacts.read"], want: "reads the organization, code and issues, and 1 more" },
     { name: "everything", permissions: labels.map(({ id }) => id), want: "everything that your roles let you do" },
-    { name: "what is no permission any more", permissions: ["orgs.create"], want: "nothing that Cobranch still lists" },
+    { name: "managing the installation, which no role gives", permissions: ["repo.read", "installation.manage"], want: "holds installation.manage, reads code" },
+    { name: "that, beside more than three", permissions: ["repo.read", "repo.push", "repo.merge", "reviews.submit", "installation.manage", "orgs.create"], want: "holds installation.manage and orgs.create, reads code, pushes and creates branches, merges, and 1 more" },
+    { name: "that, beside everything", permissions: ["orgs.create", ...labels.map(({ id }) => id)], want: "holds orgs.create, and everything that your roles let you do" },
   ];
   for (const { name, permissions, want } of cases) await t.test(name, () => assert.equal(tokenDeeds({ permissions }, labels), want));
 });

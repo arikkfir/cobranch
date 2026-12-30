@@ -14,16 +14,18 @@ const inThirdPerson = (label) => label.replace(/^\w+/, (word) => verb(word.toLow
 // shownDeeds is how many things that a token does its row names before it counts the rest.
 const shownDeeds = 3;
 
-// tokenDeeds says what token does, given labels, every permission as people read it, in one clause: what it reads together, then
-// the rest.
+// tokenDeeds says what token does, given labels, every permission that a role gives as people read it, in one clause: those it
+// holds beside them, such as to manage the installation, by their IDs and never only counted, what it reads together, then the
+// rest.
 export function tokenDeeds(token, labels) {
-  const held = labels.filter((p) => token.permissions.includes(p.id));
-  if (held.length === labels.length) return "everything that your roles let you do";
+  const held = labels.filter((p) => token.permissions.includes(p.id)), beside = token.permissions.filter((id) => !labels.some((p) => p.id === id));
+  const holds = beside.length ? ["holds " + andList(beside)] : [];
+  if (held.length === labels.length) return [...holds, "everything that your roles let you do"].join(", and ");
   const isRead = (p) => p.label.startsWith("Read "), reads = held.filter(isRead).map((p) => p.label.slice("Read ".length));
   const others = held.filter((p) => !isRead(p) && !(p.id === "org.view" && token.permissions.includes("org.read"))).map((p) => inThirdPerson(p.label));
   const named = [...(reads.length ? ["reads " + andList(reads.slice(0, shownDeeds))] : []), ...others].slice(0, shownDeeds);
   const restCount = Math.max(0, reads.length - shownDeeds) + others.length + (reads.length ? 1 : 0) - named.length;
-  return [...named, ...(restCount ? [(named.length ? "and " : "does ") + restCount + " more"] : [])].join(", ") || "nothing that Cobranch still lists";
+  return [...holds, ...named, ...(restCount ? ["and " + restCount + " more"] : [])].join(", ") || "nothing";
 }
 
 // lastUsed says when something was last used, by what tells it.

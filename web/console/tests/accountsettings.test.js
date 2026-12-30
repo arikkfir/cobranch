@@ -234,6 +234,24 @@ test("all the viewer's artifacts are shared with whoever isn't there yet, and wh
   assert.deepEqual(sent, [["POST", "/me/artifact-access", { principalID: "u2", role: "lister" }], ["POST", "/me/artifact-access", { principalID: "g1", role: "lister" }]]);
 });
 
+test("whoever sees the viewer's artifacts is said to have left only where every organization's lists say so", async (t) => {
+  const cases = [
+    { name: "in an organization of the viewer's", want: "In Acme" },
+    { name: "in none any more", members: [], want: "In no organization of yours any more" },
+    { name: "in none that could be read, as its members couldn't be", members: [], refused: "/orgs/acme/members", want: undefined },
+    { name: "in none of those read, as the agents couldn't be", members: [], refused: "/orgs/acme/agents", want: undefined },
+  ];
+  for (const { name, members, refused, want } of cases) {
+    await t.test(name, async () => {
+      if (members) answers["/orgs/acme/members"] = { members };
+      if (refused) statuses[refused] = 403;
+      const { rows } = await open("artifacts");
+      if (refused) delete statuses[refused];
+      assert.equal(rows()[0].querySelector(".list-row-meta")?.textContent, want);
+    });
+  }
+});
+
 test("the browser in use shows first and stays; another is signed out at once, or says why it isn't", async () => {
   statuses["/me/sessions/s2"] = 500;
   const { main, button, rows } = await open("sessions");
