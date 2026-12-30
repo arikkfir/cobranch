@@ -74,7 +74,7 @@
 .change-review-note { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); overflow-wrap: anywhere; }
 .change-review-form, .change-review-said { display: flex; flex-direction: column; gap: var(--space-16); }
 .change-review-said { gap: var(--space-6); }
-.change-review-goes { margin: 0; padding: var(--space-8) var(--space-12); border-radius: var(--radius-xl); background: var(--color-status-info-bg); color: var(--color-status-info-fg); font: var(--text-small-medium); }
+.change-review-goes { max-width: none; margin: 0; padding: var(--space-8) max(var(--space-12), 100% - var(--text-width) - var(--space-12)) var(--space-8) var(--space-12); border-radius: var(--radius-xl); background: var(--color-status-info-bg); color: var(--color-status-info-fg); font: var(--text-small-medium); }
 .change-review-away { display: flex; flex-direction: column; gap: var(--space-12); }
 .change-review-away-draft { display: flex; flex-direction: column; gap: var(--space-6); }
 .change-review-on { margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }

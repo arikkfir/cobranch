@@ -277,7 +277,7 @@ a.diff-card-path:hover { text-decoration: underline; }
 .diff-card-folded > :not(.diff-card-header) { display: none; }
 .diff-card-folded > .diff-card-header { border-bottom-color: transparent; border-radius: var(--radius-4xl); }
 /* What a card says in place of lines, or above them. */
-.diff-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-12); margin: 0; padding: var(--space-12) var(--space-16); color: var(--color-fg-muted); font: var(--text-small-regular); }
+.diff-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-12); max-width: none; margin: 0; padding: var(--space-12) max(var(--space-16), 100% - var(--text-width) - var(--space-16)) var(--space-12) var(--space-16); color: var(--color-fg-muted); font: var(--text-small-regular); }
 .diff-note + .diff-note { padding-top: 0; }
 .diff-note:has(+ :is(.document-frame, .diff-sides, .file-card-document)) { border-bottom: 1px solid var(--color-border-default); }
 /* A document before its change beside the same after it, with a line between them; a side without one is empty. */
