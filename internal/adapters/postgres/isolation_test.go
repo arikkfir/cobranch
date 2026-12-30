@@ -134,8 +134,14 @@ func probe(ctx context.Context, db *DB, table string, org uuid.UUID) (role strin
 func insertCode(ctx context.Context, db *DB, table string, org, as uuid.UUID) string {
 	ident := pgx.Identifier{table}.Sanitize()
 	err := db.In(org).Transact(ctx, "inserting into "+table, uuid.Nil, func(ctx context.Context, _ *queries.Queries) error {
-		_, err := ctx.Value(txKey{}).(running).tx.Exec(ctx, "INSERT INTO "+ident+" OVERRIDING SYSTEM VALUE SELECT (jsonb_populate_record(NULL::"+
-			ident+", jsonb_build_object('org_id', $1::uuid))).*", as)
+		tx := ctx.Value(txKey{}).(running).tx
+		var columns string // but for those that PostgreSQL works out itself, which no insert may name
+		if err := tx.QueryRow(ctx, `SELECT string_agg(quote_ident(attname), ', ') FROM pg_attribute
+			WHERE attrelid = $1::regclass AND attnum > 0 AND NOT attisdropped AND attgenerated = ''`, ident).Scan(&columns); err != nil {
+			return fmt.Errorf("reading its columns: %w", err)
+		}
+		_, err := tx.Exec(ctx, "INSERT INTO "+ident+" ("+columns+") OVERRIDING SYSTEM VALUE SELECT "+columns+" FROM jsonb_populate_record(NULL::"+
+			ident+", jsonb_build_object('org_id', $1::uuid))", as)
 		return err //nolint:wrapcheck // the test reads PostgreSQL's code from it
 	})
 	var pgErr *pgconn.PgError

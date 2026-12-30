@@ -138,12 +138,12 @@ $$;
 CREATE VIEW timeline_of_deliveries WITH (security_invoker = true) AS
 SELECT d.id AS source_id, m.moment, d.org_id, NULL::uuid AS branch_id, d.id AS delivery_id, m.at,
     CASE m.moment WHEN 'queued' THEN coalesce(d.started_by, e.target_id) ELSE e.target_id END AS actor_id, m.event
-FROM deliveries d JOIN environments e ON e.id = d.environment_id CROSS JOIN LATERAL delivery_moments(d) m
+FROM deliveries d JOIN environments e ON e.id = d.environment_id CROSS JOIN LATERAL delivery_moments(d) m (moment, at, event)
 UNION ALL
 SELECT d.id, m.moment, b.org_id, b.id, NULL, m.at, e.target_id, m.event
 FROM deliveries d JOIN environments e ON e.id = d.environment_id
 CROSS JOIN LATERAL (SELECT timeline_branch(d.repo_id, e.branch, d.queued_at) AS id OFFSET 0) f JOIN branches b ON b.id = f.id
-CROSS JOIN LATERAL delivery_moments(d) m
+CROSS JOIN LATERAL delivery_moments(d) m (moment, at, event)
 WHERE d.kind <> 'resync' AND m.moment <> 'queued';
 
 -- The entry of one of a delivery's roots, once it ended, on the delivery's timeline, by its target.
