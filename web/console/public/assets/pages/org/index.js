@@ -49,12 +49,12 @@ export default async function show({ org, main, can }, shown = { pageCount: 1 })
 
 // readToday reads what Today shows: today, what the organization's work comes to, with its branches of every page read and
 // the issues that wait for the viewer, where each agent stands, whether one reads pushes by itself, and what follows them.
-// It reads once more where the viewer asked for more pages meanwhile, so that a draw which a change began before doesn't
-// take away what Show more brought.
+// Reviewers that can't be read cost an agent's chip a word, never the page. It reads once more where the viewer asked for
+// more pages meanwhile, so that a draw which a change began before doesn't take away what Show more brought.
 async function readToday(org, can, shown) {
   const { pageCount } = shown, path = "/orgs/" + org.slug, zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [{ pages, hasMore, follow }, { agents, follow: agentsFollow }, recent, held, { reviewers }] = await Promise.all([readPages(path + "/today?" + new URLSearchParams({ zone }), pageCount),
-    readAgents(org, true), recentTasks(org), heldIssues(org, can), api("GET", path + "/reviewers")]);
+    readAgents(org, true), recentTasks(org), heldIssues(org, can), api("GET", path + "/reviewers").catch(() => ({ reviewers: [] }))]);
   if (pageCount < shown.pageCount) return readToday(org, can, shown);
   const dayStart = startOfDay(), [first] = pages;
   return { today: { ...first, branches: pages.flatMap((page) => page.moving.branches), waiting: first.issues?.issues ?? [], hasMore }, follow: [...follow, agentsFollow, recent.follow],

@@ -77,7 +77,7 @@ test("things beyond the cards that fit are rows, those of every page read", asyn
 });
 
 test("a review says how much it brings once its diff is counted, and asks once", async () => {
-  Object.assign(answers, { "/orgs/acme/today": today({ branches: [moving(421, "review")] }), "/orgs/acme/repos/web/branches/feature%2F421/diff-counts": { additions: 74, deletions: 12, fileCount: 5 } });
+  Object.assign(answers, { "/orgs/acme/today": today({ branches: [moving(426, "review")] }), "/orgs/acme/repos/web/branches/feature%2F426/diff-counts": { additions: 74, deletions: 12, fileCount: 5 } });
   await drawToday();
   assert.equal(textOf(".waiting-card-more"), "2 commits.");
   await settled();
@@ -85,6 +85,33 @@ test("a review says how much it brings once its diff is counted, and asks once",
   await drawToday();
   assert.equal(textOf(".waiting-card-more"), "2 commits, 86 lines changed in 5 files.");
   assert.equal(asked.filter((path) => path.endsWith("/diff-counts")).length, 1);
+});
+
+test("a review counts the diff of its own repository, where two hold the same head", async () => {
+  const branches = [moving(424, "review"), { ...moving(424, "review"), repository: "api" }], counts = (repository) => "/orgs/acme/repos/" + repository + "/branches/feature%2F424/diff-counts";
+  Object.assign(answers, { "/orgs/acme/today": today({ branches }), [counts("web")]: { additions: 74, deletions: 12, fileCount: 5 }, [counts("api")]: { additions: 1, deletions: 0, fileCount: 1 } });
+  await drawToday();
+  await settled();
+  assert.deepEqual(textsOf(".waiting-card-more"), ["2 commits, 86 lines changed in 5 files.", "2 commits, 1 line changed in 1 file."]);
+});
+
+test("a review whose diff can't be counted says its commits alone, and doesn't ask again", async () => {
+  const path = "/orgs/acme/repos/web/branches/feature%2F425/diff-counts";
+  answers["/orgs/acme/today"] = today({ branches: [moving(425, "review")] });
+  statuses[path] = 503;
+  for (let drawCount = 0; drawCount < 2; drawCount++) {
+    await drawToday();
+    await settled();
+    assert.equal(textOf(".waiting-card-more"), "2 commits.");
+  }
+  assert.equal(asked.filter((read) => read === path).length, 1);
+});
+
+test("a day shows without the reviewers where they can't be read", async () => {
+  Object.assign(answers, { "/orgs/acme/agents": { agents: [reviewer] } });
+  statuses["/orgs/acme/reviewers"] = 500;
+  await drawToday();
+  assert.deepEqual(textsOf(".agent-chip-words"), ["free"]);
 });
 
 test("a press settles what waits: Cobranch does it, and the day draws again without it", async (t) => {

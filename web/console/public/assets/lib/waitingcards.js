@@ -16,18 +16,20 @@ import { primaryButton, secondaryButton, showBusy, showReady } from "./ui/action
 import { listRow, rowAside, rowStanding, waitingCard } from "./ui/containers.js";
 import { statusDisc } from "./ui/status.js";
 
-// diffCounts are the counts of the diffs that this page load read, by the head they are of.
+// diffCounts are the counts of the diffs that this page load read, by the branch and the head they are of (diffOf), null for
+// one that can't be read, which isn't asked for again.
 const diffCounts = new Map();
+const diffOf = (org, repository, b) => [org.slug, repository, b.name, b.head].join("/");
 
 // broughtBy says what branch b of org's repository brings, and in how many lines and files once its diff is counted, which takes
 // the Git server a while: a card shows before that, and one whose count can't be read goes on saying its commits alone.
 function broughtBy(org, repository, b) {
-  const says = h("span", {}, broughtWords(b.stops, diffCounts.get(b.head)));
-  if (!diffCounts.has(b.head)) {
+  const diff = diffOf(org, repository, b), says = h("span", {}, broughtWords(b.stops, diffCounts.get(diff)));
+  if (!diffCounts.has(diff)) {
     api("GET", "/orgs/" + org.slug + "/repos/" + repository + "/branches/" + encodeURIComponent(b.name) + "/diff-counts").then((counts) => {
-      diffCounts.set(b.head, counts);
+      diffCounts.set(diff, counts);
       says.textContent = broughtWords(b.stops, counts);
-    }, () => {});
+    }, () => diffCounts.set(diff, null));
   }
   return says;
 }
@@ -40,7 +42,7 @@ const tabOf = (need, at) => (need === "review" ? "changes" : need === "fix" && a
 // about it (press): its words, its icon and send, which answers the API's promise. A branch has its number and its
 // repository beside its name, and an issue its subject.
 export function waitingBranch(org, { repository, branch, need }) {
-  const { needs, tone, more, act } = branchNeed(branch, need, diffCounts.get(branch.head)), number = "#" + branch.number, links = repoLinks(org, { slug: repository });
+  const { needs, tone, more, act } = branchNeed(branch, need, diffCounts.get(diffOf(org, repository, branch))), number = "#" + branch.number, links = repoLinks(org, { slug: repository });
   const autoMerge = "/orgs/" + org.slug + "/repos/" + repository + "/branches/" + encodeURIComponent(branch.name) + "/auto-merge";
   return {
     name: branch.name, href: links.branchPage(branch.name), number, repository, needs, tone, brief: more, more: need === "review" ? () => broughtBy(org, repository, branch) : () => more, at: branch.updatedAt,
