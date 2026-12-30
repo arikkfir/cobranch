@@ -212,7 +212,7 @@ Every live branch other than `main` is a request to merge into its base, `main` 
 | Merged     | Its head is in `main`, and a merge took it there, by the principal it names                                                                                                    |
 | Ready      | Anything else: it has commits to merge and nothing blocks them                                                                                                                 |
 
-- **Blocked says why.** A Blocked branch lists each requirement and how it stands, as the [design system's branch screen](./design-system.mdx#screens) draws it: each required annotation on the head. Being behind `main` blocks nothing: the merge queue brings `main` in. Reviews join the list with [ENG-216](https://linear.app/arikkfir/issue/ENG-216).
+- **Blocked says why.** A Blocked branch's page says in a sentence what holds it, and opens at the stop that does, which lists what `main` requires there and how it stands ([a branch's page](#a-branchs-page)). Being behind `main` blocks nothing: the merge queue brings `main` in.
 - **Merged is recorded, not inferred.** Git can't tell a branch merged by a fast-forward, `main` having moved on since, from a branch created at an old commit of `main` with nothing of its own; both are in `main`. So a branch is Merged only when a merge was recorded for its head; the other is Empty. A new commit on a Merged branch makes it a request again.
 - **A merge keeps the tip it was made onto.** The merge recorded holds `main`'s tip before the push that made it, so a Merged branch's diff still shows what it merged ([diffs](./reviews.mdx#diffs)), where the merge base with `main`'s tip, now its own head, would show nothing.
 
