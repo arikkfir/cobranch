@@ -6,10 +6,11 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import "./support/dom.js";
+import { icon } from "../public/assets/lib/icons.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
-import { appAndPerson, arrival, card, cardBody, cardFootnote, cardNote, cardPart, cardSection, coverCard, coverCards, emptyState, eventRow, eventsOf, fact, factsAcross, factsHeader, factsOf, failure, hero, invitation, invitations, leadSentence,
-  listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection, panelViewer, rowAside, sectionHeader, settingsCard,
-  sideLine, sideLines, sideSection, statusSentence, wayIn, waysForward, waysIn, well } from "../public/assets/lib/ui/containers.js";
+import { appAndPerson, arrival, card, cardBody, cardFootnote, cardNote, cardPart, cardSection, coverCard, coverCards, emptyState, eventRow, eventsOf, fact, factsAcross, factsHeader, factsOf, failure, hero, hint,
+  invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection, panelViewer, rowAside, sectionHeader,
+  settingsCard, sideLine, sideLines, sideSection, statusSentence, wayIn, waysForward, waysIn, well } from "../public/assets/lib/ui/containers.js";
 import { askBar, askBarNotice, askBarSearch, askButton } from "../public/assets/lib/ui/askbar.js";
 import * as conversation from "../public/assets/lib/ui/conversation.js";
 import * as data from "../public/assets/lib/ui/data.js";
@@ -148,7 +149,7 @@ const classesOf = (el) => [...el.outerHTML.matchAll(/ class="([^"]*)"/g)].flatMa
 // drawnActions, drawnForms, drawnStatusAndPeople, drawnContainers, drawnConversation, drawnData, drawnOverlays, drawnShell, drawnAskBar and drawnPalette are what the builders
 // of a family draw, in every type, size, tone and state that changes a class.
 function drawnActions() {
-  const { iconButton, link, segmentedControl, segmentedLinks, facet, facets, tile, tiles, filterChip, showBusy } = actions;
+  const { iconButton, link, segmentedControl, segmentedLinks, facet, facets, tile, tiles, filterChip, changeNote, showBusy, titleMenu } = actions;
   const buttons = Object.entries(actions).filter(([name]) => name.endsWith("Button") && name !== "iconButton").map(([, build]) => build);
   const busy = buttons[0]("Save");
   showBusy(busy);
@@ -157,7 +158,7 @@ function drawnActions() {
     ...[false, true].map((inSentence) => link("See all", "/", { inSentence })),
     ...["m", "s"].map((size) => segmentedControl("State", [{ value: "active", words: "Active", count: 1 }], "active", () => {}, { size })),
     segmentedLinks("Whose conversation", [{ words: "Agent", note: "Builder", glyph: "bot", href: "/a" }]),
-    facet("Ready", { count: 1 }), facets("Settings", [{ words: "General", href: "/" }]), tile("Changes", "6 files"), tiles("The file", [{ words: "Blame", note: "Who last changed each line" }]),
+    ...["l", "m"].map((size) => titleMenu("All issues", { size })), changeNote("Changed"), facet("Ready", { count: 1 }), facets("Settings", [{ words: "General", href: "/" }]), tile("Changes", "6 files"), tiles("The file", [{ words: "Blame", note: "Who last changed each line" }]),
     ...["neutral", "warning"].map((tone) => filterChip(["Status", "is", "Todo"], { tone, open() {}, remove() {} }))];
 }
 function drawnForms() {
@@ -179,7 +180,7 @@ function drawnStatusAndPeople() {
 function drawnContainers() {
   const { table, tableBody } = data;
   return [...["neutral", "info", "success", "warning", "danger", "ai"].flatMap((tone) => [notice(tone, "Not saved", "Try again."), card({}, statusSentence(tone, "check", "Ready.", "Every check passed."))]), failure().el,
-    noticeWith({ tone: "ai", title: "It waits", beneath: well("a: b", { code: true }) }), hero("Two branches wait.", "The rest waits too.", { over: "Today", waits: true, actions: "Review" }), hero("main", "is behind.", { size: "m", tone: "warning", under: "Two others are live." }), leadSentence("Two are open.", [{ words: "One waits", href: "/", waits: true, code: true }]), pageHero("Nothing is here.", "It was moved.", "Back", "Next try"),
+    noticeWith({ tone: "ai", title: "It waits", beneath: well("a: b", { code: true }) }), hero("Two branches wait.", "The rest waits too.", { over: "Today", waits: true, actions: "Review" }), hero("main", "is behind.", { size: "m", tone: "warning", under: "Two others are live." }), leadSentence("Two are open.", [{ words: "One waits", href: "/", waits: true, code: true }]), hint("lightbulb", "Without it."), pageHero("Nothing is here.", "It was moved.", "Back", "Next try"),
     pageHeader({ lead: personAvatar("Noa Levi", { size: 40 }), title: "feature/push-worker", code: true, number: 7, description: "4 commits", cut: true, actions: "Merge" }), factsHeader({ title: "Load test", marks: ["Report"], facts: ["By the hour"], actions: ["Share"] }), hero("Two artifacts.", "Both are new.", { end: "Add" }),
     sideSection("It belongs with", "Change", sideLines(sideLine("git-branch", "main", { byAgent: true }))), sectionHeader("Webhooks", "Who hears.", "Add"), panel({ title: "Sign in", centred: true }, panelForm({}, panelSection("Ask to join", { meta: "1 of 3" }, panelButtons("Ask"))), panelOr(),
       panelNote("You asked.", { waits: true, centred: true }), panelViewer(null, "Noa Levi")), waysIn([wayIn({ lead: "Google", name: "Continue with Google" })]), appAndPerson(null), invitations("Acme invited you", [invitation("Acme", "As Developer")]),
@@ -212,8 +213,9 @@ function drawnConversation() {
     conversationHeading("", ""), row, threadItem(), columns];
 }
 function drawnData() {
-  const { actionsCell, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellTags, codeCell, draggedRowClass, dropLineClasses, figure, groupHead, groupRow, lineOfStops, menuCell, meter, mutedCell, numberCell, numberedSteps, historyOf, historyStep, part, partsOf, rail, shareMeter, stopRow, stopRows, table,
-    tableBody, tableRow } = data;
+  const { actionsCell, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell, draggedCardClass,
+    draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, historyOf, historyStep, issueCard, lineOfStops, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps, part, partsOf, pickedCardClass,
+    rail, shareMeter, stopRow, stopRows, table, tableBody, tableRow, takingCellClass, tickCell, tickColumn, timeCell } = data;
   const states = ["done", "live", "now", "agent", "needs-you", "failed", "next"].map((state) => ({ state, word: "Stop", note: "Now" }));
   const went = ["Push", "Live"].map((word, i) => ({ state: i ? "next" : "done", word }));
   return [...["large", "medium", "numbered", "vertical", "small", "mini", "row"].map((size) => lineOfStops("Steps", states, { size })),
@@ -226,7 +228,11 @@ function drawnData() {
     bars("Commits", "3", "in 2 days", [[1, 0], [1, 1]].map((amounts) => ({ name: "Today", amounts, says: "Some" })), { stack: [{ tone: "inverse", words: "2 by people" }, { tone: "ai", words: "1 by agents", agent: true }] }),
     table("Runs", [{ name: "Spend", sorted: "descending", sort() {}, resize() {} }], tableBody([tableRow([], { selected: true }), tableRow([], { muted: true }), ...[draggedRowClass, ...Object.values(dropLineClasses)].map((state) => tableRow([], { class: state }))]), { fixed: true, cut: true }),
     ...[actionsCell, codeCell, menuCell, mutedCell, numberCell].map((build) => build("")), cell([cellNothing(), cellLines("api", "Serves"), cellLed("", "Builder"), cellIssue([], "KF-42", "Show pushes"), cellBranch("main"), cellTags([])], { wide: true, cut: true }),
-    groupHead(null, "In review", 2), groupRow(null, "Noa", 1, 3, { level: 2, open: true, toggle() {} })];
+    boardColumn(icon("eye"), "In review", 2, { onward: true }), boardLane(icon("user"), "Needs you", 2), boardCell([], { class: takingCellClass }), boardNote("circle-x", "These issues didn’t load.", { failed: true }),
+    issueCard({ head: [icon("minus"), "KF-42"], end: "In review", subject: "Show pushes", epic: cardFact(icon("boxes"), document.createElement("code")), marks: ["Blocked"], labels: ["bug"], facts: [cardFact("", "Today")],
+      branches: [cardBranch(statusIcon("info", "git-branch"), actions.link("main", "#")), cardMore("+1 more branch")] }, { saving: true }), ...[pickedCardClass, draggedCardClass, ...Object.values(dropLineClasses)].map((state) => issueCard({ head: [] }, { class: state })),
+    groupRow(null, "Noa", 1, 3, { level: 2, tree: true, open: true, toggle() {} }),
+    table("Issues", [tickColumn, { name: "Updated", time: true, class: draggedColumnClass, draggable: "true", resize() {} }], tableBody([groupRow(null, "Noa", 1, 2, { open: false, toggle() {} }), tableRow([tickCell(checkbox({})), timeCell("Now"), menuCell(actions.valueButton("High", { size: "xs" })), cell(cellBranch("main", actions.iconButton("copy", "Copy"))), cell(cellLed(statusIcon("danger", "bot"), personAvatar("Noa Levi")))]), noteRow("bot", cellSays("danger", "Blocked"), 2, { failed: true })]), { onPage: true })];
 }
 function drawnOverlays() {
   const { dialog, fileItem, filesMenu, fullSizeDialog, menu, menuDivider, menuGroup, menuItem, menuNote, popover, tooltip } = overlay;
@@ -258,7 +264,7 @@ function drawnPalette() {
 // is drawn here. A component may hold one of another family, such as a Search field's Icon button, whose sheet others
 // names, and a rule may leave one out, by :not(), as a table's cells do the Links and the Buttons in them.
 for (const [path, drawn, others] of [["ui/actions.css", drawnActions, []], ["ui/forms.css", drawnForms, ["ui/actions.css", "ui/status-and-people.css"]], ["ui/status-and-people.css", drawnStatusAndPeople, []],
-  ["ui/containers.css", drawnContainers, ["components.css", "ui/actions.css", "ui/data.css", "ui/status-and-people.css"]], ["ui/conversation.css", drawnConversation, ["components.css", "ui/actions.css", "ui/status-and-people.css"]], ["ui/data.css", drawnData, ["components.css", "ui/actions.css"]],
+  ["ui/containers.css", drawnContainers, ["components.css", "ui/actions.css", "ui/data.css", "ui/status-and-people.css"]], ["ui/conversation.css", drawnConversation, ["components.css", "ui/actions.css", "ui/status-and-people.css"]], ["ui/data.css", drawnData, ["components.css", "ui/actions.css", "ui/forms.css", "ui/status-and-people.css"]],
   ["ui/overlay.css", drawnOverlays, ["ui/actions.css", "ui/containers.css", "ui/status-and-people.css"]], ["ui/shell.css", drawnShell, ["components.css", "ui/actions.css", "ui/overlay.css", "ui/status-and-people.css"]],
   ["ui/askbar.css", drawnAskBar, ["ui/actions.css", "ui/containers.css", "ui/conversation.css", "ui/status-and-people.css"]], ["ui/palette.css", drawnPalette, ["ui/actions.css", "ui/overlay.css", "ui/status-and-people.css"]]]) {
   test(path + " rules each class its builders write, at rest too, and no other", () => {

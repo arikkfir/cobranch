@@ -210,7 +210,7 @@ func TestOrganizationPagesNotify(t *testing.T) {
 	must(t, rows.Err())
 	const org, repo = "notify_changes('org_id')", "notify_changes('org_id', 'repo_id')"
 	for table, want := range map[string]string{"repositories": org, "branches": repo, "annotations": repo, "pushes": repo, "reviews": repo,
-		"issues": org, "issue_artifacts": org, "branch_issues": "notify_branch_issue_changes()", "agent_tasks": org, "task_spend": org, "job_runs": repo, "deliveries": repo, "artifacts": org,
+		"issues": repo, "issue_artifacts": org, "branch_issues": "notify_branch_issue_changes()", "agent_tasks": repo, "task_spend": org, "job_runs": repo, "deliveries": repo, "artifacts": org,
 		"packs": repo, "run_artifacts": "notify_run_artifact_changes()", "organization_limits": org, "environments": repo, "publication_checks": org, "publication_changes": repo} {
 		def := defs[table]
 		if !strings.Contains(def, "AFTER INSERT OR DELETE OR UPDATE") || !strings.Contains(def, want) {
@@ -242,6 +242,34 @@ func TestBranchIssuesNotify(t *testing.T) {
 	} {
 		t.Run(step.name, func(t *testing.T) {
 			hearNotified(t, f, step.sql, []any{branch, f.acme.ID, issue}, f.acme.ID, f.website.ID)
+		})
+	}
+}
+
+// TestRepositoryFiguresNotify checks that an issue and an agent's task name their repository as well as their
+// organization as they change, since a repository's home counts what they move, and that a task in no repository still
+// names its organization.
+func TestRepositoryFiguresNotify(t *testing.T) {
+	t.Parallel()
+	f := newAgentFixture(t)
+	issue := uuid.New()
+	// The steps share the issue: the first files it, the second blocks it.
+	for _, step := range []struct {
+		name string
+		sql  string
+		args []any
+		want []uuid.UUID
+	}{
+		{"an issue filed", "INSERT INTO issues (id, org_id, repo_id, number, title) VALUES ($1, $2, $3, 1, 'Fix it')", []any{issue, f.acme.ID, f.website.ID},
+			[]uuid.UUID{f.acme.ID, f.website.ID}},
+		{"an issue blocked", "UPDATE issues SET status = 'blocked' WHERE id = $1", []any{issue}, []uuid.UUID{f.acme.ID, f.website.ID}},
+		{"a task in a repository", "INSERT INTO agent_tasks (id, org_id, number, agent_id, title, repo_id) VALUES ($1, $2, 1, $3, 'Fix it', $4)",
+			[]any{uuid.New(), f.acme.ID, f.scout.ID, f.website.ID}, []uuid.UUID{f.acme.ID, f.website.ID}},
+		{"a task in none", "INSERT INTO agent_tasks (id, org_id, number, agent_id, title) VALUES ($1, $2, 2, $3, 'Look around')",
+			[]any{uuid.New(), f.acme.ID, f.scout.ID}, []uuid.UUID{f.acme.ID}},
+	} {
+		t.Run(step.name, func(t *testing.T) {
+			hearNotified(t, f.repoFixture, step.sql, step.args, step.want...)
 		})
 	}
 }

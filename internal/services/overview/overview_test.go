@@ -122,7 +122,7 @@ func newFixture(t *testing.T) *fixture {
 	grants.Grant(f.ona.ID, auth.RoleOwner, auth.ScopeOrganization, f.org)
 	authorizer := auth.NewAuthorizer(grants)
 	f.repoStore, f.checkStore = repostest.NewStore(grants), publicationtest.NewStore(grants)
-	f.service = overview.NewService(f.store, authorizer, repos.NewService(f.repoStore, authorizer).WithLimits(&f.limits), publication.NewService(f.checkStore, authorizer))
+	f.service = overview.NewService(f.store, authorizer, repos.NewService(f.repoStore, authorizer).WithLimits(&f.limits), publication.NewService(f.checkStore, authorizer), overviewtest.Branches{f.website: 2})
 	p, err := overview.PeriodIn("2026-11-01", "2026-11-05", "Asia/Jerusalem", time.Now())
 	if err != nil {
 		t.Fatalf("PeriodIn() error = %v", err)

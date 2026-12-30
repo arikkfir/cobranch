@@ -46,10 +46,11 @@ type Attention struct {
 	Need Need
 }
 
-// The most branches Attention weighs and lists.
+// The most branches Attention weighs and lists, and AttentionCount weighs.
 const (
-	attentionMaxWeighed = 200
-	attentionListed     = 20
+	attentionMaxWeighed      = 200
+	attentionListed          = 20
+	attentionCountMaxWeighed = 1000
 )
 
 // Attention lists the branches of the organization that need v, at most 20: those of the repositories v reads that
@@ -92,6 +93,30 @@ func (s *Service) Attention(ctx context.Context, v Viewer, orgID uuid.UUID) ([]A
 		return nil, recordFailure(span, "listing what needs the viewer", err)
 	}
 	return listed, nil
+}
+
+// AttentionCount counts the branches of the repository that wait for v to act: those Attention lists for a repository,
+// but the ones only running their jobs (NeedWatch), over the 1,000 that moved last. The repository's home says it. It
+// takes repo.read, and answers repos.ErrNotFound without it.
+func (s *Service) AttentionCount(ctx context.Context, v Viewer, repoID uuid.UUID) (int64, error) {
+	ctx, span := tracer.Start(ctx, "code.Service.AttentionCount")
+	defer span.End()
+	span.SetAttributes(attribute.String("cobranch.repository.id", repoID.String()))
+	permissions, err := s.holds(ctx, v, repoID)
+	if err != nil {
+		return 0, recordFailure(span, "counting what needs the viewer", err)
+	}
+	branches, err := s.store.OpenBranches(ctx, []uuid.UUID{repoID}, attentionCountMaxWeighed)
+	if err != nil {
+		return 0, recordFailure(span, "counting what needs the viewer", err)
+	}
+	var count int64
+	for _, b := range branches {
+		if need, ok := needOf(v.ID, b, slices.Contains(permissions, repos.PermMerge), slices.Contains(permissions, PermReview)); ok && need != NeedWatch {
+			count++
+		}
+	}
+	return count, nil
 }
 
 // applyArchivePolicies gives each listed branch its repository's archive policy as it applies to it, as Branches does,

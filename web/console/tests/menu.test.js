@@ -178,11 +178,11 @@ test("Tab moves through a panel, and leaves it past its last stop, or its first"
 
 test("a panel opens on what comes first in it, whatever that is, and a menu on its first row", async (t) => {
   const field = (attrs) => h("select", { "aria-label": "Group by", ...attrs });
-  const draw = () => segmentedControl("Draw groups as", [{ value: "grids", words: "Separate grids" }, { value: "tree", words: "One tree" }], "grids", () => {});
+  const draw = () => segmentedControl("Draw groups as", [{ value: "grids", words: "Sections" }, { value: "tree", words: "One tree" }], "grids", () => {});
   const cases = [
     { name: "a field, before a segmented control", el: () => [field(), draw()], want: "Group by" },
-    { name: "a segmented control, before a field", el: () => [draw(), field()], want: "Separate grids" },
-    { name: "past what can't be used", el: () => [field({ disabled: true }), h("div", { hidden: true }, field()), draw()], want: "Separate grids" },
+    { name: "a segmented control, before a field", el: () => [draw(), field()], want: "Sections" },
+    { name: "past what can't be used", el: () => [field({ disabled: true }), h("div", { hidden: true }, field()), draw()], want: "Sections" },
     { name: "the panel itself, with nothing to use", el: () => "Nothing yet.", want: "Panel" },
     { name: "a menu's row, past what no arrow reaches", isMenu: true, el: () => [field(), menuItem("Rename")], want: "Rename" },
   ];

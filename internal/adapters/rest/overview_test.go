@@ -3,10 +3,15 @@ package rest
 import (
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"cobranch.dev/internal/services/agents"
+	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/overview"
 )
 
@@ -100,5 +105,95 @@ func TestOrganizationOverviewShares(t *testing.T) {
 					t.Errorf("overview = %s, want empty lists", body)
 				}
 			}},
+	})
+}
+
+// onFigures is a path with website's figures: main live in production and rolling out in demo, 12 branches open, and 3
+// commits of Olivia's and 2 of an agent's on 2 November.
+func onFigures(path string) func(*orgFixture) string {
+	return func(f *orgFixture) string {
+		since, queuedBranchCount, pushToLive := time.Date(2026, 11, 2, 14, 20, 0, 0, time.UTC), int64(1), 42*time.Minute
+		idOf := func(name string) uuid.UUID { return uuid.NewSHA1(uuid.Nil, []byte(name)) }
+		target := func(name string) code.Principal { return code.Principal{ID: idOf("target " + name), DisplayName: name} }
+		f.overviewStore.Standings[f.website.ID] = overview.RepositoryStanding{OpenBranchCount: 12, MovingBranchCount: 7, RunningRunCount: 2, QueuedBranchCount: &queuedBranchCount,
+			Issues: &overview.RepositoryIssues{OpenCount: 6, BlockedCount: 1},
+			Main: overview.Main{Commit: shaOf("c"), Environments: []overview.MainEnvironment{
+				{ID: idOf("demo"), Target: target("demo"), Commit: shaOf("b"), Health: code.Progressing},
+				{ID: idOf("production"), Target: target("production"), Commit: shaOf("c"), HeldSince: &since, Health: code.Healthy,
+					Delivery: &overview.MainDelivery{Number: 28, Kind: code.DeliverCommit, State: code.DeliverySucceeded, Commit: shaOf("c"), EndedAt: &since}}}}}
+		f.overviewStore.Statistics[f.website.ID] = overview.RepositoryStatistics{MergedBranchCount: 31, PushToLive: &pushToLive, GitDataBytes: 84 << 20,
+			Runs: overview.Outcomes{SuccessCount: 1053, FailureCount: 67}, Deliveries: overview.Outcomes{SuccessCount: 27, FailureCount: 1}}
+		day := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
+		f.overviewStore.Authors[f.website.ID] = []overview.AuthorDay{
+			{Date: day, Key: "olivia", Kind: auth.KindUser, Principal: &code.Principal{ID: f.olivia.User.ID, DisplayName: "Olivia"}, CommitCount: 3, LatestAt: day},
+			{Date: day, Key: "scout", Kind: auth.KindAgent, Principal: &code.Principal{ID: f.scout.ID, DisplayName: "Scout"}, CommitCount: 2, LatestAt: day}}
+		return path
+	}
+}
+
+func TestRepositoryStanding(t *testing.T) {
+	t.Parallel()
+	const standing = "/v1/orgs/acme/repos/website/standing"
+	runOrgCases(t, []orgCase{
+		{name: "where main runs, and what is open", viewer: olivia, method: "GET", path: onFigures(standing), wantStatus: 200,
+			check: func(t *testing.T, _ *orgFixture, body []byte) {
+				got := decode[RepositoryStanding](t, body)
+				if got.Main.State != LivenessDelivering || got.Main.Commit == nil || *got.Main.Commit != shaOf("c") || len(got.Main.Environments) != 2 {
+					t.Fatalf("standing = %s", body)
+				}
+				demo, production := got.Main.Environments[0], got.Main.Environments[1]
+				if demo.State != LivenessDelivering || demo.Since != nil || demo.Delivery != nil || production.State != LivenessLive || production.Target.DisplayName != "production" ||
+					production.Since == nil || production.Delivery == nil || production.Delivery.Number != 28 || production.Delivery.State != "succeeded" {
+					t.Errorf("standing = %s", body)
+				}
+				if got.Branches.OpenCount != 12 || got.Branches.MovingCount != 7 || got.Branches.NeedsViewerCount == nil || got.Branches.QueuedCount == nil || *got.Branches.QueuedCount != 1 ||
+					got.RunningRunCount != 2 || got.Issues == nil || *got.Issues != (RepositoryIssueCounts{OpenCount: 6, BlockedCount: 1}) {
+					t.Errorf("standing = %s", body)
+				}
+			}},
+		{name: "of a repository nothing was pushed to", viewer: olivia, method: "GET", path: fixed(standing), wantStatus: 200,
+			check: func(t *testing.T, _ *orgFixture, body []byte) {
+				got := decode[RepositoryStanding](t, body)
+				if got.Main.State != LivenessUndelivered || got.Main.Commit != nil || !strings.Contains(string(body), `"environments":[]`) {
+					t.Errorf("standing = %s", body)
+				}
+			}},
+		{name: "what the caller holds", viewer: olivia, method: "GET", path: onFigures(standing), wantStatus: 304,
+			headerFor: func(f *orgFixture) http.Header { return held(olivia, onFigures(standing))(f) }},
+		{name: "as an outsider", viewer: nia, method: "GET", path: fixed(standing), wantStatus: 404, wantCode: "repository.not_found"},
+	})
+}
+
+func TestRepositoryStatistics(t *testing.T) {
+	t.Parallel()
+	const days = "/v1/orgs/acme/repos/website/statistics?from=2026-11-01&to=2026-11-03"
+	runOrgCases(t, []orgCase{
+		{name: "every day of the period, and who wrote its commits", viewer: olivia, method: "GET", path: onFigures(days), wantStatus: 200,
+			check: func(t *testing.T, _ *orgFixture, body []byte) {
+				got := decode[RepositoryStatistics](t, body)
+				if got.From != "2026-11-01" || got.To != "2026-11-03" || got.Zone != "UTC" || !slices.Equal(got.Days,
+					[]CommitDay{{Date: "2026-11-01"}, {Date: "2026-11-02", PeopleCommitCount: 3, AgentCommitCount: 2}, {Date: "2026-11-03"}}) {
+					t.Fatalf("statistics = %s", body)
+				}
+				if got.MergedBranchCount != 31 || got.PushToLiveSeconds == nil || *got.PushToLiveSeconds != 2520 || got.Runs != (Outcomes{SuccessCount: 1053, FailureCount: 67}) ||
+					got.Deliveries != (Outcomes{SuccessCount: 27, FailureCount: 1}) || got.GitDataBytes != 84<<20 {
+					t.Errorf("statistics = %s", body)
+				}
+				if got.People.Count != 1 || got.People.Latest[0].DisplayName != "Olivia" || got.Agents.Count != 1 || got.Agents.Latest[0].DisplayName != "Scout" {
+					t.Errorf("statistics = %s", body)
+				}
+			}},
+		{name: "the last 30 days by default, with nothing in them", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/repos/website/statistics"), wantStatus: 200,
+			check: func(t *testing.T, _ *orgFixture, body []byte) {
+				got := decode[RepositoryStatistics](t, body)
+				if len(got.Days) != 30 || got.Days[29].Date != got.To || got.PushToLiveSeconds != nil || got.People.Latest == nil {
+					t.Errorf("statistics = %s", body)
+				}
+			}},
+		{name: "what the caller holds", viewer: olivia, method: "GET", path: onFigures(days), wantStatus: 304,
+			headerFor: func(f *orgFixture) http.Header { return held(olivia, onFigures(days))(f) }},
+		{name: "a period longer than a quarter", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/repos/website/statistics?from=2026-08-01&to=2026-12-01"),
+			wantStatus: 400, wantCode: "overview.period_invalid"},
+		{name: "as an outsider", viewer: nia, method: "GET", path: fixed(days), wantStatus: 404, wantCode: "repository.not_found"},
 	})
 }

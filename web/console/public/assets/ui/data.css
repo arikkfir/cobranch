@@ -278,7 +278,7 @@ a.meter:hover .meter-label { text-decoration: underline; }
 /* Table row, by its state. --row-fg is what a muted row, which no longer counts, draws all its words in, and a
    person's avatar. */
 .table td { height: calc(var(--size-control-lg) + 1px); padding: var(--space-2) var(--space-16); border-bottom: 1px solid var(--color-border-default); color: var(--row-fg, var(--color-fg-default)); font: var(--text-small-regular); text-align: left; vertical-align: middle; }
-.table tbody:last-child > tr:nth-last-child(1 of :not([hidden])) > td { height: var(--size-control-lg); border-bottom: 0; }
+.table:not(.table-on-page) tbody:last-child > tr:nth-last-child(1 of :not([hidden])) > td { height: var(--size-control-lg); border-bottom: 0; }
 .table tbody > tr:hover > td { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
 .table .row-selected > td { background: var(--color-status-info-bg); --fill-bg: var(--color-bg-surface); --fill-info-bg: var(--color-bg-surface); }
 .table .row-muted { --row-fg: var(--color-fg-subtle); }
@@ -323,25 +323,152 @@ a.meter:hover .meter-label { text-decoration: underline; }
 .cell-led { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
 .cell-led:has(> .cell-lines) { gap: var(--space-12); }
 .cell-led > .icon { color: var(--color-fg-muted); }
+.cell-led:has(> .cell-lines) > .status-icon { --status-glyph: var(--size-icon-md); }
 .cell-led:has(> .cell-lines) > .icon svg { width: var(--size-icon-md); height: var(--size-icon-md); stroke-width: calc(var(--size-icon-md) / 12); }
 .table td a:is(.meter, .cell-led:has(> .cell-lines)):hover { text-decoration: none; }
 a.cell-led:hover .cell-line { text-decoration: underline; }
 .cell-tags { display: flex; align-items: center; gap: var(--space-4); min-width: 0; overflow: hidden; }
 .cell-branch { display: flex; align-items: center; gap: var(--space-4); }
-.cell-branch > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cell-issue { container: issue-cell / inline-size; display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
+.cell-branch > :is(a, span:not(.status-icon)) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cell-says { color: var(--tone-fg); }
+.cell-issue { container: issue-cell / inline-size; display: flex; align-items: center; gap: var(--space-10); min-width: 0; }
 .cell-issue > .icon { color: var(--color-fg-subtle); }
 .cell-issue-subject { flex: 1 0 var(--space-48); min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-body-medium); text-overflow: ellipsis; white-space: nowrap; }
 @container issue-cell (width < 16rem) { .cell-issue-subject { flex-shrink: 1; } }
 
-/* Table group: what a group of rows shares, over a table of its own, or as a row of the table that opens and closes it. */
-.table-group-header, .table-group-toggle { display: flex; align-items: center; gap: var(--space-10); }
-.table-group-header { height: var(--size-control-sm); }
+/* Table group: what a group of rows shares. */
 .table-group-label { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-body-semibold); text-overflow: ellipsis; white-space: nowrap; }
 .table-group-count { color: var(--color-fg-subtle); font: var(--text-small-regular); }
-.table .table-group-row > td { padding: 0 var(--space-16); }
-.table .table-group-row-level-2 > td { padding-left: var(--space-40); }
-.table-group-toggle { padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; cursor: pointer; }
+
+/* Table on its page: one that has no ground of its own, so that nothing stands between a page and what it lists. It keeps
+   room around its rows for the outline of one that is picked. */
+.table-on-page { margin: calc(-1 * var(--space-4)); padding: var(--space-4); scroll-padding: var(--space-4); border-radius: 0; background: none; box-shadow: none; }
+
+/* Table names on its page. A line in the gap before a column, or after it, shows where one that is dragged would land. */
+.table-on-page th { height: auto; padding: 0 var(--space-12) var(--space-10) 0; border-bottom: 0; }
+.table-on-page th[draggable="true"]:hover { color: var(--color-fg-default); }
+.table-on-page th.column-dragging { opacity: 0.5; }
+.table-on-page .table-resize { right: var(--space-8); bottom: auto; width: var(--space-10); height: var(--space-20); }
+.table-on-page th:last-child > .table-resize { right: 0; }
+.table-on-page th:hover > .table-resize::after { top: 1px; right: var(--space-4); }
+.table-on-page th:is(.drop-line-before, .drop-line-after)::before { content: ""; position: absolute; top: -1px; width: 2px; height: var(--space-20); border-radius: var(--radius-full); background: var(--color-border-focus); }
+.table-on-page th.drop-line-before::before { left: calc(-1 * var(--space-8)); }
+.table-on-page th.drop-line-after::before { right: var(--space-6); }
+
+/* Table row on its page. The one that is pointed at gets a ground, and the one that is picked an outline around it. */
+.table-on-page td { height: calc(var(--size-control-lg) + var(--space-4)); padding: 0 var(--space-12) 0 0; border-bottom: 0; }
+.table-on-page :is(th, td):last-child { padding-right: var(--space-16); }
+.table-on-page tbody > tr { border-radius: var(--radius-xl); }
+.table-on-page td:first-child { border-radius: var(--radius-xl) 0 0 var(--radius-xl); }
+.table-on-page td:last-child { border-radius: 0 var(--radius-xl) var(--radius-xl) 0; }
+.table-on-page td:only-child { border-radius: var(--radius-xl); }
+.table-on-page tbody > tr:hover > td:not([colspan]), .table-on-page .row-selected > td, .table-on-page tr:focus-visible > td { background: var(--color-bg-surface); --fill-bg: initial; --fill-info-bg: initial; }
+.table-on-page .row-selected { outline: 2px solid var(--color-action-primary-bg); }
+.table-on-page tr:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; box-shadow: none; }
+.table-on-page :is(.drop-line-before, .drop-line-after) > td { border-radius: 0; }
+
+/* Its cells: what they hold starts where the column's name does, so a Value button's own padding lies outside them. */
+.table-on-page .cell-tick { padding: 0; }
+.cell-tick > label { display: flex; align-items: center; height: calc(var(--size-control-lg) + var(--space-4)); padding-left: var(--space-16); cursor: pointer; }
+/* What a row offers beside what it says shows once the row is pointed at or the keyboard is there, and where nothing points. */
+.table-on-page .cell-tick .checkbox, .table-on-page .cell-branch > .icon-button { opacity: 0; }
+.table-on-page :is(tr:hover, tr:focus-visible, .row-selected) :is(.cell-tick .checkbox, .cell-branch > .icon-button), .table-on-page :is(.cell-tick .checkbox, .cell-branch > .icon-button):focus-visible { opacity: 1; }
+@media (hover: none) { .table-on-page :is(.cell-tick .checkbox, .cell-branch > .icon-button) { opacity: 1; } }
+.table-on-page td.cell-time { color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
+.table-on-page .cell-time:last-child { text-align: right; }
+.table-on-page .cell-menu { padding: 0 var(--space-12) 0 0; }
+.table-on-page .cell-menu > button { max-width: calc(100% + 2 * var(--space-10)); margin-left: calc(-1 * var(--space-10)); }
+/* An issue's marks follow its subject line, which is as wide as its words. */
+.table-on-page .cell-issue-subject { max-width: max-content; }
+.table-on-page td .button-xs { --action-icon: var(--size-icon-sm); font: var(--text-small-regular); }
+.table-on-page td .button-xs > .status-icon { --status-glyph: var(--size-icon-sm); }
+.table-on-page td :is(.button-xs, .cell-led):has(> .avatar) { gap: var(--space-8); }
+.table-on-page td .cell-led:not(:has(> .avatar, > .cell-lines)) { gap: var(--space-6); }
+.table-note { display: flex; align-items: center; gap: var(--space-8); padding-left: calc(var(--space-16) + var(--space-28)); color: var(--color-fg-muted); }
+.table-note-failed { color: var(--color-fg-default); }
+.table-note-failed > .icon { color: var(--color-status-danger-solid); }
+
+/* Table group on its page: a name that opens and closes the rows under it, the first level's apart from the group before. */
+.table-on-page .table-group-row > td { height: auto; padding: var(--space-20) 0 0; }
+.table-on-page tbody:first-of-type > .table-group-row:first-child > td, .table-on-page .table-group-row-in-tree > td, .table-on-page .table-group-row-level-2 > td { padding-top: 0; }
+.table-group-toggle { display: inline-flex; align-items: center; gap: var(--space-10); max-width: 100%; height: var(--size-control-sm); padding: 0 var(--space-12); border: 0; border-radius: var(--radius-full); background: none; color: inherit; font: inherit; cursor: pointer; vertical-align: top; }
+.table-group-toggle:hover:not(:disabled) { background: var(--color-bg-sunken); }
 .table-group-toggle:disabled { cursor: default; }
 .table-group-toggle:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
-.table-group-toggle > .icon:first-child { color: var(--color-fg-subtle); }
+.table-group-row-in-tree > td > .table-group-toggle > .icon:first-child { color: var(--color-fg-subtle); }
+.table-group-row-level-2 > td > .table-group-toggle { margin-left: var(--space-24); }
+.table-group-row-level-2 .table-group-label { font: var(--text-small-semibold); }
+.table-group-note { color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
+
+/* On a phone it is a list: no names of columns, and rows of two lines with a line between them, under names as small as
+   those of a list's groups. */
+@media screen and (max-width: 767px) {
+  .table-on-page:has(.cell-lines) { overflow: visible; }
+  .table-on-page thead, .table-group-hint { display: none; }
+  .table-on-page td:has(.cell-lines) { padding: var(--space-12) var(--space-2); border-bottom: 1px solid var(--color-border-default); border-radius: 0; }
+  .table-on-page tbody > tr:last-child > td { border-bottom: 0; }
+  .table-on-page td .cell-led:has(> .cell-lines) { gap: var(--space-12); }
+  .table-on-page .cell-lines { flex: 1; gap: 0; }
+  .table-on-page .cell-line-more { font: var(--text-caption-regular); }
+  .table-on-page .table-group-row > td { padding: var(--space-14) 0 0; }
+  .table-on-page .table-group-row-level-2 > td { padding: 0; }
+  .table-on-page .table-group-toggle { gap: var(--space-8); margin: 0 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-12)); }
+  .table-on-page tbody:first-of-type > .table-group-row:first-child .table-group-toggle { margin-top: calc(-1 * var(--space-6)); }
+  .table-on-page .table-group-label { color: var(--color-fg-muted); font: var(--text-small-semibold); }
+  .table-on-page .table-group-toggle > .icon, .table-on-page .table-group-toggle > .status-icon, .table-on-page .table-group-toggle > .avatar { display: none; }
+  .table-on-page .table-note { padding-left: var(--space-2); }
+}
+
+/* Board column: what the cards under it share, its icon on a stop, with the way to the next column where they go there. */
+.board-column { position: relative; min-width: 0; }
+.board-column-stop { display: grid; place-items: center; width: var(--size-control-md); height: var(--size-control-md); margin: var(--space-2) var(--space-6); border-radius: var(--radius-full); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); color: var(--color-fg-default); }
+.board-column-way { position: absolute; top: 19px; right: var(--space-14); left: calc(var(--space-6) + var(--size-control-md) + var(--space-8)); height: 2px; border-radius: var(--radius-full); background: var(--color-border-strong); }
+.board-column-words { display: flex; align-items: center; gap: var(--space-6); height: var(--size-control-lg); padding: 0 var(--space-14) 0 var(--space-6); }
+.board-name { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-body-semibold); text-overflow: ellipsis; white-space: nowrap; }
+.board-count { color: var(--color-fg-subtle); font: var(--text-small-regular); }
+
+/* Board lane: a row of cells across every column, under a line. Its name stays in sight where the board scrolls across,
+   --board-lane-left from its edge. */
+.board-lane { border-top: 1px solid var(--color-border-default); }
+.board-lane-words { position: sticky; left: var(--board-lane-left, 0px); display: flex; align-items: center; gap: var(--space-8); width: max-content; max-width: 100%; padding: var(--space-14) var(--space-6) var(--space-10); }
+
+/* Board cell: the cards of a column, or of one lane of it, with the gap to the next column on its right. While it takes the
+   card that is dragged over it, a ground shows around its cards. */
+.board-cell { --board-cell-ground: transparent; position: relative; display: flex; flex-direction: column; gap: var(--space-10); min-width: 0; padding-right: var(--space-12); }
+.board-cell::before { content: ""; position: absolute; inset: calc(-1 * var(--space-6)) var(--space-6) calc(-1 * var(--space-6)) calc(-1 * var(--space-6)); border-radius: var(--radius-2xl); background: var(--board-cell-ground); }
+.board-cell-taking { --board-cell-ground: var(--color-status-info-bg); }
+.board-note { position: relative; display: flex; gap: var(--space-8); padding: var(--space-6) var(--space-6) 0; color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
+.board-note > .icon { flex: none; height: calc(var(--space-20) - var(--space-2)); }
+.board-note-words { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-6); min-width: 0; }
+.board-note-failed { color: var(--color-fg-default); }
+.board-note-failed > .icon { color: var(--color-status-danger-solid); }
+
+/* Issue card: an issue on a board. It rises under the pointer, keeps an outline once it is picked, and fades while it is
+   dragged, when a line in the gap beside another card says where it would land. */
+.issue-card { position: relative; display: flex; flex: none; break-inside: avoid; flex-direction: column; gap: var(--space-10); min-width: 0; padding: var(--space-14) var(--space-14) var(--space-12); border-radius: var(--radius-2xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.issue-card:hover { box-shadow: var(--shadow-floating); }
+.issue-card:focus { outline: none; }
+.issue-card-picked, .issue-card-picked:focus { outline: 2px solid var(--color-action-primary-bg); }
+.issue-card:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
+.issue-card-dragging { opacity: 0.5; }
+.issue-card:is(.drop-line-before, .drop-line-after)::before { content: ""; position: absolute; right: 0; left: 0; height: 2px; background: var(--color-border-focus); }
+.issue-card.drop-line-before::before { top: calc(-1 * var(--space-6)); }
+.issue-card.drop-line-after::before { bottom: calc(-1 * var(--space-6)); }
+.issue-card-head { display: flex; align-items: center; gap: var(--space-8); height: 18px; color: var(--color-fg-muted); font: var(--text-caption-medium); }
+.issue-card-head > .icon { color: var(--color-fg-default); }
+.issue-card-head > .icon svg { stroke-width: calc(var(--size-icon-sm) / 12); }
+.issue-card-end { display: inline-flex; margin-left: auto; }
+.issue-card-subject { color: var(--color-fg-default); font: var(--text-body-medium); overflow-wrap: anywhere; }
+.issue-card-marks { display: flex; flex-wrap: wrap; gap: var(--space-4); min-width: 0; }
+.issue-card-facts { display: flex; flex-wrap: wrap; gap: var(--space-6) var(--space-12); min-width: 0; }
+.issue-card-fact, .issue-card-branch { display: flex; align-items: center; gap: var(--space-4); min-width: 0; max-width: 100%; color: var(--color-fg-muted); font: var(--text-caption-regular); }
+.issue-card-fact > .icon { color: var(--color-fg-subtle); }
+.issue-card-fact > .icon svg { width: var(--space-14); height: var(--space-14); stroke-width: calc(var(--space-14) / 12); }
+.issue-card-fact-words, .issue-card-branch > :not(.icon, .status-icon) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.issue-card-fact code { color: inherit; font: var(--text-code-small-regular); line-height: 1; }
+.issue-card-foot { display: flex; align-items: flex-end; gap: var(--space-8); min-width: 0; }
+.issue-card-branches { display: flex; flex: 1; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.issue-card-branch { font: var(--text-code-small-regular); }
+.issue-card-branch > a { color: var(--color-fg-default); text-decoration: none; }
+.issue-card-branch > a:is(:hover, :focus-visible) { text-decoration: underline; }
+.issue-card-more { color: var(--color-fg-subtle); font: var(--text-caption-regular); }

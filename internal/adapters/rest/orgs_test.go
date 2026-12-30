@@ -139,7 +139,7 @@ func newOrgFixture(t *testing.T) *orgFixture {
 	f.artifactStore.Now, f.artifactStore.RepoSlugs[f.website.ID] = now, "website"
 	f.artifacts = artifacts.NewService(f.artifactStore, auth.NewAuthorizer(store), markdown.New(nil, nil)).WithFiles(&artifactstest.Files{})
 	f.overviewStore = overviewtest.NewStore()
-	f.overview = overview.NewService(f.overviewStore, auth.NewAuthorizer(store), f.repos, f.publication)
+	f.overview = overview.NewService(f.overviewStore, auth.NewAuthorizer(store), f.repos, f.publication, f.code)
 	f.push = code.Push{ID: uuid.New(), Pusher: &code.Principal{ID: f.olivia.User.ID, DisplayName: "Olivia"}, Transport: git.TransportHTTPS, At: now,
 		Branches: []string{"main", "feature"}}
 	f.addBranches()

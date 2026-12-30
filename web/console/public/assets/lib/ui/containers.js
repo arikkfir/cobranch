@@ -195,6 +195,9 @@ export const cardPart = (title, ...content) => h("section", { class: "card-part"
 // well is a Well, a sunken part of a card or a notice: a few words, or with code, lines as they are written.
 export const well = (content, { code = false } = {}) => h(code ? "pre" : "div", { class: "well" + (code ? " well-code" : "") }, content);
 
+// hint is a Hint, words on the page itself that help whoever looks for what isn't there, after the icon glyph names.
+export const hint = (glyph, ...words) => h("p", { class: "hint" }, icon(glyph), h("span", {}, words));
+
 // listOf is a card's list of rows (listRow). flush is for one that stands in no card, such as a dialog's, whose rows'
 // words line up with what is around it. onPage is for one that is what its page holds, such as a repository's artifacts:
 // its rows stand on the page's own ground, the one pointed at rises off it, and a press anywhere on it follows its title's
@@ -286,12 +289,12 @@ export const noticeWith = ({ tone, lead = icon(noticeGlyphs[tone]), title, text,
     beneath ? h("div", { class: "notice-beneath" }, beneath) : null), actions);
 
 // failure is a danger notice, hidden until fail(err) shows what went wrong, which it then does until the page draws again;
-// a warning instead for an error whose tone says so, such as a refusal that asks to confirm.
+// a warning instead for an error whose tone says so, such as a refusal that asks to confirm, under the title of one that has it.
 export function failure() {
   const el = notice("danger");
   el.hidden = true;
   return { el, fail: (err) => {
-    const shown = notice(err.tone === "warning" ? "warning" : "danger", null, err.message);
+    const shown = notice(err.tone === "warning" ? "warning" : "danger", err.title, err.message);
     el.className = shown.className;
     el.setAttribute("role", shown.getAttribute("role"));
     el.replaceChildren(...shown.children);

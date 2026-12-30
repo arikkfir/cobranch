@@ -9,10 +9,13 @@ import (
 	"cobranch.dev/internal/services/overview"
 )
 
-// Overview is the service of an organization's figures and of its settings' summary, as GraphQL uses it.
+// Overview is the service of the figures of an organization and of its repositories, and of the summary of an
+// organization's settings, as GraphQL uses it.
 type Overview interface {
 	Overview(ctx context.Context, v overview.Viewer, orgID uuid.UUID, p overview.Period) (overview.Overview, error)
 	SettingsSummary(ctx context.Context, v overview.Viewer, orgID uuid.UUID) (overview.SettingsSummary, error)
+	RepositoryStanding(ctx context.Context, v overview.Viewer, repoID uuid.UUID) (overview.RepositoryStanding, error)
+	RepositoryStatistics(ctx context.Context, v overview.Viewer, repoID uuid.UUID, p overview.Period) (overview.RepositoryStatistics, error)
 }
 
 // organizationOverview is o as the API shows it, its days written in the period's zone.

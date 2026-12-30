@@ -14,7 +14,8 @@ import (
 	"cobranch.dev/internal/services/overview"
 )
 
-// OverviewStore reads an organization's figures from its tasks, their spend, its job runs, pushes, branches and issues.
+// OverviewStore reads the figures of an organization, and of its repositories, from its tasks, their spend, its job runs,
+// deliveries, pushes, commits, branches and issues.
 type OverviewStore struct {
 	db *DB
 }
@@ -42,7 +43,7 @@ func (s *OverviewStore) Overview(ctx context.Context, orgID uuid.UUID, repoIDs, 
 		return overview.Overview{}, fmt.Errorf("summing the days of organization %s: %w", orgID, err)
 	}
 	for _, d := range days {
-		out.Days = append(out.Days, overview.Day{Date: time.Date(d.Day.Time.Year(), d.Day.Time.Month(), d.Day.Time.Day(), 0, 0, 0, 0, p.From.Location()),
+		out.Days = append(out.Days, overview.Day{Date: dateIn(d.Day, p.From.Location()),
 			Figures: overview.Figures{TaskCount: d.Tasks, Spend: agents.USD(d.Spent), JobMinutes: d.JobMinutes, JobRunCount: d.Jobs}})
 	}
 	if out.Outcomes, err = s.outcomes(ctx, orgID, p); err != nil {

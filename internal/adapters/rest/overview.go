@@ -9,12 +9,16 @@ import (
 	"cobranch.dev/internal/services/overview"
 )
 
-// Overview is the service of an organization's figures and of its settings' summary, as the API uses it.
+// Overview is the service of the figures of an organization and of its repositories, and of the summary of an
+// organization's settings, as the API uses it.
 type Overview interface {
 	Overview(ctx context.Context, v overview.Viewer, orgID uuid.UUID, p overview.Period) (overview.Overview, error)
 	FollowOverview(ctx context.Context, v overview.Viewer, orgID uuid.UUID, p overview.Period) (<-chan overview.Overview, error)
 	SettingsSummary(ctx context.Context, v overview.Viewer, orgID uuid.UUID) (overview.SettingsSummary, error)
 	FollowSettingsSummary(ctx context.Context, v overview.Viewer, orgID uuid.UUID) (<-chan overview.SettingsSummary, error)
+	RepositoryStanding(ctx context.Context, v overview.Viewer, repoID uuid.UUID) (overview.RepositoryStanding, error)
+	FollowRepositoryStanding(ctx context.Context, v overview.Viewer, repoID uuid.UUID) (<-chan overview.RepositoryStanding, error)
+	RepositoryStatistics(ctx context.Context, v overview.Viewer, repoID uuid.UUID, p overview.Period) (overview.RepositoryStatistics, error)
 }
 
 // GetOrganizationOverview answers how the organization's work stands and what it did over a span of days in a time
