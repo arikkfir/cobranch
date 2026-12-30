@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"testing"
 
+	"cobranch.dev/internal/adapters/rest/chatsapi"
 	"cobranch.dev/internal/adapters/stacktest"
 )
 
@@ -41,7 +42,7 @@ func TestVisitorsReadChats(t *testing.T) {
 	}
 	s.check(t, cases)
 	t.Run("a visitor reads a chat's messages", func(t *testing.T) {
-		var page struct{ Threads []ChatThread }
+		var page struct{ Threads []chatsapi.ChatThread }
 		decodeInto(t, s.call("anyone", http.MethodGet, issue), &page)
 		if len(page.Threads) != 1 || page.Threads[0].Messages == nil || len(*page.Threads[0].Messages) != 2 {
 			t.Errorf("threads %+v, want the seeded comment and its two messages", page.Threads)
@@ -49,7 +50,7 @@ func TestVisitorsReadChats(t *testing.T) {
 	})
 	t.Run("but not the task a message asked an agent for", func(t *testing.T) {
 		for caller, asks := range map[string]bool{"anyone": false, "nia": false, "max": true} {
-			var m ChatMessage
+			var m chatsapi.ChatMessage
 			decodeInto(t, s.call(caller, http.MethodGet, feature+"/threads/"+thread.String()+"/messages/"+message.String()), &m)
 			if (m.AskedTaskID != nil) != asks || (m.AskedAgent != nil) != asks || m.Body == "" {
 				t.Errorf("%s: %+v, want the task it asked for shown: %t", caller, m, asks)

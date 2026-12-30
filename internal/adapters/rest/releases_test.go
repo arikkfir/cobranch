@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/deliveryapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 )
@@ -101,7 +102,9 @@ func TestEnvironmentReleasesAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "its releases", viewer: withReleases(maxReading), method: http.MethodGet, path: fixed(path), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[struct{ Releases []EnvironmentRelease }](t, body).Releases
+				got := decode[struct {
+					Releases []deliveryapi.EnvironmentRelease
+				}](t, body).Releases
 				if len(got) != 2 || got[0].Name != "api" || got[0].Namespace != "shop" || got[0].Root != "api" || got[0].Revision != 3 ||
 					got[0].Status != "deployed" || got[0].Chart == nil || *got[0].Chart != "api" || got[0].ChartVersion == nil || *got[0].ChartVersion != "1.2.0" ||
 					got[0].Notes == nil || *got[0].Notes != "Visit https://shop.example.com\n" || got[0].Delivery == nil || *got[0].Delivery != 1 {

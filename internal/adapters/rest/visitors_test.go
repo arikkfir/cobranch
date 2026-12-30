@@ -30,7 +30,7 @@ var visitorsReachEverywhere = []string{"getHome"}
 // a body, since it is too large for an address. One more must be named here, as in anyoneReaches.
 var visitorsReachByPOST = []string{"diffHTML"}
 
-// TestOperationAdmissions holds every operation of api/openapi.yaml to what it admits. One marked for visitors is a GET
+// TestOperationAdmissions holds every operation of api/rest/ to what it admits. One marked for visitors is a GET
 // of an organization's path, or one named in visitorsReachEverywhere or visitorsReachByPOST, and a caller with no
 // credential reaches it as a visitor; one that takes no credential is
 // named in anyoneReaches; one for whoever doesn't belong yet is an organization's, named in outsidersReach; any other
@@ -73,7 +73,7 @@ func TestOperationAdmissions(t *testing.T) {
 }
 
 // TestSignedInVisitorAdmissions holds a signed-in caller who holds nothing at public Acme and website, Nia, to exactly
-// what a visitor reaches there: every operation of api/openapi.yaml at their paths that is marked for visitors serves
+// what a visitor reaches there: every operation of api/rest/ at their paths that is marked for visitors serves
 // her as a visitor, asking to join serves her as herself, and every other answers 404 before its handler runs, the
 // access list, API keys, mirrors, spend and every Settings page's data among them. Elsewhere she is herself.
 func TestSignedInVisitorAdmissions(t *testing.T) {
@@ -149,7 +149,7 @@ func checkMarks(t *testing.T, method, path, operationID string, visitors, anyone
 // credential from anyone, unless a request that asks for a preview reaches it as admit says: from signedIn, a preview
 // of an operation for visitors, as their own of one for anyone, and 403 from any other; with no credential, as their
 // own of one for anyone, and 401 from any other.
-func checkPreviewAdmission(t *testing.T, gate MiddlewareFunc, method, path string, signedIn auth.Authentication, visitors, anyone bool) {
+func checkPreviewAdmission(t *testing.T, gate middleware, method, path string, signedIn auth.Authentication, visitors, anyone bool) {
 	t.Helper()
 	want := map[bool]string{true: "403", false: "401"}
 	switch {
@@ -179,7 +179,7 @@ const (
 
 // answered serves r, routed to pattern, through gate, and says how: "" when its handler served it as its caller's own,
 // servedAsVisitor when as a visitor's, and otherwise the status it was refused with.
-func answered(gate MiddlewareFunc, r *http.Request, pattern string) string {
+func answered(gate middleware, r *http.Request, pattern string) string {
 	r.Pattern = pattern
 	rec := httptest.NewRecorder()
 	how := ""
@@ -313,7 +313,7 @@ func TestVisitorRateLimits(t *testing.T) {
 	}
 }
 
-// TestCostlyReads checks that every operation costlyReads names is one of api/openapi.yaml's, marked for visitors.
+// TestCostlyReads checks that every operation costlyReads names is one of api/rest/'s, marked for visitors.
 func TestCostlyReads(t *testing.T) {
 	t.Parallel()
 	spec, err := contract.REST()

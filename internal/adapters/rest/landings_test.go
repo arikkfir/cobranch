@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 )
@@ -37,7 +38,7 @@ func landedFeature(viewer func(f *orgFixture) *auth.Authentication) func(f *orgF
 
 // wantLanding checks that the commit that commitOf finds in the answer says how it came into main, and names these issues
 // with both its branch and its landing's.
-func wantLanding(commitOf func(t *testing.T, body []byte) Commit, identifiers ...string) func(t *testing.T, f *orgFixture, body []byte) {
+func wantLanding(commitOf func(t *testing.T, body []byte) commonapi.Commit, identifiers ...string) func(t *testing.T, f *orgFixture, body []byte) {
 	return func(t *testing.T, f *orgFixture, body []byte) {
 		c := commitOf(t, body)
 		if c.Branch == nil || c.Landing == nil || c.Landing.Branch == nil {
@@ -48,7 +49,7 @@ func wantLanding(commitOf func(t *testing.T, body []byte) Commit, identifiers ..
 			len(l.Approvals) != 1 || l.Approvals[0].By.Id != f.olivia.User.ID || !l.Approvals[0].At.Equal(landedAt.Add(-time.Hour)) {
 			t.Errorf("landing = %+v, want Max's merge of two commits, approved by Olivia and live", l)
 		}
-		for _, b := range []*CommitBranch{c.Branch, l.Branch} {
+		for _, b := range []*commonapi.CommitBranch{c.Branch, l.Branch} {
 			if b.Number != 7 || b.Name != "feature" || b.Issues == nil || len(*b.Issues) != len(identifiers) {
 				t.Fatalf("branch = %+v, want feature, number 7, with issues %v", b, identifiers)
 			}
@@ -66,8 +67,8 @@ func wantLanding(commitOf func(t *testing.T, body []byte) Commit, identifiers ..
 func TestCommitLandingAPI(t *testing.T) {
 	t.Parallel()
 	const website = "/v1/orgs/acme/repos/website"
-	itself := func(t *testing.T, body []byte) Commit { return decode[Commit](t, body) }
-	first := func(t *testing.T, body []byte) Commit { return decode[commitPage](t, body).Commits[0] }
+	itself := func(t *testing.T, body []byte) commonapi.Commit { return decode[commonapi.Commit](t, body) }
+	first := func(t *testing.T, body []byte) commonapi.Commit { return decode[commitPage](t, body).Commits[0] }
 	commit := fixed(website + "/commits/" + shaOf("c"))
 	runOrgCases(t, []orgCase{
 		{name: "a commit", viewer: landedFeature(olivia), method: http.MethodGet, path: commit, wantStatus: 200, check: wantLanding(itself, "ACME-1", "ACME-3")},
@@ -78,13 +79,13 @@ func TestCommitLandingAPI(t *testing.T) {
 		{name: "a reader of no issues", viewer: landedFeature(oliviaToken("repo.read")), method: http.MethodGet, path: commit, wantStatus: 200, check: wantLanding(itself)},
 		{name: "a commit that main doesn't hold", viewer: landedFeature(olivia), method: http.MethodGet, path: fixed(website + "/commits/" + shaOf("f")), before: publicWebsite, wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if c := decode[Commit](t, body); c.Landing != nil {
+				if c := decode[commonapi.Commit](t, body); c.Landing != nil {
 					t.Errorf("commit = %s, want no landing", body)
 				}
 			}},
 		{name: "a branch's head", viewer: landedFeature(olivia), method: http.MethodGet, path: fixed(website + "/branches/main"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if c := decode[Branch](t, body).Commit; c == nil || c.Landing != nil {
+				if c := decode[commonapi.Branch](t, body).Commit; c == nil || c.Landing != nil {
 					t.Errorf("branch = %s, want its head without a landing", body)
 				}
 			}},

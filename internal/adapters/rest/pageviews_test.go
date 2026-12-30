@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/installationapi"
 	"go.opentelemetry.io/otel/attribute"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
@@ -81,7 +83,7 @@ func checkPageViews(t *testing.T, body string, wantStatus int, want []string) {
 		t.Fatalf("status = %d, want %d: %s", rec.Code, wantStatus, rec.Body)
 	}
 	if wantStatus != 204 {
-		var p Problem
+		var p commonapi.Problem
 		if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil || p.Code != "request.invalid" {
 			t.Errorf("body = %s, want a problem with code request.invalid", rec.Body)
 		}
@@ -112,11 +114,11 @@ func TestPageViewsNameEveryConsolePage(t *testing.T) {
 			own := dir.prefix + strings.TrimSuffix(filepath.Base(f), ".js")
 			names := consoleViews(t, f, own)
 			for _, name := range names {
-				if !PageViewPage(name).Valid() {
-					t.Errorf("%s reports its views as %q, which PageView.page in api/openapi.yaml doesn't name", f, name)
+				if !installationapi.PageViewPage(name).Valid() {
+					t.Errorf("%s reports its views as %q, which PageView.page in api/rest/installation.yaml doesn't name", f, name)
 				}
 			}
-			if PageViewPage(own).Valid() && !slices.Contains(names, own) {
+			if installationapi.PageViewPage(own).Valid() && !slices.Contains(names, own) {
 				t.Errorf("%s reports its views as %q, though the API records its own page, %q", f, names, own)
 			}
 		}

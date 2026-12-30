@@ -7,13 +7,14 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/publicationapi"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/publication"
 )
 
 // logFinding is f as the API shows it.
-func logFinding(f publication.LogFinding) LogFinding {
-	out := LogFinding{Id: f.ID, RunID: f.RunID, RunNumber: f.RunNumber, Container: f.Container, Kind: LogFindingKind(f.Kind), Line: f.Line,
+func logFinding(f publication.LogFinding) publicationapi.LogFinding {
+	out := publicationapi.LogFinding{Id: f.ID, RunID: f.RunID, RunNumber: f.RunNumber, Container: f.Container, Kind: publicationapi.LogFindingKind(f.Kind), Line: f.Line,
 		CreatedAt: f.CreatedAt.UTC(), Version: f.Version}
 	for to, from := range map[**string]string{&out.Rule: f.Rule, &out.SecretName: f.SecretName, &out.Reason: f.Reason} {
 		if from != "" {
@@ -26,7 +27,7 @@ func logFinding(f publication.LogFinding) LogFinding {
 		}
 	}
 	if f.Decision != publication.DecisionOpen {
-		decision := LogFindingDecision(f.Decision)
+		decision := publicationapi.LogFindingDecision(f.Decision)
 		out.Decision = &decision
 	}
 	if !f.DecidedAt.IsZero() {
@@ -38,13 +39,13 @@ func logFinding(f publication.LogFinding) LogFinding {
 
 // logFindingPage is a page of log findings as the API shows it, with the link to the next.
 type logFindingPage struct {
-	Findings []LogFinding `json:"findings"`
+	Findings []publicationapi.LogFinding `json:"findings"`
 	link     *string
 }
 
 // ListLogFindings lists a page of the findings in the logs of the repository's runs, or of one of them, and links the
 // next; 304 while the caller holds it, after waiting for it to change as wait asks.
-func (a api) ListLogFindings(ctx context.Context, req ListLogFindingsRequestObject) (ListLogFindingsResponseObject, error) {
+func (a api) ListLogFindings(ctx context.Context, req publicationapi.ListLogFindingsRequestObject) (publicationapi.ListLogFindingsResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -78,14 +79,14 @@ func (a api) ListLogFindings(ctx context.Context, req ListLogFindingsRequestObje
 	}, func(ctx context.Context) (<-chan publication.LogPage, error) {
 		pages, err := a.publication.FollowLogFindings(ctx, v, scope.orgID, scope.repoID, runNumber, before, limit)
 		return pages, publicationFail(err, scope.kind)
-	}, func(page publication.LogPage) (ListLogFindingsResponseObject, bool, error) {
+	}, func(page publication.LogPage) (publicationapi.ListLogFindingsResponseObject, bool, error) {
 		body := logFindingPage{Findings: nonNil(mapAll(page.Findings, logFinding)), link: nextLogFindings(page.Next, params.Limit, params.Run)}
-		return listAnswer("log-findings", body, params.IfNoneMatch, func(etag string) ListLogFindingsResponseObject {
-			out := ListLogFindings200JSONResponse{Headers: ListLogFindings200ResponseHeaders{ETag: etag, Link: body.link}}
+		return listAnswer("log-findings", body, params.IfNoneMatch, func(etag string) publicationapi.ListLogFindingsResponseObject {
+			out := publicationapi.ListLogFindings200JSONResponse{Headers: publicationapi.ListLogFindings200ResponseHeaders{ETag: etag, Link: body.link}}
 			out.Body.Findings = body.Findings
 			return out
-		}, func(etag string) ListLogFindingsResponseObject {
-			return ListLogFindings304Response{Headers: ListLogFindings304ResponseHeaders{ETag: etag}}
+		}, func(etag string) publicationapi.ListLogFindingsResponseObject {
+			return publicationapi.ListLogFindings304Response{Headers: publicationapi.ListLogFindings304ResponseHeaders{ETag: etag}}
 		})
 	})
 }
@@ -103,7 +104,7 @@ func nextLogFindings(next publication.Cursor, limit *int, run *int64) *string {
 
 // DecideLogFinding records what the caller decided of a finding in a run's log of the repository's, and why, as the
 // body says, if it is still at the version If-Match names, and answers it with its ETag.
-func (a api) DecideLogFinding(ctx context.Context, req DecideLogFindingRequestObject) (DecideLogFindingResponseObject, error) {
+func (a api) DecideLogFinding(ctx context.Context, req publicationapi.DecideLogFindingRequestObject) (publicationapi.DecideLogFindingResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -135,5 +136,5 @@ func (a api) DecideLogFinding(ctx context.Context, req DecideLogFindingRequestOb
 	if err != nil {
 		return nil, publicationFail(err, "log_finding")
 	}
-	return DecideLogFinding200JSONResponse{Body: logFinding(f), Headers: DecideLogFinding200ResponseHeaders{ETag: `"` + strconv.FormatInt(f.Version, 10) + `"`}}, nil
+	return publicationapi.DecideLogFinding200JSONResponse{Body: logFinding(f), Headers: publicationapi.DecideLogFinding200ResponseHeaders{ETag: `"` + strconv.FormatInt(f.Version, 10) + `"`}}, nil
 }

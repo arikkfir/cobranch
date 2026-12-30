@@ -80,7 +80,7 @@
 │  ├─ services/         <em>24.6k the domain, 20 packages, plus 10 *test packages of in-memory fakes</em>
 │  ├─ adapters/         <em>39.0k transports, stores, Git, Kubernetes, models; 26 packages</em>
 │  └─ system/           <em>1.1k  config (envconfig), telemetry, buildinfo</em>
-├─ api/                 <em>openapi.yaml, graphql/*.graphqls, admin.yaml  → server stubs + a REST client</em>
+├─ api/                 <em>rest/*.yaml, graphql/*.graphqls, admin.yaml  → server stubs + a REST client</em>
 ├─ db/
 │  ├─ migrations/       <em>63 goose migrations, embedded; trigger audit() on every managed table</em>
 │  ├─ queries/          <em>46 .sql files → sqlc → adapters/postgres/queries (15k generated)</em>
@@ -190,7 +190,7 @@ const P=[
 ["adapters/render",520,1,"Helm charts, kustomizations and manifests into objects"],
 ["Inside an agent's pod","adp"],
 ["adapters/models",1050,1,"Model providers and the model-proxy that alone holds the key"],
-["adapters/restclient",948,1,"The harness's calls to the REST API, over a 13k generated client"],
+["adapters/restclient",948,1,"The harness's calls to the REST API, over a generated client for each domain"],
 ["adapters/workspace",748,1,"The task's checkout, and the files that go in and out of it"],
 ["Wiring","sys"],
 ["cmd/cobranch",1430,0,"Signals, telemetry, configuration and wiring for every subcommand"],

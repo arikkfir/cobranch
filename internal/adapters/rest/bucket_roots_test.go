@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"cobranch.dev/internal/adapters/rest/deliveryapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 )
@@ -89,7 +90,7 @@ func TestListDeliveryBucketRootsAPI(t *testing.T) {
 		})
 	}
 	type listed struct {
-		Roots []DeliveryBucketRoot `json:"roots"`
+		Roots []deliveryapi.DeliveryBucketRoot `json:"roots"`
 	}
 	runOrgCases(t, []orgCase{
 		{name: "a reader lists them in order", viewer: reported(maxReading), method: http.MethodGet, path: fixed(path), wantStatus: 200,

@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/webhooksapi"
 	"cobranch.dev/internal/services/webhooks"
 	"cobranch.dev/internal/services/webhooks/webhookstest"
 )
@@ -39,7 +40,7 @@ func eventsPath(path, query string) func(*orgFixture) string {
 }
 
 // eventKinds are the kinds of the events of page, in order.
-func eventKinds(t *testing.T, page WebhookEventPage) string {
+func eventKinds(t *testing.T, page webhooksapi.WebhookEventPage) string {
 	t.Helper()
 	kinds := make([]string, 0, len(page.Events))
 	for _, e := range page.Events {
@@ -59,7 +60,7 @@ func TestWebhookEventsAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "the organization's from now", viewer: olivia, method: "GET", path: eventsPath("webhook-events", "kind=push"), wantStatus: 200,
 			checkAnswer: func(t *testing.T, _ *orgFixture, rec *httptest.ResponseRecorder) {
-				got := decode[WebhookEventPage](t, rec.Body.Bytes())
+				got := decode[webhooksapi.WebhookEventPage](t, rec.Body.Bytes())
 				if len(got.Events) != 0 || got.Truncated || !strings.HasPrefix(got.Cursor, "20."+uuid.Nil.String()+".") || !strings.HasSuffix(got.Cursor, ".25.20-24") ||
 					rec.Header().Get("Link") != "" {
 					t.Errorf("page = %s, Link %q", rec.Body, rec.Header().Get("Link"))
@@ -68,7 +69,7 @@ func TestWebhookEventsAPI(t *testing.T) {
 		{name: "the organization's after a cursor, a full read linking the next", viewer: olivia, method: "GET",
 			path: eventsPath("webhook-events", "kind=issue.changed&kind=push&kind=run.ended&limit=2&cursor=CURSOR"), wantStatus: 200,
 			checkAnswer: func(t *testing.T, _ *orgFixture, rec *httptest.ResponseRecorder) {
-				got := decode[WebhookEventPage](t, rec.Body.Bytes())
+				got := decode[webhooksapi.WebhookEventPage](t, rec.Body.Bytes())
 				if eventKinds(t, got) != "push,run.ended" || !strings.HasPrefix(got.Cursor, "11.") ||
 					!strings.Contains(string(got.Events[0]), `"url":"https://api.example.com/v1/orgs/acme/repos/website"`) {
 					t.Errorf("page = %s", rec.Body)
@@ -82,7 +83,7 @@ func TestWebhookEventsAPI(t *testing.T) {
 		{name: "a repository's branch's", viewer: olivia, method: "GET",
 			path: eventsPath("repos/website/webhook-events", "kind=push&kind=run.ended&branch=feature&cursor=CURSOR"), wantStatus: 200,
 			checkAnswer: func(t *testing.T, _ *orgFixture, rec *httptest.ResponseRecorder) {
-				got := decode[WebhookEventPage](t, rec.Body.Bytes())
+				got := decode[webhooksapi.WebhookEventPage](t, rec.Body.Bytes())
 				if eventKinds(t, got) != "run.ended" || !strings.HasPrefix(got.Cursor, "20.") || rec.Header().Get("Link") != "" {
 					t.Errorf("page = %s", rec.Body)
 				}
@@ -94,7 +95,7 @@ func TestWebhookEventsAPI(t *testing.T) {
 				return "/v1/orgs/acme/webhook-events?kind=push&cursor=" + url.QueryEscape(old)
 			},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[WebhookEventPage](t, body); len(got.Events) != 0 || !got.Truncated || !strings.HasPrefix(got.Cursor, "20.") {
+				if got := decode[webhooksapi.WebhookEventPage](t, body); len(got.Events) != 0 || !got.Truncated || !strings.HasPrefix(got.Cursor, "20.") {
 					t.Errorf("page = %s", body)
 				}
 			}},
@@ -118,7 +119,7 @@ func TestWebhookEventsSinceAPI(t *testing.T) {
 		}
 	}
 	cutShort := func(t *testing.T, _ *orgFixture, body []byte) {
-		if got := decode[WebhookEventPage](t, body); len(got.Events) != 0 || !got.Truncated || !strings.HasPrefix(got.Cursor, "20.") {
+		if got := decode[webhooksapi.WebhookEventPage](t, body); len(got.Events) != 0 || !got.Truncated || !strings.HasPrefix(got.Cursor, "20.") {
 			t.Errorf("page = %s", body)
 		}
 	}
@@ -130,7 +131,7 @@ func TestWebhookEventsSinceAPI(t *testing.T) {
 				return "/v1/orgs/acme/webhook-events?kind=issue.changed&kind=push&kind=run.ended&limit=1&since=" + url.QueryEscape(since)
 			},
 			checkAnswer: func(t *testing.T, _ *orgFixture, rec *httptest.ResponseRecorder) {
-				got := decode[WebhookEventPage](t, rec.Body.Bytes())
+				got := decode[webhooksapi.WebhookEventPage](t, rec.Body.Bytes())
 				if eventKinds(t, got) != "run.ended" || got.Truncated || !strings.HasPrefix(got.Cursor, "11.") {
 					t.Errorf("page = %s", rec.Body)
 				}
@@ -146,7 +147,7 @@ func TestWebhookEventsSinceAPI(t *testing.T) {
 				return "/v1/orgs/acme/repos/website/webhook-events?kind=push&kind=run.ended&branch=main&since=" + url.QueryEscape(since)
 			},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[WebhookEventPage](t, body); eventKinds(t, got) != "push" || !strings.HasPrefix(got.Cursor, "20.") {
+				if got := decode[webhooksapi.WebhookEventPage](t, body); eventKinds(t, got) != "push" || !strings.HasPrefix(got.Cursor, "20.") {
 					t.Errorf("page = %s", body)
 				}
 			}},
@@ -165,14 +166,14 @@ func TestWebhookEventsWaitAPI(t *testing.T) {
 		{name: "a wait answers at once when events follow the cursor", viewer: olivia, method: "GET",
 			path: eventsPath("webhook-events", "kind=push&cursor=CURSOR&waitSeconds=15"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[WebhookEventPage](t, body); eventKinds(t, got) != "push" {
+				if got := decode[webhooksapi.WebhookEventPage](t, body); eventKinds(t, got) != "push" {
 					t.Errorf("page = %s", body)
 				}
 			}},
 		{name: "a wait with no event after the cursor answers none once it ends", viewer: olivia, method: "GET",
 			path: eventsPath("repos/website/webhook-events", "kind=push&branch=release&cursor=CURSOR&waitSeconds=1"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[WebhookEventPage](t, body); len(got.Events) != 0 || got.Truncated || !strings.HasPrefix(got.Cursor, "20.") {
+				if got := decode[webhooksapi.WebhookEventPage](t, body); len(got.Events) != 0 || got.Truncated || !strings.HasPrefix(got.Cursor, "20.") {
 					t.Errorf("page = %s", body)
 				}
 			}},

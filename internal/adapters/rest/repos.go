@@ -5,6 +5,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/reposapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/orgs"
 	"cobranch.dev/internal/services/repos"
@@ -36,9 +38,9 @@ type Repositories interface {
 }
 
 // repository is r as the API shows it, with what the viewer holds there.
-func repository(r repos.Repository, permissions []string) Repository {
-	out := Repository{Id: r.ID, OrgID: r.OrgID, Slug: r.Slug, Name: r.Name, Description: r.Description,
-		ObjectFormat: RepositoryObjectFormat(r.ObjectFormat), Visibility: RepositoryVisibility(r.Visibility), CreatedAt: r.CreatedAt,
+func repository(r repos.Repository, permissions []string) commonapi.Repository {
+	out := commonapi.Repository{Id: r.ID, OrgID: r.OrgID, Slug: r.Slug, Name: r.Name, Description: r.Description,
+		ObjectFormat: commonapi.RepositoryObjectFormat(r.ObjectFormat), Visibility: commonapi.RepositoryVisibility(r.Visibility), CreatedAt: r.CreatedAt,
 		ViewerPermissions: nonNil(permissions)}
 	if r.CreatedBy != uuid.Nil {
 		out.CreatedByID = &r.CreatedBy
@@ -47,8 +49,8 @@ func repository(r repos.Repository, permissions []string) Repository {
 }
 
 // summary is s as the API shows it.
-func summary(s repos.Summary) *RepositorySummary {
-	out := &RepositorySummary{OpenBranches: s.OpenBranches, ReadyBranches: s.ReadyBranches, MainStatus: RepositorySummaryMainStatus(s.Main),
+func summary(s repos.Summary) *commonapi.RepositorySummary {
+	out := &commonapi.RepositorySummary{OpenBranches: s.OpenBranches, ReadyBranches: s.ReadyBranches, MainStatus: commonapi.RepositorySummaryMainStatus(s.Main),
 		Working: s.Working}
 	if !s.LastPushAt.IsZero() {
 		out.LastPushAt = &s.LastPushAt
@@ -59,14 +61,14 @@ func summary(s repos.Summary) *RepositorySummary {
 	return out
 }
 
-func access(a repos.Access) RepositoryAccess {
-	return RepositoryAccess{PrincipalID: a.Principal.ID, Kind: RepositoryAccessKind(a.Principal.Kind), DisplayName: a.Principal.DisplayName,
+func access(a repos.Access) reposapi.RepositoryAccess {
+	return reposapi.RepositoryAccess{PrincipalID: a.Principal.ID, Kind: reposapi.RepositoryAccessKind(a.Principal.Kind), DisplayName: a.Principal.DisplayName,
 		Username: optional(a.Principal.Username), Roles: mapAll(a.Roles, role), Grants: mapAll(a.Grants, repositoryGrant)}
 }
 
 // repositoryGrant is a role that reaches a repository as the API answers it.
-func repositoryGrant(g repos.Grant) RepositoryGrant {
-	return RepositoryGrant{Role: role(g.Role), Through: RepositoryGrantThrough(g.Through), Since: g.Since.UTC()}
+func repositoryGrant(g repos.Grant) reposapi.RepositoryGrant {
+	return reposapi.RepositoryGrant{Role: role(g.Role), Through: reposapi.RepositoryGrantThrough(g.Through), Since: g.Since.UTC()}
 }
 
 // repo finds the repository the path names, by its organization's slug and its own, current or old, for a viewer
@@ -85,7 +87,7 @@ func (a api) repo(ctx context.Context, v repos.Viewer, orgSlug, slug string) (re
 
 // ListRepositories lists the organization's repositories the viewer reads, or, with If-None-Match and wait, once they
 // change.
-func (a api) ListRepositories(ctx context.Context, req ListRepositoriesRequestObject) (ListRepositoriesResponseObject, error) {
+func (a api) ListRepositories(ctx context.Context, req reposapi.ListRepositoriesRequestObject) (reposapi.ListRepositoriesResponseObject, error) {
 	v, org, waits, err := a.orgList(ctx, req.Org, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -96,9 +98,9 @@ func (a api) ListRepositories(ctx context.Context, req ListRepositoriesRequestOb
 	}, func(ctx context.Context) (<-chan []repos.ListEntry, error) {
 		lists, err := a.repos.FollowList(ctx, v, org.ID)
 		return lists, fail(err, "organization")
-	}, func(list []repos.ListEntry) (ListRepositoriesResponseObject, bool, error) {
-		out := ListRepositories200JSONResponse{}
-		out.Body.Repositories = make([]Repository, 0, len(list))
+	}, func(list []repos.ListEntry) (reposapi.ListRepositoriesResponseObject, bool, error) {
+		out := reposapi.ListRepositories200JSONResponse{}
+		out.Body.Repositories = make([]commonapi.Repository, 0, len(list))
 		for _, r := range list {
 			_, permissions, err := a.repos.ByID(ctx, v, r.ID)
 			if err != nil {
@@ -109,15 +111,15 @@ func (a api) ListRepositories(ctx context.Context, req ListRepositoriesRequestOb
 			out.Body.Repositories = append(out.Body.Repositories, apiRepository)
 		}
 		return listAnswer("repositories", out.Body, req.Params.IfNoneMatch,
-			func(etag string) ListRepositoriesResponseObject { out.Headers.ETag = etag; return out },
-			func(etag string) ListRepositoriesResponseObject {
-				return ListRepositories304Response{Headers: ListRepositories304ResponseHeaders{ETag: etag}}
+			func(etag string) reposapi.ListRepositoriesResponseObject { out.Headers.ETag = etag; return out },
+			func(etag string) reposapi.ListRepositoriesResponseObject {
+				return reposapi.ListRepositories304Response{Headers: reposapi.ListRepositories304ResponseHeaders{ETag: etag}}
 			})
 	})
 }
 
 // CreateRepository makes a repository with the viewer its Maintainer.
-func (a api) CreateRepository(ctx context.Context, req CreateRepositoryRequestObject) (CreateRepositoryResponseObject, error) {
+func (a api) CreateRepository(ctx context.Context, req reposapi.CreateRepositoryRequestObject) (reposapi.CreateRepositoryResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -141,12 +143,12 @@ func (a api) CreateRepository(ctx context.Context, req CreateRepositoryRequestOb
 	if err != nil {
 		return nil, fail(err, "repository")
 	}
-	return CreateRepository201JSONResponse(repository(repo, permissions)), nil
+	return reposapi.CreateRepository201JSONResponse(repository(repo, permissions)), nil
 }
 
 // GetRepository answers the repository the slugs name, or 304 while the caller holds it, after waiting for it to change
 // as wait asks.
-func (a api) GetRepository(ctx context.Context, req GetRepositoryRequestObject) (GetRepositoryResponseObject, error) {
+func (a api) GetRepository(ctx context.Context, req reposapi.GetRepositoryRequestObject) (reposapi.GetRepositoryResponseObject, error) {
 	v, org, waits, err := a.orgList(ctx, req.Org, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -157,18 +159,18 @@ func (a api) GetRepository(ctx context.Context, req GetRepositoryRequestObject) 
 	}, func(ctx context.Context) (<-chan repos.View, error) {
 		views, err := a.repos.FollowRepository(ctx, v, org.ID, req.Repo)
 		return views, fail(err, "repository")
-	}, func(view repos.View) (GetRepositoryResponseObject, bool, error) {
-		out := GetRepository200JSONResponse{Body: repository(view.Repository, view.Permissions)}
+	}, func(view repos.View) (reposapi.GetRepositoryResponseObject, bool, error) {
+		out := reposapi.GetRepository200JSONResponse{Body: repository(view.Repository, view.Permissions)}
 		return listAnswer("repository", out.Body, req.Params.IfNoneMatch,
-			func(etag string) GetRepositoryResponseObject { out.Headers.ETag = etag; return out },
-			func(etag string) GetRepositoryResponseObject {
-				return GetRepository304Response{Headers: GetRepository304ResponseHeaders{ETag: etag}}
+			func(etag string) reposapi.GetRepositoryResponseObject { out.Headers.ETag = etag; return out },
+			func(etag string) reposapi.GetRepositoryResponseObject {
+				return reposapi.GetRepository304Response{Headers: reposapi.GetRepository304ResponseHeaders{ETag: etag}}
 			})
 	})
 }
 
 // UpdateRepository changes what the body names and keeps the rest.
-func (a api) UpdateRepository(ctx context.Context, req UpdateRepositoryRequestObject) (UpdateRepositoryResponseObject, error) {
+func (a api) UpdateRepository(ctx context.Context, req reposapi.UpdateRepositoryRequestObject) (reposapi.UpdateRepositoryResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -192,11 +194,11 @@ func (a api) UpdateRepository(ctx context.Context, req UpdateRepositoryRequestOb
 	if err != nil {
 		return nil, fail(err, "repository")
 	}
-	return UpdateRepository200JSONResponse(repository(updatedRepository, permissions)), nil
+	return reposapi.UpdateRepository200JSONResponse(repository(updatedRepository, permissions)), nil
 }
 
 // DeleteRepository deletes the repository the slugs name, once If-Match names its ETag as the caller reads it, or *.
-func (a api) DeleteRepository(ctx context.Context, req DeleteRepositoryRequestObject) (DeleteRepositoryResponseObject, error) {
+func (a api) DeleteRepository(ctx context.Context, req reposapi.DeleteRepositoryRequestObject) (reposapi.DeleteRepositoryResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -215,11 +217,11 @@ func (a api) DeleteRepository(ctx context.Context, req DeleteRepositoryRequestOb
 	if err := a.repos.Delete(ctx, v, repo.ID); err != nil {
 		return nil, fail(err, "repository")
 	}
-	return DeleteRepository204Response{}, nil
+	return reposapi.DeleteRepository204Response{}, nil
 }
 
 // ListRepositoryRoles lists the roles the repository grants.
-func (a api) ListRepositoryRoles(ctx context.Context, req ListRepositoryRolesRequestObject) (ListRepositoryRolesResponseObject, error) {
+func (a api) ListRepositoryRoles(ctx context.Context, req reposapi.ListRepositoryRolesRequestObject) (reposapi.ListRepositoryRolesResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -232,12 +234,12 @@ func (a api) ListRepositoryRoles(ctx context.Context, req ListRepositoryRolesReq
 	if err != nil {
 		return nil, fail(err, "repository")
 	}
-	return ListRepositoryRoles200JSONResponse{Roles: mapAll(roles, role)}, nil
+	return reposapi.ListRepositoryRoles200JSONResponse{Roles: mapAll(roles, role)}, nil
 }
 
 // ListRepositoryAccess lists who holds grants on the repository, or 304 while the caller holds them, after waiting
 // for them to change as wait asks.
-func (a api) ListRepositoryAccess(ctx context.Context, req ListRepositoryAccessRequestObject) (ListRepositoryAccessResponseObject, error) {
+func (a api) ListRepositoryAccess(ctx context.Context, req reposapi.ListRepositoryAccessRequestObject) (reposapi.ListRepositoryAccessResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -256,19 +258,19 @@ func (a api) ListRepositoryAccess(ctx context.Context, req ListRepositoryAccessR
 	}, func(ctx context.Context) (<-chan []repos.Access, error) {
 		lists, err := a.repos.FollowAccess(ctx, v, repo.OrgID, repo.ID)
 		return lists, fail(err, "repository")
-	}, func(list []repos.Access) (ListRepositoryAccessResponseObject, bool, error) {
-		out := ListRepositoryAccess200JSONResponse{}
+	}, func(list []repos.Access) (reposapi.ListRepositoryAccessResponseObject, bool, error) {
+		out := reposapi.ListRepositoryAccess200JSONResponse{}
 		out.Body.Access = mapAll(list, access)
 		return listAnswer("access", out.Body, req.Params.IfNoneMatch,
-			func(etag string) ListRepositoryAccessResponseObject { out.Headers.ETag = etag; return out },
-			func(etag string) ListRepositoryAccessResponseObject {
-				return ListRepositoryAccess304Response{Headers: ListRepositoryAccess304ResponseHeaders{ETag: etag}}
+			func(etag string) reposapi.ListRepositoryAccessResponseObject { out.Headers.ETag = etag; return out },
+			func(etag string) reposapi.ListRepositoryAccessResponseObject {
+				return reposapi.ListRepositoryAccess304Response{Headers: reposapi.ListRepositoryAccess304ResponseHeaders{ETag: etag}}
 			})
 	})
 }
 
 // GrantRepositoryRole gives a principal a role on the repository.
-func (a api) GrantRepositoryRole(ctx context.Context, req GrantRepositoryRoleRequestObject) (GrantRepositoryRoleResponseObject, error) {
+func (a api) GrantRepositoryRole(ctx context.Context, req reposapi.GrantRepositoryRoleRequestObject) (reposapi.GrantRepositoryRoleResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -280,11 +282,11 @@ func (a api) GrantRepositoryRole(ctx context.Context, req GrantRepositoryRoleReq
 	if err := a.repos.Grant(ctx, v, repo.ID, req.PrincipalID, req.Body.RoleID); err != nil {
 		return nil, fail(err, "principal")
 	}
-	return GrantRepositoryRole204Response{}, nil
+	return reposapi.GrantRepositoryRole204Response{}, nil
 }
 
 // RevokeRepositoryRole takes a role from a principal on the repository.
-func (a api) RevokeRepositoryRole(ctx context.Context, req RevokeRepositoryRoleRequestObject) (RevokeRepositoryRoleResponseObject, error) {
+func (a api) RevokeRepositoryRole(ctx context.Context, req reposapi.RevokeRepositoryRoleRequestObject) (reposapi.RevokeRepositoryRoleResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -296,5 +298,5 @@ func (a api) RevokeRepositoryRole(ctx context.Context, req RevokeRepositoryRoleR
 	if err := a.repos.Revoke(ctx, v, repo.ID, req.PrincipalID, req.RoleID); err != nil {
 		return nil, fail(err, "grant")
 	}
-	return RevokeRepositoryRole204Response{}, nil
+	return reposapi.RevokeRepositoryRole204Response{}, nil
 }

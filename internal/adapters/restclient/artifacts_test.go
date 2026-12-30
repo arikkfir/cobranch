@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/restclient/issuesclient"
 	"cobranch.dev/internal/services/harness"
 )
 
@@ -26,7 +27,7 @@ func (a *api) issueFile(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusConflict, "limit.artifacts", "The organization is full.")
 		return
 	}
-	answer(w, http.StatusCreated, IssueArtifact{Id: planID, Title: "crash.log", Kind: "file"})
+	answer(w, http.StatusCreated, issuesclient.IssueArtifact{Id: planID, Title: "crash.log", Kind: "file"})
 }
 
 func TestAddIssueFile(t *testing.T) {

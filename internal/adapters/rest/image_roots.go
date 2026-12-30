@@ -4,12 +4,13 @@ import (
 	"context"
 	"net/http"
 
+	"cobranch.dev/internal/adapters/rest/deliveryapi"
 	"cobranch.dev/internal/services/code"
 )
 
 // ListDeliveryImageRoots lists what a delivery's pods reported of its image roots, in the order it planned them, or
 // 304 while the caller holds them.
-func (a api) ListDeliveryImageRoots(ctx context.Context, req ListDeliveryImageRootsRequestObject) (ListDeliveryImageRootsResponseObject, error) {
+func (a api) ListDeliveryImageRoots(ctx context.Context, req deliveryapi.ListDeliveryImageRootsRequestObject) (deliveryapi.ListDeliveryImageRootsResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -22,19 +23,22 @@ func (a api) ListDeliveryImageRoots(ctx context.Context, req ListDeliveryImageRo
 	if err != nil {
 		return nil, fail(err, "delivery")
 	}
-	out := ListDeliveryImageRoots200JSONResponse{}
+	out := deliveryapi.ListDeliveryImageRoots200JSONResponse{}
 	out.Body.Roots = mapAll(reports, deliveryImageRoot)
 	answer, _, err := listAnswer("image-roots", out.Body, req.Params.IfNoneMatch,
-		func(etag string) ListDeliveryImageRootsResponseObject { out.Headers.ETag = etag; return out },
-		func(etag string) ListDeliveryImageRootsResponseObject {
-			return ListDeliveryImageRoots304Response{Headers: ListDeliveryImageRoots304ResponseHeaders{ETag: etag}}
+		func(etag string) deliveryapi.ListDeliveryImageRootsResponseObject {
+			out.Headers.ETag = etag
+			return out
+		},
+		func(etag string) deliveryapi.ListDeliveryImageRootsResponseObject {
+			return deliveryapi.ListDeliveryImageRoots304Response{Headers: deliveryapi.ListDeliveryImageRoots304ResponseHeaders{ETag: etag}}
 		})
 	return answer, err
 }
 
 // ReportDeliveryImageRoot keeps what a delivery's pod reports of one of its image roots, with the delivery's own
 // token, and names the delivery's image roots in Location.
-func (a api) ReportDeliveryImageRoot(ctx context.Context, req ReportDeliveryImageRootRequestObject) (ReportDeliveryImageRootResponseObject, error) {
+func (a api) ReportDeliveryImageRoot(ctx context.Context, req deliveryapi.ReportDeliveryImageRootRequestObject) (deliveryapi.ReportDeliveryImageRootResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -51,7 +55,7 @@ func (a api) ReportDeliveryImageRoot(ctx context.Context, req ReportDeliveryImag
 		report.SourceDigest = *req.Body.SourceDigest
 	}
 	if req.Body.Destinations != nil {
-		report.Destinations = mapAll(*req.Body.Destinations, func(d DeliveryImageDestination) code.ImageDestination {
+		report.Destinations = mapAll(*req.Body.Destinations, func(d deliveryapi.DeliveryImageDestination) code.ImageDestination {
 			return code.ImageDestination{Reference: d.Reference, Digest: d.Digest, State: code.ImageDestinationState(d.State),
 				ReplacedDigest: deref(d.ReplacedDigest)}
 		})
@@ -60,18 +64,18 @@ func (a api) ReportDeliveryImageRoot(ctx context.Context, req ReportDeliveryImag
 		return nil, fail(err, "delivery")
 	}
 	location := deliveryLocation(req.Org, req.Repo, req.Number) + "/image-roots"
-	return ReportDeliveryImageRoot201Response{Headers: ReportDeliveryImageRoot201ResponseHeaders{Location: location}}, nil
+	return deliveryapi.ReportDeliveryImageRoot201Response{Headers: deliveryapi.ReportDeliveryImageRoot201ResponseHeaders{Location: location}}, nil
 }
 
 // deliveryImageRoot is a report of an image root as the API answers it, its list never null.
-func deliveryImageRoot(r code.ImageRootReport) DeliveryImageRoot {
-	destinations := mapAll(r.Destinations, func(d code.ImageDestination) DeliveryImageDestination {
-		destination := DeliveryImageDestination{Reference: d.Reference, Digest: d.Digest, State: DeliveryImageDestinationState(d.State)}
+func deliveryImageRoot(r code.ImageRootReport) deliveryapi.DeliveryImageRoot {
+	destinations := mapAll(r.Destinations, func(d code.ImageDestination) deliveryapi.DeliveryImageDestination {
+		destination := deliveryapi.DeliveryImageDestination{Reference: d.Reference, Digest: d.Digest, State: deliveryapi.DeliveryImageDestinationState(d.State)}
 		if d.ReplacedDigest != "" {
 			destination.ReplacedDigest = &d.ReplacedDigest
 		}
 		return destination
 	})
-	return DeliveryImageRoot{Name: r.Name, State: DeliveryImageRootState(r.State), Source: r.Source, SourceDigest: r.SourceDigest,
+	return deliveryapi.DeliveryImageRoot{Name: r.Name, State: deliveryapi.DeliveryImageRootState(r.State), Source: r.Source, SourceDigest: r.SourceDigest,
 		Destinations: destinations, ReportedAt: r.ReportedAt}
 }

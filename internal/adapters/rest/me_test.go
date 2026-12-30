@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/accountapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/auth/authtest"
 )
@@ -92,7 +93,7 @@ func TestMe(t *testing.T) {
 func checkMe(alice auth.Authentication) func(t *testing.T, body []byte) {
 	return func(t *testing.T, body []byte) {
 		t.Helper()
-		var u User
+		var u accountapi.User
 		if err := json.Unmarshal(body, &u); err != nil || u.Id != alice.User.ID || u.DisplayName != "Alice" || len(u.Emails) != 1 || u.Emails[0].Email != "alice@example.com" {
 			t.Errorf("me = %s, %v", body, err)
 		}
@@ -103,7 +104,7 @@ func checkMe(alice auth.Authentication) func(t *testing.T, body []byte) {
 func checkSessions(alice auth.Authentication) func(t *testing.T, body []byte) {
 	return func(t *testing.T, body []byte) {
 		t.Helper()
-		var got struct{ Sessions []Session }
+		var got struct{ Sessions []accountapi.Session }
 		if err := json.Unmarshal(body, &got); err != nil || len(got.Sessions) != 2 {
 			t.Fatalf("sessions = %s, %v", body, err)
 		}

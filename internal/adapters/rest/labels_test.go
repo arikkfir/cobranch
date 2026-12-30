@@ -7,6 +7,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/issuesapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/issues"
 )
@@ -52,7 +54,7 @@ func TestLabelsAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "a member lists them", viewer: withLabels(maxim), method: http.MethodGet, path: fixed("/v1/orgs/acme/labels"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				list := decode[struct{ Labels []Label }](t, body).Labels
+				list := decode[struct{ Labels []issuesapi.Label }](t, body).Labels
 				if len(list) != 2 || list[0].Name != "Bug" || list[0].Color != "red" || list[0].Issues != 1 || list[1].Name != "UI" {
 					t.Errorf("labels = %s", body)
 				}
@@ -60,7 +62,7 @@ func TestLabelsAPI(t *testing.T) {
 		{name: "an Owner creates one", viewer: olivia, method: http.MethodPost, path: fixed("/v1/orgs/acme/labels"),
 			body: `{"name":"Docs","color":"green","description":"Guides"}`, wantStatus: 201, wantHeader: http.Header{"Etag": {`"1-0"`}},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if l := decode[Label](t, body); l.Name != "Docs" || l.Color != "green" || l.Description != "Guides" || l.Version != 1 {
+				if l := decode[issuesapi.Label](t, body); l.Name != "Docs" || l.Color != "green" || l.Description != "Guides" || l.Version != 1 {
 					t.Errorf("label = %s", body)
 				}
 			}},
@@ -88,7 +90,7 @@ func TestChangeLabelsAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "an Owner renames one", viewer: withLabels(olivia), method: http.MethodPatch, path: labelPath("Bug"), body: `{"name":"Defect","color":"yellow"}`,
 			header: mergePatchAt(`"1-1"`), wantStatus: 200, wantHeader: http.Header{"Etag": {`"2-1"`}}, check: func(t *testing.T, f *orgFixture, body []byte) {
-				if l := decode[Label](t, body); l.Name != "Defect" || l.Color != "yellow" {
+				if l := decode[issuesapi.Label](t, body); l.Name != "Defect" || l.Color != "yellow" {
 					t.Errorf("label = %s", body)
 				}
 				if i, err := f.issues.Get(context.Background(), f.max.User, f.acme.ID, 1); err != nil || len(i.Labels) != 1 || i.Labels[0].Name != "Defect" {
@@ -120,13 +122,13 @@ func TestIssueLabelsAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "an issue shows its labels", viewer: withLabels(maxim), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/1"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if i := decode[Issue](t, body); len(i.Labels) != 1 || i.Labels[0].Name != "Bug" || i.Labels[0].Color != "red" {
+				if i := decode[commonapi.Issue](t, body); len(i.Labels) != 1 || i.Labels[0].Name != "Bug" || i.Labels[0].Color != "red" {
 					t.Errorf("issue = %s", body)
 				}
 			}},
 		{name: "an issue without labels shows none", viewer: withLabels(maxim), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/3"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if i := decode[Issue](t, body); i.Labels == nil || len(i.Labels) != 0 {
+				if i := decode[commonapi.Issue](t, body); i.Labels == nil || len(i.Labels) != 0 {
 					t.Errorf("issue = %s", body)
 				}
 			}},
@@ -134,7 +136,7 @@ func TestIssueLabelsAPI(t *testing.T) {
 			header: mergePatchAt(`"1-ACME"`), wantStatus: 200, bodyOf: func(f *orgFixture) string {
 				return `{"labelIDs":["` + labelID(f, "UI") + `","` + labelID(f, "Bug") + `"]}`
 			}, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if i := decode[Issue](t, body); len(i.Labels) != 2 || i.Labels[0].Name != "Bug" || i.Labels[1].Name != "UI" {
+				if i := decode[commonapi.Issue](t, body); len(i.Labels) != 2 || i.Labels[0].Name != "Bug" || i.Labels[1].Name != "UI" {
 					t.Errorf("issue = %s", body)
 				}
 			}},
@@ -143,7 +145,7 @@ func TestIssueLabelsAPI(t *testing.T) {
 				return `{"title":"Fix it","repositoryID":"` + f.website.ID.String() + `","labelIDs":["` + labelID(f, "Bug") + `"]}`
 			},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if i := decode[Issue](t, body); len(i.Labels) != 1 || i.Labels[0].Name != "Bug" {
+				if i := decode[commonapi.Issue](t, body); len(i.Labels) != 1 || i.Labels[0].Name != "Bug" {
 					t.Errorf("issue = %s", body)
 				}
 			}},
@@ -154,7 +156,7 @@ func TestIssueLabelsAPI(t *testing.T) {
 				return "/v1/orgs/acme/issues?" + filtered(`{"conditions":[{"property":"labels","operator":"is","values":["`+labelID(f, "Bug")+`"]}]}`)
 			}, wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if list := decode[struct{ Issues []Issue }](t, body).Issues; len(list) != 1 || list[0].Identifier != "ACME-1" {
+				if list := decode[struct{ Issues []commonapi.Issue }](t, body).Issues; len(list) != 1 || list[0].Identifier != "ACME-1" {
 					t.Errorf("issues = %s", body)
 				}
 			}},
@@ -163,7 +165,7 @@ func TestIssueLabelsAPI(t *testing.T) {
 			wantStatus: 400, wantCode: "filter.invalid"},
 		{name: "grouped by label, each group naming its label", viewer: withLabels(maxim), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/groups?groupBy=labels"),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[IssueGroups](t, body)
+				got := decode[issuesapi.IssueGroups](t, body)
 				if got.Count != 3 || len(got.Groups) != 2 || got.Groups[0].Label == nil || got.Groups[0].Label.Name != "Bug" || got.Groups[1].Value != "none" {
 					t.Errorf("groups = %s, want Bug's, then those without a label", body)
 				}

@@ -9,6 +9,10 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/restclient/chatsclient"
+	"cobranch.dev/internal/adapters/restclient/codeclient"
+	"cobranch.dev/internal/adapters/restclient/reviewsclient"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/chats"
@@ -25,7 +29,7 @@ const reviewsPage = 100
 
 // BranchDiff answers the branch's change as a request to merge into its base (reviewer.API).
 func (c *API) BranchDiff(ctx context.Context, org, repo, branch string) (code.Diff, error) {
-	resp, err := c.api.GetBranchDiffWithResponse(ctx, org, repo, branch, nil)
+	resp, err := c.api.code.GetBranchDiffWithResponse(ctx, org, repo, branch, nil)
 	if err != nil {
 		return code.Diff{}, fmt.Errorf("reading branch %s's diff: %w", branch, err)
 	}
@@ -38,7 +42,7 @@ func (c *API) BranchDiff(ctx context.Context, org, repo, branch string) (code.Di
 // RepositoryReviewers answers every reviewer of the repository's pushes, of both levels (reviewer.API):
 // reviewer.ErrForbidden when the token may not read the repository of its own.
 func (c *API) RepositoryReviewers(ctx context.Context, org, repo string) ([]reviewers.RepositoryReviewer, error) {
-	resp, err := c.api.ListRepositoryReviewersWithResponse(ctx, org, repo, nil)
+	resp, err := c.api.reviews.ListRepositoryReviewersWithResponse(ctx, org, repo, nil)
 	if err != nil {
 		return nil, fmt.Errorf("listing the repository's reviewers: %w", err)
 	}
@@ -68,7 +72,7 @@ func (c *API) RepositoryReviewers(ctx context.Context, org, repo string) ([]revi
 // Permissions answers the permissions the token holds on the repository (reviewer.API): harness.ErrNotFound when it
 // may not read it.
 func (c *API) Permissions(ctx context.Context, org, repo string) ([]string, error) {
-	resp, err := c.api.GetRepositoryWithResponse(ctx, org, repo, nil)
+	resp, err := c.api.repos.GetRepositoryWithResponse(ctx, org, repo, nil)
 	if err != nil {
 		return nil, fmt.Errorf("reading the repository: %w", err)
 	}
@@ -80,7 +84,7 @@ func (c *API) Permissions(ctx context.Context, org, repo string) ([]string, erro
 
 // File answers the file at path of the commit ref names (reviewer.API).
 func (c *API) File(ctx context.Context, org, repo, ref, path string) (code.File, error) {
-	resp, err := c.api.GetBlobWithResponse(ctx, org, repo, &GetBlobParams{Ref: &ref, Path: path})
+	resp, err := c.api.code.GetBlobWithResponse(ctx, org, repo, &codeclient.GetBlobParams{Ref: &ref, Path: path})
 	if err != nil {
 		return code.File{}, fmt.Errorf("reading %s at %s: %w", path, ref, err)
 	}
@@ -94,11 +98,11 @@ func (c *API) File(ctx context.Context, org, repo, ref, path string) (code.File,
 
 // Tree answers the directory at path of the commit ref names (reviewer.API).
 func (c *API) Tree(ctx context.Context, org, repo, ref, path string) (code.Tree, error) {
-	params := &GetTreeParams{Ref: &ref}
+	params := &codeclient.GetTreeParams{Ref: &ref}
 	if path != "" {
 		params.Path = &path
 	}
-	resp, err := c.api.GetTreeWithResponse(ctx, org, repo, params)
+	resp, err := c.api.code.GetTreeWithResponse(ctx, org, repo, params)
 	if err != nil {
 		return code.Tree{}, fmt.Errorf("listing %s at %s: %w", path, ref, err)
 	}
@@ -116,9 +120,9 @@ func (c *API) Tree(ctx context.Context, org, repo, ref, path string) (code.Tree,
 // Reviews answers every review of the commit, in the order they were submitted, a page at a time (reviewer.API).
 func (c *API) Reviews(ctx context.Context, org, repo, sha string) ([]code.Review, error) {
 	var out []code.Review
-	params := &ListReviewsParams{Limit: new(reviewsPage)}
+	params := &reviewsclient.ListReviewsParams{Limit: new(reviewsPage)}
 	for {
-		resp, err := c.api.ListReviewsWithResponse(ctx, org, repo, sha, params)
+		resp, err := c.api.reviews.ListReviewsWithResponse(ctx, org, repo, sha, params)
 		if err != nil {
 			return nil, fmt.Errorf("reading %s's reviews: %w", sha, err)
 		}
@@ -139,19 +143,19 @@ func (c *API) Reviews(ctx context.Context, org, repo, sha string) ([]code.Review
 // SubmitReview submits the token's review of the commit (reviewer.API), sent once: a review submitted twice would be two
 // reviews, so a failure is the reviewer's to check, by reading the commit's reviews, before it submits again.
 func (c *API) SubmitReview(ctx context.Context, org, repo, sha string, in code.ReviewInput) (code.Review, error) {
-	body := ReviewInput{State: ReviewState(in.State), Body: &in.Body}
+	body := reviewsclient.ReviewInput{State: commonapi.ReviewState(in.State), Body: &in.Body}
 	if in.Branch != "" {
 		body.Branch = &in.Branch
 	}
 	if len(in.Comments) > 0 {
-		comments := make([]ReviewComment, 0, len(in.Comments))
+		comments := make([]reviewsclient.ReviewComment, 0, len(in.Comments))
 		for _, cm := range in.Comments {
 			a := cm.Anchor
-			comments = append(comments, ReviewComment{Anchor: ChatAnchor{Sha: a.SHA, Path: a.Path, StartLine: a.StartLine, EndLine: a.EndLine}, Body: cm.Body})
+			comments = append(comments, reviewsclient.ReviewComment{Anchor: commonapi.ChatAnchor{Sha: a.SHA, Path: a.Path, StartLine: a.StartLine, EndLine: a.EndLine}, Body: cm.Body})
 		}
 		body.Comments = &comments
 	}
-	resp, err := c.api.SubmitReviewWithResponse(Once(ctx), org, repo, sha, body)
+	resp, err := c.api.reviews.SubmitReviewWithResponse(Once(ctx), org, repo, sha, body)
 	if err != nil {
 		return code.Review{}, fmt.Errorf("submitting a review of %s: %w", sha, err)
 	}
@@ -164,9 +168,9 @@ func (c *API) SubmitReview(ctx context.Context, org, repo, sha string, in code.R
 // BranchThreads answers every thread of the branch's chat, newest first, with its messages, a page at a time (reviewer.API).
 func (c *API) BranchThreads(ctx context.Context, org, repo, branch string) ([]chats.Thread, error) {
 	var out []chats.Thread
-	params := &ListChatThreadsParams{Limit: new(reviewsPage)}
+	params := &chatsclient.ListChatThreadsParams{Limit: new(reviewsPage)}
 	for {
-		resp, err := c.api.ListChatThreadsWithResponse(ctx, org, repo, branch, params)
+		resp, err := c.api.chats.ListChatThreadsWithResponse(ctx, org, repo, branch, params)
 		if err != nil {
 			return nil, fmt.Errorf("listing branch %s's threads: %w", branch, err)
 		}
@@ -185,7 +189,7 @@ func (c *API) BranchThreads(ctx context.Context, org, repo, branch string) ([]ch
 }
 
 // chatThread is t as the reviewer reads it: who started and resolved it, the lines it is about and its messages.
-func chatThread(t ChatThread) chats.Thread {
+func chatThread(t chatsclient.ChatThread) chats.Thread {
 	out := chats.Thread{ID: t.Id, Outdated: t.Outdated, ReviewID: t.ReviewID, StartedBy: chatPrincipal(t.StartedBy), CreatedAt: t.CreatedAt,
 		ResolvedAt: t.ResolvedAt, ResolvedBy: chatPrincipal(t.ResolvedBy), Version: t.Version}
 	if a := t.Anchor; a != nil {
@@ -202,7 +206,7 @@ func chatThread(t ChatThread) chats.Thread {
 }
 
 // chatPrincipal is p as a chat names who started, posted or resolved; nil for none.
-func chatPrincipal(p *Principal) *chats.Principal {
+func chatPrincipal(p *commonapi.Principal) *chats.Principal {
 	if p == nil {
 		return nil
 	}
@@ -217,8 +221,8 @@ func (c *API) Reply(ctx context.Context, org, repo, branch string, thread, id uu
 // Resolve resolves one of the branch's threads as the token, or opens it again, whatever its version (reviewer.API).
 func (c *API) Resolve(ctx context.Context, org, repo, branch string, thread uuid.UUID, resolved bool) error {
 	what := "resolving thread " + thread.String()
-	resp, err := c.api.UpdateChatThreadWithApplicationMergePatchPlusJSONBodyWithResponse(ctx, org, repo, branch, thread,
-		&UpdateChatThreadParams{IfMatch: new("*")}, ChatThreadPatch{Resolved: resolved})
+	resp, err := c.api.chats.UpdateChatThreadWithApplicationMergePatchPlusJSONBodyWithResponse(ctx, org, repo, branch, thread,
+		&chatsclient.UpdateChatThreadParams{IfMatch: new("*")}, chatsclient.ChatThreadPatch{Resolved: resolved})
 	if err != nil {
 		return fmt.Errorf("%s: %w", what, err)
 	}
@@ -254,7 +258,7 @@ func nextCursor(link string) string {
 }
 
 // review is r as the code service names it.
-func review(r Review) code.Review {
+func review(r commonapi.Review) code.Review {
 	out := code.Review{ID: r.Id, SHA: r.Sha, State: code.ReviewState(r.State), Body: r.Body, ReviewerKind: auth.Kind(r.ReviewerKind),
 		SubmittedAt: r.SubmittedAt}
 	if r.Reviewer != nil {
@@ -264,7 +268,7 @@ func review(r Review) code.Review {
 }
 
 // diff is d as the code service names it.
-func diff(d Diff) code.Diff {
+func diff(d codeclient.Diff) code.Diff {
 	out := code.Diff{Base: deref(d.Base, ""), BaseTip: deref(d.BaseTip, ""), Head: d.Head, FilesLeftOut: d.FilesLeftOut, Additions: d.Additions,
 		Deletions: d.Deletions}
 	for _, f := range d.Files {

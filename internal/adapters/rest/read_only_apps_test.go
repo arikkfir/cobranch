@@ -5,6 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/services/auth"
 )
 
@@ -67,8 +68,8 @@ func TestAppsHeldToOrganizations(t *testing.T) {
 	}
 	none := func(t *testing.T, _ *orgFixture, body []byte) {
 		if got := decode[struct {
-			Invitations  []Invitation
-			JoinRequests []JoinRequest
+			Invitations  []commonapi.Invitation
+			JoinRequests []commonapi.JoinRequest
 		}](t, body); len(got.Invitations)+len(got.JoinRequests) != 0 {
 			t.Errorf("listed = %s", body)
 		}

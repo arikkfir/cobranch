@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/publicationapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/publication"
 )
@@ -38,9 +39,9 @@ func withLogFindings(f *orgFixture) {
 }
 
 // logFindingsOf decodes a page of log findings.
-func logFindingsOf(t *testing.T, body []byte) []LogFinding {
+func logFindingsOf(t *testing.T, body []byte) []publicationapi.LogFinding {
 	t.Helper()
-	return decode[struct{ Findings []LogFinding }](t, body).Findings
+	return decode[struct{ Findings []publicationapi.LogFinding }](t, body).Findings
 }
 
 // TestLogFindingsAPIList checks the pages of a repository's log findings, newest first, a run's alone, and waiting for
@@ -53,7 +54,7 @@ func TestLogFindingsAPIList(t *testing.T) {
 			wantHeader: http.Header{"Link": []string{`<` + second + `>; rel="next"`}},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
 				got := logFindingsOf(t, body)
-				if len(got) != 1 || got[0].Id != storedFinding || got[0].Kind != LogFindingKindSecret || orEmpty(got[0].SecretName) != "token" ||
+				if len(got) != 1 || got[0].Id != storedFinding || got[0].Kind != publicationapi.LogFindingKindSecret || orEmpty(got[0].SecretName) != "token" ||
 					got[0].SecretID == nil || got[0].RunNumber != 4 || got[0].Container != "deploy" || got[0].Line != 2 || got[0].Decision != nil {
 					t.Errorf("the page is %s", body)
 				}
@@ -107,8 +108,8 @@ func TestLogFindingsAPIDecide(t *testing.T) {
 			body: `{"decision":"dismissed","reason":"A revoked token in a test"}`, header: mergePatchAt(`"1"`), wantStatus: 200,
 			wantHeader: http.Header{"Etag": []string{`"2"`}},
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				got := decode[LogFinding](t, body)
-				if got.Decision == nil || *got.Decision != LogFindingDecisionDismissed || orEmpty(got.Reason) != "A revoked token in a test" ||
+				got := decode[publicationapi.LogFinding](t, body)
+				if got.Decision == nil || *got.Decision != publicationapi.LogFindingDecisionDismissed || orEmpty(got.Reason) != "A revoked token in a test" ||
 					got.DecidedByID == nil || *got.DecidedByID != f.olivia.User.ID || got.DecidedAt == nil {
 					t.Errorf("decided %s", body)
 				}
@@ -116,7 +117,7 @@ func TestLogFindingsAPIDecide(t *testing.T) {
 		{name: "take a decision back", viewer: olivia, before: withLogFindings, method: "PATCH", path: fixed(printedFindingURL),
 			body: `{"decision":null,"reason":null}`, header: mergePatchAt(`*`), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[LogFinding](t, body); got.Decision != nil || got.Reason != nil || got.DecidedByID != nil {
+				if got := decode[publicationapi.LogFinding](t, body); got.Decision != nil || got.Reason != nil || got.DecidedByID != nil {
 					t.Errorf("decided %s", body)
 				}
 			}},

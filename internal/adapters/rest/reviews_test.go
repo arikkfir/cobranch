@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 )
@@ -37,7 +38,7 @@ func TestSubmitReviewAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "a Developer approves", viewer: maxDeveloping, method: http.MethodPost, path: fixed(reviewsPath), body: `{"state":"approved","body":"Looks good"}`,
 			wantStatus: 201, check: func(t *testing.T, f *orgFixture, body []byte) {
-				r := decode[Review](t, body)
+				r := decode[commonapi.Review](t, body)
 				if r.State != "approved" || r.Body != "Looks good" || r.Html != "<p>Looks good</p>\n" || r.Sha != shaOf("c") || r.Reviewer == nil ||
 					r.Reviewer.Id != f.max.User.ID || r.Reviewer.DisplayName != "Max" || !r.ByPerson || r.ReviewerKind != "user" {
 					t.Errorf("review = %s", body)
@@ -45,7 +46,7 @@ func TestSubmitReviewAPI(t *testing.T) {
 			}},
 		{name: "an approval with its state alone", viewer: maxDeveloping, method: http.MethodPost, path: fixed(reviewsPath), body: `{"state":"approved"}`, wantStatus: 201,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if r := decode[Review](t, body); r.State != "approved" || r.Body != "" || r.Html != "" {
+				if r := decode[commonapi.Review](t, body); r.State != "approved" || r.Body != "" || r.Html != "" {
 					t.Errorf("review = %s", body)
 				}
 			}},
@@ -77,7 +78,7 @@ func TestSubmitReviewCommentsAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "changes requested in comments", viewer: maxDeveloping, method: http.MethodPost, path: fixed(reviewsPath),
 			body: review("feature", comment(shaOf("c")), comment(shaOf("a"))), wantStatus: 201, check: func(t *testing.T, f *orgFixture, body []byte) {
-				r := decode[Review](t, body)
+				r := decode[commonapi.Review](t, body)
 				in := f.codeStore.Submitted[r.Id]
 				want := code.ReviewComment{Anchor: code.Anchor{SHA: shaOf("a"), Path: "src/main.go", StartLine: 3, EndLine: 4}, Body: "Rename this"}
 				if r.State != "changes_requested" || in.Branch != "feature" || len(in.Comments) != 2 || in.Comments[0].Anchor.SHA != shaOf("c") ||
@@ -103,7 +104,7 @@ func TestSubmitReviewRepliesAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "an approval with a reply", viewer: maxDeveloping, method: http.MethodPost, path: fixed(reviewsPath),
 			body: review("feature", `[{"threadID":"`+threadID+`","body":"Fixed, thanks"}]`), wantStatus: 201, check: func(t *testing.T, f *orgFixture, body []byte) {
-				r := decode[Review](t, body)
+				r := decode[commonapi.Review](t, body)
 				in := f.codeStore.Submitted[r.Id]
 				want := []code.ReviewReply{{ThreadID: uuid.MustParse(threadID), Body: "Fixed, thanks"}}
 				if r.State != "approved" || in.Branch != "feature" || !slices.Equal(in.Replies, want) {
@@ -144,7 +145,7 @@ func TestListReviewsAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "a Reader lists them", viewer: then(oliviaReviewed, maxReading), method: http.MethodGet, path: fixed(reviewsPath), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[struct{ Reviews []Review }](t, body).Reviews
+				got := decode[struct{ Reviews []commonapi.Review }](t, body).Reviews
 				if len(got) != 1 || got[0].State != "changes_requested" || got[0].Body != "Rename the handler" {
 					t.Errorf("reviews = %s", body)
 				}
@@ -170,7 +171,7 @@ func TestListReviewsAPIPages(t *testing.T) {
 		}
 	}
 	first := f.call(&f.olivia, "GET", reviewsPath+"?limit=2", "")
-	got := decode[struct{ Reviews []Review }](t, first.Body.Bytes()).Reviews
+	got := decode[struct{ Reviews []commonapi.Review }](t, first.Body.Bytes()).Reviews
 	link := first.Header().Get("Link")
 	if first.Code != 200 || len(got) != 2 || got[0].State != "approved" || got[1].State != "neutral" {
 		t.Fatalf("first page: %d %s", first.Code, first.Body)
@@ -180,7 +181,7 @@ func TestListReviewsAPIPages(t *testing.T) {
 		t.Fatalf("Link = %q, want %q", link, want)
 	}
 	next := f.call(&f.olivia, "GET", reviewsPath+strings.TrimSuffix(strings.TrimPrefix(link, "<"), `>; rel="next"`), "")
-	got = decode[struct{ Reviews []Review }](t, next.Body.Bytes()).Reviews
+	got = decode[struct{ Reviews []commonapi.Review }](t, next.Body.Bytes()).Reviews
 	if next.Code != 200 || len(got) != 1 || got[0].Id != f.codeStore.ReviewList[f.website.ID][2].ID || next.Header().Get("Link") != "" {
 		t.Errorf("last page: %d %s, Link %q", next.Code, next.Body, next.Header().Get("Link"))
 	}
@@ -233,7 +234,7 @@ func TestGetReviewAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "a Reader reads it", viewer: then(oliviaReviewed, maxReading), method: http.MethodGet, path: firstReviewPath, wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if r := decode[Review](t, body); r.State != "changes_requested" || r.Reviewer == nil || r.Reviewer.DisplayName != "Olivia" {
+				if r := decode[commonapi.Review](t, body); r.State != "changes_requested" || r.Reviewer == nil || r.Reviewer.DisplayName != "Olivia" {
 					t.Errorf("review = %s", body)
 				}
 			}},
@@ -249,14 +250,14 @@ func TestCommitsCarryReviews(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "a commit with its reviews", viewer: oliviaReviewed, method: http.MethodGet, path: fixed("/v1/orgs/acme/repos/website/commits/" + shaOf("c")),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if c := decode[Commit](t, body); len(c.Reviews) != 1 || c.Reviews[0].State != "changes_requested" ||
+				if c := decode[commonapi.Commit](t, body); len(c.Reviews) != 1 || c.Reviews[0].State != "changes_requested" ||
 					c.Reviews[0].Html != "<p>Rename the handler</p>\n" {
 					t.Errorf("commit = %s", body)
 				}
 			}},
 		{name: "a commit without any lists none", viewer: olivia, method: http.MethodGet, path: fixed("/v1/orgs/acme/repos/website/commits/" + shaOf("b")),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if c := decode[Commit](t, body); c.Reviews == nil || len(c.Reviews) != 0 {
+				if c := decode[commonapi.Commit](t, body); c.Reviews == nil || len(c.Reviews) != 0 {
 					t.Errorf("commit = %s", body)
 				}
 			}},

@@ -1,0 +1,788 @@
+# The REST contract's operations on repositories. common.yaml says how the documents make one contract.
+openapi: 3.1.0
+info:
+  title: Cobranch API, repos
+  version: v1
+paths:
+  /orgs/{org}/repos:
+    get:
+      operationId: listRepositories
+      x-visitor: true
+      summary: The organization's repositories the viewer reads, by slug, each with its summary; takes org.view. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The repositories.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [repositories]
+                properties:
+                  repositories:
+                    type: array
+                    items:
+                      $ref: "common.yaml#/components/schemas/Repository"
+        "304":
+          description: The list is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: createRepository
+      summary: Creates an empty repository in the organization, with the viewer its Maintainer, and answers it with the visibility its grants give it (Internal at once where an organization role reads every repository); takes repos.create. An organization that holds as many repositories as its limit allows is refused with 409 limit.repositories.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RepositoryInput"
+      responses:
+        "201":
+          description: The repository.
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Repository"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}:
+    get:
+      operationId: getRepository
+      x-visitor: true
+      summary: A repository by its slug, or an old slug of its; takes repo.read, and otherwise answers 404. With If-None-Match and wait, it waits up to wait seconds for the repository to change before it answers 304, so a client follows the repository by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The repository, with its current slug.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Repository"
+        "304":
+          description: The repository is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    patch:
+      operationId: updateRepository
+      summary: Changes a repository's slug, name or description; takes repo.manage. A new slug keeps the old one as a redirect.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RepositorySettings"
+      responses:
+        "200":
+          description: The repository.
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Repository"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    delete:
+      operationId: deleteRepository
+      summary: >-
+        Deletes a repository, with everything it holds; takes repo.manage. It is gone for everyone at once: its slug
+        and old slugs are free, every grant on it is gone, its issues and epics are deleted, and its runs, tasks and
+        deliveries that haven't started applying are cancelled. Move an issue to another repository first to keep it.
+        Its environments are torn down and its GitHub mirrors' repositories archived, and its data, its Git data among
+        it, deleted once they are, within a day. It can't be undone. While environments of its
+        hold Terraform roots, which can't be torn down once it is gone, it is refused (409
+        repository.terraform_environments). The deletion names the ETag of the repository it was decided on in
+        If-Match; without it, the answer is 428, and 412 once the repository changed.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/ifMatchRepository"
+      responses:
+        "204":
+          description: The repository is deleted.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/roles:
+    get:
+      operationId: listRepositoryRoles
+      summary: The roles the repository grants, each with the permissions it gives there; takes repo.read.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+      responses:
+        "200":
+          description: The built-in repository roles, then the organization's own that give any repository permission.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [roles]
+                properties:
+                  roles:
+                    type: array
+                    items:
+                      $ref: "common.yaml#/components/schemas/Role"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/access:
+    get:
+      operationId: listRepositoryAccess
+      summary: Who holds roles on the repository, with each role, how it reaches the repository and since when; takes repo.read. A role at the organization reaches every repository of it, and counts here when it gives a repository permission. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The principals holding roles on the repository, by display name.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access]
+                properties:
+                  access:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RepositoryAccess"
+        "304":
+          description: Who holds roles on the repository is still what If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/access/{principal}/roles:
+    post:
+      operationId: grantRepositoryRole
+      summary: Gives one of the organization's members or API keys a role on the repository, or one of its jobs Secret reader; takes org.grants.manage and every permission the role gives there.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/principalID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [roleID]
+              properties:
+                roleID:
+                  type: string
+                  format: uuid
+                  description: The role's ID, among the roles the repository grants.
+      responses:
+        "204":
+          description: Granted.
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/access/{principal}/roles/{role}:
+    delete:
+      operationId: revokeRepositoryRole
+      summary: Takes a role from a principal on the repository; takes org.grants.manage and every permission the role gives there.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/principalID"
+        - $ref: "common.yaml#/components/parameters/roleID"
+      responses:
+        "204":
+          description: Revoked.
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/settings-summary:
+    get:
+      operationId: getRepositorySettingsSummary
+      summary: >-
+        How each part of the repository's settings stands, in a few counts each: who reaches it, its secrets, mirrors,
+        webhooks, reviewers and publication check. Takes repo.read, held rather than anyone's. A part that takes a
+        permission of its own is absent for a viewer without it, never zero.
+        With If-None-Match and wait, it waits up to wait seconds for the summary to change before it answers 304, so a
+        client follows the summary by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The summary.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepositorySettingsSummary"
+        "304":
+          description: The summary is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/standing:
+    get:
+      operationId: getRepositoryStanding
+      x-visitor: true
+      summary: >-
+        How the repository stands now: main's commit and how far each environment that follows it got with it, how many
+        branches are open and which of them moved in the last week, who works on it, how many job runs are running, and
+        its open issues.
+        Takes repo.read. The issues are absent for a viewer who doesn't read them, and to a visitor so are the merge
+        queue's length and how many branches need the viewer.
+        With If-None-Match and wait, it waits up to wait seconds for the standing to change before it answers 304, so a
+        client follows the standing by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The repository's standing.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/RepositoryStanding"
+        "304":
+          description: The standing is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/statistics:
+    get:
+      operationId: getRepositoryStatistics
+      x-visitor: true
+      summary: >-
+        What the repository did over a period of days in a time zone, the last 30 by default: the branches it merged, how
+        long a push took to go live, how its job runs and its deliveries ended, the commits of each day by people, by
+        agents and by automation, and who wrote them; and what it is now: its languages, its licenses, how many commits
+        it has, its latest tag and the size of its Git data. Takes repo.read.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - name: from
+          in: query
+          description: The period's first day, such as 2026-11-01; the 30th day before to, to itself counted, when absent.
+          schema:
+            type: string
+        - name: to
+          in: query
+          description: The period's last day, such as 2026-11-30, at most 92 days from from; today in the zone when absent.
+          schema:
+            type: string
+        - name: zone
+          in: query
+          description: The IANA time zone the days begin and end in, such as Asia/Jerusalem; UTC when absent.
+          schema:
+            type: string
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The repository's statistics.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepositoryStatistics"
+        "304":
+          description: The statistics are still the ones If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/written-overview:
+    get:
+      operationId: getWrittenOverview
+      x-visitor: true
+      summary: >-
+        The overview that Cobranch wrote of a repository without a README, from the code on main, or why there is none.
+        Takes repo.read. A visitor reads one once it was searched for secrets, and state unavailable until then. Why
+        the last one failed is absent for a viewer without org.manage.
+        With If-None-Match and wait, it waits up to wait seconds for the overview to change before it answers 304, so a
+        client follows it by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The overview, or why there is none.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WrittenOverview"
+        "304":
+          description: The overview is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+components:
+  schemas:
+    RepositoryInput:
+      type: object
+      description: What makes a repository.
+      required: [slug]
+      properties:
+        slug:
+          type: string
+          description: 1 to 100 lowercase letters, digits, hyphens, dots and underscores, starting with a letter or digit, not ending in .git, unique in the organization.
+        name:
+          type: string
+          description: The slug when left out.
+        description:
+          type: string
+    RepositorySettings:
+      type: object
+      description: What a maintainer changes; a field left out keeps its value.
+      properties:
+        slug:
+          type: string
+          description: Its new slug, unique in the organization; the old one keeps leading to it.
+        name:
+          type: string
+          description: The name people read.
+        description:
+          type: string
+          description: What it holds, in a sentence.
+    RepositoryAccess:
+      type: object
+      description: A principal's roles on a repository.
+      required: [principalID, kind, displayName, roles, grants]
+      properties:
+        principalID:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [user, api_key, job, agent]
+        displayName:
+          type: string
+        username:
+          type: string
+          description: The username that names them installation-wide, a person's or an agent's; absent for any other principal and for one that holds none.
+        roles:
+          type: array
+          description: The roles it holds on the repository itself, each with the permissions it gives there; none for a principal the organization's roles alone reach.
+          items:
+            $ref: "common.yaml#/components/schemas/Role"
+        grants:
+          type: array
+          description: Every role that reaches the repository, how and since when; its grants on the repository first, then its roles at the organization.
+          items:
+            $ref: "#/components/schemas/RepositoryGrant"
+    RepositoryGrant:
+      type: object
+      description: A role that reaches a repository, with the permissions it gives there.
+      required: [role, through, since]
+      properties:
+        role:
+          $ref: "common.yaml#/components/schemas/Role"
+        through:
+          type: string
+          description: repository for a grant on the repository itself, organization for a role at its organization, which reaches every repository of it.
+          enum: [repository, organization]
+        since:
+          type: string
+          format: date-time
+          description: When the role was granted.
+    WrittenOverview:
+      type: object
+      description: The overview that Cobranch wrote of a repository without a README, or why there is none.
+      required: [state]
+      properties:
+        state:
+          type: string
+          description: >-
+            not_needed, Cobranch found a README on main, or no file; off, the organization has Cobranch write none;
+            no_model, it has no default model; writing, the first one is on its way; written, there is one; failed, the last try
+            wrote nothing, and the overview before it, if there is one, stays; unavailable, the installation runs no
+            Git server, or a visitor has none to read.
+          enum: [not_needed, off, no_model, writing, written, failed, unavailable]
+        text:
+          type: string
+          description: The overview, in Markdown; absent without one, as html, commit and writtenAt are.
+        html:
+          type: string
+          description: >-
+            The overview rendered as a file's html is. It holds no image, and its links lead to files and directories
+            of the repository alone.
+        commit:
+          type: string
+          description: The commit of main it was written from.
+        writtenAt:
+          type: string
+          format: date-time
+        failure:
+          $ref: "#/components/schemas/WrittenOverviewFailure"
+    WrittenOverviewFailure:
+      type: object
+      description: Why the last try to write an overview wrote nothing; absent unless the viewer has org.manage.
+      required: [failedAt, reason, provider]
+      properties:
+        failedAt:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          description: >-
+            key_missing, the model's provider has no key that opens; key_refused, the provider refused the key;
+            provider_failed, it failed, or refused to answer; answer_unusable, the answer can't be shown.
+          enum: [key_missing, key_refused, provider_failed, answer_unusable]
+        provider:
+          type: string
+          description: The provider of the model that was asked, such as anthropic.
+    RepositoryStatistics:
+      type: object
+      description: What a repository did over a period of days in a time zone.
+      required: [from, to, zone, mergedBranchCount, runs, deliveries, days, people, agents, gitDataBytes]
+      properties:
+        from:
+          type: string
+          description: The period's first day, such as 2026-11-01.
+        to:
+          type: string
+          description: The period's last day.
+        zone:
+          type: string
+          description: The time zone its days begin and end in.
+        mergedBranchCount:
+          type: integer
+          format: int64
+          description: The branches merged into main.
+        pushToLiveSeconds:
+          type: integer
+          format: int64
+          description: >-
+            The median time from the push of a merged head until every environment that follows main held the merge, over
+            the merges that went live in the period; absent when none did, as when no environment follows main.
+        runs:
+          $ref: "#/components/schemas/Outcomes"
+        deliveries:
+          $ref: "#/components/schemas/Outcomes"
+        days:
+          type: array
+          description: Every day of the period, first to last.
+          items:
+            $ref: "#/components/schemas/CommitDay"
+        people:
+          $ref: "#/components/schemas/CommitAuthors"
+        agents:
+          $ref: "#/components/schemas/CommitAuthors"
+        gitDataBytes:
+          type: integer
+          format: int64
+          description: The size of the repository's Git data now, in bytes.
+        facts:
+          $ref: "#/components/schemas/RepositoryFacts"
+    RepositoryFacts:
+      type: object
+      description: >-
+        What the code of the repository's main says of itself now, whatever the period. Cobranch works it out soon after
+        each push; absent before it first did, as for a repository without commits.
+      required: [commit, languages, licenses, commitCount, firstCommitAt]
+      properties:
+        commit:
+          type: string
+          description: The commit of main it was worked out at.
+        languages:
+          type: array
+          description: The programming languages main is written in, the one with the most bytes first, without prose, data and generated files.
+          items:
+            $ref: "#/components/schemas/Language"
+        licenses:
+          type: array
+          description: What the license files at main's root hold, by path; empty without such a file.
+          items:
+            $ref: "#/components/schemas/License"
+        commitCount:
+          type: integer
+          format: int64
+          description: The commits main's history holds, merges included.
+        firstCommitAt:
+          type: string
+          format: date-time
+          description: When the first of them was written, as it says itself.
+        latestTag:
+          $ref: "#/components/schemas/LatestTag"
+    Language:
+      type: object
+      description: A programming language, and how much is written in it.
+      required: [name, bytes]
+      properties:
+        name:
+          type: string
+          description: Its name, such as Go or JavaScript.
+        bytes:
+          type: integer
+          format: int64
+          description: The bytes of the files written in it.
+    License:
+      type: object
+      description: A license that a file at the repository's root holds.
+      required: [path]
+      properties:
+        path:
+          type: string
+          description: The file, such as LICENSE.
+        spdxID:
+          type: string
+          description: The license's SPDX identifier, such as MIT; absent when Cobranch doesn't recognize the file's text.
+    LatestTag:
+      type: object
+      description: The repository's newest tag; absent without tags.
+      required: [name, createdAt]
+      properties:
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+          description: The date of an annotated tag, else its commit's.
+    Outcomes:
+      type: object
+      description: How job runs or deliveries ended over the period's days in UTC. One that was cancelled counts in neither.
+      required: [successCount, failureCount]
+      properties:
+        successCount:
+          type: integer
+          format: int64
+        failureCount:
+          type: integer
+          format: int64
+    CommitDay:
+      type: object
+      description: >-
+        The commits made on one day and first pushed in the period, merges left out: those that a live branch or tag
+        holds, a commit rebased or cherry-picked counted once.
+      required: [date, peopleCommitCount, agentCommitCount, automationCommitCount]
+      properties:
+        date:
+          type: string
+          description: The day, such as 2026-11-05.
+        peopleCommitCount:
+          type: integer
+          format: int64
+          description: Those that people wrote, and authors Cobranch doesn't know.
+        agentCommitCount:
+          type: integer
+          format: int64
+          description: Those that agents wrote.
+        automationCommitCount:
+          type: integer
+          format: int64
+          description: Those of everything else, such as a job.
+    CommitAuthors:
+      type: object
+      description: Who wrote the period's commits.
+      required: [count, latest]
+      properties:
+        count:
+          type: integer
+          format: int64
+          description: How many they are.
+        latest:
+          type: array
+          description: Those of them who wrote last, latest first, at most 10; without those Cobranch doesn't know, or the viewer may not see.
+          items:
+            $ref: "common.yaml#/components/schemas/Principal"
+    RepositorySettingsSummary:
+      type: object
+      description: >-
+        How each part of a repository's settings stands, in a few counts each. A part that takes a permission of its own
+        is absent for a viewer without it.
+      required: [access, mirrors, reviewers]
+      properties:
+        archivePolicy:
+          $ref: "common.yaml#/components/schemas/ArchivePolicy"
+          description: When Cobranch archives its branches by itself; absent before the first push to main, and while
+            main's /cobranch.yaml doesn't parse.
+        access:
+          $ref: "#/components/schemas/AccessSummary"
+        secrets:
+          $ref: "common.yaml#/components/schemas/SecretsSummary"
+          description: Its own alone; absent without secrets.manage on the repository.
+        mirrors:
+          $ref: "#/components/schemas/MirrorsSummary"
+        webhooks:
+          $ref: "common.yaml#/components/schemas/WebhooksSummary"
+          description: Its own alone; absent without webhooks.manage on the repository.
+        reviewers:
+          $ref: "common.yaml#/components/schemas/ReviewersSummary"
+          description: Its own and its organization's that take it.
+        publication:
+          $ref: "common.yaml#/components/schemas/PublicationSummary"
+          description: Absent without repo.manage.
+    AccessSummary:
+      type: object
+      description: >-
+        The people, agents and API keys that hold a role which reaches a repository, there or at its organization. Its
+        jobs, delivery targets and mirrors, which may hold Secret reader there, aren't counted.
+      required: [memberCount, agentCount, apiKeyCount]
+      properties:
+        memberCount:
+          type: integer
+          format: int64
+        agentCount:
+          type: integer
+          format: int64
+        apiKeyCount:
+          type: integer
+          format: int64
+    MirrorsSummary:
+      type: object
+      description: A repository's mirrors, but those being deleted.
+      required: [mirrorCount, waitingMirrorCount, failingMirrorCount]
+      properties:
+        mirrorCount:
+          type: integer
+          format: int64
+          description: Its mirrors.
+        waitingMirrorCount:
+          type: integer
+          format: int64
+          description: Those that wait for someone to confirm what their first sync would overwrite.
+        failingMirrorCount:
+          type: integer
+          format: int64
+          description: The active ones whose last sync failed, or whose remote takes others' writes.

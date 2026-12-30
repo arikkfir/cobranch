@@ -562,7 +562,7 @@ flowchart LR
 
 | Slice                                                    | Brings                                                                                                                                                                                      |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Breaking-change check                                    | A check that fails when `api/openapi.yaml` breaks a client of `main`'s. [It comes before any new read](#rules-for-the-servers-reads)                                                        |
+| Breaking-change check                                    | A check that fails when the REST contract breaks a client of `main`'s. [It comes before any new read](#rules-for-the-servers-reads)                                                         |
 | Page names                                               | The new pages in the list of `PageView.page`, in one early branch, or their timings are refused                                                                                             |
 | Repository IDs on notifications                          | Issues and tasks wake their repository's readers, not only their organization's                                                                                                             |
 | Stops and spend                                          | `BranchStops`, one schema of a branch's six stops, for lists, issues, epics and the branch's page; a branch's number on an issue; a task's issue; what an issue, an epic and an agent spent |
@@ -586,15 +586,15 @@ After it come the capabilities of [Later](./flow/later.mdx), each with a design 
 The [field table](./flow/fields.mdx) is what the reads are cut from. A field with no row isn't built, and a row that says Later isn't answered.
 
 - **A read merges just before the page that uses it.** The page's drawing settles what it answers. `/v1` only grows, so a field added too early stays for good.
-- **A check holds that promise,** [in job `build`](./repository.mdx#the-rest-contract): a branch whose `api/openapi.yaml` breaks a client of `main`'s fails it. The slice Breaking-change check brought it before the first new read.
-- **Every read has all its forms:** `api/openapi.yaml` first, GraphQL where the same object is there, an MCP tool or a listed exemption, its design page, and [the MCP server's](./mcp-server.mdx) when a tool changes.
+- **A check holds that promise,** [in job `build`](./repository.mdx#the-rest-contract): a branch whose REST contract breaks a client of `main`'s fails it. The slice Breaking-change check brought it before the first new read.
+- **Every read has all its forms:** its domain's document of `api/rest/` first, GraphQL where the same object is there, an MCP tool or a listed exemption, its design page, and [the MCP server's](./mcp-server.mdx) when a tool changes.
 - **A visitor's answer leaves a closed field out.** It is absent, never zero and never empty, and the screen draws nothing for it. Each new table says whether visitors read it ([Public access](./public-access.mdx)).
 - **Each has tests for a member without the permission and for a visitor,** which look for what must not leak.
 - **What names a thing asks for that thing.** A task's issue is absent for a viewer who may not read the issue. An agent's and an organization's spend goes on counting everything, and names only what the viewer reads.
 - **It waits, or says it doesn't.** A read that a page follows answers an ETag, takes a wait and names the tables whose triggers wake it. A read over 30 days isn't followed: a waiting read computes its answer before it waits, so each open page would run it about four times a minute.
 - **When a merge went live** is answered for a branch's last merge alone, and only for merges since the migration that records it (`00165`). Before that it is absent. "Not delivered anywhere" is a value of its own, for a repository whose `main` nothing follows. "Live" means live in every environment that follows `main`, as Delivered does for an issue ([Issue management](./issue-management.mdx)).
 
-**One branch at a time touches the API.** `api/openapi.yaml`, `db/migrations` and `db/queries` generate code that two branches can't both change without a conflict, so at most one unmerged branch holds them. It merges `main` and generates again before it is pushed.
+**One branch at a time touches the API.** `api/`, `db/migrations` and `db/queries` generate code that two branches can't both change without a conflict, so at most one unmerged branch holds them. It merges `main` and generates again before it is pushed.
 
 **Migrations only add,** since the old release runs beside the new one during a rollout.
 

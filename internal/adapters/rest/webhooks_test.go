@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/webhooksapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/auth/authtest"
 	"cobranch.dev/internal/services/orgs/orgstest"
@@ -62,7 +63,7 @@ func TestCreateWebhooksAPI(t *testing.T) {
 		{name: "add one to the organization", viewer: olivia, method: "POST", path: fixed("/v1/orgs/acme/webhooks"), body: routine, wantStatus: 201,
 			wantHeader: http.Header{"Etag": []string{`"1"`}},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[SignedWebhook](t, body)
+				got := decode[webhooksapi.SignedWebhook](t, body)
 				if !strings.HasPrefix(got.SigningSecret, auth.PrefixWebhookSecret) || got.Webhook.RepositoryID != nil || got.Webhook.BodyFormat != "text" ||
 					strings.Join(got.Webhook.HeaderNames, ",") != "Authorization,anthropic-version" || strings.Contains(string(body), "sk-ant-oat01-y") {
 					t.Errorf("created %s", body)
@@ -71,7 +72,7 @@ func TestCreateWebhooksAPI(t *testing.T) {
 		{name: "add one to the repository", viewer: olivia, method: "POST", path: fixed("/v1/orgs/acme/repos/website/webhooks"),
 			body: `{"url":"https://ci.example.com/hook","events":["push","run.ended"]}`, wantStatus: 201,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				got := decode[SignedWebhook](t, body).Webhook
+				got := decode[webhooksapi.SignedWebhook](t, body).Webhook
 				if got.RepositoryID == nil || *got.RepositoryID != f.website.ID || got.BodyFormat != "event" || len(got.HeaderNames) != 0 ||
 					!strings.Contains(string(body), `"branches":[]`) || !strings.Contains(string(body), `"issues":[]`) {
 					t.Errorf("created %s", body)
@@ -84,7 +85,7 @@ func TestCreateWebhooksAPI(t *testing.T) {
 					`"headers":[{"name":"Authorization","fromWebhookID":"` + claude.ID.String() + `"}]}`
 			}, wantStatus: 201,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				got := decode[SignedWebhook](t, body).Webhook
+				got := decode[webhooksapi.SignedWebhook](t, body).Webhook
 				headers, err := webhooks.OpenHeaders(authtest.Sealer{}, got.Id, f.webhookStore.Headers[got.Id])
 				if strings.Join(got.Branches, ",") != "live-3" || len(got.Issues) != 1 || got.Issues[0] != 7 || strings.Join(got.HeaderNames, ",") != "Authorization" ||
 					err != nil || headers["Authorization"] != "Bearer sk-ant-oat01-x" || strings.Contains(string(body), "sk-ant") {
@@ -110,7 +111,7 @@ func TestReadWebhooksAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "list the organization's", viewer: olivia, method: "GET", path: func(f *orgFixture) string { f.withWebhooks(); return "/v1/orgs/acme/webhooks" },
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[WebhookList](t, body)
+				got := decode[webhooksapi.WebhookList](t, body)
 				if len(got.Webhooks) != 1 || got.Webhooks[0].SigningSecretHint != "abcd" || strings.Contains(string(body), "sk-ant") {
 					t.Errorf("listed %s", body)
 				}
@@ -120,7 +121,7 @@ func TestReadWebhooksAPI(t *testing.T) {
 			}},
 		{name: "list the repository's", viewer: olivia, method: "GET", path: func(f *orgFixture) string { f.withWebhooks(); return "/v1/orgs/acme/repos/website/webhooks" },
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[WebhookList](t, body)
+				got := decode[webhooksapi.WebhookList](t, body)
 				if len(got.Webhooks) != 1 || got.Webhooks[0].Url != "https://ci.example.com/hook" {
 					t.Fatalf("listed %s", body)
 				}
@@ -133,7 +134,7 @@ func TestReadWebhooksAPI(t *testing.T) {
 			}},
 		{name: "read one", viewer: olivia, method: "GET", path: webhookPath(ciHook, ""), wantStatus: 200, wantHeader: http.Header{"Etag": []string{`"2"`}},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[Webhook](t, body); got.LastDelivery != nil || got.FailingSince != nil {
+				if got := decode[webhooksapi.Webhook](t, body); got.LastDelivery != nil || got.FailingSince != nil {
 					t.Errorf("read %s, want its last call in a list alone", body)
 				}
 			}},
@@ -152,7 +153,7 @@ func TestChangeWebhooksAPI(t *testing.T) {
 				`"branches":["live-3"],"issues":[7],"headers":[{"name":"Authorization"}]}`,
 			wantStatus: 200, wantHeader: http.Header{"Etag": []string{`"2"`}},
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				got := decode[Webhook](t, body)
+				got := decode[webhooksapi.Webhook](t, body)
 				headers, err := webhooks.OpenHeaders(authtest.Sealer{}, got.Id, f.webhookStore.Headers[got.Id])
 				if err != nil || headers["Authorization"] != "Bearer sk-ant-oat01-x" || len(got.Events) != 2 || strings.Join(got.Branches, ",") != "live-3" ||
 					len(got.Issues) != 1 {
@@ -182,7 +183,7 @@ func TestChangeWebhooksAPI(t *testing.T) {
 			body: `{"url":"https://x.example.com","events":["push"],"branches":[],"issues":[],"bodyFormat":"event","headers":[]}`, wantStatus: 412, wantCode: "precondition.failed"},
 		{name: "replace its signing secret", viewer: olivia, method: "POST", path: webhookPath(ciHook, "/signing-secret"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[SignedWebhook](t, body); !strings.HasPrefix(got.SigningSecret, auth.PrefixWebhookSecret) || got.Webhook.Version != 3 {
+				if got := decode[webhooksapi.SignedWebhook](t, body); !strings.HasPrefix(got.SigningSecret, auth.PrefixWebhookSecret) || got.Webhook.Version != 3 {
 					t.Errorf("replaced %s", body)
 				}
 			}},
@@ -196,7 +197,7 @@ func TestWebhookDeliveriesAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "a page of its deliveries", viewer: olivia, method: "GET", path: webhookPath(ciHook, "/deliveries?limit=2"), wantStatus: 200,
 			checkAnswer: func(t *testing.T, _ *orgFixture, rec *httptest.ResponseRecorder) {
-				var got WebhookDeliveryList
+				var got webhooksapi.WebhookDeliveryList
 				if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 					t.Fatal(err)
 				}

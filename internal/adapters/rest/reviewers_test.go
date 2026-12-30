@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/reviewsapi"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/orgs/orgstest"
@@ -48,7 +49,7 @@ func TestReadReviewersAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "list the organization's", viewer: olivia, method: "GET", path: func(f *orgFixture) string { f.withReviewer(); return "/v1/orgs/acme/reviewers" },
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[ReviewerList](t, body)
+				got := decode[reviewsapi.ReviewerList](t, body)
 				if len(got.Reviewers) != 1 || got.Reviewers[0].Agent.DisplayName != "security" || !got.Reviewers[0].Required ||
 					!slices.Equal(got.Reviewers[0].Takes, []string{"website"}) || got.Reviewers[0].CreatedByID == nil {
 					t.Errorf("listed %s", body)
@@ -58,7 +59,7 @@ func TestReadReviewersAPI(t *testing.T) {
 		{name: "list them from outside", viewer: nia, method: "GET", path: fixed("/v1/orgs/acme/reviewers"), wantStatus: 404, wantCode: "organization.not_found"},
 		{name: "read one", viewer: olivia, method: "GET", path: reviewerPath, wantStatus: 200, wantHeader: http.Header{"Etag": []string{`"2"`}},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[Reviewer](t, body); !slices.Equal(got.Repositories, []string{"!web-legacy"}) || !slices.Equal(got.Include, []string{"REVIEW.md"}) {
+				if got := decode[reviewsapi.Reviewer](t, body); !slices.Equal(got.Repositories, []string{"!web-legacy"}) || !slices.Equal(got.Include, []string{"REVIEW.md"}) {
 					t.Errorf("read %s", body)
 				}
 			}},
@@ -68,7 +69,7 @@ func TestReadReviewersAPI(t *testing.T) {
 		{name: "the repository's, of both levels", viewer: olivia, method: "GET",
 			path: func(f *orgFixture) string { f.withReviewer(); return "/v1/orgs/acme/repos/website/reviewers" }, wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[RepositoryReviewerList](t, body).Reviewers
+				got := decode[reviewsapi.RepositoryReviewerList](t, body).Reviewers
 				if len(got) != 2 || got[0].Level != "organization" || got[0].ReviewerID == nil || got[0].Line != nil || !got[0].Required ||
 					got[1].Level != "repository" || got[1].Line == nil || *got[1].Line != 4 || got[1].Repositories != nil ||
 					got[1].Agent == nil || got[1].Agent.DisplayName != "style" || !slices.Equal(got[1].Paths, []string{"web/**"}) {
@@ -85,7 +86,7 @@ func TestCreateReviewersAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "add one", viewer: olivia, method: "POST", path: fixed("/v1/orgs/acme/reviewers"), body: security, wantStatus: 201,
 			checkAnswer: func(t *testing.T, _ *orgFixture, rec *httptest.ResponseRecorder) {
-				got := decode[Reviewer](t, rec.Body.Bytes())
+				got := decode[reviewsapi.Reviewer](t, rec.Body.Bytes())
 				if got.Agent.DisplayName != "security" || !got.Required || !slices.Equal(got.Branches, []string{"**"}) || len(got.Include) != 0 ||
 					got.MaxDiffLines != reviewers.DefaultMaxDiffLines || got.Instructions != "Look for secrets." || !slices.Equal(got.Takes, []string{"website"}) {
 					t.Errorf("created %s", rec.Body)
@@ -113,7 +114,7 @@ func TestChangeReviewersAPI(t *testing.T) {
 			body: `{"agent":"style","required":false,"repositories":null,"include":null,"maxDiffLines":800}`, wantStatus: 200,
 			wantHeader: http.Header{"Etag": []string{`"3"`}},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[Reviewer](t, body)
+				got := decode[reviewsapi.Reviewer](t, body)
 				if got.Agent.DisplayName != "style" || got.Required || !slices.Equal(got.Repositories, []string{"**"}) || len(got.Include) != 0 ||
 					got.MaxDiffLines != 800 || !slices.Equal(got.Takes, []string{"website"}) {
 					t.Errorf("changed %s", body)
@@ -122,7 +123,7 @@ func TestChangeReviewersAPI(t *testing.T) {
 		{name: "change one, keeping what it leaves out", viewer: olivia, method: "PATCH", path: reviewerPath, header: mergePatchAt("*"),
 			body: `{"branches":["main"]}`, wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[Reviewer](t, body); !got.Required || !slices.Equal(got.Branches, []string{"main"}) || !slices.Equal(got.Include, []string{"REVIEW.md"}) {
+				if got := decode[reviewsapi.Reviewer](t, body); !got.Required || !slices.Equal(got.Branches, []string{"main"}) || !slices.Equal(got.Include, []string{"REVIEW.md"}) {
 					t.Errorf("changed %s", body)
 				}
 			}},

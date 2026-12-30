@@ -44,10 +44,7 @@ func runAgent(ctx context.Context, lookup config.Lookup, logs io.Writer) error {
 		return fmt.Errorf("configuring: %w", err)
 	}
 	client := &http.Client{Timeout: restTimeout, Transport: otelhttp.NewTransport(http.DefaultTransport)}
-	api, err := restclient.New(cfg.REST.String(), cfg.TokenFile, client)
-	if err != nil {
-		return fmt.Errorf("configuring: %w", err)
-	}
+	api := restclient.New(cfg.REST.String(), cfg.TokenFile, client)
 	ws, err := workspace.New(cfg.Workspace)
 	if err != nil {
 		return fmt.Errorf("preparing the workspace: %w", err)

@@ -7,13 +7,16 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"cobranch.dev/internal/adapters/rest/accountapi"
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/orgsapi"
 	"cobranch.dev/internal/services/limits"
 	"cobranch.dev/internal/services/repos"
 )
 
 // GetMyUsage answers how many organizations the viewer created for themselves against the most a user may create, or
 // 304 while the caller holds that answer.
-func (a api) GetMyUsage(ctx context.Context, req GetMyUsageRequestObject) (GetMyUsageResponseObject, error) {
+func (a api) GetMyUsage(ctx context.Context, req accountapi.GetMyUsageRequestObject) (accountapi.GetMyUsageResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -22,21 +25,21 @@ func (a api) GetMyUsage(ctx context.Context, req GetMyUsageRequestObject) (GetMy
 	if err != nil {
 		return nil, fmt.Errorf("counting the organizations the viewer created: %w", err)
 	}
-	body := ViewerUsage{Organizations: quota(creationQuota)}
+	body := accountapi.ViewerUsage{Organizations: quota(creationQuota)}
 	tag, err := usageTag("viewer", body)
 	if err != nil {
 		return nil, err
 	}
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetMyUsage304Response{Headers: GetMyUsage304ResponseHeaders{ETag: tag}}, nil
+		return accountapi.GetMyUsage304Response{Headers: accountapi.GetMyUsage304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetMyUsage200JSONResponse{Body: body, Headers: GetMyUsage200ResponseHeaders{ETag: tag}}, nil
+	return accountapi.GetMyUsage200JSONResponse{Body: body, Headers: accountapi.GetMyUsage200ResponseHeaders{ETag: tag}}, nil
 }
 
 // GetOrganizationUsage answers what the organization takes of what its limits cap, with the Git data of each of its
 // repositories the viewer reads, or 304 while the caller holds that answer, after waiting for it to change as wait
 // asks.
-func (a api) GetOrganizationUsage(ctx context.Context, req GetOrganizationUsageRequestObject) (GetOrganizationUsageResponseObject, error) {
+func (a api) GetOrganizationUsage(ctx context.Context, req orgsapi.GetOrganizationUsageRequestObject) (orgsapi.GetOrganizationUsageResponseObject, error) {
 	v, org, waits, err := a.orgList(ctx, req.Org, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -47,29 +50,29 @@ func (a api) GetOrganizationUsage(ctx context.Context, req GetOrganizationUsageR
 	}, func(ctx context.Context) (<-chan repos.Usage, error) {
 		usage, err := a.repos.FollowUsage(ctx, v, org.ID)
 		return usage, fail(err, "organization")
-	}, func(u repos.Usage) (GetOrganizationUsageResponseObject, bool, error) {
+	}, func(u repos.Usage) (orgsapi.GetOrganizationUsageResponseObject, bool, error) {
 		body := organizationUsage(u)
 		tag, err := usageTag("organization", body)
 		if err != nil {
 			return nil, false, err
 		}
 		if matches(req.Params.IfNoneMatch, tag) {
-			return GetOrganizationUsage304Response{Headers: GetOrganizationUsage304ResponseHeaders{ETag: tag}}, true, nil
+			return orgsapi.GetOrganizationUsage304Response{Headers: orgsapi.GetOrganizationUsage304ResponseHeaders{ETag: tag}}, true, nil
 		}
-		return GetOrganizationUsage200JSONResponse{Body: body, Headers: GetOrganizationUsage200ResponseHeaders{ETag: tag}}, false, nil
+		return orgsapi.GetOrganizationUsage200JSONResponse{Body: body, Headers: orgsapi.GetOrganizationUsage200ResponseHeaders{ETag: tag}}, false, nil
 	})
 }
 
 // quota is q as the API shows it.
-func quota(q limits.Quota) Usage {
-	return Usage{Amount: q.Used, Limit: q.Limit}
+func quota(q limits.Quota) commonapi.Usage {
+	return commonapi.Usage{Amount: q.Used, Limit: q.Limit}
 }
 
 // organizationUsage is u as the API shows it.
-func organizationUsage(u repos.Usage) OrganizationUsage {
-	return OrganizationUsage{Repositories: quota(u.Repositories), GitData: quota(u.GitData), Artifacts: quota(u.Artifacts), RunArtifacts: quota(u.RunArtifacts),
-		ByRepository: mapAll(u.ByRepository, func(r repos.RepositoryUsage) RepositoryUsage {
-			return RepositoryUsage{Id: r.Repository.ID, Slug: r.Repository.Slug, Name: r.Repository.Name, GitDataBytes: r.GitData}
+func organizationUsage(u repos.Usage) orgsapi.OrganizationUsage {
+	return orgsapi.OrganizationUsage{Repositories: quota(u.Repositories), GitData: quota(u.GitData), Artifacts: quota(u.Artifacts), RunArtifacts: quota(u.RunArtifacts),
+		ByRepository: mapAll(u.ByRepository, func(r repos.RepositoryUsage) orgsapi.RepositoryUsage {
+			return orgsapi.RepositoryUsage{Id: r.Repository.ID, Slug: r.Repository.Slug, Name: r.Repository.Name, GitDataBytes: r.GitData}
 		})}
 }
 

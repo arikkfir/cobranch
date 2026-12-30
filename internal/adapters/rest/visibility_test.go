@@ -11,6 +11,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/installationapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/publication"
 )
@@ -47,20 +49,20 @@ func etagOf(path string) func(f *orgFixture) http.Header {
 }
 
 // installationIs checks that the answer is the installation with publicAccess as want.
-func installationIs(want InstallationPublicAccess) func(t *testing.T, f *orgFixture, body []byte) {
+func installationIs(want installationapi.InstallationPublicAccess) func(t *testing.T, f *orgFixture, body []byte) {
 	return func(t *testing.T, _ *orgFixture, body []byte) {
 		t.Helper()
-		if got := decode[Installation](t, body); got.PublicAccess != want {
+		if got := decode[installationapi.Installation](t, body); got.PublicAccess != want {
 			t.Errorf("installation = %s, want publicAccess %s", body, want)
 		}
 	}
 }
 
 // organizationIs checks that the answer is Acme at visibility, and that the change recorded events.
-func organizationIs(visibility OrganizationVisibility, events ...string) func(t *testing.T, f *orgFixture, body []byte) {
+func organizationIs(visibility commonapi.OrganizationVisibility, events ...string) func(t *testing.T, f *orgFixture, body []byte) {
 	return func(t *testing.T, f *orgFixture, body []byte) {
 		t.Helper()
-		if got := decode[Organization](t, body); got.Visibility != visibility || got.Slug != "acme" {
+		if got := decode[commonapi.Organization](t, body); got.Visibility != visibility || got.Slug != "acme" {
 			t.Errorf("organization = %s, want Acme %s", body, visibility)
 		}
 		if !slices.Equal(f.store.Events, events) {
@@ -70,11 +72,11 @@ func organizationIs(visibility OrganizationVisibility, events ...string) func(t 
 }
 
 // repositoryIs checks that the answer is the website at visibility, and that a read of it agrees.
-func repositoryIs(visibility RepositoryVisibility) func(t *testing.T, f *orgFixture, body []byte) {
+func repositoryIs(visibility commonapi.RepositoryVisibility) func(t *testing.T, f *orgFixture, body []byte) {
 	return func(t *testing.T, f *orgFixture, body []byte) {
 		t.Helper()
-		read := decode[Repository](t, f.call(&f.olivia, "GET", "/v1/orgs/acme/repos/website", "").Body.Bytes())
-		if got := decode[Repository](t, body); got.Visibility != visibility || read.Visibility != visibility {
+		read := decode[commonapi.Repository](t, f.call(&f.olivia, "GET", "/v1/orgs/acme/repos/website", "").Body.Bytes())
+		if got := decode[commonapi.Repository](t, body); got.Visibility != visibility || read.Visibility != visibility {
 			t.Errorf("repository = %s, read %s, want %s", body, read.Visibility, visibility)
 		}
 	}
@@ -84,9 +86,9 @@ func TestInstallationAPI(t *testing.T) {
 	t.Parallel()
 	runOrgCases(t, []orgCase{
 		{name: "public access forbidden by default", viewer: nia, method: "GET", path: fixed("/v1/installation"), wantStatus: 200,
-			check: installationIs(InstallationPublicAccessForbidden)},
+			check: installationIs(installationapi.InstallationPublicAccessForbidden)},
 		{name: "public access allowed", viewer: nia, method: "GET", path: fixed("/v1/installation"), before: allowPublicAccess, wantStatus: 200,
-			check: installationIs(InstallationPublicAccessAllowed)},
+			check: installationIs(installationapi.InstallationPublicAccessAllowed)},
 		{name: "unchanged since the tag", viewer: nia, method: "GET", path: fixed("/v1/installation"), headerFor: func(f *orgFixture) http.Header {
 			return http.Header{"If-None-Match": {f.call(&f.nia, "GET", "/v1/installation", "").Header().Get("Etag")}}
 		}, wantStatus: 304},
@@ -103,19 +105,19 @@ func TestInstallationSettings(t *testing.T) {
 	tests := []struct {
 		name string
 		opts []Option
-		want Installation
+		want installationapi.Installation
 	}{
-		{name: "none", want: Installation{PublicAccess: InstallationPublicAccessForbidden}},
+		{name: "none", want: installationapi.Installation{PublicAccess: installationapi.InstallationPublicAccessForbidden}},
 		{name: "every one", opts: []Option{WithConsoleURL(console), WithGitURL(git), WithGitSSHURL(sshURL)},
-			want: Installation{PublicAccess: InstallationPublicAccessForbidden, ConsoleURL: optional("https://cobranch.example.com"),
+			want: installationapi.Installation{PublicAccess: installationapi.InstallationPublicAccessForbidden, ConsoleURL: optional("https://cobranch.example.com"),
 				GitURL: optional("https://git.cobranch.example.com"), GitSSHURL: optional(sshURL)}},
 		{name: "SSH without a Git server", opts: []Option{WithConsoleURL(console), WithGitSSHURL(sshURL)},
-			want: Installation{PublicAccess: InstallationPublicAccessForbidden, ConsoleURL: optional("https://cobranch.example.com")}},
+			want: installationapi.Installation{PublicAccess: installationapi.InstallationPublicAccessForbidden, ConsoleURL: optional("https://cobranch.example.com")}},
 		{name: "the agents' tasks' limits", opts: []Option{WithTaskLimits(200, 24*time.Hour)},
-			want: Installation{PublicAccess: InstallationPublicAccessForbidden, TaskLimits: &TaskLimits{TurnCount: 200, TimeoutSeconds: 86_400}}},
+			want: installationapi.Installation{PublicAccess: installationapi.InstallationPublicAccessForbidden, TaskLimits: &installationapi.TaskLimits{TurnCount: 200, TimeoutSeconds: 86_400}}},
 		{name: "a time limit under a second, rounded up to one", opts: []Option{WithTaskLimits(200, 500*time.Millisecond)},
-			want: Installation{PublicAccess: InstallationPublicAccessForbidden, TaskLimits: &TaskLimits{TurnCount: 200, TimeoutSeconds: 1}}},
-		{name: "one limit alone", opts: []Option{WithTaskLimits(200, 0)}, want: Installation{PublicAccess: InstallationPublicAccessForbidden}},
+			want: installationapi.Installation{PublicAccess: installationapi.InstallationPublicAccessForbidden, TaskLimits: &installationapi.TaskLimits{TurnCount: 200, TimeoutSeconds: 1}}},
+		{name: "one limit alone", opts: []Option{WithTaskLimits(200, 0)}, want: installationapi.Installation{PublicAccess: installationapi.InstallationPublicAccessForbidden}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -127,7 +129,7 @@ func TestInstallationSettings(t *testing.T) {
 			if rec.Code != http.StatusOK {
 				t.Fatalf("GET /v1/installation = %d %s", rec.Code, rec.Body)
 			}
-			if got := decode[Installation](t, rec.Body.Bytes()); !reflect.DeepEqual(got, tt.want) {
+			if got := decode[installationapi.Installation](t, rec.Body.Bytes()); !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("installation = %s, want %+v", rec.Body, tt.want)
 			}
 		})
@@ -150,11 +152,11 @@ func TestOrganizationVisibilityAPI(t *testing.T) {
 	public := `{"visibility":"public"}`
 	runOrgCases(t, []orgCase{
 		{name: "an Owner turns it public", viewer: olivia, method: "PUT", path: fixed(path), body: public, before: allowPublicAccess,
-			headerFor: etagOf("/v1/orgs/acme"), wantStatus: 200, wantTag: `"2-`, check: organizationIs(OrganizationVisibilityPublic, "org.visibility_changed")},
+			headerFor: etagOf("/v1/orgs/acme"), wantStatus: 200, wantTag: `"2-`, check: organizationIs(commonapi.OrganizationVisibilityPublic, "org.visibility_changed")},
 		{name: "and private again", viewer: olivia, method: "PUT", path: fixed(path), body: `{"visibility":"private"}`, before: publicAcme,
-			header: ifMatchHeader("*"), wantStatus: 200, wantTag: `"2-`, check: organizationIs(OrganizationVisibilityPrivate, "org.visibility_changed")},
+			header: ifMatchHeader("*"), wantStatus: 200, wantTag: `"2-`, check: organizationIs(commonapi.OrganizationVisibilityPrivate, "org.visibility_changed")},
 		{name: "public when it is public already", viewer: olivia, method: "PUT", path: fixed(path), body: public, before: publicAcme,
-			header: ifMatchHeader("*"), wantStatus: 200, wantTag: `"1-`, check: organizationIs(OrganizationVisibilityPublic)},
+			header: ifMatchHeader("*"), wantStatus: 200, wantTag: `"1-`, check: organizationIs(commonapi.OrganizationVisibilityPublic)},
 		{name: "without If-Match", viewer: olivia, method: "PUT", path: fixed(path), body: public, before: allowPublicAccess,
 			wantStatus: 428, wantCode: "precondition.required"},
 		{name: "a version it changed since", viewer: olivia, method: "PUT", path: fixed(path), body: public, before: allowPublicAccess,
@@ -172,7 +174,7 @@ func TestOrganizationVisibilityAPI(t *testing.T) {
 			before: func(f *orgFixture) {
 				publicAcme(f)
 				checkedAgain(f)
-			}, header: ifMatchHeader("*"), wantStatus: 200, wantTag: `"1-`, check: organizationIs(OrganizationVisibilityPublic)},
+			}, header: ifMatchHeader("*"), wantStatus: 200, wantTag: `"1-`, check: organizationIs(commonapi.OrganizationVisibilityPublic)},
 		{name: "internal, which an organization isn't", viewer: olivia, method: "PUT", path: fixed(path), body: `{"visibility":"internal"}`,
 			before: allowPublicAccess, header: ifMatchHeader("*"), wantStatus: 400, wantCode: "visibility.invalid"},
 		{name: "a Member", viewer: maxim, method: "PUT", path: fixed(path), body: public, before: allowPublicAccess, header: ifMatchHeader("*"),
@@ -191,12 +193,12 @@ func TestRepositoryVisibilityAPI(t *testing.T) {
 	public := `{"visibility":"public"}`
 	runOrgCases(t, []orgCase{
 		{name: "a Maintainer turns it public in a public organization", viewer: olivia, method: "PUT", path: fixed(path), body: public, before: publicAcme,
-			headerFor: etagOf("/v1/orgs/acme/repos/website"), wantStatus: 200, check: repositoryIs(RepositoryVisibilityPublic)},
+			headerFor: etagOf("/v1/orgs/acme/repos/website"), wantStatus: 200, check: repositoryIs(commonapi.RepositoryVisibilityPublic)},
 		{name: "and private again", viewer: olivia, method: "PUT", path: fixed(path), body: `{"visibility":"private"}`,
 			before: func(f *orgFixture) {
 				publicAcme(f)
 				f.store.Grant(auth.AnonymousID, auth.RolePublicReader, auth.ScopeRepository, f.website.ID)
-			}, header: ifMatchHeader("*"), wantStatus: 200, check: repositoryIs(RepositoryVisibilityPrivate)},
+			}, header: ifMatchHeader("*"), wantStatus: 200, check: repositoryIs(commonapi.RepositoryVisibilityPrivate)},
 		{name: "in a private organization", viewer: olivia, method: "PUT", path: fixed(path), body: public, before: allowPublicAccess,
 			header: ifMatchHeader("*"), wantStatus: 409, wantCode: "visibility.organization_private"},
 		{name: "without If-Match", viewer: olivia, method: "PUT", path: fixed(path), body: public, before: publicAcme,

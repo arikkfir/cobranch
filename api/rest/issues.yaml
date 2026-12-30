@@ -1,0 +1,2802 @@
+# The REST contract's operations on issues, their views and their labels. common.yaml says how the documents make one contract.
+openapi: 3.1.0
+info:
+  title: Cobranch API, issues
+  version: v1
+paths:
+  /orgs/{org}/issues:
+    get:
+      operationId: listIssues
+      x-visitor: true
+      summary: >-
+        A page of the organization's issues that a view shows, or that a filter, a grouping and a sort of the request's
+        own show: grouped first, then sorted, then newest first. Without a view or a filter it lists every issue, and no
+        epic: epics show only under a filter with a condition on kind or on identifier. The
+        request's own filter, groupBy and sort each replace the view's. A grouped list lists an issue under each group it
+        falls in, so an issue with several labels comes once for each in a grouping by labels. It takes issues.read, and
+        with it held on some of the organization's repositories or issues alone, it lists only the issues in those. An
+        issue of a repository the viewer doesn't read shows no repository, and a filter treats it as having none. A
+        condition on a branch the viewer doesn't read matches nothing. With If-None-Match and wait, it waits up to wait
+        seconds for the page to change before it answers 304, so a client follows the page by asking again with the
+        answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "#/components/parameters/issueListView"
+        - $ref: "#/components/parameters/issueListFilter"
+        - $ref: "#/components/parameters/issueListGroupBy"
+        - $ref: "#/components/parameters/issueListSort"
+        - name: group
+          in: query
+          description: >-
+            Only the issues of one group, by its value at each level of the grouping, comma-separated, as a listed
+            issue's group says: such as group=todo, or group=todo,none for the issues in Todo assigned to nobody. A
+            value for the first level alone lists the whole group. A value that a filter on the level's property would
+            refuse is refused here too, with group.invalid.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/issueListRepository"
+        - $ref: "#/components/parameters/issueListEpicNumber"
+        - name: cursor
+          in: query
+          description: >-
+            Where the page starts, from the previous page's Link; absent for the first. It counts the rows before the
+            page, one for each group an issue is listed under, so when the list changes between two pages, the next page
+            can repeat an issue or skip one.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: How many issues the page holds, 1 to 100.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The page's issues, in the list's order, without their rendered descriptions.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Link:
+              description: The next page, as rel="next" (RFC 8288), relative to this page's URL; absent after the last page.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [issues]
+                properties:
+                  issues:
+                    type: array
+                    items:
+                      $ref: "common.yaml#/components/schemas/Issue"
+        "304":
+          description: The page is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: createIssue
+      summary: Creates an issue, or an epic, in one of the organization's repositories, numbered after its last, with the viewer its creator; takes issues.write, at the organization or on the repository it belongs to, and reading the epic it is in.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueInput"
+      responses:
+        "201":
+          description: The issue.
+          headers:
+            Location:
+              description: The issue's URL.
+              required: true
+              schema:
+                type: string
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Issue"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issues/groups:
+    get:
+      operationId: listIssueGroups
+      x-visitor: true
+      summary: >-
+        How many of the organization's issues a list holds, as listIssues lists them, in all and in each of its groups:
+        each group of the grouping's first level, and within it each group of the second. Each issue counts once in a
+        group, though it falls in several label groups. Only groups that hold issues come, in the list's order. It
+        takes listIssues' view, filter, grouping, repository and epic, and counts only what listIssues lists. It takes no
+        sort, which changes no count. With If-None-Match and wait, it waits up to wait seconds for the counts to change
+        before it answers 304.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "#/components/parameters/issueListView"
+        - $ref: "#/components/parameters/issueListFilter"
+        - $ref: "#/components/parameters/issueListGroupBy"
+        - $ref: "#/components/parameters/issueListRepository"
+        - $ref: "#/components/parameters/issueListEpicNumber"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The counts.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueGroups"
+        "304":
+          description: The counts are still the ones If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issues/import:
+    post:
+      operationId: importIssue
+      summary: >-
+        Brings in an issue from elsewhere, with its number, its creator, its dates and its comments, all of it or
+        nothing; takes issues.import, repo.read on the repository it belongs to, and reading the epic it is in. Its
+        creator and its comments' authors are members or agents of the organization. The audit log and the issue's activity name the viewer as who
+        imported it. The organization's next issue takes a number after it. It starts nothing: an agent it is assigned
+        to gets no task, and the epic it is in keeps its status and its dates until one of its issues changes. A number
+        another issue has answers 409 issue.number_taken, so a repeated import makes no second issue.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueImport"
+      responses:
+        "201":
+          description: The issue.
+          headers:
+            Location:
+              description: The issue's URL.
+              required: true
+              schema:
+                type: string
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Issue"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issues/preview:
+    post:
+      operationId: previewIssueDescription
+      summary: >-
+        Renders a draft of an issue's description as an issue shows it once saved, and keeps nothing: what it is written
+        in, and a Markdown draft rendered as getIssue renders a description, its links and mentions included. An MDX
+        draft comes without HTML, as an MDX description does: the Console renders it. A draft can be too long for an
+        address, so it comes in the body. Takes issues.write, at the organization or on any of its repositories, as
+        saving a description does.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueDescriptionDraft"
+      responses:
+        "200":
+          description: The draft as an issue shows it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueDescriptionPreview"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issues/{number}:
+    get:
+      operationId: getIssue
+      x-visitor: true
+      summary: One of the organization's issues, by number, with a Markdown description rendered as the Console shows it; takes issues.read, on the issue, its repository or the organization. With If-None-Match and wait, it waits up to wait seconds for the issue to change before it answers 304, so a client follows the issue by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The issue.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Issue"
+        "304":
+          description: The issue is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    patch:
+      operationId: updateIssue
+      summary: >-
+        Changes the fields the merge patch (RFC 7396) names of one of the organization's issues, null unassigning it or
+        taking it out of its epic; takes issues.write, on the issue, its repository or the organization, and reading an
+        epic it puts it in. Moving it to another repository takes issues.write on both, not on the issue alone, and
+        whoever reads that repository's issues reads it from then on. The change names the ETag it was made from in
+        If-Match; without it, the answer is 428. Status duplicate is refused with 400 status.duplicate: add the
+        duplicates relation instead (addIssueRelation). A Duplicate moved to another status no longer duplicates its
+        original.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+        - $ref: "#/components/parameters/ifMatchIssue"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/IssuePatch"
+      responses:
+        "200":
+          description: The issue as it now is.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Issue"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    delete:
+      operationId: deleteIssue
+      summary: >-
+        Deletes one of the organization's issues, with its activity, for a mistake; work that won't be done is canceled
+        instead. Takes issues.manage, on the issue, its repository or the organization. The deletion names the ETag it
+        was decided on in If-Match; without it, the answer is 428. Its relations go with it, and the issues that
+        duplicate it move to Backlog. The issues of a deleted epic stay, in none.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+        - $ref: "#/components/parameters/ifMatchIssue"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/branches:
+    get:
+      operationId: listIssueBranches
+      x-visitor: true
+      summary: >-
+        The branches linked to one of the organization's issues, the branches that fix it and those that are part of it,
+        each with its verb: the live ones first, by repository and name. Takes issues.read, on the issue, its repository
+        or the organization, and lists only the branches of repositories the viewer reads.
+        With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client
+        follows them by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The issue's branches.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [branches]
+                properties:
+                  branches:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/IssueBranch"
+        "304":
+          description: The branches are still those If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/relations:
+    get:
+      operationId: listIssueRelations
+      x-visitor: true
+      summary: >-
+        The relations of one of the organization's issues to its other issues, each named as this issue shows it: by
+        name (blocked_by, blocks, duplicates, duplicated_by, related) and then by the other issue's number. Takes
+        issues.read, on the issue, its repository or the organization, and lists only the relations to issues the viewer
+        reads. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a
+        client follows them by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The issue's relations.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [relations]
+                properties:
+                  relations:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/IssueRelation"
+        "304":
+          description: The relations are still those If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/order/{other}:
+    put:
+      operationId: placeIssueInEpic
+      summary: >-
+        Places an issue in the order of the epic it is in, right before or right after another issue of the epic, for
+        the viewer. number is the epic's, and other the issue's. Takes issues.write on the epic, and the viewer reads both
+        issues. The order is the epic's, the same for everyone: listIssues lists the epic's issues in it when it is asked
+        for no sort. Placing an issue where it stands changes nothing. An issue or a neighbour outside the epic answers
+        400 place.outside_epic, and a number that names an issue, not an epic, 400 epic.invalid. A number that names
+        nothing the viewer reads answers 404 issue.not_found.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - name: number
+          in: path
+          required: true
+          description: The epic's number in its organization, such as 70 for ACME-70.
+          schema:
+            type: integer
+        - name: other
+          in: path
+          required: true
+          description: The number of the issue to place, one of the epic's, such as 42 for ACME-42.
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssuePlace"
+      responses:
+        "204":
+          description: The issue stands there.
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/relations/{kind}/{other}:
+    put:
+      operationId: addIssueRelation
+      summary: >-
+        Relates one of the organization's issues to another as kind says, in this issue's words, for the viewer. Takes
+        issues.write, on the issue, its repository or the organization, and reading the other issue; duplicated_by takes
+        issues.write on the other issue too, whose status it changes. Two issues have one relation at most: the same
+        relation again changes nothing, and another one answers 409 relation.exists. duplicates makes this issue a
+        Duplicate, which closes it, and duplicated_by makes the other one. A duplicate points at the original: 409
+        relation.duplicate_of_duplicate when the original is itself a duplicate, relation.already_duplicate when the
+        duplicate duplicates another issue already, and relation.has_duplicates when other issues duplicate it. An issue
+        never relates to itself: 400 relation.self.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+        - $ref: "#/components/parameters/relationKind"
+        - $ref: "#/components/parameters/otherIssue"
+      responses:
+        "200":
+          description: The relation, as this issue shows it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueRelation"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    delete:
+      operationId: removeIssueRelation
+      summary: >-
+        Removes the relation that one of the organization's issues has to another, named kind in this issue's words, for
+        the viewer. Takes issues.write, on the issue, its repository or the organization, and reading the other issue;
+        removing duplicated_by takes issues.write on the other issue too. Removing a duplicates relation moves the
+        duplicate to Backlog. Issues that don't relate so answer 204 too.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+        - $ref: "#/components/parameters/relationKind"
+        - $ref: "#/components/parameters/otherIssue"
+      responses:
+        "204":
+          description: The issues don't relate so.
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/artifacts:
+    get:
+      operationId: listIssueArtifacts
+      x-visitor: true
+      summary: >-
+        The artifacts on one of the organization's issues, the first attached first, each with whether the issue's
+        readers may open it and what the viewer may do with it. Takes issues.read, on the issue, its repository or the
+        organization. A visitor gets only those they may open. With If-None-Match and wait, it waits up to wait seconds
+        for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The issue's artifacts.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [artifacts]
+                properties:
+                  artifacts:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/IssueArtifact"
+        "304":
+          description: The artifacts are still those If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: attachIssueArtifact
+      summary: >-
+        Puts one of the organization's artifacts on one of its issues, for the viewer, who says whether everyone who can
+        read the issue may open it: without openToReaders, the answer is 400 artifact.open_to_readers_required. Takes
+        issues.write, on the issue, its repository or the organization, and artifacts.read on the artifact, or
+        artifacts.manage to attach it open. Each issue has its own answer, and one open issue is enough to open the
+        artifact. An artifact on the issue already answers 409 artifact.already_attached.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueArtifactInput"
+      responses:
+        "201":
+          description: The artifact on the issue.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Location:
+              description: The artifact's URL.
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueArtifact"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/files:
+    post:
+      operationId: addIssueFile
+      summary: >-
+        Adds a file of any kind to one of the organization's issues: an artifact of kind file that the viewer owns, or
+        whoever assigned the agent's task that adds it, attached to no repository. The body is the file's bytes, as they
+        are. The viewer says whether everyone who can read the issue may open it: without openToReaders, the answer is
+        400 artifact.open_to_readers_required. Takes issues.write. A file over the installation's limit answers 413
+        limit.artifact_file, one the organization has no room for 409 limit.artifacts, one that stops before its end 408
+        artifact.upload_interrupted, and one more than the server takes at once 503 artifact.uploads_busy, with when to
+        try again in Retry-After. An upload lasts 10 minutes at most.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+        - name: name
+          in: query
+          required: true
+          description: The file's name, 1 to 200 characters, which its extension picks its media type by. It is the artifact's title.
+          schema:
+            type: string
+        - name: openToReaders
+          in: query
+          description: Whether everyone who can read the issue may open it, now and later. It has no default.
+          schema:
+            type: boolean
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "201":
+          description: The file on the issue.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Location:
+              description: The artifact's URL.
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueArtifact"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "408":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        "413":
+          $ref: "common.yaml#/components/responses/Problem"
+        "503":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/file-uploads:
+    post:
+      operationId: createIssueFileUpload
+      summary: >-
+        Makes an upload password, for a client that can't send a file with the credential it calls with, such as an
+        agent whose tools carry only text: one use of it adds the file it names to the issue, with the answer it was
+        made with, as addIssueFile adds one. It answers the address to send the file to, uploadIssueFile's, and the
+        password, shown once. The upload acts as the caller, through the credential they called with, and checks again
+        what the file takes. The password ends an hour after it was made, and sooner when that credential does. Takes
+        issues.write. Without openToReaders, the answer is 400 artifact.open_to_readers_required, and one the
+        organization has no room for 409 limit.artifacts.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueFileUploadInput"
+      responses:
+        "201":
+          description: The upload password, which is shown here and never again.
+          headers:
+            Cache-Control:
+              description: no-store, so that nothing between the caller and Cobranch keeps the password.
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueFileUpload"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        "503":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /file-uploads:
+    post:
+      operationId: uploadIssueFile
+      security: []
+      summary: >-
+        Adds the file that createIssueFileUpload made an upload password for, as whoever asked for the password, whatever
+        credential the request carries. The body is the file's bytes, as they are. The password is spent as the upload
+        starts, so one that breaks off needs another: one that is unknown, spent or expired, or whose maker no longer
+        acts, answers 401 file_upload.password_invalid. The other refusals are addIssueFile's.
+      parameters:
+        - name: Cobranch-Upload-Password
+          in: header
+          required: true
+          description: The upload password. It has a header of its own, since some networks replace Authorization on its way.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "201":
+          description: The file on the issue.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Location:
+              description: The artifact's URL.
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueArtifact"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "408":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        "413":
+          $ref: "common.yaml#/components/responses/Problem"
+        "503":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/artifacts/{artifactID}:
+    patch:
+      operationId: updateIssueArtifact
+      summary: >-
+        Opens an artifact on one of the organization's issues to everyone who can read the issue, or closes it, as a JSON
+        merge patch (RFC 7386). Takes issues.read, and artifacts.manage on the artifact. The change names the ETag it
+        was made from in If-Match; without it, the answer is 428. Closing it ends the access through this issue alone:
+        another issue it is open on, its audiences and its roles stay as they are.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+        - $ref: "common.yaml#/components/parameters/artifactID"
+        - $ref: "#/components/parameters/ifMatchIssueArtifact"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/IssueArtifactPatch"
+      responses:
+        "200":
+          description: The artifact on the issue, as it now is.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueArtifact"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    delete:
+      operationId: detachIssueArtifact
+      summary: >-
+        Takes an artifact off one of the organization's issues, which ends the access the issue gave to it. The artifact
+        stays its owner's. Takes issues.write, on the issue, its repository or the organization. The change names the
+        ETag it was decided on in If-Match; without it, the answer is 428.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+        - $ref: "common.yaml#/components/parameters/artifactID"
+        - $ref: "#/components/parameters/ifMatchIssueArtifact"
+      responses:
+        "204":
+          description: Taken off.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/access:
+    get:
+      operationId: getIssueAccess
+      summary: >-
+        Whom one of the organization's issues is shared with: the roles principals hold on the issue itself, by name.
+        Whoever reads its repository's issues reads it too, and isn't listed. Takes issues.read on it, and org.read at
+        the organization. With If-None-Match and wait, it waits up to wait seconds for that to change before it answers
+        304, so a client follows it by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: Whom it is shared with.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueAccess"
+        "304":
+          description: It is still shared with those If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: shareIssue
+      summary: >-
+        Gives one of the organization's members, agents or API keys a role on the issue alone, in place of any role it
+        held on it. It gives nothing of the issue's repository, or of its other issues. Takes issues.manage on the
+        issue, and every permission the role gives.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueShare"
+      responses:
+        "204":
+          description: Shared.
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/access/{principal}:
+    delete:
+      operationId: unshareIssue
+      summary: >-
+        Takes the role a principal holds on the issue itself; takes issues.manage on the issue, and every permission
+        that role gives. What the principal holds on the issue's repository or at the organization still reaches it.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+        - $ref: "common.yaml#/components/parameters/principalID"
+      responses:
+        "204":
+          description: Taken.
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/drive:
+    get:
+      operationId: getIssueDrive
+      summary: >-
+        The drive of one of the organization's issues: an agent's work on it, from its assignment until the issue closes
+        or is assigned away, with its plans and the notes the agent keeps. It is the newest one, ended ones too; 404
+        drive.not_found for an issue no agent was ever assigned. Takes issues.read on it. With If-None-Match and wait,
+        it waits up to wait seconds for the drive to change before it answers 304, so a client follows it by asking
+        again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The drive.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Drive"
+        "304":
+          description: The drive is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/drive/plans:
+    post:
+      operationId: postIssuePlan
+      summary: >-
+        Posts the plan of an issue's agent as a message of the issue's chat, which then waits for a person's answer in
+        place of any plan that waited. Only the newest task of the issue's drive posts one, with its own token, and it
+        takes issues.write on the issue. Posting the plan that waits again answers it as it is. A paused drive answers
+        409 drive.paused, one that ended drive.ended, and one that another change came first to drive.changed.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssuePlanInput"
+      responses:
+        "201":
+          description: The drive, which waits for a person. Location is the plan's message.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Location:
+              $ref: "common.yaml#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Drive"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/drive/notes:
+    post:
+      operationId: writeIssueNotes
+      summary: >-
+        Writes the notes of an issue's agent on its work: what it did, what it decided and what is next. They are a
+        Markdown artifact on the issue, open to its readers, which gets another version each time. Only the newest task
+        of the issue's drive writes them, with its own token, and it takes issues.write on the issue. Writing what the
+        task wrote last again answers the drive as it is while they are on the issue. A paused drive answers 409
+        drive.paused, one that ended drive.ended, and one that another change came first to drive.changed.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueNotesInput"
+      responses:
+        "201":
+          description: The drive. Location is the notes' version.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Location:
+              $ref: "common.yaml#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Drive"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/drive/plans/{plan}/approve:
+    post:
+      operationId: approveIssuePlan
+      summary: >-
+        Approves the plan an issue's agent waits on, and starts the task that does what it says, at once or once a
+        paused drive resumes. Takes agents.assign at the organization, issues.write on the issue and repo.read on its
+        repository, and a person: an agent directs no agent's work. No comment approves a plan, whatever it says. A plan
+        that no longer waits answers 409 plan.answered, one whose message was deleted plan.deleted, a drive that ended
+        drive.ended, one whose assigner may no longer assign the agent drive.assigner_gone, and one that another change
+        came first to drive.changed.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+        - $ref: "#/components/parameters/plan"
+      responses:
+        "200":
+          description: The drive, which works.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Drive"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/drive/plans/{plan}/request-changes:
+    post:
+      operationId: requestIssuePlanChanges
+      summary: >-
+        Asks for changes to the plan an issue's agent waits on, posted as the viewer's reply in its thread, and starts a
+        task that plans again, at once or once a paused drive resumes. Takes agents.assign at the organization,
+        issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. A
+        plan that no longer waits answers 409 plan.answered, a drive that ended drive.ended, one whose assigner may
+        no longer assign the agent drive.assigner_gone, and one that another change came first to drive.changed.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+        - $ref: "#/components/parameters/plan"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssuePlanChangesInput"
+      responses:
+        "200":
+          description: The drive, which plans again.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Drive"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/drive/pause:
+    post:
+      operationId: pauseIssueDrive
+      summary: >-
+        Pauses an issue's drive: its task is cancelled, the auto-merges its agent holds on the issue's branches go off,
+        and no task of it starts until a person resumes it. Takes agents.assign at the organization, issues.write on the
+        issue and repo.read on its repository, and a person: an agent directs no agent's work. A paused drive answers
+        409 drive.paused, one that ended drive.ended, and one that another change came first to drive.changed.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+      responses:
+        "200":
+          description: The drive, paused.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Drive"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/drive/resume:
+    post:
+      operationId: resumeIssueDrive
+      summary: >-
+        Resumes an issue's drive that is paused, or whose task failed, was cancelled or ended without a plan. A new task
+        goes on from where the drive stood, unless it is asleep or its plan waits for an answer. Takes agents.assign at
+        the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no
+        agent's work. A drive that is neither answers 409 drive.runs, one that ended drive.ended, one whose assigner
+        may no longer assign the agent drive.assigner_gone, and one that another change came first to drive.changed.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+      responses:
+        "200":
+          description: The drive, resumed.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Drive"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/activity:
+    get:
+      operationId: listIssueActivity
+      x-visitor: true
+      summary: What happened to one of the organization's issues, oldest first; takes issues.read, on the issue, its repository or the organization. A move between repositories names only those the viewer reads. With If-None-Match and wait, it waits up to wait seconds for more to happen before it answers 304, so a client follows the activity by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The issue's events.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events]
+                properties:
+                  events:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/IssueEvent"
+        "304":
+          description: The activity is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issue-views:
+    get:
+      operationId: listIssueViews
+      x-visitor: true
+      summary: >-
+        The views of the organization's issues that the viewer reads: the built-in views (all, board, mine and epics), then
+        the saved views that are shared and the viewer's own personal ones, by name. Each says whether the viewer pinned
+        it. It takes issues.read, on any issue, any repository or the organization. A visitor reads the built-in views
+        alone.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+      responses:
+        "200":
+          description: The views.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [views]
+                properties:
+                  views:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/IssueView"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: createIssueView
+      summary: >-
+        Saves a view of the organization's issues, owned by the viewer. A personal view takes issues.read, and a shared
+        one issues.write, at the organization or on any of its repositories: everyone who reads any of its issues sees
+        the view's name. One principal saves at most 100 views in an organization.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueViewInput"
+      responses:
+        "201":
+          description: The view.
+          headers:
+            Location:
+              description: The view's URL.
+              required: true
+              schema:
+                type: string
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueView"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issue-views/{view}:
+    get:
+      operationId: getIssueView
+      x-visitor: true
+      summary: One of the views of the organization's issues that the viewer reads; takes what listIssueViews takes.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "#/components/parameters/issueViewPath"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The view.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueView"
+        "304":
+          description: The view is still the one If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    patch:
+      operationId: updateIssueView
+      summary: >-
+        Changes the fields the merge patch (RFC 7396) names of one of the organization's saved views, and the parts of
+        its definition the patch names. A personal view is its owner's alone to change. A shared view takes
+        issues.write for its owner, at the organization or on any of its repositories, and issues.manage at the
+        organization for anyone else. Sharing a personal view takes issues.write as createIssueView does. A view made
+        personal stays its owner's, and leaves everyone else's pins. A view whose owner was deleted stays shared. A
+        built-in view can't be changed. The change names the ETag it was made from in If-Match; without it, the answer
+        is 428.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "#/components/parameters/issueViewPath"
+        - $ref: "#/components/parameters/ifMatchIssueView"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/IssueViewPatch"
+      responses:
+        "200":
+          description: The view as it now is.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueView"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    delete:
+      operationId: deleteIssueView
+      summary: >-
+        Deletes one of the organization's saved views, with everyone's pins of it; takes what updateIssueView takes. The
+        deletion names the ETag it was made from in If-Match; without it, the answer is 428.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "#/components/parameters/issueViewPath"
+        - $ref: "#/components/parameters/ifMatchIssueView"
+      responses:
+        "204":
+          description: The view is deleted.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issue-views/{view}/pin:
+    put:
+      operationId: pinIssueView
+      summary: >-
+        Pins one of the organization's saved views for the viewer, which the Console shows in the Issues menu.
+        It takes a saved view the viewer reads; a visitor pins none. A built-in view always shows there, so it has no
+        pin. Pinning a view again changes nothing.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "#/components/parameters/issueViewPath"
+      responses:
+        "200":
+          description: The view, pinned.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueView"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    delete:
+      operationId: unpinIssueView
+      summary: Takes one of the organization's saved views off the viewer's pins; takes what pinIssueView takes.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "#/components/parameters/issueViewPath"
+      responses:
+        "204":
+          description: The view is off the viewer's pins.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/labels:
+    get:
+      operationId: listLabels
+      summary: The organization's labels by name, whatever its case, with how many of the issues the viewer reads carry each; takes issues.read, on any issue, any repository or the organization. A visitor is refused with 403.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+      responses:
+        "200":
+          description: The labels.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [labels]
+                properties:
+                  labels:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Label"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: createLabel
+      summary: Creates a label in the organization, named unlike its others whatever their case; takes issues.manage at the organization.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LabelInput"
+      responses:
+        "201":
+          description: The label.
+          headers:
+            Location:
+              description: The label's URL.
+              required: true
+              schema:
+                type: string
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Label"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/labels/{label}:
+    get:
+      operationId: getLabel
+      summary: One of the organization's labels; takes issues.read, on any issue, any repository or the organization. A visitor is refused with 403.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "#/components/parameters/label"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The label.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Label"
+        "304":
+          description: The label is still the one If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    patch:
+      operationId: updateLabel
+      summary: Changes the fields the merge patch (RFC 7396) names of one of the organization's labels, which its issues then show; takes issues.manage at the organization. The change names the ETag it was made from in If-Match; without it, the answer is 428.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "#/components/parameters/label"
+        - $ref: "#/components/parameters/ifMatchLabel"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/LabelPatch"
+      responses:
+        "200":
+          description: The label as it now is.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Label"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    delete:
+      operationId: deleteLabel
+      summary: Deletes one of the organization's labels, which takes it off every issue; takes issues.manage at the organization. The deletion names the ETag it was decided on in If-Match; without it, the answer is 428.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "#/components/parameters/label"
+        - $ref: "#/components/parameters/ifMatchLabel"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/branches/{branch}/issues:
+    get:
+      operationId: listBranchIssues
+      x-visitor: true
+      summary: >-
+        The issues the branch works on: those it fixes first, then those it is part of, each by number. Takes repo.read
+        and lists only the issues the viewer reads. main works on none. A branch only Cobranch writes isn't found (404,
+        branch.not_found).
+        With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client
+        follows them by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/branchName"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The branch's issues.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [issues]
+                properties:
+                  issues:
+                    type: array
+                    items:
+                      $ref: "common.yaml#/components/schemas/BranchIssue"
+        "304":
+          description: The issues are still those If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/branches/{branch}/issues/{number}:
+    put:
+      operationId: linkBranch
+      summary: >-
+        Links the branch to one of the organization's issues by hand, beside the issues it already works on, or sets
+        the verb of its link, for the viewer. Takes issues.write, on the issue, its repository or the organization, and
+        repo.read on the branch's. A verb set here stands: the branch's name and description no longer change it.
+        Without a verb, a new link takes the verb the branch's text gives the issue, or fixes, and a link the branch has
+        stays as it is. A link moves the issue as far as its least advanced branch. It undoes an unlink by hand. main
+        and the branches only Cobranch writes work on no issue: 400 branch.default and branch.hidden, as for an issue
+        the organization doesn't have, issue.invalid. An epic takes no branch: 400 issue.epic.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/branchName"
+        - $ref: "common.yaml#/components/parameters/number"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LinkBranchInput"
+      responses:
+        "200":
+          description: The branch's link to the issue.
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/BranchIssue"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    delete:
+      operationId: unlinkBranch
+      summary: >-
+        Unlinks the branch from one of the organization's issues by hand, for the viewer, so its name and its description
+        never link it again; takes issues.write, on the issue, its repository or the organization, and repo.read on the
+        branch's. A branch that doesn't work on the issue answers 204 too, and its text won't link it either. An issue
+        the organization doesn't have is 400 issue.invalid.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/branchName"
+        - $ref: "common.yaml#/components/parameters/number"
+      responses:
+        "204":
+          description: The branch doesn't work on the issue.
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+components:
+  parameters:
+    plan:
+      name: plan
+      in: path
+      required: true
+      description: The plan's number in its drive, from 1.
+      schema:
+        type: integer
+    relationKind:
+      name: kind
+      in: path
+      required: true
+      description: How the issue relates to the other, in the issue's words.
+      schema:
+        $ref: "#/components/schemas/IssueRelationKind"
+    otherIssue:
+      name: other
+      in: path
+      required: true
+      description: The other issue's number in the organization, such as 17 for ACME-17.
+      schema:
+        type: integer
+    label:
+      name: label
+      in: path
+      required: true
+      description: The label's ID.
+      x-go-name: LabelID
+      schema:
+        type: string
+        format: uuid
+    issueViewPath:
+      name: view
+      in: path
+      required: true
+      description: The view's ID, or a built-in view's name (all, board, mine or epics).
+      schema:
+        type: string
+    ifMatchIssueView:
+      name: If-Match
+      in: header
+      description: The ETag of the view the change was made from; a change made meanwhile is refused with 412.
+      schema:
+        type: string
+    issueListView:
+      name: view
+      in: query
+      description: The view whose filter, grouping and sort the list takes, by its ID or a built-in view's name (all, board, mine or epics).
+      schema:
+        type: string
+    issueListFilter:
+      name: filter
+      in: query
+      description: >-
+        Which issues the list shows, in place of the view's filter: a JSON object, such as
+        {"match":"all","conditions":[{"property":"assignee","operator":"is","values":["me"]}]}. An empty filter, {},
+        shows every issue, and no epic.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/IssueFilter"
+    issueListGroupBy:
+      name: groupBy
+      in: query
+      description: >-
+        What the list groups by, in place of the view's grouping: up to two properties, comma-separated, such as
+        groupBy=status,assignee. An empty value groups by nothing.
+      schema:
+        type: string
+    issueListSort:
+      name: sort
+      in: query
+      description: >-
+        What the list sorts by within its groups, in place of the view's sort: up to three properties,
+        comma-separated, each from the smallest, or from the largest with - before it, such as sort=-priority,-updated.
+        Priority runs from low to urgent, so -priority lists the urgent issues first. Issues without a property come
+        last either way. Newest first breaks every tie. An empty value sorts by nothing but that, or
+        lists an epic's issues in the epic's own order (epicNumber).
+      schema:
+        type: string
+    issueListRepository:
+      name: repository
+      in: query
+      description: Only the issues of this repository, by ID, besides what the view or the filter shows, as a repository's Issues tab lists them.
+      schema:
+        type: string
+        format: uuid
+    issueListEpicNumber:
+      name: epicNumber
+      in: query
+      description: >-
+        Only the issues in the epic of this number, besides what the view or the filter shows, as the epic's page lists
+        them. Without a sort they come in the epic's own order, which placeIssueInEpic sets, within the groups; those
+        nobody placed come last, by number. A number that is no epic's that the viewer reads lists nothing.
+      schema:
+        type: integer
+        minimum: 1
+    ifMatchLabel:
+      name: If-Match
+      in: header
+      description: The ETag of the label the change was made from; a change made meanwhile is refused with 412.
+      schema:
+        type: string
+    ifMatchIssue:
+      name: If-Match
+      in: header
+      description: The ETag of the issue the change was made from, or its version alone, quoted; a change made meanwhile is refused with 412, while a changed issue key, which renames the issue, is not.
+      schema:
+        type: string
+    ifMatchIssueArtifact:
+      name: If-Match
+      in: header
+      description: The ETag of the artifact on the issue that the change was made from, which refuses with 412 one made meanwhile; * names whichever is there.
+      schema:
+        type: string
+  schemas:
+    LinkBranchInput:
+      type: object
+      description: The verb to set on a branch's link to an issue.
+      properties:
+        verb:
+          $ref: "common.yaml#/components/schemas/LinkVerb"
+    IssueBranch:
+      type: object
+      description: >-
+        A branch linked to an issue, of a repository the viewer reads: the commit it is at, its status as a request to
+        merge while a push has worked it out, its stage and its stops, and its link. A deleted branch stays linked.
+      required: [number, repository, name, head, deleted, stage, verb, linkOrigin, verbOrigin, linkedAt]
+      properties:
+        number:
+          type: integer
+          format: int32
+          description: Its running number in its repository, which it keeps for good, deleted too.
+        repository:
+          $ref: "common.yaml#/components/schemas/IssueRepository"
+        name:
+          type: string
+          description: Its name, without refs/heads/.
+        head:
+          type: string
+          description: The object it is at, or was at when it was deleted.
+        status:
+          $ref: "common.yaml#/components/schemas/BranchStatus"
+        deleted:
+          type: boolean
+        stage:
+          $ref: "common.yaml#/components/schemas/BranchStage"
+        stops:
+          $ref: "common.yaml#/components/schemas/BranchStops"
+        verb:
+          $ref: "common.yaml#/components/schemas/LinkVerb"
+        linkOrigin:
+          $ref: "common.yaml#/components/schemas/LinkOrigin"
+        verbOrigin:
+          $ref: "common.yaml#/components/schemas/VerbOrigin"
+        linkedAt:
+          type: string
+          format: date-time
+    IssueRelationKind:
+      type: string
+      description: >-
+        How an issue relates to another, in its own words. related reads the same from both issues. The other issue
+        names blocks as blocked_by, and duplicates as duplicated_by.
+      enum: [related, blocks, blocked_by, duplicates, duplicated_by]
+    IssuePlace:
+      type: object
+      description: >-
+        Where an issue goes in its epic's order: next to another issue of the epic. Exactly one of the two is given;
+        both, or neither, answer 400 place.invalid.
+      properties:
+        beforeNumber:
+          type: integer
+          description: The number of the issue it goes right before.
+        afterNumber:
+          type: integer
+          description: The number of the issue it goes right after.
+    IssueRelation:
+      type: object
+      description: One of an issue's relations, as the issue shows it.
+      required: [kind, issue, createdAt]
+      properties:
+        kind:
+          $ref: "#/components/schemas/IssueRelationKind"
+        issue:
+          $ref: "common.yaml#/components/schemas/RelatedIssue"
+        createdBy:
+          $ref: "common.yaml#/components/schemas/Principal"
+        createdAt:
+          type: string
+          format: date-time
+    IssueArtifact:
+      type: object
+      description: >-
+        An artifact on an issue, as whoever reads the issue sees it. Who may not open it sees its title and that it is
+        there.
+      required: [id, title, kind, head, mediaType, size, openToReaders, readable, manageable, attachedAt, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The artifact's ID.
+        title:
+          type: string
+        kind:
+          $ref: "common.yaml#/components/schemas/ArtifactKind"
+        head:
+          type: integer
+          format: int32
+          description: Its newest version's number.
+        mediaType:
+          type: string
+          description: Its newest version's format, such as text/markdown.
+        size:
+          type: integer
+          format: int64
+          description: Its newest version's length in bytes.
+        openToReaders:
+          type: boolean
+          description: Whether everyone who can read the issue may open it.
+        readable:
+          type: boolean
+          description: Whether the viewer may open it, through this issue or any other way.
+        manageable:
+          type: boolean
+          description: Whether the viewer holds artifacts.manage on it, which opens it to the issue's readers and closes it.
+        attachedBy:
+          $ref: "common.yaml#/components/schemas/Principal"
+        attachedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+          description: Counts the changes of its place on the issue from 1; its ETag.
+    IssueArtifactInput:
+      type: object
+      description: An artifact to put on an issue.
+      required: [artifactID, openToReaders]
+      properties:
+        artifactID:
+          type: string
+          format: uuid
+          description: One of the organization's artifacts, by ID.
+        openToReaders:
+          type: boolean
+          x-go-type: "*bool"
+          description: Whether everyone who can read the issue may open it, now and later. It has no default.
+    IssueFileUploadInput:
+      type: object
+      description: A file to upload to an issue.
+      required: [name, openToReaders]
+      properties:
+        name:
+          type: string
+          description: The file's name, 1 to 200 characters, which its extension picks its media type by. It is the artifact's title.
+        openToReaders:
+          type: boolean
+          x-go-type: "*bool"
+          description: Whether everyone who can read the issue may open it, now and later. It has no default.
+    IssueFileUpload:
+      type: object
+      description: An upload password, which adds one file to one issue, shown here and never again.
+      required: [url, password, expiresAt]
+      properties:
+        url:
+          type: string
+          description: The address to send the file to, with POST, as application/octet-stream.
+        password:
+          type: string
+          description: The password, to send in header Cobranch-Upload-Password.
+        expiresAt:
+          type: string
+          format: date-time
+          description: When it stops working, an hour after it was made at most; ask for another then.
+    IssueArtifactPatch:
+      type: object
+      description: The changes to an artifact on an issue; what is left out stays.
+      properties:
+        openToReaders:
+          type: boolean
+          description: Whether everyone who can read the issue may open it.
+    IssueDescriptionDraft:
+      type: object
+      description: A draft of an issue's description, to preview.
+      required: [description]
+      properties:
+        description:
+          type: string
+          description: Markdown, or MDX when it uses one of Cobranch's components, at most 65536 characters.
+    IssueDescriptionPreview:
+      type: object
+      description: A draft of an issue's description as an issue shows it once saved.
+      required: [descriptionFormat]
+      properties:
+        descriptionFormat:
+          $ref: "common.yaml#/components/schemas/IssueDescriptionFormat"
+        descriptionHTML:
+          type: string
+          description: A Markdown draft rendered, as the Console shows it; absent for an empty draft and for an MDX one, which the Console renders in the browser.
+    IssueRole:
+      type: string
+      description: A role on one issue. A reader reads it, its comments and its open files, and an editor changes it and comments too.
+      enum: [reader, editor]
+    IssueAccess:
+      type: object
+      description: Whom an issue is shared with; whoever reads its repository's issues reads it too.
+      required: [grants]
+      properties:
+        grants:
+          type: array
+          items:
+            $ref: "#/components/schemas/IssueGrant"
+    IssueGrant:
+      type: object
+      description: A role a principal holds on an issue itself.
+      required: [principalID, kind, displayName, role]
+      properties:
+        principalID:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [user, api_key, agent]
+        displayName:
+          type: string
+        username:
+          type: string
+          description: The username that names them installation-wide, a person's or an agent's; absent for an API key and for one that holds none.
+        role:
+          $ref: "#/components/schemas/IssueRole"
+    IssueShare:
+      type: object
+      description: Whom an issue is shared with, and as what.
+      required: [principalID, role]
+      properties:
+        principalID:
+          type: string
+          format: uuid
+          description: The ID of one of the organization's members, agents or API keys.
+        role:
+          $ref: "#/components/schemas/IssueRole"
+    Drive:
+      type: object
+      description: One agent's work on one issue, from its assignment until the issue closes or is assigned away. Its tasks do the work, one at a time.
+      required: [id, agent, state, plans, spentUSD, createdAt, updatedAt, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        agent:
+          $ref: "common.yaml#/components/schemas/Principal"
+        assignedBy:
+          allOf:
+            - $ref: "common.yaml#/components/schemas/Principal"
+          description: Who assigned the issue to the agent, whose permissions cap each of its tasks; absent once they are gone.
+        state:
+          $ref: "common.yaml#/components/schemas/DriveState"
+        needs:
+          $ref: "common.yaml#/components/schemas/DriveNeed"
+        pausedAt:
+          type: string
+          format: date-time
+          description: When a person paused it; absent while it isn't. A paused drive keeps its state and starts no task.
+        pausedBy:
+          allOf:
+            - $ref: "common.yaml#/components/schemas/Principal"
+          description: Who paused it; absent while it isn't, and once they are gone.
+        endedAt:
+          type: string
+          format: date-time
+          description: When it ended; absent while it is live.
+        endReason:
+          type: string
+          description: Why it ended; absent while it is live.
+          enum: [reassigned, issue_closed]
+        task:
+          $ref: "common.yaml#/components/schemas/IssueTask"
+        threadID:
+          type: string
+          format: uuid
+          description: The thread of the issue's chat that its plans and its tasks talk in; absent until one does.
+        plans:
+          type: array
+          description: Its plans, the first first. Only the newest may wait for an answer.
+          items:
+            $ref: "#/components/schemas/DrivePlan"
+        notes:
+          $ref: "#/components/schemas/DriveNotes"
+        spentUSD:
+          type: string
+          description: >-
+            What the calls of all of its tasks cost so far, ended ones too and those the viewer doesn't read, in US
+            dollars such as 3.10.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+          description: Counts its changes from 1.
+    DriveNotes:
+      type: object
+      description: >-
+        What a drive's agent last wrote of its work: what it did, what it decided and what is next, in Markdown. Absent
+        until it did, and once the artifact was deleted.
+      required: [artifactID]
+      properties:
+        artifactID:
+          type: string
+          format: uuid
+          description: The artifact that holds them, whose newest version is what they say now.
+        taskNumber:
+          type: integer
+          format: int64
+          description: The task that last wrote them; absent once it is gone.
+    DrivePlan:
+      type: object
+      description: One version of what an agent means to do about an issue, a message of the issue's chat.
+      required: [number, state, messageID, threadID, body, postedAt]
+      properties:
+        number:
+          type: integer
+          description: Its number in its drive, from 1.
+        state:
+          type: string
+          description: >-
+            What became of it: waiting for a person's answer; approved; changes_asked; replaced by a newer one before
+            anyone answered it; or closed with its drive, unanswered.
+          enum: [waiting, approved, changes_asked, replaced, closed]
+        messageID:
+          type: string
+          format: uuid
+        threadID:
+          type: string
+          format: uuid
+        body:
+          type: string
+          description: What it says, in Markdown; empty once its message was deleted.
+        taskNumber:
+          type: integer
+          format: int64
+          description: The task that wrote it; absent once the task is gone.
+        postedAt:
+          type: string
+          format: date-time
+        answeredBy:
+          allOf:
+            - $ref: "common.yaml#/components/schemas/Principal"
+          description: Who approved it or asked for changes to it; absent while nobody has, and once they are gone.
+        answeredAt:
+          type: string
+          format: date-time
+        replyID:
+          type: string
+          format: uuid
+          description: The message that asks for changes to it; absent for none.
+        request:
+          type: string
+          description: The changes asked for, in Markdown; absent for none.
+    IssuePlanInput:
+      type: object
+      description: What an agent means to do about an issue.
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          description: The whole plan, in Markdown, 1 to 20000 characters. A new version repeats what stays.
+    IssueNotesInput:
+      type: object
+      description: An agent's notes on its work.
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          description: The whole page, in Markdown, 1 to 6000 characters, in place of what the notes said before.
+    IssuePlanChangesInput:
+      type: object
+      description: The changes a person wants in an agent's plan.
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          description: The changes, in Markdown, 1 to 20000 characters.
+    IssueFilter:
+      type: object
+      description: >-
+        Which issues a list shows: those that meet all of its conditions, or any of them. Without conditions it shows
+        every issue. Epics show only when a condition is on kind or on identifier. Conditions don't nest.
+      properties:
+        match:
+          type: string
+          enum: [all, any]
+          default: all
+        conditions:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/IssueCondition"
+    IssueCondition:
+      type: object
+      description: >-
+        One test of a filter. Identifier takes is, is_not, any_of and none_of, with issues' identifiers such as
+        ACME-42, whatever their key, or their numbers alone. Kind, status, priority and estimate take those four, and
+        priority and estimate also is_set and is_not_set, with the API's names, none for not set. Epic takes those six,
+        with epics' identifiers or numbers, or none, for the issues in an epic. Assignee, creator, labels,
+        repository, branches and relations take those six, with IDs, or none; assignee and creator also take me, the
+        viewer. Agent takes those six, with where the agent that works on the issue stands: needs_you, planning,
+        working, asleep or paused, or none for an issue no agent works on. Relations are the other issues, whichever way each relation points. Created and updated take before and after; closed also takes is_set and is_not_set. The times are in RFC 3339.
+        Text takes contains, with the text to look for in the subject line or the description, or an identifier such as
+        ACME-42. is, is_not, before, after and contains take one value, any_of and none_of one or more, is_set and
+        is_not_set none. A filter holds at most 100 values in all.
+      required: [property, operator]
+      properties:
+        property:
+          type: string
+          enum: [identifier, kind, status, priority, estimate, assignee, agent, creator, labels, repository, epic, branches, relations, created, updated, closed, text]
+        operator:
+          type: string
+          enum: [is, is_not, any_of, none_of, is_set, is_not_set, before, after, contains]
+        values:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            maxLength: 200
+    IssueGroupProperty:
+      type: string
+      description: What a list groups by.
+      enum: [status, priority, estimate, assignee, agent, labels, repository, epic, creator]
+    IssueGroups:
+      type: object
+      description: How many issues a list holds, in all and in each of its groups.
+      required: [groupBy, count, groups]
+      properties:
+        groupBy:
+          type: array
+          description: What the list groups by, the view's grouping or the request's.
+          items:
+            $ref: "#/components/schemas/IssueGroupProperty"
+        count:
+          type: integer
+          description: Every issue the list holds, each once.
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/IssueGroup"
+    IssueGroup:
+      type: object
+      description: >-
+        One group of a list: its value, how many issues it holds, and in a grouping by two properties its own groups by
+        the second. A group of people, labels or repositories names what its ID is, and an epic's what its number is.
+      required: [value, count]
+      properties:
+        value:
+          type: string
+          description: A status's, a priority's or an estimate's name, where an agent stands, a principal's, a label's or a repository's ID, an epic's number, or none for the issues where the property isn't set.
+        count:
+          type: integer
+        principal:
+          $ref: "common.yaml#/components/schemas/Principal"
+        label:
+          $ref: "common.yaml#/components/schemas/IssueLabel"
+        repository:
+          $ref: "common.yaml#/components/schemas/IssueRepository"
+        epic:
+          $ref: "common.yaml#/components/schemas/IssueEpic"
+        groups:
+          type: array
+          description: In a grouping by two properties, the group's own groups by the second.
+          items:
+            $ref: "#/components/schemas/IssueSubgroup"
+    IssueSubgroup:
+      type: object
+      description: One group of a group, by a grouping's second property, as IssueGroup says.
+      required: [value, count]
+      properties:
+        value:
+          type: string
+        count:
+          type: integer
+        principal:
+          $ref: "common.yaml#/components/schemas/Principal"
+        label:
+          $ref: "common.yaml#/components/schemas/IssueLabel"
+        repository:
+          $ref: "common.yaml#/components/schemas/IssueRepository"
+        epic:
+          $ref: "common.yaml#/components/schemas/IssueEpic"
+    IssueViewDefinition:
+      type: object
+      description: >-
+        What a view shows: its layout, which issues, how it groups and sorts them, and what of each it shows besides its
+        subject line. A board's columns are its first grouping, by status when it names none, and never by the
+        creator or the agent. Its swim-lanes are its second.
+      properties:
+        layout:
+          type: string
+          enum: [table, board]
+          default: table
+        filter:
+          $ref: "#/components/schemas/IssueFilter"
+        groupBy:
+          type: array
+          maxItems: 2
+          items:
+            $ref: "#/components/schemas/IssueGroupProperty"
+        sort:
+          type: array
+          maxItems: 3
+          description: Each a property, from the smallest, or from the largest with - before it, as listIssues' sort takes them.
+          items:
+            type: string
+        properties:
+          type: array
+          description: What a table's columns or a board's cards show; when none are named, identifier, status, priority, estimate, assignee, labels, repository and updated.
+          items:
+            type: string
+            enum: [identifier, status, priority, estimate, assignee, agent, creator, labels, repository, epic, progress, branches, blocked_by, created, updated, closed]
+        groupLayout:
+          type: string
+          enum: [grids, tree]
+          default: grids
+          description: >-
+            How a table draws its groups: each as a grid of its own under its header, or all as rows of one tree that
+            open and close, the second grouping nested under the first. A board ignores it.
+        emptyGroupsShown:
+          type: boolean
+          default: false
+          description: Whether a table shows the groups of its first grouping that hold no issue. A board ignores it.
+    IssueView:
+      type: object
+      description: A way to look at the organization's issues, one of the built-in views or one that someone saved.
+      required: [id, name, shared, builtIn, definition, pinned, version]
+      properties:
+        id:
+          type: string
+          description: A saved view's ID, or a built-in view's name (all, board, mine or epics).
+        name:
+          type: string
+        shared:
+          type: boolean
+          description: Whether the view is the organization's. A personal view is its owner's alone. Every built-in view is shared.
+        builtIn:
+          type: boolean
+          description: Whether it is one of the built-in views, which nobody changes or pins.
+        owner:
+          $ref: "common.yaml#/components/schemas/Principal"
+        definition:
+          $ref: "#/components/schemas/IssueViewDefinition"
+        pinned:
+          type: boolean
+          description: Whether the viewer pinned it.
+        createdAt:
+          type: string
+          format: date-time
+          description: When it was saved; absent for a built-in view.
+        updatedAt:
+          type: string
+          format: date-time
+          description: When it last changed; absent for a built-in view.
+        version:
+          type: integer
+          format: int64
+          description: Counts a saved view's changes from 1; 0 for a built-in view.
+    IssueViewInput:
+      type: object
+      description: What saves a view.
+      required: [name]
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          description: 1 to 100 characters on one line.
+        shared:
+          type: boolean
+          default: false
+          description: Whether the view is the organization's, which takes issues.write on one of its repositories; a personal view is its owner's alone.
+        definition:
+          $ref: "#/components/schemas/IssueViewDefinition"
+    IssueViewPatch:
+      type: object
+      description: >-
+        A change to a saved view, of the fields it names. Each part its definition names replaces that part of the
+        view's, so a change of its sort keeps its filter.
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          description: 1 to 100 characters on one line.
+        shared:
+          type: boolean
+          description: Whether the view is the organization's. Sharing a personal view takes issues.write on one of its repositories.
+        definition:
+          $ref: "#/components/schemas/IssueViewDefinition"
+    IssueInput:
+      type: object
+      description: What creates an issue.
+      required: [title, repositoryID]
+      properties:
+        title:
+          type: string
+          description: 1 to 200 characters on one line, of Markdown.
+        kind:
+          $ref: "common.yaml#/components/schemas/IssueKind"
+        description:
+          type: string
+          description: Markdown, or MDX when it uses one of Cobranch's components, at most 65536 characters.
+        status:
+          $ref: "common.yaml#/components/schemas/IssueStatus"
+        priority:
+          $ref: "common.yaml#/components/schemas/IssuePriority"
+        estimate:
+          $ref: "common.yaml#/components/schemas/IssueEstimate"
+        assigneeID:
+          type: string
+          format: uuid
+          description: One of the organization's members who reads the issues of its repository (400 assignee.unreadable), or one of its agents that does, which takes agents.assign too and starts the agent's drive (getIssueDrive), in its repository, which the viewer then reads. The agent then plans, which takes issues.write on the issue (400 assignee.readonly), and an issue in backlog or todo moves to in_progress. An agent an epic is assigned to starts nothing.
+        repositoryID:
+          type: string
+          format: uuid
+          description: The repository it belongs to, one of the organization's where the viewer holds issues.write, or that they read for an import. Whoever reads the repository's issues reads it.
+        epicNumber:
+          type: integer
+          description: The number of the epic it is in, one of the organization's that the viewer reads (400 epic.invalid); refused for an epic (400 epic.nested).
+        labelIDs:
+          type: array
+          description: The organization's labels it carries, at most 20.
+          items:
+            type: string
+            format: uuid
+    IssueImport:
+      type: object
+      description: >-
+        An issue brought in from elsewhere. Its times are from 1970 until now, and none is before the time the issue was
+        created, but for a comment's.
+      required: [number, issue, creatorID, createdAt]
+      properties:
+        number:
+          type: integer
+          minimum: 1
+          maximum: 1000000000
+          description: Its number, which no other issue of the organization has.
+        issue:
+          $ref: "#/components/schemas/IssueInput"
+        creatorID:
+          type: string
+          format: uuid
+          description: Who created it, one of the organization's members or agents.
+        createdAt:
+          type: string
+          format: date-time
+          description: When it was created.
+        updatedAt:
+          type: string
+          format: date-time
+          description: When it last changed; left out, when it closed, or when it was created if it is open.
+        closedAt:
+          type: string
+          format: date-time
+          description: When it closed, which a closed status needs and an open one refuses.
+        comments:
+          type: array
+          description: The comments on it, at most 1000 with the replies to them.
+          items:
+            $ref: "#/components/schemas/ImportedComment"
+    ImportedComment:
+      type: object
+      description: A comment on an imported issue, which starts a thread of the issue's chat.
+      required: [authorID, createdAt, body]
+      properties:
+        authorID:
+          type: string
+          format: uuid
+          description: Who wrote it, one of the organization's members or agents.
+        createdAt:
+          type: string
+          format: date-time
+          description: When it was posted.
+        body:
+          type: string
+          description: Markdown, at most 20000 characters.
+        replies:
+          type: array
+          description: The replies to it, none from before it.
+          items:
+            $ref: "#/components/schemas/ImportedReply"
+    ImportedReply:
+      type: object
+      description: A reply to a comment on an imported issue.
+      required: [authorID, createdAt, body]
+      properties:
+        authorID:
+          type: string
+          format: uuid
+          description: Who wrote it, one of the organization's members or agents.
+        createdAt:
+          type: string
+          format: date-time
+          description: When it was posted.
+        body:
+          type: string
+          description: Markdown, at most 20000 characters.
+    IssuePatch:
+      type: object
+      description: What changes an issue, as a merge patch; a field left out keeps its value.
+      properties:
+        title:
+          type: string
+          description: 1 to 200 characters on one line, of Markdown.
+        description:
+          type: string
+          description: Markdown, or MDX when it uses one of Cobranch's components, at most 65536 characters.
+        status:
+          $ref: "common.yaml#/components/schemas/IssueStatus"
+        statusOrigin:
+          type: string
+          description: Refused with 400 statusOrigin.read_only, since only Cobranch sets it. Sending status sets it to hand.
+        priority:
+          $ref: "common.yaml#/components/schemas/IssuePriority"
+        estimate:
+          $ref: "common.yaml#/components/schemas/IssueEstimate"
+        assigneeID:
+          type: [string, "null"]
+          format: uuid
+          description: One of the organization's members who reads the issues of its repository (400 assignee.unreadable), or one of its agents that does, which takes agents.assign too and starts the agent's drive (getIssueDrive), in its repository, which the viewer then reads; or null for nobody. The agent then plans, which takes issues.write on the issue (400 assignee.readonly), and an issue in backlog or todo moves to in_progress. An agent an epic is assigned to starts nothing. Moving the issue from an agent, or closing it, ends the agent's drive; naming the agent again, once the issue is open, starts another.
+        repositoryID:
+          type: [string, "null"]
+          format: uuid
+          description: The repository it moves to, one of the organization's where the viewer holds issues.write. null is refused (400 repository.required), since every issue belongs to one.
+        epicNumber:
+          type: [integer, "null"]
+          description: The number of the epic it is in from now on, one of the organization's that the viewer reads (400 epic.invalid), or null for none; refused for an epic (400 epic.nested).
+        labelIDs:
+          type: array
+          description: The organization's labels it carries from now on, at most 20, in place of those it did; empty for none.
+          items:
+            type: string
+            format: uuid
+    Label:
+      type: object
+      description: One of an organization's labels, which its issues carry.
+      required: [id, name, color, description, issues, createdAt, updatedAt, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: 1 to 50 characters on one line, unlike the organization's other labels' whatever their case.
+        color:
+          $ref: "common.yaml#/components/schemas/LabelColor"
+        description:
+          type: string
+          description: What it is for, at most 200 characters on one line.
+        issues:
+          type: integer
+          description: How many of the issues the viewer reads carry it.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+          description: Counts its changes from 1; its ETag.
+    LabelInput:
+      type: object
+      description: What creates a label.
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: 1 to 50 characters on one line, unlike the organization's other labels' whatever their case.
+        color:
+          $ref: "common.yaml#/components/schemas/LabelColor"
+        description:
+          type: string
+          description: What it is for, at most 200 characters on one line.
+    LabelPatch:
+      type: object
+      description: What changes a label, as a merge patch; a field left out keeps its value.
+      properties:
+        name:
+          type: string
+          description: 1 to 50 characters on one line, unlike the organization's other labels' whatever their case.
+        color:
+          $ref: "common.yaml#/components/schemas/LabelColor"
+        description:
+          type: string
+          description: What it is for, at most 200 characters on one line.
+    IssueEvent:
+      type: object
+      description: Something that happened to an issue, with the app its actor did it through if they let one act as them.
+      required: [id, kind, at, changes]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          description: >-
+            issue.created, issue.imported, issue.changed, issue.branch_linked, issue.branch_unlinked,
+            issue.relation_added, issue.relation_removed, issue.artifact_added, issue.artifact_opened,
+            issue.artifact_closed, issue.artifact_removed, issue.drive_needs_you, issue.drive_approved,
+            issue.drive_changes_asked, issue.drive_paused, issue.drive_resumed or issue.task_started.
+        actor:
+          $ref: "common.yaml#/components/schemas/Principal"
+        app:
+          $ref: "common.yaml#/components/schemas/App"
+        at:
+          type: string
+          format: date-time
+        changes:
+          type: array
+          description: The fields an issue.changed changed.
+          items:
+            $ref: "#/components/schemas/IssueChange"
+        statusOrigin:
+          $ref: "common.yaml#/components/schemas/IssueStatusOrigin"
+        cause:
+          $ref: "#/components/schemas/IssueEventCause"
+        branch:
+          $ref: "#/components/schemas/IssueEventBranch"
+        task:
+          $ref: "#/components/schemas/IssueEventTask"
+        relation:
+          $ref: "#/components/schemas/IssueEventRelation"
+        artifact:
+          $ref: "#/components/schemas/IssueEventArtifact"
+        drive:
+          $ref: "#/components/schemas/IssueEventDrive"
+    IssueEventCause:
+      type: object
+      description: >-
+        What is behind an issue.changed that the branches made, or that an epic's issues made, and what happened to it;
+        absent on other events. A branch's repository and name are left out for a viewer who doesn't read the
+        repository, and an issue for a viewer who doesn't read the issue.
+      required: [event]
+      properties:
+        repository:
+          type: string
+          description: The branch's repository's slug.
+        branch:
+          type: string
+          description: The branch's name, without refs/heads/.
+        issue:
+          type: string
+          description: The identifier of the issue that moved its epic, such as ACME-42.
+        event:
+          type: string
+          description: >-
+            What happened to the branch: linked, unlinked or verb_changed for its link, or a change of its stage. pushed
+            is a merged branch that got new commits. reviewed, merged, delivered, archived and restored say what they
+            name. What happened to the issue: joined or left its epic, deleted or status_changed.
+          enum: [linked, unlinked, verb_changed, pushed, reviewed, merged, delivered, archived, restored, joined, left, deleted, status_changed]
+    IssueEventRelation:
+      type: object
+      description: >-
+        The relation an issue.relation_added or issue.relation_removed names, in the words of the event's issue, and the
+        other issue. The event is left out for a viewer who doesn't read the other issue. An issue deleted since shows
+        only to viewers who read every issue of the organization.
+      required: [kind, number, identifier, deleted]
+      properties:
+        kind:
+          $ref: "#/components/schemas/IssueRelationKind"
+        number:
+          type: integer
+          description: The other issue's number.
+        identifier:
+          type: string
+          description: The other issue's identifier, such as ACME-17.
+        deleted:
+          type: boolean
+          description: Whether the other issue was deleted since.
+    IssueEventArtifact:
+      type: object
+      description: >-
+        The artifact an issue.artifact_added, issue.artifact_opened, issue.artifact_closed or issue.artifact_removed
+        names. The event is left out for a visitor who may not open the artifact through the issue now.
+      required: [id]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The artifact's ID.
+        title:
+          type: string
+          description: Its title now; absent once it isn't on the issue.
+    IssueEventDrive:
+      type: object
+      description: >-
+        What an issue.drive_* names of the drive it is about. The event is left out for a visitor, who reads no agent's
+        work.
+      required: [agentName]
+      properties:
+        agentName:
+          type: string
+          description: The drive's agent's name, as it was then.
+        needs:
+          $ref: "common.yaml#/components/schemas/DriveNeed"
+        plan:
+          type: integer
+          description: The number of the plan it posted, or that a person answered; absent for none.
+    IssueEventTask:
+      type: object
+      description: >-
+        The task an issue.task_started names, which its agent assignee started on it; the event is left out for a
+        viewer who doesn't read the task's repository, and for a visitor, who reads no agent's work.
+      required: [number]
+      properties:
+        number:
+          type: integer
+          format: int64
+          description: Its number in the organization's tasks.
+        branch:
+          type: string
+          description: The name of the branch it works on, without refs/heads/, once it has one.
+    IssueEventBranch:
+      type: object
+      description: >-
+        The branch an issue.branch_linked or issue.branch_unlinked names, and how. An issue.branch_linked records a new
+        link, or a change of a link's verb, which previousVerb then names. Its repository and name are left out for a
+        viewer who doesn't read the repository.
+      required: [origin]
+      properties:
+        repository:
+          type: string
+          description: Its repository's slug.
+        name:
+          type: string
+          description: Its name, without refs/heads/.
+        origin:
+          $ref: "common.yaml#/components/schemas/LinkOrigin"
+        verb:
+          $ref: "common.yaml#/components/schemas/LinkVerb"
+        previousVerb:
+          $ref: "common.yaml#/components/schemas/LinkVerb"
+    IssueChange:
+      type: object
+      description: A field a change changed, with its values as people read them, a labels' change their names by name, comma-separated; an epic's its identifier; a description's change names no values, and a repository's and an epic's only those the viewer reads.
+      required: [field]
+      properties:
+        field:
+          type: string
+          enum: [title, description, status, priority, estimate, assignee, repository, epic, labels]
+        from:
+          type: string
+        to:
+          type: string

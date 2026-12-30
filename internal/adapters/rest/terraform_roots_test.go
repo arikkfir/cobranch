@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"cobranch.dev/internal/adapters/rest/deliveryapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 )
@@ -105,7 +106,7 @@ func TestListDeliveryTerraformRootsAPI(t *testing.T) {
 		})
 	}
 	type listed struct {
-		Roots []DeliveryTerraformRoot `json:"roots"`
+		Roots []deliveryapi.DeliveryTerraformRoot `json:"roots"`
 	}
 	runOrgCases(t, []orgCase{
 		{name: "a reader lists them in order", viewer: reported(maxReading), method: http.MethodGet, path: fixed(path), wantStatus: 200,
@@ -116,7 +117,7 @@ func TestListDeliveryTerraformRootsAPI(t *testing.T) {
 					t.Errorf("roots = %+v, want network applied, then dns unchanged, no list null", got)
 				}
 				resource, outputs := got[0].Resources[0], got[0].Outputs
-				if resource.Result == nil || *resource.Result != DeliveryTerraformResultApplied || resource.Error != nil || len(outputs) != 2 || outputs[0].Value == nil ||
+				if resource.Result == nil || *resource.Result != deliveryapi.DeliveryTerraformResultApplied || resource.Error != nil || len(outputs) != 2 || outputs[0].Value == nil ||
 					*outputs[0].Value != "" || !outputs[1].Sensitive || outputs[1].Value != nil || got[1].Outputs == nil {
 					t.Errorf("roots = %+v, want network's resource applied with no error, its output's empty value and no value of its sensitive one", got)
 				}

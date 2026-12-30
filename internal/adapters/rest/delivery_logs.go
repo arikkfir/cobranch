@@ -7,11 +7,12 @@ import (
 	"net/http"
 	"strings"
 
+	"cobranch.dev/internal/adapters/rest/deliveryapi"
 	"cobranch.dev/internal/services/code"
 )
 
 // ListDeliveryRoots answers the roots one of the repository's deliveries runs, in the order it planned them.
-func (a api) ListDeliveryRoots(ctx context.Context, req ListDeliveryRootsRequestObject) (ListDeliveryRootsResponseObject, error) {
+func (a api) ListDeliveryRoots(ctx context.Context, req deliveryapi.ListDeliveryRootsRequestObject) (deliveryapi.ListDeliveryRootsResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -20,26 +21,26 @@ func (a api) ListDeliveryRoots(ctx context.Context, req ListDeliveryRootsRequest
 	if err != nil {
 		return nil, fail(err, "delivery")
 	}
-	return ListDeliveryRoots200JSONResponse{Roots: mapAll(roots, deliveryRoot)}, nil
+	return deliveryapi.ListDeliveryRoots200JSONResponse{Roots: mapAll(roots, deliveryRoot)}, nil
 }
 
 // deliveryRoot is one of a delivery's roots as the API shows it.
-func deliveryRoot(r code.DeliveryRoot) DeliveryRoot {
+func deliveryRoot(r code.DeliveryRoot) deliveryapi.DeliveryRoot {
 	dependsOn := r.DependsOn
 	if dependsOn == nil {
 		dependsOn = []string{}
 	}
-	return DeliveryRoot{Name: r.Name, Kind: DeliveryRootKind(r.Kind), DependsOn: dependsOn, State: DeliveryRootState(r.State), Reason: r.Reason,
+	return deliveryapi.DeliveryRoot{Name: r.Name, Kind: deliveryapi.DeliveryRootKind(r.Kind), DependsOn: dependsOn, State: deliveryapi.DeliveryRootState(r.State), Reason: r.Reason,
 		StartProblem: startProblem(r.StartProblem), StartedAt: utc(r.StartedAt), EndedAt: utc(r.EndedAt), Release: deliveryRootRelease(r.Release),
-		Objects: mapAll(r.Objects, func(o code.DeliveryObject) DeliveryRootObject {
-			return DeliveryRootObject{Group: o.Group, Version: o.Version, Kind: o.Kind, Namespace: o.Namespace, Name: o.Name,
-				Action: DeliveryObjectAction(o.Action)}
+		Objects: mapAll(r.Objects, func(o code.DeliveryObject) deliveryapi.DeliveryRootObject {
+			return deliveryapi.DeliveryRootObject{Group: o.Group, Version: o.Version, Kind: o.Kind, Namespace: o.Namespace, Name: o.Name,
+				Action: deliveryapi.DeliveryObjectAction(o.Action)}
 		})}
 }
 
 // GetDeliveryLogs answers the logs of one of the repository's deliveries' roots, each as UTF-8 text held to the lines
 // the query asks for.
-func (a api) GetDeliveryLogs(ctx context.Context, req GetDeliveryLogsRequestObject) (GetDeliveryLogsResponseObject, error) {
+func (a api) GetDeliveryLogs(ctx context.Context, req deliveryapi.GetDeliveryLogsRequestObject) (deliveryapi.GetDeliveryLogsResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -52,14 +53,14 @@ func (a api) GetDeliveryLogs(ctx context.Context, req GetDeliveryLogsRequestObje
 	if err != nil {
 		return nil, fail(err, "delivery")
 	}
-	return GetDeliveryLogs200JSONResponse{Logs: mapAll(logs, func(l code.DeliveryLog) DeliveryLog {
-		return DeliveryLog{Root: l.Root, Container: l.Container, Text: strings.ToValidUTF8(string(l.Text), "\uFFFD"), Live: l.Live}
+	return deliveryapi.GetDeliveryLogs200JSONResponse{Logs: mapAll(logs, func(l code.DeliveryLog) deliveryapi.DeliveryLog {
+		return deliveryapi.DeliveryLog{Root: l.Root, Container: l.Container, Text: strings.ToValidUTF8(string(l.Text), "\uFFFD"), Live: l.Live}
 	})}, nil
 }
 
 // GetDeliveryLog answers the log of one container of one of a delivery's roots as UTF-8 text, as its content type
 // says: bytes that aren't UTF-8 read as U+FFFD, held to the lines the query asks for, as GetDeliveryLogs has them.
-func (a api) GetDeliveryLog(ctx context.Context, req GetDeliveryLogRequestObject) (GetDeliveryLogResponseObject, error) {
+func (a api) GetDeliveryLog(ctx context.Context, req deliveryapi.GetDeliveryLogRequestObject) (deliveryapi.GetDeliveryLogResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -73,13 +74,13 @@ func (a api) GetDeliveryLog(ctx context.Context, req GetDeliveryLogRequestObject
 		return nil, fail(err, "log")
 	}
 	text := []byte(strings.ToValidUTF8(string(l.Text), "\uFFFD"))
-	return GetDeliveryLog200TextplainCharsetUtf8Response{Body: bytes.NewReader(text), ContentLength: int64(len(text)),
-		Headers: GetDeliveryLog200ResponseHeaders{XContentTypeOptions: "nosniff"}}, nil
+	return deliveryapi.GetDeliveryLog200TextplainCharsetUtf8Response{Body: bytes.NewReader(text), ContentLength: int64(len(text)),
+		Headers: deliveryapi.GetDeliveryLog200ResponseHeaders{XContentTypeOptions: "nosniff"}}, nil
 }
 
 // GetDeliveryLogStream streams one of the repository's deliveries while it runs, as server-sent events
 // (code.FollowDeliveryLog).
-func (a api) GetDeliveryLogStream(ctx context.Context, req GetDeliveryLogStreamRequestObject) (GetDeliveryLogStreamResponseObject, error) {
+func (a api) GetDeliveryLogStream(ctx context.Context, req deliveryapi.GetDeliveryLogStreamRequestObject) (deliveryapi.GetDeliveryLogStreamResponseObject, error) {
 	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
 	if err != nil {
 		return nil, err
@@ -118,7 +119,7 @@ func deliveryLogEvent(e code.DeliveryLogEvent) (serverEvent, error) {
 	case code.LogEventState, code.LogEventEnd:
 		return serverEvent{name: string(e.Kind), data: delivery(e.Delivery)}, nil
 	case code.LogEventRoots:
-		return serverEvent{name: string(e.Kind), data: DeliveryRoots{Roots: mapAll(e.Roots, deliveryRoot)}}, nil
+		return serverEvent{name: string(e.Kind), data: deliveryapi.DeliveryRoots{Roots: mapAll(e.Roots, deliveryRoot)}}, nil
 	case code.LogEventLines:
 		return serverEvent{name: string(e.Kind), id: e.Sent.String(), data: deliveryLogLines(e.Lines)}, nil
 	}
@@ -126,8 +127,8 @@ func deliveryLogEvent(e code.DeliveryLogEvent) (serverEvent, error) {
 }
 
 // deliveryLogLines are a log's new lines as the API shows them: their text as UTF-8.
-func deliveryLogLines(l code.LogLines) DeliveryLogLines {
-	out := DeliveryLogLines{Root: l.Root, Container: l.Container, FromLine: l.FromLine, Lines: make([]string, 0, len(l.Lines))}
+func deliveryLogLines(l code.LogLines) deliveryapi.DeliveryLogLines {
+	out := deliveryapi.DeliveryLogLines{Root: l.Root, Container: l.Container, FromLine: l.FromLine, Lines: make([]string, 0, len(l.Lines))}
 	for _, line := range l.Lines {
 		out.Lines = append(out.Lines, strings.ToValidUTF8(line.Text, "\uFFFD"))
 	}

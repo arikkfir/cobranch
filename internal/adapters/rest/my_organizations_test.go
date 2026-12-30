@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/orgs"
 	"cobranch.dev/internal/services/orgs/orgstest"
@@ -44,7 +45,7 @@ func TestMyOrganizationsTagged(t *testing.T) {
 		{name: "a member who may no longer read it", viewer: maxim, method: "GET", path: fixed("/v1/me/organizations"), wantStatus: 200,
 			before: func(f *orgFixture) { f.store.Grants = nil },
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[struct{ Organizations []Organization }](t, body); len(got.Organizations) != 0 {
+				if got := decode[struct{ Organizations []commonapi.Organization }](t, body); len(got.Organizations) != 0 {
 					t.Errorf("organizations = %s; want none", body)
 				}
 			}},
@@ -178,7 +179,7 @@ func TestMyOrganizationsWaitForAChange(t *testing.T) {
 					t.Fatalf("status after the change = %d; want 200: %s", rec.Code, rec.Body)
 				}
 				var got []string
-				for _, o := range decode[struct{ Organizations []Organization }](t, rec.Body.Bytes()).Organizations {
+				for _, o := range decode[struct{ Organizations []commonapi.Organization }](t, rec.Body.Bytes()).Organizations {
 					got = append(got, o.Name)
 				}
 				if !slices.Equal(got, tt.want) {

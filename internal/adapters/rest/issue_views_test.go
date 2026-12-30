@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/issuesapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/issues"
 )
@@ -53,7 +55,7 @@ func viewNames(want ...string) func(t *testing.T, f *orgFixture, body []byte) {
 	return func(t *testing.T, _ *orgFixture, body []byte) {
 		t.Helper()
 		got := []string{}
-		for _, v := range decode[struct{ Views []IssueView }](t, body).Views {
+		for _, v := range decode[struct{ Views []issuesapi.IssueView }](t, body).Views {
 			got = append(got, v.Name)
 		}
 		if strings.Join(got, ",") != strings.Join(want, ",") {
@@ -68,7 +70,7 @@ func TestIssueViewsAPI(t *testing.T) {
 		{name: "the built-in views, then the shared ones", viewer: withView(true, olivia), method: http.MethodGet, path: fixed("/v1/orgs/acme/issue-views"),
 			wantStatus: 200, check: func(t *testing.T, f *orgFixture, body []byte) {
 				viewNames("All issues", "Board", "My issues", "Epics", "Todo")(t, f, body)
-				views := decode[struct{ Views []IssueView }](t, body).Views
+				views := decode[struct{ Views []issuesapi.IssueView }](t, body).Views
 				if !views[0].BuiltIn || views[0].Id != "all" || views[4].BuiltIn || views[4].Owner == nil || views[4].Owner.Id != f.max.User.ID {
 					t.Errorf("views = %s", body)
 				}
@@ -81,7 +83,7 @@ func TestIssueViewsAPI(t *testing.T) {
 			body: `{"name":"Mine, by priority","definition":{"layout":"board","sort":["-priority"],` +
 				`"filter":{"conditions":[{"property":"assignee","operator":"is","values":["me"]}]}}}`,
 			wantStatus: 201, wantHeader: http.Header{"Etag": {`"1"`}}, check: func(t *testing.T, f *orgFixture, body []byte) {
-				v := decode[IssueView](t, body)
+				v := decode[issuesapi.IssueView](t, body)
 				d := v.Definition
 				if v.Shared || v.Pinned || v.Version != 1 || *d.Layout != "board" || len(*d.GroupBy) != 1 || (*d.GroupBy)[0] != "status" ||
 					strings.Join(*d.Sort, ",") != "-priority" || strings.Join(*(*d.Filter.Conditions)[0].Values, ",") != "me" {
@@ -121,14 +123,14 @@ func TestIssueViewGroupLayoutAPI(t *testing.T) {
 		{name: "a table drawn as a tree that shows its empty groups", viewer: developer, method: http.MethodPost, path: fixed("/v1/orgs/acme/issue-views"),
 			body:       `{"name":"Tree","definition":{"groupBy":["status","assignee"],"groupLayout":"tree","emptyGroupsShown":true}}`,
 			wantStatus: 201, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				d := decode[IssueView](t, body).Definition
+				d := decode[issuesapi.IssueView](t, body).Definition
 				if *d.GroupLayout != "tree" || !*d.EmptyGroupsShown {
 					t.Errorf("view = %s", body)
 				}
 			}},
 		{name: "a view that names no group layout draws separate grids", viewer: developer, method: http.MethodPost, path: fixed("/v1/orgs/acme/issue-views"),
 			body: `{"name":"Grids","definition":{"groupBy":["status"]}}`, wantStatus: 201, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				d := decode[IssueView](t, body).Definition
+				d := decode[issuesapi.IssueView](t, body).Definition
 				if *d.GroupLayout != "grids" || *d.EmptyGroupsShown {
 					t.Errorf("view = %s", body)
 				}
@@ -151,7 +153,7 @@ func TestIssuesOfAViewAPI(t *testing.T) {
 	counted := func(groupBy string, want int) func(t *testing.T, f *orgFixture, body []byte) {
 		return func(t *testing.T, _ *orgFixture, body []byte) {
 			t.Helper()
-			if got := decode[IssueGroups](t, body); got.Count != want || len(got.Groups) != want || len(got.GroupBy) != 1 || string(got.GroupBy[0]) != groupBy {
+			if got := decode[issuesapi.IssueGroups](t, body); got.Count != want || len(got.Groups) != want || len(got.GroupBy) != 1 || string(got.GroupBy[0]) != groupBy {
 				t.Errorf("groups = %s, want %d issues, each in a group of its own by %s", body, want, groupBy)
 			}
 		}
@@ -161,7 +163,7 @@ func TestIssuesOfAViewAPI(t *testing.T) {
 		{name: "listed, naming their groups", viewer: viewer, method: http.MethodGet, path: of(list, ""), wantStatus: 200,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
 				issuesListed("ACME-3")(t, f, body)
-				if got := decode[struct{ Issues []Issue }](t, body).Issues; got[0].Group == nil || strings.Join(*got[0].Group, ",") != "none" {
+				if got := decode[struct{ Issues []commonapi.Issue }](t, body).Issues; got[0].Group == nil || strings.Join(*got[0].Group, ",") != "none" {
 					t.Errorf("issues = %s, want ACME-3 in nobody's group", body)
 				}
 			}},
@@ -190,7 +192,7 @@ func TestChangeIssueViewAPI(t *testing.T) {
 		{name: "its owner renames it and changes its sort, keeping its filter", viewer: withView(false, maxim), method: http.MethodPatch, path: viewPath(""),
 			body: `{"name":"Todo, urgent first","definition":{"sort":["-priority"]}}`, header: mergePatchAt(`"1"`), wantStatus: 200,
 			wantHeader: http.Header{"Etag": {`"2"`}}, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				v := decode[IssueView](t, body)
+				v := decode[issuesapi.IssueView](t, body)
 				d := v.Definition
 				if v.Name != "Todo, urgent first" || strings.Join(*d.Sort, ",") != "-priority" || len(*d.Filter.Conditions) != 1 || len(*d.GroupBy) != 1 {
 					t.Errorf("view = %s", body)
@@ -199,7 +201,7 @@ func TestChangeIssueViewAPI(t *testing.T) {
 		{name: "its owner draws it as a tree, keeping the rest", viewer: withView(false, maxim), method: http.MethodPatch, path: viewPath(""),
 			body: `{"definition":{"groupLayout":"tree","emptyGroupsShown":true}}`, header: mergePatchAt(`"1"`), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				d := decode[IssueView](t, body).Definition
+				d := decode[issuesapi.IssueView](t, body).Definition
 				if *d.GroupLayout != "tree" || !*d.EmptyGroupsShown || len(*d.Filter.Conditions) != 1 || len(*d.GroupBy) != 1 {
 					t.Errorf("view = %s", body)
 				}
@@ -239,22 +241,22 @@ func TestPinIssueViewAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "someone pins a shared view", viewer: withView(true, olivia), method: http.MethodPut, path: viewPath("/pin"), wantStatus: 200,
 			wantHeader: http.Header{"Etag": {`"1-pinned"`}}, check: func(t *testing.T, f *orgFixture, body []byte) {
-				if v := decode[IssueView](t, body); !v.Pinned {
+				if v := decode[issuesapi.IssueView](t, body); !v.Pinned {
 					t.Errorf("view = %s, want it pinned", body)
 				}
-				if v := decode[IssueView](t, f.call(&f.max, http.MethodGet, viewPath("")(f), "").Body.Bytes()); v.Pinned {
+				if v := decode[issuesapi.IssueView](t, f.call(&f.max, http.MethodGet, viewPath("")(f), "").Body.Bytes()); v.Pinned {
 					t.Errorf("Max's view = %+v, want it not pinned for Max", v)
 				}
 			}},
 		{name: "and unpins it", viewer: pinnedBy(withView(true, olivia)), method: http.MethodDelete, path: viewPath("/pin"), wantStatus: 204,
 			check: func(t *testing.T, f *orgFixture, _ []byte) {
-				if v := decode[IssueView](t, f.call(&f.olivia, http.MethodGet, viewPath("")(f), "").Body.Bytes()); v.Pinned {
+				if v := decode[issuesapi.IssueView](t, f.call(&f.olivia, http.MethodGet, viewPath("")(f), "").Body.Bytes()); v.Pinned {
 					t.Errorf("view = %+v, want it not pinned", v)
 				}
 			}},
 		{name: "a pinned view's list says so", viewer: pinnedBy(withView(true, olivia)), method: http.MethodGet, path: fixed("/v1/orgs/acme/issue-views"),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if views := decode[struct{ Views []IssueView }](t, body).Views; len(views) != 5 || !views[4].Pinned || views[0].Pinned {
+				if views := decode[struct{ Views []issuesapi.IssueView }](t, body).Views; len(views) != 5 || !views[4].Pinned || views[0].Pinned {
 					t.Errorf("views = %s, want Todo alone pinned", body)
 				}
 			}},

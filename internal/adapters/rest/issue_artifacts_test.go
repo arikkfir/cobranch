@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/issuesapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/orgs/orgstest"
 )
@@ -52,7 +53,7 @@ func TestIssueArtifactsAPI(t *testing.T) {
 	}
 	listing := func(readable, manageable bool) func(*testing.T, *orgFixture, []byte) {
 		return func(t *testing.T, f *orgFixture, body []byte) {
-			got := decode[struct{ Artifacts []IssueArtifact }](t, body).Artifacts
+			got := decode[struct{ Artifacts []issuesapi.IssueArtifact }](t, body).Artifacts
 			if len(got) != 1 || got[0].Id != planID || got[0].Title != "Plan" || got[0].Readable != readable || got[0].Manageable != manageable ||
 				got[0].AttachedBy == nil || got[0].AttachedBy.Id != f.max.User.ID || got[0].Version != 1 {
 				t.Errorf("artifacts = %s", body)
@@ -67,7 +68,7 @@ func TestIssueArtifactsAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "its owner attaches one open", viewer: withPlan(&planID, maxim), method: http.MethodPost, path: fixed(list), bodyOf: attaching(`,"openToReaders":true`),
 			wantStatus: 201, wantHeader: http.Header{"Etag": {`"1"`}}, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if a := decode[IssueArtifact](t, body); a.Id != planID || !a.OpenToReaders || !a.Readable || !a.Manageable {
+				if a := decode[issuesapi.IssueArtifact](t, body); a.Id != planID || !a.OpenToReaders || !a.Readable || !a.Manageable {
 					t.Errorf("artifact = %s", body)
 				}
 			}},
@@ -97,7 +98,7 @@ func TestChangeIssueArtifactAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "its owner opens one", viewer: onIssue(&planID, false, maxim), method: http.MethodPatch, path: one, header: mergePatchAt(`"1"`), body: `{"openToReaders":true}`,
 			wantStatus: 200, wantHeader: http.Header{"Etag": {`"2"`}}, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if a := decode[IssueArtifact](t, body); !a.OpenToReaders || a.Version != 2 {
+				if a := decode[issuesapi.IssueArtifact](t, body); !a.OpenToReaders || a.Version != 2 {
 					t.Errorf("artifact = %s", body)
 				}
 			}},

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 
+	"cobranch.dev/internal/adapters/rest/orgsapi"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/overview"
@@ -11,7 +12,7 @@ import (
 
 // GetOrganizationToday answers what the organization's work comes to right now, or 304 while the caller holds that
 // answer, after waiting for it to change as wait asks.
-func (a api) GetOrganizationToday(ctx context.Context, req GetOrganizationTodayRequestObject) (GetOrganizationTodayResponseObject, error) {
+func (a api) GetOrganizationToday(ctx context.Context, req orgsapi.GetOrganizationTodayRequestObject) (orgsapi.GetOrganizationTodayResponseObject, error) {
 	v, org, waits, err := a.orgList(ctx, req.Org, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -26,22 +27,22 @@ func (a api) GetOrganizationToday(ctx context.Context, req GetOrganizationTodayR
 	}, func(ctx context.Context) (<-chan overview.Today, error) {
 		todays, err := a.overview.FollowToday(ctx, v, org.ID, q)
 		return todays, fail(err, "organization")
-	}, func(today overview.Today) (GetOrganizationTodayResponseObject, bool, error) {
-		out := GetOrganizationToday200JSONResponse{Body: organizationToday(today)}
+	}, func(today overview.Today) (orgsapi.GetOrganizationTodayResponseObject, bool, error) {
+		out := orgsapi.GetOrganizationToday200JSONResponse{Body: organizationToday(today)}
 		if today.Branches.Next != "" {
 			link := todayLink(req.Params, today.Branches.Next)
 			out.Headers.Link = &link
 		}
 		return listAnswer("today", out.Body, req.Params.IfNoneMatch,
-			func(etag string) GetOrganizationTodayResponseObject { out.Headers.ETag = etag; return out },
-			func(etag string) GetOrganizationTodayResponseObject {
-				return GetOrganizationToday304Response{Headers: GetOrganizationToday304ResponseHeaders{ETag: etag}}
+			func(etag string) orgsapi.GetOrganizationTodayResponseObject { out.Headers.ETag = etag; return out },
+			func(etag string) orgsapi.GetOrganizationTodayResponseObject {
+				return orgsapi.GetOrganizationToday304Response{Headers: orgsapi.GetOrganizationToday304ResponseHeaders{ETag: etag}}
 			})
 	})
 }
 
 // todayLink is the Link header that names the page after next of what params asked for.
-func todayLink(params GetOrganizationTodayParams, next string) string {
+func todayLink(params orgsapi.GetOrganizationTodayParams, next string) string {
 	query := url.Values{"cursor": {next}}
 	if params.Zone != nil {
 		query.Set("zone", *params.Zone)
@@ -53,30 +54,30 @@ func todayLink(params GetOrganizationTodayParams, next string) string {
 }
 
 // organizationToday is t as the API shows it.
-func organizationToday(t overview.Today) OrganizationToday {
-	out := OrganizationToday{
-		Moving: MovingBranches{Count: t.Branches.Count, NeedsViewerCount: t.Branches.NeedsViewerCount,
-			Branches: mapAll(t.Branches.Branches, func(b code.Attention) MovingBranch { return movingBranch(b, t.BranchIssues[b.ID]) })},
-		Landed: LandedBranches{Count: t.Landed.Count, Branches: mapAll(t.Landed.Branches, branchSummary)},
-		Mains: mapAll(t.Mains, func(m overview.RepositoryMain) RepositoryMain {
-			return RepositoryMain{Repository: m.Repo, Main: mainStanding(m.Main)}
+func organizationToday(t overview.Today) orgsapi.OrganizationToday {
+	out := orgsapi.OrganizationToday{
+		Moving: orgsapi.MovingBranches{Count: t.Branches.Count, NeedsViewerCount: t.Branches.NeedsViewerCount,
+			Branches: mapAll(t.Branches.Branches, func(b code.Attention) orgsapi.MovingBranch { return movingBranch(b, t.BranchIssues[b.ID]) })},
+		Landed: orgsapi.LandedBranches{Count: t.Landed.Count, Branches: mapAll(t.Landed.Branches, branchSummary)},
+		Mains: mapAll(t.Mains, func(m overview.RepositoryMain) orgsapi.RepositoryMain {
+			return orgsapi.RepositoryMain{Repository: m.Repo, Main: mainStanding(m.Main)}
 		}),
-		Answered: Answered{ReviewCount: t.Answered.ReviewCount, PlanCount: t.Answered.PlanCount, QuestionCount: t.Answered.QuestionCount,
+		Answered: orgsapi.Answered{ReviewCount: t.Answered.ReviewCount, PlanCount: t.Answered.PlanCount, QuestionCount: t.Answered.QuestionCount,
 			MergedBranchCount: t.Answered.MergedBranchCount},
 	}
 	if t.Issues != nil {
-		out.Issues = &WaitingIssues{Count: t.Issues.Count, Issues: mapAll(t.Issues.Issues, func(w issues.WaitingIssue) WaitingIssue {
-			return WaitingIssue{Issue: issueOf(w.Issue), Question: optional(w.Question)}
+		out.Issues = &orgsapi.WaitingIssues{Count: t.Issues.Count, Issues: mapAll(t.Issues.Issues, func(w issues.WaitingIssue) orgsapi.WaitingIssue {
+			return orgsapi.WaitingIssue{Issue: issueOf(w.Issue), Question: optional(w.Question)}
 		})}
 	}
 	return out
 }
 
 // movingBranch is b, which works on linked, as the API shows it.
-func movingBranch(b code.Attention, linked []issues.RelatedIssue) MovingBranch {
-	out := MovingBranch{Repository: b.Repo, Branch: branch(b.Branch), Issues: mapAll(linked, relatedIssue)}
+func movingBranch(b code.Attention, linked []issues.RelatedIssue) orgsapi.MovingBranch {
+	out := orgsapi.MovingBranch{Repository: b.Repo, Branch: branch(b.Branch), Issues: mapAll(linked, relatedIssue)}
 	if b.Need != "" {
-		need := MovingBranchNeed(b.Need)
+		need := orgsapi.MovingBranchNeed(b.Need)
 		out.Need = &need
 	}
 	return out

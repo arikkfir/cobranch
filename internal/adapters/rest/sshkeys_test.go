@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"golang.org/x/crypto/ssh"
 
+	"cobranch.dev/internal/adapters/rest/accountapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/auth/authtest"
 )
@@ -81,7 +82,7 @@ func checkSSHKeys(key ssh.PublicKey) func(t *testing.T, service *auth.Service, a
 	return func(t *testing.T, _ *auth.Service, _ auth.Authentication, body []byte) {
 		t.Helper()
 		got := decode[struct {
-			SSHKeys []SSHKey `json:"sshKeys"`
+			SSHKeys []accountapi.SSHKey `json:"sshKeys"`
 		}](t, body)
 		if len(got.SSHKeys) != 1 || got.SSHKeys[0].Name != "Old laptop" || got.SSHKeys[0].PublicKey != authtest.AuthorizedKey(key, "") ||
 			got.SSHKeys[0].Fingerprint != ssh.FingerprintSHA256(key) || got.SSHKeys[0].LastUsedAt != nil {
@@ -94,7 +95,7 @@ func checkSSHKeys(key ssh.PublicKey) func(t *testing.T, service *auth.Service, a
 func checkAdded(key ssh.PublicKey, name string) func(t *testing.T, service *auth.Service, alice auth.Authentication, body []byte) {
 	return func(t *testing.T, service *auth.Service, alice auth.Authentication, body []byte) {
 		t.Helper()
-		got := decode[SSHKey](t, body)
+		got := decode[accountapi.SSHKey](t, body)
 		if got.Name != name || got.Fingerprint != ssh.FingerprintSHA256(key) || got.PublicKey != authtest.AuthorizedKey(key, "") ||
 			strings.Contains(got.PublicKey, "alice@") {
 			t.Errorf("added = %s, want %s named %q", body, ssh.FingerprintSHA256(key), name)

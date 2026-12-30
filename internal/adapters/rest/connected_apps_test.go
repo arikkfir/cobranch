@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/auth/authtest"
 	"cobranch.dev/internal/services/code"
@@ -55,8 +56,8 @@ func TestMyConnectedApps(t *testing.T) {
 		{name: "list as anonymous", method: "GET", path: fixedPath("/v1/me/connected-apps"), wantStatus: 401, wantCode: "auth.unauthenticated"},
 		{name: "list as Alice", viewer: sessionViewer, method: "GET", path: fixedPath("/v1/me/connected-apps"), wantStatus: 200,
 			check: func(t *testing.T, _ *authtest.Store, body []byte) {
-				got := decode[struct{ ConnectedApps []ConnectedApp }](t, body)
-				if len(got.ConnectedApps) != 1 || got.ConnectedApps[0].App.Name != "Claude" || got.ConnectedApps[0].Access != ConnectedAppRead ||
+				got := decode[struct{ ConnectedApps []commonapi.ConnectedApp }](t, body)
+				if len(got.ConnectedApps) != 1 || got.ConnectedApps[0].App.Name != "Claude" || got.ConnectedApps[0].Access != commonapi.ConnectedAppAccessRead ||
 					got.ConnectedApps[0].OrganizationIDs == nil || len(*got.ConnectedApps[0].OrganizationIDs) != 1 || got.ConnectedApps[0].LastUsedAt == nil ||
 					got.ConnectedApps[0].Person != nil {
 					t.Errorf("connected apps = %s", body)
@@ -132,9 +133,9 @@ func TestOrganizationConnectedApps(t *testing.T) {
 				checkBody(t, rec, "", tt.wantCode)
 				return
 			}
-			got := decode[struct{ ConnectedApps []ConnectedApp }](t, rec.Body.Bytes())
+			got := decode[struct{ ConnectedApps []commonapi.ConnectedApp }](t, rec.Body.Bytes())
 			if len(got.ConnectedApps) != 1 || got.ConnectedApps[0].Person == nil || got.ConnectedApps[0].Person.DisplayName != "Max" ||
-				orEmpty(got.ConnectedApps[0].Person.Username) != "max" || got.ConnectedApps[0].Access != ConnectedAppWrite ||
+				orEmpty(got.ConnectedApps[0].Person.Username) != "max" || got.ConnectedApps[0].Access != commonapi.ConnectedAppAccessWrite ||
 				got.ConnectedApps[0].OrganizationIDs != nil || rec.Header().Get("ETag") == "" {
 				t.Errorf("connected apps = %s", rec.Body)
 			}
@@ -149,16 +150,16 @@ func TestAppBesideTheActor(t *testing.T) {
 	tests := []struct {
 		name string
 		app  auth.OAuthClient
-		want *App
+		want *commonapi.App
 	}{
-		{name: "through Claude", app: claudeApp, want: &App{Id: claudeApp.ID, Name: "Claude"}},
+		{name: "through Claude", app: claudeApp, want: &commonapi.App{Id: claudeApp.ID, Name: "Claude"}},
 		{name: "without an app"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			a := activity(code.Activity{ID: uuid.New(), At: now, Kind: code.ActivityCreated, Actor: code.Actor{ID: uuid.New(), DisplayName: "Alice", Kind: "user", App: tt.app}})
 			e := issueEvent(issues.Event{ID: uuid.New(), Kind: "issue.created", At: now, App: tt.app})
-			for what, got := range map[string]*App{"the activity": a.App, "the issue's event": e.App} {
+			for what, got := range map[string]*commonapi.App{"the activity": a.App, "the issue's event": e.App} {
 				if (got == nil) != (tt.want == nil) || (got != nil && *got != *tt.want) {
 					t.Errorf("%s shows app %+v, want %+v", what, got, tt.want)
 				}
@@ -172,11 +173,11 @@ func TestConnectedAppAccess(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		access auth.OAuthAccess
-		want   ConnectedAppAccess
+		want   commonapi.ConnectedAppAccess
 	}{
-		{auth.OAuthRead, ConnectedAppRead},
-		{auth.OAuthWrite, ConnectedAppWrite},
-		{auth.OAuthAdminister, ConnectedAppAdminister},
+		{auth.OAuthRead, commonapi.ConnectedAppAccessRead},
+		{auth.OAuthWrite, commonapi.ConnectedAppAccessWrite},
+		{auth.OAuthAdminister, commonapi.ConnectedAppAccessAdminister},
 	}
 	for _, tt := range tests {
 		t.Run(string(tt.access), func(t *testing.T) {

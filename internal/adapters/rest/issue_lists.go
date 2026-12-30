@@ -11,13 +11,15 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/issuesapi"
 	"cobranch.dev/internal/services/issues"
 )
 
 // listParams are the parameters listIssues and listIssueGroups share.
 type listParams struct {
 	view       *string
-	filter     *IssueFilter
+	filter     *issuesapi.IssueFilter
 	groupBy    *string
 	sort       *string
 	repository *uuid.UUID
@@ -92,7 +94,7 @@ func sortNames(sort []issues.SortKey) []string {
 }
 
 // filterOf is a filter the API takes, for the domain.
-func filterOf(f IssueFilter) issues.Filter {
+func filterOf(f issuesapi.IssueFilter) issues.Filter {
 	out := issues.Filter{}
 	if f.Match != nil {
 		out.Match = issues.Match(*f.Match)
@@ -110,25 +112,25 @@ func filterOf(f IssueFilter) issues.Filter {
 }
 
 // issueFilter is f as the API shows it.
-func issueFilter(f issues.Filter) IssueFilter {
-	match := IssueFilterMatch(f.Match)
+func issueFilter(f issues.Filter) issuesapi.IssueFilter {
+	match := issuesapi.IssueFilterMatch(f.Match)
 	if match == "" {
-		match = IssueFilterMatchAll
+		match = issuesapi.IssueFilterMatchAll
 	}
-	conditions := []IssueCondition{}
+	conditions := []issuesapi.IssueCondition{}
 	for _, c := range f.Conditions {
 		values := c.Values
 		if values == nil {
 			values = []string{}
 		}
-		conditions = append(conditions, IssueCondition{Property: IssueConditionProperty(c.Property), Operator: IssueConditionOperator(c.Operator), Values: &values})
+		conditions = append(conditions, issuesapi.IssueCondition{Property: issuesapi.IssueConditionProperty(c.Property), Operator: issuesapi.IssueConditionOperator(c.Operator), Values: &values})
 	}
-	return IssueFilter{Match: &match, Conditions: &conditions}
+	return issuesapi.IssueFilter{Match: &match, Conditions: &conditions}
 }
 
 // ListIssues lists a page of the organization's issues, and links the next, or 304 while the caller holds that page,
 // after waiting for it to change as wait asks.
-func (a api) ListIssues(ctx context.Context, req ListIssuesRequestObject) (ListIssuesResponseObject, error) {
+func (a api) ListIssues(ctx context.Context, req issuesapi.ListIssuesRequestObject) (issuesapi.ListIssuesResponseObject, error) {
 	v, org, waits, err := a.orgList(ctx, req.Org, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -144,8 +146,8 @@ func (a api) ListIssues(ctx context.Context, req ListIssuesRequestObject) (ListI
 	}, func(ctx context.Context) (<-chan issues.Page, error) {
 		pages, err := a.issues.FollowList(ctx, v, org.ID, list)
 		return pages, failView(err)
-	}, func(page issues.Page) (ListIssuesResponseObject, bool, error) {
-		out := ListIssues200JSONResponse{}
+	}, func(page issues.Page) (issuesapi.ListIssuesResponseObject, bool, error) {
+		out := issuesapi.ListIssues200JSONResponse{}
 		out.Body.Issues = mapAll(page.Issues, issueOf)
 		if page.Next != "" {
 			next, err := nextIssues(p, page.Next)
@@ -160,7 +162,7 @@ func (a api) ListIssues(ctx context.Context, req ListIssuesRequestObject) (ListI
 			return nil, false, err
 		}
 		if matches(p.IfNoneMatch, etag) {
-			return ListIssues304Response{Headers: ListIssues304ResponseHeaders{ETag: etag}}, true, nil
+			return issuesapi.ListIssues304Response{Headers: issuesapi.ListIssues304ResponseHeaders{ETag: etag}}, true, nil
 		}
 		out.Headers.ETag = etag
 		return out, false, nil
@@ -168,7 +170,7 @@ func (a api) ListIssues(ctx context.Context, req ListIssuesRequestObject) (ListI
 }
 
 // nextIssues is the query of the page after the one p asked for, which starts at cursor.
-func nextIssues(p ListIssuesParams, cursor string) (url.Values, error) {
+func nextIssues(p issuesapi.ListIssuesParams, cursor string) (url.Values, error) {
 	next := url.Values{"cursor": {cursor}}
 	if p.Filter != nil {
 		filter, err := json.Marshal(p.Filter)
@@ -196,7 +198,7 @@ func nextIssues(p ListIssuesParams, cursor string) (url.Values, error) {
 
 // ListIssueGroups counts the issues of a list in all and in each of its groups, or answers 304 while the caller
 // holds those counts, after waiting for them to change as wait asks.
-func (a api) ListIssueGroups(ctx context.Context, req ListIssueGroupsRequestObject) (ListIssueGroupsResponseObject, error) {
+func (a api) ListIssueGroups(ctx context.Context, req issuesapi.ListIssueGroupsRequestObject) (issuesapi.ListIssueGroupsResponseObject, error) {
 	v, org, waits, err := a.orgList(ctx, req.Org, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -209,34 +211,34 @@ func (a api) ListIssueGroups(ctx context.Context, req ListIssueGroupsRequestObje
 	}, func(ctx context.Context) (<-chan issues.Groups, error) {
 		groups, err := a.issues.FollowGroups(ctx, v, org.ID, list)
 		return groups, failView(err)
-	}, func(groups issues.Groups) (ListIssueGroupsResponseObject, bool, error) {
-		body := IssueGroups{Count: groups.Count, GroupBy: []IssueGroupProperty{}, Groups: mapAll(groups.Groups, issueGroupOf)}
+	}, func(groups issues.Groups) (issuesapi.ListIssueGroupsResponseObject, bool, error) {
+		body := issuesapi.IssueGroups{Count: groups.Count, GroupBy: []issuesapi.IssueGroupProperty{}, Groups: mapAll(groups.Groups, issueGroupOf)}
 		for _, p := range groups.GroupBy {
-			body.GroupBy = append(body.GroupBy, IssueGroupProperty(p))
+			body.GroupBy = append(body.GroupBy, issuesapi.IssueGroupProperty(p))
 		}
 		etag, err := bodyTag("issue groups", body, nil)
 		if err != nil {
 			return nil, false, err
 		}
 		if matches(p.IfNoneMatch, etag) {
-			return ListIssueGroups304Response{Headers: ListIssueGroups304ResponseHeaders{ETag: etag}}, true, nil
+			return issuesapi.ListIssueGroups304Response{Headers: issuesapi.ListIssueGroups304ResponseHeaders{ETag: etag}}, true, nil
 		}
-		return ListIssueGroups200JSONResponse{Body: body, Headers: ListIssueGroups200ResponseHeaders{ETag: etag}}, false, nil
+		return issuesapi.ListIssueGroups200JSONResponse{Body: body, Headers: issuesapi.ListIssueGroups200ResponseHeaders{ETag: etag}}, false, nil
 	})
 }
 
 // issueGroupOf is g as the API shows it.
-func issueGroupOf(g issues.Group) IssueGroup {
-	out := IssueGroup{Value: g.Value, Count: g.Count, Epic: issueEpic(g.Epic)}
+func issueGroupOf(g issues.Group) issuesapi.IssueGroup {
+	out := issuesapi.IssueGroup{Value: g.Value, Count: g.Count, Epic: issueEpic(g.Epic)}
 	if p := g.Principal; p != nil {
-		out.Principal = &Principal{Id: p.ID, DisplayName: p.DisplayName, Username: optional(p.Username)}
+		out.Principal = &commonapi.Principal{Id: p.ID, DisplayName: p.DisplayName, Username: optional(p.Username)}
 	}
 	if l := g.Label; l != nil {
 		label := issueLabel(*l)
 		out.Label = &label
 	}
 	if r := g.Repository; r != nil {
-		out.Repository = &IssueRepository{Id: r.ID, Slug: r.Slug, Name: r.Name}
+		out.Repository = &commonapi.IssueRepository{Id: r.ID, Slug: r.Slug, Name: r.Name}
 	}
 	if len(g.Groups) > 0 {
 		groups := mapAll(g.Groups, issueSubgroupOf)
@@ -246,7 +248,7 @@ func issueGroupOf(g issues.Group) IssueGroup {
 }
 
 // issueSubgroupOf is g, a group's group, as the API shows it.
-func issueSubgroupOf(g issues.Group) IssueSubgroup {
+func issueSubgroupOf(g issues.Group) issuesapi.IssueSubgroup {
 	group := issueGroupOf(g)
-	return IssueSubgroup{Value: group.Value, Count: group.Count, Principal: group.Principal, Label: group.Label, Repository: group.Repository, Epic: group.Epic}
+	return issuesapi.IssueSubgroup{Value: group.Value, Count: group.Count, Principal: group.Principal, Label: group.Label, Repository: group.Repository, Epic: group.Epic}
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/issues"
@@ -44,9 +45,9 @@ func TestAssignIssueToAgentAPI(t *testing.T) {
 		{name: "a member assigns an agent", viewer: withIssues(maxim), method: http.MethodPatch, path: fixed("/v1/orgs/acme/issues/1"),
 			bodyOf: func(f *orgFixture) string { return `{"assigneeID":"` + f.scout.ID.String() + `"}` }, header: mergePatchAt(`"1-ACME"`),
 			wantStatus: 200, wantHeader: http.Header{"Etag": {`"2-ACME-4-queued-d1-vrq6uzm"`}}, check: func(t *testing.T, f *orgFixture, body []byte) {
-				i := decode[Issue](t, body)
+				i := decode[commonapi.Issue](t, body)
 				if i.Assignee == nil || i.Assignee.Id != f.scout.ID || i.Task == nil || i.Task.Number != 4 || i.Task.State != "queued" ||
-					i.Drive == nil || i.Drive.State != DriveStatePlanning {
+					i.Drive == nil || i.Drive.State != commonapi.DriveStatePlanning {
 					t.Errorf("issue = %s", body)
 				}
 				task, err := f.agentStore.Task(context.Background(), f.acme.ID, 4)
@@ -56,7 +57,7 @@ func TestAssignIssueToAgentAPI(t *testing.T) {
 			}},
 		{name: "its task shows on the issue", viewer: withScoutsIssue(maxim), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/1"),
 			wantStatus: 200, wantHeader: http.Header{"Etag": {`"2-ACME-4-queued-d1-vrq6uzm"`}}, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if i := decode[Issue](t, body); i.Task == nil || i.Task.Number != 4 {
+				if i := decode[commonapi.Issue](t, body); i.Task == nil || i.Task.Number != 4 {
 					t.Errorf("issue = %s", body)
 				}
 			}},
@@ -69,7 +70,7 @@ func TestAssignIssueToAgentAPI(t *testing.T) {
 		{name: "reassigning cancels the task", viewer: withScoutsIssue(maxim), method: http.MethodPatch, path: fixed("/v1/orgs/acme/issues/1"),
 			bodyOf: func(f *orgFixture) string { return `{"assigneeID":"` + f.max.User.ID.String() + `"}` }, header: mergePatchAt("*"),
 			wantStatus: 200, wantHeader: http.Header{"Etag": {`"3-ACME-vrq6uzm"`}}, check: func(t *testing.T, f *orgFixture, body []byte) {
-				if i := decode[Issue](t, body); i.Task != nil || i.Drive != nil {
+				if i := decode[commonapi.Issue](t, body); i.Task != nil || i.Drive != nil {
 					t.Errorf("issue = %s, want no task and no drive", body)
 				}
 				if task, err := f.agentStore.Task(context.Background(), f.acme.ID, 4); err != nil || task.State != agents.TaskCancelled {

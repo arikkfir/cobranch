@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/jobsapi"
 	"cobranch.dev/internal/adapters/server"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
@@ -44,16 +45,16 @@ func TestRunLogsAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "a Reader reads a run's logs, the checkout's first", viewer: withLogs(maxReading), method: http.MethodGet, path: fixed(runsPath + "/1/logs"),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[RunLogs](t, body)
+				got := decode[jobsapi.RunLogs](t, body)
 				if len(got.Logs) != 2 || got.Logs[0].Container != "cobranch-checkout" || got.Logs[0].Text != "checked out\n" || got.Logs[0].Times == nil ||
 					len(*got.Logs[0].Times) != 1 || (*got.Logs[0].Times)[0].Format(time.RFC3339Nano) != checkedOutAt ||
-					got.Logs[1] != (RunLog{Container: "main", Text: "go build\nbuilt �\n"}) {
+					got.Logs[1] != (jobsapi.RunLog{Container: "main", Text: "go build\nbuilt �\n"}) {
 					t.Errorf("logs = %s", body)
 				}
 			}},
 		{name: "none of a run that hasn't started", viewer: withLogs(maxReading), method: http.MethodGet, path: fixed(runsPath + "/3/logs"),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[RunLogs](t, body); got.Logs == nil || len(got.Logs) != 0 {
+				if got := decode[jobsapi.RunLogs](t, body); got.Logs == nil || len(got.Logs) != 0 {
 					t.Errorf("logs = %s, want an empty list", body)
 				}
 			}},
@@ -80,9 +81,9 @@ func TestRunLogsAPI(t *testing.T) {
 			}},
 		{name: "every container's last line, with its time", viewer: withLogs(maxReading), method: http.MethodGet, path: fixed(runsPath + "/1/logs?lineCount=1"),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[RunLogs](t, body)
+				got := decode[jobsapi.RunLogs](t, body)
 				if len(got.Logs) != 2 || got.Logs[0].Text != "checked out\n" || got.Logs[0].Times == nil || len(*got.Logs[0].Times) != 1 ||
-					got.Logs[1] != (RunLog{Container: "main", Text: "built �\n"}) {
+					got.Logs[1] != (jobsapi.RunLog{Container: "main", Text: "built �\n"}) {
 					t.Errorf("logs = %s, want each one's last line", body)
 				}
 			}},
@@ -103,16 +104,16 @@ func TestRunStepsAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "a Reader reads an ended run's steps as they were kept", viewer: withLogs(maxReading), method: http.MethodGet, path: fixed(runsPath + "/1/steps"),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[RunSteps](t, body).Steps
-				if len(got) != 2 || got[0].Name != "cobranch-checkout" || got[0].State != RunStepStateSucceeded || got[0].EndedAt == nil ||
-					got[1].Name != "main" || got[1].State != RunStepStateFailed || got[1].ExitCode != 2 || got[1].Reason != "OOMKilled" ||
+				got := decode[jobsapi.RunSteps](t, body).Steps
+				if len(got) != 2 || got[0].Name != "cobranch-checkout" || got[0].State != jobsapi.RunStepStateSucceeded || got[0].EndedAt == nil ||
+					got[1].Name != "main" || got[1].State != jobsapi.RunStepStateFailed || got[1].ExitCode != 2 || got[1].Reason != "OOMKilled" ||
 					got[1].StartedAt == nil || got[1].StartedAt.Location() != time.UTC || got[1].EndedAt != nil {
 					t.Errorf("steps = %s", body)
 				}
 			}},
 		{name: "none of a run that hasn't started", viewer: withLogs(maxReading), method: http.MethodGet, path: fixed(runsPath + "/3/steps"),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[RunSteps](t, body); got.Steps == nil || len(got.Steps) != 0 {
+				if got := decode[jobsapi.RunSteps](t, body); got.Steps == nil || len(got.Steps) != 0 {
 					t.Errorf("steps = %s, want an empty list", body)
 				}
 			}},

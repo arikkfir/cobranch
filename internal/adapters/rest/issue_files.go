@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"time"
 
+	"cobranch.dev/internal/adapters/rest/issuesapi"
 	"cobranch.dev/internal/services/artifacts"
 	"cobranch.dev/internal/services/auth"
 )
@@ -49,7 +50,7 @@ func uploadSize(ctx context.Context) int64 {
 }
 
 // AddIssueFile adds a file to one of the organization's issues.
-func (a api) AddIssueFile(ctx context.Context, req AddIssueFileRequestObject) (AddIssueFileResponseObject, error) {
+func (a api) AddIssueFile(ctx context.Context, req issuesapi.AddIssueFileRequestObject) (issuesapi.AddIssueFileResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -63,7 +64,7 @@ func (a api) AddIssueFile(ctx context.Context, req AddIssueFileRequestObject) (A
 	if err != nil {
 		return nil, failIssue(err)
 	}
-	return AddIssueFile201JSONResponse{Body: issueArtifact(addedFile), Headers: AddIssueFile201ResponseHeaders{
+	return issuesapi.AddIssueFile201JSONResponse{Body: issueArtifact(addedFile), Headers: issuesapi.AddIssueFile201ResponseHeaders{
 		ETag: issueArtifactTag(addedFile), Location: artifactLocation(org.Slug, addedFile.ID)}}, nil
 }
 
@@ -75,7 +76,7 @@ func WithRESTURL(restURL *url.URL) Option {
 
 // CreateIssueFileUpload makes a password that adds one file to one of the organization's issues, and answers it with
 // the address to send the file to, never to be cached.
-func (a api) CreateIssueFileUpload(ctx context.Context, req CreateIssueFileUploadRequestObject) (CreateIssueFileUploadResponseObject, error) {
+func (a api) CreateIssueFileUpload(ctx context.Context, req issuesapi.CreateIssueFileUploadRequestObject) (issuesapi.CreateIssueFileUploadResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -91,12 +92,12 @@ func (a api) CreateIssueFileUpload(ctx context.Context, req CreateIssueFileUploa
 	if err != nil {
 		return nil, failIssue(err)
 	}
-	return CreateIssueFileUpload201JSONResponse{Body: IssueFileUpload{Password: password, ExpiresAt: upload.ExpiresAt.UTC(),
-		Url: a.restURL.JoinPath(BaseURL, fileUploadsPath).String()}, Headers: CreateIssueFileUpload201ResponseHeaders{CacheControl: "no-store"}}, nil
+	return issuesapi.CreateIssueFileUpload201JSONResponse{Body: issuesapi.IssueFileUpload{Password: password, ExpiresAt: upload.ExpiresAt.UTC(),
+		Url: a.restURL.JoinPath(BaseURL, fileUploadsPath).String()}, Headers: issuesapi.CreateIssueFileUpload201ResponseHeaders{CacheControl: "no-store"}}, nil
 }
 
 // UploadIssueFile adds the file that an upload password was made for, as whoever asked for the password.
-func (a api) UploadIssueFile(ctx context.Context, req UploadIssueFileRequestObject) (UploadIssueFileResponseObject, error) {
+func (a api) UploadIssueFile(ctx context.Context, req issuesapi.UploadIssueFileRequestObject) (issuesapi.UploadIssueFileResponseObject, error) {
 	addedFile, orgSlug, err := a.issues.UploadFile(ctx, req.Params.CobranchUploadPassword, req.Body, uploadSize(ctx))
 	if errors.Is(err, auth.ErrUnauthenticated) {
 		return nil, refuse(http.StatusUnauthorized, "file_upload.password_invalid", "The upload password is unknown, used already or expired: ask for another.")
@@ -107,6 +108,6 @@ func (a api) UploadIssueFile(ctx context.Context, req UploadIssueFileRequestObje
 	if err != nil {
 		return nil, failIssue(err)
 	}
-	return UploadIssueFile201JSONResponse{Body: issueArtifact(addedFile), Headers: UploadIssueFile201ResponseHeaders{
+	return issuesapi.UploadIssueFile201JSONResponse{Body: issueArtifact(addedFile), Headers: issuesapi.UploadIssueFile201ResponseHeaders{
 		ETag: issueArtifactTag(addedFile), Location: artifactLocation(orgSlug, addedFile.ID)}}, nil
 }

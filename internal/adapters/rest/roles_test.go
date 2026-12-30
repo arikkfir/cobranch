@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/orgsapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/orgs"
 	"cobranch.dev/internal/services/orgs/orgstest"
@@ -14,8 +16,8 @@ func TestRoleListing(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "roles", viewer: maxim, method: "GET", path: fixed("/v1/orgs/acme/roles"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[struct{ Roles []Role }](t, body); len(got.Roles) != 4 || got.Roles[0].Name != "Owner" || got.Roles[0].OrgID != nil ||
-					got.Roles[0].HolderCount == nil || *got.Roles[0].HolderCount != 1 || got.Roles[0].Holders == nil || *got.Roles[0].Holders != (RoleHolders{MemberCount: 1}) {
+				if got := decode[struct{ Roles []commonapi.Role }](t, body); len(got.Roles) != 4 || got.Roles[0].Name != "Owner" || got.Roles[0].OrgID != nil ||
+					got.Roles[0].HolderCount == nil || *got.Roles[0].HolderCount != 1 || got.Roles[0].Holders == nil || *got.Roles[0].Holders != (commonapi.RoleHolders{MemberCount: 1}) {
 					t.Errorf("roles = %s, want Owner first, held by one", body)
 				}
 			}},
@@ -24,16 +26,16 @@ func TestRoleListing(t *testing.T) {
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
 				got := decode[struct {
 					Permissions []string
-					Labels      []PermissionLabel
+					Labels      []orgsapi.PermissionLabel
 				}](t, body)
 				if !slices.Equal(got.Permissions, orgs.RolePermissions()) || len(got.Labels) != len(orgs.RolePermissionLabels) ||
-					got.Labels[0] != (PermissionLabel{Id: "org.view", Group: "Organization", Label: "See the organization"}) {
+					got.Labels[0] != (orgsapi.PermissionLabel{Id: "org.view", Group: "Organization", Label: "See the organization"}) {
 					t.Errorf("permissions = %s", body)
 				}
 			}},
 		{name: "the deprecated built-in roles", viewer: maxim, method: "GET", path: fixed("/v1/roles?scope=organization"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[struct{ Roles []Role }](t, body); len(got.Roles) != 4 || got.Roles[0].Name != "Owner" {
+				if got := decode[struct{ Roles []commonapi.Role }](t, body); len(got.Roles) != 4 || got.Roles[0].Name != "Owner" {
 					t.Errorf("roles = %s", body)
 				}
 			}},
@@ -47,7 +49,7 @@ func TestRolesAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "define a role", viewer: olivia, method: "POST", path: fixed("/v1/orgs/acme/roles"), body: `{"name":"Releaser","description":"Merges.","permissions":["repo.merge","org.read"]}`, wantStatus: 201,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				if r := decode[Role](t, body); r.Name != "Releaser" || r.BuiltIn || r.OrgID == nil || *r.OrgID != f.acme.ID || !slices.Equal(r.Permissions, []string{"org.read", "org.view", "repo.merge"}) {
+				if r := decode[commonapi.Role](t, body); r.Name != "Releaser" || r.BuiltIn || r.OrgID == nil || *r.OrgID != f.acme.ID || !slices.Equal(r.Permissions, []string{"org.read", "org.view", "repo.merge"}) {
 					t.Errorf("role = %s", body)
 				}
 			}},
@@ -57,7 +59,7 @@ func TestRolesAPI(t *testing.T) {
 		{name: "define a role with a taken name", viewer: olivia, method: "POST", path: fixed("/v1/orgs/acme/roles"), body: `{"name":"manager","permissions":["org.read"]}`, wantStatus: 409, wantCode: "role.name_taken"},
 		{name: "change a role", viewer: olivia, method: "PATCH", path: fixed("/v1/orgs/acme/roles/" + manager), body: `{"description":"Manages members."}`, wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if r := decode[Role](t, body); r.Name != "Manager" || r.Description != "Manages members." || len(r.Permissions) != 3 {
+				if r := decode[commonapi.Role](t, body); r.Name != "Manager" || r.Description != "Manages members." || len(r.Permissions) != 3 {
 					t.Errorf("role = %s", body)
 				}
 			}},

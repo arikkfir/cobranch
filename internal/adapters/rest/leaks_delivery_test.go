@@ -9,6 +9,9 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/deliveryapi"
+	"cobranch.dev/internal/adapters/rest/jobsapi"
 	"cobranch.dev/internal/adapters/stacktest"
 )
 
@@ -36,22 +39,22 @@ func (s *leakStack) checkFailures(t *testing.T) {
 	run, delivery := s.FailOnSecrets(t)
 	environment := s.Environment(t, stacktest.Website, "main")
 	for caller, want := range map[string]failures{"anyone": visitorFailures, "nia": visitorFailures, "max": memberFailures} {
-		var r Run
+		var r commonapi.Run
 		decodeInto(t, s.call(caller, http.MethodGet, fmt.Sprintf("%s/runs/%d", websitePath, run)), &r)
-		var runs struct{ Runs []Run }
+		var runs struct{ Runs []commonapi.Run }
 		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/runs?sha="+stacktest.SHA("a")), &runs)
-		var d Delivery
+		var d deliveryapi.Delivery
 		decodeInto(t, s.call(caller, http.MethodGet, fmt.Sprintf("%s/deliveries/%d", websitePath, delivery)), &d)
-		var deliveries struct{ Deliveries []Delivery }
+		var deliveries struct{ Deliveries []deliveryapi.Delivery }
 		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/environments/"+environment.String()+"/deliveries"), &deliveries)
-		var env Environment
+		var env deliveryapi.Environment
 		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/environments/"+environment.String()), &env)
 		s.checkImageRoots(t, caller, delivery)
-		var annotations struct{ Annotations []Annotation }
+		var annotations struct{ Annotations []commonapi.Annotation }
 		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/commits/"+stacktest.SHA("a")+"/annotations"), &annotations)
-		var commit Commit
+		var commit commonapi.Commit
 		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/commits/"+stacktest.SHA("a")), &commit)
-		var branch Branch
+		var branch commonapi.Branch
 		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/branches/main"), &branch)
 		if len(runs.Runs) != 1 || len(deliveries.Deliveries) == 0 || env.LatestDelivery == nil || branch.Commit == nil {
 			t.Fatalf("%s: runs %+v, deliveries %+v, environment %+v, branch %+v; want main's", caller, runs.Runs, deliveries.Deliveries, env, branch)
@@ -67,7 +70,7 @@ func (s *leakStack) checkFailures(t *testing.T) {
 				t.Errorf("%s: a delivery's reason %q, want %q", caller, reason, want.delivery)
 			}
 		}
-		for _, list := range [][]Annotation{annotations.Annotations, commit.Annotations, branch.Commit.Annotations} {
+		for _, list := range [][]commonapi.Annotation{annotations.Annotations, commit.Annotations, branch.Commit.Annotations} {
 			checkSummaries(t, caller, list, want)
 		}
 	}
@@ -75,7 +78,7 @@ func (s *leakStack) checkFailures(t *testing.T) {
 
 // checkPerformanceRead checks that caller reads how a run's job and a delivery's target did, over its three spans of
 // days: a visitor reads those of a public repository as a member does.
-func checkPerformanceRead(t *testing.T, caller string, read ...*[]Performance) {
+func checkPerformanceRead(t *testing.T, caller string, read ...*[]commonapi.Performance) {
 	t.Helper()
 	for _, performance := range read {
 		if performance == nil || len(*performance) != 3 {
@@ -99,7 +102,7 @@ func (s *leakStack) checkImageRoots(t *testing.T, caller string, delivery int64)
 }
 
 // checkSummaries checks the summaries of the annotations of list, the build job's and a target's, against want.
-func checkSummaries(t *testing.T, caller string, list []Annotation, want failures) {
+func checkSummaries(t *testing.T, caller string, list []commonapi.Annotation, want failures) {
 	t.Helper()
 	jobs := 0
 	for _, a := range list {
@@ -131,11 +134,11 @@ var (
 // a target of website names, of the target or its environments, and a member reads it.
 func (s *leakStack) checkClusters(t *testing.T) {
 	for caller, wantCluster := range map[string]bool{"anyone": false, "nia": false, "max": true} {
-		var targets struct{ Targets []DeliveryTarget }
+		var targets struct{ Targets []deliveryapi.DeliveryTarget }
 		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/targets"), &targets)
-		var envs struct{ Environments []Environment }
+		var envs struct{ Environments []deliveryapi.Environment }
 		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/environments?branch=feature"), &envs)
-		var env Environment
+		var env deliveryapi.Environment
 		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/environments/"+s.Environment(t, stacktest.Website, "feature").String()), &env)
 		if len(targets.Targets) != 2 || len(envs.Environments) != 1 {
 			t.Fatalf("%s: targets %+v, environments %+v; want production and previews, and feature's", caller, targets.Targets, envs.Environments)
@@ -151,11 +154,11 @@ func (s *leakStack) checkClusters(t *testing.T) {
 // the branch that website's environment of feature delivers, listed or by its ID, as a member does.
 func (s *leakStack) checkBranchNumbers(t *testing.T) {
 	for _, caller := range []string{"anyone", "nia", "max"} {
-		var branch Branch
+		var branch commonapi.Branch
 		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/branches/feature"), &branch)
-		var envs struct{ Environments []Environment }
+		var envs struct{ Environments []deliveryapi.Environment }
 		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/environments?branch=feature"), &envs)
-		var env Environment
+		var env deliveryapi.Environment
 		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/environments/"+s.Environment(t, stacktest.Website, "feature").String()), &env)
 		if len(envs.Environments) != 1 || envs.Environments[0].BranchNumber == nil || env.BranchNumber == nil {
 			t.Fatalf("%s: environments %+v and %+v; want feature's, each with its branch's number", caller, envs.Environments, env)
@@ -172,10 +175,10 @@ func (s *leakStack) checkBranchNumbers(t *testing.T) {
 func (s *leakStack) checkSubjects(t *testing.T) {
 	gone, feature := s.Delivery(t, stacktest.Website, "gone", "e"), s.Delivery(t, stacktest.Website, "feature", "b")
 	for caller, want := range map[string]string{"anyone": "", "nia": "", "max": "Change e"} {
-		var d, f Delivery
+		var d, f deliveryapi.Delivery
 		decodeInto(t, s.call(caller, http.MethodGet, fmt.Sprintf("%s/deliveries/%d", websitePath, gone)), &d)
 		decodeInto(t, s.call(caller, http.MethodGet, fmt.Sprintf("%s/deliveries/%d", websitePath, feature)), &f)
-		var archived struct{ Deliveries []Delivery }
+		var archived struct{ Deliveries []deliveryapi.Delivery }
 		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/archived-branches/"+s.archived.Gone.String()+"/deliveries?kind=deliver"), &archived)
 		if d.Subject != want || f.Subject != "Change b" || len(archived.Deliveries) == 0 || archived.Deliveries[0].Subject != want {
 			t.Errorf("%s: gone's delivery's subject %q, feature's %q, gone's archived deliveries %+v; want %q, then Change b",
@@ -188,16 +191,16 @@ func (s *leakStack) checkSubjects(t *testing.T) {
 // a commit no live ref reaches, gone's, and a member finds its run; how the repository's runs stand, all of them read
 // the same.
 func (s *leakStack) checkRunsByCommit(t *testing.T) {
-	var all struct{ Counts *RunCounts }
+	var all struct{ Counts *jobsapi.RunCounts }
 	decodeInto(t, s.call("max", http.MethodGet, websitePath+"/runs"), &all)
-	if all.Counts == nil || *all.Counts == (RunCounts{}) {
+	if all.Counts == nil || *all.Counts == (jobsapi.RunCounts{}) {
 		t.Fatalf("max reads counts %+v, want some", all.Counts)
 	}
 	for caller, want := range map[string]int{"anyone": 0, "nia": 0, "max": 1} {
 		var page struct {
-			Runs   []Run
+			Runs   []commonapi.Run
 			Total  *int
-			Counts *RunCounts
+			Counts *jobsapi.RunCounts
 		}
 		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/runs?sha="+stacktest.SHA("e")), &page)
 		if len(page.Runs) != want || page.Total == nil || *page.Total != want {

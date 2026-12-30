@@ -1,5 +1,5 @@
 // Package restclient calls Cobranch's REST API as an agent's harness does, as its task's own token, through the client
-// oapi-codegen generates from api/openapi.yaml (restclient.gen.go). It implements the harness's Cobranch port, and the
+// oapi-codegen generates for each domain from its document of api/rest/ (chatsclient and the rest). It implements the harness's Cobranch port, and the
 // review harness's API.
 package restclient
 
@@ -14,6 +14,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/restclient/agentsclient"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/harness"
 )
@@ -23,7 +25,7 @@ const transcriptPage = agents.MaxEntriesPage
 
 // API calls the REST API as a task's token.
 type API struct {
-	api *ClientWithResponses
+	api clients
 }
 
 var (
@@ -33,17 +35,13 @@ var (
 
 // New returns an API of the REST API that the REST server at url serves, under /v1/, as the token in tokenFile,
 // sending its requests through client, which retries what a retry may get past.
-func New(url, tokenFile string, client *http.Client) (*API, error) {
+func New(url, tokenFile string, client *http.Client) *API {
 	return newClient(url, tokenFile, retrying(client))
 }
 
-// newClient returns an API of the REST API at url, as the token in tokenFile, sending its requests through doer.
-func newClient(url, tokenFile string, doer HttpRequestDoer) (*API, error) {
-	api, err := NewClientWithResponses(strings.TrimSuffix(url, "/")+"/v1", WithHTTPClient(doer), WithRequestEditorFn(taskToken(tokenFile).authorize))
-	if err != nil {
-		return nil, fmt.Errorf("making a client of %s: %w", url, err)
-	}
-	return &API{api: api}, nil
+// newClient returns an API of the REST API at url, as the token in tokenFile, sending its requests through requests.
+func newClient(url, tokenFile string, requests doer) *API {
+	return &API{api: newClients(strings.TrimSuffix(url, "/")+"/v1/", requests, taskToken(tokenFile).authorize)}
 }
 
 // taskToken is the file of a task's token, read before each request, so that a token the controller renews reaches the
@@ -62,7 +60,7 @@ func (t taskToken) authorize(_ context.Context, req *http.Request) error {
 
 // Work answers the task the token works (harness.Cobranch).
 func (c *API) Work(ctx context.Context) (agents.Work, error) {
-	resp, err := c.api.GetMyTaskWithResponse(ctx)
+	resp, err := c.api.agents.GetMyTaskWithResponse(ctx)
 	if err != nil {
 		return agents.Work{}, fmt.Errorf("asking which task the token works: %w", err)
 	}
@@ -84,7 +82,7 @@ func (c *API) Work(ctx context.Context) (agents.Work, error) {
 // NotesTask answers the number of the task that last wrote the notes of the newest drive of the organization's issue; 0
 // for none (harness.Drives).
 func (c *API) NotesTask(ctx context.Context, org string, issueNumber int64) (int64, error) {
-	resp, err := c.api.GetIssueDriveWithResponse(ctx, org, int(issueNumber), nil)
+	resp, err := c.api.issues.GetIssueDriveWithResponse(ctx, org, int(issueNumber), nil)
 	if err != nil {
 		return 0, fmt.Errorf("reading the drive of issue %d: %w", issueNumber, err)
 	}
@@ -105,7 +103,7 @@ func (c *API) Transcript(ctx context.Context, org string, number int64) ([]agent
 		if after > 0 {
 			after = out[after-1].Seq
 		}
-		resp, err := c.api.ListTranscriptWithResponse(ctx, org, number, &ListTranscriptParams{After: &after, Limit: &limit})
+		resp, err := c.api.agents.ListTranscriptWithResponse(ctx, org, number, &agentsclient.ListTranscriptParams{After: &after, Limit: &limit})
 		if err != nil {
 			return nil, fmt.Errorf("reading the transcript: %w", err)
 		}
@@ -123,7 +121,7 @@ func (c *API) Transcript(ctx context.Context, org string, number int64) ([]agent
 
 // Append records e, the next entry of the organization's task, and answers it (harness.Cobranch).
 func (c *API) Append(ctx context.Context, org string, number int64, e agents.Entry) (agents.Entry, error) {
-	resp, err := c.api.AppendTranscriptWithResponse(ctx, org, number, TranscriptEntryInput{Seq: e.Seq, Kind: TranscriptEntryKind(e.Kind), Body: e.Body})
+	resp, err := c.api.agents.AppendTranscriptWithResponse(ctx, org, number, agentsclient.TranscriptEntryInput{Seq: e.Seq, Kind: agentsclient.TranscriptEntryKind(e.Kind), Body: e.Body})
 	if err != nil {
 		return agents.Entry{}, fmt.Errorf("appending entry %d: %w", e.Seq, err)
 	}
@@ -140,7 +138,7 @@ func (c *API) Append(ctx context.Context, org string, number int64, e agents.Ent
 // refused is the failure of a call the API answered with status and a problem: harness.ErrRefused when it refused the
 // token.
 func refused(what string, status int, body []byte) error {
-	var p Problem
+	var p commonapi.Problem
 	detail := strings.TrimSpace(string(body[:min(len(body), 300)]))
 	if json.Unmarshal(body, &p) == nil && p.Code != "" {
 		detail = p.Title
@@ -155,7 +153,7 @@ func refused(what string, status int, body []byte) error {
 }
 
 // task is t as the agents service names it: what the harness reads of it.
-func task(t Task) agents.Task {
+func task(t agentsclient.Task) agents.Task {
 	out := agents.Task{ID: t.Id, Number: t.Number, Kind: t.Kind, Title: t.Title, Instructions: t.Instructions, State: agents.TaskState(t.State),
 		Agent: agents.Principal{ID: t.Agent.Id, DisplayName: t.Agent.DisplayName}, Summary: t.Summary, Reason: t.Reason, Version: t.Version}
 	if t.AssignedBy != nil {
@@ -169,7 +167,7 @@ func task(t Task) agents.Task {
 }
 
 // entry is e as the agents service names it.
-func entry(e TranscriptEntry) agents.Entry {
+func entry(e agentsclient.TranscriptEntry) agents.Entry {
 	return agents.Entry{Seq: e.Seq, Kind: agents.EntryKind(e.Kind), Body: e.Body, CreatedAt: e.CreatedAt}
 }
 

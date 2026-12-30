@@ -1,0 +1,2283 @@
+# The REST contract's operations on organizations, their members and their roles. common.yaml says how the documents make one contract.
+openapi: 3.1.0
+info:
+  title: Cobranch API, orgs
+  version: v1
+paths:
+  /oidc/orgs/{orgID}/.well-known/openid-configuration:
+    get:
+      operationId: getIssuerDiscovery
+      security: []
+      summary: >-
+        The OpenID Provider metadata of an organization's issuer, which signs the ID tokens of its jobs' runs: what a
+        cloud told to trust the issuer fetches to find its keys. Takes no credential, reads nothing and answers for
+        any ID, so it tells nobody which organizations exist.
+      parameters:
+        - $ref: "#/components/parameters/issuerOrgID"
+      responses:
+        "200":
+          description: The issuer's metadata.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuerDiscovery"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /oidc/orgs/{orgID}/jwks:
+    get:
+      operationId: getIssuerKeys
+      security: []
+      summary: >-
+        The keys an organization's issuer signs ID tokens with, as a JSON Web Key Set: the installation's, the same
+        under every issuer. Takes no credential and answers for any ID.
+      parameters:
+        - $ref: "#/components/parameters/issuerOrgID"
+      responses:
+        "200":
+          description: The keys that sign, will sign, or signed tokens that may still be valid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JSONWebKeySet"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /usernames/{username}:
+    get:
+      operationId: checkUsername
+      summary: >-
+        Whether a person or an agent holds a username, without saying who, for a person picking one as they type it;
+        takes signing in. A username compares in lower case, so the answer names it in lower case; 400
+        username.invalid for one of the wrong shape, and username.reserved for one nobody is given.
+      parameters:
+        - name: username
+          in: path
+          required: true
+          description: The username to look for, in any case.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Whether it is taken.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsernameCheck"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /principals/{username}:
+    get:
+      operationId: getPrincipal
+      summary: >-
+        Who holds a username, as its address in the Console shows them (/@username): a person or an agent, with the
+        organizations it belongs to that the viewer reads, by name; takes signing in. The viewer finds themselves, and
+        the people and agents of the organizations where they hold org.read; 404 principal.not_found for anyone else,
+        as for a username nobody holds, so nobody learns of a person or an agent outside their organizations.
+      parameters:
+        - name: username
+          in: path
+          required: true
+          description: The username, in any case.
+          schema:
+            type: string
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: Who holds it.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+        "304":
+          description: Who holds it is still as If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /roles:
+    get:
+      operationId: listBuiltInRoles
+      deprecated: true
+      x-sunset: "2027-01-31"
+      summary: The built-in roles granted at a scope. Deprecated, since roles are an organization's; the organization's roles list them all.
+      parameters:
+        - name: scope
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [organization]
+      responses:
+        "200":
+          description: The built-in roles, with the route's end announced.
+          headers:
+            Deprecation:
+              description: When the route was deprecated, as RFC 9745 says.
+              schema:
+                type: string
+            Sunset:
+              description: When the route goes, as RFC 8594 says.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [roles]
+                properties:
+                  roles:
+                    type: array
+                    items:
+                      $ref: "common.yaml#/components/schemas/Role"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /permissions:
+    get:
+      operationId: listPermissions
+      summary: The permissions a role granted at a scope may hold, from the catalog.
+      parameters:
+        - name: scope
+          in: query
+          required: true
+          description: Where the role is granted; organization, the one scope a role is defined at.
+          schema:
+            type: string
+            enum: [organization]
+      responses:
+        "200":
+          description: The permissions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [permissions, labels]
+                properties:
+                  permissions:
+                    type: array
+                    items:
+                      type: string
+                  labels:
+                    type: array
+                    description: Every permission of permissions as people read it, by area, in the order a role editor lists them.
+                    items:
+                      $ref: "#/components/schemas/PermissionLabel"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs:
+    post:
+      operationId: createOrganization
+      summary: Creates an organization, with the user its first Owner; takes orgs.create. A user who created as many organizations as the installation allows is refused with 409 limit.organizations.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug, name]
+              properties:
+                slug:
+                  type: string
+                  description: 2 to 39 lowercase letters, digits and single hyphens, unique among organizations and their old slugs.
+                name:
+                  type: string
+                  description: The name people read, such as Acme Inc.
+      responses:
+        "201":
+          description: The organization.
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Organization"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}:
+    get:
+      operationId: getOrganization
+      x-visitor: true
+      summary: An organization by its slug, or an old slug of its; takes org.view, and otherwise answers 404. One being deleted answers 404.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The organization, with its current slug.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Organization"
+        "304":
+          description: The organization is still the one If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    patch:
+      operationId: updateOrganization
+      summary: >-
+        Changes an organization's name, slug or settings, its issue key among them; takes org.manage. The change names
+        the ETag it was made from in If-Match; without it, the answer is 428.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/ifMatchOrganization"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrganizationSettings"
+      responses:
+        "200":
+          description: The organization.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Organization"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    delete:
+      operationId: deleteOrganization
+      summary: >-
+        Deletes an organization, with everything it holds; takes org.manage. It is gone for everyone at once: its slug
+        and old slugs are free, its members keep their accounts and other organizations, and its runs, tasks and
+        deliveries that haven't started applying are cancelled. Its environments are torn down and its GitHub mirrors'
+        repositories archived, and its data deleted once they are, within a day. It can't be undone. The deletion names the ETag it was decided on in If-Match;
+        without it, the answer is 428.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/ifMatchOrganization"
+      responses:
+        "204":
+          description: The organization is deleted.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/usage:
+    get:
+      operationId: getOrganizationUsage
+      summary: What the organization takes of what its limits cap, each against the limit that applies, with the Git data of each of its repositories the viewer reads; takes org.read. The totals count every repository, those the viewer doesn't read too. With If-None-Match and wait, it waits up to wait seconds for the usage to change before it answers 304, so a client follows the usage by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The organization's usage.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationUsage"
+        "304":
+          description: The usage is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/overview:
+    get:
+      operationId: getOrganizationOverview
+      summary: >-
+        How the organization's work stands, and what it did over a period of days in a time zone: its members,
+        repositories and agents, its open issues and those opened in the period, its Ready and Blocked branches, its
+        agents at work and tasks queued, the period's totals and each of its days, how its tasks ended, and the shares of
+        each repository, of each agent and of the ten jobs that ran longest. Takes org.read. Branches, repositories,
+        their jobs and agents, and issues are those the viewer reads, and a viewer who reads no issues gets no count of
+        them; the days count every task and job run of the organization, as its usage counts every repository.
+        With If-None-Match and wait, it waits up to wait seconds for the figures to change before it answers 304, so a
+        client follows the figures by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - name: from
+          in: query
+          description: The period's first day, such as 2026-11-01; the first day of to's month when absent.
+          schema:
+            type: string
+        - name: to
+          in: query
+          description: The period's last day, such as 2026-11-30, at most 92 days from from; today in the zone when absent.
+          schema:
+            type: string
+        - name: zone
+          in: query
+          description: The IANA time zone the days begin and end in, such as Asia/Jerusalem; UTC when absent.
+          schema:
+            type: string
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The organization's figures.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationOverview"
+        "304":
+          description: The figures are still the ones If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/settings-summary:
+    get:
+      operationId: getOrganizationSettingsSummary
+      summary: >-
+        How each part of the organization's settings stands, in a few counts each: its members, roles, API keys,
+        connected apps, secrets, webhooks, usage, agents, reviewers, publication check and models. Takes org.read. A
+        part that takes a permission of its own is absent for a viewer without it, never zero.
+        With If-None-Match and wait, it waits up to wait seconds for the summary to change before it answers 304, so a
+        client follows the summary by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The summary.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationSettingsSummary"
+        "304":
+          description: The summary is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/today:
+    get:
+      operationId: getOrganizationToday
+      summary: >-
+        What the organization's work comes to right now: a page of 50 of the branches that wait for the viewer to fix,
+        review or merge them, by that need in that order, and then of those whose head moved in the last 7 days, the
+        latest moved first in each group; the issues whose agents wait for the viewer; the branches that merged since the
+        day began in the zone, the last merged first; where each repository's main runs; and what the viewer answered
+        since then. Takes org.read. Branches and mains are those of the repositories the viewer reads, and a viewer who
+        reads no issues gets none of them, nor their count.
+        With If-None-Match and wait, it waits up to wait seconds for the answer to change before it answers 304, so a
+        client follows it by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - name: zone
+          in: query
+          description: The IANA time zone the day begins in, such as Asia/Jerusalem; UTC when absent.
+          schema:
+            type: string
+        - name: principal
+          in: query
+          description: Only the branches, moving and landed, whose head this principal wrote, by its ID; everyone's when absent.
+          x-go-name: PrincipalID
+          schema:
+            type: string
+            format: uuid
+        - name: cursor
+          in: query
+          description: Where the page of moving branches starts, as the previous page's Link names it; the first when left out. Opaque.
+          schema:
+            type: string
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The organization's today.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Link:
+              description: The next page of moving branches, as rel="next" (RFC 8288), relative to this page's URL; absent after the last page.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationToday"
+        "304":
+          description: The answer is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/standings:
+    get:
+      operationId: listRepositoryStandings
+      x-visitor: true
+      summary: >-
+        How each of the organization's repositories that the viewer reads stands now, by slug, as getRepositoryStanding
+        says it of one. Takes org.view.
+        With If-None-Match and wait, it waits up to wait seconds for a standing to change before it answers 304, so a
+        client follows them by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The repositories' standings.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [repositories]
+                properties:
+                  repositories:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ListedRepositoryStanding"
+        "304":
+          description: The standings are still the ones If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/attention:
+    get:
+      operationId: listOrganizationAttention
+      summary: >-
+        The branches of the organization that need the viewer, at most 20, of the repositories they read: Blocked with a
+        head they wrote (fix), waiting for an approval they may give of a head they neither wrote nor reviewed (review),
+        Ready and theirs to merge (merge), or Processing with a head they wrote (watch); by need in that order, then
+        the latest moved first. Takes org.read.
+        With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a
+        client follows the list by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The branches that need the viewer.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [branches]
+                properties:
+                  branches:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AttentionBranch"
+        "304":
+          description: The list is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/activity:
+    get:
+      operationId: listOrganizationActivity
+      summary: >-
+        A page of what happened in the organization's repositories that the viewer reads, newest first: pushes, merges
+        into main, reviews, deliveries that ended (but those that applied a render again), repositories created,
+        mirrors that found refs someone else wrote or began to fail, and archived branches deleted for good; takes
+        org.read.
+        With If-None-Match and wait, it waits up to wait seconds for the page to change before it answers 304, so a
+        client follows the page by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - name: cursor
+          in: query
+          description: Where the page starts, as the previous page's Link names it; the newest activity when left out. Opaque.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: How many entries the page holds at most.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The page's activity, newest first.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Link:
+              description: The next page, as rel="next" (RFC 8288), relative to this page's URL; absent after the last page.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [activity]
+                properties:
+                  activity:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Activity"
+        "304":
+          description: The page is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/leave:
+    post:
+      operationId: leaveOrganization
+      summary: Leaves the organization, dropping every role held there; its last Owner can't.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+      responses:
+        "204":
+          description: Left.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/members:
+    get:
+      operationId: listMembers
+      summary: The organization's members with the roles they hold there; takes org.read. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The members.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [members]
+                properties:
+                  members:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Member"
+        "304":
+          description: The list is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/members/{user}:
+    delete:
+      operationId: removeMember
+      summary: Removes a member, with every role they hold; takes org.members.manage and every permission of those roles.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "#/components/parameters/user"
+      responses:
+        "204":
+          description: Removed.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/members/{user}/roles:
+    post:
+      operationId: grantRole
+      summary: Gives a member a role; takes org.grants.manage and every permission of the role.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "#/components/parameters/user"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [roleID]
+              properties:
+                roleID:
+                  type: string
+                  format: uuid
+                  description: The role's ID, among the organization's roles.
+      responses:
+        "204":
+          description: Granted.
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/members/{user}/roles/{role}:
+    delete:
+      operationId: revokeRole
+      summary: Takes a role from a member; takes org.grants.manage and every permission of the role. The last Owner keeps Owner.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "#/components/parameters/user"
+        - $ref: "common.yaml#/components/parameters/roleID"
+      responses:
+        "204":
+          description: Revoked.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/roles:
+    get:
+      operationId: listRoles
+      summary: The roles the organization grants, the built-in ones first, then its own; takes org.read. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The roles.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [roles]
+                properties:
+                  roles:
+                    type: array
+                    items:
+                      $ref: "common.yaml#/components/schemas/Role"
+        "304":
+          description: The list is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: createRole
+      summary: Defines a custom role; takes org.grants.manage and every permission it lists.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoleInput"
+      responses:
+        "201":
+          description: The role.
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Role"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/roles/{role}:
+    patch:
+      operationId: updateRole
+      summary: Redefines a custom role, and with it every grant of it; takes org.grants.manage and every permission it listed or lists. Refused (409 agent.sees_organization) when it would leave an agent without a role at the organization that reads it.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/roleID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoleChanges"
+      responses:
+        "200":
+          description: The role.
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Role"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    delete:
+      operationId: deleteRole
+      summary: Deletes a custom role nobody holds and that isn't the organization's membership role, cancelling the invitations that offered it; takes org.grants.manage and every permission of the role.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/roleID"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/connected-apps:
+    get:
+      operationId: listOrganizationConnectedApps
+      summary: The apps that act in the organization as its members, who let them, newest first, each with its person, what it may do, when they approved it and when it last acted; takes org.principals.manage. Only the member who gave an app access ends it, from their account. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The apps.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [connectedApps]
+                properties:
+                  connectedApps:
+                    type: array
+                    items:
+                      $ref: "common.yaml#/components/schemas/ConnectedApp"
+        "304":
+          description: The list is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/api-keys:
+    get:
+      operationId: listAPIKeys
+      summary: The organization's API keys, with their roles and secrets, by name; takes org.principals.manage. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The keys.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [apiKeys]
+                properties:
+                  apiKeys:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/APIKey"
+        "304":
+          description: The list is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: createAPIKey
+      summary: Makes an API key holding roles at the organization, and shows its first secret once; takes org.principals.manage, and the roles add the grant rules. A person makes a key, never a key or an agent.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/APIKeyInput"
+      responses:
+        "201":
+          description: The key and its secret, which is shown here and never again.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/APIKeyCreated"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/api-keys/{key}:
+    delete:
+      operationId: deleteAPIKey
+      summary: Deletes an API key with its secrets and grants; takes org.principals.manage and every permission of the roles it holds.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "#/components/parameters/key"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/api-keys/{key}/secrets:
+    post:
+      operationId: rotateAPIKey
+      summary: Gives the key a new secret, shown once, beside the old one, which works until revoked or expired; a key with two live secrets takes no third. Takes org.principals.manage. An agent never gives a key a secret.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "#/components/parameters/key"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SecretInput"
+      responses:
+        "201":
+          description: The key and its new secret, which is shown here and never again.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/APIKeyCreated"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/api-keys/{key}/secrets/{secret}:
+    delete:
+      operationId: revokeAPIKeySecret
+      summary: Revokes one of the key's secrets; a key with no live secret fails every call until rotated. Takes org.principals.manage.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "#/components/parameters/key"
+        - $ref: "#/components/parameters/secret"
+      responses:
+        "204":
+          description: Revoked.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/api-keys/{key}/roles:
+    post:
+      operationId: grantAPIKeyRole
+      summary: Gives an API key another role at the organization, under the rules of making a key with it; takes org.principals.manage, org.grants.manage and every permission of the role. A person changes a key's roles, never a key or an agent.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "#/components/parameters/key"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [roleID]
+              properties:
+                roleID:
+                  type: string
+                  format: uuid
+                  description: The role's ID, among the organization's roles.
+      responses:
+        "204":
+          description: Granted.
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/api-keys/{key}/roles/{role}:
+    delete:
+      operationId: revokeAPIKeyRole
+      summary: Takes a role from an API key at the organization, under the same rules as granting it. A key's last role stays (409 api_key.last_role); delete the key instead.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "#/components/parameters/key"
+        - $ref: "common.yaml#/components/parameters/roleID"
+      responses:
+        "204":
+          description: Revoked.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/invitations:
+    get:
+      operationId: listInvitations
+      summary: The organization's invitations that wait, oldest first; takes org.members.manage. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The invitations.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invitations]
+                properties:
+                  invitations:
+                    type: array
+                    items:
+                      $ref: "common.yaml#/components/schemas/Invitation"
+        "304":
+          description: The list is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: invite
+      summary: Invites an email; takes org.members.manage, and a role other than the membership role adds the grant rules.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  description: The email address invited; whoever verifies it in their account may accept.
+                roleID:
+                  type: string
+                  format: uuid
+                  description: The role the invitee gets; the organization's membership role when left out.
+      responses:
+        "201":
+          description: The invitation.
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Invitation"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/invitations/{id}:
+    delete:
+      operationId: cancelInvitation
+      summary: Cancels an invitation that waits; takes org.members.manage.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/id"
+      responses:
+        "204":
+          description: Cancelled.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/join-requests:
+    get:
+      operationId: listJoinRequests
+      summary: The requests to join the organization that wait, oldest first; takes org.members.manage. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The requests.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [joinRequests]
+                properties:
+                  joinRequests:
+                    type: array
+                    items:
+                      $ref: "common.yaml#/components/schemas/JoinRequest"
+        "304":
+          description: The list is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: requestToJoin
+      summary: Asks to join the organization the slug names; one that takes no requests answers 404 like one that doesn't exist.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note:
+                  type: string
+                  description: A word for the managers, at most 500 characters.
+      responses:
+        "201":
+          description: The request.
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/JoinRequest"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/join-requests/{id}/approve:
+    post:
+      operationId: approveJoinRequest
+      summary: Makes the requester a member; takes org.members.manage, and a role other than the membership role adds the grant rules.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/id"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                roleID:
+                  type: string
+                  format: uuid
+                  description: The role the requester gets; the organization's membership role when left out.
+      responses:
+        "204":
+          description: Approved.
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/join-requests/{id}/decline:
+    post:
+      operationId: declineJoinRequest
+      summary: Declines a request that waits; takes org.members.manage.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/id"
+      responses:
+        "204":
+          description: Declined.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+components:
+  parameters:
+    issuerOrgID:
+      name: orgID
+      in: path
+      required: true
+      description: The organization's ID, which never changes; never its slug.
+      schema:
+        type: string
+        format: uuid
+    user:
+      name: user
+      in: path
+      required: true
+      description: A member's user ID.
+      x-go-name: UserID
+      schema:
+        type: string
+        format: uuid
+    key:
+      name: key
+      in: path
+      required: true
+      description: An API key's ID.
+      x-go-name: KeyID
+      schema:
+        type: string
+        format: uuid
+    secret:
+      name: secret
+      in: path
+      required: true
+      description: One of an API key's secrets, by ID.
+      x-go-name: SecretID
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    IssuerDiscovery:
+      type: object
+      description: An issuer's OpenID Provider metadata (OpenID Connect Discovery 1.0), as far as verifying a token needs it.
+      required: [issuer, jwks_uri, response_types_supported, subject_types_supported, id_token_signing_alg_values_supported, claims_supported]
+      properties:
+        issuer:
+          type: string
+          description: The issuer, which every token it signs names (iss) and whose URL this document is under.
+          examples: ["https://api.cobranch.example.com/v1/oidc/orgs/0193a8c2-5c1e-7f20-9d4b-3e1f6a2b7c90"]
+        jwks_uri:
+          type: string
+          description: Where its keys are.
+        response_types_supported:
+          type: array
+          items:
+            type: string
+        subject_types_supported:
+          type: array
+          items:
+            type: string
+        id_token_signing_alg_values_supported:
+          type: array
+          items:
+            type: string
+        claims_supported:
+          type: array
+          items:
+            type: string
+    JSONWebKeySet:
+      type: object
+      description: A JSON Web Key Set (RFC 7517).
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          items:
+            $ref: "#/components/schemas/JSONWebKey"
+    JSONWebKey:
+      type: object
+      description: The public half of an RSA signing key, as a JSON Web Key (RFC 7517).
+      required: [kty, use, alg, kid, n, e]
+      properties:
+        kty:
+          type: string
+          examples: [RSA]
+        use:
+          type: string
+          examples: [sig]
+        alg:
+          type: string
+          examples: [RS256]
+        kid:
+          type: string
+          description: The key's ID, which a token it signed names.
+        "n":
+          type: string
+          description: The modulus, base64url.
+        e:
+          type: string
+          description: The exponent, base64url.
+    UsernameCheck:
+      type: object
+      description: Whether a username is taken.
+      required: [username, taken]
+      properties:
+        username:
+          type: string
+          description: The username as it compares, in lower case.
+        taken:
+          type: boolean
+          description: Whether a person or an agent holds it, the caller included.
+    OrganizationSettings:
+      type: object
+      description: What a manager changes; a field left out keeps its value.
+      properties:
+        slug:
+          type: string
+          description: Its new slug, 2 to 39 lowercase letters, digits and single hyphens; the old one keeps leading to it.
+        name:
+          type: string
+          description: The name people read.
+        membershipRoleID:
+          type: string
+          format: uuid
+          description: The role everyone who joins gets, among the organization's roles.
+        acceptsJoinRequests:
+          type: boolean
+          description: Whether users may ask to join by its slug.
+        providers:
+          type: array
+          description: The identity providers members may sign in with, by ID. Empty, all of the installation's; left out or null, as before.
+          items:
+            type: string
+        issueKey:
+          type: string
+          description: 1 to 10 uppercase letters and digits, starting with a letter; changing it renames every issue's identifier.
+        writesOverviews:
+          type: boolean
+          description: >-
+            Whether Cobranch may write an overview of each repository without a README, for which it sends parts of the
+            repository's code to the organization's default model; left out or null, as before.
+    OrganizationUsage:
+      type: object
+      description: What an organization takes of what its limits cap, with the Git data of each of its repositories the viewer reads.
+      required: [repositories, gitData, artifacts, runArtifacts, byRepository]
+      properties:
+        repositories:
+          $ref: "common.yaml#/components/schemas/Usage"
+          description: Its repositories, every one of them.
+        gitData:
+          $ref: "common.yaml#/components/schemas/Usage"
+          description: The bytes of its repositories' active packs, as the object store keeps them.
+        artifacts:
+          $ref: "common.yaml#/components/schemas/Usage"
+          description: The bytes of its artifacts, every version of each.
+        runArtifacts:
+          $ref: "common.yaml#/components/schemas/Usage"
+          description: The bytes of the archives its runs registered, kept or about to be, until they expire.
+        byRepository:
+          type: array
+          description: The repositories the viewer reads, by slug, each with its Git data.
+          items:
+            $ref: "#/components/schemas/RepositoryUsage"
+    RepositoryUsage:
+      type: object
+      description: One repository's share of its organization's Git data.
+      required: [id, slug, name, gitDataBytes]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        gitDataBytes:
+          type: integer
+          format: int64
+          description: The bytes of its active packs.
+    OrganizationOverview:
+      type: object
+      description: >-
+        How an organization's work stands, and what it did over a period of days in a time zone. Amounts are US
+        dollars, as decimals with at most six digits after the point, such as 42.18.
+      required: [from, to, zone, members, repositories, agents, readyBranches, blockedBranches, movingBranches, workingAgents, queuedTasks, totals, days, outcomes, byAgent, byJob, byRepository]
+      properties:
+        from:
+          type: string
+          description: The period's first day, such as 2026-11-01.
+        to:
+          type: string
+          description: The period's last day.
+        zone:
+          type: string
+          description: The time zone its days begin and end in.
+        members:
+          type: integer
+          format: int64
+          description: The organization's members.
+        repositories:
+          type: integer
+          format: int64
+          description: The repositories the viewer reads.
+        agents:
+          type: integer
+          format: int64
+          description: The organization's agents.
+        issues:
+          $ref: "#/components/schemas/OverviewIssues"
+        readyBranches:
+          type: integer
+          format: int64
+          description: The live branches, but main, of the repositories the viewer reads that are Ready.
+        blockedBranches:
+          type: integer
+          format: int64
+          description: Those that are Blocked.
+        movingBranches:
+          type: integer
+          format: int64
+          description: Those that aren't merged and whose head moved in the last 7 days, whatever the period.
+        workingAgents:
+          type: integer
+          format: int64
+          description: The agents with a task running.
+        queuedTasks:
+          type: integer
+          format: int64
+          description: The tasks waiting for their agent.
+        totals:
+          $ref: "#/components/schemas/OverviewFigures"
+        days:
+          type: array
+          description: Every day of the period, first to last.
+          items:
+            $ref: "#/components/schemas/OverviewDay"
+        outcomes:
+          description: How the tasks that totals counts stand now.
+          allOf:
+            - $ref: "common.yaml#/components/schemas/TaskOutcomes"
+        byAgent:
+          type: array
+          description: >-
+            The organization's agents that did anything in the period, the one with the most tasks first, but those that
+            a repository the viewer doesn't read declares.
+          items:
+            $ref: "#/components/schemas/OverviewAgent"
+        byJob:
+          type: array
+          description: >-
+            The jobs of the repositories the viewer reads whose runs took the most minutes in the period, the longest
+            first, ten at most.
+          items:
+            $ref: "#/components/schemas/OverviewJob"
+        byRepository:
+          type: array
+          description: The repositories the viewer reads that saw anything in the period, costliest first.
+          items:
+            $ref: "#/components/schemas/OverviewRepository"
+    ListedRepositoryStanding:
+      type: object
+      description: One of an organization's repositories, and how it stands.
+      required: [repository, standing]
+      properties:
+        repository:
+          type: string
+          description: The repository's slug.
+        standing:
+          $ref: "common.yaml#/components/schemas/RepositoryStanding"
+    OrganizationToday:
+      type: object
+      description: What an organization's work comes to right now, as the viewer sees it.
+      required: [moving, landed, mains, answered]
+      properties:
+        moving:
+          $ref: "#/components/schemas/MovingBranches"
+        issues:
+          $ref: "#/components/schemas/WaitingIssues"
+        landed:
+          $ref: "#/components/schemas/LandedBranches"
+        mains:
+          type: array
+          description: Where the main of each repository the viewer reads runs, by the repository's slug.
+          items:
+            $ref: "#/components/schemas/RepositoryMain"
+        answered:
+          $ref: "#/components/schemas/Answered"
+    MovingBranches:
+      type: object
+      description: A page of the branches that wait for the viewer, then of those that move.
+      required: [count, needsViewerCount, branches]
+      properties:
+        count:
+          type: integer
+          format: int64
+          description: Those on every page.
+        needsViewerCount:
+          type: integer
+          format: int64
+          description: Those of them that wait for the viewer, whether or not they moved in the last 7 days.
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/MovingBranch"
+    MovingBranch:
+      type: object
+      description: A branch that waits for the viewer or moves, and the repository it is of.
+      required: [repository, branch, issues]
+      properties:
+        repository:
+          type: string
+          description: The repository's slug.
+        branch:
+          $ref: "common.yaml#/components/schemas/Branch"
+        need:
+          type: string
+          description: >-
+            Why it waits for the viewer: fix, a Blocked head they wrote; review, an approval they may give; merge, Ready
+            and theirs to merge. Absent for one that only moves.
+          enum: [fix, review, merge]
+        issues:
+          type: array
+          description: The issues it works on that the viewer reads, those it fixes first, then those it is part of, each by number.
+          items:
+            $ref: "common.yaml#/components/schemas/RelatedIssue"
+    WaitingIssues:
+      type: object
+      description: The issues whose agents wait for the viewer; absent for a viewer who reads no issues.
+      required: [count, issues]
+      properties:
+        count:
+          type: integer
+          format: int64
+          description: All of them.
+        issues:
+          type: array
+          description: The 50 of them that changed last, the latest first.
+          items:
+            $ref: "#/components/schemas/WaitingIssue"
+    WaitingIssue:
+      type: object
+      description: An issue whose agent waits for the viewer, as its drive's needs says.
+      required: [issue]
+      properties:
+        issue:
+          $ref: "common.yaml#/components/schemas/Issue"
+        question:
+          type: string
+          description: >-
+            What the agent last wrote in the thread of its task, its first 1,000 characters, in Markdown; absent unless it
+            waits for an answer.
+    LandedBranches:
+      type: object
+      description: The branches that merged into main since the day began.
+      required: [count, branches]
+      properties:
+        count:
+          type: integer
+          format: int64
+          description: All of them.
+        branches:
+          type: array
+          description: The 50 of them that merged last, the latest first.
+          items:
+            $ref: "common.yaml#/components/schemas/BranchSummary"
+    RepositoryMain:
+      type: object
+      description: Where the main of one of an organization's repositories runs.
+      required: [repository, main]
+      properties:
+        repository:
+          type: string
+          description: The repository's slug.
+        main:
+          $ref: "common.yaml#/components/schemas/MainStanding"
+    Answered:
+      type: object
+      description: What the viewer did since the day began that others waited for.
+      required: [reviewCount, planCount, questionCount, mergedBranchCount]
+      properties:
+        reviewCount:
+          type: integer
+          format: int64
+          description: The reviews they gave.
+        planCount:
+          type: integer
+          format: int64
+          description: The agents' plans they approved or asked to change.
+        questionCount:
+          type: integer
+          format: int64
+          description: Their messages that answered an agent in the thread of its task.
+        mergedBranchCount:
+          type: integer
+          format: int64
+          description: The branches they merged.
+    OverviewIssues:
+      type: object
+      description: The organization's open issues, and those opened in the period, of those the viewer reads and epics left out; absent for a viewer who reads none of its issues.
+      required: [openCount, openedCount]
+      properties:
+        openCount:
+          type: integer
+          format: int64
+        openedCount:
+          type: integer
+          format: int64
+    OverviewFigures:
+      type: object
+      description: >-
+        What an organization, or one of its repositories, did over a span: the tasks queued, what its tasks' calls of
+        their models cost, and its job runs that ended, with the minutes they ran, each rounded up to a minute.
+      required: [tasks, spentUSD, jobMinutes, jobs]
+      properties:
+        tasks:
+          type: integer
+          format: int64
+        spentUSD:
+          type: string
+          description: In US dollars, such as 1.92.
+        jobMinutes:
+          type: integer
+          format: int64
+        jobs:
+          type: integer
+          format: int64
+    OverviewDay:
+      description: One day of the period and its figures.
+      allOf:
+        - $ref: "#/components/schemas/OverviewFigures"
+        - type: object
+          required: [date]
+          properties:
+            date:
+              type: string
+              description: The day, such as 2026-11-05.
+    OverviewAgent:
+      type: object
+      description: "One agent's share of the period's figures: its tasks queued, and what its tasks' calls cost."
+      required: [agent, tasks, spentUSD]
+      properties:
+        agent:
+          $ref: "common.yaml#/components/schemas/Principal"
+        tasks:
+          type: integer
+          format: int64
+        spentUSD:
+          type: string
+          description: In US dollars, such as 1.92.
+    OverviewJob:
+      type: object
+      description: "One job's share of the period's figures: its runs that ended, with the minutes they ran, each rounded up to a minute."
+      required: [repository, name, jobMinutes, jobs]
+      properties:
+        repository:
+          type: string
+          description: The slug of the repository that declares it.
+        name:
+          type: string
+          description: The job's name.
+        jobMinutes:
+          type: integer
+          format: int64
+        jobs:
+          type: integer
+          format: int64
+    OverviewRepository:
+      description: One repository's share of the period's figures, with the commits first pushed to it and the branches merged into its main.
+      allOf:
+        - $ref: "#/components/schemas/OverviewFigures"
+        - type: object
+          required: [repository, commits, merged]
+          properties:
+            repository:
+              type: string
+              description: The repository's slug.
+            commits:
+              type: integer
+              format: int64
+            merged:
+              type: integer
+              format: int64
+    OrganizationSettingsSummary:
+      type: object
+      description: >-
+        How each part of an organization's settings stands, in a few counts each. A part that takes a permission of its
+        own is absent for a viewer without it.
+      required: [members, roles, usage, agents, reviewers, models]
+      properties:
+        members:
+          $ref: "#/components/schemas/MembersSummary"
+        roles:
+          $ref: "#/components/schemas/RolesSummary"
+        apiKeys:
+          $ref: "#/components/schemas/APIKeysSummary"
+          description: Absent without org.principals.manage.
+        connectedApps:
+          $ref: "#/components/schemas/ConnectedAppsSummary"
+          description: Absent without org.principals.manage.
+        secrets:
+          $ref: "common.yaml#/components/schemas/SecretsSummary"
+          description: Absent without secrets.manage.
+        webhooks:
+          $ref: "common.yaml#/components/schemas/WebhooksSummary"
+          description: Absent without webhooks.manage.
+        usage:
+          $ref: "#/components/schemas/UsageSummary"
+        agents:
+          $ref: "#/components/schemas/AgentsSummary"
+        reviewers:
+          $ref: "common.yaml#/components/schemas/ReviewersSummary"
+        publication:
+          $ref: "common.yaml#/components/schemas/PublicationSummary"
+          description: Absent without org.manage.
+        models:
+          $ref: "#/components/schemas/ModelsSummary"
+    MembersSummary:
+      type: object
+      description: An organization's people, and those who wait to join.
+      required: [memberCount]
+      properties:
+        memberCount:
+          type: integer
+          format: int64
+          description: Its members.
+        invitationCount:
+          type: integer
+          format: int64
+          description: The invitations nobody accepted yet; absent without org.members.manage.
+        joinRequestCount:
+          type: integer
+          format: int64
+          description: The requests to join that wait for an answer; absent without org.members.manage.
+    RolesSummary:
+      type: object
+      description: The roles an organization grants.
+      required: [roleCount, ownRoleCount]
+      properties:
+        roleCount:
+          type: integer
+          format: int64
+          description: Its roles, the built-in ones and its own.
+        ownRoleCount:
+          type: integer
+          format: int64
+          description: Those of its own.
+    APIKeysSummary:
+      type: object
+      description: An organization's API keys.
+      required: [apiKeyCount, unusedAPIKeyCount]
+      properties:
+        apiKeyCount:
+          type: integer
+          format: int64
+          description: Its API keys.
+        unusedAPIKeyCount:
+          type: integer
+          format: int64
+          description: Those with a secret that still works, though none of theirs was ever used.
+    ConnectedAppsSummary:
+      type: object
+      description: The apps an organization's members let act as them in it.
+      required: [appCount]
+      properties:
+        appCount:
+          type: integer
+          format: int64
+          description: The apps, each once however many members connected it.
+    UsageSummary:
+      type: object
+      description: What an organization takes of what its limits cap, as the limit it is nearest to.
+      properties:
+        nearestLimit:
+          $ref: "#/components/schemas/NearestLimit"
+    NearestLimit:
+      type: object
+      description: The limit an organization has used the largest share of, and what it takes of it; absent where no limit applies.
+      required: [resource, amount, limit]
+      properties:
+        resource:
+          type: string
+          enum: [repositories, gitData, artifacts, runArtifacts]
+          description: What the limit caps, as OrganizationUsage names it.
+        amount:
+          type: integer
+          format: int64
+          description: How many it holds, or the bytes it stores.
+        limit:
+          type: integer
+          format: int64
+          description: The most it may hold or store.
+    AgentsSummary:
+      type: object
+      description: An organization's agents.
+      required: [agentCount]
+      properties:
+        agentCount:
+          type: integer
+          format: int64
+          description: Its agents, its repositories' included and those no longer declared left out.
+    ModelsSummary:
+      type: object
+      description: An organization's model providers, and the models its agents run on.
+      required: [providerCount, brokenProviderCount, usedModelCount]
+      properties:
+        providerCount:
+          type: integer
+          format: int64
+          description: Its model providers.
+        brokenProviderCount:
+          type: integer
+          format: int64
+          description: Those that lost the secret with their API key, so that agents on their models cannot run.
+        usedModelCount:
+          type: integer
+          format: int64
+          description: The models its agents run on.
+    AttentionBranch:
+      type: object
+      description: A branch that needs the viewer, the repository it is of, and why.
+      required: [repository, branch, need]
+      properties:
+        repository:
+          type: string
+          description: The repository's slug.
+        branch:
+          $ref: "common.yaml#/components/schemas/Branch"
+        need:
+          type: string
+          description: >-
+            Why it needs the viewer: fix, a Blocked head they wrote; review, an approval they may give; merge, Ready and
+            theirs to merge; watch, a Processing head they wrote.
+          enum: [fix, review, merge, watch]
+    Activity:
+      type: object
+      description: >-
+        One thing that happened in one of an organization's repositories: who did it, the app they did it through if
+        they let one act as them, when and what. A push names the
+        refs it moved and how many commits it brought; a merge the branches whose heads it brought into main; a review
+        its commit, verdict and the live branch at it; an archived branch deleted for good the name and head it had; a
+        delivery its commit and itself; a mirror that drifted or began to fail its mirror, which is also who did it. A
+        push that restored an archived branch names it.
+      required: [id, at, kind, actor, repository]
+      properties:
+        id:
+          type: string
+          format: uuid
+        at:
+          type: string
+          format: date-time
+        kind:
+          type: string
+          enum: [pushed, merged, reviewed, delivered, created, branch_deleted, mirror_drifted, mirror_failed]
+        actor:
+          $ref: "common.yaml#/components/schemas/Actor"
+        app:
+          $ref: "common.yaml#/components/schemas/App"
+        repository:
+          type: string
+          description: The repository's slug.
+        refs:
+          type: array
+          description: A push's refs, each with the object it was at and the one it is at; all zeros for none.
+          items:
+            $ref: "#/components/schemas/RefUpdate"
+        commits:
+          type: integer
+          description: How many commits a push brought.
+        mergedHeads:
+          type: array
+          description: The branches a merge brought into main, each at the head it brought.
+          items:
+            $ref: "#/components/schemas/MergedHead"
+        restoredBranchID:
+          type: string
+          format: uuid
+          description: The archived branch a push brought back to life, as the branch its ref names; left out for a push that restored none.
+        sha:
+          type: string
+          description: The commit a review is of, a delivery delivered, or an archived branch deleted for good was at; none for a teardown.
+        reviewState:
+          $ref: "common.yaml#/components/schemas/ReviewState"
+        branch:
+          type: string
+          description: The live branch whose head a review is of, if any, or the name an archived branch deleted for good had.
+        delivery:
+          $ref: "#/components/schemas/ActivityDelivery"
+        mirror:
+          $ref: "#/components/schemas/ActivityMirror"
+    RefUpdate:
+      type: object
+      required: [name, oldSHA, newSHA]
+      properties:
+        name:
+          type: string
+          description: The ref, such as refs/heads/main.
+        oldSHA:
+          type: string
+        newSHA:
+          type: string
+    MergedHead:
+      type: object
+      required: [branch, sha]
+      properties:
+        branch:
+          type: string
+        sha:
+          type: string
+    ActivityDelivery:
+      type: object
+      description: A delivery that ended, by its number, what it did, the branch of its environment or the tag it delivered, and how it ended, succeeded or failed.
+      required: [number, kind, state]
+      properties:
+        number:
+          type: integer
+          format: int64
+        kind:
+          type: string
+          description: What it did, deliver or teardown, as a Delivery's kind says.
+        environmentBranch:
+          type: string
+          description: The branch of the environment it delivered to; absent for a delivery of a tag.
+        tag:
+          type: string
+          description: The tag it delivered, for an environment that delivers tags; absent otherwise. A delivery has exactly one of environmentBranch and tag.
+        state:
+          $ref: "common.yaml#/components/schemas/DeliveryState"
+    ActivityMirror:
+      type: object
+      description: >-
+        What a mirror's drift or failure says of the mirror: its remote, and either how many refs someone else wrote
+        there and how the sync that found them ended, or why it began to fail.
+      required: [url]
+      properties:
+        url:
+          type: string
+          description: The mirror's remote.
+        driftedRefCount:
+          type: integer
+          description: How many refs a drift found that someone else wrote.
+        syncResult:
+          type: string
+          enum: [synced, failed, waiting]
+          description: >-
+            How the sync that found a drift ended: synced put the refs back, waiting waits for the mirror's plan to be
+            confirmed, failed couldn't push and left them.
+        reason:
+          type: string
+          description: Why the mirror began to fail.
+    Profile:
+      type: object
+      description: A person or an agent as a username's address shows them (getPrincipal).
+      required: [id, kind, username, displayName, organizations]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [user, agent]
+          description: A person (user) or an agent.
+        username:
+          type: string
+          description: The username, in lower case.
+        displayName:
+          type: string
+        organizations:
+          type: array
+          description: >-
+            The organizations it belongs to where the viewer holds org.read, by name: a person's memberships, and the
+            one an agent works for. Empty only for the viewer's own address, when they belong to none.
+          items:
+            $ref: "#/components/schemas/ProfileOrganization"
+    ProfileOrganization:
+      type: object
+      description: An organization a profile's person or agent belongs to.
+      required: [id, slug, name, roles]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        roles:
+          type: array
+          description: The roles they hold at the organization, by name.
+          items:
+            $ref: "common.yaml#/components/schemas/Role"
+    RoleInput:
+      type: object
+      description: A custom role's definition.
+      required: [name, permissions]
+      properties:
+        name:
+          type: string
+          description: Its name, 1 to 50 characters, unique among the organization's roles.
+        description:
+          type: string
+          description: What it is for.
+        permissions:
+          type: array
+          description: From the permissions listed at scope organization; at least one.
+          items:
+            type: string
+    RoleChanges:
+      type: object
+      description: What changes about a custom role; a field left out keeps its value.
+      properties:
+        name:
+          type: string
+          description: Its name, 1 to 50 characters, unique among the organization's roles.
+        description:
+          type: string
+          description: What it is for.
+        permissions:
+          type: array
+          description: Every permission it holds from now on, from the permissions listed at scope organization; at least one.
+          items:
+            type: string
+    Member:
+      type: object
+      description: A user who belongs to the organization, with the roles they hold there.
+      required: [userID, displayName, joinedAt, roles]
+      properties:
+        userID:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        username:
+          type: string
+          description: The username that names them installation-wide, a person's or an agent's; absent for any other principal and for one that holds none.
+        email:
+          type: string
+          description: An email of theirs, a verified one first; only to a viewer with org.members.manage, and absent for anyone else.
+        joinedAt:
+          type: string
+          format: date-time
+        roles:
+          type: array
+          items:
+            $ref: "common.yaml#/components/schemas/Role"
+    PermissionLabel:
+      type: object
+      description: A permission as people read it, the area of Cobranch it is about and what it lets its holder do.
+      required: [id, group, label]
+      properties:
+        id:
+          type: string
+        group:
+          type: string
+          description: The area it is about, such as Organization, Repositories or Issues.
+        label:
+          type: string
+          description: What it lets its holder do, such as Read code.
+    APIKey:
+      type: object
+      description: An API key, a principal of the organization that a script acts as, with the roles it holds there and its secrets.
+      required: [id, orgID, name, createdAt, roles, secrets]
+      properties:
+        id:
+          type: string
+          format: uuid
+        orgID:
+          type: string
+          format: uuid
+        name:
+          type: string
+        createdByID:
+          type: string
+          format: uuid
+          description: Who made the key; absent once they are gone.
+        createdAt:
+          type: string
+          format: date-time
+        roles:
+          type: array
+          items:
+            $ref: "common.yaml#/components/schemas/Role"
+        secrets:
+          type: array
+          description: The key's secrets, oldest first, revoked and expired ones included.
+          items:
+            $ref: "#/components/schemas/APIKeySecret"
+    APIKeySecret:
+      type: object
+      description: One of an API key's secrets, as its manager sees it; the secret itself was shown once.
+      required: [id, hint, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        hint:
+          type: string
+          description: The secret's last four characters.
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the secret stops working; absent for one that never expires.
+        lastUsedAt:
+          type: string
+          format: date-time
+        revokedAt:
+          type: string
+          format: date-time
+    SecretInput:
+      type: object
+      description: When a new secret stops working; a year from now when neither is given.
+      properties:
+        expiresAt:
+          type: string
+          format: date-time
+          description: The end, in the future.
+        neverExpires:
+          type: boolean
+          description: True for a secret with no end; not with expiresAt.
+    APIKeyInput:
+      type: object
+      description: What makes an API key; its first secret's expiry as SecretInput's.
+      required: [name, roleIDs]
+      properties:
+        name:
+          type: string
+          description: Its name, 1 to 100 characters.
+        roleIDs:
+          type: array
+          description: The roles the key holds at the organization; at least one.
+          items:
+            type: string
+            format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+          description: When its first secret stops working, in the future; not with neverExpires.
+        neverExpires:
+          type: boolean
+          description: True for a first secret with no end; not with expiresAt.
+    APIKeyCreated:
+      type: object
+      description: A key and a secret of its, which is shown here and never again.
+      required: [apiKey, secret]
+      properties:
+        apiKey:
+          $ref: "#/components/schemas/APIKey"
+        secret:
+          type: string
+          description: The secret, to put in the script's own secret store.

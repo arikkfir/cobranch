@@ -6,17 +6,18 @@ import (
 	"fmt"
 	"net/http"
 
+	"cobranch.dev/internal/adapters/rest/accountapi"
 	"cobranch.dev/internal/services/auth"
 )
 
 // personalToken is t as its user sees it.
-func personalToken(t auth.Credential) PersonalToken {
-	return PersonalToken{Id: t.ID, Name: t.Name, Hint: t.Hint, Permissions: nonNil(t.Permissions), CreatedAt: t.CreatedAt,
+func personalToken(t auth.Credential) accountapi.PersonalToken {
+	return accountapi.PersonalToken{Id: t.ID, Name: t.Name, Hint: t.Hint, Permissions: nonNil(t.Permissions), CreatedAt: t.CreatedAt,
 		ExpiresAt: t.ExpiresAt, LastUsedAt: timeOrNil(t.LastUsedAt), Version: t.Version}
 }
 
 // ListMyTokens lists the viewer's personal tokens that are not revoked, newest first.
-func (a api) ListMyTokens(ctx context.Context, _ ListMyTokensRequestObject) (ListMyTokensResponseObject, error) {
+func (a api) ListMyTokens(ctx context.Context, _ accountapi.ListMyTokensRequestObject) (accountapi.ListMyTokensResponseObject, error) {
 	v, ok := auth.Viewer(ctx)
 	if !ok {
 		return nil, errUnauthenticated
@@ -25,11 +26,11 @@ func (a api) ListMyTokens(ctx context.Context, _ ListMyTokensRequestObject) (Lis
 	if err != nil {
 		return nil, fmt.Errorf("listing the tokens: %w", err)
 	}
-	return ListMyTokens200JSONResponse{Tokens: nonNil(mapAll(tokens, personalToken))}, nil
+	return accountapi.ListMyTokens200JSONResponse{Tokens: nonNil(mapAll(tokens, personalToken))}, nil
 }
 
 // CreateMyToken makes a personal token for the viewer, from their session, and shows it once.
-func (a api) CreateMyToken(ctx context.Context, req CreateMyTokenRequestObject) (CreateMyTokenResponseObject, error) {
+func (a api) CreateMyToken(ctx context.Context, req accountapi.CreateMyTokenRequestObject) (accountapi.CreateMyTokenResponseObject, error) {
 	v, ok := auth.Viewer(ctx)
 	if !ok {
 		return nil, errUnauthenticated
@@ -48,11 +49,11 @@ func (a api) CreateMyToken(ctx context.Context, req CreateMyTokenRequestObject) 
 	if err != nil {
 		return nil, fail(err, "token")
 	}
-	return CreateMyToken201JSONResponse{Token: personalToken(token), Secret: secret}, nil
+	return accountapi.CreateMyToken201JSONResponse{Token: personalToken(token), Secret: secret}, nil
 }
 
 // UpdateMyToken changes what one of the viewer's personal tokens may do, from their session.
-func (a api) UpdateMyToken(ctx context.Context, req UpdateMyTokenRequestObject) (UpdateMyTokenResponseObject, error) {
+func (a api) UpdateMyToken(ctx context.Context, req accountapi.UpdateMyTokenRequestObject) (accountapi.UpdateMyTokenResponseObject, error) {
 	v, ok := auth.Viewer(ctx)
 	if !ok {
 		return nil, errUnauthenticated
@@ -75,11 +76,11 @@ func (a api) UpdateMyToken(ctx context.Context, req UpdateMyTokenRequestObject) 
 	if err != nil {
 		return nil, err
 	}
-	return UpdateMyToken200JSONResponse{Body: body, Headers: UpdateMyToken200ResponseHeaders{ETag: tag}}, nil
+	return accountapi.UpdateMyToken200JSONResponse{Body: body, Headers: accountapi.UpdateMyToken200ResponseHeaders{ETag: tag}}, nil
 }
 
 // RevokeMyToken revokes one of the viewer's personal tokens.
-func (a api) RevokeMyToken(ctx context.Context, req RevokeMyTokenRequestObject) (RevokeMyTokenResponseObject, error) {
+func (a api) RevokeMyToken(ctx context.Context, req accountapi.RevokeMyTokenRequestObject) (accountapi.RevokeMyTokenResponseObject, error) {
 	v, ok := auth.Viewer(ctx)
 	if !ok {
 		return nil, errUnauthenticated
@@ -94,5 +95,5 @@ func (a api) RevokeMyToken(ctx context.Context, req RevokeMyTokenRequestObject) 
 	if err != nil {
 		return nil, fmt.Errorf("revoking the token: %w", err)
 	}
-	return RevokeMyToken204Response{}, nil
+	return accountapi.RevokeMyToken204Response{}, nil
 }

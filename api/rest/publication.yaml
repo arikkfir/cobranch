@@ -1,0 +1,720 @@
+# The REST contract's operations on visibility and publication checks. common.yaml says how the documents make one contract.
+openapi: 3.1.0
+info:
+  title: Cobranch API, publication
+  version: v1
+paths:
+  /orgs/{org}/visibility:
+    put:
+      operationId: setOrganizationVisibility
+      summary: >-
+        Turns an organization public or private; takes org.manage. Public, everyone sees its name, its slug and those
+        of its repositories that are public themselves, and none of them turns public with it; it takes an installation
+        that allows public access (403 public_access.forbidden) and a newest publication check of the organization's
+        own content that is clean and current (409 visibility.check_required). Private takes every one of its
+        repositories private with it, at once, and is always allowed. Asking for the visibility it has changes nothing.
+        The change names the ETag it was made from in If-Match; without it, the answer is 428, and 412 once the
+        organization changed.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/ifMatchOrganization"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VisibilityChange"
+      responses:
+        "200":
+          description: The organization, with its visibility since.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Organization"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/visibility:
+    put:
+      operationId: setRepositoryVisibility
+      summary: >-
+        Turns a repository public or private; takes repo.manage. Public, everyone reads it: it takes an installation
+        that allows public access (403 public_access.forbidden), a newest publication check of the repository that is
+        clean and current (409 visibility.check_required) and a public organization (409
+        visibility.organization_private). Private is always allowed, and leaves it internal while others than its
+        creator and the organization's Owners read it. Asking for the visibility it has changes nothing. The change
+        names the ETag of the repository it was made from in If-Match; without it, the answer is 428, and 412 once the
+        repository changed.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/ifMatchRepository"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VisibilityChange"
+      responses:
+        "200":
+          description: The repository, with its visibility since.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Repository"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/publication-checks:
+    get:
+      operationId: listPublicationChecks
+      summary: A page of the repository's publication checks, newest first, without their findings; takes repo.manage. A check scans what publishing the repository would make public, its whole Git history and every row a visitor would read, for what looks like a secret.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - name: cursor
+          in: query
+          description: Where the page starts, as the previous page's Link names it; the newest check when left out. Opaque.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: How many checks the page holds at most.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The page's checks, newest first.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Link:
+              description: The next page, as rel="next" (RFC 8288), relative to this page's URL; absent after the last page.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [checks]
+                properties:
+                  checks:
+                    type: array
+                    items:
+                      $ref: "common.yaml#/components/schemas/PublicationCheck"
+        "304":
+          description: The page is still the one If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: startPublicationCheck
+      summary: Starts a publication check of everything publishing the repository would make public, every file, commit message and annotated tag its refs reach and every row a visitor would read (its sources), for credential patterns and the values of the organization's stored secrets; takes repo.manage. A repository with a check pending or being scanned answers that one instead. The check reports where it found each, never the value, and is clean once a person has fixed or dismissed every finding.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+      responses:
+        "202":
+          description: The check, due its scan; Location names it, where it reports how the scan goes.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Location:
+              description: The check's URL.
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/PublicationCheck"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/publication-checks/{id}:
+    get:
+      operationId: getPublicationCheck
+      summary: One of the repository's publication checks with its findings, in the order it found them; takes repo.manage. With If-None-Match and wait, it waits up to wait seconds for the check to change, its scan ending or a decision on a finding, before it answers 304, so a client follows it by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/id"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The check and its findings.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicationReport"
+        "304":
+          description: The check is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/publication-checks/{id}/findings/{finding}:
+    patch:
+      operationId: decidePublicationFinding
+      summary: Records what a person decided of one of the check's findings, fixed (the secret is gone from the history, or rotated, so publishing it harms nobody) or dismissed (it is no secret), or takes the decision back with null; takes repo.manage. The decision names the finding's ETag in If-Match; without it, the answer is 428.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/id"
+        - $ref: "#/components/parameters/finding"
+        - $ref: "#/components/parameters/ifMatchFinding"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/PublicationFindingPatch"
+      responses:
+        "200":
+          description: The finding as it now is.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicationFinding"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/log-findings:
+    get:
+      operationId: listLogFindings
+      summary: A page of what looks like a secret in the logs of the repository's runs, newest first; takes repo.manage. While the repository is public, the controller searches each run's logs as it keeps them, once the run ended, for the publication check's credential patterns and the values of the organization's stored secrets, and keeps each rule and stored secret it finds in a container's log once, never the value. A visitor may have read the log by then, so a person decides each, fixed or dismissed, with a reason. With If-None-Match and wait, it waits up to wait seconds for the page to change, a finding kept or decided, before it answers 304.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - name: run
+          in: query
+          description: Only the findings in the logs of the run with this number.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: cursor
+          in: query
+          description: Where the page starts, as the previous page's Link names it; the newest finding when left out. Opaque.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: How many findings the page holds at most.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The page's findings, newest first.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Link:
+              description: The next page, as rel="next" (RFC 8288), relative to this page's URL; absent after the last page.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [findings]
+                properties:
+                  findings:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/LogFinding"
+        "304":
+          description: The page is still the one If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/log-findings/{finding}:
+    patch:
+      operationId: decideLogFinding
+      summary: Records what a person decided of a finding in a run's log, fixed (the secret was rotated, so what visitors read of it harms nobody) or dismissed (it is no secret), and why, or takes the decision back with null; takes repo.manage. The decision names the finding's ETag in If-Match; without it, the answer is 428.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/finding"
+        - $ref: "#/components/parameters/ifMatchFinding"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/LogFindingPatch"
+      responses:
+        "200":
+          description: The finding as it now is.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LogFinding"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/publication-checks:
+    get:
+      operationId: listOrganizationPublicationChecks
+      summary: A page of the organization's publication checks of its own content, newest first, without their findings; takes org.manage. A check of an organization's own content scans what it says of itself, its slug and name, all a public organization shows a visitor beside its public repositories, whose own checks read theirs.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - name: cursor
+          in: query
+          description: Where the page starts, as the previous page's Link names it; the newest check when left out. Opaque.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: How many checks the page holds at most.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The page's checks, newest first.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Link:
+              description: The next page, as rel="next" (RFC 8288), relative to this page's URL; absent after the last page.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [checks]
+                properties:
+                  checks:
+                    type: array
+                    items:
+                      $ref: "common.yaml#/components/schemas/PublicationCheck"
+        "304":
+          description: The page is still the one If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: startOrganizationPublicationCheck
+      summary: Starts a publication check of what publishing the organization would make public of its own content, its slug and name (its sources), for credential patterns and the values of its stored secrets; takes org.manage. An organization with a check of its own pending or being scanned answers that one instead. The check reports where it found each, never the value, and is clean once a person has fixed or dismissed every finding.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+      responses:
+        "202":
+          description: The check, due its scan; Location names it, where it reports how the scan goes.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Location:
+              description: The check's URL.
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/PublicationCheck"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/publication-checks/{id}:
+    get:
+      operationId: getOrganizationPublicationCheck
+      summary: One of the organization's publication checks of its own content with its findings, in the order it found them; takes org.manage. With If-None-Match and wait, it waits up to wait seconds for the check to change, its scan ending or a decision on a finding, before it answers 304, so a client follows it by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/id"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The check and its findings.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicationReport"
+        "304":
+          description: The check is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/publication-checks/{id}/findings/{finding}:
+    patch:
+      operationId: decideOrganizationPublicationFinding
+      summary: Records what a person decided of one of the check's findings, fixed (the secret is gone, or rotated, so publishing it harms nobody) or dismissed (it is no secret), or takes the decision back with null; takes org.manage. The decision names the finding's ETag in If-Match; without it, the answer is 428.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/id"
+        - $ref: "#/components/parameters/finding"
+        - $ref: "#/components/parameters/ifMatchFinding"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/PublicationFindingPatch"
+      responses:
+        "200":
+          description: The finding as it now is.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicationFinding"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+components:
+  parameters:
+    finding:
+      name: finding
+      in: path
+      required: true
+      description: The finding's ID.
+      schema:
+        type: string
+        format: uuid
+    ifMatchFinding:
+      name: If-Match
+      in: header
+      description: The ETag of the finding the decision was made on, which refuses with 412 one decided meanwhile; * names whichever is there.
+      schema:
+        type: string
+  schemas:
+    VisibilityChange:
+      type: object
+      description: The visibility an organization or a repository turns to.
+      required: [visibility]
+      properties:
+        visibility:
+          type: string
+          enum: [private, public]
+          description: public, which everyone sees while the installation allows public access, and a repository only while its organization is public too; private, which only those granted it see.
+    PublicationReport:
+      type: object
+      description: A publication check with its findings.
+      required: [check, findings]
+      properties:
+        check:
+          $ref: "common.yaml#/components/schemas/PublicationCheck"
+        findings:
+          type: array
+          description: What the check found, in the order it found it.
+          items:
+            $ref: "#/components/schemas/PublicationFinding"
+    PublicationFinding:
+      type: object
+      description: What a publication check found that looks like a secret, and where; never the value.
+      required: [id, checkID, kind, object, occurrenceCount, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        checkID:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [pattern, secret, unscanned]
+          description: >-
+            What found it, a credential pattern, which rule names, a stored secret's value, which secretName names, or, for
+            unscanned, a file on an issue that no check reads, a picture or one over 16 MiB: a person looks at it, then
+            dismisses the finding.
+        rule:
+          type: string
+          description: The credential pattern that matched, such as private-key or github-token, for a finding of kind pattern.
+        secretID:
+          type: string
+          format: uuid
+          description: The stored secret whose value it is, for a finding of kind secret; absent once the secret is deleted.
+        secretName:
+          type: string
+          description: The stored secret's name, as it is now or as the check found it once the secret is gone, for a finding of kind secret.
+        object:
+          type: string
+          enum: [file, commit, tag, ref, repository, branch, annotation, run, log, issue, label, comment, review, delivery, environment, artifact, organization]
+          description: >-
+            What holds it: of the Git history, a file's content, a commit's message, an annotated tag's, or the name of
+            a ref that points at objectSHA; or a row, what the repository says of itself, an archived branch's name, a branch's description, an annotation, a run, the log kept of a run's container, an issue, a
+            label, a comment of an issue's or a branch's chat, a review, a delivery, an environment or an artifact
+            marked public; or what the organization says of itself.
+        objectSHA:
+          type: string
+          description: The blob, commit or tag that holds it, or that the ref whose name holds it points at; absent for a row.
+        objectID:
+          type: string
+          format: uuid
+          description: The row that holds it, by its ID, a log by its run's; absent for an object of the Git history. The row may be gone since, as a comment someone deleted to fix it.
+        objectNumber:
+          type: integer
+          format: int64
+          description: The number people know the row by, a run's, a log's run's, an issue's, a comment's issue's or a delivery's, or an artifact's version's; absent for the rest.
+        field:
+          type: string
+          description: >-
+            The row's field that holds it, such as an issue's title, description or activity (what its events kept of
+            it, its titles before), a run's trigger, definition, reason or steps, or a comment's body; absent for a log
+            and for an object of the Git history.
+        commitSHA:
+          type: string
+          description: For a file, the oldest commit that brought that content in at path, absent for a file no commit holds; for a commit's message, the commit; for a ref, the commit it names when one of the refs is a branch, absent when they are all tags; for an annotation, a review or a branch's comment, the commit it is on.
+        path:
+          type: string
+          description: >-
+            The file's path; for a file no commit holds, the name Git gives it from the ref that names it,
+            refs/tags/v1:config.yml in a tree or refs/tags/v1 for a blob; or the annotated tag's ref. For a row, where in
+            it: a log's container, an annotation's or a label's name, a branch's comment's or an environment's branch, or a live branch's name for its description.
+        line:
+          type: integer
+          description: The line of its first match, from 1.
+        occurrenceCount:
+          type: integer
+          description: How many versions of the file hold it, or how many of a job's runs, or their logs, hold it in that field or container; the run with the lowest number stands for them.
+        decision:
+          type: string
+          enum: [fixed, dismissed]
+          description: What a person decided of it, fixed (the secret is gone from the history, or rotated) or dismissed (it is no secret); absent while nobody has.
+        decidedByID:
+          type: string
+          format: uuid
+          description: Who decided; absent while nobody has, or once they are gone.
+        decidedAt:
+          type: string
+          format: date-time
+          description: When they decided; absent while nobody has.
+        version:
+          type: integer
+          format: int64
+          description: Its version, which every decision bumps and its ETag carries.
+    PublicationFindingPatch:
+      type: object
+      description: What a person decided of a finding.
+      required: [decision]
+      properties:
+        decision:
+          type: [string, "null"]
+          description: fixed or dismissed, the decisions a finding takes, or null to take the decision back.
+    LogFinding:
+      type: object
+      description: What looks like a secret in the log kept of a run of a public repository, and where; never the value.
+      required: [id, runID, runNumber, container, kind, line, createdAt, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        runID:
+          type: string
+          format: uuid
+        runNumber:
+          type: integer
+          format: int64
+          description: The run's number in its repository.
+        container:
+          type: string
+          description: The container of the run's pod whose log holds it, such as main or cobranch-checkout.
+        kind:
+          type: string
+          enum: [pattern, secret]
+          description: What found it, a credential pattern, which rule names, or a stored secret's value, which secretName names.
+        rule:
+          type: string
+          description: The credential pattern that matched, such as private-key or github-token, for a finding of kind pattern.
+        secretID:
+          type: string
+          format: uuid
+          description: The stored secret whose value it is, for a finding of kind secret; absent once the secret is deleted.
+        secretName:
+          type: string
+          description: The stored secret's name, as it is now or as it was found once the secret is gone, for a finding of kind secret.
+        line:
+          type: integer
+          description: The line of the log that holds its first match, from 1.
+        decision:
+          type: string
+          enum: [fixed, dismissed]
+          description: What a person decided of it, fixed (the secret was rotated) or dismissed (it is no secret); absent while nobody has.
+        reason:
+          type: string
+          description: Why they decided it, in their words; absent while nobody has.
+        decidedByID:
+          type: string
+          format: uuid
+          description: Who decided; absent while nobody has, or once they are gone.
+        decidedAt:
+          type: string
+          format: date-time
+          description: When they decided; absent while nobody has.
+        createdAt:
+          type: string
+          format: date-time
+          description: When it was found, as the run's logs were kept.
+        version:
+          type: integer
+          format: int64
+          description: Its version, which every decision bumps and its ETag carries.
+    LogFindingPatch:
+      type: object
+      description: What a person decided of a finding in a run's log, and why.
+      required: [decision]
+      properties:
+        decision:
+          type: [string, "null"]
+          description: fixed or dismissed, the decisions a finding takes, or null to take the decision back.
+        reason:
+          type: [string, "null"]
+          maxLength: 1000
+          description: Why, which fixed and dismissed need and null takes back with the decision.

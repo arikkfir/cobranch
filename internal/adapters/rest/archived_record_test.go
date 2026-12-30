@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/codeapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/code/codetest"
@@ -32,7 +33,7 @@ func TestArchivedBranchDiffAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "one archived unmerged, against main's tip then", viewer: withArchived(olivia), method: "GET", path: fixed(archivedPath(1, "/diff")),
 			wantStatus: 200, wantTag: `"`, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if d := decode[Diff](t, body); text(d.Base) != shaOf("c") || text(d.BaseTip) != shaOf("c") || d.Head != shaOf("a") || len(d.Files) == 0 {
+				if d := decode[codeapi.Diff](t, body); text(d.Base) != shaOf("c") || text(d.BaseTip) != shaOf("c") || d.Head != shaOf("a") || len(d.Files) == 0 {
 					t.Errorf("diff = %s, want the change from c to a", body)
 				}
 			}},
@@ -42,7 +43,7 @@ func TestArchivedBranchDiffAPI(t *testing.T) {
 			wantStatus: 400, wantCode: "path.invalid"},
 		{name: "its counts", viewer: withArchived(olivia), method: "GET", path: fixed(archivedPath(1, "/diff-counts")), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if c := decode[DiffCounts](t, body); text(c.Base) != shaOf("c") || c.Head != shaOf("a") || c.FileCount == 0 {
+				if c := decode[codeapi.DiffCounts](t, body); text(c.Base) != shaOf("c") || c.Head != shaOf("a") || c.FileCount == 0 {
 					t.Errorf("counts = %s, want those of the change from c to a", body)
 				}
 			}},

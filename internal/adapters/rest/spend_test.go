@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/agentsapi"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/auth"
 )
@@ -16,7 +17,7 @@ import (
 func wantModel(version int64, isDefault bool, on ...string) func(*testing.T, *orgFixture, []byte) {
 	return func(t *testing.T, _ *orgFixture, body []byte) {
 		t.Helper()
-		m := decode[Model](t, body)
+		m := decode[agentsapi.Model](t, body)
 		if m.Provider != "anthropic" || m.Name != "a-model" || m.InputPrice != "3.00" || m.CacheReadPrice != "0.30" || m.CacheWritePrice != "3.75" ||
 			m.OutputPrice != "15.00" || m.MaxInputTokens == nil || *m.MaxInputTokens != 200_000 || m.MaxOutputTokens != nil || m.DeprecationDate != nil ||
 			!m.Listed || m.Default != isDefault || m.Version != version || len(m.Agents) != len(on) || !m.CreatedAt.Equal(m.UpdatedAt) || m.CreatedBy != nil {
@@ -60,13 +61,13 @@ func TestModels(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "list", viewer: maxim, method: "GET", path: onModel(t, fixed(models)), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[ModelList](t, body); len(got.Models) != 1 || got.Models[0].Name != "a-model" || len(got.Models[0].Agents) != 1 {
+				if got := decode[agentsapi.ModelList](t, body); len(got.Models) != 1 || got.Models[0].Name != "a-model" || len(got.Models[0].Agents) != 1 {
 					t.Errorf("models = %s", body)
 				}
 			}},
 		{name: "list none", viewer: maxim, method: "GET", path: fixed(models), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[ModelList](t, body); got.Models == nil || len(got.Models) != 0 {
+				if got := decode[agentsapi.ModelList](t, body); got.Models == nil || len(got.Models) != 0 {
 					t.Errorf("models = %s", body)
 				}
 			}},
@@ -74,7 +75,7 @@ func TestModels(t *testing.T) {
 		{name: "get", viewer: maxim, method: "GET", path: onModel(t, aModel), wantStatus: 200, wantTag: `"1-`, check: wantModel(1, false, "Scout")},
 		{name: "get one an agent runs on, unlisted", viewer: maxim, method: "GET", path: unlisted(t, aModel), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if m := decode[Model](t, body); m.Listed || m.Default || len(m.Agents) != 1 {
+				if m := decode[agentsapi.Model](t, body); m.Listed || m.Default || len(m.Agents) != 1 {
 					t.Errorf("model = %s", body)
 				}
 			}},
@@ -183,7 +184,7 @@ func TestModelsTheCatalogKeeps(t *testing.T) {
 func wantCap(want *string) func(*testing.T, *orgFixture, []byte) {
 	return func(t *testing.T, _ *orgFixture, body []byte) {
 		t.Helper()
-		if a := decode[Agent](t, body); (a.Cap == nil) != (want == nil) || (a.Cap != nil && *a.Cap != *want) {
+		if a := decode[agentsapi.Agent](t, body); (a.Cap == nil) != (want == nil) || (a.Cap != nil && *a.Cap != *want) {
 			t.Errorf("agent = %s", body)
 		}
 	}
@@ -231,21 +232,21 @@ func TestRecordMyTaskSpend(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "a call", viewer: spending(t, 1), method: "POST", path: fixed(path), body: call(100_000, 10_000), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				s := decode[TaskSpend](t, body)
+				s := decode[agentsapi.TaskSpend](t, body)
 				if s.SpentUSD != "0.45" || s.InputTokens != 100_000 || s.OutputTokens != 10_000 || s.Cap == nil || *s.Cap != "8.00" || s.Ended {
 					t.Errorf("spend = %s", body)
 				}
 			}},
 		{name: "the call that reaches the cap", viewer: spending(t, 1), method: "POST", path: fixed(path), body: call(0, 600_000), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if s := decode[TaskSpend](t, body); s.SpentUSD != "9.00" || !s.Ended {
+				if s := decode[agentsapi.TaskSpend](t, body); s.SpentUSD != "9.00" || !s.Ended {
 					t.Errorf("spend = %s", body)
 				}
 			}},
 		{name: "cache tokens, at the provider's cost", viewer: spending(t, 1), method: "POST", path: fixed(path),
 			body:       `{"id":"` + uuid.NewString() + `","model":"a-model","inputTokens":10,"cacheReadTokens":4,"cacheWriteTokens":2,"outputTokens":1,"costUSD":"0.5"}`,
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if s := decode[TaskSpend](t, body); s.SpentUSD != "0.50" || s.InputTokens != 10 || s.CacheReadTokens != 4 || s.CacheWriteTokens != 2 || s.OutputTokens != 1 {
+				if s := decode[agentsapi.TaskSpend](t, body); s.SpentUSD != "0.50" || s.InputTokens != 10 || s.CacheReadTokens != 4 || s.CacheWriteTokens != 2 || s.OutputTokens != 1 {
 					t.Errorf("spend = %s", body)
 				}
 			}},

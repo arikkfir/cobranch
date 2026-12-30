@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/agentsapi"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/auth"
 )
@@ -18,8 +19,8 @@ const defaultTranscriptPage = 100
 
 // transcriptEntry is e as the API shows it, with its ETag: an entry never changes, so its first version is its only
 // one.
-func transcriptEntry(e agents.Entry) (TranscriptEntry, string, error) {
-	body := TranscriptEntry{Seq: e.Seq, Kind: TranscriptEntryKind(e.Kind), Body: e.Body, Html: optional(e.HTML), CreatedAt: e.CreatedAt.UTC()}
+func transcriptEntry(e agents.Entry) (agentsapi.TranscriptEntry, string, error) {
+	body := agentsapi.TranscriptEntry{Seq: e.Seq, Kind: agentsapi.TranscriptEntryKind(e.Kind), Body: e.Body, Html: optional(e.HTML), CreatedAt: e.CreatedAt.UTC()}
 	tag, err := versionTag(1, body)
 	return body, tag, err
 }
@@ -46,7 +47,7 @@ func (a api) transcriptOrg(ctx context.Context, slug string) (agents.Viewer, uui
 }
 
 // GetMyTask answers the task the request's task token works, for the agent's harness to start from.
-func (a api) GetMyTask(ctx context.Context, _ GetMyTaskRequestObject) (GetMyTaskResponseObject, error) {
+func (a api) GetMyTask(ctx context.Context, _ agentsapi.GetMyTaskRequestObject) (agentsapi.GetMyTaskResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -55,15 +56,15 @@ func (a api) GetMyTask(ctx context.Context, _ GetMyTaskRequestObject) (GetMyTask
 	if err != nil {
 		return nil, fail(err, "task")
 	}
-	out := GetMyTask200JSONResponse{OrganizationSlug: w.OrgSlug, Task: task(w.Task), AgentInstructions: w.AgentInstructions, AgentEmail: w.AgentEmail}
+	out := agentsapi.GetMyTask200JSONResponse{OrganizationSlug: w.OrgSlug, Task: task(w.Task), AgentInstructions: w.AgentInstructions, AgentEmail: w.AgentEmail}
 	if w.IssueNumber != 0 {
 		out.IssueNumber, out.IssueKey = &w.IssueNumber, &w.IssueKey
 	}
 	if c := w.Conversation; c != nil {
-		out.Conversation = &MyTaskConversation{RepositorySlug: optional(c.RepoSlug), AgentID: optionalID(c.AgentID)}
+		out.Conversation = &agentsapi.MyTaskConversation{RepositorySlug: optional(c.RepoSlug), AgentID: optionalID(c.AgentID)}
 	}
 	if d := w.Drive; d != nil {
-		out.Drive = &MyTaskDrive{Id: d.ID, BranchTaskNumber: unlessZero(d.BranchTaskNumber)}
+		out.Drive = &agentsapi.MyTaskDrive{Id: d.ID, BranchTaskNumber: unlessZero(d.BranchTaskNumber)}
 	}
 	if w.BranchArchived {
 		out.BranchArchived = &w.BranchArchived
@@ -72,7 +73,7 @@ func (a api) GetMyTask(ctx context.Context, _ GetMyTaskRequestObject) (GetMyTask
 }
 
 // ListTranscript lists a page of the entries of one of the organization's tasks, in order.
-func (a api) ListTranscript(ctx context.Context, req ListTranscriptRequestObject) (ListTranscriptResponseObject, error) {
+func (a api) ListTranscript(ctx context.Context, req agentsapi.ListTranscriptRequestObject) (agentsapi.ListTranscriptResponseObject, error) {
 	v, orgID, _, err := a.transcriptOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -88,8 +89,8 @@ func (a api) ListTranscript(ctx context.Context, req ListTranscriptRequestObject
 	if err != nil {
 		return nil, fail(err, "task")
 	}
-	out := ListTranscript200JSONResponse{}
-	out.Body.Entries = make([]TranscriptEntry, 0, len(entries))
+	out := agentsapi.ListTranscript200JSONResponse{}
+	out.Body.Entries = make([]agentsapi.TranscriptEntry, 0, len(entries))
 	for _, e := range entries {
 		apiTranscriptEntry, _, err := transcriptEntry(e)
 		if err != nil {
@@ -106,7 +107,7 @@ func (a api) ListTranscript(ctx context.Context, req ListTranscriptRequestObject
 }
 
 // AppendTranscript appends the next entry to the transcript of one of the organization's tasks, as its own token.
-func (a api) AppendTranscript(ctx context.Context, req AppendTranscriptRequestObject) (AppendTranscriptResponseObject, error) {
+func (a api) AppendTranscript(ctx context.Context, req agentsapi.AppendTranscriptRequestObject) (agentsapi.AppendTranscriptResponseObject, error) {
 	v, orgID, slug, err := a.transcriptOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -123,14 +124,14 @@ func (a api) AppendTranscript(ctx context.Context, req AppendTranscriptRequestOb
 		return nil, err
 	}
 	if !created {
-		return AppendTranscript200JSONResponse{Body: body, Headers: AppendTranscript200ResponseHeaders{ETag: tag}}, nil
+		return agentsapi.AppendTranscript200JSONResponse{Body: body, Headers: agentsapi.AppendTranscript200ResponseHeaders{ETag: tag}}, nil
 	}
-	return AppendTranscript201JSONResponse{Body: body, Headers: AppendTranscript201ResponseHeaders{ETag: tag,
+	return agentsapi.AppendTranscript201JSONResponse{Body: body, Headers: agentsapi.AppendTranscript201ResponseHeaders{ETag: tag,
 		Location: transcriptPath(slug, req.Number, e.Seq)}}, nil
 }
 
 // GetTranscriptEntry answers one entry of a task's transcript by its number.
-func (a api) GetTranscriptEntry(ctx context.Context, req GetTranscriptEntryRequestObject) (GetTranscriptEntryResponseObject, error) {
+func (a api) GetTranscriptEntry(ctx context.Context, req agentsapi.GetTranscriptEntryRequestObject) (agentsapi.GetTranscriptEntryResponseObject, error) {
 	v, orgID, _, err := a.transcriptOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -147,14 +148,14 @@ func (a api) GetTranscriptEntry(ctx context.Context, req GetTranscriptEntryReque
 		return nil, err
 	}
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetTranscriptEntry304Response{Headers: GetTranscriptEntry304ResponseHeaders{ETag: tag}}, nil
+		return agentsapi.GetTranscriptEntry304Response{Headers: agentsapi.GetTranscriptEntry304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetTranscriptEntry200JSONResponse{Body: body, Headers: GetTranscriptEntry200ResponseHeaders{ETag: tag}}, nil
+	return agentsapi.GetTranscriptEntry200JSONResponse{Body: body, Headers: agentsapi.GetTranscriptEntry200ResponseHeaders{ETag: tag}}, nil
 }
 
 // GetTranscriptStream streams one of the organization's tasks and its transcript while the task works, as server-sent
 // events (agents.FollowTranscript).
-func (a api) GetTranscriptStream(ctx context.Context, req GetTranscriptStreamRequestObject) (GetTranscriptStreamResponseObject, error) {
+func (a api) GetTranscriptStream(ctx context.Context, req agentsapi.GetTranscriptStreamRequestObject) (agentsapi.GetTranscriptStreamResponseObject, error) {
 	v, orgID, _, err := a.transcriptOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -194,7 +195,7 @@ func transcriptEvent(e agents.TranscriptEvent) (serverEvent, error) {
 	case agents.TranscriptEventState, agents.TranscriptEventEnd:
 		return serverEvent{name: string(e.Kind), data: task(e.Task)}, nil
 	case agents.TranscriptEventEntries:
-		out := TranscriptEntries{Entries: make([]TranscriptEntry, 0, len(e.Entries))}
+		out := agentsapi.TranscriptEntries{Entries: make([]agentsapi.TranscriptEntry, 0, len(e.Entries))}
 		for _, entry := range e.Entries {
 			apiTranscriptEntry, _, err := transcriptEntry(entry)
 			if err != nil {

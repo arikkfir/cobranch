@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/code/codetest"
 )
@@ -19,7 +20,7 @@ func describedAs(markdown string, version int64) func(t *testing.T, f *orgFixtur
 	return func(t *testing.T, f *orgFixture, body []byte) {
 		t.Helper()
 		got := f.codeStore.Descriptions[codetest.BranchID(f.website.ID, "feature")]
-		answer := decode[BranchDescription](t, body)
+		answer := decode[commonapi.BranchDescription](t, body)
 		if got.Markdown != markdown || got.Version != version || answer.Description != markdown || answer.Version != version {
 			t.Errorf("feature's description is %+v and the answer %s, want %q at version %d", got, body, markdown, version)
 		}
@@ -55,7 +56,7 @@ func TestDescribeBranchAPI(t *testing.T) {
 			body: `{"description":"Adds y."}`, wantStatus: 404, wantCode: "repository.not_found"},
 		{name: "the branch's read carries it", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/repos/website/branches/feature"), before: describedFeature,
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if d := decode[Branch](t, body).Description; d == nil || d.Description != "Adds the login." || d.Version != 3 {
+				if d := decode[commonapi.Branch](t, body).Description; d == nil || d.Description != "Adds the login." || d.Version != 3 {
 					t.Errorf("feature = %s, want its description", body)
 				}
 			}},

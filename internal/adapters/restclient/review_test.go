@@ -16,6 +16,10 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/restclient/chatsclient"
+	"cobranch.dev/internal/adapters/restclient/codeclient"
+	"cobranch.dev/internal/adapters/restclient/reviewsclient"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/harness"
@@ -26,7 +30,7 @@ var reviewedSHA = strings.Repeat("a", 40)
 // codeAPI is the REST API's calls that the AI reviewer makes, over repository acme/website in memory.
 type codeAPI struct {
 	mu        sync.Mutex
-	submitted []ReviewInput
+	submitted []reviewsclient.ReviewInput
 	// limited submissions are refused as too many before they are recorded; lost ones are recorded, then answered 502.
 	limited, lost int
 	// settled records what was posted to the branch's threads and how each was resolved.
@@ -39,21 +43,21 @@ func (a *codeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	repo, q := "/v1/orgs/acme/repos/website/", r.URL.Query()
 	switch r.Method + " " + strings.TrimPrefix(r.URL.Path, repo) {
 	case "GET branches/feature/diff":
-		answer(w, http.StatusOK, Diff{Base: ptr("bbb"), BaseTip: ptr("ccc"), Head: reviewedSHA, Additions: 1, Deletions: 1, Files: []FileDiff{{Status: "renamed",
-			Path: "b.go", OldPath: ptr("a.go"), Additions: 1, Deletions: 1, Hunks: []Hunk{{OldStart: 1, OldLines: 1, NewStart: 1, NewLines: 1, Section: "func f()",
-				Lines: []DiffLine{{Kind: "removed", OldLine: ptr(1), Text: "x"}, {Kind: "added", NewLine: ptr(1), Text: "y", NoNewline: ptr(true)}}}}}}})
+		answer(w, http.StatusOK, codeclient.Diff{Base: ptr("bbb"), BaseTip: ptr("ccc"), Head: reviewedSHA, Additions: 1, Deletions: 1, Files: []codeclient.FileDiff{{Status: "renamed",
+			Path: "b.go", OldPath: ptr("a.go"), Additions: 1, Deletions: 1, Hunks: []codeclient.Hunk{{OldStart: 1, OldLines: 1, NewStart: 1, NewLines: 1, Section: "func f()",
+				Lines: []codeclient.DiffLine{{Kind: "removed", OldLine: ptr(1), Text: "x"}, {Kind: "added", NewLine: ptr(1), Text: "y", NoNewline: ptr(true)}}}}}}})
 	case "GET /v1/orgs/acme/repos/website":
-		answer(w, http.StatusOK, Repository{Id: uuid.New(), Slug: "website", Name: "website", ObjectFormat: "sha1", Visibility: "private",
+		answer(w, http.StatusOK, commonapi.Repository{Id: uuid.New(), Slug: "website", Name: "website", ObjectFormat: "sha1", Visibility: "private",
 			ViewerPermissions: []string{"repo.read", "reviews.submit"}})
 	case "GET blob":
 		if q.Get("ref") != "main" || q.Get("path") != "cobranch-review.yaml" {
 			problem(w, http.StatusNotFound, "path.not_found", "No such file.")
 			return
 		}
-		answer(w, http.StatusOK, File{CommitSHA: "ddd", Path: "cobranch-review.yaml", Name: "cobranch-review.yaml", Kind: "blob", Mode: "100644", Sha: "eee",
+		answer(w, http.StatusOK, codeclient.File{CommitSHA: "ddd", Path: "cobranch-review.yaml", Name: "cobranch-review.yaml", Kind: "blob", Mode: "100644", Sha: "eee",
 			Size: 14, Text: ptr("maxDiffLines: 9")})
 	case "GET tree":
-		answer(w, http.StatusOK, Tree{CommitSHA: "ddd", Path: q.Get("path"), Sha: "fff", Entries: []TreeEntry{{Name: "a.md", Path: q.Get("path") + "/a.md",
+		answer(w, http.StatusOK, codeclient.Tree{CommitSHA: "ddd", Path: q.Get("path"), Sha: "fff", Entries: []codeclient.TreeEntry{{Name: "a.md", Path: q.Get("path") + "/a.md",
 			Kind: "blob", Mode: "100644", Sha: "111", Size: ptr(int64(3))}}})
 	case "GET commits/" + reviewedSHA + "/reviews":
 		a.reviews(w, q.Get("cursor"))
@@ -62,15 +66,15 @@ func (a *codeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "GET branches/feature/chat":
 		a.threads(w, q.Get("cursor"))
 	case "POST branches/feature/chat/threads/" + reviewThreadID.String() + "/messages":
-		var in ChatMessageInput
+		var in chatsclient.ChatMessageInput
 		_ = json.NewDecoder(r.Body).Decode(&in) // a body that doesn't decode records an empty message
 		a.settled = append(a.settled, "posted "+in.Body)
-		answer(w, http.StatusCreated, ChatMessage{Id: *in.Id, ThreadID: reviewThreadID, Body: in.Body})
+		answer(w, http.StatusCreated, chatsclient.ChatMessage{Id: *in.Id, ThreadID: reviewThreadID, Body: in.Body})
 	case "PATCH branches/feature/chat/threads/" + reviewThreadID.String():
-		var in ChatThreadPatch
+		var in chatsclient.ChatThreadPatch
 		_ = json.NewDecoder(r.Body).Decode(&in) // a body that doesn't decode records an open thread
 		a.settled = append(a.settled, fmt.Sprintf("resolved %v if %s", in.Resolved, r.Header.Get("If-Match")))
-		answer(w, http.StatusOK, ChatThread{Id: reviewThreadID})
+		answer(w, http.StatusOK, chatsclient.ChatThread{Id: reviewThreadID})
 	default:
 		problem(w, http.StatusNotFound, "branch.not_found", "No such branch.")
 	}
@@ -78,11 +82,11 @@ func (a *codeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // reviews answers the commit's reviews in two pages.
 func (a *codeAPI) reviews(w http.ResponseWriter, cursor string) {
-	page := []Review{{Id: uuid.New(), Sha: reviewedSHA, State: "approved", Body: "One.", ByPerson: true, ReviewerKind: "user", SubmittedAt: time.Unix(1, 0).UTC()}}
+	page := []commonapi.Review{{Id: uuid.New(), Sha: reviewedSHA, State: "approved", Body: "One.", ByPerson: true, ReviewerKind: "user", SubmittedAt: time.Unix(1, 0).UTC()}}
 	if cursor == "" {
 		w.Header().Set("Link", `<?cursor=second&limit=100>; rel="next"`)
 	} else {
-		page[0].Body, page[0].Reviewer, page[0].ByPerson, page[0].ReviewerKind = "Two.", &Principal{Id: agentID, DisplayName: "AI reviewer"}, false, "agent"
+		page[0].Body, page[0].Reviewer, page[0].ByPerson, page[0].ReviewerKind = "Two.", &commonapi.Principal{Id: agentID, DisplayName: "AI reviewer"}, false, "agent"
 	}
 	answer(w, http.StatusOK, map[string]any{"reviews": page})
 }
@@ -94,14 +98,14 @@ var reviewThreadID = uuid.MustParse("0190f1b2-0000-7000-8000-000000000001")
 // resolved.
 func (a *codeAPI) threads(w http.ResponseWriter, cursor string) {
 	at := time.Unix(3, 0).UTC()
-	page := []ChatThread{{Id: uuid.New(), CreatedAt: at}}
+	page := []chatsclient.ChatThread{{Id: uuid.New(), CreatedAt: at}}
 	if cursor == "" {
 		w.Header().Set("Link", `<?cursor=second&limit=100>; rel="next"`)
 	} else {
-		reviewer, dana := &Principal{Id: agentID, DisplayName: "AI reviewer"}, &Principal{Id: uuid.New(), DisplayName: "Dana"}
-		page = []ChatThread{{Id: reviewThreadID, CreatedAt: at, Outdated: true, StartedBy: reviewer, ResolvedAt: &at, ResolvedBy: dana, Version: 3,
-			Anchor:   &ChatAnchor{Sha: reviewedSHA, Path: "b.go", StartLine: 1, EndLine: 2},
-			Position: &ChatPosition{Side: Base, Sha: reviewedSHA, Path: "c.go", StartLine: 3, EndLine: 4, Changed: true}, Messages: &[]ChatMessage{
+		reviewer, dana := &commonapi.Principal{Id: agentID, DisplayName: "AI reviewer"}, &commonapi.Principal{Id: uuid.New(), DisplayName: "Dana"}
+		page = []chatsclient.ChatThread{{Id: reviewThreadID, CreatedAt: at, Outdated: true, StartedBy: reviewer, ResolvedAt: &at, ResolvedBy: dana, Version: 3,
+			Anchor:   &commonapi.ChatAnchor{Sha: reviewedSHA, Path: "b.go", StartLine: 1, EndLine: 2},
+			Position: &chatsclient.ChatPosition{Side: chatsclient.ChatPositionSideBase, Sha: reviewedSHA, Path: "c.go", StartLine: 3, EndLine: 4, Changed: true}, Messages: &[]chatsclient.ChatMessage{
 				{Id: uuid.New(), ThreadID: reviewThreadID, Author: reviewer, Body: "Off by one.", CreatedAt: at},
 				{Id: uuid.New(), ThreadID: reviewThreadID, Author: dana, Body: "Done.", CreatedAt: at, DeletedAt: &at}}}}
 	}
@@ -115,7 +119,7 @@ func (a *codeAPI) submit(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusTooManyRequests, "rate.limited", "Too many requests.")
 		return
 	}
-	var in ReviewInput
+	var in reviewsclient.ReviewInput
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.State == "neutral" && (in.Body == nil || *in.Body == "") {
 		problem(w, http.StatusBadRequest, "body.required", "A review that comments says what.")
 		return
@@ -126,7 +130,7 @@ func (a *codeAPI) submit(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusBadGateway, "gateway.failed", "The answer was lost.")
 		return
 	}
-	answer(w, http.StatusCreated, Review{Id: uuid.New(), Sha: reviewedSHA, State: in.State, Body: *in.Body, Reviewer: &Principal{Id: agentID},
+	answer(w, http.StatusCreated, commonapi.Review{Id: uuid.New(), Sha: reviewedSHA, State: in.State, Body: *in.Body, Reviewer: &commonapi.Principal{Id: agentID},
 		SubmittedAt: time.Unix(2, 0).UTC()})
 }
 
@@ -137,11 +141,7 @@ func codeClient(t *testing.T, a http.Handler) *API {
 	t.Cleanup(srv.Close)
 	file := filepath.Join(t.TempDir(), "token")
 	write(t, file, "cba_valid")
-	c, err := newClient(srv.URL, file, &retrier{client: srv.Client(), backoff: time.Millisecond})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return c
+	return newClient(srv.URL, file, &retrier{client: srv.Client(), backoff: time.Millisecond})
 }
 
 func TestReviewerReads(t *testing.T) {
@@ -223,8 +223,8 @@ func TestReviewerSubmits(t *testing.T) {
 	if err != nil || r.State != code.ReviewChangesRequested || r.Body != "Fix it." || r.Reviewer == nil || r.Reviewer.ID != agentID {
 		t.Fatalf("SubmitReview() = %+v, %v", r, err)
 	}
-	want := ReviewInput{State: "changes_requested", Body: ptr("Fix it."), Branch: ptr("feature"), Comments: &[]ReviewComment{
-		{Anchor: ChatAnchor{Sha: reviewedSHA, Path: "b.go", StartLine: 1, EndLine: 2}, Body: "Here."}}}
+	want := reviewsclient.ReviewInput{State: "changes_requested", Body: ptr("Fix it."), Branch: ptr("feature"), Comments: &[]reviewsclient.ReviewComment{
+		{Anchor: commonapi.ChatAnchor{Sha: reviewedSHA, Path: "b.go", StartLine: 1, EndLine: 2}, Body: "Here."}}}
 	if len(a.submitted) != 1 || !reflect.DeepEqual(a.submitted[0], want) {
 		t.Errorf("the API was sent %+v", a.submitted)
 	}

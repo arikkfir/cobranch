@@ -1,0 +1,608 @@
+# The REST contract's operations on reviews and reviewers. common.yaml says how the documents make one contract.
+openapi: 3.1.0
+info:
+  title: Cobranch API, reviews
+  version: v1
+paths:
+  /orgs/{org}/reviewers:
+    get:
+      operationId: listReviewers
+      summary: The organization's reviewers, oldest first, each an agent of its own, the pushes it reviews and its instructions for them; takes org.read of the viewer's own, so a visitor gets 404. Each names the repositories it takes today among those the viewer reads. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The reviewers.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewerList"
+        "304":
+          description: The list is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: createReviewer
+      summary: Adds a reviewer to the organization's settings, of one of its own agents, by its username in any case (400 reviewer.agent_invalid without one); takes org.manage. It reviews the pushes of every repository and branch its patterns take, touching a path its paths take, wherever it is, and a repository can't turn it off. Required, its agent's approval is required on every branch it reviews. The organization keeps any number, and one agent may be in any number of them.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewReviewer"
+      responses:
+        "201":
+          description: The reviewer.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Location:
+              description: The reviewer's URL.
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reviewer"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/reviewers/{reviewerID}:
+    get:
+      operationId: getReviewer
+      summary: One of the organization's reviewers; takes org.read of the viewer's own.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "#/components/parameters/reviewerID"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The reviewer.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reviewer"
+        "304":
+          description: The caller holds the reviewer as it is.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    patch:
+      operationId: updateReviewer
+      summary: Changes one of the organization's reviewers; a field left out keeps its value, and a list set to null takes everything again (include, none). Takes org.manage. The change names the reviewer's ETag in If-Match; without it, the answer is 428.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "#/components/parameters/reviewerID"
+        - $ref: "#/components/parameters/ifMatchReviewer"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/ReviewerPatch"
+      responses:
+        "200":
+          description: The reviewer as it now is.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reviewer"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    delete:
+      operationId: deleteReviewer
+      summary: Removes one of the organization's reviewers; its agent stays. Takes org.manage. The deletion names the reviewer's ETag in If-Match; without it, the answer is 428.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "#/components/parameters/reviewerID"
+        - $ref: "#/components/parameters/ifMatchReviewer"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/reviewers:
+    get:
+      operationId: listRepositoryReviewers
+      summary: Every reviewer of the repository's pushes, of both levels, read-only here; takes repo.read of the viewer's own, so a visitor gets 403. First the organization's whose repositories take the repository, oldest first, each changed under /orgs/{org}/reviewers/{reviewerID}; then those its main /cobranch.yaml declares under reviewers, in the file's order, each naming its line there. A declared reviewer's agent is the organization's or the repository's own agent that holds the username it names; it is absent when none does, a person's username included. With If-None-Match and wait, it waits up to wait seconds for the organization's reviewers to change before it answers 304.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The repository's reviewers.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepositoryReviewerList"
+        "304":
+          description: The list is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/commits/{sha}/reviews:
+    get:
+      operationId: listReviews
+      x-visitor: true
+      summary: A page of the reviews submitted of one of the repository's commits, in the order they were; takes repo.read. Each reviewer's latest is the one that counts. With If-None-Match and wait, it waits up to wait seconds for the page to change before it answers 304, so a client follows the page by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/SHA"
+        - name: cursor
+          in: query
+          description: Where the page starts, as the previous page's Link names it; the commit's first review when left out. Opaque.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: How many reviews the page holds at most.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The page's reviews, in the order they were submitted.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Link:
+              description: The next page, as rel="next" (RFC 8288), relative to this page's URL; absent after the last page.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reviews]
+                properties:
+                  reviews:
+                    type: array
+                    items:
+                      $ref: "common.yaml#/components/schemas/Review"
+        "304":
+          description: The page is still the one If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: submitReview
+      summary: Submits the viewer's review of one of the repository's commits, which works out again the status of the branches at it, opens its comments as threads of the chat of the branch it names and posts its replies to their threads there, all in one transaction; takes reviews.submit, and messages.post with comments or replies. A review is never changed; its reviewer submits another, and their latest is the one that counts. A branch deleted meanwhile is 409 branch.archived, and a reply's thread the branch's chat doesn't have 400 thread.unknown; either refuses the review whole. A resolved thread takes a reply and stays resolved.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/SHA"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewInput"
+      responses:
+        "201":
+          description: The review.
+          headers:
+            Location:
+              description: The review's own URL, relative to this one.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Review"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/reviews/{review}:
+    get:
+      operationId: getReview
+      x-visitor: true
+      summary: One of the repository's reviews; takes repo.read.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - name: review
+          in: path
+          required: true
+          description: The review's ID.
+          schema:
+            type: string
+            format: uuid
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The review.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Review"
+        "304":
+          description: The review is still the one If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+components:
+  parameters:
+    reviewerID:
+      name: reviewerID
+      in: path
+      required: true
+      description: One of the organization's reviewers, by ID.
+      schema:
+        type: string
+        format: uuid
+    ifMatchReviewer:
+      name: If-Match
+      in: header
+      description: The ETag of the reviewer the change was made from, which refuses with 412 one changed meanwhile; * names whichever is there.
+      schema:
+        type: string
+  schemas:
+    ReviewInput:
+      type: object
+      description: The review a principal submits.
+      required: [state]
+      properties:
+        state:
+          $ref: "common.yaml#/components/schemas/ReviewState"
+        body:
+          type: string
+          description: >-
+            What the reviewer writes, at most 65,536 characters, which only an approval, or a review with comments or
+            replies, may leave blank.
+        branch:
+          type: string
+          description: >-
+            The live branch in whose chat the comments open their threads and the replies are posted, without
+            refs/heads/; a review without either needs none.
+        comments:
+          type: array
+          maxItems: 100
+          description: >-
+            The review's comments on lines of files, each a thread of the branch's chat that the review's transaction
+            opens, anchored there, its first message the comment.
+          items:
+            $ref: "#/components/schemas/ReviewComment"
+        replies:
+          type: array
+          maxItems: 100
+          description: >-
+            The review's replies to threads already open in the branch's chat, each a message the review's transaction
+            posts to its thread, naming the review as its reviewID, so that the answers arrive with the verdict.
+          items:
+            $ref: "#/components/schemas/ReviewReply"
+    ReviewComment:
+      type: object
+      description: >-
+        A review's comment on lines of a file at a commit the repository holds: the reviewed commit's side of its diff,
+        or its base's.
+      required: [anchor, body]
+      properties:
+        anchor:
+          $ref: "common.yaml#/components/schemas/ChatAnchor"
+        body:
+          type: string
+          description: The comment's Markdown, at most 20,000 characters, not blank.
+    ReviewReply:
+      type: object
+      description: A review's reply to a thread of the branch's chat, which the review's transaction posts to the thread.
+      required: [threadID, body]
+      properties:
+        threadID:
+          type: string
+          format: uuid
+          description: The thread it answers, of the chat of the branch the review names.
+        body:
+          type: string
+          description: The reply's Markdown, at most 20,000 characters, not blank.
+    Reviewer:
+      type: object
+      description: >-
+        One of the organization's reviewers: an agent of its own, whether that agent's approval is required wherever it
+        reviews, the pushes it reviews and its instructions for them. Its patterns are read as jobs' branches are: * within
+        a segment, ** across them, ? one character, and a pattern that starts with ! excludes what the rest of it
+        matches; a list of exclusions alone starts from every name.
+      required: [id, agent, required, repositories, branches, paths, instructions, include, maxDiffLines, takes, version, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        agent:
+          $ref: "common.yaml#/components/schemas/Principal"
+        required:
+          type: boolean
+          description: Whether its agent's approval is required on every branch it reviews, as if each of those repositories named the agent under requires.reviews.reviewers.
+        repositories:
+          type: array
+          description: The repositories it reviews, by patterns of their slugs.
+          items:
+            type: string
+        branches:
+          type: array
+          description: The branches it reviews the pushes of, by patterns of their names; main too.
+          items:
+            type: string
+        paths:
+          type: array
+          description: The files it reads, by patterns of their paths from the root; it reviews a push whose branch's change against main touches one.
+          items:
+            type: string
+        instructions:
+          type: string
+          description: What it adds to its agent's own instructions for these reviews.
+        include:
+          type: array
+          description: Main's files it reads as instructions, by their paths from the root or their patterns.
+          items:
+            type: string
+        maxDiffLines:
+          type: integer
+          description: The most changed lines a review reads; a larger change gets a Neutral review that says so.
+        takes:
+          type: array
+          description: The slugs of the organization's live repositories its repositories take today, among those the viewer reads.
+          items:
+            type: string
+        version:
+          type: integer
+          format: int64
+          description: Its version, which every change bumps and its ETag carries.
+        createdByID:
+          type: string
+          format: uuid
+          description: Who added it; absent once they are gone.
+        createdAt:
+          type: string
+          format: date-time
+        updatedByID:
+          type: string
+          format: uuid
+          description: Who last changed it; absent once they are gone.
+        updatedAt:
+          type: string
+          format: date-time
+    ReviewerList:
+      type: object
+      required: [reviewers]
+      properties:
+        reviewers:
+          type: array
+          items:
+            $ref: "#/components/schemas/Reviewer"
+    NewReviewer:
+      type: object
+      description: What makes one of the organization's reviewers; a list left out takes everything, and include left out is none.
+      required: [agent]
+      properties:
+        agent:
+          type: string
+          description: One of the organization's own agents, by its username in any case.
+        required:
+          type: boolean
+          description: Whether its agent's approval is required wherever it reviews; false when left out.
+        repositories:
+          type: array
+          description: At most 100 distinct patterns of repositories' slugs.
+          items:
+            type: string
+        branches:
+          type: array
+          description: At most 100 distinct patterns of branches' names.
+          items:
+            type: string
+        paths:
+          type: array
+          description: At most 100 distinct patterns of paths from the root.
+          items:
+            type: string
+        instructions:
+          type: string
+          description: At most 20000 characters.
+        include:
+          type: array
+          description: At most 20 distinct paths of main's files, or their patterns, read as instructions, at most 256 KiB in all.
+          items:
+            type: string
+        maxDiffLines:
+          type: integer
+          description: 1 to 20000; 5000 when left out.
+    ReviewerPatch:
+      type: object
+      description: What changes about one of the organization's reviewers; a field left out keeps its value.
+      properties:
+        agent:
+          type: string
+          description: One of the organization's own agents, by its username in any case.
+        required:
+          type: boolean
+          description: Whether its agent's approval is required wherever it reviews.
+        repositories:
+          type: [array, "null"]
+          description: At most 100 distinct patterns of repositories' slugs; null for every repository.
+          items:
+            type: string
+        branches:
+          type: [array, "null"]
+          description: At most 100 distinct patterns of branches' names; null for every branch.
+          items:
+            type: string
+        paths:
+          type: [array, "null"]
+          description: At most 100 distinct patterns of paths from the root; null for every path.
+          items:
+            type: string
+        instructions:
+          type: string
+          description: At most 20000 characters.
+        include:
+          type: [array, "null"]
+          description: At most 20 distinct paths of main's files, or their patterns; null for none.
+          items:
+            type: string
+        maxDiffLines:
+          type: integer
+          description: 1 to 20000.
+    ReviewerLevel:
+      type: string
+      description: Where a reviewer is defined; organization, in the organization's settings; repository, in the repository's main /cobranch.yaml.
+      enum: [organization, repository]
+    RepositoryReviewer:
+      type: object
+      description: A reviewer of a repository's pushes, of either level.
+      required: [level, agentName, required, branches, paths, instructions, include, maxDiffLines]
+      properties:
+        level:
+          $ref: "#/components/schemas/ReviewerLevel"
+        agentName:
+          type: string
+          description: The agent's username as the reviewer names it.
+        agent:
+          $ref: "common.yaml#/components/schemas/Principal"
+        required:
+          type: boolean
+          description: Whether its agent's approval is required on the branches it reviews; an organization's reviewer's alone.
+        reviewerID:
+          type: string
+          format: uuid
+          description: An organization's reviewer's ID, where it changes.
+        line:
+          type: integer
+          description: The line of a repository's reviewer in main's /cobranch.yaml.
+        repositories:
+          type: array
+          description: An organization's reviewer's patterns of repositories' slugs.
+          items:
+            type: string
+        branches:
+          type: array
+          items:
+            type: string
+        paths:
+          type: array
+          items:
+            type: string
+        instructions:
+          type: string
+        include:
+          type: array
+          items:
+            type: string
+        maxDiffLines:
+          type: integer
+    RepositoryReviewerList:
+      type: object
+      required: [reviewers]
+      properties:
+        reviewers:
+          type: array
+          items:
+            $ref: "#/components/schemas/RepositoryReviewer"

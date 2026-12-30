@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/code/codetest"
@@ -28,7 +29,7 @@ func withAutoMerge(viewer func(f *orgFixture) *auth.Authentication) func(f *orgF
 // heldBy checks that the answer is feature's auto-merge, held by Olivia, at version.
 func heldBy(version int64) func(t *testing.T, f *orgFixture, body []byte) {
 	return func(t *testing.T, f *orgFixture, body []byte) {
-		if got := decode[AutoMerge](t, body); got.Holder.Id != f.olivia.User.ID || got.Version != version {
+		if got := decode[commonapi.AutoMerge](t, body); got.Holder.Id != f.olivia.User.ID || got.Version != version {
 			t.Errorf("auto-merge = %s, want Olivia's at version %d", body, version)
 		}
 	}
@@ -56,7 +57,7 @@ func TestGetAutoMergeAPI(t *testing.T) {
 			wantStatus: 200},
 		{name: "a branch shows it", viewer: withAutoMerge(olivia), method: "GET", path: fixed("/v1/orgs/acme/repos/website/branches/feature"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[Branch](t, body); got.AutoMerge == nil || got.AutoMerge.Version != 7 || got.AutoMergeEnded != nil {
+				if got := decode[commonapi.Branch](t, body); got.AutoMerge == nil || got.AutoMerge.Version != 7 || got.AutoMergeEnded != nil {
 					t.Errorf("feature = %s, want its auto-merge", body)
 				}
 			}},
@@ -72,7 +73,7 @@ func TestEnableAutoMergeAPI(t *testing.T) {
 			wantHeader: http.Header{"Etag": {`"1"`}}, check: heldBy(1)},
 		{name: "by a merge commit", viewer: olivia, method: "PUT", path: path, header: none, body: `{"method":"merge"}`, wantStatus: 201,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[AutoMerge](t, body); got.Method == nil || *got.Method != Merge {
+				if got := decode[commonapi.AutoMerge](t, body); got.Method == nil || *got.Method != commonapi.MergeMethodMerge {
 					t.Errorf("auto-merge = %s, want a merge commit", body)
 				}
 			}},

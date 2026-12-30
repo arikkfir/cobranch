@@ -1,0 +1,642 @@
+# The REST contract's operations on mirrors. common.yaml says how the documents make one contract.
+openapi: 3.1.0
+info:
+  title: Cobranch API, mirrors
+  version: v1
+paths:
+  /orgs/{org}/repos/{repo}/mirrors:
+    get:
+      operationId: listMirrors
+      summary: The repository's mirrors, the remotes on other Git hosts that Cobranch keeps as exact copies of it, oldest first and never with their credentials; takes repo.read. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The mirrors.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MirrorList"
+        "304":
+          description: The mirrors are still those If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: createMirror
+      summary: Adds a mirror to the repository, due its first sync at once; takes repo.mirrors.manage, and repo.manage too for a public remote, which publishes the repository, so it starts a publication check of the repository, unless one is unfinished, and the mirror waits, publicationCleared false, until the check is clean. Its principal receives its secret when the caller may grant it, org.grants.manage and secrets.read on the secret; otherwise the mirror waits, credentialGranted false, until someone who may grants its principal Secret reader on the secret. A repository keeps as many mirrors as the installation allows, 5 unless its administrator sets otherwise, each on a remote of its own. While the installation forbids mirrors, none is added (403, mirror.forbidden), and a remote on a host it doesn't allow is refused (400, mirror.host_refused).
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewMirror"
+      responses:
+        "201":
+          description: The mirror.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Location:
+              description: The mirror's URL.
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Mirror"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/mirror-connection:
+    get:
+      operationId: getMirrorConnection
+      summary: How the repository would mirror to a remote, before someone adds the mirror; takes repo.mirrors.manage. A remote on github.com, while the installation has a GitHub App, is a GitHub mirror's, and the answer names GitHub's page that installs the App on its repository, or only authorizes it when it is installed already; GitHub then sends the caller to the App's callback URL with code, which adds the mirror as githubCode, and state, the state given here. Any other remote, or a GitHub one while the installation has no App, is any Git host's. A remote the installation's policy refuses is refused as adding its mirror would be.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - name: url
+          in: query
+          required: true
+          description: The remote, as NewMirror's url takes it.
+          schema:
+            type: string
+        - name: state
+          in: query
+          description: What GitHub sends back beside the code, unchanged, so the caller knows where it was; at most 200 characters.
+          schema:
+            type: string
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: How the repository would mirror to the remote.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MirrorConnection"
+        "304":
+          description: The caller holds the answer as it is.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/mirrors/{id}:
+    get:
+      operationId: getMirror
+      summary: One of the repository's mirrors, without its credential; takes repo.read.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/id"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The mirror.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Mirror"
+        "304":
+          description: The caller holds the mirror as it is.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    patch:
+      operationId: changeMirror
+      summary: Changes what the body sets of a mirror, pausing or resuming it among them; takes repo.mirrors.manage, and repo.manage too to turn its remote public, which starts a publication check of the repository, as when adding one, and waits for it. A change of where its credential goes (url, username, secretID, sshHostKey or caCertificate) aims the mirror anew, so it syncs again from nothing and its principal keeps its secret only when the caller may grant it, as when adding one; otherwise it loses it and waits. While the installation forbids mirrors, none is resumed or aimed anew (403, mirror.forbidden), and none is aimed at a host it doesn't allow (400, mirror.host_refused); one already on such a host is resumed. One being deleted is refused (409, mirror.deleting). The change names the ETag it was made from in If-Match; without it, the answer is 428.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/id"
+        - $ref: "#/components/parameters/ifMatchMirror"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/MirrorPatch"
+      responses:
+        "200":
+          description: The mirror as it now is.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Mirror"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    delete:
+      operationId: deleteMirror
+      summary: Deletes a mirror, its principal and the grants it holds; takes repo.mirrors.manage. The remote keeps what it holds. A GitHub mirror turns deleting instead, and syncs no more, until Cobranch has removed its rulesets from the GitHub repository, so that its owner may write there again, and then goes; deleting one being deleted does nothing more. The deletion names the ETag it was decided on in If-Match; without it, the answer is 428.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/id"
+        - $ref: "#/components/parameters/ifMatchMirror"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/mirrors/{id}/plan:
+    get:
+      operationId: getMirrorPlan
+      summary: What a waiting mirror's sync would do on its remote, as Cobranch last found it, changing nothing; takes repo.read. It is the first sync onto a remote that holds history, or the repair of a mirror that pauses on drift. A mirror that waits for no confirmation has no changes and no ID.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/id"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The plan.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MirrorPlan"
+        "304":
+          description: The caller holds the plan as it is.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/mirrors/{id}/syncs:
+    get:
+      operationId: listMirrorSyncs
+      summary: A page of the mirror's history, newest first, for the last 30 days; takes repo.read. It holds the syncs that pushed to the remote, found what someone else wrote there, failed, or left the mirror waiting; a check that found the remote as it should be isn't one.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/id"
+        - name: cursor
+          in: query
+          description: Where the page starts, as the previous page's Link names it; the newest sync when left out. Opaque.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: How many syncs the page holds at most.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The page's syncs, newest first.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Link:
+              description: The next page, as rel="next" (RFC 8288), relative to this page's URL; absent after the last page.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [syncs]
+                properties:
+                  syncs:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/MirrorPastSync"
+        "304":
+          description: The page is still the one If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: syncMirror
+      summary: Makes a mirror due a sync at once, after someone fixed its credential or its remote; takes repo.mirrors.manage. A waiting mirror takes planID, the ID of the plan the caller read and confirms, and then carries that plan out, moving and deleting what it lists on the remote; if the remote changed what the plan would overwrite meanwhile, the mirror waits again, with its new plan. A paused mirror is refused, since resuming it is a change of its state, and one being deleted too (409, mirror.deleting). While the installation forbids mirrors, none syncs (403, mirror.forbidden); one on a host it no longer allows still does.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/id"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MirrorSyncRequest"
+      responses:
+        "202":
+          description: The mirror, due a sync; Location names it, where it reports how the sync goes.
+          headers:
+            Location:
+              description: The mirror's URL.
+              required: true
+              schema:
+                type: string
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Mirror"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+components:
+  parameters:
+    ifMatchMirror:
+      name: If-Match
+      in: header
+      description: The ETag of the mirror the change was made from, which refuses with 412 one made meanwhile; * names whichever is there.
+      schema:
+        type: string
+  schemas:
+    Mirror:
+      type: object
+      description: >-
+        A mirror of a repository: a remote on another Git host that Cobranch keeps as an exact, read-only copy of it,
+        never shown with its credential.
+      required: [id, orgID, repositoryID, principalID, url, host, username, credentialGranted, visibility, publicationCleared, onDrift, state, sync, protection, version, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        orgID:
+          type: string
+          format: uuid
+        repositoryID:
+          type: string
+          format: uuid
+        principalID:
+          type: string
+          format: uuid
+          description: The mirror's own principal, which holds Secret reader on its secret and nothing else.
+        host:
+          type: string
+          enum: [git, github]
+          x-enum-varnames: [Git, GitHub]
+          description: The kind of Git host the remote is on; git is any, reached with Git alone, which Cobranch can neither configure nor inspect, and github a repository on github.com, reached as the installation's GitHub App, which leaves its pull requests' refs to GitHub.
+        url:
+          type: string
+          description: The remote, an https:// or ssh:// URL of at most 2000 characters without credentials, a query or a fragment.
+        username:
+          type: string
+          description: Who the mirror signs in to the remote as; a GitHub mirror signs in as x-access-token, with a token of the App's installation.
+        secretID:
+          type: string
+          format: uuid
+          description: The secret that holds the mirror's token, for an HTTPS remote, or its private key, for an SSH one; absent once that secret is deleted, and on a GitHub mirror, which pushes as the installation's GitHub App.
+        sshHostKey:
+          type: string
+          description: The public key an SSH remote must present, its type and its key as ssh-keyscan prints them without the host.
+        caCertificate:
+          type: string
+          description: The PEM certificates an HTTPS remote's own is checked against, besides the system's, for a host behind a private certificate authority.
+        visibility:
+          type: string
+          enum: [private, public]
+          description: Who reads the remote. A public one publishes the repository.
+        publicationCleared:
+          type: boolean
+          description: Whether the mirror may publish the repository, always on a private remote and on a public one while the repository's newest publication check is clean. While it isn't, the mirror doesn't sync; someone holding repo.manage decides the check's findings, or starts another once it failed or was truncated.
+        onDrift:
+          type: string
+          enum: [repair, pause]
+          description: What the mirror does with what someone else wrote to its remote, force it back or stop syncing until someone looks.
+        credentialGranted:
+          type: boolean
+          description: Whether the mirror's principal may read its secret. While it may not, the mirror can't sync; someone holding org.grants.manage and secrets.read on the secret grants it Secret reader there.
+        state:
+          type: string
+          enum: [waiting, active, paused, deleting]
+          description: Whether the mirror syncs as its repository changes. A waiting one found, at its first sync, a remote that already holds refs it would move or delete, or, set to pause on drift, what someone else wrote to its remote, and syncs only once someone confirms its plan. A deleting one syncs and changes no more, while Cobranch removes the protection it applied to its remote on GitHub, or archives the remote when the repository is deleted, before the mirror goes.
+        sync:
+          type: string
+          enum: [pending, syncing, in_sync, failed]
+          description: Where the remote stands against the repository, behind it and waiting for a sync, being synced, holding what it holds, or failed.
+        syncReason:
+          type: string
+          description: Why the last sync failed; absent otherwise.
+        syncedAt:
+          type: string
+          format: date-time
+          description: When the remote last held what the repository held; absent before the first sync.
+        protection:
+          type: string
+          enum: [enforced, unverified, broken]
+          description: How the remote is kept read-only, its host refuses every write but Cobranch's, Cobranch can't tell, or the host's protection was found missing.
+        protectionReason:
+          type: string
+          description: What the host's last inspection found wrong; absent otherwise.
+        checkedAt:
+          type: string
+          format: date-time
+          description: When the remote was last compared with the repository; absent before the first.
+        version:
+          type: integer
+          format: int64
+          description: Its version, which every change bumps and its ETag carries.
+        createdByID:
+          type: string
+          format: uuid
+          description: Who added it; absent once they are gone.
+        createdAt:
+          type: string
+          format: date-time
+        updatedByID:
+          type: string
+          format: uuid
+          description: Who last changed it; absent once they are gone.
+        updatedAt:
+          type: string
+          format: date-time
+    MirrorPlan:
+      type: object
+      required: [changes]
+      properties:
+        id:
+          type: string
+          description: Names what of the remote the plan overwrites, which a confirmation names; absent for a mirror that waits for none.
+        checkedAt:
+          type: string
+          format: date-time
+          description: When Cobranch listed the remote.
+        changes:
+          type: array
+          description: What the sync would do to each ref of the remote.
+          items:
+            $ref: "#/components/schemas/MirrorPlanChange"
+    MirrorPlanChange:
+      type: object
+      required: [ref, action]
+      properties:
+        ref:
+          type: string
+          description: The ref's full name, such as refs/heads/main.
+        action:
+          type: string
+          enum: [create, move, delete]
+          description: create adds a ref the remote lacks; move takes one the remote holds elsewhere to the repository's commit, discarding what only the remote holds there; delete removes one the repository doesn't have.
+        fromSHA:
+          type: string
+          description: The commit the remote holds at the ref; absent for a create.
+        toSHA:
+          type: string
+          description: The commit the repository holds at the ref; absent for a delete.
+    MirrorPastSync:
+      type: object
+      description: A sync in a mirror's history.
+      required: [id, trigger, startedAt, finishedAt, result, createdCount, movedCount, deletedCount, drift]
+      properties:
+        id:
+          type: string
+          format: uuid
+        trigger:
+          type: string
+          enum: [push, reconcile, request, change]
+          description: What made the mirror due the sync. push is a change to the repository's refs, reconcile the scheduled check of the remote, request someone's Sync now, and change a change to the mirror itself, its creation included.
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+        result:
+          type: string
+          enum: [synced, failed, waiting]
+          description: How it ended. synced left the remote holding what the repository held; waiting left the mirror waiting for someone to confirm its plan.
+        reason:
+          type: string
+          description: Why it failed or waits; absent for one that synced.
+        createdCount:
+          type: integer
+          description: How many refs it created on the remote.
+        movedCount:
+          type: integer
+          description: How many refs of the remote it moved.
+        deletedCount:
+          type: integer
+          description: How many refs of the remote it deleted.
+        drift:
+          type: array
+          description: What it found that someone else wrote to the remote since the sync before it. A sync that synced put each back; one that waits or failed didn't.
+          items:
+            $ref: "#/components/schemas/MirrorDrift"
+    MirrorDrift:
+      type: object
+      description: A ref of a mirror's remote that someone else wrote.
+      required: [ref]
+      properties:
+        ref:
+          type: string
+          description: The ref's full name, such as refs/heads/main.
+        expectedSHA:
+          type: string
+          description: The commit the mirror had left the ref at; absent for a ref someone else created.
+        foundSHA:
+          type: string
+          description: The commit the sync found the ref at; absent for a ref someone else deleted.
+    MirrorSyncRequest:
+      type: object
+      properties:
+        planID:
+          type: string
+          description: The ID of the plan the caller confirms, for a waiting mirror.
+    MirrorList:
+      type: object
+      required: [mirrors]
+      properties:
+        mirrors:
+          type: array
+          items:
+            $ref: "#/components/schemas/Mirror"
+    NewMirror:
+      type: object
+      description: What makes a mirror. A mirror on any Git host names its secret; a GitHub one names the code GitHub sent its adder back with instead, and no secret, username, host key or certificate.
+      required: [url]
+      properties:
+        host:
+          type: string
+          enum: [git, github]
+          x-enum-varnames: [Git, GitHub]
+          description: The kind of Git host the remote is on, git by default; github takes a repository on github.com that the installation's GitHub App is installed on, as getMirrorConnection says.
+        githubCode:
+          type: string
+          description: A GitHub mirror's code, which GitHub sent the caller back with from the page getMirrorConnection names, as its word that the account the caller signed in to GitHub with administers the repository; good once, for ten minutes.
+        url:
+          type: string
+          description: The remote, an https:// or ssh:// URL of at most 2000 characters without credentials, a query or a fragment; Git's short SSH form, user@host:path, is taken too and kept as an ssh:// URL.
+        username:
+          type: string
+          description: Who the mirror signs in to the remote as; the user an SSH remote names, or git, by default.
+        secretID:
+          type: string
+          format: uuid
+          description: "The secret that holds the mirror's token, for an HTTPS remote, or its private key, for an SSH one: one of the organization's own or of the repository's. A mirror on any Git host needs one."
+        sshHostKey:
+          type: string
+          description: The public key an SSH remote must present, its type and its key as ssh-keyscan prints them without the host; an SSH remote needs it, and an HTTPS remote has none.
+        caCertificate:
+          type: string
+          description: The PEM certificates an HTTPS remote's own is checked against, besides the system's, for a host behind a private certificate authority.
+        visibility:
+          type: string
+          enum: [private, public]
+          description: Who reads the remote; private by default, but a GitHub mirror's is public when GitHub has its repository public, which refuses private. A public one publishes the repository.
+        onDrift:
+          type: string
+          enum: [repair, pause]
+          description: What the mirror does with what someone else wrote to its remote, force it back or stop syncing until someone looks; repair by default.
+    MirrorConnection:
+      type: object
+      description: How the repository would mirror to a remote.
+      required: [host, installed]
+      properties:
+        host:
+          type: string
+          enum: [git, github]
+          x-enum-varnames: [Git, GitHub]
+          description: The kind of Git host the remote's mirror would be on.
+        repository:
+          type: string
+          description: A GitHub remote's repository, owner/name; absent on any other host.
+        installed:
+          type: boolean
+          description: Whether the installation's GitHub App is installed on the repository already, so that GitHub needs only to authorize it; false on any other host.
+        connectURL:
+          type: string
+          description: GitHub's page that installs the App on the repository, or authorizes it when it is installed, and sends the caller back with the code the mirror is added with; absent on any other host.
+    MirrorPatch:
+      type: object
+      description: What changes a mirror; it keeps what the body leaves out. An empty sshHostKey or caCertificate takes it away.
+      properties:
+        url:
+          type: string
+          description: The remote, an https:// or ssh:// URL of at most 2000 characters without credentials, a query or a fragment; Git's short SSH form, user@host:path, is taken too and kept as an ssh:// URL.
+        username:
+          type: string
+          description: Who the mirror signs in to the remote as; the user an SSH remote names, or git, by default.
+        secretID:
+          type: string
+          format: uuid
+          description: "The secret that holds the mirror's token, for an HTTPS remote, or its private key, for an SSH one: one of the organization's own or of the repository's."
+        sshHostKey:
+          type: string
+          description: The public key an SSH remote must present, its type and its key as ssh-keyscan prints them without the host; an SSH remote needs it, and an HTTPS remote has none.
+        caCertificate:
+          type: string
+          description: The PEM certificates an HTTPS remote's own is checked against, besides the system's, for a host behind a private certificate authority.
+        visibility:
+          type: string
+          enum: [private, public]
+          description: Who reads the remote; private by default. A public one publishes the repository.
+        onDrift:
+          type: string
+          enum: [repair, pause]
+          description: What the mirror does with what someone else wrote to its remote, force it back or stop syncing until someone looks; repair by default.
+        state:
+          type: string
+          enum: [active, paused]
+          description: paused stops the mirror syncing, and active resumes it, due a sync at once when its repository changed meanwhile.

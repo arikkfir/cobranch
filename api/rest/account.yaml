@@ -1,0 +1,871 @@
+# The REST contract's operations on the viewer's account. common.yaml says how the documents make one contract.
+openapi: 3.1.0
+info:
+  title: Cobranch API, account
+  version: v1
+paths:
+  /home:
+    get:
+      operationId: getHome
+      x-visitor: true
+      summary: >-
+        The installation's home as the viewer sees it, in two groups, a page of 12 each: yours, the repositories the
+        viewer reads through a grant of their own, and public, the public repositories of public organizations without
+        those. Each is ordered by latest push, newest first, those never pushed to last, then by organization slug and
+        repository slug. Open to visitors, who have none of their own; with no credential while the installation
+        forbids public access, 401.
+      parameters:
+        - name: yoursAfter
+          in: query
+          description: The cursor yours answered as next, for the page after it; a value that isn't a cursor of yours is refused (400 cursor.invalid).
+          schema:
+            type: string
+        - name: publicAfter
+          in: query
+          description: The cursor public answered as next, for the page after it; a value that isn't a cursor of public's is refused (400 cursor.invalid).
+          schema:
+            type: string
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The home.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Link:
+              description: >-
+                Each group's next page, as rel="next" (RFC 8288) with the group, yours or public, as its title,
+                relative to this page's URL; a group on its last page has none, and the header is absent when neither
+                has.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Home"
+        "304":
+          description: It is still what If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /me:
+    get:
+      operationId: getMe
+      summary: Who the request's credential signs in.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The user.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "304":
+          description: The user is still the one If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    patch:
+      operationId: updateMe
+      summary: >-
+        Changes the viewer's username, which frees their old one at once for anyone to take; 409 username.taken when
+        another person or an agent holds it. Only a person changes theirs here: an agent's changes with updateAgent,
+        and any other credential answers 403. The change names the user's ETag in If-Match, or * for whichever version
+        is there; without it, the answer is 428.
+      parameters:
+        - $ref: "#/components/parameters/ifMatchMe"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/UserPatch"
+      responses:
+        "200":
+          description: The user as they now are.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /me/sessions:
+    get:
+      operationId: listMySessions
+      summary: The user's live sessions, newest first.
+      responses:
+        "200":
+          description: The sessions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessions]
+                properties:
+                  sessions:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Session"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /me/sessions/{id}:
+    delete:
+      operationId: revokeMySession
+      summary: Revokes one of the user's sessions; the next request with its cookie fails.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The session's ID, as the user's sessions list it.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Revoked.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /me/tokens:
+    get:
+      operationId: listMyTokens
+      summary: The user's personal tokens that are not revoked, expired ones included, newest first.
+      responses:
+        "200":
+          description: The tokens.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tokens]
+                properties:
+                  tokens:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PersonalToken"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: createMyToken
+      summary: Makes a personal token that acts as the user, narrowed to the permissions it lists, and shows it once; only from a session, never from another token or an API key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PersonalTokenInput"
+      responses:
+        "201":
+          description: The token and its secret, which is shown here and never again.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonalTokenCreated"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /me/tokens/{id}:
+    patch:
+      operationId: updateMyToken
+      summary: >-
+        Changes what one of the user's personal tokens may do, from its next request on; its secret and its end stay.
+        Only from a session, never from a token or an API key (403 token.session_required), so no token widens itself.
+        The change names the token's version in If-Match, or * for whichever is there; without it, the answer is 428.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The token's ID, as the user's tokens list it.
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/ifMatchToken"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/PersonalTokenPatch"
+      responses:
+        "200":
+          description: The token as it now is.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonalToken"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    delete:
+      operationId: revokeMyToken
+      summary: Revokes one of the user's personal tokens; the next request with it fails.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The token's ID, as the user's tokens list it.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Revoked.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /me/connected-apps:
+    get:
+      operationId: listMyConnectedApps
+      summary: The apps the user let act as them through OAuth, newest first, each with what it may do, where, when they approved it and when it last acted.
+      responses:
+        "200":
+          description: The apps.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [connectedApps]
+                properties:
+                  connectedApps:
+                    type: array
+                    items:
+                      $ref: "common.yaml#/components/schemas/ConnectedApp"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /me/connected-apps/{id}:
+    delete:
+      operationId: endMyConnectedApp
+      summary: Ends the access the user gave an app; its tokens stop working at once. An app's own token ends none (403, app.forbidden); an app ends its own access through the Auth server's revocation.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The connected app's ID, which names the user's grant to it.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Ended.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /me/ssh-keys:
+    get:
+      operationId: listMySSHKeys
+      summary: The user's SSH keys, newest first.
+      responses:
+        "200":
+          description: The keys.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sshKeys]
+                properties:
+                  sshKeys:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SSHKey"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: addMySSHKey
+      summary: Adds an SSH key that acts as the user over SSH, as their session would; only from a session, never from a token or an API key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SSHKeyInput"
+      responses:
+        "201":
+          description: The key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SSHKey"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /me/ssh-keys/{id}:
+    delete:
+      operationId: deleteMySSHKey
+      summary: Deletes one of the user's SSH keys; the next connection with it fails. Only from a session, never from a token or an API key.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /me/preferences:
+    get:
+      operationId: getMyPreferences
+      summary: >-
+        How Cobranch looks to the viewer, kept with them so it follows them to every browser: the defaults, at
+        version 0, until they first change one. Only a person has preferences; any other credential answers 403.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The preferences.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Preferences"
+        "304":
+          description: The preferences are still the ones If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    patch:
+      operationId: updateMyPreferences
+      summary: >-
+        Changes the viewer's preferences the merge patch (RFC 7396) names. The change names the ETag it was made from
+        in If-Match ("0" before the first change, * for whichever is there); without it, the answer is 428.
+      parameters:
+        - $ref: "#/components/parameters/ifMatchPreferences"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/PreferencesPatch"
+      responses:
+        "200":
+          description: The preferences as they now are.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Preferences"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /me/organizations:
+    get:
+      operationId: listMyOrganizations
+      summary: >-
+        The organizations the caller belongs to, by name, each with the permissions the caller holds there: those a
+        user is a member of, and an API key's own. With
+        If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client
+        follows the user's organizations (one created, joined, left, renamed or deleted elsewhere, or a role granted or
+        revoked) by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The organizations.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [organizations]
+                properties:
+                  organizations:
+                    type: array
+                    items:
+                      $ref: "common.yaml#/components/schemas/Organization"
+        "304":
+          description: The list is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /me/usage:
+    get:
+      operationId: getMyUsage
+      summary: What the user takes of what the limits cap, each against the limit that applies; the user's own, so it takes no permission.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The user's usage.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ViewerUsage"
+        "304":
+          description: The usage is still the one If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /me/invitations:
+    get:
+      operationId: listMyInvitations
+      summary: The invitations waiting for the user's verified emails, oldest first.
+      responses:
+        "200":
+          description: The invitations.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invitations]
+                properties:
+                  invitations:
+                    type: array
+                    items:
+                      $ref: "common.yaml#/components/schemas/Invitation"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /me/invitations/{id}/accept:
+    post:
+      operationId: acceptInvitation
+      summary: Joins the organization through an invitation to one of the user's verified emails.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/id"
+      responses:
+        "200":
+          description: The organization joined.
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Organization"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /me/invitations/{id}/decline:
+    post:
+      operationId: declineInvitation
+      summary: Declines an invitation to one of the user's verified emails.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/id"
+      responses:
+        "204":
+          description: Declined.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /me/join-requests:
+    get:
+      operationId: listMyJoinRequests
+      summary: The user's requests to join organizations that still wait, oldest first.
+      responses:
+        "200":
+          description: The requests.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [joinRequests]
+                properties:
+                  joinRequests:
+                    type: array
+                    items:
+                      $ref: "common.yaml#/components/schemas/JoinRequest"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+components:
+  parameters:
+    ifMatchMe:
+      name: If-Match
+      in: header
+      description: The ETag of the user the change was made from, or their version alone, quoted, or * for whichever is there; a change made meanwhile is refused with 412.
+      schema:
+        type: string
+    ifMatchToken:
+      name: If-Match
+      in: header
+      description: The version of the token the change was made from, quoted, or its ETag, or * for whichever is there; a change made meanwhile is refused with 412.
+      schema:
+        type: string
+    ifMatchPreferences:
+      name: If-Match
+      in: header
+      description: >-
+        The ETag of the preferences the change was made from, "0" before the first change, or * for whichever are
+        there; a change made meanwhile is refused with 412.
+      schema:
+        type: string
+  schemas:
+    User:
+      type: object
+      description: A person, a principal of kind user, or whoever else the credential signs in as.
+      required: [id, displayName, emails, permissions, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        username:
+          type: string
+          description: The username that names them installation-wide, a person's or an agent's; absent for any other credential.
+        version:
+          type: integer
+          format: int64
+          description: Counts the user's changes from 1. Their ETag is this number and a digest of how they read, in quotes; If-Match names it, or this number alone in quotes, to refuse a change made meanwhile.
+        emails:
+          type: array
+          description: The emails the user holds; the sign-up's verified one today, several later.
+          items:
+            $ref: "#/components/schemas/Email"
+        permissions:
+          type: array
+          description: The permissions the user holds at the installation, such as orgs.create.
+          items:
+            type: string
+    UserPatch:
+      type: object
+      description: What changes about the viewer; a field left out keeps its value.
+      properties:
+        username:
+          type: string
+          description: 1 to 39 letters, digits and single hyphens, starting and ending with a letter or digit, compared in lower case, which no other person or agent holds and isn't reserved.
+    Theme:
+      type: string
+      description: The colours the Console draws in; system follows the operating system's.
+      enum: [system, light, dark]
+    Preferences:
+      type: object
+      description: How Cobranch looks to a person, wherever they sign in.
+      required: [theme, version]
+      properties:
+        theme:
+          $ref: "#/components/schemas/Theme"
+        version:
+          type: integer
+          format: int64
+          description: Counts their changes, 0 before the first; their ETag.
+    PreferencesPatch:
+      type: object
+      description: What changes the preferences, as a merge patch; a field left out keeps its value.
+      properties:
+        theme:
+          $ref: "#/components/schemas/Theme"
+    Email:
+      type: object
+      required: [email, verified]
+      properties:
+        email:
+          type: string
+        verified:
+          type: boolean
+    Session:
+      type: object
+      description: A signed-in browser.
+      required: [id, createdAt, lastSeenAt, expiresAt, userAgent, ip, current]
+      properties:
+        id:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        lastSeenAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the session ends however it is used.
+        userAgent:
+          type: string
+        ip:
+          type: string
+        current:
+          type: boolean
+          description: Whether this is the session the request itself came with.
+    Home:
+      type: object
+      description: The installation's home as a viewer sees it.
+      required: [yours, public]
+      properties:
+        yours:
+          $ref: "#/components/schemas/HomeGroup"
+        public:
+          $ref: "#/components/schemas/HomeGroup"
+    HomeGroup:
+      type: object
+      description: A page of one of the home's groups.
+      required: [repositories, next]
+      properties:
+        repositories:
+          type: array
+          items:
+            $ref: "#/components/schemas/HomeRow"
+        next:
+          type: [string, "null"]
+          description: The cursor of the page after this one; null on the last.
+    HomeRow:
+      type: object
+      description: >-
+        A repository as the home lists it: in yours as the viewer sees it, and in public with what a visitor reads of it
+        and no more.
+      required: [organization, repository, pushedAt, standing]
+      properties:
+        organization:
+          type: object
+          required: [slug, name]
+          properties:
+            slug:
+              type: string
+            name:
+              type: string
+        repository:
+          type: object
+          required: [slug, name, description, visibility]
+          properties:
+            slug:
+              type: string
+            name:
+              type: string
+            description:
+              type: string
+            visibility:
+              type: string
+              enum: [private, internal, public]
+        pushedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When its last push was recorded; null before its first.
+        standing:
+          $ref: "common.yaml#/components/schemas/RepositoryStanding"
+    ViewerUsage:
+      type: object
+      description: What the user takes of what the limits cap.
+      required: [organizations]
+      properties:
+        organizations:
+          $ref: "common.yaml#/components/schemas/Usage"
+          description: The organizations the user created for themselves that still exist, against the most a user may create. Those an administrator created for them count against nobody.
+    PersonalToken:
+      type: object
+      description: A personal token, as its user sees it; the token itself was shown once.
+      required: [id, name, hint, permissions, createdAt, expiresAt, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        hint:
+          type: string
+          description: The token's last four characters.
+        permissions:
+          type: array
+          description: The permissions the token may use, sorted; a check under it holds only what both these and the user's grants give.
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the token stops working.
+        lastUsedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+          description: Counts the changes of what the token may do, from 1; its use changes nothing of it. A change names it in If-Match.
+    PersonalTokenPatch:
+      type: object
+      description: What changes about a personal token.
+      required: [permissions]
+      properties:
+        permissions:
+          type: array
+          description: All the permissions the token may use from now on, from the catalog; at least one.
+          minItems: 1
+          items:
+            type: string
+    PersonalTokenInput:
+      type: object
+      description: What makes a personal token.
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: What the token is for, 1 to 100 characters.
+        permissions:
+          type: array
+          description: The permissions the token may use, from the catalog; repo.read and repo.push when absent or empty.
+          items:
+            type: string
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the token stops working, in the future and within a year; 30 days from now when absent.
+    PersonalTokenCreated:
+      type: object
+      description: A personal token and its secret, which is shown here and never again.
+      required: [token, secret]
+      properties:
+        token:
+          $ref: "#/components/schemas/PersonalToken"
+        secret:
+          type: string
+          description: The token, to give a Git client as its password or a script as its bearer token.
+    SSHKey:
+      type: object
+      description: An SSH key, as its user sees it.
+      required: [id, name, publicKey, fingerprint, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        publicKey:
+          type: string
+          description: The key's type and base64, as an authorized_keys line has them, without its comment.
+        fingerprint:
+          type: string
+          description: The key's SHA256 fingerprint, as ssh-keygen -l shows it.
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
+    SSHKeyInput:
+      type: object
+      description: What adds an SSH key.
+      required: [publicKey]
+      properties:
+        name:
+          type: string
+          description: What the key is for, 1 to 100 characters; the key's comment when absent or empty.
+        publicKey:
+          type: string
+          description: One public key as an authorized_keys line has it, such as ssh-ed25519 AAAA… you@laptop, with no options; Ed25519, ECDSA, or RSA of 2048 bits or more.

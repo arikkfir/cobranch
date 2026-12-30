@@ -9,6 +9,9 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/jobsapi"
+	"cobranch.dev/internal/adapters/rest/secretsapi"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/secrets"
 )
@@ -29,8 +32,8 @@ type Secrets interface {
 }
 
 // secret is s as the API shows it, never with its value.
-func secret(s secrets.Secret) Secret {
-	out := Secret{Id: s.ID, OrgID: s.OrgID, Name: s.Name, Version: s.Version, CreatedAt: s.CreatedAt.UTC(), UpdatedAt: s.UpdatedAt.UTC()}
+func secret(s secrets.Secret) secretsapi.Secret {
+	out := secretsapi.Secret{Id: s.ID, OrgID: s.OrgID, Name: s.Name, Version: s.Version, CreatedAt: s.CreatedAt.UTC(), UpdatedAt: s.UpdatedAt.UTC()}
 	for to, from := range map[**uuid.UUID]uuid.UUID{&out.RepositoryID: s.RepoID, &out.CreatedByID: s.CreatedBy, &out.UpdatedBy: s.UpdatedBy} {
 		if from != uuid.Nil {
 			*to = &from
@@ -39,12 +42,12 @@ func secret(s secrets.Secret) Secret {
 	return out
 }
 
-func grantee(p secrets.Principal) Grantee {
-	return Grantee{PrincipalID: p.ID, Kind: GranteeKind(p.Kind), DisplayName: p.DisplayName, Username: optional(p.Username), Repository: optional(p.Repo)}
+func grantee(p secrets.Principal) commonapi.Grantee {
+	return commonapi.Grantee{PrincipalID: p.ID, Kind: commonapi.GranteeKind(p.Kind), DisplayName: p.DisplayName, Username: optional(p.Username), Repository: optional(p.Repo)}
 }
 
 // listedSecret is s as a list shows it, with who holds a grant on it.
-func listedSecret(s secrets.Secret) Secret {
+func listedSecret(s secrets.Secret) secretsapi.Secret {
 	out := secret(s)
 	access := nonNil(mapAll(s.Access, grantee))
 	out.Access = &access
@@ -80,7 +83,7 @@ func secretFail(err error, kind string) error {
 
 // secretMatch is the version of a secret that If-Match names, secrets.AnyVersion for *, refusing with 428 a change
 // that names none.
-func secretMatch(header *IfMatchSecret) (int64, error) {
+func secretMatch(header *secretsapi.IfMatchSecret) (int64, error) {
 	match, err := ifMatch(header)
 	switch {
 	case err != nil:
@@ -95,7 +98,7 @@ func secretMatch(header *IfMatchSecret) (int64, error) {
 
 // ListSecrets lists the organization's own secrets; with If-None-Match and wait, it waits up to wait seconds for the
 // list to change before it answers 304.
-func (a api) ListSecrets(ctx context.Context, req ListSecretsRequestObject) (ListSecretsResponseObject, error) {
+func (a api) ListSecrets(ctx context.Context, req secretsapi.ListSecretsRequestObject) (secretsapi.ListSecretsResponseObject, error) {
 	v, org, waits, err := a.orgList(ctx, req.Org, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -106,18 +109,18 @@ func (a api) ListSecrets(ctx context.Context, req ListSecretsRequestObject) (Lis
 	}, func(ctx context.Context) (<-chan []secrets.Secret, error) {
 		lists, err := a.secrets.FollowList(ctx, v, org.ID, uuid.Nil)
 		return lists, secretFail(err, "organization")
-	}, func(list []secrets.Secret) (ListSecretsResponseObject, bool, error) {
-		out := ListSecrets200JSONResponse{Body: SecretList{Secrets: nonNil(mapAll(list, listedSecret))}}
+	}, func(list []secrets.Secret) (secretsapi.ListSecretsResponseObject, bool, error) {
+		out := secretsapi.ListSecrets200JSONResponse{Body: secretsapi.SecretList{Secrets: nonNil(mapAll(list, listedSecret))}}
 		return listAnswer("secrets", out.Body, req.Params.IfNoneMatch,
-			func(etag string) ListSecretsResponseObject { out.Headers.ETag = etag; return out },
-			func(etag string) ListSecretsResponseObject {
-				return ListSecrets304Response{Headers: ListSecrets304ResponseHeaders{ETag: etag}}
+			func(etag string) secretsapi.ListSecretsResponseObject { out.Headers.ETag = etag; return out },
+			func(etag string) secretsapi.ListSecretsResponseObject {
+				return secretsapi.ListSecrets304Response{Headers: secretsapi.ListSecrets304ResponseHeaders{ETag: etag}}
 			})
 	})
 }
 
 // CreateSecret adds a secret to the organization's settings.
-func (a api) CreateSecret(ctx context.Context, req CreateSecretRequestObject) (CreateSecretResponseObject, error) {
+func (a api) CreateSecret(ctx context.Context, req secretsapi.CreateSecretRequestObject) (secretsapi.CreateSecretResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -130,12 +133,12 @@ func (a api) CreateSecret(ctx context.Context, req CreateSecretRequestObject) (C
 	if err != nil {
 		return nil, secretFail(err, "organization")
 	}
-	return CreateSecret201JSONResponse{Body: secret(s), Headers: CreateSecret201ResponseHeaders{ETag: secretTag(s), Location: secretLocation(req.Org, s)}}, nil
+	return secretsapi.CreateSecret201JSONResponse{Body: secret(s), Headers: secretsapi.CreateSecret201ResponseHeaders{ETag: secretTag(s), Location: secretLocation(req.Org, s)}}, nil
 }
 
 // ListRepositorySecrets lists the repository's own secrets, or 304 while the caller holds them, after waiting for them
 // to change as wait asks.
-func (a api) ListRepositorySecrets(ctx context.Context, req ListRepositorySecretsRequestObject) (ListRepositorySecretsResponseObject, error) {
+func (a api) ListRepositorySecrets(ctx context.Context, req secretsapi.ListRepositorySecretsRequestObject) (secretsapi.ListRepositorySecretsResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -154,18 +157,18 @@ func (a api) ListRepositorySecrets(ctx context.Context, req ListRepositorySecret
 	}, func(ctx context.Context) (<-chan []secrets.Secret, error) {
 		lists, err := a.secrets.FollowList(ctx, v, repo.OrgID, repo.ID)
 		return lists, secretFail(err, "repository")
-	}, func(list []secrets.Secret) (ListRepositorySecretsResponseObject, bool, error) {
-		out := ListRepositorySecrets200JSONResponse{Body: SecretList{Secrets: nonNil(mapAll(list, listedSecret))}}
+	}, func(list []secrets.Secret) (secretsapi.ListRepositorySecretsResponseObject, bool, error) {
+		out := secretsapi.ListRepositorySecrets200JSONResponse{Body: secretsapi.SecretList{Secrets: nonNil(mapAll(list, listedSecret))}}
 		return listAnswer("secrets", out.Body, req.Params.IfNoneMatch,
-			func(etag string) ListRepositorySecretsResponseObject { out.Headers.ETag = etag; return out },
-			func(etag string) ListRepositorySecretsResponseObject {
-				return ListRepositorySecrets304Response{Headers: ListRepositorySecrets304ResponseHeaders{ETag: etag}}
+			func(etag string) secretsapi.ListRepositorySecretsResponseObject { out.Headers.ETag = etag; return out },
+			func(etag string) secretsapi.ListRepositorySecretsResponseObject {
+				return secretsapi.ListRepositorySecrets304Response{Headers: secretsapi.ListRepositorySecrets304ResponseHeaders{ETag: etag}}
 			})
 	})
 }
 
 // CreateRepositorySecret adds a secret to the repository's settings.
-func (a api) CreateRepositorySecret(ctx context.Context, req CreateRepositorySecretRequestObject) (CreateRepositorySecretResponseObject, error) {
+func (a api) CreateRepositorySecret(ctx context.Context, req secretsapi.CreateRepositorySecretRequestObject) (secretsapi.CreateRepositorySecretResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -178,11 +181,11 @@ func (a api) CreateRepositorySecret(ctx context.Context, req CreateRepositorySec
 	if err != nil {
 		return nil, secretFail(err, "repository")
 	}
-	return CreateRepositorySecret201JSONResponse{Body: secret(s), Headers: CreateRepositorySecret201ResponseHeaders{ETag: secretTag(s), Location: secretLocation(req.Org, s)}}, nil
+	return secretsapi.CreateRepositorySecret201JSONResponse{Body: secret(s), Headers: secretsapi.CreateRepositorySecret201ResponseHeaders{ETag: secretTag(s), Location: secretLocation(req.Org, s)}}, nil
 }
 
 // GetSecret answers one of the organization's secrets, or 304 while the caller holds its version.
-func (a api) GetSecret(ctx context.Context, req GetSecretRequestObject) (GetSecretResponseObject, error) {
+func (a api) GetSecret(ctx context.Context, req secretsapi.GetSecretRequestObject) (secretsapi.GetSecretResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -197,13 +200,13 @@ func (a api) GetSecret(ctx context.Context, req GetSecretRequestObject) (GetSecr
 	}
 	tag := secretTag(s)
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetSecret304Response{Headers: GetSecret304ResponseHeaders{ETag: tag}}, nil
+		return secretsapi.GetSecret304Response{Headers: secretsapi.GetSecret304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetSecret200JSONResponse{Body: secret(s), Headers: GetSecret200ResponseHeaders{ETag: tag}}, nil
+	return secretsapi.GetSecret200JSONResponse{Body: secret(s), Headers: secretsapi.GetSecret200ResponseHeaders{ETag: tag}}, nil
 }
 
 // ReplaceSecret renames a secret and, when the body gives one, replaces its value.
-func (a api) ReplaceSecret(ctx context.Context, req ReplaceSecretRequestObject) (ReplaceSecretResponseObject, error) {
+func (a api) ReplaceSecret(ctx context.Context, req secretsapi.ReplaceSecretRequestObject) (secretsapi.ReplaceSecretResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -224,11 +227,11 @@ func (a api) ReplaceSecret(ctx context.Context, req ReplaceSecretRequestObject) 
 	if err != nil {
 		return nil, secretFail(err, "secret")
 	}
-	return ReplaceSecret200JSONResponse{Body: secret(s), Headers: ReplaceSecret200ResponseHeaders{ETag: secretTag(s)}}, nil
+	return secretsapi.ReplaceSecret200JSONResponse{Body: secret(s), Headers: secretsapi.ReplaceSecret200ResponseHeaders{ETag: secretTag(s)}}, nil
 }
 
 // DeleteSecret deletes a secret and every grant on it.
-func (a api) DeleteSecret(ctx context.Context, req DeleteSecretRequestObject) (DeleteSecretResponseObject, error) {
+func (a api) DeleteSecret(ctx context.Context, req secretsapi.DeleteSecretRequestObject) (secretsapi.DeleteSecretResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -244,12 +247,12 @@ func (a api) DeleteSecret(ctx context.Context, req DeleteSecretRequestObject) (D
 	if err := a.secrets.Delete(ctx, v, org.ID, req.Id, match); err != nil {
 		return nil, secretFail(err, "secret")
 	}
-	return DeleteSecret204Response{}, nil
+	return secretsapi.DeleteSecret204Response{}, nil
 }
 
 // ListSecretAccess lists who holds Secret reader on the secret itself, or 304 while the caller holds them, after
 // waiting for them to change as wait asks.
-func (a api) ListSecretAccess(ctx context.Context, req ListSecretAccessRequestObject) (ListSecretAccessResponseObject, error) {
+func (a api) ListSecretAccess(ctx context.Context, req secretsapi.ListSecretAccessRequestObject) (secretsapi.ListSecretAccessResponseObject, error) {
 	v, org, waits, err := a.orgList(ctx, req.Org, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -260,19 +263,19 @@ func (a api) ListSecretAccess(ctx context.Context, req ListSecretAccessRequestOb
 	}, func(ctx context.Context) (<-chan []secrets.Principal, error) {
 		lists, err := a.secrets.FollowAccess(ctx, v, org.ID, req.Id)
 		return lists, secretFail(err, "secret")
-	}, func(list []secrets.Principal) (ListSecretAccessResponseObject, bool, error) {
-		out := ListSecretAccess200JSONResponse{}
+	}, func(list []secrets.Principal) (secretsapi.ListSecretAccessResponseObject, bool, error) {
+		out := secretsapi.ListSecretAccess200JSONResponse{}
 		out.Body.Access = nonNil(mapAll(list, grantee))
 		return listAnswer("access", out.Body, req.Params.IfNoneMatch,
-			func(etag string) ListSecretAccessResponseObject { out.Headers.ETag = etag; return out },
-			func(etag string) ListSecretAccessResponseObject {
-				return ListSecretAccess304Response{Headers: ListSecretAccess304ResponseHeaders{ETag: etag}}
+			func(etag string) secretsapi.ListSecretAccessResponseObject { out.Headers.ETag = etag; return out },
+			func(etag string) secretsapi.ListSecretAccessResponseObject {
+				return secretsapi.ListSecretAccess304Response{Headers: secretsapi.ListSecretAccess304ResponseHeaders{ETag: etag}}
 			})
 	})
 }
 
 // GrantSecret lets one of the organization's principals receive the secret.
-func (a api) GrantSecret(ctx context.Context, req GrantSecretRequestObject) (GrantSecretResponseObject, error) {
+func (a api) GrantSecret(ctx context.Context, req secretsapi.GrantSecretRequestObject) (secretsapi.GrantSecretResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -284,11 +287,11 @@ func (a api) GrantSecret(ctx context.Context, req GrantSecretRequestObject) (Gra
 	if err := a.secrets.Grant(ctx, v, org.ID, req.Id, req.Body.PrincipalID); err != nil {
 		return nil, secretFail(err, "secret")
 	}
-	return GrantSecret204Response{}, nil
+	return secretsapi.GrantSecret204Response{}, nil
 }
 
 // RevokeSecret takes Secret reader on the secret from a principal.
-func (a api) RevokeSecret(ctx context.Context, req RevokeSecretRequestObject) (RevokeSecretResponseObject, error) {
+func (a api) RevokeSecret(ctx context.Context, req secretsapi.RevokeSecretRequestObject) (secretsapi.RevokeSecretResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -300,11 +303,11 @@ func (a api) RevokeSecret(ctx context.Context, req RevokeSecretRequestObject) (R
 	if err := a.secrets.Revoke(ctx, v, org.ID, req.Id, req.PrincipalID); err != nil {
 		return nil, secretFail(err, "grant")
 	}
-	return RevokeSecret204Response{}, nil
+	return secretsapi.RevokeSecret204Response{}, nil
 }
 
 // ListRepositoryJobs lists the repository's jobs, the principals its secrets are granted to.
-func (a api) ListRepositoryJobs(ctx context.Context, req ListRepositoryJobsRequestObject) (ListRepositoryJobsResponseObject, error) {
+func (a api) ListRepositoryJobs(ctx context.Context, req jobsapi.ListRepositoryJobsRequestObject) (jobsapi.ListRepositoryJobsResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -317,5 +320,5 @@ func (a api) ListRepositoryJobs(ctx context.Context, req ListRepositoryJobsReque
 	if err != nil {
 		return nil, secretFail(err, "repository")
 	}
-	return ListRepositoryJobs200JSONResponse{Jobs: nonNil(mapAll(list, grantee))}, nil
+	return jobsapi.ListRepositoryJobs200JSONResponse{Jobs: nonNil(mapAll(list, grantee))}, nil
 }

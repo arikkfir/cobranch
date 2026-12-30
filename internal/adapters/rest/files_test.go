@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"cobranch.dev/internal/adapters/rest/codeapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/code/codetest"
@@ -15,7 +16,7 @@ import (
 // listing checks that a tree lists the entries want names, in order, each as name:kind.
 func listing(want ...string) func(t *testing.T, f *orgFixture, body []byte) {
 	return func(t *testing.T, _ *orgFixture, body []byte) {
-		tree := decode[Tree](t, body)
+		tree := decode[codeapi.Tree](t, body)
 		var got []string
 		for _, e := range tree.Entries {
 			got = append(got, e.Name+":"+string(e.Kind))
@@ -31,7 +32,7 @@ func TestTagsAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "the tags, each with its object", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/repos/website/tags"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[struct{ Tags []Tag }](t, body).Tags; len(got) != 1 || got[0].Name != "v1.0.0" || got[0].Target != shaOf("b") {
+				if got := decode[struct{ Tags []codeapi.Tag }](t, body).Tags; len(got) != 1 || got[0].Name != "v1.0.0" || got[0].Target != shaOf("b") {
 					t.Errorf("tags = %s", body)
 				}
 			}},
@@ -49,7 +50,7 @@ func TestTreeAPI(t *testing.T) {
 			check: listing("deep:tree", "guide.md:blob")},
 		{name: "the root's README, rendered", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/repos/website/tree"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				r := decode[Tree](t, body).Readme
+				r := decode[codeapi.Tree](t, body).Readme
 				if r == nil || r.Path != "README.md" || r.Text == nil || *r.Text != "# Website\n" || r.Html == nil ||
 					*r.Html != `<h1 id="user-content-website">Website</h1>`+"\n" {
 					t.Errorf("tree = %s, want README.md rendered", body)
@@ -57,7 +58,7 @@ func TestTreeAPI(t *testing.T) {
 			}},
 		{name: "a directory without a README", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/repos/website/tree?path=docs"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if decode[Tree](t, body).Readme != nil {
+				if decode[codeapi.Tree](t, body).Readme != nil {
 					t.Errorf("tree = %s, want no README", body)
 				}
 			}},
@@ -67,7 +68,7 @@ func TestTreeAPI(t *testing.T) {
 			wantStatus: 200, check: listing("notes.txt:blob")},
 		{name: "at a tag", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/repos/website/tree?ref=v1.0.0"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if tree := decode[Tree](t, body); tree.CommitSHA != shaOf("b") || len(tree.Entries) != 1 {
+				if tree := decode[codeapi.Tree](t, body); tree.CommitSHA != shaOf("b") || len(tree.Entries) != 1 {
 					t.Errorf("tree = %s, want commit b's", body)
 				}
 			}},
@@ -100,7 +101,7 @@ func TestTreeCommitsAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "a directory's count, latest and entries, each commit once", viewer: olivia, method: "GET", path: fixed(at + "?path=docs"), before: lastChanged,
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[TreeCommits](t, body)
+				got := decode[codeapi.TreeCommits](t, body)
 				var commits []string
 				for _, c := range got.Commits {
 					commits = append(commits, c.Sha)
@@ -113,7 +114,7 @@ func TestTreeCommitsAPI(t *testing.T) {
 			}},
 		{name: "nothing changed it in the walk", viewer: olivia, method: "GET", path: fixed(at), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[TreeCommits](t, body); got.LatestSHA != nil || len(got.Entries) != 0 || len(got.Commits) != 0 || got.CommitSHA != shaOf("c") {
+				if got := decode[codeapi.TreeCommits](t, body); got.LatestSHA != nil || len(got.Entries) != 0 || len(got.Commits) != 0 || got.CommitSHA != shaOf("c") {
 					t.Errorf("tree commits = %s, want none", body)
 				}
 			}},
@@ -134,26 +135,26 @@ func TestTreeCommitsAPI(t *testing.T) {
 
 func TestBlobAPI(t *testing.T) {
 	t.Parallel()
-	file := func(check func(t *testing.T, f File)) func(t *testing.T, _ *orgFixture, body []byte) {
-		return func(t *testing.T, _ *orgFixture, body []byte) { check(t, decode[File](t, body)) }
+	file := func(check func(t *testing.T, f codeapi.File)) func(t *testing.T, _ *orgFixture, body []byte) {
+		return func(t *testing.T, _ *orgFixture, body []byte) { check(t, decode[codeapi.File](t, body)) }
 	}
 	runOrgCases(t, []orgCase{
 		{name: "a text file", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/repos/website/blob?path=docs/guide.md"), wantStatus: 200,
-			check: file(func(t *testing.T, f File) {
-				if f.Name != "guide.md" || f.Kind != FileKindBlob || f.Binary || f.Text == nil || *f.Text != "Read me.\n" || f.Size != 9 || f.CommitSHA != shaOf("c") ||
+			check: file(func(t *testing.T, f codeapi.File) {
+				if f.Name != "guide.md" || f.Kind != codeapi.FileKindBlob || f.Binary || f.Text == nil || *f.Text != "Read me.\n" || f.Size != 9 || f.CommitSHA != shaOf("c") ||
 					f.Html == nil || *f.Html != "<p>Read me.</p>\n" {
 					t.Errorf("file = %+v", f)
 				}
 			})},
 		{name: "a binary file has no text", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/repos/website/blob?path=logo.png"), wantStatus: 200,
-			check: file(func(t *testing.T, f File) {
+			check: file(func(t *testing.T, f codeapi.File) {
 				if !f.Binary || f.Text != nil || f.Html != nil {
 					t.Errorf("file = %+v, want binary without text", f)
 				}
 			})},
 		{name: "a symlink's text is its target", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/repos/website/blob?path=latest.link"), wantStatus: 200,
-			check: file(func(t *testing.T, f File) {
-				if f.Kind != FileKindSymlink || f.Text == nil || *f.Text != "docs/guide.md" {
+			check: file(func(t *testing.T, f codeapi.File) {
+				if f.Kind != codeapi.FileKindSymlink || f.Text == nil || *f.Text != "docs/guide.md" {
 					t.Errorf("file = %+v", f)
 				}
 			})},
@@ -302,7 +303,7 @@ func TestPathsAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "main's files and symlinks, without its submodule", viewer: olivia, method: "GET", path: fixed(at), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[Paths](t, body)
+				got := decode[codeapi.Paths](t, body)
 				want := []string{"README.md", "docs/deep/notes.txt", "docs/guide.md", "latest" + codetest.Symlink, "logo.png"}
 				if got.CommitSHA != shaOf("c") || got.Truncated || !slices.Equal(got.Paths, want) {
 					t.Errorf("paths = %s, want %q at c", body, want)
@@ -310,7 +311,7 @@ func TestPathsAPI(t *testing.T) {
 			}},
 		{name: "at a tag", viewer: olivia, method: "GET", path: fixed(at + "?ref=v1.0.0"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[Paths](t, body); got.CommitSHA != shaOf("b") || !slices.Equal(got.Paths, []string{"README.md"}) {
+				if got := decode[codeapi.Paths](t, body); got.CommitSHA != shaOf("b") || !slices.Equal(got.Paths, []string{"README.md"}) {
 					t.Errorf("paths = %s, want b's README.md", body)
 				}
 			}},
@@ -338,12 +339,12 @@ func TestBlameAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "the runs, and each recorded commit once", viewer: olivia, method: "GET", path: fixed(at + "?path=docs/guide.md"), before: blamed, wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[Blame](t, body)
+				got := decode[codeapi.Blame](t, body)
 				var commits []string
 				for _, c := range got.Commits {
 					commits = append(commits, c.Sha)
 				}
-				want := []BlameRange{{Sha: shaOf("b"), Start: 1, Lines: 2}, {Sha: shaOf("z"), Start: 3, Lines: 1}, {Sha: shaOf("c"), Start: 4, Lines: 1}}
+				want := []codeapi.BlameRange{{Sha: shaOf("b"), Start: 1, Lines: 2}, {Sha: shaOf("z"), Start: 3, Lines: 1}, {Sha: shaOf("c"), Start: 4, Lines: 1}}
 				if got.CommitSHA != shaOf("c") || got.Path != "docs/guide.md" || !slices.Equal(got.Ranges, want) ||
 					len(commits) != 2 || !slices.Contains(commits, shaOf("b")) || !slices.Contains(commits, shaOf("c")) {
 					t.Errorf("blame = %s, want three runs, and b and c without what no push recorded", body)
@@ -377,7 +378,7 @@ func TestMarkdownDiffAPI(t *testing.T) {
 	html := func(want string, changed bool, base, head string) func(t *testing.T, f *orgFixture, body []byte) {
 		return func(t *testing.T, _ *orgFixture, body []byte) {
 			t.Helper()
-			got := decode[MarkdownDiff](t, body)
+			got := decode[codeapi.MarkdownDiff](t, body)
 			if got.Html != want || got.Changed != changed || val(got.BaseSHA) != base || val(got.HeadSHA) != head {
 				t.Errorf("rendered change = %s, want %q, changed %t, from %q to %q", body, want, changed, base, head)
 			}
@@ -426,7 +427,7 @@ func TestDiffHTMLAPI(t *testing.T) {
 	}
 	marked := func(t *testing.T, _ *orgFixture, body []byte) {
 		t.Helper()
-		if got, want := decode[HTMLDiff](t, body), (HTMLDiff{Html: "<p>One.</p>\n<p class=\"md-added\">Two.</p>\n", Changed: true}); got != want {
+		if got, want := decode[codeapi.HTMLDiff](t, body), (codeapi.HTMLDiff{Html: "<p>One.</p>\n<p class=\"md-added\">Two.</p>\n", Changed: true}); got != want {
 			t.Errorf("change = %+v, want %+v", got, want)
 		}
 	}

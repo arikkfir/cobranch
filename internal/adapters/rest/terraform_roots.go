@@ -4,12 +4,13 @@ import (
 	"context"
 	"net/http"
 
+	"cobranch.dev/internal/adapters/rest/deliveryapi"
 	"cobranch.dev/internal/services/code"
 )
 
 // ListDeliveryTerraformRoots lists what a delivery's pod reported of its Terraform roots, in the order it runs them,
 // or 304 while the caller holds them.
-func (a api) ListDeliveryTerraformRoots(ctx context.Context, req ListDeliveryTerraformRootsRequestObject) (ListDeliveryTerraformRootsResponseObject, error) {
+func (a api) ListDeliveryTerraformRoots(ctx context.Context, req deliveryapi.ListDeliveryTerraformRootsRequestObject) (deliveryapi.ListDeliveryTerraformRootsResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -22,19 +23,22 @@ func (a api) ListDeliveryTerraformRoots(ctx context.Context, req ListDeliveryTer
 	if err != nil {
 		return nil, fail(err, "delivery")
 	}
-	out := ListDeliveryTerraformRoots200JSONResponse{}
+	out := deliveryapi.ListDeliveryTerraformRoots200JSONResponse{}
 	out.Body.Roots = mapAll(reports, deliveryTerraformRoot)
 	answer, _, err := listAnswer("terraform-roots", out.Body, req.Params.IfNoneMatch,
-		func(etag string) ListDeliveryTerraformRootsResponseObject { out.Headers.ETag = etag; return out },
-		func(etag string) ListDeliveryTerraformRootsResponseObject {
-			return ListDeliveryTerraformRoots304Response{Headers: ListDeliveryTerraformRoots304ResponseHeaders{ETag: etag}}
+		func(etag string) deliveryapi.ListDeliveryTerraformRootsResponseObject {
+			out.Headers.ETag = etag
+			return out
+		},
+		func(etag string) deliveryapi.ListDeliveryTerraformRootsResponseObject {
+			return deliveryapi.ListDeliveryTerraformRoots304Response{Headers: deliveryapi.ListDeliveryTerraformRoots304ResponseHeaders{ETag: etag}}
 		})
 	return answer, err
 }
 
 // ReportDeliveryTerraformRoot keeps what a delivery's pod reports of one of its Terraform roots, with the delivery's
 // own token, and names the delivery's roots in Location.
-func (a api) ReportDeliveryTerraformRoot(ctx context.Context, req ReportDeliveryTerraformRootRequestObject) (ReportDeliveryTerraformRootResponseObject, error) {
+func (a api) ReportDeliveryTerraformRoot(ctx context.Context, req deliveryapi.ReportDeliveryTerraformRootRequestObject) (deliveryapi.ReportDeliveryTerraformRootResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -49,13 +53,13 @@ func (a api) ReportDeliveryTerraformRoot(ctx context.Context, req ReportDelivery
 	report := code.TerraformRootReport{Name: req.Body.Name, State: code.TerraformRootState(req.Body.State), AddCount: count(req.Body.AddCount),
 		ChangeCount: count(req.Body.ChangeCount), DestroyCount: count(req.Body.DestroyCount)}
 	if req.Body.Resources != nil {
-		report.Resources = mapAll(*req.Body.Resources, func(r DeliveryTerraformResource) code.TerraformResource {
+		report.Resources = mapAll(*req.Body.Resources, func(r deliveryapi.DeliveryTerraformResource) code.TerraformResource {
 			return code.TerraformResource{Address: r.Address, Actions: r.Actions, Attributes: r.Attributes,
 				Result: code.TerraformResult(deref(r.Result)), Error: deref(r.Error)}
 		})
 	}
 	if req.Body.Outputs != nil {
-		report.Outputs = mapAll(*req.Body.Outputs, func(o DeliveryTerraformOutput) code.TerraformOutput {
+		report.Outputs = mapAll(*req.Body.Outputs, func(o deliveryapi.DeliveryTerraformOutput) code.TerraformOutput {
 			return code.TerraformOutput{Name: o.Name, Sensitive: o.Sensitive, Value: deref(o.Value)}
 		})
 	}
@@ -63,16 +67,16 @@ func (a api) ReportDeliveryTerraformRoot(ctx context.Context, req ReportDelivery
 		return nil, fail(err, "delivery")
 	}
 	location := deliveryLocation(req.Org, req.Repo, req.Number) + "/terraform-roots"
-	return ReportDeliveryTerraformRoot201Response{Headers: ReportDeliveryTerraformRoot201ResponseHeaders{Location: location}}, nil
+	return deliveryapi.ReportDeliveryTerraformRoot201Response{Headers: deliveryapi.ReportDeliveryTerraformRoot201ResponseHeaders{Location: location}}, nil
 }
 
 // deliveryTerraformRoot is a report of a Terraform root as the API answers it, its lists never null.
-func deliveryTerraformRoot(r code.TerraformRootReport) DeliveryTerraformRoot {
-	resources := mapAll(r.Resources, func(resource code.TerraformResource) DeliveryTerraformResource {
-		out := DeliveryTerraformResource{Address: resource.Address, Actions: append([]string{}, resource.Actions...),
+func deliveryTerraformRoot(r code.TerraformRootReport) deliveryapi.DeliveryTerraformRoot {
+	resources := mapAll(r.Resources, func(resource code.TerraformResource) deliveryapi.DeliveryTerraformResource {
+		out := deliveryapi.DeliveryTerraformResource{Address: resource.Address, Actions: append([]string{}, resource.Actions...),
 			Attributes: append([]string{}, resource.Attributes...)}
 		if resource.Result != "" {
-			result := DeliveryTerraformResult(resource.Result)
+			result := deliveryapi.DeliveryTerraformResult(resource.Result)
 			out.Result = &result
 		}
 		if resource.Error != "" {
@@ -80,14 +84,14 @@ func deliveryTerraformRoot(r code.TerraformRootReport) DeliveryTerraformRoot {
 		}
 		return out
 	})
-	outputs := mapAll(r.Outputs, func(output code.TerraformOutput) DeliveryTerraformOutput {
-		out := DeliveryTerraformOutput{Name: output.Name, Sensitive: output.Sensitive}
+	outputs := mapAll(r.Outputs, func(output code.TerraformOutput) deliveryapi.DeliveryTerraformOutput {
+		out := deliveryapi.DeliveryTerraformOutput{Name: output.Name, Sensitive: output.Sensitive}
 		if !output.Sensitive {
 			out.Value = &output.Value
 		}
 		return out
 	})
-	return DeliveryTerraformRoot{Name: r.Name, State: DeliveryTerraformRootState(r.State), AddCount: r.AddCount, ChangeCount: r.ChangeCount,
+	return deliveryapi.DeliveryTerraformRoot{Name: r.Name, State: deliveryapi.DeliveryTerraformRootState(r.State), AddCount: r.AddCount, ChangeCount: r.ChangeCount,
 		DestroyCount: r.DestroyCount, Resources: resources, Outputs: outputs, ReportedAt: r.ReportedAt}
 }
 

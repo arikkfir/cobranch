@@ -7,7 +7,7 @@ import { Badge } from '@astrojs/starlight/components';
 
 <Badge text="Proposed 2026-12-28" variant="caution" /> · Part of [Flow](../flow.mdx)
 
-Every number and field the new design shows: whether the API answers it, from which tables, who may read it, what a visitor gets, and what wakes a page that waits for it. The server's slices are cut from this table, and a number that ends in no row isn't built. It was checked against `api/openapi.yaml`, `db/queries` and `db/migrations`. What each new read costs (`EXPLAIN`), and its GraphQL and MCP forms, are still its slice's to check.
+Every number and field the new design shows: whether the API answers it, from which tables, who may read it, what a visitor gets, and what wakes a page that waits for it. The server's slices are cut from this table, and a number that ends in no row isn't built. It was checked against the REST contract (`api/rest/`), `db/queries` and `db/migrations`. What each new read costs (`EXPLAIN`), and its GraphQL and MCP forms, are still its slice's to check.
 
 ## How to read it
 

@@ -4,12 +4,13 @@ import (
 	"context"
 	"net/http"
 
+	"cobranch.dev/internal/adapters/rest/deliveryapi"
 	"cobranch.dev/internal/services/code"
 )
 
 // ReportDeliveryRelease keeps what a delivery's pod reports of the release of one of its Helm roots, with the
 // delivery's own token, and names the delivery's roots in Location.
-func (a api) ReportDeliveryRelease(ctx context.Context, req ReportDeliveryReleaseRequestObject) (ReportDeliveryReleaseResponseObject, error) {
+func (a api) ReportDeliveryRelease(ctx context.Context, req deliveryapi.ReportDeliveryReleaseRequestObject) (deliveryapi.ReportDeliveryReleaseResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -24,7 +25,7 @@ func (a api) ReportDeliveryRelease(ctx context.Context, req ReportDeliveryReleas
 	report := code.ReleaseReport{Root: req.Body.Root, Revision: req.Body.Revision, Status: deref(req.Body.Status), Chart: deref(req.Body.Chart),
 		ChartVersion: deref(req.Body.ChartVersion), Notes: deref(req.Body.Notes), ChartDigest: deref(req.Body.ChartDigest),
 		ValuesDigest: deref(req.Body.ValuesDigest), Changes: req.Body.Changes,
-		Objects: mapAll(req.Body.Objects, func(o DeliveryReleaseObject) code.ReleaseObject {
+		Objects: mapAll(req.Body.Objects, func(o deliveryapi.DeliveryReleaseObject) code.ReleaseObject {
 			return code.ReleaseObject{Group: deref(o.Group), Version: o.Version, Kind: o.Kind, Namespace: deref(o.Namespace), Name: o.Name,
 				Action: code.ObjectAction(deref(o.Action))}
 		})}
@@ -32,15 +33,15 @@ func (a api) ReportDeliveryRelease(ctx context.Context, req ReportDeliveryReleas
 		return nil, fail(err, "delivery")
 	}
 	location := deliveryLocation(req.Org, req.Repo, req.Number) + "/roots"
-	return ReportDeliveryRelease201Response{Headers: ReportDeliveryRelease201ResponseHeaders{Location: location}}, nil
+	return deliveryapi.ReportDeliveryRelease201Response{Headers: deliveryapi.ReportDeliveryRelease201ResponseHeaders{Location: location}}, nil
 }
 
 // deliveryRootRelease is a Helm root's release as the API shows it, nil for another root's.
-func deliveryRootRelease(r *code.DeliveryRelease) *DeliveryRootRelease {
+func deliveryRootRelease(r *code.DeliveryRelease) *deliveryapi.DeliveryRootRelease {
 	if r == nil {
 		return nil
 	}
-	out := &DeliveryRootRelease{Name: r.Name, Namespace: r.Namespace, Uninstalled: r.Uninstalled, Status: optional(r.Status),
+	out := &deliveryapi.DeliveryRootRelease{Name: r.Name, Namespace: r.Namespace, Uninstalled: r.Uninstalled, Status: optional(r.Status),
 		Chart: optional(r.Chart), ChartVersion: optional(r.ChartVersion), Notes: optional(r.Notes)}
 	if r.Revision > 0 {
 		out.Revision = &r.Revision
@@ -53,7 +54,7 @@ func deliveryRootRelease(r *code.DeliveryRelease) *DeliveryRootRelease {
 
 // ListEnvironmentReleases lists the Helm releases one of the repository's environments holds, or 304 while the caller
 // holds them, after waiting for them to change as wait asks.
-func (a api) ListEnvironmentReleases(ctx context.Context, req ListEnvironmentReleasesRequestObject) (ListEnvironmentReleasesResponseObject, error) {
+func (a api) ListEnvironmentReleases(ctx context.Context, req deliveryapi.ListEnvironmentReleasesRequestObject) (deliveryapi.ListEnvironmentReleasesResponseObject, error) {
 	v, repo, waits, err := a.codeList(ctx, req.Org, req.Repo, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -64,20 +65,23 @@ func (a api) ListEnvironmentReleases(ctx context.Context, req ListEnvironmentRel
 	}, func(ctx context.Context) (<-chan []code.EnvironmentRelease, error) {
 		lists, err := a.code.FollowEnvironmentReleases(ctx, v, repo.ID, req.Environment)
 		return lists, fail(err, "environment")
-	}, func(list []code.EnvironmentRelease) (ListEnvironmentReleasesResponseObject, bool, error) {
-		out := ListEnvironmentReleases200JSONResponse{}
+	}, func(list []code.EnvironmentRelease) (deliveryapi.ListEnvironmentReleasesResponseObject, bool, error) {
+		out := deliveryapi.ListEnvironmentReleases200JSONResponse{}
 		out.Body.Releases = mapAll(list, environmentRelease)
 		return listAnswer("releases", out.Body, req.Params.IfNoneMatch,
-			func(etag string) ListEnvironmentReleasesResponseObject { out.Headers.ETag = etag; return out },
-			func(etag string) ListEnvironmentReleasesResponseObject {
-				return ListEnvironmentReleases304Response{Headers: ListEnvironmentReleases304ResponseHeaders{ETag: etag}}
+			func(etag string) deliveryapi.ListEnvironmentReleasesResponseObject {
+				out.Headers.ETag = etag
+				return out
+			},
+			func(etag string) deliveryapi.ListEnvironmentReleasesResponseObject {
+				return deliveryapi.ListEnvironmentReleases304Response{Headers: deliveryapi.ListEnvironmentReleases304ResponseHeaders{ETag: etag}}
 			})
 	})
 }
 
 // environmentRelease is a release an environment holds as the API shows it.
-func environmentRelease(r code.EnvironmentRelease) EnvironmentRelease {
-	out := EnvironmentRelease{Name: r.Name, Namespace: r.Namespace, Root: r.Root, Revision: r.Revision, Status: r.Status,
+func environmentRelease(r code.EnvironmentRelease) deliveryapi.EnvironmentRelease {
+	out := deliveryapi.EnvironmentRelease{Name: r.Name, Namespace: r.Namespace, Root: r.Root, Revision: r.Revision, Status: r.Status,
 		Chart: optional(r.Chart), ChartVersion: optional(r.ChartVersion), Notes: optional(r.Notes)}
 	if r.DeliveryNumber > 0 {
 		out.Delivery = &r.DeliveryNumber

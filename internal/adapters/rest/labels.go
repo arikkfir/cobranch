@@ -10,6 +10,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/issuesapi"
 	"cobranch.dev/internal/services/issues"
 )
 
@@ -23,14 +25,14 @@ type Labels interface {
 }
 
 // labelOf is l as the API shows it.
-func labelOf(l issues.Label) Label {
-	return Label{Id: l.ID, Name: l.Name, Color: LabelColor(l.Color), Description: l.Description, Issues: l.IssueCount, CreatedAt: l.CreatedAt.UTC(),
+func labelOf(l issues.Label) issuesapi.Label {
+	return issuesapi.Label{Id: l.ID, Name: l.Name, Color: commonapi.LabelColor(l.Color), Description: l.Description, Issues: l.IssueCount, CreatedAt: l.CreatedAt.UTC(),
 		UpdatedAt: l.UpdatedAt.UTC(), Version: l.Version}
 }
 
 // issueLabel is a label as an issue shows it.
-func issueLabel(l issues.IssueLabel) IssueLabel {
-	return IssueLabel{Id: l.ID, Name: l.Name, Color: LabelColor(l.Color)}
+func issueLabel(l issues.IssueLabel) commonapi.IssueLabel {
+	return commonapi.IssueLabel{Id: l.ID, Name: l.Name, Color: commonapi.LabelColor(l.Color)}
 }
 
 // labelTag is a label's ETag: its version and how many issues carry it, quoted, since labelling an issue changes the
@@ -72,7 +74,7 @@ func failLabel(err error) error {
 }
 
 // ListLabels lists the organization's labels.
-func (a api) ListLabels(ctx context.Context, req ListLabelsRequestObject) (ListLabelsResponseObject, error) {
+func (a api) ListLabels(ctx context.Context, req issuesapi.ListLabelsRequestObject) (issuesapi.ListLabelsResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -85,11 +87,11 @@ func (a api) ListLabels(ctx context.Context, req ListLabelsRequestObject) (ListL
 	if err != nil {
 		return nil, failLabel(err)
 	}
-	return ListLabels200JSONResponse{Labels: mapAll(labels, labelOf)}, nil
+	return issuesapi.ListLabels200JSONResponse{Labels: mapAll(labels, labelOf)}, nil
 }
 
 // CreateLabel creates a label in the organization.
-func (a api) CreateLabel(ctx context.Context, req CreateLabelRequestObject) (CreateLabelResponseObject, error) {
+func (a api) CreateLabel(ctx context.Context, req issuesapi.CreateLabelRequestObject) (issuesapi.CreateLabelResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -110,11 +112,11 @@ func (a api) CreateLabel(ctx context.Context, req CreateLabelRequestObject) (Cre
 		return nil, failLabel(err)
 	}
 	location := BaseURL + "/orgs/" + url.PathEscape(org.Slug) + "/labels/" + createdLabel.ID.String()
-	return CreateLabel201JSONResponse{Body: labelOf(createdLabel), Headers: CreateLabel201ResponseHeaders{ETag: labelTag(createdLabel), Location: location}}, nil
+	return issuesapi.CreateLabel201JSONResponse{Body: labelOf(createdLabel), Headers: issuesapi.CreateLabel201ResponseHeaders{ETag: labelTag(createdLabel), Location: location}}, nil
 }
 
 // GetLabel answers one of the organization's labels, or 304 while the caller holds it.
-func (a api) GetLabel(ctx context.Context, req GetLabelRequestObject) (GetLabelResponseObject, error) {
+func (a api) GetLabel(ctx context.Context, req issuesapi.GetLabelRequestObject) (issuesapi.GetLabelResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -129,13 +131,13 @@ func (a api) GetLabel(ctx context.Context, req GetLabelRequestObject) (GetLabelR
 	}
 	tag := labelTag(label)
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetLabel304Response{Headers: GetLabel304ResponseHeaders{ETag: tag}}, nil
+		return issuesapi.GetLabel304Response{Headers: issuesapi.GetLabel304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetLabel200JSONResponse{Body: labelOf(label), Headers: GetLabel200ResponseHeaders{ETag: tag}}, nil
+	return issuesapi.GetLabel200JSONResponse{Body: labelOf(label), Headers: issuesapi.GetLabel200ResponseHeaders{ETag: tag}}, nil
 }
 
 // UpdateLabel changes the fields the merge patch names.
-func (a api) UpdateLabel(ctx context.Context, req UpdateLabelRequestObject) (UpdateLabelResponseObject, error) {
+func (a api) UpdateLabel(ctx context.Context, req issuesapi.UpdateLabelRequestObject) (issuesapi.UpdateLabelResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -157,11 +159,11 @@ func (a api) UpdateLabel(ctx context.Context, req UpdateLabelRequestObject) (Upd
 	if err != nil {
 		return nil, failLabel(err)
 	}
-	return UpdateLabel200JSONResponse{Body: labelOf(updatedLabel), Headers: UpdateLabel200ResponseHeaders{ETag: labelTag(updatedLabel)}}, nil
+	return issuesapi.UpdateLabel200JSONResponse{Body: labelOf(updatedLabel), Headers: issuesapi.UpdateLabel200ResponseHeaders{ETag: labelTag(updatedLabel)}}, nil
 }
 
 // DeleteLabel deletes one of the organization's labels.
-func (a api) DeleteLabel(ctx context.Context, req DeleteLabelRequestObject) (DeleteLabelResponseObject, error) {
+func (a api) DeleteLabel(ctx context.Context, req issuesapi.DeleteLabelRequestObject) (issuesapi.DeleteLabelResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -177,5 +179,5 @@ func (a api) DeleteLabel(ctx context.Context, req DeleteLabelRequestObject) (Del
 	if err := a.issues.DeleteLabel(ctx, v, org.ID, req.LabelID, version); err != nil {
 		return nil, failLabel(err)
 	}
-	return DeleteLabel204Response{}, nil
+	return issuesapi.DeleteLabel204Response{}, nil
 }

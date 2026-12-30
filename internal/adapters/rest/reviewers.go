@@ -10,6 +10,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/reviewsapi"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/reviewers"
@@ -34,13 +36,13 @@ func WithReviewers(service Reviewers) Option {
 }
 
 // principalOf is an agent as the API names it.
-func principalOf(p agents.Principal) Principal {
-	return Principal{Id: p.ID, DisplayName: p.DisplayName, Username: optional(p.Username)}
+func principalOf(p agents.Principal) commonapi.Principal {
+	return commonapi.Principal{Id: p.ID, DisplayName: p.DisplayName, Username: optional(p.Username)}
 }
 
 // reviewer is r as the API shows it.
-func reviewer(r reviewers.Reviewer) Reviewer {
-	out := Reviewer{Id: r.ID, Agent: principalOf(r.Agent), Required: r.Required, Repositories: nonNil(r.Repositories), Branches: nonNil(r.Branches),
+func reviewer(r reviewers.Reviewer) reviewsapi.Reviewer {
+	out := reviewsapi.Reviewer{Id: r.ID, Agent: principalOf(r.Agent), Required: r.Required, Repositories: nonNil(r.Repositories), Branches: nonNil(r.Branches),
 		Paths: nonNil(r.Paths), Instructions: r.Instructions, Include: nonNil(r.Include), MaxDiffLines: r.MaxDiffLines, Takes: nonNil(r.Takes),
 		Version: r.Version, CreatedAt: r.CreatedAt.UTC(), UpdatedAt: r.UpdatedAt.UTC()}
 	for to, from := range map[**uuid.UUID]uuid.UUID{&out.CreatedByID: r.CreatedBy, &out.UpdatedByID: r.UpdatedBy} {
@@ -52,8 +54,8 @@ func reviewer(r reviewers.Reviewer) Reviewer {
 }
 
 // repositoryReviewer is r as the API shows it: with the fields of its level.
-func repositoryReviewer(r reviewers.RepositoryReviewer) RepositoryReviewer {
-	out := RepositoryReviewer{Level: ReviewerLevel(r.Level), AgentName: r.AgentName, Required: r.Required, Branches: nonNil(r.Branches),
+func repositoryReviewer(r reviewers.RepositoryReviewer) reviewsapi.RepositoryReviewer {
+	out := reviewsapi.RepositoryReviewer{Level: reviewsapi.ReviewerLevel(r.Level), AgentName: r.AgentName, Required: r.Required, Branches: nonNil(r.Branches),
 		Paths: nonNil(r.Paths), Instructions: r.Instructions, Include: nonNil(r.Include), MaxDiffLines: r.MaxDiffLines}
 	if r.Agent != nil {
 		agent := principalOf(*r.Agent)
@@ -69,7 +71,7 @@ func repositoryReviewer(r reviewers.RepositoryReviewer) RepositoryReviewer {
 }
 
 // reviewerInput is what a new reviewer's body asks for; a list left out takes everything.
-func reviewerInput(body *NewReviewer) reviewers.Input {
+func reviewerInput(body *reviewsapi.NewReviewer) reviewers.Input {
 	if body == nil {
 		return reviewers.Input{}
 	}
@@ -94,7 +96,7 @@ func reviewerInput(body *NewReviewer) reviewers.Input {
 
 // reviewerPatch is what a reviewer's change asks for: a field left out keeps its value, and a list set to null takes
 // everything again (include, none).
-func reviewerPatch(body *ReviewerPatch) reviewers.Patch {
+func reviewerPatch(body *reviewsapi.ReviewerPatch) reviewers.Patch {
 	if body == nil {
 		return reviewers.Patch{}
 	}
@@ -150,7 +152,7 @@ func reviewerFail(err error, kind string) error {
 
 // reviewerMatch is the version of a reviewer that If-Match names, reviewers.AnyVersion for *, refusing with 428 a
 // change that names none.
-func reviewerMatch(header *IfMatchReviewer) (int64, error) {
+func reviewerMatch(header *reviewsapi.IfMatchReviewer) (int64, error) {
 	match, err := ifMatch(header)
 	switch {
 	case err != nil:
@@ -173,7 +175,7 @@ func (a api) reviewersServed() error {
 
 // ListReviewers lists the organization's reviewers; with If-None-Match and wait, it waits up to wait seconds for the
 // list to change before it answers 304.
-func (a api) ListReviewers(ctx context.Context, req ListReviewersRequestObject) (ListReviewersResponseObject, error) {
+func (a api) ListReviewers(ctx context.Context, req reviewsapi.ListReviewersRequestObject) (reviewsapi.ListReviewersResponseObject, error) {
 	if err := a.reviewersServed(); err != nil {
 		return nil, err
 	}
@@ -187,18 +189,18 @@ func (a api) ListReviewers(ctx context.Context, req ListReviewersRequestObject) 
 	}, func(ctx context.Context) (<-chan []reviewers.Reviewer, error) {
 		lists, err := a.reviewers.FollowList(ctx, v, org.ID)
 		return lists, reviewerFail(err, "organization")
-	}, func(list []reviewers.Reviewer) (ListReviewersResponseObject, bool, error) {
-		body := ReviewerList{Reviewers: nonNil(mapAll(list, reviewer))}
-		return listAnswer("reviewers", body, req.Params.IfNoneMatch, func(etag string) ListReviewersResponseObject {
-			return ListReviewers200JSONResponse{Body: body, Headers: ListReviewers200ResponseHeaders{ETag: etag}}
-		}, func(etag string) ListReviewersResponseObject {
-			return ListReviewers304Response{Headers: ListReviewers304ResponseHeaders{ETag: etag}}
+	}, func(list []reviewers.Reviewer) (reviewsapi.ListReviewersResponseObject, bool, error) {
+		body := reviewsapi.ReviewerList{Reviewers: nonNil(mapAll(list, reviewer))}
+		return listAnswer("reviewers", body, req.Params.IfNoneMatch, func(etag string) reviewsapi.ListReviewersResponseObject {
+			return reviewsapi.ListReviewers200JSONResponse{Body: body, Headers: reviewsapi.ListReviewers200ResponseHeaders{ETag: etag}}
+		}, func(etag string) reviewsapi.ListReviewersResponseObject {
+			return reviewsapi.ListReviewers304Response{Headers: reviewsapi.ListReviewers304ResponseHeaders{ETag: etag}}
 		})
 	})
 }
 
 // CreateReviewer adds a reviewer to the organization's settings.
-func (a api) CreateReviewer(ctx context.Context, req CreateReviewerRequestObject) (CreateReviewerResponseObject, error) {
+func (a api) CreateReviewer(ctx context.Context, req reviewsapi.CreateReviewerRequestObject) (reviewsapi.CreateReviewerResponseObject, error) {
 	if err := a.reviewersServed(); err != nil {
 		return nil, err
 	}
@@ -214,12 +216,12 @@ func (a api) CreateReviewer(ctx context.Context, req CreateReviewerRequestObject
 	if err != nil {
 		return nil, reviewerFail(err, "organization")
 	}
-	return CreateReviewer201JSONResponse{Body: reviewer(r),
-		Headers: CreateReviewer201ResponseHeaders{ETag: reviewerTag(r), Location: reviewerLocation(req.Org, r)}}, nil
+	return reviewsapi.CreateReviewer201JSONResponse{Body: reviewer(r),
+		Headers: reviewsapi.CreateReviewer201ResponseHeaders{ETag: reviewerTag(r), Location: reviewerLocation(req.Org, r)}}, nil
 }
 
 // GetReviewer answers one of the organization's reviewers, or 304 while the caller holds its version.
-func (a api) GetReviewer(ctx context.Context, req GetReviewerRequestObject) (GetReviewerResponseObject, error) {
+func (a api) GetReviewer(ctx context.Context, req reviewsapi.GetReviewerRequestObject) (reviewsapi.GetReviewerResponseObject, error) {
 	if err := a.reviewersServed(); err != nil {
 		return nil, err
 	}
@@ -237,13 +239,13 @@ func (a api) GetReviewer(ctx context.Context, req GetReviewerRequestObject) (Get
 	}
 	tag := reviewerTag(r)
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetReviewer304Response{Headers: GetReviewer304ResponseHeaders{ETag: tag}}, nil
+		return reviewsapi.GetReviewer304Response{Headers: reviewsapi.GetReviewer304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetReviewer200JSONResponse{Body: reviewer(r), Headers: GetReviewer200ResponseHeaders{ETag: tag}}, nil
+	return reviewsapi.GetReviewer200JSONResponse{Body: reviewer(r), Headers: reviewsapi.GetReviewer200ResponseHeaders{ETag: tag}}, nil
 }
 
 // UpdateReviewer changes one of the organization's reviewers.
-func (a api) UpdateReviewer(ctx context.Context, req UpdateReviewerRequestObject) (UpdateReviewerResponseObject, error) {
+func (a api) UpdateReviewer(ctx context.Context, req reviewsapi.UpdateReviewerRequestObject) (reviewsapi.UpdateReviewerResponseObject, error) {
 	if err := a.reviewersServed(); err != nil {
 		return nil, err
 	}
@@ -263,11 +265,11 @@ func (a api) UpdateReviewer(ctx context.Context, req UpdateReviewerRequestObject
 	if err != nil {
 		return nil, reviewerFail(err, "reviewer")
 	}
-	return UpdateReviewer200JSONResponse{Body: reviewer(r), Headers: UpdateReviewer200ResponseHeaders{ETag: reviewerTag(r)}}, nil
+	return reviewsapi.UpdateReviewer200JSONResponse{Body: reviewer(r), Headers: reviewsapi.UpdateReviewer200ResponseHeaders{ETag: reviewerTag(r)}}, nil
 }
 
 // DeleteReviewer removes one of the organization's reviewers.
-func (a api) DeleteReviewer(ctx context.Context, req DeleteReviewerRequestObject) (DeleteReviewerResponseObject, error) {
+func (a api) DeleteReviewer(ctx context.Context, req reviewsapi.DeleteReviewerRequestObject) (reviewsapi.DeleteReviewerResponseObject, error) {
 	if err := a.reviewersServed(); err != nil {
 		return nil, err
 	}
@@ -286,12 +288,12 @@ func (a api) DeleteReviewer(ctx context.Context, req DeleteReviewerRequestObject
 	if err := a.reviewers.Delete(ctx, v, org.ID, req.ReviewerID, match); err != nil {
 		return nil, reviewerFail(err, "reviewer")
 	}
-	return DeleteReviewer204Response{}, nil
+	return reviewsapi.DeleteReviewer204Response{}, nil
 }
 
 // ListRepositoryReviewers lists every reviewer of the repository's pushes, or 304 while the caller holds them, after
 // waiting for them to change as wait asks.
-func (a api) ListRepositoryReviewers(ctx context.Context, req ListRepositoryReviewersRequestObject) (ListRepositoryReviewersResponseObject, error) {
+func (a api) ListRepositoryReviewers(ctx context.Context, req reviewsapi.ListRepositoryReviewersRequestObject) (reviewsapi.ListRepositoryReviewersResponseObject, error) {
 	if err := a.reviewersServed(); err != nil {
 		return nil, err
 	}
@@ -313,12 +315,12 @@ func (a api) ListRepositoryReviewers(ctx context.Context, req ListRepositoryRevi
 	}, func(ctx context.Context) (<-chan []reviewers.RepositoryReviewer, error) {
 		lists, err := a.reviewers.FollowRepository(ctx, v, repo.OrgID, repo.ID)
 		return lists, reviewerFail(err, "repository")
-	}, func(list []reviewers.RepositoryReviewer) (ListRepositoryReviewersResponseObject, bool, error) {
-		body := RepositoryReviewerList{Reviewers: nonNil(mapAll(list, repositoryReviewer))}
-		return listAnswer("repository-reviewers", body, req.Params.IfNoneMatch, func(etag string) ListRepositoryReviewersResponseObject {
-			return ListRepositoryReviewers200JSONResponse{Body: body, Headers: ListRepositoryReviewers200ResponseHeaders{ETag: etag}}
-		}, func(etag string) ListRepositoryReviewersResponseObject {
-			return ListRepositoryReviewers304Response{Headers: ListRepositoryReviewers304ResponseHeaders{ETag: etag}}
+	}, func(list []reviewers.RepositoryReviewer) (reviewsapi.ListRepositoryReviewersResponseObject, bool, error) {
+		body := reviewsapi.RepositoryReviewerList{Reviewers: nonNil(mapAll(list, repositoryReviewer))}
+		return listAnswer("repository-reviewers", body, req.Params.IfNoneMatch, func(etag string) reviewsapi.ListRepositoryReviewersResponseObject {
+			return reviewsapi.ListRepositoryReviewers200JSONResponse{Body: body, Headers: reviewsapi.ListRepositoryReviewers200ResponseHeaders{ETag: etag}}
+		}, func(etag string) reviewsapi.ListRepositoryReviewersResponseObject {
+			return reviewsapi.ListRepositoryReviewers304Response{Headers: reviewsapi.ListRepositoryReviewers304ResponseHeaders{ETag: etag}}
 		})
 	})
 }

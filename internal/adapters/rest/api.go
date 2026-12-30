@@ -1,5 +1,6 @@
-// Package rest serves Cobranch's REST API under /v1/, through the server oapi-codegen generates from
-// api/openapi.yaml (rest.gen.go). Errors are problem details (RFC 9457) with a stable code and the request's ID.
+// Package rest serves Cobranch's REST API under /v1/, through the server oapi-codegen generates for each domain from its
+// document of api/rest/ (issuesapi and the rest). Errors are problem details (RFC 9457) with a stable code and the
+// request's ID.
 package rest
 
 import (
@@ -11,13 +12,14 @@ import (
 	"net/url"
 	"strconv"
 
+	"cobranch.dev/internal/adapters/rest/installationapi"
 	"cobranch.dev/internal/adapters/server"
 )
 
-// BaseURL is where the API's paths start, as api/openapi.yaml's server says.
+// BaseURL is where the API's paths start, as api/rest/common.yaml's server says.
 const BaseURL = "/v1"
 
-// api implements api/openapi.yaml's operations.
+// api implements api/rest/'s operations.
 type api struct {
 	// version is the version the server was built as.
 	version string
@@ -59,7 +61,7 @@ type api struct {
 	consoleURL *url.URL
 	gitSSHURL  string
 	// taskLimits are what ends the installation's agents' tasks, which getInstallation answers; nil answers none.
-	taskLimits *TaskLimits
+	taskLimits *installationapi.TaskLimits
 	// restURL is the REST API's public URL, which each upload password's answer names its address under; nil makes none.
 	restURL *url.URL
 	// pages records the Console's page views.
@@ -67,8 +69,8 @@ type api struct {
 }
 
 // GetVersion answers the version the server was built as.
-func (a api) GetVersion(context.Context, GetVersionRequestObject) (GetVersionResponseObject, error) {
-	return GetVersion200JSONResponse{Version: a.version}, nil
+func (a api) GetVersion(context.Context, installationapi.GetVersionRequestObject) (installationapi.GetVersionResponseObject, error) {
+	return installationapi.GetVersion200JSONResponse{Version: a.version}, nil
 }
 
 // NewHandler serves the API under BaseURL, for a server built as version, with sessions for the viewer's,
@@ -87,13 +89,8 @@ func NewHandler(version string, sessions Sessions, organizations Organizations, 
 	a := api{version: version, sessions: sessions, orgs: organizations, repos: repositories, code: code, issues: issues, chats: chats, agents: agents,
 		secrets: secrets, mirrors: mirrors, publication: publication, artifacts: artifacts, overview: overview, idTokens: o.idTokens, webhooks: o.webhooks, reviewers: o.reviewers,
 		gitURL: o.gitURL, consoleURL: o.consoleURL, gitSSHURL: o.gitSSHURL, taskLimits: o.taskLimits, restURL: o.restURL, pages: newPageMetrics(o.meter)}
-	strict := NewStrictHandlerWithOptions(a, nil, StrictHTTPServerOptions{
-		RequestErrorHandlerFunc:  badRequest,
-		ResponseErrorHandlerFunc: internalError,
-	})
 	mux := http.NewServeMux()
-	HandlerWithOptions(strict, StdHTTPServerOptions{BaseURL: BaseURL, BaseRouter: mux, ErrorHandlerFunc: badRequest,
-		Middlewares: []MiddlewareFunc{uploads, a.admit(context.Background(), a.preview)}})
+	a.routes(mux, uploads, a.admit(context.Background(), a.preview))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, http.StatusNotFound, "route.not_found", "No operation has this method and path.")
 	})

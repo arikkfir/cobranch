@@ -9,6 +9,9 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/accountapi"
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/orgsapi"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/artifacts"
 	"cobranch.dev/internal/services/auth"
@@ -220,11 +223,11 @@ func notFound(kind string) error {
 
 // organization is o as the API shows it, with what the viewer holds there, and without the settings the service
 // withheld.
-func organization(o orgs.Organization, permissions []string) Organization {
-	out := Organization{Id: o.ID, Slug: o.Slug, Name: o.Name, CreatedAt: o.CreatedAt, Visibility: OrganizationVisibilityPrivate, Version: o.Version,
+func organization(o orgs.Organization, permissions []string) commonapi.Organization {
+	out := commonapi.Organization{Id: o.ID, Slug: o.Slug, Name: o.Name, CreatedAt: o.CreatedAt, Visibility: commonapi.OrganizationVisibilityPrivate, Version: o.Version,
 		ViewerPermissions: nonNil(permissions)}
 	if o.Visibility == orgs.VisibilityPublic {
-		out.Visibility = OrganizationVisibilityPublic
+		out.Visibility = commonapi.OrganizationVisibilityPublic
 	}
 	if o.SettingsWithheld {
 		return out
@@ -244,25 +247,25 @@ func nonNil[T any](s []T) []T {
 	return s
 }
 
-func role(r orgs.Role) Role {
-	out := Role{Id: r.ID, Name: r.Name, Description: r.Description, Permissions: nonNil(r.Permissions), BuiltIn: r.BuiltIn}
+func role(r orgs.Role) commonapi.Role {
+	out := commonapi.Role{Id: r.ID, Name: r.Name, Description: r.Description, Permissions: nonNil(r.Permissions), BuiltIn: r.BuiltIn}
 	if r.OrgID != uuid.Nil {
 		out.OrgID = &r.OrgID
 	}
 	return out
 }
 
-func invitation(i orgs.Invitation) Invitation {
-	out := Invitation{Id: i.ID, OrgID: i.OrgID, OrgSlug: i.OrgSlug, OrgName: i.OrgName, Email: i.Email, RoleID: i.RoleID, RoleName: i.RoleName,
+func invitation(i orgs.Invitation) commonapi.Invitation {
+	out := commonapi.Invitation{Id: i.ID, OrgID: i.OrgID, OrgSlug: i.OrgSlug, OrgName: i.OrgName, Email: i.Email, RoleID: i.RoleID, RoleName: i.RoleName,
 		CreatedAt: i.CreatedAt, ExpiresAt: i.ExpiresAt}
 	if i.InvitedBy != uuid.Nil {
-		out.InvitedBy = &Principal{Id: i.InvitedBy, DisplayName: i.InviterName, Username: optional(i.InviterUsername)}
+		out.InvitedBy = &commonapi.Principal{Id: i.InvitedBy, DisplayName: i.InviterName, Username: optional(i.InviterUsername)}
 	}
 	return out
 }
 
-func joinRequest(r orgs.JoinRequest) JoinRequest {
-	return JoinRequest{Id: r.ID, OrgID: r.OrgID, OrgSlug: r.OrgSlug, OrgName: r.OrgName, UserID: r.UserID, UserName: r.UserName,
+func joinRequest(r orgs.JoinRequest) commonapi.JoinRequest {
+	return commonapi.JoinRequest{Id: r.ID, OrgID: r.OrgID, OrgSlug: r.OrgSlug, OrgName: r.OrgName, UserID: r.UserID, UserName: r.UserName,
 		UserUsername: optional(r.UserUsername), Note: r.Note, CreatedAt: r.CreatedAt, ExpiresAt: r.ExpiresAt}
 }
 
@@ -276,14 +279,14 @@ func mapAll[In, Out any](in []In, f func(In) Out) []Out {
 }
 
 // withPermissions is org as the API shows it, with the viewer's permissions read.
-func (a api) withPermissions(ctx context.Context, v orgs.Viewer, org orgs.Organization) (Organization, error) {
+func (a api) withPermissions(ctx context.Context, v orgs.Viewer, org orgs.Organization) (commonapi.Organization, error) {
 	permissions, err := a.orgs.ViewerPermissions(ctx, v, org.ID)
 	if err != nil {
-		return Organization{}, fail(err, "organization")
+		return commonapi.Organization{}, fail(err, "organization")
 	}
 	issuePermissions, err := a.issues.ViewerPermissions(ctx, v, org.ID)
 	if err != nil {
-		return Organization{}, fail(err, "organization")
+		return commonapi.Organization{}, fail(err, "organization")
 	}
 	apiOrganization := organization(org, permissions)
 	apiOrganization.ViewerIssuePermissions = &issuePermissions
@@ -301,7 +304,7 @@ func (a api) org(ctx context.Context, v orgs.Viewer, slug string) (orgs.Organiza
 
 // ListMyOrganizations lists the viewer's organizations, each with the permissions they hold there; with If-None-Match
 // and wait, it waits up to wait seconds for the list to change before it answers 304.
-func (a api) ListMyOrganizations(ctx context.Context, req ListMyOrganizationsRequestObject) (ListMyOrganizationsResponseObject, error) {
+func (a api) ListMyOrganizations(ctx context.Context, req accountapi.ListMyOrganizationsRequestObject) (accountapi.ListMyOrganizationsResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -316,27 +319,27 @@ func (a api) ListMyOrganizations(ctx context.Context, req ListMyOrganizationsReq
 	}, func(ctx context.Context) (<-chan []orgs.Membership, error) {
 		lists, err := a.orgs.FollowMemberships(ctx, v)
 		return lists, fail(err, "organization")
-	}, func(list []orgs.Membership) (ListMyOrganizationsResponseObject, bool, error) {
+	}, func(list []orgs.Membership) (accountapi.ListMyOrganizationsResponseObject, bool, error) {
 		return myOrganizations(list, req.Params.IfNoneMatch)
 	})
 }
 
 // myOrganizations is list as ListMyOrganizations answers it: 304 while it is the one tag names, which it says.
-func myOrganizations(list []orgs.Membership, tag *IfNoneMatch) (ListMyOrganizationsResponseObject, bool, error) {
-	out := ListMyOrganizations200JSONResponse{}
-	out.Body.Organizations = make([]Organization, 0, len(list))
+func myOrganizations(list []orgs.Membership, tag *commonapi.IfNoneMatch) (accountapi.ListMyOrganizationsResponseObject, bool, error) {
+	out := accountapi.ListMyOrganizations200JSONResponse{}
+	out.Body.Organizations = make([]commonapi.Organization, 0, len(list))
 	for _, m := range list {
 		out.Body.Organizations = append(out.Body.Organizations, organization(m.Organization, m.Permissions))
 	}
 	return listAnswer("organizations", out.Body, tag,
-		func(etag string) ListMyOrganizationsResponseObject { out.Headers.ETag = etag; return out },
-		func(etag string) ListMyOrganizationsResponseObject {
-			return ListMyOrganizations304Response{Headers: ListMyOrganizations304ResponseHeaders{ETag: etag}}
+		func(etag string) accountapi.ListMyOrganizationsResponseObject { out.Headers.ETag = etag; return out },
+		func(etag string) accountapi.ListMyOrganizationsResponseObject {
+			return accountapi.ListMyOrganizations304Response{Headers: accountapi.ListMyOrganizations304ResponseHeaders{ETag: etag}}
 		})
 }
 
 // CreateOrganization makes an organization with the viewer its first Owner.
-func (a api) CreateOrganization(ctx context.Context, req CreateOrganizationRequestObject) (CreateOrganizationResponseObject, error) {
+func (a api) CreateOrganization(ctx context.Context, req orgsapi.CreateOrganizationRequestObject) (orgsapi.CreateOrganizationResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -349,11 +352,11 @@ func (a api) CreateOrganization(ctx context.Context, req CreateOrganizationReque
 	if err != nil {
 		return nil, err
 	}
-	return CreateOrganization201JSONResponse(apiOrganization), nil
+	return orgsapi.CreateOrganization201JSONResponse(apiOrganization), nil
 }
 
 // GetOrganization answers the organization the slug names.
-func (a api) GetOrganization(ctx context.Context, req GetOrganizationRequestObject) (GetOrganizationResponseObject, error) {
+func (a api) GetOrganization(ctx context.Context, req orgsapi.GetOrganizationRequestObject) (orgsapi.GetOrganizationResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -371,13 +374,13 @@ func (a api) GetOrganization(ctx context.Context, req GetOrganizationRequestObje
 		return nil, err
 	}
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetOrganization304Response{Headers: GetOrganization304ResponseHeaders{ETag: tag}}, nil
+		return orgsapi.GetOrganization304Response{Headers: orgsapi.GetOrganization304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetOrganization200JSONResponse{Body: apiOrganization, Headers: GetOrganization200ResponseHeaders{ETag: tag}}, nil
+	return orgsapi.GetOrganization200JSONResponse{Body: apiOrganization, Headers: orgsapi.GetOrganization200ResponseHeaders{ETag: tag}}, nil
 }
 
 // UpdateOrganization changes what the body names and keeps the rest.
-func (a api) UpdateOrganization(ctx context.Context, req UpdateOrganizationRequestObject) (UpdateOrganizationResponseObject, error) {
+func (a api) UpdateOrganization(ctx context.Context, req orgsapi.UpdateOrganizationRequestObject) (orgsapi.UpdateOrganizationResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -426,11 +429,11 @@ func (a api) UpdateOrganization(ctx context.Context, req UpdateOrganizationReque
 	if err != nil {
 		return nil, err
 	}
-	return UpdateOrganization200JSONResponse{Body: apiOrganization, Headers: UpdateOrganization200ResponseHeaders{ETag: tag}}, nil
+	return orgsapi.UpdateOrganization200JSONResponse{Body: apiOrganization, Headers: orgsapi.UpdateOrganization200ResponseHeaders{ETag: tag}}, nil
 }
 
 // DeleteOrganization deletes the organization, at the version If-Match names, with everything it holds.
-func (a api) DeleteOrganization(ctx context.Context, req DeleteOrganizationRequestObject) (DeleteOrganizationResponseObject, error) {
+func (a api) DeleteOrganization(ctx context.Context, req orgsapi.DeleteOrganizationRequestObject) (orgsapi.DeleteOrganizationResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -446,7 +449,7 @@ func (a api) DeleteOrganization(ctx context.Context, req DeleteOrganizationReque
 	if err := a.orgs.Delete(ctx, v, org.ID, match); err != nil {
 		return nil, fail(err, "organization")
 	}
-	return DeleteOrganization204Response{}, nil
+	return orgsapi.DeleteOrganization204Response{}, nil
 }
 
 // Deprecated routes announce their end with these headers (RFC 9745 and RFC 8594): /roles went when roles became
@@ -457,7 +460,7 @@ const (
 )
 
 // ListBuiltInRoles lists the built-in organization roles: deprecated, the organization's roles list them all.
-func (a api) ListBuiltInRoles(ctx context.Context, req ListBuiltInRolesRequestObject) (ListBuiltInRolesResponseObject, error) {
+func (a api) ListBuiltInRoles(ctx context.Context, req orgsapi.ListBuiltInRolesRequestObject) (orgsapi.ListBuiltInRolesResponseObject, error) {
 	if _, err := viewer(ctx); err != nil {
 		return nil, err
 	}
@@ -469,27 +472,27 @@ func (a api) ListBuiltInRoles(ctx context.Context, req ListBuiltInRolesRequestOb
 		return nil, fail(err, "role")
 	}
 	deprecation, sunset := rolesDeprecation, rolesSunset
-	out := ListBuiltInRoles200JSONResponse{Headers: ListBuiltInRoles200ResponseHeaders{Deprecation: &deprecation, Sunset: &sunset}}
+	out := orgsapi.ListBuiltInRoles200JSONResponse{Headers: orgsapi.ListBuiltInRoles200ResponseHeaders{Deprecation: &deprecation, Sunset: &sunset}}
 	out.Body.Roles = mapAll(roles, role)
 	return out, nil
 }
 
 // ListPermissions lists the permissions a role at a scope may hold.
-func (a api) ListPermissions(ctx context.Context, req ListPermissionsRequestObject) (ListPermissionsResponseObject, error) {
+func (a api) ListPermissions(ctx context.Context, req orgsapi.ListPermissionsRequestObject) (orgsapi.ListPermissionsResponseObject, error) {
 	if _, err := viewer(ctx); err != nil {
 		return nil, err
 	}
 	if !req.Params.Scope.Valid() {
 		return nil, refuse(http.StatusBadRequest, "request.invalid", "Permissions are listed at scope organization.")
 	}
-	return ListPermissions200JSONResponse{Permissions: orgs.RolePermissions(), Labels: mapAll(orgs.RolePermissionLabels, func(p orgs.PermissionLabel) PermissionLabel {
-		return PermissionLabel{Id: p.ID, Group: p.Group, Label: p.Label}
+	return orgsapi.ListPermissions200JSONResponse{Permissions: orgs.RolePermissions(), Labels: mapAll(orgs.RolePermissionLabels, func(p orgs.PermissionLabel) orgsapi.PermissionLabel {
+		return orgsapi.PermissionLabel{Id: p.ID, Group: p.Group, Label: p.Label}
 	})}, nil
 }
 
 // ListRoles lists the roles the organization grants, each with how many hold it; with If-None-Match and wait, it waits
 // up to wait seconds for the list to change before it answers 304.
-func (a api) ListRoles(ctx context.Context, req ListRolesRequestObject) (ListRolesResponseObject, error) {
+func (a api) ListRoles(ctx context.Context, req orgsapi.ListRolesRequestObject) (orgsapi.ListRolesResponseObject, error) {
 	v, org, waits, err := a.orgList(ctx, req.Org, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -500,24 +503,24 @@ func (a api) ListRoles(ctx context.Context, req ListRolesRequestObject) (ListRol
 	}, func(ctx context.Context) (<-chan []orgs.Role, error) {
 		lists, err := a.orgs.FollowRoles(ctx, v, org.ID)
 		return lists, fail(err, "organization")
-	}, func(list []orgs.Role) (ListRolesResponseObject, bool, error) {
-		out := ListRoles200JSONResponse{}
-		out.Body.Roles = mapAll(list, func(r orgs.Role) Role {
+	}, func(list []orgs.Role) (orgsapi.ListRolesResponseObject, bool, error) {
+		out := orgsapi.ListRoles200JSONResponse{}
+		out.Body.Roles = mapAll(list, func(r orgs.Role) commonapi.Role {
 			apiRole := role(r)
 			apiRole.HolderCount = &r.HolderCount
-			apiRole.Holders = &RoleHolders{MemberCount: r.Holders.MemberCount, AgentCount: r.Holders.AgentCount, ApiKeyCount: r.Holders.APIKeyCount}
+			apiRole.Holders = &commonapi.RoleHolders{MemberCount: r.Holders.MemberCount, AgentCount: r.Holders.AgentCount, ApiKeyCount: r.Holders.APIKeyCount}
 			return apiRole
 		})
 		return listAnswer("roles", out.Body, req.Params.IfNoneMatch,
-			func(etag string) ListRolesResponseObject { out.Headers.ETag = etag; return out },
-			func(etag string) ListRolesResponseObject {
-				return ListRoles304Response{Headers: ListRoles304ResponseHeaders{ETag: etag}}
+			func(etag string) orgsapi.ListRolesResponseObject { out.Headers.ETag = etag; return out },
+			func(etag string) orgsapi.ListRolesResponseObject {
+				return orgsapi.ListRoles304Response{Headers: orgsapi.ListRoles304ResponseHeaders{ETag: etag}}
 			})
 	})
 }
 
 // CreateRole defines a custom role.
-func (a api) CreateRole(ctx context.Context, req CreateRoleRequestObject) (CreateRoleResponseObject, error) {
+func (a api) CreateRole(ctx context.Context, req orgsapi.CreateRoleRequestObject) (orgsapi.CreateRoleResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -534,11 +537,11 @@ func (a api) CreateRole(ctx context.Context, req CreateRoleRequestObject) (Creat
 	if err != nil {
 		return nil, fail(err, "role")
 	}
-	return CreateRole201JSONResponse(role(r)), nil
+	return orgsapi.CreateRole201JSONResponse(role(r)), nil
 }
 
 // UpdateRole changes what the body names about a custom role and keeps the rest.
-func (a api) UpdateRole(ctx context.Context, req UpdateRoleRequestObject) (UpdateRoleResponseObject, error) {
+func (a api) UpdateRole(ctx context.Context, req orgsapi.UpdateRoleRequestObject) (orgsapi.UpdateRoleResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -569,11 +572,11 @@ func (a api) UpdateRole(ctx context.Context, req UpdateRoleRequestObject) (Updat
 	if err != nil {
 		return nil, fail(err, "role")
 	}
-	return UpdateRole200JSONResponse(role(r)), nil
+	return orgsapi.UpdateRole200JSONResponse(role(r)), nil
 }
 
 // DeleteRole deletes a custom role nobody holds.
-func (a api) DeleteRole(ctx context.Context, req DeleteRoleRequestObject) (DeleteRoleResponseObject, error) {
+func (a api) DeleteRole(ctx context.Context, req orgsapi.DeleteRoleRequestObject) (orgsapi.DeleteRoleResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -585,11 +588,11 @@ func (a api) DeleteRole(ctx context.Context, req DeleteRoleRequestObject) (Delet
 	if err := a.orgs.DeleteRole(ctx, v, org.ID, req.RoleID); err != nil {
 		return nil, fail(err, "role")
 	}
-	return DeleteRole204Response{}, nil
+	return orgsapi.DeleteRole204Response{}, nil
 }
 
 // GrantRole gives a member a role.
-func (a api) GrantRole(ctx context.Context, req GrantRoleRequestObject) (GrantRoleResponseObject, error) {
+func (a api) GrantRole(ctx context.Context, req orgsapi.GrantRoleRequestObject) (orgsapi.GrantRoleResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -601,11 +604,11 @@ func (a api) GrantRole(ctx context.Context, req GrantRoleRequestObject) (GrantRo
 	if err := a.orgs.GrantRole(ctx, v, org.ID, req.UserID, req.Body.RoleID); err != nil {
 		return nil, fail(err, "member")
 	}
-	return GrantRole204Response{}, nil
+	return orgsapi.GrantRole204Response{}, nil
 }
 
 // RevokeRole takes a role from a member.
-func (a api) RevokeRole(ctx context.Context, req RevokeRoleRequestObject) (RevokeRoleResponseObject, error) {
+func (a api) RevokeRole(ctx context.Context, req orgsapi.RevokeRoleRequestObject) (orgsapi.RevokeRoleResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -617,12 +620,12 @@ func (a api) RevokeRole(ctx context.Context, req RevokeRoleRequestObject) (Revok
 	if err := a.orgs.RevokeRole(ctx, v, org.ID, req.UserID, req.RoleID); err != nil {
 		return nil, fail(err, "grant")
 	}
-	return RevokeRole204Response{}, nil
+	return orgsapi.RevokeRole204Response{}, nil
 }
 
 // ListMembers lists the organization's members with their roles; with If-None-Match and wait, it waits up to wait
 // seconds for the list to change before it answers 304.
-func (a api) ListMembers(ctx context.Context, req ListMembersRequestObject) (ListMembersResponseObject, error) {
+func (a api) ListMembers(ctx context.Context, req orgsapi.ListMembersRequestObject) (orgsapi.ListMembersResponseObject, error) {
 	v, org, waits, err := a.orgList(ctx, req.Org, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -633,25 +636,25 @@ func (a api) ListMembers(ctx context.Context, req ListMembersRequestObject) (Lis
 	}, func(ctx context.Context) (<-chan []orgs.Member, error) {
 		lists, err := a.orgs.FollowMembers(ctx, v, org.ID)
 		return lists, fail(err, "organization")
-	}, func(list []orgs.Member) (ListMembersResponseObject, bool, error) {
-		out := ListMembers200JSONResponse{}
-		out.Body.Members = mapAll(list, func(m orgs.Member) Member {
-			apiMember := Member{UserID: m.UserID, DisplayName: m.DisplayName, Username: optional(m.Username), JoinedAt: m.JoinedAt, Roles: mapAll(m.Roles, role)}
+	}, func(list []orgs.Member) (orgsapi.ListMembersResponseObject, bool, error) {
+		out := orgsapi.ListMembers200JSONResponse{}
+		out.Body.Members = mapAll(list, func(m orgs.Member) orgsapi.Member {
+			apiMember := orgsapi.Member{UserID: m.UserID, DisplayName: m.DisplayName, Username: optional(m.Username), JoinedAt: m.JoinedAt, Roles: mapAll(m.Roles, role)}
 			if m.Email != "" {
 				apiMember.Email = &m.Email
 			}
 			return apiMember
 		})
 		return listAnswer("members", out.Body, req.Params.IfNoneMatch,
-			func(etag string) ListMembersResponseObject { out.Headers.ETag = etag; return out },
-			func(etag string) ListMembersResponseObject {
-				return ListMembers304Response{Headers: ListMembers304ResponseHeaders{ETag: etag}}
+			func(etag string) orgsapi.ListMembersResponseObject { out.Headers.ETag = etag; return out },
+			func(etag string) orgsapi.ListMembersResponseObject {
+				return orgsapi.ListMembers304Response{Headers: orgsapi.ListMembers304ResponseHeaders{ETag: etag}}
 			})
 	})
 }
 
 // RemoveMember drops a member.
-func (a api) RemoveMember(ctx context.Context, req RemoveMemberRequestObject) (RemoveMemberResponseObject, error) {
+func (a api) RemoveMember(ctx context.Context, req orgsapi.RemoveMemberRequestObject) (orgsapi.RemoveMemberResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -663,11 +666,11 @@ func (a api) RemoveMember(ctx context.Context, req RemoveMemberRequestObject) (R
 	if err := a.orgs.RemoveMember(ctx, v, org.ID, req.UserID); err != nil {
 		return nil, fail(err, "member")
 	}
-	return RemoveMember204Response{}, nil
+	return orgsapi.RemoveMember204Response{}, nil
 }
 
 // LeaveOrganization drops the viewer from the organization.
-func (a api) LeaveOrganization(ctx context.Context, req LeaveOrganizationRequestObject) (LeaveOrganizationResponseObject, error) {
+func (a api) LeaveOrganization(ctx context.Context, req orgsapi.LeaveOrganizationRequestObject) (orgsapi.LeaveOrganizationResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -679,12 +682,12 @@ func (a api) LeaveOrganization(ctx context.Context, req LeaveOrganizationRequest
 	if err := a.orgs.Leave(ctx, v, org.ID); err != nil {
 		return nil, fail(err, "organization")
 	}
-	return LeaveOrganization204Response{}, nil
+	return orgsapi.LeaveOrganization204Response{}, nil
 }
 
 // ListInvitations lists the organization's pending invitations; with If-None-Match and wait, it waits up to wait
 // seconds for the list to change before it answers 304.
-func (a api) ListInvitations(ctx context.Context, req ListInvitationsRequestObject) (ListInvitationsResponseObject, error) {
+func (a api) ListInvitations(ctx context.Context, req orgsapi.ListInvitationsRequestObject) (orgsapi.ListInvitationsResponseObject, error) {
 	v, org, waits, err := a.orgList(ctx, req.Org, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -695,19 +698,19 @@ func (a api) ListInvitations(ctx context.Context, req ListInvitationsRequestObje
 	}, func(ctx context.Context) (<-chan []orgs.Invitation, error) {
 		lists, err := a.orgs.FollowInvitations(ctx, v, org.ID)
 		return lists, fail(err, "organization")
-	}, func(list []orgs.Invitation) (ListInvitationsResponseObject, bool, error) {
-		out := ListInvitations200JSONResponse{}
+	}, func(list []orgs.Invitation) (orgsapi.ListInvitationsResponseObject, bool, error) {
+		out := orgsapi.ListInvitations200JSONResponse{}
 		out.Body.Invitations = mapAll(list, invitation)
 		return listAnswer("invitations", out.Body, req.Params.IfNoneMatch,
-			func(etag string) ListInvitationsResponseObject { out.Headers.ETag = etag; return out },
-			func(etag string) ListInvitationsResponseObject {
-				return ListInvitations304Response{Headers: ListInvitations304ResponseHeaders{ETag: etag}}
+			func(etag string) orgsapi.ListInvitationsResponseObject { out.Headers.ETag = etag; return out },
+			func(etag string) orgsapi.ListInvitationsResponseObject {
+				return orgsapi.ListInvitations304Response{Headers: orgsapi.ListInvitations304ResponseHeaders{ETag: etag}}
 			})
 	})
 }
 
 // Invite invites an email to the organization.
-func (a api) Invite(ctx context.Context, req InviteRequestObject) (InviteResponseObject, error) {
+func (a api) Invite(ctx context.Context, req orgsapi.InviteRequestObject) (orgsapi.InviteResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -720,7 +723,7 @@ func (a api) Invite(ctx context.Context, req InviteRequestObject) (InviteRespons
 	if err != nil {
 		return nil, fail(err, "organization")
 	}
-	return Invite201JSONResponse(invitation(inv)), nil
+	return orgsapi.Invite201JSONResponse(invitation(inv)), nil
 }
 
 // deref is *p, or T's zero value (uuid.Nil, 0) for nil.
@@ -733,7 +736,7 @@ func deref[T any](p *T) T {
 }
 
 // CancelInvitation ends an invitation that waits.
-func (a api) CancelInvitation(ctx context.Context, req CancelInvitationRequestObject) (CancelInvitationResponseObject, error) {
+func (a api) CancelInvitation(ctx context.Context, req orgsapi.CancelInvitationRequestObject) (orgsapi.CancelInvitationResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -745,11 +748,11 @@ func (a api) CancelInvitation(ctx context.Context, req CancelInvitationRequestOb
 	if err := a.orgs.CancelInvitation(ctx, v, org.ID, req.Id); err != nil {
 		return nil, fail(err, "invitation")
 	}
-	return CancelInvitation204Response{}, nil
+	return orgsapi.CancelInvitation204Response{}, nil
 }
 
 // ListMyInvitations lists the invitations waiting for the viewer.
-func (a api) ListMyInvitations(ctx context.Context, _ ListMyInvitationsRequestObject) (ListMyInvitationsResponseObject, error) {
+func (a api) ListMyInvitations(ctx context.Context, _ accountapi.ListMyInvitationsRequestObject) (accountapi.ListMyInvitationsResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -758,11 +761,11 @@ func (a api) ListMyInvitations(ctx context.Context, _ ListMyInvitationsRequestOb
 	if err != nil {
 		return nil, fail(err, "invitation")
 	}
-	return ListMyInvitations200JSONResponse{Invitations: mapAll(list, invitation)}, nil
+	return accountapi.ListMyInvitations200JSONResponse{Invitations: mapAll(list, invitation)}, nil
 }
 
 // AcceptInvitation joins an organization through an invitation.
-func (a api) AcceptInvitation(ctx context.Context, req AcceptInvitationRequestObject) (AcceptInvitationResponseObject, error) {
+func (a api) AcceptInvitation(ctx context.Context, req accountapi.AcceptInvitationRequestObject) (accountapi.AcceptInvitationResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -775,11 +778,11 @@ func (a api) AcceptInvitation(ctx context.Context, req AcceptInvitationRequestOb
 	if err != nil {
 		return nil, err
 	}
-	return AcceptInvitation200JSONResponse(apiOrganization), nil
+	return accountapi.AcceptInvitation200JSONResponse(apiOrganization), nil
 }
 
 // DeclineInvitation declines an invitation.
-func (a api) DeclineInvitation(ctx context.Context, req DeclineInvitationRequestObject) (DeclineInvitationResponseObject, error) {
+func (a api) DeclineInvitation(ctx context.Context, req accountapi.DeclineInvitationRequestObject) (accountapi.DeclineInvitationResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -787,11 +790,11 @@ func (a api) DeclineInvitation(ctx context.Context, req DeclineInvitationRequest
 	if err := a.orgs.DeclineInvitation(ctx, v, req.Id); err != nil {
 		return nil, fail(err, "invitation")
 	}
-	return DeclineInvitation204Response{}, nil
+	return accountapi.DeclineInvitation204Response{}, nil
 }
 
 // ListMyJoinRequests lists the viewer's requests that wait.
-func (a api) ListMyJoinRequests(ctx context.Context, _ ListMyJoinRequestsRequestObject) (ListMyJoinRequestsResponseObject, error) {
+func (a api) ListMyJoinRequests(ctx context.Context, _ accountapi.ListMyJoinRequestsRequestObject) (accountapi.ListMyJoinRequestsResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -800,11 +803,11 @@ func (a api) ListMyJoinRequests(ctx context.Context, _ ListMyJoinRequestsRequest
 	if err != nil {
 		return nil, fail(err, "join_request")
 	}
-	return ListMyJoinRequests200JSONResponse{JoinRequests: mapAll(list, joinRequest)}, nil
+	return accountapi.ListMyJoinRequests200JSONResponse{JoinRequests: mapAll(list, joinRequest)}, nil
 }
 
 // RequestToJoin asks to join the organization the slug names.
-func (a api) RequestToJoin(ctx context.Context, req RequestToJoinRequestObject) (RequestToJoinResponseObject, error) {
+func (a api) RequestToJoin(ctx context.Context, req orgsapi.RequestToJoinRequestObject) (orgsapi.RequestToJoinResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -817,12 +820,12 @@ func (a api) RequestToJoin(ctx context.Context, req RequestToJoinRequestObject) 
 	if err != nil {
 		return nil, fail(err, "organization")
 	}
-	return RequestToJoin201JSONResponse(joinRequest(r)), nil
+	return orgsapi.RequestToJoin201JSONResponse(joinRequest(r)), nil
 }
 
 // ListJoinRequests lists the organization's pending requests to join; with If-None-Match and wait, it waits up to wait
 // seconds for the list to change before it answers 304.
-func (a api) ListJoinRequests(ctx context.Context, req ListJoinRequestsRequestObject) (ListJoinRequestsResponseObject, error) {
+func (a api) ListJoinRequests(ctx context.Context, req orgsapi.ListJoinRequestsRequestObject) (orgsapi.ListJoinRequestsResponseObject, error) {
 	v, org, waits, err := a.orgList(ctx, req.Org, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -833,19 +836,19 @@ func (a api) ListJoinRequests(ctx context.Context, req ListJoinRequestsRequestOb
 	}, func(ctx context.Context) (<-chan []orgs.JoinRequest, error) {
 		lists, err := a.orgs.FollowJoinRequests(ctx, v, org.ID)
 		return lists, fail(err, "organization")
-	}, func(list []orgs.JoinRequest) (ListJoinRequestsResponseObject, bool, error) {
-		out := ListJoinRequests200JSONResponse{}
+	}, func(list []orgs.JoinRequest) (orgsapi.ListJoinRequestsResponseObject, bool, error) {
+		out := orgsapi.ListJoinRequests200JSONResponse{}
 		out.Body.JoinRequests = mapAll(list, joinRequest)
 		return listAnswer("join_requests", out.Body, req.Params.IfNoneMatch,
-			func(etag string) ListJoinRequestsResponseObject { out.Headers.ETag = etag; return out },
-			func(etag string) ListJoinRequestsResponseObject {
-				return ListJoinRequests304Response{Headers: ListJoinRequests304ResponseHeaders{ETag: etag}}
+			func(etag string) orgsapi.ListJoinRequestsResponseObject { out.Headers.ETag = etag; return out },
+			func(etag string) orgsapi.ListJoinRequestsResponseObject {
+				return orgsapi.ListJoinRequests304Response{Headers: orgsapi.ListJoinRequests304ResponseHeaders{ETag: etag}}
 			})
 	})
 }
 
 // ApproveJoinRequest makes the requester a member.
-func (a api) ApproveJoinRequest(ctx context.Context, req ApproveJoinRequestRequestObject) (ApproveJoinRequestResponseObject, error) {
+func (a api) ApproveJoinRequest(ctx context.Context, req orgsapi.ApproveJoinRequestRequestObject) (orgsapi.ApproveJoinRequestResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -861,11 +864,11 @@ func (a api) ApproveJoinRequest(ctx context.Context, req ApproveJoinRequestReque
 	if err := a.orgs.ApproveJoinRequest(ctx, v, org.ID, req.Id, roleID); err != nil {
 		return nil, fail(err, "join_request")
 	}
-	return ApproveJoinRequest204Response{}, nil
+	return orgsapi.ApproveJoinRequest204Response{}, nil
 }
 
 // DeclineJoinRequest declines a request that waits.
-func (a api) DeclineJoinRequest(ctx context.Context, req DeclineJoinRequestRequestObject) (DeclineJoinRequestResponseObject, error) {
+func (a api) DeclineJoinRequest(ctx context.Context, req orgsapi.DeclineJoinRequestRequestObject) (orgsapi.DeclineJoinRequestResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -877,5 +880,5 @@ func (a api) DeclineJoinRequest(ctx context.Context, req DeclineJoinRequestReque
 	if err := a.orgs.DeclineJoinRequest(ctx, v, org.ID, req.Id); err != nil {
 		return nil, fail(err, "join_request")
 	}
-	return DeclineJoinRequest204Response{}, nil
+	return orgsapi.DeclineJoinRequest204Response{}, nil
 }

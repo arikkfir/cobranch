@@ -11,6 +11,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
 
+	"cobranch.dev/internal/adapters/rest/agentsapi"
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/services/agents"
 )
 
@@ -39,11 +41,11 @@ type Agents interface {
 // defaultTaskPage is how many tasks a page holds unless the request names a limit.
 const defaultTaskPage = 30
 
-func agentPrincipal(p *agents.Principal) *Principal {
+func agentPrincipal(p *agents.Principal) *commonapi.Principal {
 	if p == nil {
 		return nil
 	}
-	return &Principal{Id: p.ID, DisplayName: p.DisplayName, Username: optional(p.Username)}
+	return &commonapi.Principal{Id: p.ID, DisplayName: p.DisplayName, Username: optional(p.Username)}
 }
 
 // optionalID is a pointer to id, or nil for uuid.Nil.
@@ -62,12 +64,12 @@ func orEmpty(s *string) string {
 	return *s
 }
 
-func agent(a agents.Agent) Agent {
-	out := Agent{Id: a.ID, Name: a.Name, Username: optional(a.Username), Description: a.Description, Instructions: a.Instructions, BuiltIn: a.BuiltIn,
+func agent(a agents.Agent) agentsapi.Agent {
+	out := agentsapi.Agent{Id: a.ID, Name: a.Name, Username: optional(a.Username), Description: a.Description, Instructions: a.Instructions, BuiltIn: a.BuiltIn,
 		CreatedBy: agentPrincipal(a.CreatedBy), CreatedAt: a.CreatedAt.UTC(), UpdatedAt: a.UpdatedAt.UTC(), Version: a.Version,
-		Grants: make([]AgentGrant, 0, len(a.Grants))}
+		Grants: make([]agentsapi.AgentGrant, 0, len(a.Grants))}
 	for _, g := range a.Grants {
-		out.Grants = append(out.Grants, AgentGrant{RoleID: g.RoleID, RoleName: g.RoleName, RepositoryID: optionalID(g.RepoID),
+		out.Grants = append(out.Grants, agentsapi.AgentGrant{RoleID: g.RoleID, RoleName: g.RoleName, RepositoryID: optionalID(g.RepoID),
 			RepositorySlug: optional(g.RepoSlug)})
 	}
 	if a.Provider != "" {
@@ -88,10 +90,10 @@ func agent(a agents.Agent) Agent {
 	return out
 }
 
-func task(t agents.Task) Task {
-	out := Task{Id: t.ID, Number: t.Number, Agent: *agentPrincipal(&t.Agent), Kind: t.Kind, AssignedBy: agentPrincipal(t.AssignedBy),
+func task(t agents.Task) agentsapi.Task {
+	out := agentsapi.Task{Id: t.ID, Number: t.Number, Agent: *agentPrincipal(&t.Agent), Kind: t.Kind, AssignedBy: agentPrincipal(t.AssignedBy),
 		Title: t.Title, Instructions: t.Instructions, RepositoryID: optionalID(t.RepoID), RepositorySlug: optional(t.RepoSlug),
-		BranchID: optionalID(t.BranchID), Branch: optional(t.Branch), ThreadID: optionalID(t.ThreadID), Sha: optional(t.SHA), State: TaskState(t.State),
+		BranchID: optionalID(t.BranchID), Branch: optional(t.Branch), ThreadID: optionalID(t.ThreadID), Sha: optional(t.SHA), State: commonapi.TaskState(t.State),
 		Reason: t.Reason, Summary: t.Summary, CancelledBy: agentPrincipal(t.CancelledBy), SpentUSD: usd(t.Spent), InputTokens: t.InputTokens,
 		CacheReadTokens: t.CacheReadTokens, CacheWriteTokens: t.CacheWriteTokens, OutputTokens: t.OutputTokens, Cap: optionalUSD(t.Cap), CreatedAt: t.CreatedAt.UTC(), Version: t.Version, Private: &t.Private,
 		SummaryHTML: optional(t.SummaryHTML), StartProblem: startProblem(t.StartProblem)}
@@ -105,7 +107,7 @@ func task(t agents.Task) Task {
 		out.CapReached = &t.CapReached
 	}
 	if i := t.Issue; i != nil {
-		out.Issue = &TaskIssue{Number: i.Number, Identifier: i.Identifier, Title: i.Title, TaskIndex: i.TaskIndex}
+		out.Issue = &agentsapi.TaskIssue{Number: i.Number, Identifier: i.Identifier, Title: i.Title, TaskIndex: i.TaskIndex}
 	}
 	if !t.StartedAt.IsZero() {
 		at := t.StartedAt.UTC()
@@ -143,7 +145,7 @@ func (a api) agentOrg(ctx context.Context, slug string) (agents.Viewer, uuid.UUI
 
 // ListAgents lists the organization's agents, each with its grants; with If-None-Match and wait, it waits up to wait
 // seconds for the list to change before it answers 304.
-func (a api) ListAgents(ctx context.Context, req ListAgentsRequestObject) (ListAgentsResponseObject, error) {
+func (a api) ListAgents(ctx context.Context, req agentsapi.ListAgentsRequestObject) (agentsapi.ListAgentsResponseObject, error) {
 	v, orgID, _, err := a.agentOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -158,33 +160,33 @@ func (a api) ListAgents(ctx context.Context, req ListAgentsRequestObject) (ListA
 	}, func(ctx context.Context) (<-chan []agents.Agent, error) {
 		lists, err := a.agents.FollowAgents(ctx, v, orgID)
 		return lists, fail(err, "organization")
-	}, func(list []agents.Agent) (ListAgentsResponseObject, bool, error) {
-		out := ListAgents200JSONResponse{}
+	}, func(list []agents.Agent) (agentsapi.ListAgentsResponseObject, bool, error) {
+		out := agentsapi.ListAgents200JSONResponse{}
 		out.Body.Agents = mapAll(list, agent)
 		return listAnswer("agents", out.Body, req.Params.IfNoneMatch,
-			func(etag string) ListAgentsResponseObject { out.Headers.ETag = etag; return out },
-			func(etag string) ListAgentsResponseObject {
-				return ListAgents304Response{Headers: ListAgents304ResponseHeaders{ETag: etag}}
+			func(etag string) agentsapi.ListAgentsResponseObject { out.Headers.ETag = etag; return out },
+			func(etag string) agentsapi.ListAgentsResponseObject {
+				return agentsapi.ListAgents304Response{Headers: agentsapi.ListAgents304ResponseHeaders{ETag: etag}}
 			})
 	})
 }
 
 // taggedAgent is a as the API shows it, with its ETag.
-func taggedAgent(a agents.Agent) (Agent, string, error) {
+func taggedAgent(a agents.Agent) (agentsapi.Agent, string, error) {
 	body := agent(a)
 	tag, err := versionTag(a.Version, body)
 	return body, tag, err
 }
 
 // taggedTask is t as the API shows it, with its ETag.
-func taggedTask(t agents.Task) (Task, string, error) {
+func taggedTask(t agents.Task) (agentsapi.Task, string, error) {
 	body := task(t)
 	tag, err := versionTag(t.Version, body)
 	return body, tag, err
 }
 
 // CreateAgent makes an agent of the organization with its first grants.
-func (a api) CreateAgent(ctx context.Context, req CreateAgentRequestObject) (CreateAgentResponseObject, error) {
+func (a api) CreateAgent(ctx context.Context, req agentsapi.CreateAgentRequestObject) (agentsapi.CreateAgentResponseObject, error) {
 	v, orgID, slug, err := a.agentOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -204,11 +206,11 @@ func (a api) CreateAgent(ctx context.Context, req CreateAgentRequestObject) (Cre
 	if err != nil {
 		return nil, err
 	}
-	return CreateAgent201JSONResponse{Body: body, Headers: CreateAgent201ResponseHeaders{ETag: tag, Location: agentPath(slug, createdAgent.ID)}}, nil
+	return agentsapi.CreateAgent201JSONResponse{Body: body, Headers: agentsapi.CreateAgent201ResponseHeaders{ETag: tag, Location: agentPath(slug, createdAgent.ID)}}, nil
 }
 
 // GetAgent answers one of the organization's agents.
-func (a api) GetAgent(ctx context.Context, req GetAgentRequestObject) (GetAgentResponseObject, error) {
+func (a api) GetAgent(ctx context.Context, req agentsapi.GetAgentRequestObject) (agentsapi.GetAgentResponseObject, error) {
 	v, orgID, _, err := a.agentOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -222,13 +224,13 @@ func (a api) GetAgent(ctx context.Context, req GetAgentRequestObject) (GetAgentR
 		return nil, err
 	}
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetAgent304Response{Headers: GetAgent304ResponseHeaders{ETag: tag}}, nil
+		return agentsapi.GetAgent304Response{Headers: agentsapi.GetAgent304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetAgent200JSONResponse{Body: body, Headers: GetAgent200ResponseHeaders{ETag: tag}}, nil
+	return agentsapi.GetAgent200JSONResponse{Body: body, Headers: agentsapi.GetAgent200ResponseHeaders{ETag: tag}}, nil
 }
 
 // UpdateAgent changes what the body names about an agent and keeps the rest.
-func (a api) UpdateAgent(ctx context.Context, req UpdateAgentRequestObject) (UpdateAgentResponseObject, error) {
+func (a api) UpdateAgent(ctx context.Context, req agentsapi.UpdateAgentRequestObject) (agentsapi.UpdateAgentResponseObject, error) {
 	v, orgID, _, err := a.agentOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -249,7 +251,7 @@ func (a api) UpdateAgent(ctx context.Context, req UpdateAgentRequestObject) (Upd
 	if err != nil {
 		return nil, err
 	}
-	return UpdateAgent200JSONResponse{Body: body, Headers: UpdateAgent200ResponseHeaders{ETag: tag}}, nil
+	return agentsapi.UpdateAgent200JSONResponse{Body: body, Headers: agentsapi.UpdateAgent200ResponseHeaders{ETag: tag}}, nil
 }
 
 // capOrClear is the cap a merge patch's field names, 0 for null, or nil when it is left out.
@@ -265,7 +267,7 @@ func capOrClear(field nullable.Nullable[string]) (*agents.USD, error) {
 }
 
 // DeleteAgent deletes an agent with its grants and tasks.
-func (a api) DeleteAgent(ctx context.Context, req DeleteAgentRequestObject) (DeleteAgentResponseObject, error) {
+func (a api) DeleteAgent(ctx context.Context, req agentsapi.DeleteAgentRequestObject) (agentsapi.DeleteAgentResponseObject, error) {
 	v, orgID, _, err := a.agentOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -277,11 +279,11 @@ func (a api) DeleteAgent(ctx context.Context, req DeleteAgentRequestObject) (Del
 	if err := a.agents.DeleteAgent(ctx, v, orgID, req.AgentID, match); err != nil {
 		return nil, fail(err, "agent")
 	}
-	return DeleteAgent204Response{}, nil
+	return agentsapi.DeleteAgent204Response{}, nil
 }
 
 // GrantAgentRole gives one of the organization's agents another role at the organization.
-func (a api) GrantAgentRole(ctx context.Context, req GrantAgentRoleRequestObject) (GrantAgentRoleResponseObject, error) {
+func (a api) GrantAgentRole(ctx context.Context, req agentsapi.GrantAgentRoleRequestObject) (agentsapi.GrantAgentRoleResponseObject, error) {
 	v, orgID, _, err := a.agentOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -289,11 +291,11 @@ func (a api) GrantAgentRole(ctx context.Context, req GrantAgentRoleRequestObject
 	if err := a.agents.GrantRole(ctx, v, orgID, req.AgentID, req.Body.RoleID); err != nil {
 		return nil, fail(err, "agent")
 	}
-	return GrantAgentRole204Response{}, nil
+	return agentsapi.GrantAgentRole204Response{}, nil
 }
 
 // RevokeAgentRole takes a role at the organization from one of its agents.
-func (a api) RevokeAgentRole(ctx context.Context, req RevokeAgentRoleRequestObject) (RevokeAgentRoleResponseObject, error) {
+func (a api) RevokeAgentRole(ctx context.Context, req agentsapi.RevokeAgentRoleRequestObject) (agentsapi.RevokeAgentRoleResponseObject, error) {
 	v, orgID, _, err := a.agentOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -301,11 +303,11 @@ func (a api) RevokeAgentRole(ctx context.Context, req RevokeAgentRoleRequestObje
 	if err := a.agents.RevokeRole(ctx, v, orgID, req.AgentID, req.RoleID); err != nil {
 		return nil, fail(err, "grant")
 	}
-	return RevokeAgentRole204Response{}, nil
+	return agentsapi.RevokeAgentRole204Response{}, nil
 }
 
 // taskFilter reads a list's filter, page start and limit from its query.
-func taskFilter(p ListTasksParams) (agents.TaskFilter, int, error) {
+func taskFilter(p agentsapi.ListTasksParams) (agents.TaskFilter, int, error) {
 	f := agents.TaskFilter{AgentID: deref(p.AgentID), RepoID: deref(p.RepositoryID), BranchID: deref(p.BranchID), IssueID: deref(p.IssueID)}
 	if p.State != nil {
 		for _, s := range *p.State {
@@ -328,7 +330,7 @@ func taskFilter(p ListTasksParams) (agents.TaskFilter, int, error) {
 
 // ListTasks lists a page of the organization's tasks, and links the next; with If-None-Match and wait, once the page
 // changes.
-func (a api) ListTasks(ctx context.Context, req ListTasksRequestObject) (ListTasksResponseObject, error) {
+func (a api) ListTasks(ctx context.Context, req agentsapi.ListTasksRequestObject) (agentsapi.ListTasksResponseObject, error) {
 	v, orgID, _, err := a.agentOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -347,21 +349,21 @@ func (a api) ListTasks(ctx context.Context, req ListTasksRequestObject) (ListTas
 	}, func(ctx context.Context) (<-chan agents.TaskPage, error) {
 		pages, err := a.agents.FollowTasks(ctx, v, orgID, f, limit)
 		return pages, fail(err, "organization")
-	}, func(page agents.TaskPage) (ListTasksResponseObject, bool, error) {
-		out := ListTasks200JSONResponse{}
+	}, func(page agents.TaskPage) (agentsapi.ListTasksResponseObject, bool, error) {
+		out := agentsapi.ListTasks200JSONResponse{}
 		out.Body.Tasks = mapAll(page.Tasks, task)
 		out.Headers.Link = taskLink(req.Params, f, limit, page.Next)
 		return listAnswer("tasks", out.Body, req.Params.IfNoneMatch,
-			func(etag string) ListTasksResponseObject { out.Headers.ETag = etag; return out },
-			func(etag string) ListTasksResponseObject {
-				return ListTasks304Response{Headers: ListTasks304ResponseHeaders{ETag: etag}}
+			func(etag string) agentsapi.ListTasksResponseObject { out.Headers.ETag = etag; return out },
+			func(etag string) agentsapi.ListTasksResponseObject {
+				return agentsapi.ListTasks304Response{Headers: agentsapi.ListTasks304ResponseHeaders{ETag: etag}}
 			})
 	})
 }
 
 // taskLink is the Link to the page of tasks after the one that ends at next, with the same filter and limit, or nil
 // after the last page.
-func taskLink(p ListTasksParams, f agents.TaskFilter, limit int, next int64) *string {
+func taskLink(p agentsapi.ListTasksParams, f agents.TaskFilter, limit int, next int64) *string {
 	if next == 0 {
 		return nil
 	}
@@ -382,7 +384,7 @@ func taskLink(p ListTasksParams, f agents.TaskFilter, limit int, next int64) *st
 }
 
 // AssignTask assigns a task to one of the organization's agents.
-func (a api) AssignTask(ctx context.Context, req AssignTaskRequestObject) (AssignTaskResponseObject, error) {
+func (a api) AssignTask(ctx context.Context, req agentsapi.AssignTaskRequestObject) (agentsapi.AssignTaskResponseObject, error) {
 	v, orgID, slug, err := a.agentOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -398,11 +400,11 @@ func (a api) AssignTask(ctx context.Context, req AssignTaskRequestObject) (Assig
 	if err != nil {
 		return nil, err
 	}
-	return AssignTask201JSONResponse{Body: body, Headers: AssignTask201ResponseHeaders{ETag: tag, Location: taskPath(slug, t.Number)}}, nil
+	return agentsapi.AssignTask201JSONResponse{Body: body, Headers: agentsapi.AssignTask201ResponseHeaders{ETag: tag, Location: taskPath(slug, t.Number)}}, nil
 }
 
 // GetTask answers one of the organization's tasks.
-func (a api) GetTask(ctx context.Context, req GetTaskRequestObject) (GetTaskResponseObject, error) {
+func (a api) GetTask(ctx context.Context, req agentsapi.GetTaskRequestObject) (agentsapi.GetTaskResponseObject, error) {
 	v, orgID, _, err := a.agentOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -416,13 +418,13 @@ func (a api) GetTask(ctx context.Context, req GetTaskRequestObject) (GetTaskResp
 		return nil, err
 	}
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetTask304Response{Headers: GetTask304ResponseHeaders{ETag: tag}}, nil
+		return agentsapi.GetTask304Response{Headers: agentsapi.GetTask304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetTask200JSONResponse{Body: body, Headers: GetTask200ResponseHeaders{ETag: tag}}, nil
+	return agentsapi.GetTask200JSONResponse{Body: body, Headers: agentsapi.GetTask200ResponseHeaders{ETag: tag}}, nil
 }
 
 // CancelTask cancels one of the organization's tasks that hasn't ended.
-func (a api) CancelTask(ctx context.Context, req CancelTaskRequestObject) (CancelTaskResponseObject, error) {
+func (a api) CancelTask(ctx context.Context, req agentsapi.CancelTaskRequestObject) (agentsapi.CancelTaskResponseObject, error) {
 	v, orgID, _, err := a.agentOrg(ctx, req.Org)
 	if err != nil {
 		return nil, err
@@ -441,5 +443,5 @@ func (a api) CancelTask(ctx context.Context, req CancelTaskRequestObject) (Cance
 	if err != nil {
 		return nil, err
 	}
-	return CancelTask200JSONResponse{Body: body, Headers: CancelTask200ResponseHeaders{ETag: tag}}, nil
+	return agentsapi.CancelTask200JSONResponse{Body: body, Headers: agentsapi.CancelTask200ResponseHeaders{ETag: tag}}, nil
 }

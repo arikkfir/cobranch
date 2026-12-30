@@ -14,6 +14,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/issuesapi"
 	"cobranch.dev/internal/adapters/server"
 	"cobranch.dev/internal/services/artifacts"
 	"cobranch.dev/internal/services/artifacts/artifactstest"
@@ -99,8 +101,8 @@ func TestAddIssueFileAPI(t *testing.T) {
 			if tc.wantStatus != http.StatusCreated {
 				return
 			}
-			got := decode[IssueArtifact](t, rec.Body.Bytes())
-			if got.Title != "crash.log" || got.Kind != ArtifactKindFile || got.OpenToReaders != strings.Contains(tc.path, "openToReaders=true") || !got.Manageable ||
+			got := decode[issuesapi.IssueArtifact](t, rec.Body.Bytes())
+			if got.Title != "crash.log" || got.Kind != commonapi.ArtifactKindFile || got.OpenToReaders != strings.Contains(tc.path, "openToReaders=true") || !got.Manageable ||
 				rec.Header().Get("Etag") != `"1"` || rec.Header().Get("Location") != "/v1/orgs/acme/artifacts/"+got.Id.String() {
 				t.Errorf("answered %v %s", rec.Header(), rec.Body)
 			}
@@ -182,7 +184,7 @@ func TestCreateIssueFileUploadAPI(t *testing.T) {
 				}
 				return
 			}
-			got := decode[IssueFileUpload](t, rec.Body.Bytes())
+			got := decode[issuesapi.IssueFileUpload](t, rec.Body.Bytes())
 			if got.Password != "password" || got.Url != "https://acme.example/api/v1/file-uploads" || !got.ExpiresAt.Equal(now.Add(time.Hour)) ||
 				rec.Header().Get("Cache-Control") != "no-store" || len(uploads.asked) != 1 || !uploads.asked[0].OpenToReaders || uploads.asked[0].FileName != "crash.log" {
 				t.Errorf("answered %v %s for %+v", rec.Header(), rec.Body, uploads.asked)
@@ -229,7 +231,7 @@ func TestUploadIssueFileAPI(t *testing.T) {
 			if tc.wantStatus != http.StatusCreated {
 				return
 			}
-			got := decode[IssueArtifact](t, rec.Body.Bytes())
+			got := decode[issuesapi.IssueArtifact](t, rec.Body.Bytes())
 			if got.Title != "crash.log" || got.OpenToReaders || got.AttachedBy == nil || got.AttachedBy.Id != f.max.User.ID ||
 				rec.Header().Get("Etag") != `"1"` || rec.Header().Get("Location") != "/v1/orgs/acme/artifacts/"+got.Id.String() {
 				t.Errorf("answered %v %s", rec.Header(), rec.Body)

@@ -11,6 +11,8 @@ import (
 	"github.com/google/uuid"
 
 	"cobranch.dev/internal/adapters/postgres/postgrestest"
+	"cobranch.dev/internal/adapters/rest/codeapi"
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/adapters/server"
 	"cobranch.dev/internal/adapters/stacktest"
 )
@@ -96,16 +98,16 @@ func TestVisitorsReadOrganizationsAndCode(t *testing.T) {
 	t.Run("a visitor reads no commit of an archived head that no live ref reaches", s.checkArchivedCommits)
 	t.Run("a visitor reads a branch with the issue it works on", s.checkBranchIssues)
 	t.Run("a visitor lists the public repositories alone", func(t *testing.T) {
-		var body struct{ Repositories []Repository }
+		var body struct{ Repositories []commonapi.Repository }
 		decodeInto(t, s.call("anyone", http.MethodGet, "/v1/orgs/acme/repos"), &body)
 		if len(body.Repositories) != 1 || body.Repositories[0].Slug != "website" {
 			t.Errorf("repositories = %+v, want website alone", body.Repositories)
 		}
 	})
 	t.Run("a visitor holds what everyone does", func(t *testing.T) {
-		var org Organization
+		var org commonapi.Organization
 		decodeInto(t, s.call("nia", http.MethodGet, "/v1/orgs/acme"), &org)
-		var repo Repository
+		var repo commonapi.Repository
 		decodeInto(t, s.call("anyone", http.MethodGet, websitePath), &repo)
 		if !slices.Equal(org.ViewerPermissions, []string{"org.view"}) || !slices.Equal(repo.ViewerPermissions, []string{"issues.read", "repo.read"}) ||
 			org.MembershipRoleID != nil {
@@ -126,9 +128,9 @@ func TestVisitorsReadOrganizationsAndCode(t *testing.T) {
 func (s *leakStack) checkArchivedCommits(t *testing.T) {
 	gone := websitePath + "/archived-branches/" + s.archived.Gone.String()
 	for caller, wantCommit := range map[string]bool{"anyone": false, "nia": false, "max": true} {
-		var b ArchivedBranch
+		var b codeapi.ArchivedBranch
 		decodeInto(t, s.call(caller, http.MethodGet, gone), &b)
-		var page struct{ Branches []ArchivedBranch }
+		var page struct{ Branches []codeapi.ArchivedBranch }
 		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/archived-branches?name=gone"), &page)
 		if (b.Commit != nil) != wantCommit || len(page.Branches) != 1 || (page.Branches[0].Commit != nil) != wantCommit {
 			t.Errorf("%s: %+v, listed as %+v; want its commit: %t", caller, b, page.Branches, wantCommit)
@@ -140,9 +142,9 @@ func (s *leakStack) checkArchivedCommits(t *testing.T) {
 // feature and old, archived, with the one issue they work on, ACME-2, website's.
 func (s *leakStack) checkBranchIssues(t *testing.T) {
 	for _, caller := range []string{"anyone", "nia", "max"} {
-		var b Branch
+		var b commonapi.Branch
 		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/branches/feature"), &b)
-		var a ArchivedBranch
+		var a codeapi.ArchivedBranch
 		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/archived-branches/"+s.archived.Old.String()), &a)
 		if b.Issues == nil || a.Issues == nil || len(*b.Issues) != 1 || len(*a.Issues) != 1 || (*b.Issues)[0].Identifier != "ACME-2" ||
 			(*a.Issues)[0].Identifier != "ACME-2" {

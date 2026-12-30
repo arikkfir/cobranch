@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"testing"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/issuesapi"
 	"cobranch.dev/internal/services/auth"
 )
 
@@ -23,14 +25,14 @@ func TestPublicIssuesAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "someone from elsewhere lists the public repository's", viewer: publicIssues(nia), method: http.MethodGet,
 			path: fixed("/v1/orgs/acme/issues"), wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if list := decode[struct{ Issues []Issue }](t, body).Issues; len(list) != 1 || list[0].Number != 1 || list[0].Repository == nil ||
+				if list := decode[struct{ Issues []commonapi.Issue }](t, body).Issues; len(list) != 1 || list[0].Number != 1 || list[0].Repository == nil ||
 					list[0].Repository.Slug != "website" {
 					t.Errorf("issues = %s", body)
 				}
 			}},
 		{name: "and counts them alone", viewer: publicIssues(nia), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/groups?groupBy=status"),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[IssueGroups](t, body); got.Count != 1 || len(got.Groups) != 1 || got.Groups[0].Value != "backlog" {
+				if got := decode[issuesapi.IssueGroups](t, body); got.Count != 1 || len(got.Groups) != 1 || got.Groups[0].Value != "backlog" {
 					t.Errorf("groups = %s", body)
 				}
 			}},

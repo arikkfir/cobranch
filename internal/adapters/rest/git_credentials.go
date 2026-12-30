@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 
+	"cobranch.dev/internal/adapters/rest/codeapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/repos"
 )
@@ -30,7 +31,7 @@ var errGitCredentialLimit = refuse(http.StatusTooManyRequests, "git_credential.l
 // CreateGitCredential makes a Git credential for the repository, read access unless the body asks to write, and
 // answers it with the repository's Git URL, never to be cached. An app its person let only read gets read access
 // alone.
-func (a api) CreateGitCredential(ctx context.Context, req CreateGitCredentialRequestObject) (CreateGitCredentialResponseObject, error) {
+func (a api) CreateGitCredential(ctx context.Context, req codeapi.CreateGitCredentialRequestObject) (codeapi.CreateGitCredentialResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -57,13 +58,13 @@ func (a api) CreateGitCredential(ctx context.Context, req CreateGitCredentialReq
 	if err != nil {
 		return nil, fail(err, "repository")
 	}
-	return CreateGitCredential201JSONResponse{Body: GitCredential{Username: gitUsername(v), Password: secret, ExpiresAt: credential.ExpiresAt.UTC(),
-		Url: a.gitURL.JoinPath(org.Slug, repo.Slug+".git").String()}, Headers: CreateGitCredential201ResponseHeaders{CacheControl: "no-store"}}, nil
+	return codeapi.CreateGitCredential201JSONResponse{Body: codeapi.GitCredential{Username: gitUsername(v), Password: secret, ExpiresAt: credential.ExpiresAt.UTC(),
+		Url: a.gitURL.JoinPath(org.Slug, repo.Slug+".git").String()}, Headers: codeapi.CreateGitCredential201ResponseHeaders{CacheControl: "no-store"}}, nil
 }
 
 // gitAccess is the access body asks for, read without one; write is refused to an app its person let only read
 // (auth.RefuseReadOnlyApps), which admit lets ask for read.
-func gitAccess(ctx context.Context, body *CreateGitCredentialJSONRequestBody) (auth.GitAccess, error) {
+func gitAccess(ctx context.Context, body *codeapi.CreateGitCredentialJSONRequestBody) (auth.GitAccess, error) {
 	name := ""
 	if body != nil && body.Access != nil {
 		name = string(*body.Access)

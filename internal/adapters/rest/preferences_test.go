@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/accountapi"
 	"cobranch.dev/internal/services/auth"
 )
 
@@ -37,18 +38,18 @@ func TestMyPreferences(t *testing.T) {
 	}
 	tests := []preferencesCase{
 		{name: "read as anonymous", method: "GET", wantStatus: 401, wantCode: "auth.unauthenticated"},
-		{name: "read before a change", viewer: self, method: "GET", wantStatus: 200, wantTheme: System, wantTag: `"0"`},
-		{name: "read after a change", seed: dark, viewer: self, method: "GET", wantStatus: 200, wantTheme: Dark, wantTag: `"1"`},
+		{name: "read before a change", viewer: self, method: "GET", wantStatus: 200, wantTheme: accountapi.ThemeSystem, wantTag: `"0"`},
+		{name: "read after a change", seed: dark, viewer: self, method: "GET", wantStatus: 200, wantTheme: accountapi.ThemeDark, wantTag: `"1"`},
 		{name: "read the ones held", seed: dark, viewer: self, method: "GET", header: http.Header{"If-None-Match": {`"1"`}}, wantStatus: 304, wantTag: `"1"`},
 		{name: "read as an agent", viewer: agent, method: "GET", wantStatus: 403, wantCode: "preferences.people_only"},
 		{name: "change as anonymous", method: "PATCH", header: patch(`"0"`), body: `{"theme":"dark"}`, wantStatus: 401, wantCode: "auth.unauthenticated"},
-		{name: "the first change", viewer: self, method: "PATCH", header: patch(`"0"`), body: `{"theme":"dark"}`, wantStatus: 200, wantTheme: Dark, wantTag: `"1"`},
+		{name: "the first change", viewer: self, method: "PATCH", header: patch(`"0"`), body: `{"theme":"dark"}`, wantStatus: 200, wantTheme: accountapi.ThemeDark, wantTag: `"1"`},
 		{name: "a change from the version read", seed: dark, viewer: self, method: "PATCH", header: patch(`"1"`), body: `{"theme":"light"}`,
-			wantStatus: 200, wantTheme: Light, wantTag: `"2"`},
+			wantStatus: 200, wantTheme: accountapi.ThemeLight, wantTag: `"2"`},
 		{name: "a change from whichever are there", seed: dark, viewer: self, method: "PATCH", header: patch("*"), body: `{"theme":"system"}`,
-			wantStatus: 200, wantTheme: System, wantTag: `"2"`},
+			wantStatus: 200, wantTheme: accountapi.ThemeSystem, wantTag: `"2"`},
 		{name: "a change that names nothing keeps them", seed: dark, viewer: self, method: "PATCH", header: patch(`"1"`), body: `{}`,
-			wantStatus: 200, wantTheme: Dark, wantTag: `"1"`},
+			wantStatus: 200, wantTheme: accountapi.ThemeDark, wantTag: `"1"`},
 		{name: "a change from an older version", seed: dark, viewer: self, method: "PATCH", header: patch(`"0"`), body: `{"theme":"light"}`,
 			wantStatus: 412, wantCode: "precondition.failed"},
 		{name: "a change without If-Match", viewer: self, method: "PATCH", header: patch(""), body: `{"theme":"light"}`,
@@ -59,11 +60,11 @@ func TestMyPreferences(t *testing.T) {
 			wantStatus: 400, wantCode: "preferences.theme_invalid"},
 		{name: "change as an agent", viewer: agent, method: "PATCH", header: patch("*"), body: `{"theme":"dark"}`,
 			wantStatus: 403, wantCode: "preferences.people_only"},
-		{name: "read as an app that only reads", viewer: app(auth.OAuthRead), method: "GET", wantStatus: 200, wantTheme: System, wantTag: `"0"`},
+		{name: "read as an app that only reads", viewer: app(auth.OAuthRead), method: "GET", wantStatus: 200, wantTheme: accountapi.ThemeSystem, wantTag: `"0"`},
 		{name: "change as an app that only reads", viewer: app(auth.OAuthRead), method: "PATCH", header: patch(`"0"`), body: `{"theme":"dark"}`,
 			wantStatus: 403, wantCode: "app.read_only"},
 		{name: "change as an app that writes", viewer: app(auth.OAuthWrite), method: "PATCH", header: patch(`"0"`), body: `{"theme":"dark"}`,
-			wantStatus: 200, wantTheme: Dark, wantTag: `"1"`},
+			wantStatus: 200, wantTheme: accountapi.ThemeDark, wantTag: `"1"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) { runPreferencesCase(t, tt) })
@@ -81,7 +82,7 @@ type preferencesCase struct {
 	// wantStatus, and wantCode for a refusal; wantTheme and wantTag for an answer.
 	wantStatus int
 	wantCode   string
-	wantTheme  Theme
+	wantTheme  accountapi.Theme
 	wantTag    string
 }
 
@@ -115,7 +116,7 @@ func runPreferencesCase(t *testing.T, tt preferencesCase) {
 	if tt.wantStatus == http.StatusNotModified {
 		return
 	}
-	if got := decode[Preferences](t, rec.Body.Bytes()); got.Theme != tt.wantTheme || `"`+strconv.FormatInt(got.Version, 10)+`"` != tt.wantTag {
+	if got := decode[accountapi.Preferences](t, rec.Body.Bytes()); got.Theme != tt.wantTheme || `"`+strconv.FormatInt(got.Version, 10)+`"` != tt.wantTag {
 		t.Errorf("preferences = %+v, want %s at %s", got, tt.wantTheme, tt.wantTag)
 	}
 }

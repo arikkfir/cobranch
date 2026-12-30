@@ -7,6 +7,9 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/accountapi"
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/orgsapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/orgs"
 )
@@ -31,7 +34,7 @@ func TestAPIKeysAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "make a key", viewer: olivia, method: "POST", path: fixed("/v1/orgs/acme/api-keys"), body: `{"name":"Deploy","roleIDs":["` + member + `"]}`, wantStatus: 201,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				got := decode[APIKeyCreated](t, body)
+				got := decode[orgsapi.APIKeyCreated](t, body)
 				if got.ApiKey.Name != "Deploy" || got.ApiKey.OrgID != f.acme.ID || got.ApiKey.CreatedByID == nil || len(got.ApiKey.Roles) != 1 || got.ApiKey.Roles[0].Name != "Member" ||
 					len(got.ApiKey.Secrets) != 1 || got.ApiKey.Secrets[0].ExpiresAt == nil || !strings.HasPrefix(got.Secret, "cbk_") || got.ApiKey.Secrets[0].Hint != got.Secret[len(got.Secret)-4:] {
 					t.Errorf("created = %s", body)
@@ -39,7 +42,7 @@ func TestAPIKeysAPI(t *testing.T) {
 			}},
 		{name: "make a key that never expires", viewer: olivia, method: "POST", path: fixed("/v1/orgs/acme/api-keys"), body: `{"name":"Deploy","roleIDs":["` + member + `"],"neverExpires":true}`, wantStatus: 201,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[APIKeyCreated](t, body); got.ApiKey.Secrets[0].ExpiresAt != nil {
+				if got := decode[orgsapi.APIKeyCreated](t, body); got.ApiKey.Secrets[0].ExpiresAt != nil {
 					t.Errorf("created = %s, want no end", body)
 				}
 			}},
@@ -49,7 +52,7 @@ func TestAPIKeysAPI(t *testing.T) {
 		{name: "make a key with an end that passed", viewer: olivia, method: "POST", path: fixed("/v1/orgs/acme/api-keys"), body: `{"name":"Deploy","roleIDs":["` + member + `"],"expiresAt":"2020-01-01T00:00:00Z"}`, wantStatus: 400, wantCode: "api_key.expiry_invalid"},
 		{name: "list keys", viewer: olivia, method: "GET", path: func(f *orgFixture) string { f.withKey(); return "/v1/orgs/acme/api-keys" }, wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[struct{ APIKeys []APIKey }](t, body); len(got.APIKeys) != 1 || got.APIKeys[0].Name != "Deploy" || len(got.APIKeys[0].Secrets) != 1 || got.APIKeys[0].Secrets[0].Hint != "zzzz" {
+				if got := decode[struct{ APIKeys []orgsapi.APIKey }](t, body); len(got.APIKeys) != 1 || got.APIKeys[0].Name != "Deploy" || len(got.APIKeys[0].Secrets) != 1 || got.APIKeys[0].Secrets[0].Hint != "zzzz" {
 					t.Errorf("keys = %s", body)
 				}
 			}},
@@ -57,7 +60,7 @@ func TestAPIKeysAPI(t *testing.T) {
 		{name: "list keys from outside", viewer: nia, method: "GET", path: fixed("/v1/orgs/acme/api-keys"), wantStatus: 404, wantCode: "organization.not_found"},
 		{name: "rotate", viewer: olivia, method: "POST", path: func(f *orgFixture) string { return keyPath(f) + "/secrets" }, body: `{"neverExpires":true}`, wantStatus: 201,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[APIKeyCreated](t, body); len(got.ApiKey.Secrets) != 2 || got.ApiKey.Secrets[1].ExpiresAt != nil || !strings.HasPrefix(got.Secret, "cbk_") {
+				if got := decode[orgsapi.APIKeyCreated](t, body); len(got.ApiKey.Secrets) != 2 || got.ApiKey.Secrets[1].ExpiresAt != nil || !strings.HasPrefix(got.Secret, "cbk_") {
 					t.Errorf("rotated = %s", body)
 				}
 			}},
@@ -114,7 +117,7 @@ func TestAPIKeyViewer(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "a key reads its organization", viewer: asKey, method: "GET", path: fixed("/v1/orgs/acme"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[Organization](t, body); got.Slug != "acme" || !contains(got.ViewerPermissions, "org.read") {
+				if got := decode[commonapi.Organization](t, body); got.Slug != "acme" || !contains(got.ViewerPermissions, "org.read") {
 					t.Errorf("organization = %s", body)
 				}
 			}},
@@ -124,7 +127,7 @@ func TestAPIKeyViewer(t *testing.T) {
 		{name: "a key may not make keys", viewer: asKey, method: "POST", path: fixed("/v1/orgs/acme/api-keys"), body: `{"name":"Other","roleIDs":["` + member + `"]}`, wantStatus: 403, wantCode: "auth.forbidden"},
 		{name: "a key has no sessions", viewer: asKey, method: "GET", path: fixed("/v1/me"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[User](t, body); got.DisplayName != "Deploy" || len(got.Emails) != 0 {
+				if got := decode[accountapi.User](t, body); got.DisplayName != "Deploy" || len(got.Emails) != 0 {
 					t.Errorf("me = %s", body)
 				}
 			}},

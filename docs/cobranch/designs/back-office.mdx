@@ -80,7 +80,7 @@ Choices beyond those designs are collected under [Decisions](#decisions), all Pr
   The Console and the GraphQL and REST servers don’t change, except that the session cookie now names the Admin server’s and the Back-office’s URLs too.
 </Flow>
 
-- **The Admin server** (`cobranch admin-server`) serves the Admin API under `/v1/`, from a document of its own, `api/admin.yaml`, as the REST server serves `api/openapi.yaml`. It joins the chart as a Deployment of one replica with no Kubernetes token ([deployment](./architecture.mdx#deployment)), over the same service layer and authorizer as the other APIs.
+- **The Admin server** (`cobranch admin-server`) serves the Admin API under `/v1/`, from a document of its own, `api/admin.yaml`, as the REST server serves those of `api/rest/`. It joins the chart as a Deployment of one replica with no Kubernetes token ([deployment](./architecture.mdx#deployment)), over the same service layer and authorizer as the other APIs.
 - **The Back-office** is static pages that Caddy serves from image `cobranch-back-office`, as the Console's are: its own origin, and a `config.json` naming where the Admin and Auth servers answer. Until the web apps' build-out it is one page of plain JavaScript, as the Console still is.
 - **Each serves as if it were alone,** the Admin server's paths starting with `/v1/` and the Back-office's at `/`; the operator mounts each at a host or at a path prefix the route strips ([routes](./architecture.mdx#routes)). Both can stay on a gateway only operators reach. `urls.admin` and `urls.backOffice` name them, and join the URLs the session cookie is named from.
 

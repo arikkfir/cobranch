@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/issues"
@@ -72,7 +73,7 @@ func TestBranchStopsAPI(t *testing.T) {
 		{name: "a branch", viewer: withStops(olivia), method: http.MethodGet, path: fixed(website + "/branches/feature"), wantStatus: 200, check: bodyHolds(queuedBody)},
 		{name: "main has none", viewer: withStops(olivia), method: http.MethodGet, path: fixed(website + "/branches/main"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if b := decode[Branch](t, body); b.Stops != nil {
+				if b := decode[commonapi.Branch](t, body); b.Stops != nil {
 					t.Errorf("main = %s, want no stops", body)
 				}
 			}},

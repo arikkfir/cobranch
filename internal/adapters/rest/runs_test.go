@@ -11,6 +11,9 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/jobsapi"
+	"cobranch.dev/internal/adapters/rest/webhooksapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/jobs"
@@ -74,11 +77,11 @@ var webhookSecretID, webhookActorID = uuid.New(), uuid.New()
 const runsPath = "/v1/orgs/acme/repos/website/runs"
 
 // checkCantStart checks that r is withRuns' queued run, with the failed start it keeps.
-func checkCantStart(t *testing.T, r Run) {
+func checkCantStart(t *testing.T, r commonapi.Run) {
 	t.Helper()
-	want := StartProblem{Reason: jobs.CouldNotPrepareNamespace, Since: time.Date(2026, 11, 1, 6, 50, 0, 0, time.UTC), AttemptCount: 7,
+	want := commonapi.StartProblem{Reason: jobs.CouldNotPrepareNamespace, Since: time.Date(2026, 11, 1, 6, 50, 0, 0, time.UTC), AttemptCount: 7,
 		RetryAt: time.Date(2026, 11, 1, 7, 16, 0, 0, time.UTC), Stalled: true}
-	if p := r.StartProblem; p == nil || *p != want || r.State != RunStateQueued {
+	if p := r.StartProblem; p == nil || *p != want || r.State != commonapi.RunStateQueued {
 		t.Errorf("the run that can't start = %+v with %+v, want it queued with %+v", r, p, want)
 	}
 }
@@ -88,12 +91,12 @@ func TestListRunsAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "a Reader lists them, newest first", viewer: withRuns(maxReading), method: http.MethodGet, path: fixed(runsPath), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[struct{ Runs []Run }](t, body)
+				got := decode[struct{ Runs []commonapi.Run }](t, body)
 				if len(got.Runs) != 3 || got.Runs[0].Number != 3 || got.Runs[2].Number != 1 {
 					t.Fatalf("runs = %s", body)
 				}
 				r := got.Runs[1]
-				if r.State != RunStateWaiting || r.Reason != "waits for a member to start it" || r.Job.DisplayName != "ci/build" ||
+				if r.State != commonapi.RunStateWaiting || r.Reason != "waits for a member to start it" || r.Job.DisplayName != "ci/build" ||
 					r.Definition.Kind != "script" || r.Definition.Script == nil || *r.Definition.Script != "make test" || r.Definition.Queue != nil ||
 					r.Trigger.Kind != "push" || r.Trigger.Ref != "refs/heads/main" ||
 					r.QueuedAt.Location() != time.UTC || r.Version != 1 || r.StartProblem != nil {
@@ -103,19 +106,19 @@ func TestListRunsAPI(t *testing.T) {
 			}},
 		{name: "at a commit", viewer: withRuns(maxReading), method: http.MethodGet, path: fixed(runsPath + "?sha=" + shaOf("b")), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[struct{ Runs []Run }](t, body); len(got.Runs) != 1 || got.Runs[0].Number != 1 {
+				if got := decode[struct{ Runs []commonapi.Run }](t, body); len(got.Runs) != 1 || got.Runs[0].Number != 1 {
 					t.Errorf("runs = %s", body)
 				}
 			}},
 		{name: "a page links the next", viewer: withRuns(maxReading), method: http.MethodGet, path: fixed(runsPath + "?limit=2"), wantStatus: 200,
 			wantHeader: http.Header{"Link": {`<?cursor=2&limit=2>; rel="next"`}}, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[struct{ Runs []Run }](t, body); len(got.Runs) != 2 || got.Runs[1].Number != 2 {
+				if got := decode[struct{ Runs []commonapi.Run }](t, body); len(got.Runs) != 2 || got.Runs[1].Number != 2 {
 					t.Errorf("runs = %s", body)
 				}
 			}},
 		{name: "the next page", viewer: withRuns(maxReading), method: http.MethodGet, path: fixed(runsPath + "?limit=2&cursor=2"), wantStatus: 200,
 			wantHeader: http.Header{"Link": {""}}, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[struct{ Runs []Run }](t, body); len(got.Runs) != 1 || got.Runs[0].Number != 1 {
+				if got := decode[struct{ Runs []commonapi.Run }](t, body); len(got.Runs) != 1 || got.Runs[0].Number != 1 {
 					t.Errorf("runs = %s", body)
 				}
 			}},
@@ -148,12 +151,12 @@ func TestRunCountsAPI(t *testing.T) {
 	t.Parallel()
 	runOrgCases(t, []orgCase{
 		{name: "the first page says how the repository's runs stand, whatever its filters keep", viewer: withEndedRuns(maxReading), method: http.MethodGet, path: fixed(runsPath + "?job=ci&limit=1"),
-			wantStatus: 200, check: stand(&RunCounts{WaitingCount: 1, QueuedCount: 1, RunningCount: 1, SucceededCount: 2, FailedCount: 1, CancelledCount: 1})},
+			wantStatus: 200, check: stand(&jobsapi.RunCounts{WaitingCount: 1, QueuedCount: 1, RunningCount: 1, SucceededCount: 2, FailedCount: 1, CancelledCount: 1})},
 		{name: "someone who waits for one job's runs learns that another's ended", viewer: withEndedRuns(maxReading), method: http.MethodGet, path: fixed(runsPath + "?job=ci%2Fbuild&waitSeconds=1"),
 			headerFor: heldThen(runsPath+"?job=ci%2Fbuild", func(f *orgFixture) {
 				at := time.Now()
 				f.codeStore.AddRun(f.website.ID, code.Run{SHA: shaOf("c"), Ref: "refs/heads/main", State: jobs.StateFailed, QueuedAt: at, EndedAt: &at})
-			}), wantStatus: 200, check: stand(&RunCounts{WaitingCount: 1, QueuedCount: 1, RunningCount: 1, SucceededCount: 2, FailedCount: 2, CancelledCount: 1})},
+			}), wantStatus: 200, check: stand(&jobsapi.RunCounts{WaitingCount: 1, QueuedCount: 1, RunningCount: 1, SucceededCount: 2, FailedCount: 2, CancelledCount: 1})},
 		{name: "someone who waits while nothing changes", viewer: withEndedRuns(maxReading), method: http.MethodGet, path: fixed(runsPath + "?job=ci%2Fbuild&waitSeconds=1"),
 			headerFor: held(maxReading, fixed(runsPath+"?job=ci%2Fbuild")), wantStatus: 304},
 		{name: "a later page doesn't say", viewer: withEndedRuns(maxReading), method: http.MethodGet, path: fixed(runsPath + "?cursor=2"), wantStatus: 200, check: stand(nil)},
@@ -174,9 +177,9 @@ func withEndedRuns(viewer func(*orgFixture) *auth.Authentication) func(*orgFixtu
 }
 
 // stand checks how a page says the repository's runs stand: as want, or not at all for nil.
-func stand(want *RunCounts) func(t *testing.T, f *orgFixture, body []byte) {
+func stand(want *jobsapi.RunCounts) func(t *testing.T, f *orgFixture, body []byte) {
 	return func(t *testing.T, _ *orgFixture, body []byte) {
-		if got := decode[struct{ Counts *RunCounts }](t, body).Counts; !reflect.DeepEqual(got, want) {
+		if got := decode[struct{ Counts *jobsapi.RunCounts }](t, body).Counts; !reflect.DeepEqual(got, want) {
 			t.Errorf("counts = %+v, want %+v", got, want)
 		}
 	}
@@ -186,7 +189,7 @@ func stand(want *RunCounts) func(t *testing.T, f *orgFixture, body []byte) {
 func listed(want []int64, total int) func(t *testing.T, f *orgFixture, body []byte) {
 	return func(t *testing.T, _ *orgFixture, body []byte) {
 		got := decode[struct {
-			Runs  []Run
+			Runs  []commonapi.Run
 			Total *int
 		}](t, body)
 		var numbers []int64
@@ -209,7 +212,7 @@ func TestRunAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "an agent's run, with its task", viewer: withAgentRun(maxReading), method: http.MethodGet, path: fixed(runsPath + "/4"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				r := decode[Run](t, body)
+				r := decode[commonapi.Run](t, body)
 				if r.TaskNumber == nil || *r.TaskNumber != 12 || r.Definition.Kind != "agent" || r.Definition.Agent == nil || r.Definition.Agent.Name != "checker" ||
 					r.Definition.Agent.Instructions == nil || *r.Definition.Agent.Instructions != "Check the links." {
 					t.Errorf("run = %s, want ai/check's, task 12", body)
@@ -217,7 +220,7 @@ func TestRunAPI(t *testing.T) {
 			}},
 		{name: "a webhook's run, with its signing secret, its queue and who caused it", viewer: withWebhookRun(maxReading), method: http.MethodGet,
 			path: fixed(runsPath + "/4"), wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				r := decode[Run](t, body)
+				r := decode[commonapi.Run](t, body)
 				if w := r.Definition.Webhook; r.Definition.Kind != "webhook" || w == nil || w.Url != "https://hooks.example.com/notify" ||
 					w.SigningSecretID != webhookSecretID || r.Definition.Queue == nil || *r.Definition.Queue != "notify" ||
 					r.Trigger.ActorID == nil || *r.Trigger.ActorID != webhookActorID || r.Definition.Cloud != nil {
@@ -226,7 +229,7 @@ func TestRunAPI(t *testing.T) {
 			}},
 		{name: "a script's run names no task", viewer: withRuns(maxReading), method: http.MethodGet, path: fixed(runsPath + "/1"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				r := decode[Run](t, body)
+				r := decode[commonapi.Run](t, body)
 				if r.TaskNumber != nil || r.Definition.Agent != nil {
 					t.Errorf("run = %s, want no task and no agent", body)
 				}
@@ -238,7 +241,7 @@ func TestRunAPI(t *testing.T) {
 			}},
 		{name: "one by number", viewer: withRuns(maxReading), method: http.MethodGet, path: fixed(runsPath + "/2"), wantStatus: 200,
 			wantTag: `"1-`, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if r := decode[Run](t, body); r.Number != 2 || r.State != RunStateWaiting || r.CausedBy == nil || r.CausedBy.Kind != "job" {
+				if r := decode[commonapi.Run](t, body); r.Number != 2 || r.State != commonapi.RunStateWaiting || r.CausedBy == nil || r.CausedBy.Kind != "job" {
 					t.Errorf("run = %s, want #2, waiting, caused by a job", body)
 				}
 			}},
@@ -249,7 +252,7 @@ func TestRunAPI(t *testing.T) {
 		{name: "one that isn't there", viewer: withRuns(maxReading), method: http.MethodGet, path: fixed(runsPath + "/9"), wantStatus: 404},
 		{name: "a Developer cancels one", viewer: withRuns(maxDeveloping), method: http.MethodPost, path: fixed(runsPath + "/3/cancel"), wantStatus: 200,
 			wantTag: `"2-`, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if r := decode[Run](t, body); r.State != RunStateCancelled || r.Reason != "cancelled by Max" || r.EndedAt == nil {
+				if r := decode[commonapi.Run](t, body); r.State != commonapi.RunStateCancelled || r.Reason != "cancelled by Max" || r.EndedAt == nil {
 					t.Errorf("run = %s", body)
 				}
 			}},
@@ -257,7 +260,7 @@ func TestRunAPI(t *testing.T) {
 		{name: "a Reader may not cancel", viewer: withRuns(maxReading), method: http.MethodPost, path: fixed(runsPath + "/3/cancel"), wantStatus: 403},
 		{name: "a Developer starts a waiting one", viewer: withRuns(maxDeveloping), method: http.MethodPost, path: fixed(runsPath + "/2/start"), wantStatus: 202,
 			wantHeader: http.Header{"Location": {runsPath + "/2"}}, wantTag: `"2-`, check: func(t *testing.T, f *orgFixture, body []byte) {
-				if r := decode[Run](t, body); r.State != RunStateQueued || r.StartedBy == nil || r.StartedBy.Id != f.max.User.ID || r.StartedBy.DisplayName != "Max" {
+				if r := decode[commonapi.Run](t, body); r.State != commonapi.RunStateQueued || r.StartedBy == nil || r.StartedBy.Id != f.max.User.ID || r.StartedBy.DisplayName != "Max" {
 					t.Errorf("run = %s", body)
 				}
 			}},
@@ -286,8 +289,8 @@ func TestRunTriggersAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "a Developer re-runs an ended run", viewer: withRuns(maxDeveloping), method: http.MethodPost, path: fixed(runsPath + "/1/rerun"),
 			wantStatus: 201, wantHeader: http.Header{"Location": {runsPath + "/4"}}, wantTag: `"1-`, check: func(t *testing.T, f *orgFixture, body []byte) {
-				r := decode[Run](t, body)
-				if r.Number != 4 || r.Attempt != 2 || r.RerunOf == nil || *r.RerunOf != 1 || r.State != RunStateQueued || r.StartedBy == nil || r.StartedBy.Id != f.max.User.ID {
+				r := decode[commonapi.Run](t, body)
+				if r.Number != 4 || r.Attempt != 2 || r.RerunOf == nil || *r.RerunOf != 1 || r.State != commonapi.RunStateQueued || r.StartedBy == nil || r.StartedBy.Id != f.max.User.ID {
 					t.Errorf("run = %s", body)
 				}
 			}},
@@ -296,8 +299,8 @@ func TestRunTriggersAPI(t *testing.T) {
 		{name: "a Reader may not re-run", viewer: withRuns(maxReading), method: http.MethodPost, path: fixed(runsPath + "/1/rerun"), wantStatus: 403},
 		{name: "a Developer starts a manual job", viewer: withJobs(maxDeveloping), method: http.MethodPost, path: fixed(repoPath + "/branches/main/jobs/deploy/runs"),
 			wantStatus: 201, wantHeader: http.Header{"Location": {runsPath + "/4"}}, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				r := decode[Run](t, body)
-				if r.Trigger.Kind != RunTriggerKindManual || r.Trigger.Name == nil || *r.Trigger.Name != "deploy" || r.Sha != shaOf("c") || r.Attempt != 1 {
+				r := decode[commonapi.Run](t, body)
+				if r.Trigger.Kind != commonapi.RunTriggerKindManual || r.Trigger.Name == nil || *r.Trigger.Name != "deploy" || r.Sha != shaOf("c") || r.Attempt != 1 {
 					t.Errorf("run = %s", body)
 				}
 			}},
@@ -308,14 +311,14 @@ func TestRunTriggersAPI(t *testing.T) {
 		{name: "a Developer posts an event", viewer: withJobs(maxDeveloping), method: http.MethodPost, path: fixed(repoPath + "/events"),
 			body: `{"name":"deploy/requested","data":{"env":"production"}}`, wantStatus: 202,
 			wantHeader: http.Header{"Location": {runsPath + "?sha=" + shaOf("c")}}, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				e := decode[PostedEvent](t, body)
+				e := decode[webhooksapi.PostedEvent](t, body)
 				if len(e.Runs) != 1 || e.Runs[0].Definition.Name != "deploy" || e.Runs[0].Trigger.Data == nil {
 					t.Errorf("event = %s", body)
 				}
 			}},
 		{name: "an event no job follows", viewer: withJobs(maxDeveloping), method: http.MethodPost, path: fixed(repoPath + "/events"),
 			body: `{"name":"other"}`, wantStatus: 202, wantHeader: http.Header{"Location": {runsPath}}, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if e := decode[PostedEvent](t, body); len(e.Runs) != 0 {
+				if e := decode[webhooksapi.PostedEvent](t, body); len(e.Runs) != 0 {
 					t.Errorf("event = %s", body)
 				}
 			}},

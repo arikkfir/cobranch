@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/adapters/server"
 	"cobranch.dev/internal/adapters/stacktest"
 )
@@ -63,7 +64,7 @@ func TestPreviews(t *testing.T) {
 			if !slices.Contains(rec.Header().Values("Vary"), server.PreviewHeader) {
 				t.Errorf("Vary = %q, want it to name %s", rec.Header().Values("Vary"), server.PreviewHeader)
 			}
-			var p Problem
+			var p commonapi.Problem
 			if tc.code != "" && (json.Unmarshal(rec.Body.Bytes(), &p) != nil || p.Code != tc.code) {
 				t.Errorf("problem = %s, want %s", rec.Body, tc.code)
 			}
@@ -71,11 +72,11 @@ func TestPreviews(t *testing.T) {
 	}
 	t.Run("a previewed repository reads as public, with what a visitor holds", s.checkPreviewedRepository)
 	t.Run("a previewed organization reads as public, and lists no private repository", func(t *testing.T) {
-		var org Organization
+		var org commonapi.Organization
 		decodeInto(t, s.callPreviewing("max", "globex", http.MethodGet, "/v1/orgs/globex"), &org)
-		var body struct{ Repositories []Repository }
+		var body struct{ Repositories []commonapi.Repository }
 		decodeInto(t, s.callPreviewing("max", "globex", http.MethodGet, "/v1/orgs/globex/repos"), &body)
-		if org.Visibility != OrganizationVisibilityPublic || len(body.Repositories) != 0 {
+		if org.Visibility != commonapi.OrganizationVisibilityPublic || len(body.Repositories) != 0 {
 			t.Errorf("organization = %s, repositories = %+v, want public with none", org.Visibility, body.Repositories)
 		}
 	})
@@ -84,13 +85,13 @@ func TestPreviews(t *testing.T) {
 // checkPreviewedRepository checks that Olivia's preview of handbook reads it public, holding what a visitor of a public
 // repository does, while she reads it private, holding all she does, without one.
 func (s *leakStack) checkPreviewedRepository(t *testing.T) {
-	var previewed, own Repository
+	var previewed, own commonapi.Repository
 	decodeInto(t, s.callPreviewing("olivia", "acme/handbook", http.MethodGet, handbookPath), &previewed)
 	decodeInto(t, s.call("olivia", http.MethodGet, handbookPath), &own)
-	if previewed.Visibility != RepositoryVisibilityPublic || !slices.Equal(previewed.ViewerPermissions, []string{"issues.read", "repo.read"}) {
+	if previewed.Visibility != commonapi.RepositoryVisibilityPublic || !slices.Equal(previewed.ViewerPermissions, []string{"issues.read", "repo.read"}) {
 		t.Errorf("previewed = %s with %v, want public with issues.read and repo.read", previewed.Visibility, previewed.ViewerPermissions)
 	}
-	if own.Visibility == RepositoryVisibilityPublic || !slices.Contains(own.ViewerPermissions, "repo.manage") {
+	if own.Visibility == commonapi.RepositoryVisibilityPublic || !slices.Contains(own.ViewerPermissions, "repo.manage") {
 		t.Errorf("as herself = %s with %s, want private with repo.manage", own.Visibility, strings.Join(own.ViewerPermissions, " "))
 	}
 }

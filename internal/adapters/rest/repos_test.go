@@ -8,6 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/reposapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/repos"
 )
@@ -17,7 +19,7 @@ func TestRepositoriesAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "an Owner lists every repository", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/repos"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[struct{ Repositories []Repository }](t, body)
+				got := decode[struct{ Repositories []commonapi.Repository }](t, body)
 				if len(got.Repositories) != 1 || got.Repositories[0].Slug != "website" || got.Repositories[0].Visibility != "private" ||
 					!slices.Contains(got.Repositories[0].ViewerPermissions, "repo.manage") {
 					t.Errorf("repositories = %s", body)
@@ -25,14 +27,14 @@ func TestRepositoriesAPI(t *testing.T) {
 			}},
 		{name: "a Member lists none", viewer: maxim, method: "GET", path: fixed("/v1/orgs/acme/repos"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[struct{ Repositories []Repository }](t, body); got.Repositories == nil || len(got.Repositories) != 0 {
+				if got := decode[struct{ Repositories []commonapi.Repository }](t, body); got.Repositories == nil || len(got.Repositories) != 0 {
 					t.Errorf("repositories = %s, want []", body)
 				}
 			}},
 		{name: "an outsider lists nothing", viewer: nia, method: "GET", path: fixed("/v1/orgs/acme/repos"), wantStatus: 404, wantCode: "organization.not_found"},
 		{name: "a Member creates one", viewer: maxim, method: "POST", path: fixed("/v1/orgs/acme/repos"), body: `{"slug":"tools","description":"Scripts"}`, wantStatus: 201,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				r := decode[Repository](t, body)
+				r := decode[commonapi.Repository](t, body)
 				if r.Slug != "tools" || r.Name != "tools" || r.ObjectFormat != "sha1" || r.CreatedByID == nil || *r.CreatedByID != f.max.User.ID ||
 					!slices.Contains(r.ViewerPermissions, "repo.manage") {
 					t.Errorf("repository = %s", body)
@@ -43,23 +45,23 @@ func TestRepositoriesAPI(t *testing.T) {
 		{name: "an outsider creates nothing", viewer: nia, method: "POST", path: fixed("/v1/orgs/acme/repos"), body: `{"slug":"tools"}`, wantStatus: 404, wantCode: "organization.not_found"},
 		{name: "get through the organization's old slug", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme-corp/repos/website"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if r := decode[Repository](t, body); r.Slug != "website" || r.Name != "Website" {
+				if r := decode[commonapi.Repository](t, body); r.Slug != "website" || r.Name != "Website" {
 					t.Errorf("repository = %s", body)
 				}
 			}},
 		{name: "a Member doesn't see it", viewer: maxim, method: "GET", path: fixed("/v1/orgs/acme/repos/website"), wantStatus: 404, wantCode: "repository.not_found"},
 		{name: "rename, keeping the rest", viewer: olivia, method: "PATCH", path: fixed("/v1/orgs/acme/repos/website"), body: `{"slug":"www"}`, wantStatus: 200,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				if r := decode[Repository](t, body); r.Slug != "www" || r.Name != "Website" {
+				if r := decode[commonapi.Repository](t, body); r.Slug != "www" || r.Name != "Website" {
 					t.Errorf("repository = %s", body)
 				}
-				if rec := f.call(&f.olivia, "GET", "/v1/orgs/acme/repos/website", ""); rec.Code != 200 || decode[Repository](t, rec.Body.Bytes()).Slug != "www" {
+				if rec := f.call(&f.olivia, "GET", "/v1/orgs/acme/repos/website", ""); rec.Code != 200 || decode[commonapi.Repository](t, rec.Body.Bytes()).Slug != "www" {
 					t.Errorf("the old slug answers %d: %s", rec.Code, rec.Body)
 				}
 			}},
 		{name: "an Owner's token holds only what it lists", viewer: oliviaToken("org.read", "repo.read"), method: "GET", path: fixed("/v1/orgs/acme/repos/website"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if r := decode[Repository](t, body); !slices.Equal(r.ViewerPermissions, []string{"repo.read"}) {
+				if r := decode[commonapi.Repository](t, body); !slices.Equal(r.ViewerPermissions, []string{"repo.read"}) {
 					t.Errorf("repository = %s, want repo.read alone", body)
 				}
 			}},
@@ -105,14 +107,14 @@ func TestRepositoryAccessAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "the roles it grants", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/repos/website/roles"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[struct{ Roles []Role }](t, body)
+				got := decode[struct{ Roles []commonapi.Role }](t, body)
 				if len(got.Roles) != 9 || got.Roles[0].Name != "Reader" || got.Roles[4].Name != "Secret reader" || got.Roles[8].Name != "Artifact lister" {
 					t.Errorf("roles = %s", body)
 				}
 			}},
 		{name: "who holds grants on it", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/repos/website/access"), wantStatus: 200,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				got := decode[struct{ Access []RepositoryAccess }](t, body)
+				got := decode[struct{ Access []reposapi.RepositoryAccess }](t, body)
 				if len(got.Access) != 1 || got.Access[0].PrincipalID != f.olivia.User.ID || got.Access[0].Kind != "user" || got.Access[0].Roles[0].Name != "Maintainer" ||
 					len(got.Access[0].Grants) != 2 || got.Access[0].Grants[0].Through != "repository" || got.Access[0].Grants[1].Role.Name != "Owner" ||
 					got.Access[0].Grants[1].Through != "organization" {
@@ -125,7 +127,7 @@ func TestRepositoryAccessAPI(t *testing.T) {
 			},
 			body: `{"roleID":"` + auth.RoleDeveloper.String() + `"}`, wantStatus: 204,
 			check: func(t *testing.T, f *orgFixture, _ []byte) {
-				if rec := f.call(&f.max, "GET", "/v1/orgs/acme/repos/website", ""); rec.Code != 200 || !slices.Contains(decode[Repository](t, rec.Body.Bytes()).ViewerPermissions, "repo.push") {
+				if rec := f.call(&f.max, "GET", "/v1/orgs/acme/repos/website", ""); rec.Code != 200 || !slices.Contains(decode[commonapi.Repository](t, rec.Body.Bytes()).ViewerPermissions, "repo.push") {
 					t.Errorf("Max gets %d: %s", rec.Code, rec.Body)
 				}
 			}},

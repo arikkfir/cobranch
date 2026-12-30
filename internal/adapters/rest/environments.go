@@ -7,32 +7,34 @@ import (
 	"net/url"
 	"strconv"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/deliveryapi"
 	"cobranch.dev/internal/services/code"
 )
 
 // environment is e as the API shows it.
-func environment(e code.Environment) Environment {
-	out := Environment{Id: e.ID, Target: Principal{Id: e.Target.ID, DisplayName: e.Target.DisplayName}, Branch: optional(e.Branch), Tag: optional(e.Tag),
+func environment(e code.Environment) deliveryapi.Environment {
+	out := deliveryapi.Environment{Id: e.ID, Target: commonapi.Principal{Id: e.Target.ID, DisplayName: e.Target.DisplayName}, Branch: optional(e.Branch), Tag: optional(e.Tag),
 		ClusterSecretID: e.ClusterSecretID, ClusterName: optional(e.ClusterName), Namespace: e.Namespace, Url: optional(e.URL),
-		Renders: make([]Render, 0, len(e.Renders)), SyncedAt: utc(e.SyncedAt), Sync: EnvironmentSync(e.Sync),
-		Health: EnvironmentHealth(e.Health), Paused: e.Paused, DryRun: e.DryRun, CreatedAt: e.CreatedAt.UTC(), Version: e.Version}
+		Renders: make([]deliveryapi.Render, 0, len(e.Renders)), SyncedAt: utc(e.SyncedAt), Sync: deliveryapi.EnvironmentSync(e.Sync),
+		Health: commonapi.EnvironmentHealth(e.Health), Paused: e.Paused, DryRun: e.DryRun, CreatedAt: e.CreatedAt.UTC(), Version: e.Version}
 	for _, r := range e.Renders {
-		render := Render{Kind: RenderKind(r.Kind), Path: r.Path}
+		render := deliveryapi.Render{Kind: deliveryapi.RenderKind(r.Kind), Path: r.Path}
 		if r.Chart != nil {
-			render.Chart = &RenderChart{Name: r.Chart.Name, Repository: optional(r.Chart.Repository), Version: r.Chart.Version}
+			render.Chart = &deliveryapi.RenderChart{Name: r.Chart.Name, Repository: optional(r.Chart.Repository), Version: r.Chart.Version}
 		}
 		out.Renders = append(out.Renders, render)
 	}
 	if e.BranchNumber != 0 {
 		out.BranchNumber = new(int32(e.BranchNumber))
 	}
-	out.State, out.FailureReason = EnvironmentState(e.State), optional(e.FailureReason)
+	out.State, out.FailureReason = deliveryapi.EnvironmentState(e.State), optional(e.FailureReason)
 	out.RetryAt, out.ObservedAt = utc(e.RetryAt), utc(e.ObservedAt)
 	if e.Revision != "" {
 		out.Revision = &e.Revision
 	}
 	if c := e.Candidate; c != nil {
-		out.Candidate = &CandidateRef{Number: c.Number, Branch: c.Branch}
+		out.Candidate = &commonapi.CandidateRef{Number: c.Number, Branch: c.Branch}
 	}
 	if e.Latest != nil {
 		latest := delivery(*e.Latest)
@@ -42,9 +44,9 @@ func environment(e code.Environment) Environment {
 }
 
 // delivery is d as the API shows it.
-func delivery(d code.Delivery) Delivery {
-	out := Delivery{Id: d.ID, Number: d.Number, EnvironmentID: d.EnvironmentID, Target: d.Target, Branch: optional(d.Branch), Tag: optional(d.Tag),
-		Kind: DeliveryKind(d.Kind), Subject: d.Subject, Trigger: DeliveryTrigger(d.Trigger), Push: d.PushID, State: DeliveryState(d.State),
+func delivery(d code.Delivery) deliveryapi.Delivery {
+	out := deliveryapi.Delivery{Id: d.ID, Number: d.Number, EnvironmentID: d.EnvironmentID, Target: d.Target, Branch: optional(d.Branch), Tag: optional(d.Tag),
+		Kind: commonapi.DeliveryKind(d.Kind), Subject: d.Subject, Trigger: deliveryapi.DeliveryTrigger(d.Trigger), Push: d.PushID, State: commonapi.DeliveryState(d.State),
 		Reason: d.Reason, StartProblem: startProblem(d.StartProblem), DryRun: d.DryRun, StartedBy: principal(d.StartedBy), QueuedAt: d.QueuedAt.UTC(), StartedAt: utc(d.StartedAt),
 		EndedAt: utc(d.EndedAt), Version: d.Version}
 	if d.SHA != "" {
@@ -55,9 +57,9 @@ func delivery(d code.Delivery) Delivery {
 }
 
 // environmentObject is o as the API shows it.
-func environmentObject(o code.EnvironmentObject) EnvironmentObject {
-	out := EnvironmentObject{Group: optional(o.Group), Version: o.Version, Kind: o.Kind, Namespace: o.Namespace, Name: o.Name,
-		Health: EnvironmentHealth(o.Health), Message: o.Message, Readiness: optional(o.Ready), CreatedAt: utc(o.CreatedAt), Root: optional(o.Root)}
+func environmentObject(o code.EnvironmentObject) deliveryapi.EnvironmentObject {
+	out := deliveryapi.EnvironmentObject{Group: optional(o.Group), Version: o.Version, Kind: o.Kind, Namespace: o.Namespace, Name: o.Name,
+		Health: commonapi.EnvironmentHealth(o.Health), Message: o.Message, Readiness: optional(o.Ready), CreatedAt: utc(o.CreatedAt), Root: optional(o.Root)}
 	if o.DeliveryNumber != 0 {
 		out.Delivery = &o.DeliveryNumber
 	}
@@ -65,14 +67,14 @@ func environmentObject(o code.EnvironmentObject) EnvironmentObject {
 }
 
 // deliveryTarget is t as the API shows it.
-func deliveryTarget(t code.DeliveryTarget) DeliveryTarget {
-	return DeliveryTarget{Name: t.Name, Branches: nonNil(t.Branches), Tags: nonNil(t.Tags), ReachableFrom: optional(t.ReachableFrom),
+func deliveryTarget(t code.DeliveryTarget) deliveryapi.DeliveryTarget {
+	return deliveryapi.DeliveryTarget{Name: t.Name, Branches: nonNil(t.Branches), Tags: nonNil(t.Tags), ReachableFrom: optional(t.ReachableFrom),
 		ClusterSecretID: t.ClusterSecretID, ClusterName: optional(t.ClusterName), Namespace: t.Namespace, Url: optional(t.URL)}
 }
 
 // taggedEnvironment is e as the API shows it, with its ETag, which digests how it reads: its newest delivery, its
 // target's name and its revision change without its version.
-func taggedEnvironment(e code.Environment) (Environment, string, error) {
+func taggedEnvironment(e code.Environment) (deliveryapi.Environment, string, error) {
 	body := environment(e)
 	tag, err := versionTag(e.Version, body)
 	return body, tag, err
@@ -80,7 +82,7 @@ func taggedEnvironment(e code.Environment) (Environment, string, error) {
 
 // taggedDelivery is d as the API shows it, with its ETag, which digests how it reads: the names of its target and of
 // who started it, and how its target did, change without its version.
-func taggedDelivery(d code.Delivery) (Delivery, string, error) {
+func taggedDelivery(d code.Delivery) (deliveryapi.Delivery, string, error) {
 	body := delivery(d)
 	tag, err := versionTag(d.Version, body)
 	return body, tag, err
@@ -93,7 +95,7 @@ func deliveryLocation(org, repo string, number int64) string {
 
 // ListEnvironments lists the repository's environments, of one branch when the query names it, or 304 while the caller
 // holds them, after waiting for them to change as wait asks.
-func (a api) ListEnvironments(ctx context.Context, req ListEnvironmentsRequestObject) (ListEnvironmentsResponseObject, error) {
+func (a api) ListEnvironments(ctx context.Context, req deliveryapi.ListEnvironmentsRequestObject) (deliveryapi.ListEnvironmentsResponseObject, error) {
 	v, repo, waits, err := a.codeList(ctx, req.Org, req.Repo, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -105,20 +107,20 @@ func (a api) ListEnvironments(ctx context.Context, req ListEnvironmentsRequestOb
 	}, func(ctx context.Context) (<-chan []code.Environment, error) {
 		lists, err := a.code.FollowEnvironments(ctx, v, repo.ID, branch)
 		return lists, fail(err, "repository")
-	}, func(list []code.Environment) (ListEnvironmentsResponseObject, bool, error) {
-		out := ListEnvironments200JSONResponse{}
+	}, func(list []code.Environment) (deliveryapi.ListEnvironmentsResponseObject, bool, error) {
+		out := deliveryapi.ListEnvironments200JSONResponse{}
 		out.Body.Environments = mapAll(list, environment)
 		return listAnswer("environments", out.Body, req.Params.IfNoneMatch,
-			func(etag string) ListEnvironmentsResponseObject { out.Headers.ETag = etag; return out },
-			func(etag string) ListEnvironmentsResponseObject {
-				return ListEnvironments304Response{Headers: ListEnvironments304ResponseHeaders{ETag: etag}}
+			func(etag string) deliveryapi.ListEnvironmentsResponseObject { out.Headers.ETag = etag; return out },
+			func(etag string) deliveryapi.ListEnvironmentsResponseObject {
+				return deliveryapi.ListEnvironments304Response{Headers: deliveryapi.ListEnvironments304ResponseHeaders{ETag: etag}}
 			})
 	})
 }
 
 // GetEnvironment answers one of the repository's environments, or 304 while the caller holds how it reads, after
 // waiting for it to change as wait asks.
-func (a api) GetEnvironment(ctx context.Context, req GetEnvironmentRequestObject) (GetEnvironmentResponseObject, error) {
+func (a api) GetEnvironment(ctx context.Context, req deliveryapi.GetEnvironmentRequestObject) (deliveryapi.GetEnvironmentResponseObject, error) {
 	v, repo, waits, err := a.codeList(ctx, req.Org, req.Repo, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -129,21 +131,21 @@ func (a api) GetEnvironment(ctx context.Context, req GetEnvironmentRequestObject
 	}, func(ctx context.Context) (<-chan code.Environment, error) {
 		e, err := a.code.FollowEnvironment(ctx, v, repo.ID, req.Environment)
 		return e, fail(err, "environment")
-	}, func(e code.Environment) (GetEnvironmentResponseObject, bool, error) {
+	}, func(e code.Environment) (deliveryapi.GetEnvironmentResponseObject, bool, error) {
 		body, tag, err := taggedEnvironment(e)
 		if err != nil {
 			return nil, false, err
 		}
 		if matches(req.Params.IfNoneMatch, tag) {
-			return GetEnvironment304Response{Headers: GetEnvironment304ResponseHeaders{ETag: tag}}, true, nil
+			return deliveryapi.GetEnvironment304Response{Headers: deliveryapi.GetEnvironment304ResponseHeaders{ETag: tag}}, true, nil
 		}
-		return GetEnvironment200JSONResponse{Body: body, Headers: GetEnvironment200ResponseHeaders{ETag: tag}}, false, nil
+		return deliveryapi.GetEnvironment200JSONResponse{Body: body, Headers: deliveryapi.GetEnvironment200ResponseHeaders{ETag: tag}}, false, nil
 	})
 }
 
 // ListEnvironmentObjects lists what one of the repository's environments holds, in order, or 304 while the caller
 // holds it, after waiting for it to change as wait asks.
-func (a api) ListEnvironmentObjects(ctx context.Context, req ListEnvironmentObjectsRequestObject) (ListEnvironmentObjectsResponseObject, error) {
+func (a api) ListEnvironmentObjects(ctx context.Context, req deliveryapi.ListEnvironmentObjectsRequestObject) (deliveryapi.ListEnvironmentObjectsResponseObject, error) {
 	v, repo, waits, err := a.codeList(ctx, req.Org, req.Repo, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -154,20 +156,23 @@ func (a api) ListEnvironmentObjects(ctx context.Context, req ListEnvironmentObje
 	}, func(ctx context.Context) (<-chan []code.EnvironmentObject, error) {
 		lists, err := a.code.FollowEnvironmentObjects(ctx, v, repo.ID, req.Environment)
 		return lists, fail(err, "environment")
-	}, func(list []code.EnvironmentObject) (ListEnvironmentObjectsResponseObject, bool, error) {
-		out := ListEnvironmentObjects200JSONResponse{}
+	}, func(list []code.EnvironmentObject) (deliveryapi.ListEnvironmentObjectsResponseObject, bool, error) {
+		out := deliveryapi.ListEnvironmentObjects200JSONResponse{}
 		out.Body.Objects = mapAll(list, environmentObject)
 		return listAnswer("objects", out.Body, req.Params.IfNoneMatch,
-			func(etag string) ListEnvironmentObjectsResponseObject { out.Headers.ETag = etag; return out },
-			func(etag string) ListEnvironmentObjectsResponseObject {
-				return ListEnvironmentObjects304Response{Headers: ListEnvironmentObjects304ResponseHeaders{ETag: etag}}
+			func(etag string) deliveryapi.ListEnvironmentObjectsResponseObject {
+				out.Headers.ETag = etag
+				return out
+			},
+			func(etag string) deliveryapi.ListEnvironmentObjectsResponseObject {
+				return deliveryapi.ListEnvironmentObjects304Response{Headers: deliveryapi.ListEnvironmentObjects304ResponseHeaders{ETag: etag}}
 			})
 	})
 }
 
 // ListDeliveryTargets lists the targets the repository's default branch declares, or 304 while the caller holds them,
 // after waiting for them to change as wait asks.
-func (a api) ListDeliveryTargets(ctx context.Context, req ListDeliveryTargetsRequestObject) (ListDeliveryTargetsResponseObject, error) {
+func (a api) ListDeliveryTargets(ctx context.Context, req deliveryapi.ListDeliveryTargetsRequestObject) (deliveryapi.ListDeliveryTargetsResponseObject, error) {
 	v, repo, waits, err := a.codeList(ctx, req.Org, req.Repo, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -178,20 +183,20 @@ func (a api) ListDeliveryTargets(ctx context.Context, req ListDeliveryTargetsReq
 	}, func(ctx context.Context) (<-chan []code.DeliveryTarget, error) {
 		lists, err := a.code.FollowDeliveryTargets(ctx, v, repo.ID)
 		return lists, fail(err, "repository")
-	}, func(list []code.DeliveryTarget) (ListDeliveryTargetsResponseObject, bool, error) {
-		out := ListDeliveryTargets200JSONResponse{}
+	}, func(list []code.DeliveryTarget) (deliveryapi.ListDeliveryTargetsResponseObject, bool, error) {
+		out := deliveryapi.ListDeliveryTargets200JSONResponse{}
 		out.Body.Targets = mapAll(list, deliveryTarget)
 		return listAnswer("targets", out.Body, req.Params.IfNoneMatch,
-			func(etag string) ListDeliveryTargetsResponseObject { out.Headers.ETag = etag; return out },
-			func(etag string) ListDeliveryTargetsResponseObject {
-				return ListDeliveryTargets304Response{Headers: ListDeliveryTargets304ResponseHeaders{ETag: etag}}
+			func(etag string) deliveryapi.ListDeliveryTargetsResponseObject { out.Headers.ETag = etag; return out },
+			func(etag string) deliveryapi.ListDeliveryTargetsResponseObject {
+				return deliveryapi.ListDeliveryTargets304Response{Headers: deliveryapi.ListDeliveryTargets304ResponseHeaders{ETag: etag}}
 			})
 	})
 }
 
 // ListDeliveries lists a page of one of the repository's environments' deliveries, of the kinds the query names, and
 // links the next, or answers 304 while the caller holds the page, after waiting for it to change as wait asks.
-func (a api) ListDeliveries(ctx context.Context, req ListDeliveriesRequestObject) (ListDeliveriesResponseObject, error) {
+func (a api) ListDeliveries(ctx context.Context, req deliveryapi.ListDeliveriesRequestObject) (deliveryapi.ListDeliveriesResponseObject, error) {
 	v, repo, waits, err := a.codeList(ctx, req.Org, req.Repo, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
 		return nil, err
@@ -206,8 +211,8 @@ func (a api) ListDeliveries(ctx context.Context, req ListDeliveriesRequestObject
 	}, func(ctx context.Context) (<-chan code.DeliveryPage, error) {
 		pages, err := a.code.FollowDeliveries(ctx, v, repo.ID, req.Environment, kinds, before, limit)
 		return pages, fail(err, "environment")
-	}, func(page code.DeliveryPage) (ListDeliveriesResponseObject, bool, error) {
-		out := ListDeliveries200JSONResponse{}
+	}, func(page code.DeliveryPage) (deliveryapi.ListDeliveriesResponseObject, bool, error) {
+		out := deliveryapi.ListDeliveries200JSONResponse{}
 		out.Body.Deliveries = mapAll(page.Deliveries, delivery)
 		if page.Next != 0 {
 			link := `<?` + deliveriesNext(page.Next, kinds, limit).Encode() + `>; rel="next"`
@@ -218,7 +223,7 @@ func (a api) ListDeliveries(ctx context.Context, req ListDeliveriesRequestObject
 			return nil, false, err
 		}
 		if matches(req.Params.IfNoneMatch, etag) {
-			return ListDeliveries304Response{Headers: ListDeliveries304ResponseHeaders{ETag: etag}}, true, nil
+			return deliveryapi.ListDeliveries304Response{Headers: deliveryapi.ListDeliveries304ResponseHeaders{ETag: etag}}, true, nil
 		}
 		out.Headers.ETag = etag
 		return out, false, nil
@@ -226,7 +231,7 @@ func (a api) ListDeliveries(ctx context.Context, req ListDeliveriesRequestObject
 }
 
 // deliveriesQuery is the page of deliveries a query asks for: where it starts, how long it is and the kinds it holds.
-func deliveriesQuery(cursor *string, pageLimit *int, kind *[]DeliveryKind) (int64, int, []code.DeliveryKind, error) {
+func deliveriesQuery(cursor *string, pageLimit *int, kind *[]commonapi.DeliveryKind) (int64, int, []code.DeliveryKind, error) {
 	before, limit := int64(0), 0
 	if cursor != nil {
 		var err error
@@ -260,7 +265,7 @@ func deliveriesNext(next int64, kinds []code.DeliveryKind, limit int) url.Values
 
 // Redeliver queues a delivery of the head of one of the repository's environments' branch for the viewer, and names
 // it in Location.
-func (a api) Redeliver(ctx context.Context, req RedeliverRequestObject) (RedeliverResponseObject, error) {
+func (a api) Redeliver(ctx context.Context, req deliveryapi.RedeliverRequestObject) (deliveryapi.RedeliverResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -277,12 +282,12 @@ func (a api) Redeliver(ctx context.Context, req RedeliverRequestObject) (Redeliv
 	if err != nil {
 		return nil, err
 	}
-	headers := Redeliver202ResponseHeaders{ETag: tag, Location: deliveryLocation(req.Org, req.Repo, d.Number)}
-	return Redeliver202JSONResponse{Body: body, Headers: headers}, nil
+	headers := deliveryapi.Redeliver202ResponseHeaders{ETag: tag, Location: deliveryLocation(req.Org, req.Repo, d.Number)}
+	return deliveryapi.Redeliver202JSONResponse{Body: body, Headers: headers}, nil
 }
 
 // PauseEnvironment pauses one of the repository's environments for the viewer.
-func (a api) PauseEnvironment(ctx context.Context, req PauseEnvironmentRequestObject) (PauseEnvironmentResponseObject, error) {
+func (a api) PauseEnvironment(ctx context.Context, req deliveryapi.PauseEnvironmentRequestObject) (deliveryapi.PauseEnvironmentResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -299,11 +304,11 @@ func (a api) PauseEnvironment(ctx context.Context, req PauseEnvironmentRequestOb
 	if err != nil {
 		return nil, err
 	}
-	return PauseEnvironment200JSONResponse{Body: body, Headers: PauseEnvironment200ResponseHeaders{ETag: tag}}, nil
+	return deliveryapi.PauseEnvironment200JSONResponse{Body: body, Headers: deliveryapi.PauseEnvironment200ResponseHeaders{ETag: tag}}, nil
 }
 
 // ResumeEnvironment resumes one of the repository's paused environments for the viewer.
-func (a api) ResumeEnvironment(ctx context.Context, req ResumeEnvironmentRequestObject) (ResumeEnvironmentResponseObject, error) {
+func (a api) ResumeEnvironment(ctx context.Context, req deliveryapi.ResumeEnvironmentRequestObject) (deliveryapi.ResumeEnvironmentResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -320,11 +325,11 @@ func (a api) ResumeEnvironment(ctx context.Context, req ResumeEnvironmentRequest
 	if err != nil {
 		return nil, err
 	}
-	return ResumeEnvironment200JSONResponse{Body: body, Headers: ResumeEnvironment200ResponseHeaders{ETag: tag}}, nil
+	return deliveryapi.ResumeEnvironment200JSONResponse{Body: body, Headers: deliveryapi.ResumeEnvironment200ResponseHeaders{ETag: tag}}, nil
 }
 
 // GetDelivery answers one of the repository's deliveries, or 304 while the caller holds how it reads.
-func (a api) GetDelivery(ctx context.Context, req GetDeliveryRequestObject) (GetDeliveryResponseObject, error) {
+func (a api) GetDelivery(ctx context.Context, req deliveryapi.GetDeliveryRequestObject) (deliveryapi.GetDeliveryResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -342,13 +347,13 @@ func (a api) GetDelivery(ctx context.Context, req GetDeliveryRequestObject) (Get
 		return nil, err
 	}
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetDelivery304Response{Headers: GetDelivery304ResponseHeaders{ETag: tag}}, nil
+		return deliveryapi.GetDelivery304Response{Headers: deliveryapi.GetDelivery304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetDelivery200JSONResponse{Body: body, Headers: GetDelivery200ResponseHeaders{ETag: tag}}, nil
+	return deliveryapi.GetDelivery200JSONResponse{Body: body, Headers: deliveryapi.GetDelivery200ResponseHeaders{ETag: tag}}, nil
 }
 
 // StartDelivery queues one of the repository's waiting deliveries for the viewer, and names it in Location.
-func (a api) StartDelivery(ctx context.Context, req StartDeliveryRequestObject) (StartDeliveryResponseObject, error) {
+func (a api) StartDelivery(ctx context.Context, req deliveryapi.StartDeliveryRequestObject) (deliveryapi.StartDeliveryResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -365,13 +370,13 @@ func (a api) StartDelivery(ctx context.Context, req StartDeliveryRequestObject) 
 	if err != nil {
 		return nil, err
 	}
-	headers := StartDelivery202ResponseHeaders{ETag: tag, Location: deliveryLocation(req.Org, req.Repo, d.Number)}
-	return StartDelivery202JSONResponse{Body: body, Headers: headers}, nil
+	headers := deliveryapi.StartDelivery202ResponseHeaders{ETag: tag, Location: deliveryLocation(req.Org, req.Repo, d.Number)}
+	return deliveryapi.StartDelivery202JSONResponse{Body: body, Headers: headers}, nil
 }
 
 // UploadManifests keeps the render of one of a delivery's roots, which its pod uploads with the delivery's own
 // token, and names it in Location. It reads one byte past the most a render may be, so that a larger one is refused as such.
-func (a api) UploadManifests(ctx context.Context, req UploadManifestsRequestObject) (UploadManifestsResponseObject, error) {
+func (a api) UploadManifests(ctx context.Context, req deliveryapi.UploadManifestsRequestObject) (deliveryapi.UploadManifestsResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -392,5 +397,5 @@ func (a api) UploadManifests(ctx context.Context, req UploadManifestsRequestObje
 		return nil, fail(err, "delivery")
 	}
 	location := deliveryLocation(req.Org, req.Repo, req.Number) + "/manifests"
-	return UploadManifests201Response{Headers: UploadManifests201ResponseHeaders{Location: location}}, nil
+	return deliveryapi.UploadManifests201Response{Headers: deliveryapi.UploadManifests201ResponseHeaders{Location: location}}, nil
 }

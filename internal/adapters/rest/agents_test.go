@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/agentsapi"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/agents/agentstest"
 	"cobranch.dev/internal/services/auth"
@@ -69,7 +70,7 @@ func TestAgents(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "list", viewer: maxim, method: "GET", path: fixed("/v1/orgs/acme/agents"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[struct{ Agents []Agent }](t, body)
+				got := decode[struct{ Agents []agentsapi.Agent }](t, body)
 				if len(got.Agents) != 2 || got.Agents[0].Name != "Reviewer" || !got.Agents[0].BuiltIn || got.Agents[1].Name != "Scout" ||
 					got.Agents[1].CreatedBy == nil || got.Agents[1].CreatedBy.DisplayName != "Olivia" || got.Agents[1].Grants == nil {
 					t.Errorf("agents = %s", body)
@@ -79,7 +80,7 @@ func TestAgents(t *testing.T) {
 		{name: "create", viewer: maxim, method: "POST", path: fixed("/v1/orgs/acme/agents"),
 			body: `{"name":"Helper","description":"Helps","grants":[{"roleID":"` + auth.RoleMember.String() + `"}]}`, wantStatus: 201, wantTag: `"1-`,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				a := decode[Agent](t, body)
+				a := decode[agentsapi.Agent](t, body)
 				if a.Name != "Helper" || a.Description != "Helps" || a.Version != 1 || len(a.Grants) != 1 || a.Grants[0].RoleName != "Member" || a.Grants[0].RepositoryID != nil {
 					t.Errorf("agent = %s", body)
 				}
@@ -95,7 +96,7 @@ func TestAgents(t *testing.T) {
 		{name: "create as an outsider", viewer: nia, method: "POST", path: fixed("/v1/orgs/acme/agents"), body: `{"name":"Mine"}`, wantStatus: 404, wantCode: "organization.not_found"},
 		{name: "get", viewer: maxim, method: "GET", path: scoutPath, wantStatus: 200, wantTag: `"1-`,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				if a := decode[Agent](t, body); a.Id != f.scout.ID || a.Name != "Scout" {
+				if a := decode[agentsapi.Agent](t, body); a.Id != f.scout.ID || a.Name != "Scout" {
 					t.Errorf("agent = %s", body)
 				}
 			}},
@@ -104,7 +105,7 @@ func TestAgents(t *testing.T) {
 		{name: "update", viewer: olivia, method: "PATCH", path: scoutPath, header: matchHeader(`"1"`), body: `{"name":"Seeker","instructions":"Look first."}`, wantStatus: 200,
 			wantTag: `"2-`,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if a := decode[Agent](t, body); a.Name != "Seeker" || a.Instructions != "Look first." || a.Version != 2 {
+				if a := decode[agentsapi.Agent](t, body); a.Name != "Seeker" || a.Instructions != "Look first." || a.Version != 2 {
 					t.Errorf("agent = %s", body)
 				}
 			}},
@@ -192,7 +193,7 @@ func TestAgentUsernames(t *testing.T) {
 		{name: "create with a username", viewer: maxim, method: "POST", path: fixed("/v1/orgs/acme/agents"), body: `{"name":"Helper","username":"Keeper"}`,
 			wantStatus: 201, wantTag: `"1-`,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if a := decode[Agent](t, body); a.Username == nil || *a.Username != "keeper" {
+				if a := decode[agentsapi.Agent](t, body); a.Username == nil || *a.Username != "keeper" {
 					t.Errorf("agent = %s, want username keeper", body)
 				}
 			}},
@@ -203,7 +204,7 @@ func TestAgentUsernames(t *testing.T) {
 		{name: "change its username", viewer: olivia, method: "PATCH", path: scoutPath, header: matchHeader(`"1"`), body: `{"username":"Ranger"}`,
 			wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if a := decode[Agent](t, body); a.Username == nil || *a.Username != "ranger" || a.Name != "Scout" {
+				if a := decode[agentsapi.Agent](t, body); a.Username == nil || *a.Username != "ranger" || a.Name != "Scout" {
 					t.Errorf("agent = %s, want Scout as ranger", body)
 				}
 			}},
@@ -217,7 +218,7 @@ func TestAgentUsernames(t *testing.T) {
 func taskNumbers(t *testing.T, body []byte) []int64 {
 	t.Helper()
 	var out []int64
-	for _, task := range decode[struct{ Tasks []Task }](t, body).Tasks {
+	for _, task := range decode[struct{ Tasks []agentsapi.Task }](t, body).Tasks {
 		out = append(out, task.Number)
 	}
 	return out
@@ -283,20 +284,20 @@ func TestTask(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "get", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/tasks/2"), wantStatus: 200, wantTag: `"1-`,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				if task := decode[Task](t, body); task.Number != 2 || task.Title != "Fix the login" || task.RepositoryID == nil || *task.RepositoryID != f.website.ID {
+				if task := decode[agentsapi.Task](t, body); task.Number != 2 || task.Title != "Fix the login" || task.RepositoryID == nil || *task.RepositoryID != f.website.ID {
 					t.Errorf("task = %s", body)
 				}
 			}},
 		{name: "get an issue's, which its cap stopped", viewer: maxim, method: "GET", path: onFlakyTasks("/v1/orgs/acme/tasks/5"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if task := decode[Task](t, body); task.Issue == nil || *task.Issue != (TaskIssue{Number: 7, Identifier: "ACME-7", Title: "Fix a flaky test", TaskIndex: 2}) ||
+				if task := decode[agentsapi.Task](t, body); task.Issue == nil || *task.Issue != (agentsapi.TaskIssue{Number: 7, Identifier: "ACME-7", Title: "Fix a flaky test", TaskIndex: 2}) ||
 					task.BranchNumber == nil || *task.BranchNumber != 12 || task.CapReached == nil || !*task.CapReached {
 					t.Errorf("task = %s", body)
 				}
 			}},
 		{name: "get one about no issue, on no branch", viewer: maxim, method: "GET", path: fixed("/v1/orgs/acme/tasks/1"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if task := decode[Task](t, body); task.Issue != nil || task.BranchNumber != nil || task.CapReached != nil {
+				if task := decode[agentsapi.Task](t, body); task.Issue != nil || task.BranchNumber != nil || task.CapReached != nil {
 					t.Errorf("task = %s, want no issue, branch's number or capReached", body)
 				}
 			}},
@@ -314,7 +315,7 @@ func TestTaskChanges(t *testing.T) {
 				return `{"agentID":"` + f.scout.ID.String() + `","title":"Write the notes","instructions":"Short ones."}`
 			},
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				task := decode[Task](t, body)
+				task := decode[agentsapi.Task](t, body)
 				if task.Number != 4 || task.State != "queued" || task.Kind != "assigned" || task.AssignedBy == nil || task.AssignedBy.Id != f.max.User.ID ||
 					task.Agent.Id != f.scout.ID || task.RepositoryID != nil || task.StartedAt != nil {
 					t.Errorf("task = %s", body)
@@ -325,7 +326,7 @@ func TestTaskChanges(t *testing.T) {
 				return `{"agentID":"` + f.scout.ID.String() + `","title":"Fix it","repositoryID":"` + f.website.ID.String() + `","branch":"refs/heads/feature/login"}`
 			},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if task := decode[Task](t, body); task.Branch == nil || *task.Branch != "feature/login" || task.RepositorySlug == nil || *task.RepositorySlug != "website" {
+				if task := decode[agentsapi.Task](t, body); task.Branch == nil || *task.Branch != "feature/login" || task.RepositorySlug == nil || *task.RepositorySlug != "website" {
 					t.Errorf("task = %s", body)
 				}
 			}},
@@ -339,7 +340,7 @@ func TestTaskChanges(t *testing.T) {
 			bodyOf: func(f *orgFixture) string { return `{"agentID":"` + f.scout.ID.String() + `","title":"Mine"}` }},
 		{name: "cancel", viewer: maxim, method: "POST", path: fixed("/v1/orgs/acme/tasks/1/cancel"), wantStatus: 200, wantTag: `"2-`,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				task := decode[Task](t, body)
+				task := decode[agentsapi.Task](t, body)
 				if task.State != "cancelled" || task.CancelledBy == nil || task.CancelledBy.Id != f.max.User.ID || task.EndedAt == nil {
 					t.Errorf("task = %s", body)
 				}
@@ -408,8 +409,8 @@ func TestRepositoryAgents(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "listed to a reader of its repository", viewer: olivia, method: "GET", path: fixed("/v1/orgs/acme/agents"), before: addChecker, wantStatus: 200,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				list := decode[struct{ Agents []Agent }](t, body).Agents
-				i := slices.IndexFunc(list, func(a Agent) bool { return a.Id == checkerID })
+				list := decode[struct{ Agents []agentsapi.Agent }](t, body).Agents
+				i := slices.IndexFunc(list, func(a agentsapi.Agent) bool { return a.Id == checkerID })
 				if i < 0 || list[i].RepositoryID == nil || *list[i].RepositoryID != f.website.ID || *list[i].RepositorySlug != "website" ||
 					!slices.Equal(*list[i].Permissions, []string{"repo.read"}) || *list[i].Line != 4 || list[i].RetiredAt != nil {
 					t.Errorf("agents = %s", body)

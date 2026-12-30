@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/adapters/server"
 )
 
@@ -79,7 +80,7 @@ func TestErrorHandlers(t *testing.T) {
 			rec := httptest.NewRecorder()
 			req := httptest.NewRequest("GET", "/v1/version", nil).WithContext(context.Background())
 			tt.handle(rec, req, errorString("bad input"))
-			var p Problem
+			var p commonapi.Problem
 			if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil {
 				t.Fatal(err)
 			}
@@ -121,7 +122,7 @@ func TestInternalErrorLogsRequestID(t *testing.T) {
 			if id == "" || (tt.callerID != "" && id != tt.callerID) {
 				t.Fatalf("%s = %q, want the caller's %q or a new one", server.RequestIDHeader, id, tt.callerID)
 			}
-			var p Problem
+			var p commonapi.Problem
 			if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil {
 				t.Fatal(err)
 			}

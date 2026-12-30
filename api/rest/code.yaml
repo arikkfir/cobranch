@@ -1,0 +1,2552 @@
+# The REST contract's operations on branches, commits and files. common.yaml says how the documents make one contract.
+openapi: 3.1.0
+info:
+  title: Cobranch API, code
+  version: v1
+paths:
+  /orgs/{org}/repos/{repo}/git-credentials:
+    post:
+      operationId: createGitCredential
+      summary: Makes a Git credential for the repository, a password for its Git over HTTPS alone, and shows it once. It acts as the caller, through the credential they called with, and ends an hour after it was made, sooner when that credential does, and the moment that credential is revoked or ends; no other API, the MCP server's included, takes it. Any caller may ask, with a session, a personal token, an API key, an app's access token or a task's, as long as they hold, of their own and as their credential lets them use it, repo.read on the repository for read access, or repo.push for write access, which pushes as they would; an app with read-only access gets read access alone, and a Git credential gets none (403). A caller holds at most 20 Git credentials for a repository that haven't ended (429 git_credential.limited); an installation without a Git server answers 503 git.unavailable.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GitCredentialInput"
+      responses:
+        "201":
+          description: The Git credential, which is shown here and never again.
+          headers:
+            Cache-Control:
+              description: no-store, so that nothing between the caller and Cobranch keeps the credential.
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GitCredential"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "429":
+          $ref: "common.yaml#/components/responses/Problem"
+        "503":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/branches:
+    get:
+      operationId: listBranches
+      x-visitor: true
+      summary: The repository's live branches, main first and then the latest pushed first, by name among equals, each with the commit it is at, its status as a request to merge into its base and what a merge into it needs; takes repo.read. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The branches.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [branches]
+                properties:
+                  branches:
+                    type: array
+                    items:
+                      $ref: "common.yaml#/components/schemas/Branch"
+        "304":
+          description: The branches are still those If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/merge-queue:
+    get:
+      operationId: getMergeQueue
+      x-visitor: true
+      summary: >-
+        The repository's merge queue: the branches whose auto-merge waits to merge into main, in order, and the candidate
+        under test, with the annotations on it; takes repo.read. It is empty to a visitor, who reads no auto-merge. With If-None-Match and wait, it waits up to wait seconds for the queue to
+        change before it answers 304, so a client follows the queue by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The merge queue.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeQueue"
+        "304":
+          description: The merge queue is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/branches/{branch}:
+    get:
+      operationId: getBranch
+      x-visitor: true
+      summary: One of the repository's live branches, with the commit it is at, its status as a request to merge into its base and what a merge into it needs; takes repo.read. Its ETag starts with its head, so a deletion may name it in If-Match. With If-None-Match and wait, it waits up to wait seconds for the branch to change before it answers 304, so a client follows the branch by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/branchName"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The branch.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Branch"
+        "304":
+          description: The branch is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    delete:
+      operationId: archiveBranch
+      summary: >-
+        Archives the branch for the viewer, and answers once Cobranch has recorded it as a push that removes its ref, as
+        git push --delete does: the branch leaves Git and the list of live branches, and its record stays, among the
+        repository's archived branches; takes repo.push, and repo.bypass for a branch main's /cobranch.yaml names. It
+        names the head the viewer saw in If-Match, which refuses with 412 a branch that moved from it, or that moved
+        while Cobranch recorded the push; without it, the answer is 428. main is never archived, answering 409
+        branch.default, and a push that breaks a rule answers 409 branch.refused. A branch agent tasks other than the
+        viewer's own are working on answers 409 branch.tasks_at_work, naming them, unless cancelTasks confirms that
+        archiving it cancels them; its runs that haven't ended are cancelled either way. The push is recorded on the Git
+        server: an installation without one answers 503.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/branchName"
+        - $ref: "#/components/parameters/ifMatchBranch"
+        - name: cancelTasks
+          in: query
+          description: >-
+            Archive it though agent tasks are working on it, which the push worker then cancels, saying the branch was
+            archived. listTasks with branchID lists them first.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "204":
+          description: Archived.
+          headers:
+            Location:
+              description: The archived branch, relative to the API's base.
+              schema:
+                type: string
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        "503":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/branches/{branch}/diff:
+    get:
+      operationId: getBranchDiff
+      x-visitor: true
+      summary: >-
+        The branch's change as a request to merge into its base: from the merge base of its base's tip and its head
+        to its head, so what its base gained since doesn't show, or, for a Merged branch, from its base's tip before
+        its merge, so it still shows what it merged; takes repo.read. Main merges into nothing and answers
+        400 branch.default. It reads the Git server: an installation without one answers 503.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/branchName"
+        - $ref: "#/components/parameters/diffPaths"
+        - $ref: "#/components/parameters/diffWhitespace"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The branch's diff.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Diff"
+        "304":
+          description: The diff is still the one If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "503":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/branches/{branch}/diff-counts:
+    get:
+      operationId: getBranchDiffCounts
+      x-visitor: true
+      summary: >-
+        How much the branch's diff changes, without its files: the files and lines it adds and removes, counted in
+        full, which the Console shows on the branch's Files changed tab; takes repo.read. Main merges into nothing and
+        answers 400 branch.default. It reads the Git server: an installation without one answers 503.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/branchName"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The branch's diff's counts.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiffCounts"
+        "304":
+          description: The counts are still the ones If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "503":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/branches/{branch}/viewed:
+    get:
+      operationId: getViewedFiles
+      summary: >-
+        The files of the branch the viewer marked Viewed on its Files changed tab, by path, each with the object of its
+        content when they marked it, which the Console compares with the diff's to show a file changed since as unviewed
+        again; takes repo.read, and a signed-in viewer, since the marks are theirs: Anonymous answers 403.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/branchName"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The viewer's marks.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ViewedFiles"
+        "304":
+          description: The marks are still the ones If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    patch:
+      operationId: updateViewedFiles
+      summary: >-
+        Marks the viewer's files of the branch Viewed, or takes their marks off, as the merge patch (RFC 7396) names: a
+        path given {"object": …} is marked at that object, {} marks a file the branch deletes, and null takes the mark
+        off. A mark already at its object keeps the moment it was made. The change names the ETag of the marks it was
+        made from in If-Match, or * for whichever are there: without it, the answer is 428, and once they changed, 412.
+        It takes repo.read and a signed-in viewer; at most 3,000 files at once, and a branch keeps at most 10,000 marks
+        of a person's (400 viewed.too_many).
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/branchName"
+        - $ref: "#/components/parameters/ifMatchViewed"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/ViewedFilesPatch"
+      responses:
+        "200":
+          description: The viewer's marks as they now are.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ViewedFiles"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/branches/{branch}/description:
+    put:
+      operationId: describeBranch
+      summary: >-
+        Replaces what the branch says of itself, its Markdown description, for the viewer, and answers it rendered;
+        takes repo.push. The change names the version of the description it was made from in If-Match, or * for
+        whichever is there: without it, the answer is 428, and once it changed, 412. main merges into nothing and has no
+        description: 400 branch.default. An archived branch keeps its description, which reading it answers.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/branchName"
+        - $ref: "#/components/parameters/ifMatchDescription"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BranchDescriptionInput"
+      responses:
+        "200":
+          description: The branch's description as it now is.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/BranchDescription"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/branches/{branch}/review:
+    post:
+      operationId: requestReview
+      summary: >-
+        Asks one of the agents reviewing the branch's head, by its username in any case, for another review of it;
+        takes repo.push. It cancels that agent's open review task of the branch and queues a new one, which starts even
+        for a head pushed from outside the organization. A request without a body or a username asks the only agent
+        reviewing the head. A username no agent of the repository's or its organization's holds answers 404
+        agent.not_found, an agent none of whose reviewers takes the head, or a
+        request without a name for a head no agent reviews, 409 review.off, and a request without a name for a head that
+        more than one agent reviews 400 review.agent_required. Main's pushes are never reviewed.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/branchName"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewRequest"
+      responses:
+        "202":
+          description: The review, queued; Location names its task.
+          headers:
+            Location:
+              description: The review task's URL.
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/ReviewTask"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/branch-numbers/{number}:
+    get:
+      operationId: getNumberedBranch
+      x-visitor: true
+      summary: The repository's branch of a number, live or archived; takes repo.read. A branch's number is given when it is created and stays its own, whatever its name becomes and once it is archived, so kfirs/website#412 always names the same branch. The answer says how the branch is read, a live one by its name and an archived one by its ID. A number no branch has, or whose branch was deleted for good, answers 404.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/branchNumber"
+      responses:
+        "200":
+          description: The branch.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberedBranch"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/deleted-branches/{branch}:
+    get:
+      operationId: getDeletedBranch
+      deprecated: true
+      x-sunset: "2027-02-28"
+      summary: The repository's branch of a name archived last, which no live branch has, as a deleted branch; takes repo.read. A name no archived branch had, or a live branch has, answers 404. Deprecated, since a deleted branch is an archived one, which the repository's archived branches list and name by its ID; Link names it there.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/branchName"
+      responses:
+        "200":
+          description: The deleted branch, with the route's end announced.
+          headers:
+            Deprecation:
+              description: When the route was deprecated, as RFC 9745 says.
+              schema:
+                type: string
+            Sunset:
+              description: When the route goes, as RFC 8594 says.
+              schema:
+                type: string
+            Link:
+              description: The archived branch that takes its place, as rel="successor-version" (RFC 5829), relative to the API's base.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedBranch"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/archived-branches:
+    get:
+      operationId: listArchivedBranches
+      x-visitor: true
+      summary: A page of the repository's archived branches, the latest archived first; takes repo.read. A branch whose ref was removed is archived, out of Git with its record kept, and its ID names it for good. With If-None-Match and wait, it waits up to wait seconds for the page to change before it answers 304, so a client follows the page by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - name: name
+          in: query
+          description: Only the branches whose name holds this, ignoring case; every name when left out.
+          schema:
+            type: string
+            maxLength: 255
+        - name: person
+          in: query
+          description: Only the branches this principal archived, merged or wrote the head commit of, by ID; anyone's when left out.
+          schema:
+            type: string
+            format: uuid
+        - name: issue
+          in: query
+          description: Only the branches that work on the organization's issue of this number; every branch when left out.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: merged
+          in: query
+          description: Only the branches that merged at the head they were archived at (true), or that didn't (false); both when left out.
+          schema:
+            type: boolean
+        - name: since
+          in: query
+          description: Only the branches archived at this time or later; no bound when left out.
+          schema:
+            type: string
+            format: date-time
+        - name: until
+          in: query
+          description: Only the branches archived before this time, which comes after since; no bound when left out.
+          schema:
+            type: string
+            format: date-time
+        - name: cursor
+          in: query
+          description: Where the page starts, as the previous page's Link names it; the latest archived branch when left out. Opaque.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: How many branches the page holds at most.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The page's archived branches, the latest archived first.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Link:
+              description: The next page, as rel="next" (RFC 8288), relative to this page's URL; absent after the last page.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [branches, archivedCount]
+                properties:
+                  branches:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ArchivedBranch"
+                  archivedCount:
+                    type: integer
+                    description: How many archived branches the repository has, whatever the query keeps.
+        "304":
+          description: The page is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}:
+    get:
+      operationId: getArchivedBranch
+      x-visitor: true
+      summary: One of the repository's archived branches, by its ID, with the commit it was at, who archived it, when and why, and its last merge; takes repo.read. A live branch's ID answers 404. With If-None-Match and wait, it waits up to wait seconds for the branch, or the issue it worked on, to change before it answers 304, so a client follows the branch by asking again with the answer's ETag, which starts with the head it was archived at.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/archivedBranchID"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The archived branch.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArchivedBranch"
+        "304":
+          description: The branch is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    delete:
+      operationId: deleteArchivedBranch
+      summary: >-
+        Deletes the archived branch for good for the viewer: its record goes, its conversation, its issue link and the
+        Viewed marks on it, and nothing brings it back. Event branch.deleted keeps its name, its head, who deleted it
+        and when, which the organization's activity shows. What hangs from its commits stays with them, its reviews,
+        annotations and runs, and so do its deliveries and its agents' tasks, which name no branch any more; its commits
+        are still served by their SHAs, since Cobranch prunes nothing yet, and the audit log keeps a record of what was
+        deleted. Takes repo.manage, and answers 404 for an ID no archived branch of the repository has, a live branch's
+        included. It names the archived branch the viewer saw in If-Match, which refuses with 412 one archived at
+        another head since; without it, the answer is 428. A branch an agent task still works on answers 409
+        branch.tasks_at_work, naming the tasks, until they end. One archived branch at a time: no policy, push or other route
+        deletes one.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/archivedBranchID"
+        - $ref: "#/components/parameters/ifMatchArchivedBranch"
+      responses:
+        "204":
+          description: Deleted for good.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/restore:
+    post:
+      operationId: restoreBranch
+      summary: >-
+        Restores the archived branch for the viewer as the same branch, live again, and answers once Cobranch has
+        recorded a push that creates its ref at the head it was archived at: its ID, conversation, reviews and links are
+        the ones it had, its status is worked out again against today's main, its environments are delivered and jobs
+        a push triggers run. It comes back under the name it was archived with, or under name; a name a live branch has
+        answers 409 branch.name_taken. Takes repo.push; the push passes the name's merge requirements only for a viewer
+        with repo.bypass, and one it breaks a rule of answers 409 branch.refused. An ID no archived branch has, one
+        restored already included, answers 404 branch.not_found. It records the push on the Git server: an
+        installation without one answers 503.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/archivedBranchID"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RestoreInput"
+      responses:
+        "201":
+          description: The branch, live again.
+          headers:
+            Location:
+              $ref: "common.yaml#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestoredBranch"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        "503":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/diff:
+    get:
+      operationId: getArchivedBranchDiff
+      x-visitor: true
+      summary: >-
+        The archived branch's change as it was when archived: from the merge base of main's tip then and its head to
+        its head, or, for one that merged at its head, from main's tip before its merge, so it still shows what it
+        merged; takes repo.read. One archived while the repository had no main answers 400 branch.no_base. It reads the
+        Git server: an installation without one answers 503.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/archivedBranchID"
+        - $ref: "#/components/parameters/diffPaths"
+        - $ref: "#/components/parameters/diffWhitespace"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The archived branch's diff.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Diff"
+        "304":
+          description: The diff is still the one If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "503":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/diff-counts:
+    get:
+      operationId: getArchivedBranchDiffCounts
+      x-visitor: true
+      summary: >-
+        How much the archived branch's diff changes, without its files: the files and lines it adds and removes,
+        counted in full; takes repo.read. One archived while the repository had no main answers 400 branch.no_base. It
+        reads the Git server: an installation without one answers 503.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/archivedBranchID"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The archived branch's diff's counts.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiffCounts"
+        "304":
+          description: The counts are still the ones If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "503":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/branches/{branch}/merge:
+    post:
+      operationId: mergeBranch
+      summary: >-
+        Merges the branch into its base, main, past main's merge queue and its merge requirements, for the viewer, and
+        answers once Cobranch has recorded the merge as a push of main, which makes the branch merged once the push
+        worker processes it; takes repo.merge and repo.bypass. Every other merge goes through the merge queue, which a
+        branch joins when its auto-merge is turned on: a merge that doesn't ask to skip the queue answers 409
+        merge.queue_required. A head the branch has moved from, or a branch or a main that moved while Cobranch built
+        the merge, answers 409 branch.moved; a branch with nothing to merge, a fast-forward of one behind main and a
+        merge commit of one that conflicts with main answer 409 with codes of their own. It builds the merge on the Git
+        server: an installation without one answers 503.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/branchName"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MergeInput"
+      responses:
+        "200":
+          description: The merge, recorded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeResult"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        "503":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/branches/{branch}/auto-merge:
+    get:
+      operationId: getAutoMerge
+      summary: >-
+        The branch's auto-merge while it is on: who holds it, by what method it merges and since when; takes repo.read.
+        Cobranch merges the branch for its holder the moment it is Ready, as if they pressed Merge. While it is off the
+        answer is 404 auto_merge.off, and the branch's autoMergeEnded says why it last went off. Its ETag is its version,
+        which turning it off or taking it over names in If-Match.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/branchName"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The branch's auto-merge.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/AutoMerge"
+        "304":
+          description: The auto-merge is still the one If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    put:
+      operationId: enableAutoMerge
+      summary: >-
+        Turns the branch's auto-merge on for the viewer, who holds it, which adds the branch to main's merge queue: it
+        joins the moment it is Ready, at once when it is Ready already, and the queue merges it for them; takes
+        repo.merge. It never bypasses a requirement, even for a viewer with repo.bypass. A new auto-merge names If-None-Match * (201); taking over someone else's,
+        or changing the method, names its ETag in If-Match (200); without either, the answer is 428, and once it changed,
+        412. main merges into nothing, answering 409 branch.default; a branch with nothing to merge answers 409
+        branch.nothing_to_merge, and a fast-forward, which the merge queue doesn't make, 400 method.invalid. A push by
+        someone who may merge the branch leaves it on; anyone else's turns it off.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/branchName"
+        - $ref: "#/components/parameters/ifMatchAutoMerge"
+        - $ref: "#/components/parameters/ifNoneMatchAutoMerge"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AutoMergeInput"
+      responses:
+        "200":
+          description: The auto-merge, taken over or changed.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/AutoMerge"
+        "201":
+          description: The auto-merge, turned on.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/AutoMerge"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    delete:
+      operationId: disableAutoMerge
+      summary: >-
+        Turns the branch's auto-merge off, whoever holds it; takes repo.merge. It names the ETag it was decided on in
+        If-Match, or * for whichever is on: without it, the answer is 428, and once it changed, 412. An auto-merge that is
+        off answers 404 auto_merge.off. The branch's autoMergeEnded then says who turned it off.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/branchName"
+        - $ref: "#/components/parameters/ifMatchAutoMerge"
+      responses:
+        "204":
+          description: Turned off.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/commits:
+    get:
+      operationId: listCommits
+      x-visitor: true
+      summary: >-
+        A page of history, nearest first; takes repo.read. Along first parents, as git log --first-parent lists it, it
+        walks the commits pushes recorded, and a branch at no commit a push recorded has none. Along every parent, as
+        git log --date-order lists it (no commit before its children, the newest first among those the graph leaves
+        free), it reads the Git server (an installation without one answers 503) and leaves out any commit
+        no push recorded. A path's history follows every parent and holds the commits that changed what is there, as
+        git log -- path lists them. A query keeps the commits whose message holds it, and the first page counts the
+        whole history. With If-None-Match and wait, it waits up to wait seconds for the page to change, a push to the
+        branch, before it answers 304, so a client follows the page by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - name: branch
+          in: query
+          description: The branch whose history the page lists, without refs/heads/, unless ref names another start.
+          schema:
+            type: string
+            default: main
+        - name: ref
+          in: query
+          description: >-
+            Where the history starts instead of branch: a branch's or a tag's name, without refs/heads/ or refs/tags/,
+            or a commit's full name. A full name is tried first, then a branch, then a tag.
+          schema:
+            type: string
+        - name: path
+          in: query
+          description: >-
+            A file's or a directory's path from the repository's root, as names separated by /, whose history the page
+            lists: the commits that changed what is there, every parent followed. A path's history takes parents=all
+            or none, and parents=first is 400 parents.path.
+          schema:
+            type: string
+        - name: q
+          in: query
+          description: >-
+            Text the commits' messages hold, ignoring case, as git log -i -F --grep searches them: the page lists only
+            those commits. Up to 200 characters on one line, or 400 q.invalid.
+          schema:
+            type: string
+            maxLength: 200
+        - name: parents
+          in: query
+          description: Which parents of each commit the history follows, the first alone or every one; every one for a path's.
+          schema:
+            type: string
+            enum: [first, all]
+            default: first
+        - name: cursor
+          in: query
+          description: >-
+            Where the page starts, as the previous page's Link names it, in place of branch and ref; the start's commit
+            when left out. Opaque: every parent's cursor holds the commit the first page started from, so later pages
+            hold still while the branch moves on.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: How many commits the page holds at most.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The page's commits, nearest first, without their pushes.
+          headers:
+            ETag:
+              description: A strong entity tag of the page, which its commits and its next page's link fix.
+              required: true
+              schema:
+                type: string
+            Link:
+              description: The next page, as rel="next" (RFC 8288), relative to this page's URL; absent after the last page.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [commits]
+                properties:
+                  commits:
+                    type: array
+                    items:
+                      $ref: "common.yaml#/components/schemas/Commit"
+                  total:
+                    type: integer
+                    description: >-
+                      How many commits the whole history holds, the query's alone when it has one, as git rev-list
+                      --count counts them; on the first page only, the one without a cursor.
+        "304":
+          description: The page is still the one If-None-Match names.
+          headers:
+            ETag:
+              description: A strong entity tag of the page, which its commits and its next page's link fix.
+              required: true
+              schema:
+                type: string
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "503":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/commits/{sha}:
+    get:
+      operationId: getCommit
+      x-visitor: true
+      summary: One of the repository's commits by its full name, with the push that first brought it; takes repo.read.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/SHA"
+      responses:
+        "200":
+          description: The commit, with its push.
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Commit"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/commits/{sha}/annotations:
+    get:
+      operationId: listAnnotations
+      x-visitor: true
+      summary: The annotations principals set on one of the repository's commits, by name; takes repo.read. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/SHA"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The annotations.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [annotations]
+                properties:
+                  annotations:
+                    type: array
+                    items:
+                      $ref: "common.yaml#/components/schemas/Annotation"
+        "304":
+          description: The annotations are still those If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/commits/{sha}/annotations/{name}:
+    put:
+      operationId: setAnnotation
+      summary: Sets an annotation on one of the repository's commits for the viewer, or changes the one the viewer set there before; takes annotations.write. An annotation of that name that another principal set is refused, naming them, until it is deleted. A change names the ETag it was made from in If-Match, and a new annotation If-None-Match *; without either, the answer is 428.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/SHA"
+        - $ref: "#/components/parameters/annotation"
+        - $ref: "#/components/parameters/ifMatchAnnotation"
+        - $ref: "#/components/parameters/ifNoneMatchAnnotation"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnnotationInput"
+      responses:
+        "200":
+          description: The annotation as it now is.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Annotation"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    delete:
+      operationId: deleteAnnotation
+      summary: Deletes an annotation from one of the repository's commits, which frees its name there; takes annotations.write for the viewer's own, and annotations.delete_any for another principal's. The deletion names the ETag it was decided on in If-Match; without it, the answer is 428.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/SHA"
+        - $ref: "#/components/parameters/annotation"
+        - $ref: "#/components/parameters/ifMatchAnnotation"
+      responses:
+        "204":
+          description: Deleted.
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/commits/{sha}/diff:
+    get:
+      operationId: getCommitDiff
+      x-visitor: true
+      summary: >-
+        The commit's change against its first parent, or against the empty tree when it has none; takes repo.read.
+        It reads the Git server: an installation without one answers 503.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/SHA"
+        - $ref: "#/components/parameters/diffPaths"
+        - $ref: "#/components/parameters/diffWhitespace"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The commit's diff.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Diff"
+        "304":
+          description: The diff is still the one If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "503":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/branches/{branch}/jobs/{job}/runs:
+    post:
+      operationId: runJob
+      summary: Starts a job that the branch's head declares with a manual trigger, at that head, for the viewer; takes jobs.run. A job without a manual trigger answers 409 job.not_manual, and one whose run at the head hasn't ended 409 run.active.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/branchName"
+        - $ref: "#/components/parameters/jobName"
+      responses:
+        "201":
+          description: The run, queued; Location names it.
+          headers:
+            Location:
+              description: The run's URL.
+              required: true
+              schema:
+                type: string
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/Run"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/tags:
+    get:
+      operationId: listTags
+      x-visitor: true
+      summary: The repository's tags, by name, each with the object it names; takes repo.read.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+      responses:
+        "200":
+          description: The tags.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tags]
+                properties:
+                  tags:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Tag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/tree:
+    get:
+      operationId: getTree
+      x-visitor: true
+      summary: >-
+        The directory at a path of the commit a ref names, its directories first and then its files, each by name, with
+        its README; takes repo.read. It reads the Git server: an installation without one answers 503.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/ref"
+        - $ref: "#/components/parameters/path"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The directory.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tree"
+        "304":
+          description: The directory is still the one If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "503":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/tree/commits:
+    get:
+      operationId: getTreeCommits
+      x-visitor: true
+      summary: >-
+        What last changed the directory at a path of the commit a ref names, for a listing of its entries to show beside
+        each: how many commits changed it, the latest of them, and the latest that changed each of its entries, as git
+        log -- path lists them; takes repo.read. It reads the Git server: an installation without one answers 503.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/ref"
+        - $ref: "#/components/parameters/path"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: What last changed the directory.
+          headers:
+            ETag:
+              description: A strong entity tag of the answer, which its commits, their annotations and reviews fix.
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TreeCommits"
+        "304":
+          description: The answer is still the one If-None-Match names.
+          headers:
+            ETag:
+              description: A strong entity tag of the answer, which its commits, their annotations and reviews fix.
+              required: true
+              schema:
+                type: string
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "503":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/paths:
+    get:
+      operationId: getPaths
+      x-visitor: true
+      summary: >-
+        The path of every file and symlink in the commit a ref names, for a viewer to find a file by its path, in the
+        order Git keeps them, up to 50,000 of them; takes repo.read. It reads the Git server: an installation without
+        one answers 503.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/ref"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The paths.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Paths"
+        "304":
+          description: The paths are still the ones If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "503":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/blob:
+    get:
+      operationId: getBlob
+      x-visitor: true
+      summary: >-
+        The file or symlink at a path of the commit a ref names: whether it is binary and, when it isn't, its text up to
+        1 MiB; takes repo.read. Its bytes are at raw. It reads the Git server: an installation without one answers 503.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/ref"
+        - name: path
+          in: query
+          required: true
+          description: The file's path from the repository's root, as names separated by /.
+          schema:
+            type: string
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The file.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/File"
+        "304":
+          description: The file is still the one If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "503":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/blame:
+    get:
+      operationId: getBlame
+      x-visitor: true
+      summary: >-
+        Which commit last changed each line of the file at a path of the commit a ref names, as git blame tells it, for
+        the file's page to show beside its lines; takes repo.read. Only a file whose text blob shows has one: a symlink,
+        a binary file or one over 1 MiB is a 400 whose code is path.text. It reads the Git server: an installation
+        without one answers 503.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/ref"
+        - name: path
+          in: query
+          required: true
+          description: The file's path from the repository's root, as names separated by /.
+          schema:
+            type: string
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The file's lines in runs, each with the commit that last changed it.
+          headers:
+            ETag:
+              description: A strong entity tag of the answer, which its commits, their annotations and reviews fix.
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Blame"
+        "304":
+          description: The answer is still the one If-None-Match names.
+          headers:
+            ETag:
+              description: A strong entity tag of the answer, which its commits, their annotations and reviews fix.
+              required: true
+              schema:
+                type: string
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "503":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/markdown-diff:
+    get:
+      operationId: getMarkdownDiff
+      x-visitor: true
+      summary: >-
+        The change of the Markdown file at a path between two commits, rendered as one document with what was added,
+        removed and changed marked on it, for a diff to show beside the file's lines; takes repo.read. A file only one
+        of the commits holds renders whole, without marks, and one neither holds is a 404. Only a Markdown file whose
+        text blob shows has one: another file's path is a 400 whose code is path.markdown, and a symlink, a binary file
+        or one over 1 MiB a 400 whose code is path.text. It reads the Git server: an installation without one
+        answers 503 git.unavailable, and one that renders no Markdown 503 markdown.unavailable.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - name: base
+          in: query
+          description: >-
+            The commit the change starts from, as ref names one; left out for a file added against nothing, such as a
+            first commit's.
+          schema:
+            type: string
+        - name: head
+          in: query
+          required: true
+          description: The commit the change ends at, as ref names one.
+          schema:
+            type: string
+        - name: path
+          in: query
+          required: true
+          description: The file's path at head from the repository's root, as names separated by /.
+          schema:
+            type: string
+        - name: oldPath
+          in: query
+          description: The file's path at base, for a file the change renamed; left out for the same path.
+          schema:
+            type: string
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The file's change, rendered.
+          headers:
+            ETag:
+              description: A strong entity tag of the answer, which its commits and paths fix.
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarkdownDiff"
+        "304":
+          description: The answer is still the one If-None-Match names.
+          headers:
+            ETag:
+              description: A strong entity tag of the answer, which its commits and paths fix.
+              required: true
+              schema:
+                type: string
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "503":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/html-diff:
+    post:
+      operationId: diffHTML
+      x-visitor: true
+      summary: >-
+        What changed between two HTML documents, one page of the repository before and after a change, marked as
+        getMarkdownDiff marks a Markdown file's; takes repo.read, and keeps nothing. It is for a page the API can't
+        render, such as an MDX one, whose own code runs only in its viewer's browser. The documents are too long for an
+        address, so they come in the body. The answer holds what they held, sanitized no further: sanitize it before
+        showing it. A document over 1 MiB is a 400 whose code is html.too_long, one that nests over 100 elements a 400
+        whose code is html.too_deep, and an installation that renders no Markdown answers 503 markdown.unavailable. What
+        is too long to compare inside shows removed and added whole.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HTMLDiffInput"
+      responses:
+        "200":
+          description: The change, marked.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTMLDiff"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "503":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/raw:
+    get:
+      operationId: getRaw
+      x-visitor: true
+      summary: >-
+        The bytes of the file or symlink at a path of the commit a ref names, served as nothing that runs: an image as
+        its type, text as text/plain, anything else as an attachment; takes repo.read. It reads the Git server: an
+        installation without one answers 503.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "#/components/parameters/ref"
+        - name: path
+          in: query
+          required: true
+          description: The file's path from the repository's root, as names separated by /.
+          schema:
+            type: string
+        - name: download
+          in: query
+          description: Whether to answer the bytes as an attachment, whatever they are.
+          schema:
+            type: boolean
+            default: false
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The bytes.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Cache-Control:
+              $ref: "#/components/headers/RawCacheControl"
+            Content-Disposition:
+              description: attachment, with the file's name, for anything but an image or text, or when download is true.
+              schema:
+                type: string
+            Content-Security-Policy:
+              description: Lets the bytes load images of their own origin and data URLs alone, and sandboxes them, so an HTML or SVG file runs nothing.
+              required: true
+              schema:
+                type: string
+            X-Content-Type-Options:
+              description: nosniff, so no browser takes the bytes for another type.
+              required: true
+              schema:
+                type: string
+            Cross-Origin-Resource-Policy:
+              description: same-site, so only the installation's own pages embed the bytes.
+              required: true
+              schema:
+                type: string
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "304":
+          description: The bytes are still those If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Cache-Control:
+              $ref: "#/components/headers/RawCacheControl"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "503":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+components:
+  parameters:
+    branchNumber:
+      name: number
+      in: path
+      required: true
+      description: The branch's number in its repository, such as 412 for kfirs/website#412.
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+    jobName:
+      name: job
+      in: path
+      required: true
+      description: The job's name in /cobranch.yaml, a slash in it escaped, as ci%2Fbuild.
+      schema:
+        type: string
+    annotation:
+      name: name
+      in: path
+      required: true
+      description: The annotation's name, such as ci/build; a slash in it travels escaped, as ci%2Fbuild.
+      x-go-name: Name
+      schema:
+        type: string
+    ifMatchAnnotation:
+      name: If-Match
+      in: header
+      description: The ETag of the annotation the change was made from, which refuses with 412 one made meanwhile, or one that isn't there; * names whichever is there.
+      schema:
+        type: string
+    ifMatchBranch:
+      name: If-Match
+      in: header
+      description: The head the viewer saw, quoted, such as "4b825dc642cb6eb9a060e54bf8d69288fbee4904", or the ETag a read of the branch answered, which starts with it, which refuses with 412 a branch that moved from it; * archives the branch wherever it is, at its new head when it moves meanwhile, and answers 412 only once it kept moving.
+      schema:
+        type: string
+    ifMatchArchivedBranch:
+      name: If-Match
+      in: header
+      description: The ETag a read of the archived branch answered, which starts with the head it was archived at, or that head alone, quoted, which refuses with 412 a branch archived at another head since; * deletes it at whatever head it has.
+      schema:
+        type: string
+    ifMatchDescription:
+      name: If-Match
+      in: header
+      description: The version of the description the change was made from, quoted, as its ETag; it refuses with 412 a change made meanwhile. * names whichever is there.
+      schema:
+        type: string
+    ifMatchAutoMerge:
+      name: If-Match
+      in: header
+      description: The version of the auto-merge the change was decided on, quoted, as its ETag; it refuses with 412 one changed meanwhile, or turned off. * names whichever is on.
+      schema:
+        type: string
+    ifNoneMatchAutoMerge:
+      name: If-None-Match
+      in: header
+      description: "*, to turn on an auto-merge that is off: one that is on refuses with 412."
+      schema:
+        type: string
+    ifMatchViewed:
+      name: If-Match
+      in: header
+      description: The ETag of the Viewed marks the change was made from, which refuses with 412 a change made meanwhile; * names whichever are there.
+      schema:
+        type: string
+    ifNoneMatchAnnotation:
+      name: If-None-Match
+      in: header
+      description: "*, to set an annotation that isn't there: one the viewer set refuses with 412, and another principal's with 409, as every change of it does."
+      schema:
+        type: string
+    ref:
+      name: ref
+      in: query
+      description: >-
+        The commit to read: a branch's or a tag's name, without refs/heads/ or refs/tags/, or a commit's full name. A
+        full name is tried first, then a branch, then a tag.
+      schema:
+        type: string
+        default: main
+    path:
+      name: path
+      in: query
+      description: The directory's path from the repository's root, as names separated by /; empty for the root.
+      schema:
+        type: string
+        default: ""
+    diffPaths:
+      name: path
+      in: query
+      description: >-
+        Holds the diff to these paths, as path=src&path=README.md: each a file's or a directory's, which holds every
+        file under it, from the repository's root and taken as it is, not as a pattern; at most 100. A file renamed into
+        them from elsewhere shows as added, and one renamed out of them as deleted. The whole diff when left out.
+      style: form
+      explode: true
+      schema:
+        type: array
+        maxItems: 100
+        items:
+          type: string
+    diffWhitespace:
+      name: whitespace
+      in: query
+      description: >-
+        How the diff takes changes of whitespace: show, as any change, or ignore, comparing lines as if they held no
+        whitespace, as git diff --ignore-all-space does: a line whose change is whitespace alone shows as unchanged, and
+        a file whose change is isn't listed or counted.
+      schema:
+        type: string
+        enum: [show, ignore]
+        default: show
+  headers:
+    RawCacheControl:
+      description: >-
+        private, max-age=31536000, immutable when the ref is the full name of the commit it resolved to, whose bytes
+        never change; private, no-cache, as every other answer, when it is a branch or a tag.
+      required: true
+      schema:
+        type: string
+  schemas:
+    MergeQueue:
+      type: object
+      description: A repository's merge queue.
+      required: [branches]
+      properties:
+        branches:
+          type: array
+          description: The branches whose auto-merge waits to merge into main, first in line first.
+          items:
+            $ref: "#/components/schemas/QueuedBranch"
+        candidate:
+          $ref: "#/components/schemas/QueueCandidate"
+    QueuedBranch:
+      type: object
+      description: A branch in a merge queue, queued at its head for its auto-merge's holder.
+      required: [name, head, holder, queuedAt, position]
+      properties:
+        name:
+          type: string
+        head:
+          type: string
+        holder:
+          $ref: "common.yaml#/components/schemas/Principal"
+        queuedAt:
+          type: string
+          format: date-time
+          description: When the branch joined the queue, which orders it.
+        position:
+          type: integer
+          description: Its place in the queue, from 1.
+    QueueCandidate:
+      type: object
+      description: The candidate a merge queue tests; left out while it tests none.
+      required: [number, branch, queued, head, commit, base, since, timeoutAt, annotations]
+      properties:
+        number:
+          type: integer
+          format: int64
+          description: Counts the repository's candidates from 1.
+        branch:
+          type: string
+          description: The hidden branch the candidate is on, such as cobranch/queue/17.
+        queued:
+          type: string
+          description: The name of the queued branch it tests.
+        head:
+          type: string
+          description: The queued branch's head that it merges.
+        commit:
+          type: string
+          description: The candidate's merge commit.
+        base:
+          type: string
+          description: The tip of main that it merges the branch into.
+        since:
+          type: string
+          format: date-time
+          description: When it was built.
+        timeoutAt:
+          type: string
+          format: date-time
+          description: When the queue ejects the branch unless every annotation main requires is Successful on the candidate.
+        annotations:
+          type: array
+          description: The annotations on the candidate's commit.
+          items:
+            $ref: "common.yaml#/components/schemas/Annotation"
+    AutoMergeInput:
+      type: object
+      description: Nothing an auto-merge still needs.
+      properties:
+        method:
+          $ref: "common.yaml#/components/schemas/MergeMethod"
+          deprecated: true
+          description: Deprecated. The merge queue merges every branch with a merge commit, so leave it out; fast_forward is refused.
+    ReviewRequest:
+      type: object
+      description: Which agent reviews a branch's head again.
+      properties:
+        agent:
+          type: string
+          description: The agent's username, in any case; left out, the only agent reviewing the head.
+    RestoreInput:
+      type: object
+      description: How to restore an archived branch.
+      properties:
+        name:
+          type: string
+          description: The name it lives under; left out, the name it was archived with.
+    RestoredBranch:
+      type: object
+      description: An archived branch brought back to life.
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The branch's ID, which it had while archived and before.
+        name:
+          type: string
+          description: The name it lives under.
+    ArchivedBranch:
+      type: object
+      description: >-
+        A branch whose ref was removed: out of Git, with the record of what it was kept. Its ID names it for good; its
+        name is free for a new branch, which is another branch. A visitor reads it without its commit while no live
+        branch or tag reaches its head.
+      required: [id, number, name, head, createdAt, archivedAt, cause, merged]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int32
+          description: Its running number in the repository, which it had while it was live and keeps for good.
+        name:
+          type: string
+          description: Its name, without refs/heads/.
+        head:
+          type: string
+          description: The object it was at when archived, which Cobranch keeps.
+        commit:
+          $ref: "common.yaml#/components/schemas/Commit"
+        createdAt:
+          type: string
+          format: date-time
+        archivedAt:
+          type: string
+          format: date-time
+        archivedBy:
+          description: Who archived it, a person or Cobranch by the policy of main's /cobranch.yaml; left out when no one was recorded, or once they are gone.
+          allOf:
+            - $ref: "common.yaml#/components/schemas/Principal"
+        cause:
+          $ref: "#/components/schemas/ArchiveCause"
+        base:
+          type: string
+          description: main's tip when it was archived, which a branch archived unmerged shows its changes against; left out when the repository had no main then.
+        aheadCount:
+          type: integer
+          description: How many commits it had that main lacked when it was archived; left out when no push worked it out.
+        merged:
+          type: boolean
+          description: Whether it merged at the head it was archived at.
+        merge:
+          $ref: "common.yaml#/components/schemas/BranchMerge"
+        issues:
+          type: array
+          description: >-
+            The issues it worked on, for getArchivedBranch, as getBranch lists a live branch's. A list of branches leaves
+            it out.
+          items:
+            $ref: "common.yaml#/components/schemas/BranchIssue"
+        description:
+          $ref: "common.yaml#/components/schemas/BranchDescription"
+        autoMergeEnded:
+          $ref: "common.yaml#/components/schemas/AutoMergeEnded"
+        stops:
+          $ref: "common.yaml#/components/schemas/BranchStops"
+    BranchDescriptionInput:
+      type: object
+      description: A branch's new description.
+      required: [description]
+      properties:
+        description:
+          type: string
+          maxLength: 65536
+          description: The description in Markdown, at most 65,536 characters; empty to have none.
+    ArchiveCause:
+      type: string
+      description: >-
+        Why a branch was archived: someone asked Cobranch to (request), a client's push deleted its ref (push), or
+        Cobranch archived it by the policy of main's /cobranch.yaml, for having merged at its head (merged) or for
+        nobody having pushed to it, written in its conversation or reviewed its head for long enough (inactive).
+      enum: [request, push, merged, inactive]
+    DeletedBranch:
+      type: object
+      description: The latest deletion of a branch of a name, which keeps what it was at and its merge.
+      required: [name, head, createdAt, deletedAt]
+      deprecated: true
+      properties:
+        name:
+          type: string
+          description: Its name, without refs/heads/.
+        head:
+          type: string
+          description: The object it was at when deleted.
+        commit:
+          $ref: "common.yaml#/components/schemas/Commit"
+        createdAt:
+          type: string
+          format: date-time
+        deletedAt:
+          type: string
+          format: date-time
+        deletedBy:
+          $ref: "common.yaml#/components/schemas/Principal"
+        merge:
+          $ref: "common.yaml#/components/schemas/BranchMerge"
+    MergeInput:
+      type: object
+      description: How to merge a branch into its base.
+      properties:
+        head:
+          type: string
+          description: The head the requester saw; the merge is refused once the branch moved from it.
+        method:
+          $ref: "common.yaml#/components/schemas/MergeMethod"
+        skipQueue:
+          type: boolean
+          description: Merges past main's merge queue, for a requester holding repo.bypass; a merge without it is refused.
+    MergeResult:
+      type: object
+      description: A merge Cobranch recorded as a push of its base.
+      required: [base, head, commitSHA]
+      properties:
+        base:
+          type: string
+          description: The branch merged into, main.
+        head:
+          type: string
+          description: The head merged.
+        commitSHA:
+          type: string
+          description: The commit the base is at now, the merge commit or, for a fast-forward, the head.
+    NumberedBranch:
+      type: object
+      description: >-
+        The branch of a number, live or archived. A live one is read at branches/{name}, an archived one at
+        archived-branches/{archivedBranchID}.
+      required: [number, id, name, archived]
+      properties:
+        number:
+          type: integer
+          format: int32
+          description: Its running number in the repository.
+        id:
+          type: string
+          format: uuid
+          description: The branch's ID, which outlives its name.
+        name:
+          type: string
+          description: Its name, without refs/heads/; an archived branch's name may belong to a live one by now.
+        archived:
+          type: boolean
+          description: Whether it is archived.
+    AnnotationInput:
+      type: object
+      description: What a principal sets an annotation to.
+      required: [status]
+      properties:
+        status:
+          $ref: "common.yaml#/components/schemas/AnnotationStatus"
+        summary:
+          type: string
+          description: At most 500 characters.
+        link:
+          type: string
+          description: Where its details are, an absolute http or https URL of at most 2048 bytes; none when left out or empty.
+    GitCredentialInput:
+      type: object
+      description: What a Git credential lets its holder do on its repository.
+      properties:
+        access:
+          type: string
+          enum: [read, write]
+          default: read
+          description: read clones and fetches; write pushes too.
+    GitCredential:
+      type: object
+      description: A Git credential, a password for one repository's Git over HTTPS that acts as whoever asked for it, shown here and never again.
+      required: [username, password, expiresAt, url]
+      properties:
+        username:
+          type: string
+          description: The username to give Git, the caller's; Cobranch takes any.
+        password:
+          type: string
+          description: The credential, to give Git as its password.
+        expiresAt:
+          type: string
+          format: date-time
+          description: When it stops working, an hour after it was made at most; ask for another then.
+        url:
+          type: string
+          description: The repository's Git URL, to clone, fetch and push with the username and password.
+    Tag:
+      type: object
+      description: One of a repository's tags and the object it names, a commit or an annotated tag.
+      required: [name, target]
+      properties:
+        name:
+          type: string
+          description: Its name, without refs/tags/.
+        target:
+          type: string
+          description: The object it names.
+    Tree:
+      type: object
+      description: A directory at a commit.
+      required: [commitSHA, path, sha, entries]
+      properties:
+        commitSHA:
+          type: string
+          description: The commit the ref resolved to, which every link to the directory's files may pin.
+        path:
+          type: string
+          description: Its path from the repository's root; empty for the root.
+        sha:
+          type: string
+          description: Its tree's object.
+        entries:
+          type: array
+          description: Its directories and submodules first, then its files and symlinks, each by name.
+          items:
+            $ref: "#/components/schemas/TreeEntry"
+        readme:
+          $ref: "#/components/schemas/File"
+          description: >-
+            Its README, when it holds one: the first, whatever its case, of README.md, README.markdown, README.mdown,
+            README.mkd, README.mkdn, README.txt and README, unless it is binary; Markdown comes rendered.
+    TreeCommits:
+      type: object
+      description: >-
+        What last changed a directory at a commit. A commit no push recorded is left out, and so is an entry nobody
+        changed in the 10,000 commits the walk reads from the newest.
+      required: [commitSHA, path, count, entries, commits]
+      properties:
+        commitSHA:
+          type: string
+          description: The commit the ref resolved to.
+        path:
+          type: string
+          description: The directory's path from the repository's root; empty for the root.
+        count:
+          type: integer
+          description: How many commits reachable from the commit changed the directory, every commit for the root.
+        latestSHA:
+          type: string
+          description: The latest commit that changed the directory, one of commits.
+        entries:
+          type: object
+          description: The latest commit that changed each of the directory's entries, by the entry's name, each one of commits.
+          additionalProperties:
+            type: string
+        commits:
+          type: array
+          description: Every commit latest and entries name, once, the most recently committed first.
+          items:
+            $ref: "common.yaml#/components/schemas/Commit"
+    Paths:
+      type: object
+      description: The path of every file and symlink in a commit's tree, without its submodules'.
+      required: [commitSHA, paths, truncated]
+      properties:
+        commitSHA:
+          type: string
+          description: The commit the ref resolved to.
+        paths:
+          type: array
+          description: The paths from the repository's root, in the order Git keeps them, up to 50,000 of them.
+          items:
+            type: string
+        truncated:
+          type: boolean
+          description: Whether the tree holds more paths than paths lists.
+    Blame:
+      type: object
+      description: >-
+        Which commit last changed each line of a file at a commit. A run whose commit no push recorded keeps its name,
+        with no commit of commits to show.
+      required: [commitSHA, path, ranges, commits]
+      properties:
+        commitSHA:
+          type: string
+          description: The commit the ref resolved to.
+        path:
+          type: string
+          description: The file's path from the repository's root.
+        ranges:
+          type: array
+          description: The file's lines in runs, in order, each the lines one commit last changed.
+          items:
+            $ref: "#/components/schemas/BlameRange"
+        commits:
+          type: array
+          description: Every commit a push recorded of those ranges name, once, the most recently committed first.
+          items:
+            $ref: "common.yaml#/components/schemas/Commit"
+    BlameRange:
+      type: object
+      description: A run of a file's lines that one commit last changed.
+      required: [sha, start, lines]
+      properties:
+        sha:
+          type: string
+          description: The commit's full name.
+        start:
+          type: integer
+          description: The run's first line, counted from 1.
+        lines:
+          type: integer
+          description: How many lines the run holds.
+    MarkdownDiff:
+      type: object
+      description: >-
+        The change of a Markdown file between two commits, rendered as one document: the new one, sanitized as a file's
+        html, with what the change added, removed and changed marked by classes no document's own HTML keeps.
+      required: [path, oldPath, html, changed]
+      properties:
+        baseSHA:
+          type: string
+          description: The commit base resolved to; absent when base was left out or its commit doesn't hold the file.
+        headSHA:
+          type: string
+          description: The commit head resolved to; absent when its commit doesn't hold the file.
+        path:
+          type: string
+          description: The file's path at head from the repository's root.
+        oldPath:
+          type: string
+          description: The file's path at base; path's unless the change renamed the file.
+        html:
+          type: string
+          description: >-
+            The document: class md-added on what only the new file holds (a block, or an ins around words), md-removed
+            on what only the old one held (a block, or a del around words), and md-changed on a block whose words
+            differ and on a link whose target does, its title naming the old one. A stretch of two or more blocks the
+            change left alone, past the one beside each change, is folded in a details element of class md-fold, whose
+            summary counts them. A file only one commit holds has no marks and no folds.
+        changed:
+          type: boolean
+          description: >-
+            Whether the rendered document changed: false when the change shows only in the file's source, such as
+            rewrapped lines.
+    HTMLDiffInput:
+      type: object
+      description: >-
+        One page's HTML before and after a change, at most 1 MiB each, as a browser writes it (innerHTML): every element
+        but a void one with its end tag.
+      required: [oldHTML, newHTML]
+      properties:
+        oldHTML:
+          type: string
+          description: The page before the change.
+        newHTML:
+          type: string
+          description: The page after the change.
+    HTMLDiff:
+      type: object
+      description: The change of one page between two HTML documents, as one document.
+      required: [html, changed]
+      properties:
+        html:
+          type: string
+          description: >-
+            The document, marked and folded as MarkdownDiff's html is. The marks' classes are taken off what the two
+            documents held, so every one of them is a mark.
+        changed:
+          type: boolean
+          description: >-
+            Whether the two documents read differently; false when they differ in white space alone, and leaves html
+            without marks or folds.
+    TreeEntry:
+      type: object
+      description: One of a directory's entries.
+      required: [name, path, kind, mode, sha]
+      properties:
+        name:
+          type: string
+        path:
+          type: string
+          description: Its path from the repository's root.
+        kind:
+          type: string
+          description: A directory, a file, a symlink, or a submodule, which pins a commit of another repository.
+          enum: [tree, blob, symlink, submodule]
+        mode:
+          type: string
+          description: Its mode as Git writes it, such as 100644, 100755 or 040000.
+        sha:
+          type: string
+          description: The object it names; a submodule's is the commit it pins.
+        size:
+          type: integer
+          format: int64
+          description: A file's or a symlink's size in bytes.
+    ViewedFiles:
+      type: object
+      description: A person's Viewed marks on a branch's files.
+      required: [files]
+      properties:
+        files:
+          type: object
+          description: Each marked file's mark, by its path.
+          additionalProperties:
+            $ref: "#/components/schemas/ViewedMark"
+    ViewedMark:
+      type: object
+      description: >-
+        A file marked Viewed: the object of its content when it was marked, which a file changed since no longer has,
+        and when.
+      required: [viewedAt]
+      properties:
+        object:
+          type: string
+          description: The object's full name; left out for a file the branch deletes.
+        viewedAt:
+          type: string
+          format: date-time
+    ViewedFilesPatch:
+      type: object
+      description: What changes a person's Viewed marks, as a merge patch; a file left out keeps its mark, or its lack of one.
+      properties:
+        files:
+          type: object
+          description: >-
+            By path, {"object": …} to mark a file at its object, {} to mark a file the branch deletes, or null to take
+            a file's mark off.
+          additionalProperties:
+            type: [object, "null"]
+            properties:
+              object:
+                type: string
+    Diff:
+      type: object
+      description: >-
+        A change from one commit to another, up to the limits of a diff: at most 3000 files, 20000 lines and 4 MiB of
+        hunks' text in all, 5000 lines and 1 MiB in one file, and 64 KiB in one line. Past them it lists what it left
+        out rather than show it.
+      required: [head, files, filesLeftOut, additions, deletions]
+      properties:
+        base:
+          type: string
+          description: >-
+            The commit it runs from: a commit's first parent, or a branch's merge base with its base's tip. Absent
+            when it runs from the empty tree, for a root commit or a branch that shares no history with its base.
+        baseTip:
+          type: string
+          description: >-
+            A branch's base's tip, or a Merged branch's base's tip before its merge, which its merge base is reckoned
+            from; absent for a commit.
+        head:
+          type: string
+          description: The commit it runs to.
+        files:
+          type: array
+          description: The files it changes, in Git's order, by path.
+          items:
+            $ref: "#/components/schemas/FileDiff"
+        filesLeftOut:
+          type: integer
+          description: How many files it changes past the 3000 it lists.
+        additions:
+          type: integer
+          description: The lines it adds, in every file it changes, those it left out included.
+        deletions:
+          type: integer
+          description: The lines it removes, in every file it changes, those it left out included.
+    DiffCounts:
+      type: object
+      description: How much a diff changes, without its files, counted in full whatever the limits of a diff.
+      required: [head, fileCount, additions, deletions]
+      properties:
+        base:
+          type: string
+          description: >-
+            The commit it runs from: a branch's merge base with its base's tip. Absent when the branch shares no
+            history with its base, so the diff runs from the empty tree.
+        baseTip:
+          type: string
+          description: >-
+            The branch's base's tip, or a Merged branch's base's tip before its merge, which its merge base is
+            reckoned from.
+        head:
+          type: string
+          description: The commit it runs to.
+        fileCount:
+          type: integer
+          description: The files it changes.
+        additions:
+          type: integer
+          description: The lines it adds.
+        deletions:
+          type: integer
+          description: The lines it removes.
+    FileDiff:
+      type: object
+      description: One file's change.
+      required: [status, path, binary, additions, deletions, truncated, generated, hunks]
+      properties:
+        status:
+          type: string
+          description: What the change did to the file; type_changed is a path whose kind changed, such as a symlink that became a file.
+          enum: [added, modified, deleted, renamed, type_changed]
+        path:
+          type: string
+          description: Its path from the repository's root; a deleted file's old one.
+        oldPath:
+          type: string
+          description: The path it had before, for a renamed file.
+        oldMode:
+          type: string
+          description: Its mode before, as Git writes it; absent for an added file.
+        mode:
+          type: string
+          description: Its mode after; absent for a deleted file.
+        oldObject:
+          type: string
+          description: The object that held its content before; absent for an added file.
+        object:
+          type: string
+          description: The object that holds its content after, which a Viewed mark holds on to; absent for a deleted file.
+        binary:
+          type: boolean
+          description: Whether Git reads it as binary, which shows no lines.
+        additions:
+          type: integer
+        deletions:
+          type: integer
+        truncated:
+          type: boolean
+          description: >-
+            Whether its hunks were left out: it passes 5000 lines or 1 MiB of text, or holds a line past 64 KiB, or the
+            diff passed 20000 lines or 4 MiB before it. Its counts stay.
+        generated:
+          type: boolean
+          description: >-
+            Whether Cobranch recognizes it as generated, which review agents don't review: .gitattributes marks it
+            linguist-generated, or it is a package manager's lockfile, under vendor/ or node_modules/, or minified, or
+            one of its first lines is a comment that says @generated, or says both generated and do not edit. A file
+            that .gitattributes marks -linguist-generated is never generated.
+        hunks:
+          type: array
+          items:
+            $ref: "#/components/schemas/Hunk"
+    Hunk:
+      type: object
+      description: One run of a file's changes, with up to three lines around them.
+      required: [oldStart, oldLines, newStart, newLines, section, lines]
+      properties:
+        oldStart:
+          type: integer
+          description: Its first line in the old file, or the line before it when it spans none.
+        oldLines:
+          type: integer
+        newStart:
+          type: integer
+          description: Its first line in the new file, or the line before it when it spans none.
+        newLines:
+          type: integer
+        section:
+          type: string
+          description: The heading Git found above it, such as a function's; empty when it found none.
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiffLine"
+    DiffLine:
+      type: object
+      description: One of a hunk's lines, without its newline.
+      required: [kind, text]
+      properties:
+        kind:
+          type: string
+          enum: [context, added, removed]
+        oldLine:
+          type: integer
+          description: Its number in the old file; absent for an added line.
+        newLine:
+          type: integer
+          description: Its number in the new file; absent for a removed line.
+        text:
+          type: string
+        noNewline:
+          type: boolean
+          description: Present and true when the file ends on it without a newline.
+    File:
+      type: object
+      description: A file or a symlink at a commit, and its text when it isn't binary.
+      required: [commitSHA, path, name, kind, mode, sha, size, binary, truncated]
+      properties:
+        commitSHA:
+          type: string
+          description: The commit the ref resolved to.
+        path:
+          type: string
+          description: Its path from the repository's root.
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [blob, symlink]
+        mode:
+          type: string
+          description: Its mode as Git writes it, such as 100644 or 120000.
+        sha:
+          type: string
+          description: Its blob's object.
+        size:
+          type: integer
+          format: int64
+          description: Its size in bytes.
+        binary:
+          type: boolean
+          description: Whether it is binary, as Git judges a file (a NUL in its first 8000 bytes), or not UTF-8.
+        truncated:
+          type: boolean
+          description: Whether its text stops at 1 MiB, short of its size.
+        text:
+          type: string
+          description: Its text, up to 1 MiB, when it isn't binary; a symlink's is its target.
+        html:
+          type: string
+          description: >-
+            A Markdown file's text rendered as GitHub-flavoured Markdown, sanitized: no scripts, styles, frames, forms
+            or event handlers. Its relative links open the Console's pages at the same ref, its relative images load
+            this API's raw bytes at the commit, images from elsewhere stay at their URLs for the browser to load, and
+            its ids start with user-content-.

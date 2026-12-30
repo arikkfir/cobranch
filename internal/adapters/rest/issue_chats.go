@@ -3,6 +3,7 @@ package rest
 import (
 	"context"
 
+	"cobranch.dev/internal/adapters/rest/chatsapi"
 	"cobranch.dev/internal/services/chats"
 )
 
@@ -25,12 +26,12 @@ func (a api) issueChat(ctx context.Context, orgSlug string, number int) (chats.V
 }
 
 // ListIssueChatThreads lists a page of an issue's chat, and links the next.
-func (a api) ListIssueChatThreads(ctx context.Context, req ListIssueChatThreadsRequestObject) (ListIssueChatThreadsResponseObject, error) {
+func (a api) ListIssueChatThreads(ctx context.Context, req chatsapi.ListIssueChatThreadsRequestObject) (chatsapi.ListIssueChatThreadsResponseObject, error) {
 	v, subj, err := a.issueChat(ctx, req.Org, req.Number)
 	if err != nil {
 		return nil, err
 	}
-	out := ListIssueChatThreads200JSONResponse{}
+	out := chatsapi.ListIssueChatThreads200JSONResponse{}
 	out.Body.Threads, out.Body.UpdatesCursor, out.Headers.Link, err = a.chatPage(ctx, v, subj, req.Params.Cursor, req.Params.Limit)
 	if err != nil {
 		return nil, err
@@ -39,7 +40,7 @@ func (a api) ListIssueChatThreads(ctx context.Context, req ListIssueChatThreadsR
 }
 
 // StartIssueChatThread starts a thread on an issue's chat for the viewer.
-func (a api) StartIssueChatThread(ctx context.Context, req StartIssueChatThreadRequestObject) (StartIssueChatThreadResponseObject, error) {
+func (a api) StartIssueChatThread(ctx context.Context, req chatsapi.StartIssueChatThreadRequestObject) (chatsapi.StartIssueChatThreadResponseObject, error) {
 	v, subj, err := a.issueChat(ctx, req.Org, req.Number)
 	if err != nil {
 		return nil, err
@@ -48,11 +49,11 @@ func (a api) StartIssueChatThread(ctx context.Context, req StartIssueChatThreadR
 	if err != nil {
 		return nil, err
 	}
-	return StartIssueChatThread201JSONResponse{Body: body, Headers: StartIssueChatThread201ResponseHeaders{ETag: tag, Location: location}}, nil
+	return chatsapi.StartIssueChatThread201JSONResponse{Body: body, Headers: chatsapi.StartIssueChatThread201ResponseHeaders{ETag: tag, Location: location}}, nil
 }
 
 // GetIssueChatThread answers one of an issue's chat threads with its messages.
-func (a api) GetIssueChatThread(ctx context.Context, req GetIssueChatThreadRequestObject) (GetIssueChatThreadResponseObject, error) {
+func (a api) GetIssueChatThread(ctx context.Context, req chatsapi.GetIssueChatThreadRequestObject) (chatsapi.GetIssueChatThreadResponseObject, error) {
 	v, subj, err := a.issueChat(ctx, req.Org, req.Number)
 	if err != nil {
 		return nil, err
@@ -62,13 +63,13 @@ func (a api) GetIssueChatThread(ctx context.Context, req GetIssueChatThreadReque
 		return nil, err
 	}
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetIssueChatThread304Response{Headers: GetIssueChatThread304ResponseHeaders{ETag: tag}}, nil
+		return chatsapi.GetIssueChatThread304Response{Headers: chatsapi.GetIssueChatThread304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetIssueChatThread200JSONResponse{Body: body, Headers: GetIssueChatThread200ResponseHeaders{ETag: tag}}, nil
+	return chatsapi.GetIssueChatThread200JSONResponse{Body: body, Headers: chatsapi.GetIssueChatThread200ResponseHeaders{ETag: tag}}, nil
 }
 
 // UpdateIssueChatThread resolves one of an issue's chat threads, or opens it again.
-func (a api) UpdateIssueChatThread(ctx context.Context, req UpdateIssueChatThreadRequestObject) (UpdateIssueChatThreadResponseObject, error) {
+func (a api) UpdateIssueChatThread(ctx context.Context, req chatsapi.UpdateIssueChatThreadRequestObject) (chatsapi.UpdateIssueChatThreadResponseObject, error) {
 	v, subj, err := a.issueChat(ctx, req.Org, req.Number)
 	if err != nil {
 		return nil, err
@@ -77,11 +78,11 @@ func (a api) UpdateIssueChatThread(ctx context.Context, req UpdateIssueChatThrea
 	if err != nil {
 		return nil, err
 	}
-	return UpdateIssueChatThread200JSONResponse{Body: body, Headers: UpdateIssueChatThread200ResponseHeaders{ETag: tag}}, nil
+	return chatsapi.UpdateIssueChatThread200JSONResponse{Body: body, Headers: chatsapi.UpdateIssueChatThread200ResponseHeaders{ETag: tag}}, nil
 }
 
 // PostIssueChatMessage posts a message to one of an issue's chat threads for the viewer.
-func (a api) PostIssueChatMessage(ctx context.Context, req PostIssueChatMessageRequestObject) (PostIssueChatMessageResponseObject, error) {
+func (a api) PostIssueChatMessage(ctx context.Context, req chatsapi.PostIssueChatMessageRequestObject) (chatsapi.PostIssueChatMessageResponseObject, error) {
 	v, subj, err := a.issueChat(ctx, req.Org, req.Number)
 	if err != nil {
 		return nil, err
@@ -90,11 +91,11 @@ func (a api) PostIssueChatMessage(ctx context.Context, req PostIssueChatMessageR
 	if err != nil {
 		return nil, err
 	}
-	return PostIssueChatMessage201JSONResponse{Body: body, Headers: PostIssueChatMessage201ResponseHeaders{ETag: tag, Location: location}}, nil
+	return chatsapi.PostIssueChatMessage201JSONResponse{Body: body, Headers: chatsapi.PostIssueChatMessage201ResponseHeaders{ETag: tag, Location: location}}, nil
 }
 
 // GetIssueChatMessage answers one of the messages of one of an issue's chat threads.
-func (a api) GetIssueChatMessage(ctx context.Context, req GetIssueChatMessageRequestObject) (GetIssueChatMessageResponseObject, error) {
+func (a api) GetIssueChatMessage(ctx context.Context, req chatsapi.GetIssueChatMessageRequestObject) (chatsapi.GetIssueChatMessageResponseObject, error) {
 	v, subj, err := a.issueChat(ctx, req.Org, req.Number)
 	if err != nil {
 		return nil, err
@@ -104,13 +105,13 @@ func (a api) GetIssueChatMessage(ctx context.Context, req GetIssueChatMessageReq
 		return nil, err
 	}
 	if matches(req.Params.IfNoneMatch, tag) {
-		return GetIssueChatMessage304Response{Headers: GetIssueChatMessage304ResponseHeaders{ETag: tag}}, nil
+		return chatsapi.GetIssueChatMessage304Response{Headers: chatsapi.GetIssueChatMessage304ResponseHeaders{ETag: tag}}, nil
 	}
-	return GetIssueChatMessage200JSONResponse{Body: body, Headers: GetIssueChatMessage200ResponseHeaders{ETag: tag}}, nil
+	return chatsapi.GetIssueChatMessage200JSONResponse{Body: body, Headers: chatsapi.GetIssueChatMessage200ResponseHeaders{ETag: tag}}, nil
 }
 
 // EditIssueChatMessage changes the body of one of the viewer's messages on an issue.
-func (a api) EditIssueChatMessage(ctx context.Context, req EditIssueChatMessageRequestObject) (EditIssueChatMessageResponseObject, error) {
+func (a api) EditIssueChatMessage(ctx context.Context, req chatsapi.EditIssueChatMessageRequestObject) (chatsapi.EditIssueChatMessageResponseObject, error) {
 	v, subj, err := a.issueChat(ctx, req.Org, req.Number)
 	if err != nil {
 		return nil, err
@@ -119,11 +120,11 @@ func (a api) EditIssueChatMessage(ctx context.Context, req EditIssueChatMessageR
 	if err != nil {
 		return nil, err
 	}
-	return EditIssueChatMessage200JSONResponse{Body: body, Headers: EditIssueChatMessage200ResponseHeaders{ETag: tag}}, nil
+	return chatsapi.EditIssueChatMessage200JSONResponse{Body: body, Headers: chatsapi.EditIssueChatMessage200ResponseHeaders{ETag: tag}}, nil
 }
 
 // DeleteIssueChatMessage deletes a message on an issue, keeping its place in its thread.
-func (a api) DeleteIssueChatMessage(ctx context.Context, req DeleteIssueChatMessageRequestObject) (DeleteIssueChatMessageResponseObject, error) {
+func (a api) DeleteIssueChatMessage(ctx context.Context, req chatsapi.DeleteIssueChatMessageRequestObject) (chatsapi.DeleteIssueChatMessageResponseObject, error) {
 	v, subj, err := a.issueChat(ctx, req.Org, req.Number)
 	if err != nil {
 		return nil, err
@@ -131,11 +132,11 @@ func (a api) DeleteIssueChatMessage(ctx context.Context, req DeleteIssueChatMess
 	if err := a.deleteMessage(ctx, v, subj, req.ThreadID, req.MessageID, req.Params.IfMatch); err != nil {
 		return nil, err
 	}
-	return DeleteIssueChatMessage204Response{}, nil
+	return chatsapi.DeleteIssueChatMessage204Response{}, nil
 }
 
 // ListIssueChatUpdates lists the changes to an issue's chat after a cursor, waiting for one when there is none yet.
-func (a api) ListIssueChatUpdates(ctx context.Context, req ListIssueChatUpdatesRequestObject) (ListIssueChatUpdatesResponseObject, error) {
+func (a api) ListIssueChatUpdates(ctx context.Context, req chatsapi.ListIssueChatUpdatesRequestObject) (chatsapi.ListIssueChatUpdatesResponseObject, error) {
 	v, subj, err := a.issueChat(ctx, req.Org, req.Number)
 	if err != nil {
 		return nil, err
@@ -144,5 +145,5 @@ func (a api) ListIssueChatUpdates(ctx context.Context, req ListIssueChatUpdatesR
 	if err != nil {
 		return nil, err
 	}
-	return ListIssueChatUpdates200JSONResponse{Updates: updates, UpdatesCursor: after}, nil
+	return chatsapi.ListIssueChatUpdates200JSONResponse{Updates: updates, UpdatesCursor: after}, nil
 }

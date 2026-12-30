@@ -8,6 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/artifactsapi"
+	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/services/artifacts"
 	"cobranch.dev/internal/services/artifacts/artifactstest"
 	"cobranch.dev/internal/services/auth"
@@ -82,8 +84,8 @@ func TestArtifactsAPI(t *testing.T) {
 		{name: "make one", viewer: maxim, method: "POST", path: repoArtifacts(t, ""), body: notes, wantStatus: 201,
 			wantTag: `"1-`, wantHeader: http.Header{"Location": []string{"/v1/orgs/acme/artifacts/" + notesID.String()}},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[Artifact](t, body)
-				if got.Id != notesID || got.Repository == nil || got.Repository.Slug != "website" || val(got.Audience) != ArtifactAudienceRepository || val(got.Head) != 1 ||
+				got := decode[artifactsapi.Artifact](t, body)
+				if got.Id != notesID || got.Repository == nil || got.Repository.Slug != "website" || val(got.Audience) != artifactsapi.ArtifactAudienceRepository || val(got.Head) != 1 ||
 					got.CreatedBy == nil || got.CreatedBy.DisplayName != "Max" || got.Owner == nil || got.Owner.DisplayName != "Max" || got.Agent != nil ||
 					got.Permissions != nil {
 					t.Errorf("made %s", body)
@@ -114,7 +116,7 @@ func TestArtifactsAPI(t *testing.T) {
 		{name: "make one from outside", viewer: nia, method: "POST", path: repoArtifacts(t, ""), body: notes, wantStatus: 404, wantCode: "organization.not_found"},
 		{name: "an agent's task makes one", viewer: scoutOnTask, method: "POST", path: repoArtifacts(t, ""), body: notes, wantStatus: 201,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[Artifact](t, body)
+				got := decode[artifactsapi.Artifact](t, body)
 				if got.Agent == nil || got.Agent.DisplayName != "Scout" || got.TaskNumber == nil || *got.TaskNumber != 12 || val(got.Branch) != "scout/notes" {
 					t.Errorf("made %s", body)
 				}
@@ -126,12 +128,12 @@ func TestRepositoryArtifactsAPI(t *testing.T) {
 	t.Parallel()
 	runOrgCases(t, []orgCase{
 		{name: "list", viewer: olivia, method: "GET", path: repoArtifacts(t, ""), wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-			if got := decode[ArtifactList](t, body).Artifacts; len(got) != 2 {
+			if got := decode[artifactsapi.ArtifactList](t, body).Artifacts; len(got) != 2 {
 				t.Errorf("listed %s", body)
 			}
 		}},
 		{name: "list a kind", viewer: olivia, method: "GET", path: repoArtifacts(t, "?kind=diagram"), wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-			if got := decode[ArtifactList](t, body).Artifacts; len(got) != 1 || got[0].Id != chartID || got[0].Kind != ArtifactKindDiagram {
+			if got := decode[artifactsapi.ArtifactList](t, body).Artifacts; len(got) != 1 || got[0].Id != chartID || got[0].Kind != commonapi.ArtifactKindDiagram {
 				t.Errorf("listed %s", body)
 			}
 		}},
@@ -142,7 +144,7 @@ func TestRepositoryArtifactsAPI(t *testing.T) {
 				return p
 			}},
 		{name: "list what a Developer reads", viewer: maxim, method: "GET", path: repoArtifacts(t, ""), wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-			if got := decode[ArtifactList](t, body).Artifacts; len(got) != 1 || got[0].Id != chartID || got[0].Permissions == nil ||
+			if got := decode[artifactsapi.ArtifactList](t, body).Artifacts; len(got) != 1 || got[0].Id != chartID || got[0].Permissions == nil ||
 				strings.Join(*got[0].Permissions, ",") != "artifacts.read" {
 				t.Errorf("listed %s", body)
 			}
@@ -173,8 +175,8 @@ func TestArtifactAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "get one", viewer: olivia, method: "GET", path: artifactPath(t, planID, ""), wantStatus: 200, wantTag: `"1-`,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[Artifact](t, body)
-				if val(got.Audience) != ArtifactAudiencePrivate || got.Permissions == nil || len(*got.Permissions) != 4 || val(got.MediaType) != artifacts.MediaMarkdown ||
+				got := decode[artifactsapi.Artifact](t, body)
+				if val(got.Audience) != artifactsapi.ArtifactAudiencePrivate || got.Permissions == nil || len(*got.Permissions) != 4 || val(got.MediaType) != artifacts.MediaMarkdown ||
 					got.Owner == nil || got.Owner.DisplayName != "Olivia" {
 					t.Errorf("got %s", body)
 				}
@@ -189,8 +191,8 @@ func TestArtifactAPI(t *testing.T) {
 			}},
 		{name: "get where one belongs", viewer: olivia, method: "GET", before: func(f *orgFixture) { withPlan(f); f.placePlan() }, path: fixed(planPath), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[Artifact](t, body)
-				want := []ArtifactIssue{{Number: 42, Identifier: "ACME-42", Title: "Plan the launch", Status: IssueStatusInReview}}
+				got := decode[artifactsapi.Artifact](t, body)
+				want := []artifactsapi.ArtifactIssue{{Number: 42, Identifier: "ACME-42", Title: "Plan the launch", Status: commonapi.IssueStatusInReview}}
 				if val(got.BranchNumber) != 7 || val(got.GrantCount) != 1 || !slices.Equal(val(got.Issues), want) {
 					t.Errorf("got %s", body)
 				}
@@ -202,7 +204,7 @@ func TestArtifactAPI(t *testing.T) {
 		{name: "change one", viewer: olivia, method: "PATCH", path: artifactPath(t, planID, ""), body: `{"title":"Roadmap","organizationAccess":"edit"}`,
 			header: ifMatchHeader(`"1"`), wantStatus: 200, wantTag: `"2-`,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[Artifact](t, body); got.Title != "Roadmap" || val(got.Audience) != ArtifactAudienceOrganization {
+				if got := decode[artifactsapi.Artifact](t, body); got.Title != "Roadmap" || val(got.Audience) != artifactsapi.ArtifactAudienceOrganization {
 					t.Errorf("changed %s", body)
 				}
 			}},
@@ -224,7 +226,7 @@ func TestArtifactVersionsAPI(t *testing.T) {
 			body: `{"mediaType":"text/html","body":"<p>Plan</p>","note":"as a page"}`, wantStatus: 201,
 			wantTag: `"2-`, wantHeader: http.Header{"Location": []string{"/v1/orgs/acme/artifacts/" + planID.String() + "/versions/2"}},
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				got := decode[ArtifactVersion](t, body)
+				got := decode[artifactsapi.ArtifactVersion](t, body)
 				if got.Number != 2 || got.Body != nil || got.Note != "as a page" || got.Size != 11 || len(f.artifactStore.Kept[planID]) != 2 {
 					t.Errorf("added %s", body)
 				}
@@ -235,14 +237,14 @@ func TestArtifactVersionsAPI(t *testing.T) {
 			body: `{"mediaType":"image/svg+xml","body":"<svg/>"}`, wantStatus: 403, wantCode: "auth.forbidden"},
 		{name: "list the versions", viewer: maxim, method: "GET", path: artifactPath(t, chartID, "/versions"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[ArtifactVersionList](t, body).Versions; len(got) != 1 || got[0].Id != chartID || got[0].Body != nil {
+				if got := decode[artifactsapi.ArtifactVersionList](t, body).Versions; len(got) != 1 || got[0].Id != chartID || got[0].Body != nil {
 					t.Errorf("listed %s", body)
 				}
 			}},
 		{name: "get the newest version, rendered", viewer: olivia, method: "GET", path: artifactPath(t, planID, "/versions/0"), wantStatus: 200,
 			wantHeader: http.Header{"Etag": []string{`"` + planID.String() + `"`}},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[ArtifactVersion](t, body)
+				got := decode[artifactsapi.ArtifactVersion](t, body)
 				if got.Body == nil || *got.Body != "# Plan\n" || got.Html == nil || !strings.Contains(*got.Html, "Plan</h1>") {
 					t.Errorf("got %s", body)
 				}
@@ -344,8 +346,8 @@ func TestOrganizationArtifactsAPI(t *testing.T) {
 		{name: "make one attached to no repository", viewer: maxim, method: "POST", path: orgArtifacts(t, ""), body: notes, wantStatus: 201,
 			wantTag: `"1-`, wantHeader: http.Header{"Location": []string{"/v1/orgs/acme/artifacts/" + notesID.String()}},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[Artifact](t, body)
-				if got.Id != notesID || got.Repository != nil || got.Owner == nil || got.Owner.DisplayName != "Max" || val(got.Audience) != ArtifactAudiencePrivate {
+				got := decode[artifactsapi.Artifact](t, body)
+				if got.Id != notesID || got.Repository != nil || got.Owner == nil || got.Owner.DisplayName != "Max" || val(got.Audience) != artifactsapi.ArtifactAudiencePrivate {
 					t.Errorf("made %s", body)
 				}
 			}},
@@ -361,7 +363,7 @@ func TestOrganizationArtifactsAPI(t *testing.T) {
 			body: strings.Replace(notes, `"kind"`, `"repositoryAccess":"view","kind"`, 1)},
 		{name: "make one from outside", viewer: nia, method: "POST", path: orgArtifacts(t, ""), body: notes, wantStatus: 404, wantCode: "organization.not_found"},
 		{name: "list", viewer: olivia, method: "GET", path: orgArtifacts(t, ""), wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-			if got := decode[ArtifactList](t, body).Artifacts; len(got) != 2 || got[0].Permissions == nil || len(*got[0].Permissions) != 2 {
+			if got := decode[artifactsapi.ArtifactList](t, body).Artifacts; len(got) != 2 || got[0].Permissions == nil || len(*got[0].Permissions) != 2 {
 				t.Errorf("listed %s", body)
 			}
 		}},
@@ -373,7 +375,7 @@ func TestOrganizationArtifactsAPI(t *testing.T) {
 			}},
 		{name: "list the caller's own", viewer: maxim, method: "GET", path: orgArtifacts(t, "?mine=true"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[ArtifactList](t, body).Artifacts; len(got) != 0 {
+				if got := decode[artifactsapi.ArtifactList](t, body).Artifacts; len(got) != 0 {
 					t.Errorf("listed %s", body)
 				}
 			}},
@@ -382,7 +384,7 @@ func TestOrganizationArtifactsAPI(t *testing.T) {
 				return orgArtifacts(t, "?kind=diagram&repositoryID="+f.website.ID.String())(f)
 			},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[ArtifactList](t, body).Artifacts; len(got) != 1 || got[0].Id != chartID {
+				if got := decode[artifactsapi.ArtifactList](t, body).Artifacts; len(got) != 1 || got[0].Id != chartID {
 					t.Errorf("listed %s", body)
 				}
 			}},
@@ -441,8 +443,8 @@ func TestMyArtifactAccessAPI(t *testing.T) {
 func listedOnly(id uuid.UUID) func(t *testing.T, _ *orgFixture, body []byte) {
 	return func(t *testing.T, _ *orgFixture, body []byte) {
 		t.Helper()
-		list := decode[ArtifactList](t, body).Artifacts
-		i := slices.IndexFunc(list, func(a Artifact) bool { return a.Id == id })
+		list := decode[artifactsapi.ArtifactList](t, body).Artifacts
+		i := slices.IndexFunc(list, func(a artifactsapi.Artifact) bool { return a.Id == id })
 		if i < 0 {
 			t.Fatalf("listed %s, want %s in it", body, id)
 		}

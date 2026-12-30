@@ -10,6 +10,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/commonapi"
+	"cobranch.dev/internal/adapters/rest/publicationapi"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/publication"
 )
@@ -30,12 +32,12 @@ type Publication interface {
 }
 
 // publicationCheck is c as the API shows it.
-func publicationCheck(c publication.Check) PublicationCheck {
-	out := PublicationCheck{Id: c.ID, OrgID: c.OrgID, State: PublicationCheckState(c.State), FileCount: c.FileCount,
+func publicationCheck(c publication.Check) commonapi.PublicationCheck {
+	out := commonapi.PublicationCheck{Id: c.ID, OrgID: c.OrgID, State: commonapi.PublicationCheckState(c.State), FileCount: c.FileCount,
 		SkippedFileCount: c.SkippedFileCount, CommitCount: c.CommitCount, TagCount: c.TagCount, SearchedSecretCount: c.SearchedSecretCount,
 		UnsearchedSecretCount: c.UnsearchedSecretCount, FindingCount: c.FindingCount, OpenFindingCount: c.OpenFindingCount, Truncated: c.Truncated,
-		Clean: c.Clean(), Stale: c.Stale, Cleared: c.Cleared(), Version: c.Version, CreatedAt: c.CreatedAt.UTC(), Sources: mapAll(c.Sources, func(s publication.Source) PublicationCheckSources {
-			return PublicationCheckSources(s)
+		Clean: c.Clean(), Stale: c.Stale, Cleared: c.Cleared(), Version: c.Version, CreatedAt: c.CreatedAt.UTC(), Sources: mapAll(c.Sources, func(s publication.Source) commonapi.PublicationCheckSources {
+			return commonapi.PublicationCheckSources(s)
 		}), AnnotationCount: c.AnnotationCount, RunCount: c.RunCount, LogCount: c.LogCount, SkippedLogCount: c.SkippedLogCount,
 		IssueCount: c.IssueCount, LabelCount: c.LabelCount, CommentCount: c.CommentCount, ReviewCount: c.ReviewCount, DeliveryCount: c.DeliveryCount,
 		EnvironmentCount: c.EnvironmentCount, ArtifactCount: c.ArtifactCount}
@@ -60,8 +62,8 @@ func publicationCheck(c publication.Check) PublicationCheck {
 }
 
 // publicationFinding is f as the API shows it.
-func publicationFinding(f publication.Finding) PublicationFinding {
-	out := PublicationFinding{Id: f.ID, CheckID: f.CheckID, Kind: PublicationFindingKind(f.Kind), Object: PublicationFindingObject(f.Object),
+func publicationFinding(f publication.Finding) publicationapi.PublicationFinding {
+	out := publicationapi.PublicationFinding{Id: f.ID, CheckID: f.CheckID, Kind: publicationapi.PublicationFindingKind(f.Kind), Object: publicationapi.PublicationFindingObject(f.Object),
 		OccurrenceCount: f.OccurrenceCount, Version: f.Version}
 	for to, from := range map[**string]string{&out.Rule: f.Rule, &out.SecretName: f.SecretName, &out.ObjectSHA: f.ObjectSHA, &out.Field: f.Field,
 		&out.CommitSHA: f.CommitSHA, &out.Path: f.Path} {
@@ -81,7 +83,7 @@ func publicationFinding(f publication.Finding) PublicationFinding {
 		out.ObjectNumber = &f.ObjectNumber
 	}
 	if f.Decision != publication.DecisionOpen {
-		decision := PublicationFindingDecision(f.Decision)
+		decision := publicationapi.PublicationFindingDecision(f.Decision)
 		out.Decision = &decision
 	}
 	if !f.DecidedAt.IsZero() {
@@ -93,8 +95,8 @@ func publicationFinding(f publication.Finding) PublicationFinding {
 
 // publicationReport is r as the API shows it, and its ETag: what its body holds, which a scan's end and each decision
 // change.
-func publicationReport(r publication.Report) (PublicationReport, string, error) {
-	body := PublicationReport{Check: publicationCheck(r.Check), Findings: nonNil(mapAll(r.Findings, publicationFinding))}
+func publicationReport(r publication.Report) (publicationapi.PublicationReport, string, error) {
+	body := publicationapi.PublicationReport{Check: publicationCheck(r.Check), Findings: nonNil(mapAll(r.Findings, publicationFinding))}
 	tag, err := bodyTag("publication-check", body, nil)
 	return body, tag, err
 }
@@ -137,20 +139,20 @@ func publicationFail(err error, kind string) error {
 }
 
 // startCheck starts a check of the scope, or answers its unfinished one, with its ETag and URL.
-func (a api) startCheck(ctx context.Context, v publication.Viewer, scope publicationScope) (PublicationCheck, string, string, error) {
+func (a api) startCheck(ctx context.Context, v publication.Viewer, scope publicationScope) (commonapi.PublicationCheck, string, string, error) {
 	c, _, err := a.publication.Start(ctx, v, scope.orgID, scope.repoID)
 	if err != nil {
-		return PublicationCheck{}, "", "", publicationFail(err, scope.kind)
+		return commonapi.PublicationCheck{}, "", "", publicationFail(err, scope.kind)
 	}
 	body, tag, err := publicationReport(publication.Report{Check: c})
 	if err != nil {
-		return PublicationCheck{}, "", "", err
+		return commonapi.PublicationCheck{}, "", "", err
 	}
 	return body.Check, tag, scope.path + c.ID.String(), nil
 }
 
 // StartPublicationCheck starts a check of everything the repository would publish, or answers its unfinished one.
-func (a api) StartPublicationCheck(ctx context.Context, req StartPublicationCheckRequestObject) (StartPublicationCheckResponseObject, error) {
+func (a api) StartPublicationCheck(ctx context.Context, req publicationapi.StartPublicationCheckRequestObject) (publicationapi.StartPublicationCheckResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -163,11 +165,11 @@ func (a api) StartPublicationCheck(ctx context.Context, req StartPublicationChec
 	if err != nil {
 		return nil, err
 	}
-	return StartPublicationCheck202JSONResponse{Body: body, Headers: StartPublicationCheck202ResponseHeaders{ETag: tag, Location: location}}, nil
+	return publicationapi.StartPublicationCheck202JSONResponse{Body: body, Headers: publicationapi.StartPublicationCheck202ResponseHeaders{ETag: tag, Location: location}}, nil
 }
 
 // StartOrganizationPublicationCheck starts a check of the organization's own content, or answers its unfinished one.
-func (a api) StartOrganizationPublicationCheck(ctx context.Context, req StartOrganizationPublicationCheckRequestObject) (StartOrganizationPublicationCheckResponseObject, error) {
+func (a api) StartOrganizationPublicationCheck(ctx context.Context, req publicationapi.StartOrganizationPublicationCheckRequestObject) (publicationapi.StartOrganizationPublicationCheckResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -180,19 +182,19 @@ func (a api) StartOrganizationPublicationCheck(ctx context.Context, req StartOrg
 	if err != nil {
 		return nil, err
 	}
-	return StartOrganizationPublicationCheck202JSONResponse{Body: body, Headers: StartOrganizationPublicationCheck202ResponseHeaders{ETag: tag,
+	return publicationapi.StartOrganizationPublicationCheck202JSONResponse{Body: body, Headers: publicationapi.StartOrganizationPublicationCheck202ResponseHeaders{ETag: tag,
 		Location: location}}, nil
 }
 
 // checkPage is a page of checks as the API shows it, and the link to the next page, if there is one.
 type checkPage struct {
-	Checks []PublicationCheck `json:"checks"`
+	Checks []commonapi.PublicationCheck `json:"checks"`
 	link   *string
 }
 
 // listChecks answers a page of the scope's checks, as params ask, as ok makes it with the link to the next page, or as
 // notModified does while the caller holds it, after waiting for it to change as params ask.
-func listChecks[R any](ctx context.Context, a api, v publication.Viewer, scope publicationScope, params ListPublicationChecksParams,
+func listChecks[R any](ctx context.Context, a api, v publication.Viewer, scope publicationScope, params publicationapi.ListPublicationChecksParams,
 	ok func(checkPage, string) R, notModified func(string) R) (R, error) {
 	var none R
 	var before publication.Cursor
@@ -237,7 +239,7 @@ func nextChecks(next publication.Cursor, limit *int) *string {
 
 // ListPublicationChecks lists a page of the repository's checks, and links the next; 304 while the caller holds it,
 // after waiting for it to change as wait asks.
-func (a api) ListPublicationChecks(ctx context.Context, req ListPublicationChecksRequestObject) (ListPublicationChecksResponseObject, error) {
+func (a api) ListPublicationChecks(ctx context.Context, req publicationapi.ListPublicationChecksRequestObject) (publicationapi.ListPublicationChecksResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -246,18 +248,18 @@ func (a api) ListPublicationChecks(ctx context.Context, req ListPublicationCheck
 	if err != nil {
 		return nil, err
 	}
-	return listChecks(ctx, a, v, scope, req.Params, func(page checkPage, etag string) ListPublicationChecksResponseObject {
-		out := ListPublicationChecks200JSONResponse{Headers: ListPublicationChecks200ResponseHeaders{ETag: etag, Link: page.link}}
+	return listChecks(ctx, a, v, scope, req.Params, func(page checkPage, etag string) publicationapi.ListPublicationChecksResponseObject {
+		out := publicationapi.ListPublicationChecks200JSONResponse{Headers: publicationapi.ListPublicationChecks200ResponseHeaders{ETag: etag, Link: page.link}}
 		out.Body.Checks = page.Checks
 		return out
-	}, func(etag string) ListPublicationChecksResponseObject {
-		return ListPublicationChecks304Response{Headers: ListPublicationChecks304ResponseHeaders{ETag: etag}}
+	}, func(etag string) publicationapi.ListPublicationChecksResponseObject {
+		return publicationapi.ListPublicationChecks304Response{Headers: publicationapi.ListPublicationChecks304ResponseHeaders{ETag: etag}}
 	})
 }
 
 // ListOrganizationPublicationChecks lists a page of the organization's checks of its own content, and links the next;
 // 304 while the caller holds it, after waiting for it to change as wait asks.
-func (a api) ListOrganizationPublicationChecks(ctx context.Context, req ListOrganizationPublicationChecksRequestObject) (ListOrganizationPublicationChecksResponseObject, error) {
+func (a api) ListOrganizationPublicationChecks(ctx context.Context, req publicationapi.ListOrganizationPublicationChecksRequestObject) (publicationapi.ListOrganizationPublicationChecksResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -266,19 +268,19 @@ func (a api) ListOrganizationPublicationChecks(ctx context.Context, req ListOrga
 	if err != nil {
 		return nil, err
 	}
-	return listChecks(ctx, a, v, scope, ListPublicationChecksParams(req.Params), func(page checkPage, etag string) ListOrganizationPublicationChecksResponseObject {
-		out := ListOrganizationPublicationChecks200JSONResponse{Headers: ListOrganizationPublicationChecks200ResponseHeaders{ETag: etag, Link: page.link}}
+	return listChecks(ctx, a, v, scope, publicationapi.ListPublicationChecksParams(req.Params), func(page checkPage, etag string) publicationapi.ListOrganizationPublicationChecksResponseObject {
+		out := publicationapi.ListOrganizationPublicationChecks200JSONResponse{Headers: publicationapi.ListOrganizationPublicationChecks200ResponseHeaders{ETag: etag, Link: page.link}}
 		out.Body.Checks = page.Checks
 		return out
-	}, func(etag string) ListOrganizationPublicationChecksResponseObject {
-		return ListOrganizationPublicationChecks304Response{Headers: ListOrganizationPublicationChecks304ResponseHeaders{ETag: etag}}
+	}, func(etag string) publicationapi.ListOrganizationPublicationChecksResponseObject {
+		return publicationapi.ListOrganizationPublicationChecks304Response{Headers: publicationapi.ListOrganizationPublicationChecks304ResponseHeaders{ETag: etag}}
 	})
 }
 
 // getCheck answers one of the scope's checks with its findings as ok makes it, or as notModified does while the
 // caller holds it, after waiting for it to change as params ask.
-func getCheck[R any](ctx context.Context, a api, v publication.Viewer, scope publicationScope, id uuid.UUID, params GetPublicationCheckParams,
-	ok func(PublicationReport, string) R, notModified func(string) R) (R, error) {
+func getCheck[R any](ctx context.Context, a api, v publication.Viewer, scope publicationScope, id uuid.UUID, params publicationapi.GetPublicationCheckParams,
+	ok func(publicationapi.PublicationReport, string) R, notModified func(string) R) (R, error) {
 	waits, err := listWait(params.WaitSeconds, params.IfNoneMatch)
 	if err != nil {
 		var none R
@@ -305,7 +307,7 @@ func getCheck[R any](ctx context.Context, a api, v publication.Viewer, scope pub
 
 // GetPublicationCheck answers one of the repository's checks with its findings, or 304 while the caller holds it,
 // after waiting for it to change as wait asks.
-func (a api) GetPublicationCheck(ctx context.Context, req GetPublicationCheckRequestObject) (GetPublicationCheckResponseObject, error) {
+func (a api) GetPublicationCheck(ctx context.Context, req publicationapi.GetPublicationCheckRequestObject) (publicationapi.GetPublicationCheckResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -314,16 +316,16 @@ func (a api) GetPublicationCheck(ctx context.Context, req GetPublicationCheckReq
 	if err != nil {
 		return nil, err
 	}
-	return getCheck(ctx, a, v, scope, req.Id, req.Params, func(body PublicationReport, tag string) GetPublicationCheckResponseObject {
-		return GetPublicationCheck200JSONResponse{Body: body, Headers: GetPublicationCheck200ResponseHeaders{ETag: tag}}
-	}, func(tag string) GetPublicationCheckResponseObject {
-		return GetPublicationCheck304Response{Headers: GetPublicationCheck304ResponseHeaders{ETag: tag}}
+	return getCheck(ctx, a, v, scope, req.Id, req.Params, func(body publicationapi.PublicationReport, tag string) publicationapi.GetPublicationCheckResponseObject {
+		return publicationapi.GetPublicationCheck200JSONResponse{Body: body, Headers: publicationapi.GetPublicationCheck200ResponseHeaders{ETag: tag}}
+	}, func(tag string) publicationapi.GetPublicationCheckResponseObject {
+		return publicationapi.GetPublicationCheck304Response{Headers: publicationapi.GetPublicationCheck304ResponseHeaders{ETag: tag}}
 	})
 }
 
 // GetOrganizationPublicationCheck answers one of the organization's checks of its own content with its findings, or
 // 304 while the caller holds it, after waiting for it to change as wait asks.
-func (a api) GetOrganizationPublicationCheck(ctx context.Context, req GetOrganizationPublicationCheckRequestObject) (GetOrganizationPublicationCheckResponseObject, error) {
+func (a api) GetOrganizationPublicationCheck(ctx context.Context, req publicationapi.GetOrganizationPublicationCheckRequestObject) (publicationapi.GetOrganizationPublicationCheckResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -332,42 +334,42 @@ func (a api) GetOrganizationPublicationCheck(ctx context.Context, req GetOrganiz
 	if err != nil {
 		return nil, err
 	}
-	return getCheck(ctx, a, v, scope, req.Id, GetPublicationCheckParams(req.Params), func(body PublicationReport, tag string) GetOrganizationPublicationCheckResponseObject {
-		return GetOrganizationPublicationCheck200JSONResponse{Body: body, Headers: GetOrganizationPublicationCheck200ResponseHeaders{ETag: tag}}
-	}, func(tag string) GetOrganizationPublicationCheckResponseObject {
-		return GetOrganizationPublicationCheck304Response{Headers: GetOrganizationPublicationCheck304ResponseHeaders{ETag: tag}}
+	return getCheck(ctx, a, v, scope, req.Id, publicationapi.GetPublicationCheckParams(req.Params), func(body publicationapi.PublicationReport, tag string) publicationapi.GetOrganizationPublicationCheckResponseObject {
+		return publicationapi.GetOrganizationPublicationCheck200JSONResponse{Body: body, Headers: publicationapi.GetOrganizationPublicationCheck200ResponseHeaders{ETag: tag}}
+	}, func(tag string) publicationapi.GetOrganizationPublicationCheckResponseObject {
+		return publicationapi.GetOrganizationPublicationCheck304Response{Headers: publicationapi.GetOrganizationPublicationCheck304ResponseHeaders{ETag: tag}}
 	})
 }
 
 // decideFinding records what the caller decided of one of the check's findings, as body says, if it is still at the
 // version If-Match names, and answers it with its ETag.
-func (a api) decideFinding(ctx context.Context, v publication.Viewer, scope publicationScope, checkID, id uuid.UUID, ifMatchVersion *IfMatchFinding,
-	body *PublicationFindingPatch) (PublicationFinding, string, error) {
+func (a api) decideFinding(ctx context.Context, v publication.Viewer, scope publicationScope, checkID, id uuid.UUID, ifMatchVersion *publicationapi.IfMatchFinding,
+	body *publicationapi.PublicationFindingPatch) (publicationapi.PublicationFinding, string, error) {
 	match, err := ifMatch(ifMatchVersion)
 	switch {
 	case err != nil:
-		return PublicationFinding{}, "", err
+		return publicationapi.PublicationFinding{}, "", err
 	case match == 0:
-		return PublicationFinding{}, "", refuse(http.StatusPreconditionRequired, "precondition.required", "Name the finding's ETag in If-Match.")
+		return publicationapi.PublicationFinding{}, "", refuse(http.StatusPreconditionRequired, "precondition.required", "Name the finding's ETag in If-Match.")
 	case match == code.AnyVersion:
 		match = publication.AnyVersion
 	}
 	decision := publication.DecisionOpen
 	switch {
 	case !body.Decision.IsSpecified():
-		return PublicationFinding{}, "", refuse(http.StatusBadRequest, "finding.decision_invalid", "Name the decision: fixed, dismissed, or null to take it back.")
+		return publicationapi.PublicationFinding{}, "", refuse(http.StatusBadRequest, "finding.decision_invalid", "Name the decision: fixed, dismissed, or null to take it back.")
 	case !body.Decision.IsNull():
 		decision = publication.Decision(body.Decision.MustGet())
 	}
 	f, err := a.publication.Decide(ctx, v, scope.orgID, scope.repoID, checkID, id, match, decision)
 	if err != nil {
-		return PublicationFinding{}, "", publicationFail(err, "publication_finding")
+		return publicationapi.PublicationFinding{}, "", publicationFail(err, "publication_finding")
 	}
 	return publicationFinding(f), `"` + strconv.FormatInt(f.Version, 10) + `"`, nil
 }
 
 // DecidePublicationFinding records what the caller decided of one of the repository's check's findings.
-func (a api) DecidePublicationFinding(ctx context.Context, req DecidePublicationFindingRequestObject) (DecidePublicationFindingResponseObject, error) {
+func (a api) DecidePublicationFinding(ctx context.Context, req publicationapi.DecidePublicationFindingRequestObject) (publicationapi.DecidePublicationFindingResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -380,12 +382,12 @@ func (a api) DecidePublicationFinding(ctx context.Context, req DecidePublication
 	if err != nil {
 		return nil, err
 	}
-	return DecidePublicationFinding200JSONResponse{Body: body, Headers: DecidePublicationFinding200ResponseHeaders{ETag: tag}}, nil
+	return publicationapi.DecidePublicationFinding200JSONResponse{Body: body, Headers: publicationapi.DecidePublicationFinding200ResponseHeaders{ETag: tag}}, nil
 }
 
 // DecideOrganizationPublicationFinding records what the caller decided of one of the organization's check's
 // findings.
-func (a api) DecideOrganizationPublicationFinding(ctx context.Context, req DecideOrganizationPublicationFindingRequestObject) (DecideOrganizationPublicationFindingResponseObject, error) {
+func (a api) DecideOrganizationPublicationFinding(ctx context.Context, req publicationapi.DecideOrganizationPublicationFindingRequestObject) (publicationapi.DecideOrganizationPublicationFindingResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
 		return nil, err
@@ -398,5 +400,5 @@ func (a api) DecideOrganizationPublicationFinding(ctx context.Context, req Decid
 	if err != nil {
 		return nil, err
 	}
-	return DecideOrganizationPublicationFinding200JSONResponse{Body: body, Headers: DecideOrganizationPublicationFinding200ResponseHeaders{ETag: tag}}, nil
+	return publicationapi.DecideOrganizationPublicationFinding200JSONResponse{Body: body, Headers: publicationapi.DecideOrganizationPublicationFinding200ResponseHeaders{ETag: tag}}, nil
 }

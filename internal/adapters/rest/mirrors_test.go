@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/rest/mirrorsapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/git"
 	"cobranch.dev/internal/services/mirrors"
@@ -46,11 +47,11 @@ func TestMirrorsAPIAdd(t *testing.T) {
 		{name: "add one", viewer: olivia, before: withMirror, method: "POST", path: fixed(mirrorsPath), body: newMirror, wantStatus: 201,
 			wantHeader: http.Header{"Etag": []string{`"1"`}},
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				got := decode[Mirror](t, body)
-				if got.Url != "ssh://code.example.com/acme/website.git" || got.Username != "git" || !got.CredentialGranted || got.Host != MirrorHostGit ||
+				got := decode[mirrorsapi.Mirror](t, body)
+				if got.Url != "ssh://code.example.com/acme/website.git" || got.Username != "git" || !got.CredentialGranted || got.Host != mirrorsapi.MirrorHostGit ||
 					got.RepositoryID != f.website.ID || got.OrgID != f.acme.ID || got.SecretID == nil || *got.SecretID != mirrorToken ||
-					got.SshHostKey == nil || strings.Contains(*got.SshHostKey, "code.example.com") || got.State != MirrorStateActive ||
-					got.Sync != MirrorSyncPending || got.Protection != Unverified || got.CreatedByID == nil || *got.CreatedByID != f.olivia.User.ID ||
+					got.SshHostKey == nil || strings.Contains(*got.SshHostKey, "code.example.com") || got.State != mirrorsapi.MirrorStateActive ||
+					got.Sync != mirrorsapi.MirrorSyncPending || got.Protection != mirrorsapi.MirrorProtectionUnverified || got.CreatedByID == nil || *got.CreatedByID != f.olivia.User.ID ||
 					!got.PublicationCleared {
 					t.Errorf("created %s", body)
 				}
@@ -58,7 +59,7 @@ func TestMirrorsAPIAdd(t *testing.T) {
 		{name: "add a public one, which waits for the check it starts", viewer: olivia, before: withMirror, method: "POST", path: fixed(mirrorsPath),
 			body: `{"url":"https://code.example.com/w.git","secretID":"` + mirrorToken.String() + `","visibility":"public"}`, wantStatus: 201,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				if got := decode[Mirror](t, body); got.Visibility != MirrorVisibilityPublic || got.PublicationCleared || len(f.publicationStore.Checks) != 1 {
+				if got := decode[mirrorsapi.Mirror](t, body); got.Visibility != mirrorsapi.MirrorVisibilityPublic || got.PublicationCleared || len(f.publicationStore.Checks) != 1 {
 					t.Errorf("created %s, with checks %+v", body, f.publicationStore.Checks)
 				}
 			}},
@@ -98,8 +99,8 @@ func TestMirrorsAPIRead(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "list them as a Reader", viewer: maxim, before: withMirror, method: "GET", path: fixed(mirrorsPath), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[MirrorList](t, body)
-				if len(got.Mirrors) != 1 || got.Mirrors[0].Id != originID || !got.Mirrors[0].CredentialGranted || got.Mirrors[0].Sync != MirrorSyncFailed ||
+				got := decode[mirrorsapi.MirrorList](t, body)
+				if len(got.Mirrors) != 1 || got.Mirrors[0].Id != originID || !got.Mirrors[0].CredentialGranted || got.Mirrors[0].Sync != mirrorsapi.MirrorSyncFailed ||
 					got.Mirrors[0].SyncReason == nil || *got.Mirrors[0].SyncReason != "the remote refused the token" || got.Mirrors[0].SyncedAt != nil ||
 					got.Mirrors[0].CheckedAt == nil {
 					t.Errorf("listed %s", body)
@@ -127,8 +128,8 @@ func TestMirrorsAPIChange(t *testing.T) {
 		{name: "pause one", viewer: olivia, before: withMirror, method: "PATCH", path: fixed(originPath), body: `{"state":"paused"}`, header: mergePatchAt(`"3"`),
 			wantStatus: 200, wantHeader: http.Header{"Etag": []string{`"4"`}},
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				got := decode[Mirror](t, body)
-				if got.State != MirrorStatePaused || got.Url != "https://git.example.com/acme/website.git" || !got.CredentialGranted ||
+				got := decode[mirrorsapi.Mirror](t, body)
+				if got.State != mirrorsapi.MirrorStatePaused || got.Url != "https://git.example.com/acme/website.git" || !got.CredentialGranted ||
 					got.UpdatedByID == nil || *got.UpdatedByID != f.olivia.User.ID {
 					t.Errorf("changed %s", body)
 				}
@@ -136,8 +137,8 @@ func TestMirrorsAPIChange(t *testing.T) {
 		{name: "aim one elsewhere", viewer: olivia, before: withMirror, method: "PATCH", path: fixed(originPath),
 			body: `{"url":"https://elsewhere.example.com/w.git","username":"bot","onDrift":"pause"}`, header: mergePatchAt(`*`), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[Mirror](t, body)
-				if got.Url != "https://elsewhere.example.com/w.git" || got.Username != "bot" || got.OnDrift != MirrorOnDriftPause || got.Sync != MirrorSyncPending ||
+				got := decode[mirrorsapi.Mirror](t, body)
+				if got.Url != "https://elsewhere.example.com/w.git" || got.Username != "bot" || got.OnDrift != mirrorsapi.MirrorOnDriftPause || got.Sync != mirrorsapi.MirrorSyncPending ||
 					got.SyncReason != nil || !got.CredentialGranted {
 					t.Errorf("changed %s", body)
 				}
@@ -179,9 +180,9 @@ func TestMirrorsAPISync(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "read the plan a waiting one waits on, as a Reader", viewer: maxim, before: withWaitingMirror, method: "GET", path: fixed(originPath + "/plan"), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[MirrorPlan](t, body)
-				if got.Id == nil || *got.Id != planID || got.CheckedAt == nil || len(got.Changes) != 3 || got.Changes[0].Action != Move ||
-					got.Changes[1].Action != Create || got.Changes[1].FromSHA != nil || got.Changes[2].Action != Delete || got.Changes[2].ToSHA != nil {
+				got := decode[mirrorsapi.MirrorPlan](t, body)
+				if got.Id == nil || *got.Id != planID || got.CheckedAt == nil || len(got.Changes) != 3 || got.Changes[0].Action != mirrorsapi.MirrorPlanChangeActionMove ||
+					got.Changes[1].Action != mirrorsapi.MirrorPlanChangeActionCreate || got.Changes[1].FromSHA != nil || got.Changes[2].Action != mirrorsapi.MirrorPlanChangeActionDelete || got.Changes[2].ToSHA != nil {
 					t.Errorf("the plan is %s", body)
 				}
 			}},
@@ -199,7 +200,7 @@ func TestMirrorsAPISync(t *testing.T) {
 		{name: "confirm a waiting one's plan", viewer: olivia, before: withWaitingMirror, method: "POST", path: fixed(originPath + "/syncs"),
 			body: `{"planID":"` + planID + `"}`, wantStatus: 202, wantHeader: http.Header{"Etag": []string{`"4"`}, "Location": []string{originPath}},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[Mirror](t, body); got.State != MirrorStateActive || got.Sync != MirrorSyncPending || got.SyncReason != nil {
+				if got := decode[mirrorsapi.Mirror](t, body); got.State != mirrorsapi.MirrorStateActive || got.Sync != mirrorsapi.MirrorSyncPending || got.SyncReason != nil {
 					t.Errorf("synced %s", body)
 				}
 			}},
@@ -223,7 +224,7 @@ func TestMirrorsAPISync(t *testing.T) {
 			header: mergePatchAt(`*`), wantStatus: 409, wantCode: "mirror.deleting"},
 		{name: "read one being deleted", viewer: maxim, before: withDeletingMirror, method: "GET", path: fixed(originPath), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if got := decode[Mirror](t, body); got.State != MirrorStateDeleting {
+				if got := decode[mirrorsapi.Mirror](t, body); got.State != mirrorsapi.MirrorStateDeleting {
 					t.Errorf("the mirror is %s, want deleting", got.State)
 				}
 			}},
@@ -257,8 +258,8 @@ func TestMirrorsAPIHistory(t *testing.T) {
 		{name: "the first page, as a Reader", viewer: maxim, before: withHistory, method: "GET", path: fixed(originPath + "/syncs?limit=1"), wantStatus: 200,
 			wantHeader: http.Header{"Link": []string{`<` + second + `>; rel="next"`}},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[struct{ Syncs []MirrorPastSync }](t, body).Syncs
-				if len(got) != 1 || got[0].Trigger != MirrorPastSyncTriggerReconcile || got[0].Result != MirrorPastSyncResultSynced || got[0].Reason != nil || got[0].MovedCount != 1 ||
+				got := decode[struct{ Syncs []mirrorsapi.MirrorPastSync }](t, body).Syncs
+				if len(got) != 1 || got[0].Trigger != mirrorsapi.MirrorPastSyncTriggerReconcile || got[0].Result != mirrorsapi.MirrorPastSyncResultSynced || got[0].Reason != nil || got[0].MovedCount != 1 ||
 					got[0].DeletedCount != 1 || len(got[0].Drift) != 2 || got[0].Drift[0].ExpectedSHA == nil || got[0].Drift[1].ExpectedSHA != nil ||
 					got[0].Drift[1].FoundSHA == nil {
 					t.Errorf("the page is %s", body)
@@ -267,8 +268,8 @@ func TestMirrorsAPIHistory(t *testing.T) {
 		{name: "the page its Link names", viewer: maxim, before: withHistory, method: "GET", path: fixed(originPath + "/syncs" + second), wantStatus: 200,
 			wantHeader: http.Header{"Link": nil},
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				got := decode[struct{ Syncs []MirrorPastSync }](t, body).Syncs
-				if len(got) != 1 || got[0].Result != MirrorPastSyncResultFailed || got[0].Reason == nil || len(got[0].Drift) != 0 {
+				got := decode[struct{ Syncs []mirrorsapi.MirrorPastSync }](t, body).Syncs
+				if len(got) != 1 || got[0].Result != mirrorsapi.MirrorPastSyncResultFailed || got[0].Reason == nil || len(got[0].Drift) != 0 {
 					t.Errorf("the page is %s", body)
 				}
 			}},

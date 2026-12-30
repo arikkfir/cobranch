@@ -1,0 +1,927 @@
+# The REST contract's operations on artifacts. common.yaml says how the documents make one contract.
+openapi: 3.1.0
+info:
+  title: Cobranch API, artifacts
+  version: v1
+paths:
+  /me/artifact-access:
+    get:
+      operationId: listMyArtifactAccess
+      summary: Who lists or reads every artifact the user owns, in each organization both belong to; the roles they hold on the user, by name.
+      responses:
+        "200":
+          description: The grants.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [grants]
+                properties:
+                  grants:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ArtifactGrant"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: shareMyArtifacts
+      summary: >-
+        Gives a member of one of the user's organizations, or an agent of one, lister or viewer on the user, in place of
+        any role it held there: it then lists, or reads, every artifact the user owns in each organization both belong
+        to. Only from a session, never from a token or an API key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArtifactShare"
+      responses:
+        "204":
+          description: Shared.
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /me/artifact-access/{principal}:
+    delete:
+      operationId: unshareMyArtifacts
+      summary: Takes every role a principal holds on the user; only from a session, never from a token or an API key.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/principalID"
+      responses:
+        "204":
+          description: Unshared.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/artifacts:
+    get:
+      operationId: listOrganizationArtifacts
+      x-visitor: true
+      summary: >-
+        The organization's artifacts the caller may list or read, newest change first, without their bodies: those
+        attached to its repositories, the caller's own and those shared with the caller; takes org.view, so a visitor lists a public organization's public artifacts. Each says
+        which of artifacts.list and artifacts.read the caller holds on it, so one listed without artifacts.read shows as
+        one that doesn't open.
+        With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a
+        client follows the list by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - name: kind
+          in: query
+          description: Only the artifacts of this kind.
+          schema:
+            $ref: "common.yaml#/components/schemas/ArtifactKind"
+        - name: repositoryID
+          in: query
+          description: Only the artifacts attached to this repository.
+          schema:
+            type: string
+            format: uuid
+        - name: mine
+          in: query
+          description: Only the caller's own artifacts.
+          schema:
+            type: boolean
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The artifacts.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactList"
+        "304":
+          description: The list is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: createOrganizationArtifact
+      summary: >-
+        Makes an artifact of the organization attached to no repository, with its first version, and no repository
+        audience; takes org.read, since it reaches nobody but its owner until it is shared. Its maker owns it; an
+        agent's task makes its assigner the owner and the agent an editor. An id the caller made attached to no
+        repository already answers that artifact as it is, with 200, so a call sent again makes nothing more; one
+        another principal took, or that is attached to a repository, is refused with 409. One that would bring the
+        organization's artifacts over its limit is answered 409 limit.artifacts.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewArtifact"
+      responses:
+        "200":
+          description: The artifact the id names, which the caller made before.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Location:
+              $ref: "common.yaml#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Artifact"
+        "201":
+          description: The artifact.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Location:
+              $ref: "common.yaml#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Artifact"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/artifacts/{artifactID}:
+    get:
+      operationId: getArtifact
+      x-visitor: true
+      summary: One of the organization's artifacts, with what the caller holds on it, without its versions' bodies; takes artifacts.read on it, which a grant on the artifact gives without its repository's repo.read.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/artifactID"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The artifact.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Artifact"
+        "304":
+          description: The caller holds the artifact as it is.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    patch:
+      operationId: updateArtifact
+      summary: Changes the fields the merge patch (RFC 7396) names of one of the organization's artifacts; its title and summary take artifacts.write on it, its audiences artifacts.manage. Only an artifact attached to a repository has a repository or a public audience. The change names the ETag it was made from in If-Match; without it, the answer is 428.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/artifactID"
+        - $ref: "#/components/parameters/ifMatchArtifact"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/ArtifactPatch"
+      responses:
+        "200":
+          description: The artifact as it now is.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Artifact"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    delete:
+      operationId: deleteArtifact
+      summary: Deletes one of the organization's artifacts, its versions and every grant on it; takes artifacts.manage on it. The deletion names the ETag it was decided on in If-Match; without it, the answer is 428.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/artifactID"
+        - $ref: "#/components/parameters/ifMatchArtifact"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/artifacts/{artifactID}/versions:
+    get:
+      operationId: listArtifactVersions
+      x-visitor: true
+      summary: An artifact's versions, newest first, without their bodies; takes artifacts.read on it.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/artifactID"
+      responses:
+        "200":
+          description: The versions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactVersionList"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: addArtifactVersion
+      summary: >-
+        Adds an artifact's next version, which becomes the one it shows; takes artifacts.write on it. The addition
+        names the ETag of the artifact it was made from in If-Match, and a version added meanwhile refuses it with 412;
+        without it, the answer is 428. An id of a version the caller added to this artifact already answers that
+        version, with 200, so a call sent again adds nothing more. One that would bring the organization's artifacts
+        over its limit is answered 409 limit.artifacts, and one of a file, which has one version, 409
+        artifact.file_version.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/artifactID"
+        - $ref: "#/components/parameters/ifMatchArtifact"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewArtifactVersion"
+      responses:
+        "200":
+          description: The version the id names, which the caller added before, without its body.
+          headers:
+            ETag:
+              description: The artifact's ETag as it now is.
+              required: true
+              schema:
+                type: string
+            Location:
+              $ref: "common.yaml#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactVersion"
+        "201":
+          description: The version, without its body.
+          headers:
+            ETag:
+              description: The artifact's ETag as it now is.
+              required: true
+              schema:
+                type: string
+            Location:
+              $ref: "common.yaml#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactVersion"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        "412":
+          $ref: "common.yaml#/components/responses/Problem"
+        "428":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/artifacts/{artifactID}/versions/{version}:
+    get:
+      operationId: getArtifactVersion
+      x-visitor: true
+      summary: A version of an artifact, 0 for its newest, with its body and, for Markdown, the sanitized HTML the Console shows; takes artifacts.read on it.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/artifactID"
+        - $ref: "#/components/parameters/artifactVersionNumber"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The version.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactVersion"
+        "304":
+          description: The caller holds the version as it is.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/artifacts/{artifactID}/versions/{version}/raw:
+    get:
+      operationId: getArtifactVersionRaw
+      x-visitor: true
+      summary: >-
+        A version's body, 0 for the newest version's, served as something that runs nothing and loads nothing but data
+        URLs, whatever it holds: an HTML page sandboxed, an SVG as an image. A file's bytes come as they are: an image as
+        one, text as plain text, and anything else as an attachment. Takes artifacts.read on the artifact.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/artifactID"
+        - $ref: "#/components/parameters/artifactVersionNumber"
+        - name: download
+          in: query
+          description: Whether to answer the body as an attachment, named after the artifact's title and the version's format, or as the file is.
+          schema:
+            type: boolean
+            default: false
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The body, as the version's format.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Cache-Control:
+              description: private, no-cache, so a revoked grant stops the next read.
+              required: true
+              schema:
+                type: string
+            Content-Disposition:
+              description: attachment, with a file name, when download is true or the body is neither text nor an image.
+              schema:
+                type: string
+            Content-Security-Policy:
+              description: Sandboxes the body and lets it load data URLs and its own inline styles alone, so it runs nothing and calls nowhere.
+              required: true
+              schema:
+                type: string
+            X-Content-Type-Options:
+              description: nosniff, so no browser takes the body for another type.
+              required: true
+              schema:
+                type: string
+            Cross-Origin-Resource-Policy:
+              description: same-site, so only the installation's own pages embed the body.
+              required: true
+              schema:
+                type: string
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "304":
+          description: The body is still the one If-None-Match names.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Cache-Control:
+              description: private, no-cache.
+              required: true
+              schema:
+                type: string
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/artifacts/{artifactID}/access:
+    get:
+      operationId: getArtifactAccess
+      summary: Who reaches an artifact, its audiences and the roles principals hold on the artifact itself, by name; grants on its repository and at its organization reach it too. Takes artifacts.read on it and org.read at the organization.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/artifactID"
+      responses:
+        "200":
+          description: Who reaches it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactAccess"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: shareArtifact
+      summary: Gives one of the organization's members, API keys or agents a role on the artifact, in place of any role it held on it; takes artifacts.manage on it and every permission the role gives.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/artifactID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArtifactShare"
+      responses:
+        "204":
+          description: Shared.
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/artifacts/{artifactID}/access/{principal}:
+    delete:
+      operationId: unshareArtifact
+      summary: Takes every role a principal holds on the artifact itself; takes artifacts.manage on it and every permission those roles give. Grants on its repository or at its organization, and its audiences, still reach it.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/artifactID"
+        - $ref: "common.yaml#/components/parameters/principalID"
+      responses:
+        "204":
+          description: Unshared.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/artifacts:
+    get:
+      operationId: listArtifacts
+      x-visitor: true
+      summary: The artifacts attached to the repository that the caller may list or read, newest change first, without their bodies; takes repo.read. Each says which of artifacts.list and artifacts.read the caller holds on it. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - name: kind
+          in: query
+          description: Only the artifacts of this kind.
+          schema:
+            $ref: "common.yaml#/components/schemas/ArtifactKind"
+        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
+        - $ref: "common.yaml#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The artifacts.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactList"
+        "304":
+          description: The artifacts are still those If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+    post:
+      operationId: createArtifact
+      summary: >-
+        Makes an artifact attached to the repository with its first version; takes artifacts.create on the repository.
+        Its maker owns it and holds Artifact owner on it; an agent's task makes its assigner the owner, with Artifact
+        owner, and gives the agent Artifact editor. An id the caller made attached to this repository already answers
+        that artifact as it is, with 200, so a call sent again makes nothing more; one another principal or repository
+        took is refused with 409. One that would bring the organization's artifacts over its limit is answered 409
+        limit.artifacts.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewArtifact"
+      responses:
+        "200":
+          description: The artifact the id names, which the caller made before.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Location:
+              $ref: "common.yaml#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Artifact"
+        "201":
+          description: The artifact.
+          headers:
+            ETag:
+              $ref: "common.yaml#/components/headers/ETag"
+            Location:
+              $ref: "common.yaml#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Artifact"
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        "409":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+components:
+  parameters:
+    ifMatchArtifact:
+      name: If-Match
+      in: header
+      description: The ETag of the artifact the change was made from, which refuses with 412 one made meanwhile; * names whichever is there.
+      schema:
+        type: string
+    artifactVersionNumber:
+      name: version
+      in: path
+      required: true
+      description: A version's number, from 1; 0 for the artifact's newest.
+      schema:
+        type: integer
+        format: int32
+        minimum: 0
+  schemas:
+    ArtifactReach:
+      type: string
+      description: How far an audience reaches an artifact.
+      enum: [none, view, edit]
+    ArtifactPublicAccess:
+      type: string
+      description: How far an artifact's public audience reaches it, everyone signed in or not, while its repository is public.
+      enum: [none, view]
+    ArtifactMediaType:
+      type: string
+      description: The format a version is written in; a file's version has the media type its name and bytes give it instead.
+      enum: [text/markdown, image/svg+xml, text/html]
+    ArtifactRole:
+      type: string
+      description: A role an artifact grants, from viewing to managing, or one a person grants on themselves, lister or viewer, which lists or reads every artifact they own.
+      enum: [viewer, editor, owner, lister]
+    Artifact:
+      type: object
+      description: >-
+        A document, a diagram, a report, a page or a file, the person's who asked for it, attached to a repository or to none,
+        as its readers see it: its versions' bodies come from getArtifactVersion. One a list shows to a caller who may
+        list it but not read it has only its id, orgID, title, kind, owner and permissions.
+      required: [id, orgID, title, kind]
+      properties:
+        id:
+          type: string
+          format: uuid
+        orgID:
+          type: string
+          format: uuid
+        repository:
+          $ref: "#/components/schemas/ArtifactRepository"
+        owner:
+          $ref: "common.yaml#/components/schemas/Principal"
+        title:
+          type: string
+        summary:
+          type: string
+        kind:
+          $ref: "common.yaml#/components/schemas/ArtifactKind"
+        repositoryAccess:
+          $ref: "#/components/schemas/ArtifactReach"
+        organizationAccess:
+          $ref: "#/components/schemas/ArtifactReach"
+        publicAccess:
+          $ref: "#/components/schemas/ArtifactPublicAccess"
+        audience:
+          type: string
+          description: Its widest audience in its organization, as the list's badge names it. Its public audience stays apart, in `publicAccess`.
+          enum: [organization, repository, private]
+        agent:
+          $ref: "common.yaml#/components/schemas/Principal"
+        taskNumber:
+          type: integer
+          format: int64
+          description: The number of the agent's task it was written in; absent when a person or a script wrote it, once the task is gone, and for a visitor, who reads no agent's work.
+        branch:
+          type: string
+          description: The branch it came from; empty for none.
+        branchNumber:
+          type: integer
+          description: >-
+            The number of that branch in its repository, absent for none and for a name no branch had; getArtifact and
+            updateArtifact alone answer it.
+        issues:
+          type: array
+          description: >-
+            The issues it is on that the caller reads, the first it was added to first; getArtifact and updateArtifact
+            alone answer them.
+          items:
+            $ref: "#/components/schemas/ArtifactIssue"
+        grantCount:
+          type: integer
+          description: >-
+            How many principals hold a role on it itself, its owner and the agent that wrote it among them, as
+            getArtifactAccess lists them; absent for a caller without org.read, such as a visitor, or who may only list it.
+        head:
+          type: integer
+          format: int32
+          description: Its newest version's number, the one it shows.
+        mediaType:
+          type: string
+          description: The format its newest version is written in, text/markdown, image/svg+xml or text/html, or a file's media type.
+        version:
+          type: integer
+          format: int64
+          description: Its version, which every change and every new version bumps, and its ETag carries.
+        createdBy:
+          $ref: "common.yaml#/components/schemas/Principal"
+        createdAt:
+          type: string
+          format: date-time
+        updatedBy:
+          $ref: "common.yaml#/components/schemas/Principal"
+        updatedAt:
+          type: string
+          format: date-time
+        permissions:
+          type: array
+          description: What the caller holds on it, sorted; getArtifact answers it all, a list which of artifacts.list and artifacts.read.
+          items:
+            type: string
+    ArtifactRepository:
+      type: object
+      description: The repository an artifact is attached to; absent for none.
+      required: [id, slug]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+    ArtifactIssue:
+      type: object
+      description: An issue an artifact is on.
+      required: [number, identifier, title, status]
+      properties:
+        number:
+          type: integer
+        identifier:
+          type: string
+          description: Its organization's issue key and its number, such as ACME-42.
+        title:
+          type: string
+          description: Its subject line, one line of Markdown.
+        status:
+          $ref: "common.yaml#/components/schemas/IssueStatus"
+    ArtifactList:
+      type: object
+      required: [artifacts]
+      properties:
+        artifacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Artifact"
+    NewArtifact:
+      type: object
+      description: What makes an artifact with its first version.
+      required: [title, kind, mediaType, body]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The artifact's ID, and its first version's, which the call that makes it picks so that it makes it once; a new one when absent.
+        title:
+          type: string
+          description: 1 to 200 characters.
+        summary:
+          type: string
+          description: At most 500 characters.
+        kind:
+          $ref: "common.yaml#/components/schemas/ArtifactKind"
+        repositoryAccess:
+          description: How far the repository's readers reach it, none when absent; an artifact attached to no repository has none.
+          allOf:
+            - $ref: "#/components/schemas/ArtifactReach"
+        organizationAccess:
+          $ref: "#/components/schemas/ArtifactReach"
+        branch:
+          type: string
+          description: The branch it came from; an agent's task names its own when absent.
+        mediaType:
+          $ref: "#/components/schemas/ArtifactMediaType"
+        body:
+          type: string
+          description: Its first version's body, 1 byte to 1 MiB of UTF-8 text without NUL characters.
+        note:
+          type: string
+          description: Why the version was written, at most 500 characters.
+    ArtifactPatch:
+      type: object
+      description: The fields of an artifact a change sets; those it leaves out stay as they are.
+      properties:
+        title:
+          type: string
+          description: 1 to 200 characters.
+        summary:
+          type: string
+          description: At most 500 characters.
+        repositoryAccess:
+          $ref: "#/components/schemas/ArtifactReach"
+        organizationAccess:
+          $ref: "#/components/schemas/ArtifactReach"
+        publicAccess:
+          description: Takes an artifact attached to a repository.
+          allOf:
+            - $ref: "#/components/schemas/ArtifactPublicAccess"
+    ArtifactVersion:
+      type: object
+      description: A version of an artifact, which never changes.
+      required: [id, artifactID, number, mediaType, size, note, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        artifactID:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int32
+        mediaType:
+          type: string
+          description: The format it is written in, text/markdown, image/svg+xml or text/html, or a file's media type.
+        size:
+          type: integer
+          format: int64
+          description: Its body's length in bytes.
+        author:
+          $ref: "common.yaml#/components/schemas/Principal"
+        taskNumber:
+          type: integer
+          format: int64
+          description: The number of the agent's task it was written in; absent for none, and for a visitor.
+        note:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        body:
+          type: string
+          description: Its text; getArtifactVersion alone answers it.
+        html:
+          type: string
+          description: A Markdown body rendered and sanitized as the Console shows it; getArtifactVersion alone answers it.
+    ArtifactVersionList:
+      type: object
+      required: [versions]
+      properties:
+        versions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ArtifactVersion"
+    NewArtifactVersion:
+      type: object
+      description: What adds a version.
+      required: [mediaType, body]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The version's ID, which the call that adds it picks so that it adds it once; a new one when absent.
+        mediaType:
+          $ref: "#/components/schemas/ArtifactMediaType"
+        body:
+          type: string
+          description: 1 byte to 1 MiB of UTF-8 text without NUL characters.
+        note:
+          type: string
+          description: Why it was written, at most 500 characters.
+    ArtifactAccess:
+      type: object
+      description: Who reaches an artifact; grants on its repository and at its organization reach it too.
+      required: [repositoryAccess, organizationAccess, publicAccess, grants, memberCount, agentCount]
+      properties:
+        repositoryAccess:
+          $ref: "#/components/schemas/ArtifactReach"
+        organizationAccess:
+          $ref: "#/components/schemas/ArtifactReach"
+        publicAccess:
+          $ref: "#/components/schemas/ArtifactPublicAccess"
+        grants:
+          type: array
+          items:
+            $ref: "#/components/schemas/ArtifactGrant"
+        memberCount:
+          type: integer
+          description: >-
+            How many of the organization's members read it, whichever way it reaches them: a role on it, on its owner, on
+            its repository or at its organization, an audience, or an issue it is open on. Its public audience counts nobody.
+        agentCount:
+          type: integer
+          description: How many of the organization's agents read it, counted the same way.
+    ArtifactGrant:
+      type: object
+      description: A role a principal holds on an artifact itself.
+      required: [principalID, kind, displayName, role]
+      properties:
+        principalID:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [user, api_key, job, agent]
+        displayName:
+          type: string
+        username:
+          type: string
+          description: The username that names them installation-wide, a person's or an agent's; absent for any other principal and for one that holds none.
+        role:
+          $ref: "#/components/schemas/ArtifactRole"
+    ArtifactShare:
+      type: object
+      description: Who an artifact is shared with, and as what.
+      required: [principalID, role]
+      properties:
+        principalID:
+          type: string
+          format: uuid
+          description: The ID of one of the organization's members, API keys or agents.
+        role:
+          $ref: "#/components/schemas/ArtifactRole"
