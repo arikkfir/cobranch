@@ -21,8 +21,9 @@ export const branchOf = ({ landing, branch }) => (landing ? landing.branch : isM
 // pushedTo are the names of the branches that push moved. A server of the release before, mid-upgrade, may name none.
 const pushedTo = (push) => push.branches ?? [];
 
-// isPushedToMain says whether a commit came to main by a push to main itself, which merged no branch.
-const isPushedToMain = ({ branch, push }) => isMain(branch) || pushedTo(push).includes("main");
+// isPushedToMain says whether a commit came to main by a push to main itself, which merged no branch: a merge asked of
+// Cobranch pushes its merge commit to main too, through the API.
+const isPushedToMain = ({ branch, push }) => push.transport !== "api" && (isMain(branch) || pushedTo(push).includes("main"));
 
 // commitOpening is what commit c's page opens with: what c does, by its own title, then who wrote it and when, up to
 // whether main holds it, which the page says after it: "and it is in main.", or "isn't", with yet while its branch may

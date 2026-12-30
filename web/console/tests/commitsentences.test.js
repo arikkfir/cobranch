@@ -17,6 +17,8 @@ const commitOf = (extra = {}) => ({ message: "fix(keys): compare hashes in const
   push: { pusher: builder, transport: "https", at: today(15, 40), branches: ["keys"] }, ...extra });
 const merged = (extra = {}) => ({ branch: archived, landing: { at: today(16, 44), by: noa, commitSHA: "m1", branch: archived, commitCount: 5, approvals: [], ...extra } });
 const pushedToMain = { branch: main, push: { pusher: noa, transport: "ssh", at: today(16), branches: ["main"] }, landing: { at: today(16), by: noa, commitSHA: "c1", commitCount: 1, approvals: [] } };
+// mergeCommit is the commit that Noa's merge of a branch made in main, once that branch was deleted for good.
+const mergeCommit = { ...pushedToMain, author: wrote(noa, today(16)), committer: wrote(noa, today(16)), push: { ...pushedToMain.push, transport: "api" } };
 
 test("the branch a commit belongs to", async (t) => {
   const other = { ...live, id: "b2", number: 420 };
@@ -78,6 +80,7 @@ test("how far a commit got", async (t) => {
     { stop: "In main", name: "and live", c: commitOf(merged({ liveSince: today(16, 50) })), want: ["live", "Merged with #419 at " + clock(16, 44) + ", live since " + clock(16, 50), "git-merge"] },
     { stop: "In main", name: "pushed there", c: commitOf(pushedToMain), want: ["done", "Pushed at " + clock(16), "git-merge"] },
     { stop: "In main", name: "with a branch that isn't known", c: commitOf({ ...merged({ branch: undefined }), push: { transport: "https", at: today(15, 40) } }), want: ["done", "Merged at " + clock(16, 44), "git-merge"] },
+    { stop: "In main", name: "made by a merge of a branch that isn't known", c: commitOf(mergeCommit), want: ["done", "Merged at " + clock(16), "git-merge"] },
     { stop: "In main", name: "its branch merged without it", c: commitOf({ branch: archived }), options: { isBranchMerged: true }, want: ["next", "#419 merged without it", "minus"] },
     { stop: "In main", name: "its branch archived", c: commitOf({ branch: archived }), options: { isBranchMerged: false }, want: ["next", "#419 was archived without a merge", "minus"] },
     { stop: "In main", name: "its branch archived, how isn't known", c: commitOf({ branch: archived }), want: ["next", "#419 is archived", "minus"] },
@@ -104,6 +107,7 @@ test("who is behind it", async (t) => {
     { name: "one who did it all", c: commitOf(), want: ["Builder wrote it and pushed it over HTTPS, " + clock(15, 40)] },
     { name: "and who merged it", c: commitOf(merged()), want: ["Builder wrote it and pushed it over HTTPS, " + clock(15, 40), "Noa Levi merged #419, " + clock(16, 44)] },
     { name: "and who merged it, with a branch that isn't known", c: commitOf(merged({ branch: undefined })), want: ["Builder wrote it and pushed it over HTTPS, " + clock(15, 40), "Noa Levi merged it, " + clock(16, 44)] },
+    { name: "who made it by merging a branch that isn't known", c: commitOf(mergeCommit), want: ["Noa Levi wrote it, pushed it through the API and merged it, " + clock(16)] },
     { name: "nobody merged what was pushed to main itself", c: commitOf(pushedToMain), want: ["Builder wrote it, " + clock(15, 37), "Noa Levi pushed it over SSH, " + clock(16)] },
     { name: "each a step", c: commitOf({ author: wrote(dana, today(14)), push: { pusher: noa, transport: "ssh", at: today(16), branches: ["keys"] } }), want: ["Dana Paz wrote it, " + clock(14), "Builder committed it, " + clock(15, 37), "Noa Levi pushed it over SSH, " + clock(16)] },
     { name: "with co-authors, once each", c: commitOf({ message: "Say why\n\nCo-authored-by: Rui <rui@x.test>\nCo-Authored-By: Rui <RUI@x.test>\nCo-authored-by: Builder <p3@acme.test>" }), want: ["Builder wrote it and pushed it over HTTPS, " + clock(15, 40), "Rui wrote it too"] },
