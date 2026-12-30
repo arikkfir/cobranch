@@ -10,8 +10,7 @@ export const { chromium } = createRequire(import.meta.url)("playwright");
 
 export const consoleURL = "https://localhost:" + (process.env.STACK_PORT || 8443);
 export const schemes = ["light", "dark"];
-// pageSets are the pages by set: their paths, the demo user who sees them, or null for a visitor, and with paneOpen, that
-// they show with the conversation pane open.
+// pageSets are the pages by set: their paths, and the demo user who sees them, or null for a visitor.
 export const pageSets = JSON.parse(readFileSync(join(import.meta.dirname, "pages.json"), "utf8"));
 const drawTimeoutMs = 30000;
 
@@ -96,12 +95,11 @@ export async function open(page, path) {
 
 // viewerContext answers a browser context for a page's viewer, in which the scheme alone picks the colours: a theme the
 // demo user saved would draw light and dark the same. The page itself answers what they saved, not a route of
-// Playwright's, which would tell of every request late, some once open has answered. With paneOpen, the viewer left the
-// conversation pane open. The page takes the window's whole width, as on a system whose scrollbars lie over it: this
-// browser draws none, and still keeps the gutter that a page reserves for one.
-export async function viewerContext(browser, { paneOpen = false, ...options }) {
+// Playwright's, which would tell of every request late, some once open has answered. The page takes the window's whole
+// width, as on a system whose scrollbars lie over it: this browser draws none, and still keeps the gutter that a page
+// reserves for one.
+export async function viewerContext(browser, options) {
   const context = await browser.newContext({ ignoreHTTPSErrors: true, reducedMotion: "reduce", ...options });
-  if (paneOpen) await context.addInitScript(() => { if (window === top) localStorage.setItem("cobranch.pane", "open"); });
   await context.addInitScript(() => {
     const style = new CSSStyleSheet();
     style.replaceSync("html { scrollbar-gutter: auto !important; }");

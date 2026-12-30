@@ -72,8 +72,8 @@ async function showOther() {
   frame({ org, can: () => true, crumbs: [{ label: "Issues" }], subject: null }).append(h("h1", {}, "Issues"));
   await settled();
 }
-// showPane draws a page of repository web that has the same conversation in the pane.
-async function showPane() {
+// showCode draws a page of repository web that has the same conversation over it.
+async function showCode() {
   location.href = "https://cobranch.test/acme/web";
   frame({ org, can: () => true, crumbs: [{ label: "Code" }], subject: { ...privateSubject("repo:acme/web", "web", true, web, () => true) } }).append(h("h1", {}, "Code"));
   await settled();
@@ -272,18 +272,6 @@ test("nothing closes it, no button of the shell opens it, and its keys lead to i
   assert.equal(page().hidden, true, "a page without a conversation has it no more");
 });
 
-test("a move off it on a phone closes a pane that was left open, which would cover the next page", async (t) => {
-  t.after(() => setOpen(false));
-  await showPane();
-  setOpen(true);
-  await show();
-  resizeWindow(390);
-  closeOverPage();
-  assert.equal(page().hidden, false, "the page keeps its conversation until the next one shows");
-  await showPane();
-  assert.equal(page().hidden, true);
-});
-
 test("the Console opens a message, and starts a thread, in it", async () => {
   await show();
   openMessage("m1");
@@ -298,7 +286,7 @@ test("what the viewer wrote goes with the conversation to its other places", asy
   await show();
   composerText().value = "Half a thought";
   await showOther();
-  await showPane();
+  await showCode();
   setOpen(true);
   await settled();
   await settled();
@@ -309,14 +297,14 @@ test("what the viewer wrote goes with the conversation to its other places", asy
 
 test("the ask bar has no place there, and what was written in it waits in New thread", async () => {
   const askBar = () => app.querySelector(".app-ask-bar"), askBarText = () => askBar().querySelector(".composer-text");
-  await showPane();
+  await showCode();
   askBarText().value = "Which runs wait?";
   await show();
   assert.deepEqual([askBar().hidden, title(), composerText().value === "Which runs wait?"], [true, "Two secrets share a limit.", false]);
   press(button("New thread"));
   await settled();
   assert.equal(composerText().value, "Which runs wait?");
-  await showPane();
+  await showCode();
   assert.deepEqual([askBar().hidden, askBarText().value], [false, "Which runs wait?"]);
   askBarText().value = "";
 });

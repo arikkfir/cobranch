@@ -20,15 +20,15 @@ import { agentAvatar, personAvatar } from "./ui/people.js";
 import { statusWord } from "./ui/status.js";
 
 const noa = { id: "noa", kind: "user", displayName: "Noa Levi" }, builder = { id: "builder", kind: "agent", displayName: "Builder" }, reviewer = { id: "reviewer", kind: "agent", displayName: "Reviewer" };
-// ground is the raised surface, as wide as the pane, that a part of a conversation stands on, and pane one for a whole
-// conversation, which keeps its own distance from it.
-const ground = (...parts) => card({ class: "specimens-pane specimens-pane-inset" }, parts);
-const pane = (conversation) => card({ class: "specimens-pane" }, conversation);
+// ground is the raised surface that a part of a conversation stands on, as wide as Figma draws it, and conversationOn one
+// for a whole conversation, which keeps its own distance from it.
+const ground = (...parts) => card({ class: "specimens-conversation specimens-conversation-inset" }, parts);
+const conversationOn = (conversation) => card({ class: "specimens-conversation" }, conversation);
 // onChange is what a Thread on a line of a change holds, in the box that a change stands it in (Diff thread).
 const onChange = (...parts) => {
   const threads = diffThreads();
   threads.append(diffThread("", thread({ label: "Thread on worker.go:142", onLine: true }, parts)));
-  return pane(threads);
+  return conversationOn(threads);
 };
 const ghost = (words) => ghostButton(words, { size: "xs" });
 
@@ -92,7 +92,7 @@ function writing(words, end, { placeholder = "Message, or @mention an agent", as
 const busy = (button) => { showBusy(button); return button; };
 const send = () => composerSend("Send");
 
-const menuOf = (...rows) => askMenu("Ask an agent", rows, { class: "specimens-pane" });
+const menuOf = (...rows) => askMenu("Ask an agent", rows, { class: "specimens-conversation" });
 const agentRow = (name, note, attrs) => askMenuRow(agentAvatar(name, { size: 24 }), name, note, attrs);
 // talking is a Conversation of threads, with a button for older ones, if any.
 function talking(threads, older = null) {
@@ -165,8 +165,8 @@ export const conversationSpecimens = () => [
     () => states(["Open", ground(open())], ["Being replied to", ground(talk([said(noa, "yesterday", push), done()], ["Reply", "Resolve"], { reply: writing("", [composerAsk()], { placeholder: "Reply", held: "focus" }) }))], ["On lines", ground(onLines({ inReview: true }))], ["Outdated", ground(onLines({ outdated: true, note: outdatedNote }))], ["Resolved", ground(thread({ label: "Thread" }, resolved(false)))],
       ["Resolved, shown", ground(talk([said(noa, "yesterday", push), done()], ["Reply", "Reopen"], { row: resolved(true) }))],
       ["On a line", onChange(messagesOf(said(reviewer, "15:31", [leaks, artifactCard("Two secrets share a limit", "Markdown · only you", "#")], { onLine: true })), endOf(answeringNoa(24)), threadFoot(["Reply", "Resolve"].map(ghost)), writing("", [send()], { placeholder: "Reply" }))],
-      ["Threads", pane(talking([open(), onLines({ inReview: true }, { end: answeringNoa() })]))], ["Older threads", pane(talking([open()], ghost("Older threads")))], ["No threads yet", pane(conversationFrame([], conversationMessages(conversationEmpty(noConversation({ chat: "#", title: "orch-6-gift-notes", code: true, none: "Start a thread here, or on lines of a file from its page on this branch." }))), writing("", [composerAsk()])))],
-      ["Gone", pane(conversationGone())])),
+      ["Threads", conversationOn(talking([open(), onLines({ inReview: true }, { end: answeringNoa() })]))], ["Older threads", conversationOn(talking([open()], ghost("Older threads")))], ["No threads yet", conversationOn(conversationFrame([], conversationMessages(conversationEmpty(noConversation({ chat: "#", title: "orch-6-gift-notes", code: true, none: "Start a thread here, or on lines of a file from its page on this branch." }))), writing("", [composerAsk()])))],
+      ["Gone", conversationOn(conversationGone())])),
   section("A conversation's own page", "The threads of a conversation that has a page of its own: a list, the newest first, beside the one that shows, whole, over the composer that answers it. A phone shows the list or the thread.",
     [["Thread row", "threadRow()"], ["Thread list", "threadList() threadCount() threadRows() threadItem()"], ["Open thread", "openThread() openThreadHeader() openThreadFoot()"], ["Segmented links", "segmentedLinks()"], ["The page", "conversationHeading() conversationColumns() showOnPhone()"]],
     () => [states(["At rest", rowOf(slow)], ["Pointed at", rowOf(slow, { "data-held": "hover" })], ["Focus", rowOf(slow, { "data-held": "focus" })], ["Shown", rowOf(slow, { isCurrent: true })], ["Resolved", rowOf(retry)], ["One message", rowOf({ ...slow, words: "" })]),

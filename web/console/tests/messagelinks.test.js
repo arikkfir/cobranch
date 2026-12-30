@@ -1,7 +1,7 @@
-// Tests of opening a message's link (#message-<id>), in the conversation pane (lib/chat.js conversation) and on the lines
+// Tests of opening a message's link (#message-<id>), in the page's conversation (lib/chat.js conversation) and on the lines
 // of a branch's diff (lib/diff.js, lib/diffthreads.js): the thread that holds the message opens, resolved or outdated
 // too, the message comes into view, unfolded from a file Not viewed hides, and is marked; a message the conversation
-// doesn't hold says so. A link the address names after the pane drew moves the mark, or clears it and the notice once it
+// doesn't hold says so. A link the address names after the conversation drew moves the mark, or clears it and the notice once it
 // names none, a Markdown file's thread shows its lines without changing the viewer's view, and a link to a branch only
 // archived opens it, on the tab and at the message the link names (lib/branch.js noLiveBranch). And Copy link,
 // which copies the link the API answers. And a link inside a message, which keeps its title,
@@ -99,8 +99,8 @@ Object.defineProperty(globalThis, "navigator", { configurable: true, value: { cl
 
 const branch = "/orgs/acme/repos/web/branches/x";
 const at = { blob: (sha, path) => "/acme/web/blob/" + sha + "/" + path };
-// subject is the branch's conversation, as the pane shows it.
-const subject = { key: "branch:acme/web/x", chat: branch + "/chat", post: true, moderate: true, at };
+// subject is the branch's conversation, as the host shows it.
+const subject = { key: "branch:acme/web/x", placement: "beside", chat: branch + "/chat", post: true, moderate: true, at };
 const ada = { id: "p1", displayName: "Ada", username: "ada" };
 const message = (id, extra = {}) => ({ id, version: 1, body: "About " + id + ".", author: ada, createdAt: "2026-12-18T09:00:00Z", ...extra });
 const resolved = { resolvedAt: "2026-12-18T10:00:00Z" };
@@ -144,7 +144,7 @@ const addressing = (hash) => { Object.assign(globalThis.location, { hash, href: 
 const opening = (id) => addressing("#message-" + id);
 
 // shown is what a link shows: how many messages are marked, whether the thread of the one marked is open, what the
-// message brought into view last says ("Deleted" for one deleted), and whether the pane says the message isn't there.
+// message brought into view last says ("Deleted" for one deleted), and whether the conversation says the message isn't there.
 const shown = (el) => {
   const linked = all(el, hasClass("message-linked"));
   const thread = linked[0] ? linked[0].closest(".thread-messages") : null;
@@ -153,13 +153,13 @@ const shown = (el) => {
   return { marked: linked.length, open: !!thread && !thread.hidden, inView: said, missing: !!missing && !missing.hidden };
 };
 
-test("opening a message's link in the pane", async (t) => {
+test("opening a message's link in its conversation", async (t) => {
   const cases = [
     { name: "a reply in an open thread opens, comes into view and is marked", pages: [[thread("t1")]], id: "t1m2",
       want: { marked: 1, open: true, inView: "About t1m2.", missing: false } },
     { name: "a reply in a resolved thread opens it", pages: [[thread("t1", resolved)]], id: "t1m2",
       want: { marked: 1, open: true, inView: "About t1m2.", missing: false } },
-    { name: "a message on an older page shows once the pane reads it", pages: [[thread("t2")], [thread("t1")]], id: "t1m2",
+    { name: "a message on an older page shows once the conversation reads it", pages: [[thread("t2")], [thread("t1")]], id: "t1m2",
       want: { marked: 1, open: true, inView: "About t1m2.", missing: false } },
     { name: "a deleted message opens as deleted, marked", pages: [[thread("t1", {}, deleted)]], id: "t1m2",
       want: { marked: 1, open: true, inView: "Deleted", missing: false } },
@@ -254,11 +254,11 @@ test("a message's link brings it into view on the lines once each time the viewe
   }
 });
 
-// linkShown is what the messages marked say, and whether the pane says the message a link names isn't there.
+// linkShown is what the messages marked say, and whether the conversation says the message a link names isn't there.
 const linkShown = (el) => ({ marked: all(el, hasClass("message-linked")).map((m) => textOf(find(m, (p) => p.tagName === "p"))),
   missing: !!find(el, (b) => hasClass("notice-info")(b) && !b.hidden) });
 
-test("a link the address names after the pane drew moves the mark", async (t) => {
+test("a link the address names after the conversation drew moves the mark", async (t) => {
   const cases = [
     { name: "another message's link marks it, and only it", from: "#message-t1m1", to: "#message-t1m2", want: { marked: ["About t1m2."], missing: false } },
     { name: "a thread's link marks no message", from: "#message-t1m1", to: "#thread-t1", want: { marked: [], missing: false } },
@@ -281,7 +281,7 @@ test("a link the address names after the pane drew moves the mark", async (t) =>
   }
 });
 
-test("the pane forgets the message a link named once the page's address names none", async (t) => {
+test("the conversation forgets the message a link named once the page's address names none", async (t) => {
   const cases = [
     { name: "the message marked", from: "#message-t1m1", want: { marked: [], missing: false } },
     { name: "the notice a message the conversation doesn't hold showed", from: "#message-gone", want: { marked: [], missing: false } },
@@ -290,7 +290,7 @@ test("the pane forgets the message a link named once the page's address names no
   for (const c of cases) {
     await t.test(c.name, async () => {
       pages = [[thread("t1")]];
-      // Each case's own conversation, which the pane draws anew.
+      // Each case's own conversation, which the host draws anew.
       const page = { ...subject, key: subject.key + c.from };
       addressing(c.from);
       converse(page);

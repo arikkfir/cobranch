@@ -4,7 +4,7 @@
    composes these classes and styles no component of its own; a component changes in Figma first, then here, and the
    change reaches every page (docs/cobranch/designs/design-system.mdx). Each block names its Figma component. A family
    that has moved to Flow, such as the island's, has a stylesheet of its own in ui/, and the app shell's own components
-   (App/Page progress, App/Conversation pane) are in lib/shell.css. The page /help/components draws every one of these,
+   (App/Page progress, the conversation) are in lib/shell.css. The page /help/components draws every one of these,
    and each component in the Figma file names its class here and links this file. */
 
 /* --fill-bg: what fills a chip, a neutral pill, a person's avatar or a hovered button on a ground that is tinted itself, a

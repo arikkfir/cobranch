@@ -6,8 +6,10 @@ import { join } from "node:path";
 
 // shellLimit is that of the shell: the viewer's organizations, and one list of the menu that is open.
 export const shellLimit = 2;
-// pageBudget is that of every page that the table doesn't name.
+// pageBudget is that of every page that the table doesn't name, and conversationBudget that of the conversation beside a
+// page or over it: what is new in it, and on an issue its agent's plan.
 const pageBudget = { limit: 3 };
+export const conversationBudget = { limit: 2 };
 
 // addressParts are what the parts in angle brackets of an address in the table, such as <repo>, stand for on the demo
 // data. An ID is the * that check.js puts in its place.
@@ -32,14 +34,9 @@ function readTable(title) {
   return rows.map((cells) => Object.fromEntries(titles.map((columnTitle, n) => [columnTitle, cells[n]])));
 }
 
-// exceptions are the budgets above pageBudget that the table gives, each of one address: a page's alone, and its own with
-// its conversation beside it.
+// exceptions are the budgets that the table gives, each of the page at one address.
 export const exceptions = readTable("Pages over the budget").flatMap((row) =>
-  [...row.Address.matchAll(/`([^`]+)`/g)].flatMap(([, address]) =>
-    [{ conversationShown: false, limit: Number(row.Holds) }, { conversationShown: true, limit: Number(row["With its conversation"]) }]
-      .filter(({ limit }) => limit > pageBudget.limit).map((budget) => ({ ...budget, address, pattern: patternOf(address) }))));
+  [...row.Address.matchAll(/`([^`]+)`/g)].map(([, address]) => ({ limit: Number(row.Holds), address, pattern: patternOf(address) })));
 
-// budgetOf is the budget of the page at path, with or without its conversation beside it, whose limit is how many
-// requests the page may hold.
-export const budgetOf = (path, conversationShown) =>
-  exceptions.find((budget) => budget.conversationShown === conversationShown && budget.pattern.test(path)) ?? pageBudget;
+// budgetOf is the budget of the page at path, whose limit is how many requests the page may hold besides its conversation's.
+export const budgetOf = (path) => exceptions.find((budget) => budget.pattern.test(path)) ?? pageBudget;

@@ -15,8 +15,6 @@ globalThis.window = globalThis;
 globalThis.innerHeight = 900;
 globalThis.location = new URL("http://console.test/acme/issues");
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
-// The conversation pane is open, so its header names what it is about.
-globalThis.localStorage = { getItem: (key) => (key === "cobranch.pane" ? "open" : null), setItem() {} };
 // The issues of an epic load whether or not they are in sight, so nothing here is.
 globalThis.IntersectionObserver = class { observe() {} unobserve() {} };
 globalThis.CSS = { escape: (s) => s };
@@ -53,9 +51,11 @@ globalThis.fetch = async (url, { method = "GET", headers = {}, body: sent } = {}
   return found({ issues: issues.filter((i) => filter.conditions?.[0].values.includes(String(i.number))) });
 };
 const { changeIssues, issuePanel, labelsPatch } = await import("../public/assets/lib/issuepanel.js");
-const { converse, conversationElement } = await import("../public/assets/lib/conversationhost.js");
+const { converse, conversationElement, setOpen } = await import("../public/assets/lib/conversationhost.js");
 const { setMe, unfollow } = await import("../public/assets/lib/state.js");
 setMe({ id: "u1" });
+// The conversation is open, so its header names what it is about.
+setOpen(true);
 
 const bug = { id: "l1", name: "Bug", tone: "red" };
 const docs = { id: "l2", name: "Docs", tone: "green" };
@@ -157,8 +157,8 @@ test("the panel follows the selection", async (t) => {
   }
 });
 
-// paneTitle is what the conversation pane is about.
-const paneTitle = () => all(conversationElement()).find((x) => x.className === "app-conversation-subject")?.textContent;
+// conversationTitle is what the conversation is about, in the header of one over its page.
+const conversationTitle = () => all(conversationElement()).find((x) => x.className === "app-conversation-subject")?.textContent;
 
 test("a read of an issue that fails says why, and leaves another issue's comments", async (t) => {
   const cases = [
@@ -172,13 +172,13 @@ test("a read of an issue that fails says why, and leaves another issue's comment
       converse({ key: "page", title: "Page" });
       const { panel, selection, names, el } = await shown([c.from]);
       await wait();
-      assert.equal(paneTitle(), "ACME-" + c.from);
+      assert.equal(conversationTitle(), "ACME-" + c.from);
       readRefusals = { 3: c.refusal };
       selection.numbers = new Set(["3"]);
       await panel.show();
       await wait();
       assert.ok(el.textContent.includes((await c.refusal.json()).detail), el.textContent);
-      assert.equal(paneTitle(), c.title);
+      assert.equal(conversationTitle(), c.title);
       assert.equal(names.at(-1), "3");
       const count = readCount;
       await new Promise((resolve) => setTimeout(resolve, 1700));

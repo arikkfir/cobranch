@@ -26,13 +26,13 @@ const { editableWord } = await import("../public/assets/lib/ui/forms.js");
 const { menu, menuItem } = await import("../public/assets/lib/ui/overlay.js");
 setAgents({ id: "o1", slug: "acme", name: "Acme" }, [{ id: "a1", name: "Builder", username: "builder" }], true);
 
-let island, heading, main, pane;
+let island, heading, main, conversation;
 beforeEach(() => {
   island = h("header", { class: "island" });
   heading = h("div", { class: "app-page-heading" });
   main = h("main", { class: "page" });
-  pane = h("aside", { class: "app-conversation" });
-  body.replaceChildren(island, h("div", { class: "app-content" }, heading, main), pane);
+  conversation = h("aside", { class: "app-conversation" });
+  body.replaceChildren(island, h("div", { class: "app-content" }, heading, main), conversation);
   document.activeElement = body;
 });
 
@@ -73,12 +73,12 @@ test("a page whose list changes draws itself again", async (t) => {
   const cases = [
     { name: "with nothing open", open: () => () => {}, popoverCount: 0, wantWaits: false },
     { name: "with a menu of the island open", open: () => menuOf(island), popoverCount: 1, wantWaits: false },
-    { name: "with a menu of the conversation pane open", open: () => menuOf(pane), popoverCount: 1, wantWaits: false },
-    { name: "with text in the pane's composer, which has the focus", open: () => writes(pane, "a draft"), popoverCount: 0, wantWaits: false },
-    { name: "with the @ menu of the pane's composer open", open: () => writes(pane, "ask @bui"), popoverCount: 1, wantWaits: false },
-    { name: "with a menu of the island open and text in the pane's composer", open: () => { const clear = writes(pane, "a draft"), close = menuOf(island); return () => { close(); clear(); }; },
+    { name: "with a menu of the conversation open", open: () => menuOf(conversation), popoverCount: 1, wantWaits: false },
+    { name: "with text in the conversation's composer, which has the focus", open: () => writes(conversation, "a draft"), popoverCount: 0, wantWaits: false },
+    { name: "with the @ menu of the conversation's composer open", open: () => writes(conversation, "ask @bui"), popoverCount: 1, wantWaits: false },
+    { name: "with a menu of the island open and text in the conversation's composer", open: () => { const clear = writes(conversation, "a draft"), close = menuOf(island); return () => { close(); clear(); }; },
       popoverCount: 1, wantWaits: false },
-    { name: "with the card of a principal in the pane open", open: () => { const el = principal(alice); pane.append(el); return hovers(el); }, popoverCount: 1, wantWaits: false },
+    { name: "with the card of a principal in the conversation open", open: () => { const el = principal(alice); conversation.append(el); return hovers(el); }, popoverCount: 1, wantWaits: false },
     { name: "after a menu of its own closes", open: () => menuOf(main), popoverCount: 1, wantWaits: true },
     { name: "after a menu of its heading closes", open: () => menuOf(heading), popoverCount: 1, wantWaits: true },
     { name: "after a menu closes whose button was drawn anew meanwhile", open: () => { const close = menuOf(main); main.replaceChildren(h("button")); return close; }, popoverCount: 1, wantWaits: true },

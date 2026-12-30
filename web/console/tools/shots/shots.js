@@ -51,7 +51,7 @@ if (!["before", "after", "sheet"].includes(step) || !Object.hasOwn(pageSets, set
   console.error("usage: shots.js before|after|sheet " + Object.keys(pageSets).join("|") + " [--width 1440] [--height 900]");
   process.exit(2);
 }
-const { user, paneOpen, paths } = pageSets[setName];
+const { user, paths } = pageSets[setName];
 const directory = join(import.meta.dirname, "pictures", setName);
 mkdirSync(directory, { recursive: true });
 
@@ -63,7 +63,7 @@ try {
     const pictureOf = (scheme, kind) => join(directory, `${name}-${scheme}-${kind}.png`);
     for (const scheme of step === "sheet" ? [] : schemes) {
       try {
-        await shoot(browser, { storageState, viewport, colorScheme: scheme, paneOpen }, path, pictureOf(scheme, step));
+        await shoot(browser, { storageState, viewport, colorScheme: scheme }, path, pictureOf(scheme, step));
       } catch (err) {
         console.error(`${path}, ${scheme}: ${err.message}`);
         process.exitCode = 1;
