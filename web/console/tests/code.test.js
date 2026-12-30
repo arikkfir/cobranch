@@ -5,9 +5,9 @@ import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
-import { blameCell, changedFile, changedFiles, changedFilesHeading, codeLines, commitStop, commitStops, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat,
-  diffThread, diffThreads, fileCard, fileDocument, fileLink, filePicture, fileText, findLine, foldDiffCard, logBlock, logCard, logFind, logFold, logLine, logNote, pickCommitStop, relabelLine, terminal, terminalCall,
-  terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow,
+import { blameCell, broughtCommit, broughtCommits, broughtNote, changedFile, changedFiles, changedFilesHeading, codeLines, commitDay, commitDays, commitGraph, commitRow, commitRows, commitStop, commitStops, diffCard,
+  diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads, fileCard, fileDocument, fileLink, filePicture, fileText, findLine, foldDiffCard, logBlock,
+  logCard, logFind, logFold, logLine, logNote, mergeStop, mergeStops, openMergeStop, openStopKeys, pickCommitStop, relabelLine, roomForLanes, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow,
   wholeFileButton } from "../public/assets/lib/ui/code.js";
 import { searchField } from "../public/assets/lib/ui/forms.js";
 
@@ -48,6 +48,17 @@ const stepIcon = (name, tone, label) => `<span class="terminal-icon${tone === "n
 const thoughts = (inner, ...shown) => { const thought = terminalThought({ ...at, inner }); thought.show(...shown); return thought.el; };
 const tool = { name: "get_branch_thread", asked: "number: 419", went: "12 lines" };
 const callLine = (went = `<span class="terminal-call-went">12 lines</span>`) => `${stepIcon("command", "neutral")}<span class="terminal-call-name">get_branch_thread</span><span class="terminal-call-asked">number: 419</span>${went}`;
+// lanePaths are the lines of a commit graph, as wide as it is, each its colour's number and its path.
+const lanePaths = (width, ...lines) => `<svg width="${width}" height="100%" viewBox="0 0 ${width} 100" preserveAspectRatio="none">${lines.map(([lane, d]) => `<path class="commit-lane-${lane}" d="${d}"></path>`).join("")}</svg>`;
+const sha = () => h("a", { href: "/c1" }, "a7c41d0"), marks = () => h("span", { class: "icons" }, "✓");
+// opened is a stop of main's line after each of turns, which show content under it, or close it.
+const opened = (...turns) => {
+  const el = mergeStop({ key: "c1", title: "Rotate keys", by: "Builder", toggle() {} });
+  for (const content of turns) openMergeStop(el, content);
+  return el;
+};
+const openedHead = (isOpen) => `<div class="merge-stop-head"><span class="merge-stop-disc">${glyph("git-merge")}</span><div class="merge-stop-words"><div class="merge-stop-line"><h3 class="merge-stop-title">` +
+  `<button class="merge-stop-name" type="button" aria-expanded="${isOpen}">Rotate keys</button></h3></div><p class="merge-stop-by">Builder</p></div><div class="merge-stop-end"><code class="merge-stop-sha"></code></div>${glyph("chevron-right")}</div>`;
 // folded is a changed file's card after each of turns, which fold it or unfold it.
 const folded = (...turns) => {
   const el = cardOf();
@@ -72,6 +83,30 @@ for (const { name, drawn, markup } of [
   { name: "a commit whose lines show, and how it came in", drawn: commitStops("The commits", commitStop({ face: face(), title: "Rotate keys", by: "Noa Levi", note: ["In ", branch()], value: "c1", isPicked: true, pick() {} })),
     markup: `<ol class="commit-stops" aria-label="The commits"><li class="commit-stop">${face().outerHTML}<div class="commit-stop-words"><button class="commit-stop-title" type="button" value="c1" aria-pressed="true">Rotate keys</button>` +
       `<p class="commit-stop-by">Noa Levi</p><p class="commit-stop-by">In ${branch().outerHTML}</p></div></li></ol>` },
+  { name: "a commit on its lane, that merged another", drawn: commitGraph({ at: 0, comes: [0], leaves: [0, 1] }),
+    markup: `<span class="commit-graph" aria-hidden="true">${lanePaths(44, [0, "M12 0V50"], [0, "M12 50V100"], [1, "M12 50L28 78V100"])}<span class="commit-dot commit-lane-0" style="left:12px"></span></span>` },
+  { name: "a commit that two lanes lead to, beside one that passes", drawn: commitGraph({ at: 1, through: [0], comes: [1, 4], leaves: [1] }),
+    markup: `<span class="commit-graph" aria-hidden="true">${lanePaths(92, [0, "M12 0V100"], [1, "M28 0V50"], [1, "M76 0V22L28 50"], [1, "M28 50V100"])}<span class="commit-dot commit-lane-1" style="left:28px"></span></span>` },
+  { name: "the lanes between two days", drawn: commitGraph({ through: [0, 3] }), markup: `<span class="commit-graph" aria-hidden="true">${lanePaths(76, [0, "M12 0V100"], [3, "M60 0V100"])}</span>` },
+  { name: "a day's commits", drawn: (() => { const days = commitDays(); days.append(commitDay("Today", commitRows(), h("i", {}))); return days; })(),
+    markup: `<div class="commit-days"><section class="commit-day"><h3 class="commit-day-title"><i></i>Today</h3><ol class="commit-rows"></ol></section></div>` },
+  { name: "a commit of a history", drawn: commitRow({ graph: h("i", {}), face: face(), title: "Rotate keys", whole: "feat: rotate keys", href: "/c1", by: "Noa Levi · today", branch: branch(), marks: marks(), sha: sha(), copy: button("Copy") }),
+    markup: `<li class="commit-row"><i></i>${face().outerHTML}<div class="commit-row-words"><a class="commit-row-title" href="/c1" data-nav="" title="feat: rotate keys">Rotate keys</a><p class="commit-row-by">Noa Levi · today</p></div>` +
+      `<span class="commit-row-branch">${branch().outerHTML}</span><div class="commit-row-marks">${marks().outerHTML}</div><code class="commit-row-sha">${sha().outerHTML}</code>${button("Copy").outerHTML}</li>` },
+  { name: "one named after its branch, without lines, checks or a branch to name", drawn: commitRow({ face: face(), title: "rotate-keys", isCode: true, href: "/c1", by: "Noa Levi", sha: sha() }),
+    markup: `<li class="commit-row">${face().outerHTML}<div class="commit-row-words"><a class="commit-row-title commit-row-code" href="/c1" data-nav="">rotate-keys</a><p class="commit-row-by">Noa Levi</p></div><code class="commit-row-sha">${sha().outerHTML}</code></li>` },
+  { name: "a stop of main's line, closed", drawn: opened(), markup: `<li class="merge-stop" data-key="c1">${openedHead(false)}</li>` },
+  { name: "one that is open", drawn: opened("Reading", h("p", {}, "Its commits")), markup: `<li class="merge-stop merge-stop-open" data-key="c1">${openedHead(true)}<div class="merge-stop-brought"><p>Its commits</p></div></li>` },
+  { name: "one closed again", drawn: opened("Reading", null), markup: `<li class="merge-stop" data-key="c1">${openedHead(false)}</li>` },
+  { name: "a commit pushed straight to main", drawn: mergeStop({ isMerge: false, key: "c1", title: "turn-it-off", isCode: true, href: "/c1", branch: branch(), by: "Noa Levi", marks: marks(), chip: h("b", {}, "Live"), sha: sha(), copy: button("Copy") }),
+    markup: `<li class="merge-stop" data-key="c1"><div class="merge-stop-head"><span class="merge-stop-disc">${glyph("git-commit-horizontal")}</span><div class="merge-stop-words"><div class="merge-stop-line"><h3 class="merge-stop-title">` +
+      `<a class="merge-stop-name merge-stop-code" href="/c1" data-nav="">turn-it-off</a></h3><span class="merge-stop-branch">${branch().outerHTML}</span></div><p class="merge-stop-by">Noa Levi</p></div>` +
+      `<div class="merge-stop-end"><div class="merge-stop-marks">${marks().outerHTML}</div><b>Live</b><code class="merge-stop-sha">${sha().outerHTML}</code>${button("Copy").outerHTML}</div></div></li>` },
+  { name: "the commits that a stop brought", drawn: broughtCommits(broughtCommit({ title: "feat: rotate keys", href: "/c1", marks: marks(), by: "Noa Levi", sha: sha() })),
+    markup: `<ol class="brought-commits"><li class="brought-commit">${glyph("git-commit-horizontal")}<a class="brought-commit-title" href="/c1" data-nav="" title="feat: rotate keys">feat: rotate keys</a>${marks().outerHTML}` +
+      `<span class="brought-commit-by">Noa Levi</span><code class="brought-commit-sha">${sha().outerHTML}</code></li></ol>` },
+  { name: "how many more a stop brought", drawn: broughtNote("The last 30 of its 212 commits.", button("See them all")), markup: `<p class="brought-note"><span>The last 30 of its 212 commits.</span>${button("See them all").outerHTML}</p>` },
+  { name: "that they couldn't be read", drawn: broughtNote("Its commits couldn’t be read.", null, "triangle-alert"), markup: `<p class="brought-note brought-note-failed">${glyph("triangle-alert")}<span>Its commits couldn’t be read.</span></p>` },
   { name: "lines without a way to pick them", drawn: codeLines(["a", ""]).el,
     markup: `<div class="code-lines"><div class="code-lines-rows"><div class="code-line"><span class="code-line-number">1</span><span class="code-line-text">a</span></div>` +
       `<div class="code-line"><span class="code-line-number">2</span><span class="code-line-text"></span></div></div></div>` },
@@ -230,6 +265,17 @@ test("pickCommitStop shows one commit as picked, or none", () => {
   const stops = commitStops("The commits", ["c1", "c2"].map((value) => commitStop({ face: face(), title: value, value, pick() {} })));
   const picked = () => stops.querySelectorAll(".commit-stop-title").map((title) => title.getAttribute("aria-pressed"));
   assert.deepEqual(["c2", "c1", null].map((value) => { pickCommitStop(stops, value); return picked(); }), [["false", "true"], ["true", "false"], ["false", "false"]]);
+});
+
+test("every day of a history makes room for as many lanes", () => {
+  const days = commitDays(), widths = [1, 3].map((laneCount) => { roomForLanes(days, laneCount); return days.style.getPropertyValue("--commit-lanes-width"); });
+  assert.deepEqual(widths, ["28px", "60px"]);
+});
+
+test("openStopKeys are those of the stops that show what they brought", () => {
+  const line = mergeStops({ "aria-label": "What landed" });
+  line.append(...["c1", "c2", "c3"].map((key) => { const el = mergeStop({ key, title: key, by: "Builder", toggle() {} }); openMergeStop(el, key === "c2" ? null : "Its commits"); return el; }));
+  assert.deepEqual(openStopKeys(line), ["c1", "c3"]);
 });
 
 test("a press on a number picks its line, and Shift the lines to it", () => {

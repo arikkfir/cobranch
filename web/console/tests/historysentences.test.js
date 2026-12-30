@@ -1,0 +1,157 @@
+// Tests of what a repository's commits say (lib/sentences/history.js), a table for each of its sentences. Run with
+// `node --test web/console/tests/`.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import "./support/dom.js";
+import { broughtWords, dayName, emptyWords, headingOf, isStop, liveOf, mainOpening, pathOpening, refOpening, rowOf, stopOf, unreadableWords } from "../public/assets/lib/sentences/history.js";
+
+const now = new Date(), today = (hours, minutes = 0) => new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes).toISOString();
+const daysAgo = (dayCount, hours = 12) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayCount, hours).toISOString();
+// past is that many days before now, and an hour, as a sentence counts them.
+const past = (dayCount) => new Date(now.getTime() - (dayCount * 24 + 1) * 3600_000).toISOString();
+const evening = new Date(today(23, 59)); // the moment that the sentences are read at
+const clock = (hours, minutes = 0) => new Date(today(hours, minutes)).toLocaleTimeString(undefined, { timeStyle: "short" });
+const dateOf = (at) => new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(new Date(at).getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
+const noa = { id: "p1", kind: "user", displayName: "Noa Levi" }, arik = { id: "p2", kind: "user", displayName: "Arik Kfir" }, builder = { id: "a1", kind: "agent", displayName: "Builder" };
+const wrote = (principal, at) => ({ name: principal.displayName, email: "x@acme.test", at, principal });
+const keys = { id: "b1", number: 419, name: "keys", archived: true, issues: [{ identifier: "ACME-61", title: "Rotate API keys" }] };
+
+// merge is the commit m1 with which builder landed keys at a moment, with extra in place of what its landing has.
+const merge = (at, extra = {}, sha = "m1") => ({ sha, parents: ["m0", "k5"], message: "Merge branch 'keys'", author: wrote(builder, at), committer: wrote(builder, at), annotations: [],
+  landing: { at, by: builder, commitSHA: sha, branch: keys, commitCount: 5, approvals: [], ...extra } });
+// push is a commit that arik pushed straight to main, one of commitCount.
+const push = (at, extra = {}, commit = {}) => ({ sha: "p1p1p1p1p1", parents: ["m1"], message: "chore(ci): turn the canary off\n\nIt waits.", author: wrote(arik, at), committer: wrote(arik, at), annotations: [],
+  landing: { at, by: arik, commitSHA: "p1p1p1p1p1", commitCount: 1, approvals: [], ...extra }, ...commit });
+const own = (at, extra = {}) => ({ sha: "c1c1c1c1c1", parents: ["c0"], message: "fix(keys): compare hashes", author: wrote(noa, at), committer: wrote(noa, at), annotations: [], ...extra });
+const read = (words) => words.map((part) => part.code ?? part).join("");
+
+test("the name of a day", async (t) => {
+  const cases = [{ name: "today", at: today(0, 5), want: "Today" }, { name: "yesterday", at: daysAgo(1, 23), want: "Yesterday" }, { name: "this year or another", at: "2020-03-05T12:00:00Z", want: new Date("2020-03-05T12:00:00Z").toLocaleDateString(undefined, { dateStyle: "medium" }) }];
+  for (const { name, at, want } of cases) await t.test(name, () => assert.equal(dayName(at, evening), want));
+});
+
+test("which commits of main are stops of its line, and what each says", async (t) => {
+  const approvals = [{ by: noa, at: today(1) }, { by: arik, at: today(2) }];
+  const cases = [
+    { name: "a branch, by the issue it was for", c: merge(today(3), { approvals }), title: "Rotate API keys", words: "Builder, approved by Noa Levi and Arik Kfir · 5 commits · merged today " + clock(3), broughtCount: 5 },
+    { name: "a branch of no issue, that nobody approved", c: merge(daysAgo(1, 18), { branch: { ...keys, issues: [] }, commitCount: 1 }), title: "keys", isCode: true, words: "Builder · 1 commit · merged yesterday " + clock(18), broughtCount: 1 },
+    { name: "a branch by someone since gone, that merged by a fast-forward", c: { ...merge(daysAgo(20)), parents: ["m0"], landing: { ...merge(daysAgo(20)).landing, by: undefined } }, title: "Rotate API keys", words: "Someone since gone · 5 commits · merged " + dateOf(daysAgo(20)), broughtCount: 5 },
+    { name: "a branch since deleted for good", c: merge(today(3), { branch: undefined }), title: "Merge branch 'keys'", words: "Builder · 5 commits · merged today " + clock(3), broughtCount: 5 },
+    { name: "a push of one commit", c: push(today(4)), title: "Turn the canary off", words: "Arik Kfir pushed it to main today " + clock(4), broughtCount: 0 },
+    { name: "a push of more", c: push(today(4), { commitCount: 3 }), title: "Turn the canary off", words: "Arik Kfir pushed 3 commits to main today " + clock(4), broughtCount: 3 },
+    { name: "one that the server doesn't tell the landing of", c: own(today(5)), title: "Compare hashes", words: "Noa Levi committed it today " + clock(5), broughtCount: 0 },
+    { name: "one that a push brought before its last", c: push(today(4), { commitSHA: "p2", commitCount: 3 }), title: undefined },
+    { name: "a merge that a push brought before its last", c: { ...merge(today(3), { branch: undefined, commitSHA: "p2" }) }, title: "Merge branch 'keys'", words: "Builder · 5 commits · merged today " + clock(3), broughtCount: 5 },
+  ];
+  for (const { name, c, title, isCode, ...want } of cases) {
+    await t.test(name, () => {
+      assert.equal(isStop(c), title !== undefined);
+      if (title === undefined) return;
+      const said = stopOf(c, evening);
+      assert.deepEqual([said.title.words, said.title.isCode, said.words, said.broughtCount], [title, isCode, want.words, want.broughtCount]);
+    });
+  }
+});
+
+test("since when each stop is live", async (t) => {
+  const stops = (...lives) => lives.map((liveSince, i) => (i % 2 ? push(today(1), { liveSince }, { sha: "p" + i + "aaaaaaaa" }) : merge(today(1), { liveSince, branch: { ...keys, number: 420 - i } })));
+  const cases = [
+    { name: "nobody recorded a delivery", stops: stops(undefined, undefined), want: [null, null] },
+    { name: "the newest", stops: stops(today(3)), want: ["Live since " + clock(3)] },
+    { name: "two of them wait, over one that is live and one that was", stops: stops(undefined, undefined, today(3), today(2)), want: ["Not live yet", "Not live yet", "Live since " + clock(3), "Was live " + clock(2) + " to " + clock(3)] },
+    { name: "one went live with the next, a merge or a push", stops: stops(today(3), today(3), today(2), today(1), today(1)), want: ["Live since " + clock(3), "Went live with #420", "Was live " + clock(2) + " to " + clock(3), "Was live " + clock(1) + " to " + clock(2), "Went live with p3aaaaa"] },
+    { name: "another day", stops: stops(today(3), daysAgo(4)), want: ["Live since " + clock(3), "Was live"] },
+    { name: "one without a record under one that has it", stops: stops(today(3), undefined), want: ["Live since " + clock(3), null] },
+  ];
+  for (const { name, stops: listed, want } of cases) {
+    await t.test(name, () => {
+      const lives = liveOf(listed, evening);
+      assert.deepEqual(lives.map((live) => live?.words ?? null), want);
+      assert.deepEqual(lives.filter((live) => live?.isLive).length, want.some((words) => words?.startsWith("Live")) ? 1 : 0);
+    });
+  }
+});
+
+test("what main opens with", async (t) => {
+  const weekday = (dayCount) => new Date(daysAgo(dayCount)).toLocaleDateString("en", { weekday: "long" });
+  const landed = (at, by = builder, extra = {}) => merge(at, { by, ...extra });
+  const cases = [
+    { name: "some landed today, all by agents", stops: [landed(today(0, 2)), landed(today(0, 1))], want: "Two branches landed today. All by agents." },
+    { name: "since yesterday, by both", stops: [landed(today(0, 2), noa), push(today(0, 1)), landed(daysAgo(1), arik), landed(daysAgo(1))], want: "Three branches landed since yesterday. One by an agent, two by people." },
+    { name: "since a day of the week, all by people, the newest live", stops: [landed(daysAgo(2), noa, { liveSince: daysAgo(1) }), landed(daysAgo(4), arik), landed(daysAgo(9))], want: `Two branches landed since ${weekday(4)}. All by people. The newest is live.` },
+    { name: "the newest isn't live yet", stops: [landed(daysAgo(2)), landed(daysAgo(4), builder, { liveSince: daysAgo(1) })], want: `Two branches landed since ${weekday(4)}. All by agents. The newest isn’t live yet.` },
+    { name: "more than the page holds", stops: [landed(daysAgo(2)), landed(daysAgo(4))], hasMore: true, want: `The last 2 branches landed since ${weekday(4)}. All by agents.` },
+    { name: "someone since gone landed one", stops: [landed(daysAgo(2), null), landed(daysAgo(4))], want: `Two branches landed since ${weekday(4)}.` },
+    { name: "one alone", stops: [landed(past(3), noa), landed(daysAgo(12))], want: "The last branch landed 3 days ago. Noa Levi merged it." },
+    { name: "one long since, which is live", stops: [landed(past(10), noa, { liveSince: past(9) })], want: "The last branch landed 1 week ago. Noa Levi merged it. It is live." },
+    { name: "none", stops: [push(today(0, 1))], want: null },
+  ];
+  for (const { name, stops, hasMore = false, want } of cases) {
+    await t.test(name, () => {
+      const said = mainOpening(stops, hasMore, now);
+      assert.equal(said && [read(said.lead), said.rest].filter(Boolean).join(" "), want);
+    });
+  }
+});
+
+test("what the commits of another ref, and of a path, open with", async (t) => {
+  const said = ({ lead, rest }) => read(lead) + " " + rest;
+  const cases = [
+    { name: "a branch ahead of main", want: "keys is 3 commits ahead of main. Noa Levi committed last, 2 days ago.", got: () => refOpening("keys", { aheadCount: 3, totalCount: 1207, last: own(past(2)) }) },
+    { name: "one with nothing of its own", want: "keys holds nothing beyond main. Builder merged the last one 2 days ago.", got: () => refOpening("keys", { aheadCount: 0, totalCount: 1204, last: merge(past(2)) }) },
+    { name: "a tag", want: "v1.4.0 holds 1,142 commits. Builder merged the last one 2 days ago.", got: () => refOpening("v1.4.0", { totalCount: 1142, last: merge(past(2)) }) },
+    { name: "a commit", want: "1,142 commits lead to a7c41d0. Noa Levi committed last, 2 days ago.", got: () => refOpening("a7c41d0", { isCommit: true, totalCount: 1142, last: own(past(2)) }) },
+    { name: "the first commit of all", want: "1 commit leads to a7c41d0. Noa Levi committed last, 2 days ago.", got: () => refOpening("a7c41d0", { isCommit: true, totalCount: 1, last: own(past(2)) }) },
+    { name: "a file", want: "Four commits changed rotate.go. Noa Levi made the last change 2 days ago.", got: () => pathOpening("internal/apikeys/rotate.go", { totalCount: 4, last: own(past(2)) }) },
+    { name: "a directory", want: "31 commits changed apikeys. Noa Levi made the last change 2 days ago.", got: () => pathOpening("internal/apikeys", { totalCount: 31, last: own(past(2)) }) },
+  ];
+  for (const { name, want, got } of cases) await t.test(name, () => assert.equal(said(got()), want));
+});
+
+test("what a commit's row says", async (t) => {
+  const cases = [
+    { name: "a commit of today", c: own(now.toISOString()), title: "Compare hashes", whole: "fix(keys): compare hashes", words: "committed just now" },
+    { name: "one of yesterday", c: own(daysAgo(1)), title: "Compare hashes", whole: "fix(keys): compare hashes", words: "committed yesterday " + clock(12) },
+    { name: "an older one", c: own(past(2)), title: "Compare hashes", whole: "fix(keys): compare hashes", words: "committed " + dateOf(past(2)) },
+    { name: "the merge that landed a branch", c: merge(today(3)), title: "Rotate API keys", whole: "Merge branch 'keys'", words: "merged #419 today " + clock(3) },
+    { name: "a merge on a branch", c: own(past(2), { parents: ["c0", "m1"], message: "Merge main into keys" }), title: "Merge main into keys", whole: "Merge main into keys", words: "merged " + dateOf(past(2)) },
+    { name: "a merge of three", c: own(past(2), { parents: ["c0", "m1", "x1"], message: "Merge both" }), title: "Merge both", whole: "Merge both", words: "merged " + dateOf(past(2)) + " · 3 parents" },
+    { name: "the head of a branch that merged by a fast-forward", c: { ...own(past(2)), landing: { ...merge(today(3)).landing, commitSHA: "c1c1c1c1c1" } }, title: "Compare hashes", whole: "fix(keys): compare hashes", words: "committed " + dateOf(past(2)) },
+  ];
+  for (const { name, c, ...want } of cases) {
+    await t.test(name, () => { const { title, words } = rowOf(c, evening); assert.deepEqual({ title: title.words, whole: title.whole, words }, want); });
+  }
+});
+
+test("what stands over the commits", async (t) => {
+  const cases = [
+    { name: "main's merges", list: "merges", isOnlyMerges: true, want: ["The line of main", "It moves only by merges, so every stop is a branch that landed. Open one for its commits."] },
+    { name: "main's merges and pushes", list: "merges", want: ["The line of main", "Every stop is a branch that landed, or a push straight to main. Open one for its commits."] },
+    { name: "every commit of main", list: "every", totalCount: 1204, want: ["Every commit of main", "1,204 commits"] },
+    { name: "a branch's", ref: "keys", list: "every", totalCount: 1, want: ["Its commits", "1 commit"] },
+    { name: "a branch's along first parents", ref: "keys", list: "first", totalCount: 12, want: ["Its commits", "12 commits, along its first parents"] },
+    { name: "of a server that doesn't count them", ref: "keys", list: "first", want: ["Its commits", ""] },
+    { name: "a path's", list: "path", totalCount: 4, want: ["Its commits", "From every branch that main took in, the newest first"] },
+    { name: "those that a filter leaves", list: "merges", query: "rotate", totalCount: 3, want: ["Commits that say “rotate”", "3 commits match"] },
+    { name: "the one it leaves", list: "path", query: "rotate", totalCount: 1, want: ["Commits that say “rotate”", "1 commit matches"] },
+    { name: "none", list: "every", query: "rotatte", totalCount: 0, want: ["Commits that say “rotatte”", ""] },
+  ];
+  for (const { name, list, want, ref = "main", ...options } of cases) await t.test(name, () => { const { title, note } = headingOf(list, { ref, ...options }); assert.deepEqual([read(title), read(note)], want); });
+  assert.deepEqual([broughtWords(30, 212), broughtWords(0, 5), broughtWords(0, 1)], ["The last 30 of its 212 commits.", "It brought 5 commits.", "It brought 1 commit."]);
+});
+
+test("why no commit shows", async (t) => {
+  const empty = (options) => { const { title, text } = emptyWords({ ref: "keys", ...options }); return title + ": " + read(text); };
+  const unread = (code, options) => { const words = unreadableWords(code, { ref: "keys", ...options }); return words && words.title + ": " + read(words.text); };
+  const cases = [
+    { name: "nothing pushed", got: empty({}), want: "No commits yet: keys is at no commit a push recorded." },
+    { name: "nothing changed the path", got: empty({ file: "web/consol" }), want: "No commit changed web/consol: Nothing on keys touched this path. Pick another branch or tag, or a directory above it." },
+    { name: "nothing says it", got: empty({ file: "web", query: "rotatte" }), want: "No commit matches “rotatte”: Nothing on keys says that in its message. Try fewer words, or clear the filter." },
+    { name: "a tag without a Git server", got: unread("git.unavailable"), want: "No Git server: This installation runs none, and the commits of a tag can’t be read without one. Pick a branch or a commit." },
+    { name: "a path without one", got: unread("git.unavailable", { file: "web" }), want: "No Git server: This installation runs none, and the commits of a path can’t be read without one. Pick a branch or a commit." },
+    { name: "no such ref", got: unread("ref.not_found"), want: "No such branch, tag or commit: This repository has nothing named keys. It may have been archived when it merged." },
+    { name: "a filter too long", got: unread("q.invalid"), want: "Can’t filter by that: A filter is up to 200 characters on one line." },
+    { name: "anything else", got: unread("internal"), want: null },
+  ];
+  for (const { name, got, want } of cases) await t.test(name, () => assert.equal(got, want));
+});

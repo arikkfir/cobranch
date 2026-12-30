@@ -9,7 +9,7 @@ import { closed, summaryOf } from "./files.js";
 const coAuthor = /^co-authored-by:\s*(.*?)\s*(?:<([^>]*)>)?\s*$/i;
 
 // nameOf is who a commit names, an author or a committer: the user behind them, or else the name that the commit gives.
-const nameOf = (person) => person.principal?.displayName ?? person.name;
+export const nameOf = (person) => person.principal?.displayName ?? person.name;
 
 // isMain says whether b, the branch that brought a commit, is main, where the commit then came straight.
 const isMain = (b) => b?.name === "main";
@@ -56,7 +56,7 @@ function checkedStop({ annotations }) {
 }
 
 // namesOf names the people and the agents behind reviews, the first two and a count of the rest.
-function namesOf(reviewers) {
+export function namesOf(reviewers) {
   const names = reviewers.map((r) => r?.displayName ?? "Someone since gone");
   return names.length > 3 ? names.slice(0, 2).join(", ") + " and " + (names.length - 2) + " others" : andList(names);
 }
