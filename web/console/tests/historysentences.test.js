@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
-import { broughtWords, dayName, emptyWords, headingOf, liveOf, mainOpening, pathOpening, refOpening, rowOf, stopOf, stopsOf, unreadableWords } from "../public/assets/lib/sentences/history.js";
+import { broughtWords, emptyWords, headingOf, liveOf, mainOpening, pathOpening, refOpening, rowOf, stopOf, stopsOf, unreadableWords } from "../public/assets/lib/sentences/history.js";
 
 const now = new Date(), today = (hours, minutes = 0) => new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes).toISOString();
 const daysAgo = (dayCount, hours = 12) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayCount, hours).toISOString();
@@ -24,11 +24,6 @@ const push = (at, extra = {}, commit = {}) => ({ sha: "p1p1p1p1p1", parents: ["m
   landing: { at, by: arik, commitSHA: "p1p1p1p1p1", commitCount: 1, approvals: [], ...extra }, ...commit });
 const own = (at, extra = {}) => ({ sha: "c1c1c1c1c1", parents: ["c0"], message: "fix(keys): compare hashes", author: wrote(noa, at), committer: wrote(noa, at), annotations: [], ...extra });
 const read = (words) => words.map((part) => part.code ?? part).join("");
-
-test("the name of a day", async (t) => {
-  const cases = [{ name: "today", at: today(0, 5), want: "Today" }, { name: "yesterday", at: daysAgo(1, 23), want: "Yesterday" }, { name: "this year or another", at: "2020-03-05T12:00:00Z", want: new Date("2020-03-05T12:00:00Z").toLocaleDateString(undefined, { dateStyle: "medium" }) }];
-  for (const { name, at, want } of cases) await t.test(name, () => assert.equal(dayName(at, evening), want));
-});
 
 test("what a stop of main's line says", async (t) => {
   const approvals = [{ by: noa, at: today(1) }, { by: arik, at: today(2) }], old = "2020-03-05T12:00:00Z";

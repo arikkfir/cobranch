@@ -88,6 +88,9 @@ export function fromNow(at) {
 const isDay = (at, dayCount, now) => new Date(at).toDateString() === new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayCount).toDateString();
 const monthDay = (at, now) => new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(new Date(at).getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
 
+// dayName is a moment's day, as the heading over what happened on it says it: Today, Yesterday, or its date.
+export const dayName = (at, now = new Date()) => (isDay(at, 0, now) ? "Today" : isDay(at, -1, now) ? "Yesterday" : monthDay(at, now));
+
 // sinceWhen is a moment as a sentence says since when: 14:20 today, yesterday at 14:20, then Dec 26, and its year in
 // another one. sinceDay says yesterday alone, where the time says nothing more.
 export const sinceWhen = (at, now = new Date()) => (isDay(at, 0, now) ? clock(at) : isDay(at, -1, now) ? "yesterday at " + clock(at) : monthDay(at, now));

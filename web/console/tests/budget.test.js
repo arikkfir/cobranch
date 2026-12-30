@@ -26,9 +26,9 @@ test("patternOf refuses a part that it doesn't know", () => {
 });
 
 test("budgetOf is three for a page that the table doesn't name, and the table's number for one that it does", () => {
-  const named = exceptions.find((budget) => budget.address === "/<org>/activity");
-  assert.ok(named.limit > 3, "the table names Activity");
-  assert.deepEqual(budgetOf("/acme/activity"), named);
+  const named = exceptions.find((budget) => budget.address === "/<org>/issues/<KEY>");
+  assert.ok(named.limit > 3, "the table names an issue");
+  assert.deepEqual(budgetOf("/acme/issues/ACME-1"), named);
   assert.deepEqual(budgetOf("/acme/help"), { limit: 3 });
 });
 

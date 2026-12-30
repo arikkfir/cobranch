@@ -35,8 +35,8 @@ const status = () => section("Status", "A status is an icon, a word and a colour
   [["Status word", "statusWord()"], ["Status icon", "statusIcon()"], ["Status disc", "statusDisc()"]],
   () => [grid(["Status word", "M", "Hover", "Focus", "S", "Hover", "Focus", "Beside its disc"], Object.entries(wordTones).map(([name, tone]) =>
     [name, ...["m", "s"].flatMap((size) => [{}, opened("hover"), opened("focus")].map((attrs) => statusWord(tone, "circle", "Status", { size, ...attrs }))), statusWord(tone, null, "Status")])),
-  grid(["Status icon", "16", "14", "Status disc", "24", "32", "40", "64"], Object.entries(wordTones).map(([name, tone]) => [name, ...[16, 14].map((size) => statusIcon(tone, "circle", "In review", { size })),
-    name, ...[24, 32, 40, 64].map((size) => statusDisc(tone, "circle", { size }))])),
+  grid(["Status icon", "16", "14", "Status disc", "24", "28", "32", "40", "64"], Object.entries(wordTones).map(([name, tone]) => [name, ...[16, 14].map((size) => statusIcon(tone, "circle", "In review", { size })),
+    name, ...[24, 28, 32, 40, 64].map((size) => statusDisc(tone, "circle", { size }))])),
   grid(["Set", "Statuses"], [...[["Branch", branchStatuses], ["Annotation", annotationStatuses], ["Review", reviewStates]].map(([name, set]) =>
     [name, row(...Object.values(set).map((s) => pill(s.word, { tone: s.tone, glyph: s.icon })))]),
   ["Issue, before its key", row(...Object.values(issueStatuses).map((s, n) => h("a", { class: "branch-link", href: "#" }, issueStatusIcon(s), "ACME-" + (42 + n))))],
