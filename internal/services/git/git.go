@@ -392,6 +392,9 @@ type Change struct {
 // MaxChangedPaths is the most paths a Change lists.
 const MaxChangedPaths = 1000
 
+// MaxConflictPaths is the most paths that a branch's conflict with the default branch names.
+const MaxConflictPaths = 100
+
 // MaxApprovals is the most approvals a branch's requirements name.
 const MaxApprovals = 10
 
@@ -401,12 +404,15 @@ const MaxRequiredReviewers = 20
 // Facts are what Git's objects say of a live branch against the default branch: how many commits it has that the
 // default branch lacks (Ahead), how many the default branch has that it lacks (Behind), and how many of those it has
 // are merges (Merges), counted only while the default branch requires linear history; nil otherwise. Without a
-// default branch, Ahead counts all of its commits.
+// default branch, Ahead counts all of its commits. ConflictPaths are the paths on which it conflicts with the default
+// branch, at most MaxConflictPaths, empty when Git merges the two; nil when the push moved neither, which leaves them as
+// they were.
 type Facts struct {
-	Branch string
-	Ahead  int
-	Behind int
-	Merges *int
+	Branch        string
+	Ahead         int
+	Behind        int
+	Merges        *int
+	ConflictPaths []string
 }
 
 // Head is a branch at a commit.

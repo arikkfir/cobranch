@@ -133,7 +133,7 @@ The candidate is the commit `main` would get: `main`'s tip and the branch, merge
 - **The Git server builds it** for the first branch in the queue. It is the same merge commit that Merge makes today. Its first parent is `main`'s tip, and its second is the branch's head. Its message is `Merge branch 'feature/login'`. Its author is whoever added the branch.
 - **It lives on a branch of its own,** `cobranch/queue/<number>`. Candidates are numbered per repository, like runs. Only Cobranch writes branches under `cobranch/`, so nobody else can push there.
 - **That branch is hidden.** Branch lists, statuses and archiving skip it, and remote mirrors don't copy it. Git clients can still fetch it, to look at what failed.
-- **A conflict ejects the branch at once.** When `main` and the branch don't merge cleanly, no candidate is made. The branch leaves the queue and names the files that conflict.
+- **A conflict keeps the branch out.** The push that leaves `main` and a branch in conflict makes the branch Blocked, naming the files ([a conflict with main](./branch-status.mdx#a-conflict-with-main)), so it leaves its place with its auto-merge still on, and joins again once a push solves it. Should the Git server still find a conflict as it builds a candidate, none is made, and the branch is ejected.
 - **The candidate is pushed as whoever added the branch,** through the same transaction and checks as any push. They are a member, so [the outside-push gate](./jobs.mdx#the-outside-push-gate) doesn't hold its jobs.
 
 ## What runs on a candidate
@@ -232,7 +232,7 @@ Every job and every delivery reports an annotation on the commit it ran on. The 
 <Flow
   id="fig-life"
   title="A branch waits, is queued, is tested, then merges or is ejected"
-  label="A branch starts with auto-merge off. Someone who may merge adds it to the queue. It waits while it isn’t Ready. Once Ready it is queued at the back. At the front it is tested as a candidate. When every job and delivery on the candidate ended, none failed and the required annotations passed, it is Merged. When any of them fails, it conflicts or the timeout passes, it is ejected and auto-merge goes off. A push by someone who may merge, or no longer being Ready, sends it back to waiting; it joins at the back again once Ready."
+  label="A branch starts with auto-merge off. Someone who may merge adds it to the queue. It waits while it isn’t Ready. Once Ready it is queued at the back. At the front it is tested as a candidate. When every job and delivery on the candidate ended, none failed and the required annotations passed, it is Merged. When any of them fails or the timeout passes, it is ejected and auto-merge goes off. A push by someone who may merge, a conflict with main, or no longer being Ready otherwise, sends it back to waiting; it joins at the back again once Ready."
   nodes={[
       { id: 's', kind: 'start', x: 16, y: 53 },
       { id: 'off', kind: 'state', x: 52, y: 44, w: 72, title: 'Off' },
@@ -252,26 +252,26 @@ Every job and every delivery reports an annotation on the commit it ran on. The 
       { points: [[560, 82], [560, 168], [88, 168], [88, 78]], dashed: true, tone: 'danger' },
     ]}
   texts={[
-      { x: 320, y: 132, text: 'a push by someone who may merge, or no longer Ready', anchor: 'middle' },
-      { x: 324, y: 188, text: 'ejected: a failure, a conflict or the timeout · taken out · a push by someone who may not merge', anchor: 'middle' },
+      { x: 320, y: 132, text: 'a push by someone who may merge, a conflict, or no longer Ready', anchor: 'middle' },
+      { x: 324, y: 188, text: 'ejected: a failure or the timeout · taken out · a push by someone who may not merge', anchor: 'middle' },
     ]}
 >
   A push that bypasses the queue while a branch is tested keeps the branch Tested: its candidate is built again on the new `main`.
 </Flow>
 
-| What happens                                                                                                 | The branch                                                 |
-| ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| Someone holding `repo.merge` adds it                                                                         | Joins at the back if Ready. Otherwise it waits until it is |
-| It reaches the front                                                                                         | Gets a candidate                                           |
-| Every run and delivery on the candidate ended, none failed, and the required annotations passed              | Merged                                                     |
-| A job or a delivery on the candidate fails, required or not, or the timeout passes                           | Ejected: auto-merge goes off, saying why                   |
-| `main` and the branch conflict                                                                               | Ejected: auto-merge goes off, naming the files             |
-| Someone holding `repo.merge` takes it out                                                                    | Auto-merge off. Its candidate, if any, is dropped          |
-| A push by someone who may merge it                                                                           | Leaves its place. Joins at the back once Ready again       |
-| A push by someone who may not merge it                                                                       | Auto-merge off                                             |
-| It stops being Ready, such as after a review that asks for changes or comments on it                         | Leaves its place. Joins at the back once Ready again       |
-| `main` moves by a push that bypasses the queue, while the branch is tested                                   | Keeps its place. Its candidate is built again              |
-| Whoever added it loses `repo.merge`, or is suspended or deleted, or, for an agent, whoever assigned its task | Auto-merge off, saying so, as today                        |
+| What happens                                                                                                 | The branch                                                                  |
+| ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| Someone holding `repo.merge` adds it                                                                         | Joins at the back if Ready. Otherwise it waits until it is                  |
+| It reaches the front                                                                                         | Gets a candidate                                                            |
+| Every run and delivery on the candidate ended, none failed, and the required annotations passed              | Merged                                                                      |
+| A job or a delivery on the candidate fails, required or not, or the timeout passes                           | Ejected: auto-merge goes off, saying why                                    |
+| `main` and the branch conflict                                                                               | Leaves its place, naming the files. Joins at the back once a push solves it |
+| Someone holding `repo.merge` takes it out                                                                    | Auto-merge off. Its candidate, if any, is dropped                           |
+| A push by someone who may merge it                                                                           | Leaves its place. Joins at the back once Ready again                        |
+| A push by someone who may not merge it                                                                       | Auto-merge off                                                              |
+| It stops being Ready, such as after a review that asks for changes or comments on it                         | Leaves its place. Joins at the back once Ready again                        |
+| `main` moves by a push that bypasses the queue, while the branch is tested                                   | Keeps its place. Its candidate is built again                               |
+| Whoever added it loses `repo.merge`, or is suspended or deleted, or, for an agent, whoever assigned its task | Auto-merge off, saying so, as today                                         |
 
 ## The Console
 

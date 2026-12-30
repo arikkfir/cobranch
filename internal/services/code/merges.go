@@ -95,6 +95,8 @@ func blockedBy(b Incoming) string {
 			return fmt.Sprintf("%d review comments are open", c.Count)
 		case c.Kind == CheckIssue:
 			return "no issue is linked to it"
+		case c.Kind == CheckConflict:
+			return "it conflicts with " + git.DefaultBranch
 		}
 	}
 	return "it is Blocked"

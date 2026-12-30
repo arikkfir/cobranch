@@ -40,11 +40,11 @@ func withStops(viewer func(f *orgFixture) *auth.Authentication) func(f *orgFixtu
 
 // TestBranchStops checks that a branch, live or archived or linked to an issue, answers its stops, and main none.
 func TestBranchStops(t *testing.T) {
-	const fields = `stops { at push { state commitCount pushedAt issueMissing } ` +
+	const fields = `stops { at push { state commitCount pushedAt issueMissing conflicting } ` +
 		`checks { state count passedCount runningCount requiredCount requiredPassedCount failedNames } ` +
 		`preview { state environments { name url } paused tornDown } review { state approvalCount requiredCount openThreadCount by { displayName } } ` +
 		`queue { state autoMergeOn position since testing message mergedBy { displayName } mergedAt } live { state environments { name url } paused since } }`
-	const queued = `"stops":{"at":"QUEUE","push":{"state":"DONE","commitCount":4,"pushedAt":"2026-12-29T09:00:00Z","issueMissing":false},` +
+	const queued = `"stops":{"at":"QUEUE","push":{"state":"DONE","commitCount":4,"pushedAt":"2026-12-29T09:00:00Z","issueMissing":false,"conflicting":false},` +
 		`"checks":{"state":"DONE","count":3,"passedCount":1,"runningCount":1,"requiredCount":1,"requiredPassedCount":1,"failedNames":["ci/lint"]},` +
 		`"preview":{"state":"WAITING","environments":[{"name":"previews","url":"https://feature.example.com"},{"name":"docs","url":null}],"paused":true,"tornDown":false},` +
 		`"review":{"state":"DONE","approvalCount":2,"requiredCount":1,"openThreadCount":0,"by":{"displayName":"Dana"}},` +

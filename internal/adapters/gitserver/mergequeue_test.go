@@ -324,22 +324,35 @@ func TestMergeQueueSameFiles(t *testing.T) {
 	}
 }
 
-// TestMergeQueueConflict checks that a branch that conflicts with main leaves the queue at once, naming the file, with
-// no candidate.
+// TestMergeQueueConflict checks that a branch that conflicts with main isn't queued, with its auto-merge still on, and that
+// it is once a push solves the conflict.
 func TestMergeQueueConflict(t *testing.T) {
 	t.Parallel()
 	q := queueFeature(t, true, "feature.txt")
-	q.next(t)
-	b, err := postgres.NewCodeStore(q.s.pool).Branch(t.Context(), website, "feature")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if b.AutoMerge != nil || b.AutoMergeEnded == nil || b.AutoMergeEnded.Reason != code.AutoMergeEjected ||
-		!strings.Contains(b.AutoMergeEnded.Message, "feature.txt") || b.AutoMergeEnded.Candidate != nil {
-		t.Errorf("feature's auto-merge = %+v, ended %+v; want ejected, naming feature.txt, with no candidate", b.AutoMerge, b.AutoMergeEnded)
-	}
-	if mainTip(t, q.s) != q.main {
-		t.Error("main moved, want it where it was")
+	store := postgres.NewCodeStore(q.s.pool)
+	for _, step := range []struct {
+		name       string
+		solve      bool
+		wantStatus code.BranchStatus
+		wantQueued bool
+	}{
+		{name: "in conflict", wantStatus: code.StatusBlocked},
+		{name: "solved", solve: true, wantStatus: code.StatusReady, wantQueued: true},
+	} {
+		if step.solve {
+			mustGit(t, q.dir, "checkout", "-q", "feature")
+			mustGit(t, q.dir, "merge", "-q", "-X", "ours", "main")
+			mustGit(t, q.dir, "push", "-q", q.s.url(q.s.base, q.s.token(olivia, "repo.read", "repo.push", "repo.merge"), "acme/website.git"), "feature")
+			q.s.process()
+			annotate(t, q.s, strings.TrimSpace(mustGit(t, q.dir, "rev-parse", "feature")), code.AnnotationSuccessful)
+		}
+		b, err := store.Branch(t.Context(), website, "feature")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if b.Status != step.wantStatus || b.AutoMerge == nil || (b.AutoMerge.Queue != nil) != step.wantQueued {
+			t.Errorf("%s: feature is %s, its auto-merge %+v, ended %+v; want %s, on, queued %v", step.name, b.Status, b.AutoMerge, b.AutoMergeEnded, step.wantStatus, step.wantQueued)
+		}
 	}
 }
 

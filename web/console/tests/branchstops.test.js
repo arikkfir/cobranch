@@ -12,7 +12,7 @@ const clock = new Date(today).toLocaleTimeString(undefined, { timeStyle: "short"
 const dana = { displayName: "Dana" }, reviewer = { displayName: "Reviewer" };
 // ready is a branch that met every requirement, as the API answers its stops.
 const ready = {
-  at: "queue", push: { state: "done", commitCount: 4, pushedAt: today, issueMissing: false },
+  at: "queue", push: { state: "done", commitCount: 4, pushedAt: today, issueMissing: false, conflicting: false },
   checks: { state: "done", count: 3, passedCount: 3, runningCount: 0, requiredCount: 2, requiredPassedCount: 2, failedNames: [] },
   preview: { state: "done", environments: [{ name: "preview" }], paused: false, tornDown: false },
   review: { state: "done", approvalCount: 1, requiredCount: 1, openThreadCount: 0, by: dana },
@@ -30,6 +30,7 @@ const cases = [
   { name: "a push that isn't worked out", stops: changed({ at: "push", push: { state: "running", commitCount: undefined }, checks: { state: "skipped" } }), line: "Processing", notes: { push: "Processing", checks: "No checks" } },
   { name: "no linked issue", stops: changed({ at: "push", push: { state: "waiting", issueMissing: true }, queue: { state: "not_started", autoMergeOn: true } }), line: "Needs a linked issue",
     notes: { push: "No linked issue", queue: "Merges by itself" } },
+  { name: "a conflict with main", stops: changed({ at: "push", push: { state: "failed", conflicting: true }, queue: { state: "not_started" } }), line: "Conflicts with main", notes: { push: "Conflicts with main" } },
   { name: "an unknown count of commits", stops: changed({ push: { commitCount: undefined } }), line: "Every requirement is met", notes: { push: "Pushed" } },
   { name: "checks that run", stops: changed({ at: "checks", checks: { state: "running", passedCount: 1, runningCount: 2, requiredPassedCount: 1 } }), line: "Checks running, 1 of 2", notes: { checks: "1 of 3 passed" } },
   { name: "a check that failed", stops: changed({ at: "checks", checks: { state: "failed", passedCount: 2, failedNames: ["ci/test"] } }), line: "ci/test failed", notes: { checks: "ci/test failed" } },

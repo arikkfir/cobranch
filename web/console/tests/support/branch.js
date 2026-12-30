@@ -18,7 +18,7 @@ const { setMe } = await import("../../public/assets/lib/state.js");
 
 export const head = "9f3c2e1".padEnd(40, "0"), merge = "050b646".padEnd(40, "0"), since = "2026-12-28T10:00:00Z";
 const stops = {
-  push: { state: "done", commitCount: 2, issueMissing: false }, checks: { state: "done", count: 1, passedCount: 1, runningCount: 0, requiredCount: 1, requiredPassedCount: 1, failedNames: [] },
+  push: { state: "done", commitCount: 2, issueMissing: false, conflicting: false }, checks: { state: "done", count: 1, passedCount: 1, runningCount: 0, requiredCount: 1, requiredPassedCount: 1, failedNames: [] },
   preview: { state: "skipped", environments: [], paused: false, tornDown: false }, review: { state: "waiting", approvalCount: 0, requiredCount: 1, openThreadCount: 0 },
   queue: { state: "not_started", autoMergeOn: false, testing: false }, live: { state: "not_started", environments: [{ name: "production" }], paused: false } };
 

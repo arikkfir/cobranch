@@ -9,7 +9,7 @@ An issue belongs to one repository of an organization, and whoever may read issu
 
 ## Before you start
 
-This skill is written for Cobranch built from a `main` that has commit 08be671; release v0.0.1 is older. Call `get_version` first. If the installation runs an older release, or a tool named here is missing from your tools, tell the person which version it runs and which step needs a newer one, and do what the tools you have allow.
+This skill is written for Cobranch built from a `main` that has commit 08534ac; release v0.0.1 is older. Call `get_version` first. If the installation runs an older release, or a tool named here is missing from your tools, tell the person which version it runs and which step needs a newer one, and do what the tools you have allow.
 
 ## 1. Read it
 

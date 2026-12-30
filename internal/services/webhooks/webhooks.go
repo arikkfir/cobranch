@@ -35,6 +35,9 @@ const (
 	KindBranchMerged Kind = "branch.merged"
 	// KindBranchStatusChanged is a branch whose status changed: processing, blocked, empty, merged or ready.
 	KindBranchStatusChanged Kind = "branch.status_changed"
+	// KindBranchConflicted is a branch that came to conflict with main, by a push to either: once, until the conflict is
+	// solved.
+	KindBranchConflicted Kind = "branch.conflicted"
 	// KindReviewSubmitted is a review submitted on a commit.
 	KindReviewSubmitted Kind = "review.submitted"
 	// KindMessagePosted is a message posted in a branch's chat or an issue's, a thread's first among them.
@@ -60,7 +63,7 @@ const (
 )
 
 // Kinds are the kinds of events, in the order a webhook lists them.
-var Kinds = []Kind{KindPush, KindBranchMerged, KindBranchStatusChanged, KindReviewSubmitted, KindMessagePosted, KindIssueChanged, KindRunEnded,
+var Kinds = []Kind{KindPush, KindBranchMerged, KindBranchStatusChanged, KindBranchConflicted, KindReviewSubmitted, KindMessagePosted, KindIssueChanged, KindRunEnded,
 	KindDeliveryEnded, KindAutoMergeChanged, KindRunStalled, KindDeliveryStalled, KindTaskStalled}
 
 // BodyFormat is how a webhook's posts carry their event.

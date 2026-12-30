@@ -38,6 +38,7 @@ var eventKinds = map[webhooks.Kind]WebhookEventKind{
 	webhooks.KindIssueChanged:        WebhookEventKindIssueChanged,
 	webhooks.KindRunEnded:            WebhookEventKindRunEnded,
 	webhooks.KindDeliveryEnded:       WebhookEventKindDeliveryEnded,
+	webhooks.KindBranchConflicted:    WebhookEventKindBranchConflicted,
 	webhooks.KindAutoMergeChanged:    WebhookEventKindAutoMergeChanged,
 	webhooks.KindRunStalled:          WebhookEventKindRunStalled,
 	webhooks.KindDeliveryStalled:     WebhookEventKindDeliveryStalled,

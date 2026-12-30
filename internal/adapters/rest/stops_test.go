@@ -37,13 +37,13 @@ const (
 	queuedBody = `"stops":{"at":"queue","checks":{"count":3,"failedNames":["ci/lint"],"passedCount":1,"requiredCount":1,"requiredPassedCount":1,"runningCount":1,"state":"done"},` +
 		`"live":{"environments":[{"name":"production"}],"paused":false,"state":"not_started"},` +
 		`"preview":{"environments":[{"name":"previews","url":"https://feature.example.com"},{"name":"docs"}],"paused":true,"state":"waiting","tornDown":false},` +
-		`"push":{"commitCount":4,"issueMissing":false,"pushedAt":"2026-12-29T09:00:00Z","state":"done"},` +
+		`"push":{"commitCount":4,"conflicting":false,"issueMissing":false,"pushedAt":"2026-12-29T09:00:00Z","state":"done"},` +
 		`"queue":{"autoMergeOn":true,"position":1,"since":"2026-12-29T09:00:00Z","state":"running","testing":true},` +
 		`"review":{"approvalCount":2,"by":` + dana + `,"openThreadCount":0,"requiredCount":1,"state":"done"}}`
 	liveBody = `"stops":{"at":"live","checks":{"count":0,"failedNames":[],"passedCount":0,"requiredCount":0,"requiredPassedCount":0,"runningCount":0,"state":"skipped"},` +
 		`"live":{"environments":[{"name":"production"}],"paused":false,"since":"2026-12-29T09:00:00Z","state":"done"},` +
 		`"preview":{"environments":[],"paused":false,"state":"done","tornDown":true},` +
-		`"push":{"issueMissing":false,"pushedAt":"2026-12-29T09:00:00Z","state":"done"},` +
+		`"push":{"conflicting":false,"issueMissing":false,"pushedAt":"2026-12-29T09:00:00Z","state":"done"},` +
 		`"queue":{"autoMergeOn":false,"mergedAt":"2026-12-29T09:00:00Z","mergedBy":` + dana + `,"state":"done","testing":false},` +
 		`"review":{"approvalCount":0,"openThreadCount":0,"requiredCount":0,"state":"skipped"}}`
 )

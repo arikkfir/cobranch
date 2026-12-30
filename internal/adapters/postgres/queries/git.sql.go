@@ -475,7 +475,7 @@ func (q *Queries) RefsOf(ctx context.Context, repoID uuid.UUID) ([]RefsOfRow, er
 const restoreBranch = `-- name: RestoreBranch :one
 WITH archived AS (SELECT b.id, b.name FROM branches b WHERE b.id = $3 AND b.repo_id = $4 AND b.head = $5 AND b.archived_at IS NOT NULL FOR UPDATE)
 UPDATE branches b SET name = $1, archived_at = NULL, archived_by = NULL, archive_cause = NULL, archived_base = NULL,
-    updated_at = $2::timestamptz, status = NULL, checks = NULL, pending_push_id = NULL
+    updated_at = $2::timestamptz, status = NULL, checks = NULL, pending_push_id = NULL, conflict_paths = '{}'
 FROM archived WHERE b.id = archived.id
 RETURNING archived.name AS archived_name
 `

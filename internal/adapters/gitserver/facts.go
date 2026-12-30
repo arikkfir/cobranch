@@ -76,6 +76,9 @@ func (s *Server) branchFacts(ctx context.Context, dir string, env []string, upda
 	if err != nil {
 		return pushFacts{}, "", err
 	}
+	if err := s.findConflicts(ctx, dir, env, tips, updates, out.facts); err != nil {
+		return pushFacts{}, "", err
+	}
 	protected, err := s.protected(ctx, dir, env, tips, updates)
 	if err != nil {
 		return pushFacts{}, "", err
@@ -327,9 +330,10 @@ func (s *Server) mergesCleanly(ctx context.Context, dir string, env []string, tr
 
 // mergeTreeOf merges commits a and b as Git does, with no working tree, and returns the tree it writes, with the
 // paths they conflict on, none when they merge cleanly.
-func (s *Server) mergeTreeOf(ctx context.Context, dir string, env []string, a, b string) (string, []string, error) {
-	out, err := s.git(ctx, env, "--git-dir="+dir, "merge-tree", "--write-tree", "--name-only", "--no-messages", a, b).Output()
-	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+func (s *Server) mergeTreeOf(ctx context.Context, dir string, env []string, a, b string, options ...string) (string, []string, error) {
+	args := append([]string{"--git-dir=" + dir, "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z"}, options...)
+	out, err := s.git(ctx, env, append(args, a, b)...).Output()
+	lines := strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00")
 	var exit *exec.ExitError
 	switch {
 	case err == nil:
@@ -340,6 +344,33 @@ func (s *Server) mergeTreeOf(ctx context.Context, dir string, env []string, a, b
 		return "", nil, fmt.Errorf("merging %s and %s: %w: %s", a, b, err, strings.TrimSpace(string(exit.Stderr)))
 	}
 	return "", nil, fmt.Errorf("merging %s and %s: %w", a, b, err)
+}
+
+// findConflicts gives each of facts the paths on which its branch conflicts with the default branch once the push
+// applies: every branch's when updates move the default branch, and otherwise those of the branches they move alone, since
+// no other's can have changed. Only a branch that is both ahead and behind can conflict.
+func (s *Server) findConflicts(ctx context.Context, dir string, env []string, tips map[string]string, updates []git.RefUpdate, facts []git.Facts) error {
+	movesDefault := git.Push{Updates: updates}.MovesDefault()
+	for i := range facts {
+		f := &facts[i]
+		moved := slices.ContainsFunc(updates, func(u git.RefUpdate) bool { return u.Name == "refs/heads/"+f.Branch })
+		if !movesDefault && !moved {
+			continue
+		}
+		f.ConflictPaths = []string{}
+		if f.Ahead == 0 || f.Behind == 0 {
+			continue
+		}
+		// Git refuses to merge a branch that shares no history with the default one, which must not refuse the push.
+		_, paths, err := s.mergeTreeOf(ctx, dir, env, tips[git.DefaultBranch], tips[f.Branch], "--allow-unrelated-histories")
+		if err != nil {
+			return err
+		}
+		for _, path := range paths[:min(len(paths), git.MaxConflictPaths)] {
+			f.ConflictPaths = append(f.ConflictPaths, strings.ToValidUTF8(path, "\uFFFD")) // PostgreSQL's text takes no other
+		}
+	}
+	return nil
 }
 
 // linearHistory reports whether reqs require linear history of merges into the default branch.

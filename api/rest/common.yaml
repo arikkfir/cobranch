@@ -734,8 +734,8 @@ components:
       type: object
       description: >-
         What a branch brings. It is done once the branch has a commit its base lacks, running until Cobranch works a push
-        out, and waiting while its base requires a linked issue it doesn't have.
-      required: [state, pushedAt, issueMissing]
+        out, failed while it conflicts with its base, and waiting while its base requires a linked issue it doesn't have.
+      required: [state, pushedAt, issueMissing, conflicting]
       properties:
         state:
           $ref: "#/components/schemas/StopState"
@@ -751,6 +751,9 @@ components:
         issueMissing:
           type: boolean
           description: Whether its base requires a linked issue and it has none.
+        conflicting:
+          type: boolean
+          description: Whether it conflicts with its base, which only another push solves; its check of kind conflict names the paths.
     ChecksStop:
       type: object
       description: >-
@@ -959,7 +962,7 @@ components:
             and its holder no longer held repo.merge, was suspended or gone, or when its holder was deleted; refused, when the merge was refused for
             good, such as by a main whose new /cobranch.yaml doesn't parse; archived, with the branch; ejected, by the
             merge queue, when an annotation failed on the branch's candidate, required or not, the candidate ran past the
-            queue's timeout, or the branch conflicts with main.
+            queue's timeout, or building it met a conflict with main that the branch's status didn't show yet.
           enum: [merged, merged_by_hand, turned_off, pushed, holder_cannot_merge, refused, archived, ejected]
         at:
           type: string
@@ -1163,7 +1166,7 @@ components:
         worker hasn't worked out its last push, a required annotation on its head is pending or in progress, a required
         agent's review task for its head is open, or any review task for its head is while its approvals fall short;
         blocked when it has commits to merge and a requirement holds them back, a required person's approval among
-        them; empty when it has none; merged when a merge took its head into its base; ready otherwise.
+        them, or it conflicts with its base; empty when it has none; merged when a merge took its head into its base; ready otherwise.
       enum: [processing, blocked, empty, merged, ready]
     BranchCheck:
       type: object
@@ -1179,10 +1182,12 @@ components:
             threads, every thread that a review's comment started in its chat resolved, which the base requires unless
             its requires.resolvedThreads is false; issue, an issue linked to it, with either verb, which the base
             requires when its requires.linkedIssue is true: it says whether one is linked, never which;
+            conflict, a conflict with its base, on paths, which merging the base into it and pushing solves: only a
+            branch that conflicts has it, and it is never met;
             linear_history, up_to_date, changes_requested and ai are deprecated: Cobranch works out none of them any
             more, since every merge goes through main's merge queue, which brings main in and lands merge commits, and
             a branch shows them only until its status is worked out again.
-          enum: [annotation, linear_history, approvals, reviewer, threads, issue, changes_requested, ai, up_to_date]
+          enum: [annotation, linear_history, approvals, reviewer, threads, issue, conflict, changes_requested, ai, up_to_date]
         name:
           type: string
           description: The required annotation's name, for annotation; the username, as required, for reviewer.
@@ -1221,6 +1226,11 @@ components:
             For reviewer, why they can't approve the head (cannot_approve): they wrote or pushed this head, are
             suspended, or lack reviews.submit on the repository; or why the agent's task for the head failed or was
             cancelled.
+        paths:
+          type: array
+          description: For conflict, the paths on which it conflicts with its base, at most 100.
+          items:
+            type: string
         met:
           type: boolean
     ReviewerCheckState:

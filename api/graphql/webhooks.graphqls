@@ -68,6 +68,8 @@ enum WebhookEventKind {
   BRANCH_MERGED
   "A branch's status worked out anew, such as Ready or Blocked; never Processing, which says Cobranch is working it out."
   BRANCH_STATUS_CHANGED
+  "A branch that came to conflict with main, by a push to either; told once, until the conflict is solved."
+  BRANCH_CONFLICTED
   "A review submitted on a branch."
   REVIEW_SUBMITTED
   "A message posted in a branch's or an issue's chat; never one of a private conversation."

@@ -546,7 +546,9 @@ type BranchCheck struct {
 	AiState *AICheckState `json:"aiState,omitempty"`
 	// For REVIEWER, why they can't approve the head (CANNOT_APPROVE), or why the agent's review task for the head failed or was cancelled; null otherwise.
 	Reason *string `json:"reason,omitempty"`
-	Met    bool    `json:"met"`
+	// For CONFLICT, the paths on which it conflicts with its base, at most 100; null otherwise.
+	Paths []string `json:"paths,omitempty"`
+	Met   bool     `json:"met"`
 }
 
 // What a branch says of itself, as a pull request's description does: what it changes and why, in Markdown.
@@ -3228,6 +3230,8 @@ type PushStop struct {
 	PushedAt time.Time `json:"pushedAt"`
 	// Whether its base requires a linked issue and it has none.
 	IssueMissing bool `json:"issueMissing"`
+	// Whether it conflicts with its base, which only another push solves: its check of kind CONFLICT names the paths.
+	Conflicting bool `json:"conflicting"`
 }
 
 type Query struct {
@@ -5162,7 +5166,7 @@ const (
 	AutoMergeEndedReasonRefused AutoMergeEndedReason = "REFUSED"
 	// The branch was archived.
 	AutoMergeEndedReasonArchived AutoMergeEndedReason = "ARCHIVED"
-	// The merge queue took the branch out: an annotation failed on its candidate, required or not, the candidate ran past the queue's timeout, or the branch conflicts with main.
+	// The merge queue took the branch out: an annotation failed on its candidate, required or not, the candidate ran past the queue's timeout, or building it met a conflict with main that its status didn't show yet.
 	AutoMergeEndedReasonEjected AutoMergeEndedReason = "EJECTED"
 )
 
@@ -5236,6 +5240,8 @@ const (
 	BranchCheckKindThreads BranchCheckKind = "THREADS"
 	// An issue linked to it, with either verb, which the base requires when its requires.linkedIssue is true. It says whether one is linked, never which.
 	BranchCheckKindIssue BranchCheckKind = "ISSUE"
+	// A conflict with its base, on paths, which merging the base into it and pushing solves. Only a branch that conflicts has it, and it is never met.
+	BranchCheckKindConflict BranchCheckKind = "CONFLICT"
 	// A reviewer whose latest review of its head requested changes; a branch shows it only until its status is worked out again.
 	BranchCheckKindChangesRequested BranchCheckKind = "CHANGES_REQUESTED"
 	// The built-in reviewer's approval of its head; a branch shows it only until its status is worked out again.
@@ -5251,6 +5257,7 @@ var AllBranchCheckKind = []BranchCheckKind{
 	BranchCheckKindReviewer,
 	BranchCheckKindThreads,
 	BranchCheckKindIssue,
+	BranchCheckKindConflict,
 	BranchCheckKindChangesRequested,
 	BranchCheckKindAi,
 	BranchCheckKindUpToDate,
@@ -5258,7 +5265,7 @@ var AllBranchCheckKind = []BranchCheckKind{
 
 func (e BranchCheckKind) IsValid() bool {
 	switch e {
-	case BranchCheckKindAnnotation, BranchCheckKindLinearHistory, BranchCheckKindApprovals, BranchCheckKindReviewer, BranchCheckKindThreads, BranchCheckKindIssue, BranchCheckKindChangesRequested, BranchCheckKindAi, BranchCheckKindUpToDate:
+	case BranchCheckKindAnnotation, BranchCheckKindLinearHistory, BranchCheckKindApprovals, BranchCheckKindReviewer, BranchCheckKindThreads, BranchCheckKindIssue, BranchCheckKindConflict, BranchCheckKindChangesRequested, BranchCheckKindAi, BranchCheckKindUpToDate:
 		return true
 	}
 	return false
@@ -10665,6 +10672,8 @@ const (
 	WebhookEventKindBranchMerged WebhookEventKind = "BRANCH_MERGED"
 	// A branch's status worked out anew, such as Ready or Blocked; never Processing, which says Cobranch is working it out.
 	WebhookEventKindBranchStatusChanged WebhookEventKind = "BRANCH_STATUS_CHANGED"
+	// A branch that came to conflict with main, by a push to either; told once, until the conflict is solved.
+	WebhookEventKindBranchConflicted WebhookEventKind = "BRANCH_CONFLICTED"
 	// A review submitted on a branch.
 	WebhookEventKindReviewSubmitted WebhookEventKind = "REVIEW_SUBMITTED"
 	// A message posted in a branch's or an issue's chat; never one of a private conversation.
@@ -10689,6 +10698,7 @@ var AllWebhookEventKind = []WebhookEventKind{
 	WebhookEventKindPush,
 	WebhookEventKindBranchMerged,
 	WebhookEventKindBranchStatusChanged,
+	WebhookEventKindBranchConflicted,
 	WebhookEventKindReviewSubmitted,
 	WebhookEventKindMessagePosted,
 	WebhookEventKindIssueChanged,
@@ -10702,7 +10712,7 @@ var AllWebhookEventKind = []WebhookEventKind{
 
 func (e WebhookEventKind) IsValid() bool {
 	switch e {
-	case WebhookEventKindPush, WebhookEventKindBranchMerged, WebhookEventKindBranchStatusChanged, WebhookEventKindReviewSubmitted, WebhookEventKindMessagePosted, WebhookEventKindIssueChanged, WebhookEventKindRunEnded, WebhookEventKindDeliveryEnded, WebhookEventKindAutoMergeChanged, WebhookEventKindRunStalled, WebhookEventKindDeliveryStalled, WebhookEventKindTaskStalled:
+	case WebhookEventKindPush, WebhookEventKindBranchMerged, WebhookEventKindBranchStatusChanged, WebhookEventKindBranchConflicted, WebhookEventKindReviewSubmitted, WebhookEventKindMessagePosted, WebhookEventKindIssueChanged, WebhookEventKindRunEnded, WebhookEventKindDeliveryEnded, WebhookEventKindAutoMergeChanged, WebhookEventKindRunStalled, WebhookEventKindDeliveryStalled, WebhookEventKindTaskStalled:
 		return true
 	}
 	return false

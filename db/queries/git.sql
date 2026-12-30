@@ -84,7 +84,7 @@ RETURNING id, head;
 -- name: RestoreBranch :one
 WITH archived AS (SELECT b.id, b.name FROM branches b WHERE b.id = @id AND b.repo_id = @repo_id AND b.head = @head AND b.archived_at IS NOT NULL FOR UPDATE)
 UPDATE branches b SET name = @name, archived_at = NULL, archived_by = NULL, archive_cause = NULL, archived_base = NULL,
-    updated_at = @at::timestamptz, status = NULL, checks = NULL, pending_push_id = NULL
+    updated_at = @at::timestamptz, status = NULL, checks = NULL, pending_push_id = NULL, conflict_paths = '{}'
 FROM archived WHERE b.id = archived.id
 RETURNING archived.name AS archived_name;
 

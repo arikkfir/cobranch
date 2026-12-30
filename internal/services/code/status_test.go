@@ -40,6 +40,8 @@ func TestEvaluate(t *testing.T) {
 			want: code.StatusReady, wantChecks: []code.Check{}},
 		{name: "behind with nothing to merge", in: code.Standing{Requirements: requireBuild, Facts: git.Facts{Behind: 4}},
 			want: code.StatusEmpty, wantChecks: []code.Check{{Kind: code.CheckAnnotation, Name: "ci/build"}}},
+		{name: "in conflict with its base", in: code.Standing{Facts: git.Facts{Ahead: 1, Behind: 4, ConflictPaths: []string{"cart.js", "go.mod"}}},
+			want: code.StatusBlocked, wantChecks: []code.Check{{Kind: code.CheckConflict, Paths: []string{"cart.js", "go.mod"}}}},
 		{name: "merged", in: code.Standing{Facts: git.Facts{Behind: 2}, Merged: true},
 			want: code.StatusMerged, wantChecks: []code.Check{}},
 		{name: "ready", in: code.Standing{Requirements: requireBuild, Facts: git.Facts{Ahead: 2}, Annotations: build(code.AnnotationSuccessful)},

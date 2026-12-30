@@ -43,6 +43,9 @@ func approvedCheck(count, required int) Check {
 
 func issueCheck(linked bool) Check { return Check{Kind: CheckIssue, Met: linked} }
 
+// conflictCheck is a branch's conflict with its base.
+var conflictCheck = Check{Kind: CheckConflict, Paths: []string{"cart.js"}}
+
 func threadsCheck(count int) Check { return Check{Kind: CheckThreads, Count: count, Met: count == 0} }
 
 func environmentAt(name, revision string, sync Sync, health Health) EnvironmentFacts {
@@ -151,6 +154,12 @@ var stopsTests = []struct {
 	{"no linked issue", readyFacts(func(f *StopFacts) { f.Status, f.Checks[3] = StatusBlocked, issueCheck(false) }), readyStops(func(s *BranchStops) {
 		s.At, s.Push.State, s.Push.IssueMissing, s.Queue.State = StopPush, StopWaiting, true, StopNotStarted
 	})},
+	{"a conflict with its base", readyFacts(func(f *StopFacts) { f.Status, f.Checks = StatusBlocked, append(f.Checks, conflictCheck) }), readyStops(func(s *BranchStops) {
+		s.At, s.Push.State, s.Push.Conflicting, s.Queue.State = StopPush, StopFailed, true, StopNotStarted
+	})},
+	{"a push that may solve its conflict not worked out yet", readyFacts(func(f *StopFacts) {
+		f.Status, f.PushPending, f.Checks = StatusProcessing, true, append(f.Checks, conflictCheck)
+	}), readyStops(func(s *BranchStops) { s.At, s.Push.State, s.Queue.State = StopPush, StopRunning, StopNotStarted })},
 	{"a required check that runs, and one that isn't required failed", readyFacts(func(f *StopFacts) {
 		f.Status, f.Checks[0] = StatusProcessing, annotatedCheck("ci/test", AnnotationInProgress)
 		f.Annotations = []Annotation{{Name: "ci/lint", Status: AnnotationFailed}, {Name: "ci/test", Status: AnnotationInProgress}}

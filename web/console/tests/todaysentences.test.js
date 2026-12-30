@@ -67,8 +67,11 @@ each("branchNeed of one to review", [
 test("broughtWords of a push whose commits aren't counted yet", () => assert.equal(broughtWords({ push: {} }), ""));
 
 const waits = (count) => ({ checks: [{ kind: "threads", met: false, count }] });
+const conflicted = (paths) => stopped("push", { push: { state: "failed", conflicting: true } }, { checks: [{ kind: "conflict", met: false, paths }] });
 each("branchNeed of one to fix", [
   { name: "without an issue", b: stopped("push", { push: { state: "waiting", issueMissing: true } }), want: ["It has no linked issue.", "Main takes no branch without one.", "Open"] },
+  { name: "a conflict with main in a file", b: conflicted(["go.mod"]), want: ["It conflicts with main.", "Merge main into it, resolve go.mod, and push.", "Open"] },
+  { name: "a conflict with main in files", b: conflicted(["go.mod", "go.sum"]), want: ["It conflicts with main.", "Merge main into it, resolve two files, and push.", "Open"] },
   { name: "a check that failed", b: stopped("checks", { checks: { state: "failed", failedNames: ["test"] } }), want: ["Its check test failed.", "The fix is yours.", "See the check"] },
   { name: "checks that failed", b: stopped("checks", { checks: { state: "failed", failedNames: ["test", "lint"] } }), want: ["Two checks failed.", "The fix is yours.", "See the check"] },
   { name: "a check that never came", b: stopped("checks", { checks: { state: "not_started" } }), want: ["A check that main asks for has not reported.", "", "See the check"] },

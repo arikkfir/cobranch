@@ -4,7 +4,7 @@
 
 import { andList, capitalized, plural, shortSHA } from "../format.js";
 import { adviceFrom, isReviewable, latestReviews, requiredReviewers, reviewerState } from "../reviewerdata.js";
-import { countOf, inWords, opening } from "./words.js";
+import { countOf, inFiles, inWords, opening } from "./words.js";
 
 // checksOf are the checks of branch b, of kind.
 export const checksOf = (b, kind) => (b.checks || []).filter((c) => c.kind === kind);
@@ -81,15 +81,16 @@ function approversLine(b, reviews, sha) {
   return names.length ? { tone: "success", glyph: "circle-check", words: [andList(names) + (names.length === 1 ? " approves " : " approve "), sha] } : null;
 }
 
-// mergeNeeds are what b's base asks of a merge of its head, a line each, { tone, glyph, words }: its checks, its reviewers,
-// its approvals, those who asked for changes though it doesn't ask for them, and the open comments and the missing issue
+// mergeNeeds are what b's base asks of a merge of its head, a line each, { tone, glyph, words }: its conflict with it, its checks,
+// its reviewers, its approvals, those who asked for changes though it doesn't ask for them, and the open comments and the missing issue
 // that hold the merge. mayApprove says whether an approval of the viewer's, who hasn't reviewed it, would be one of them.
 export function mergeNeeds(b, { mayApprove = false } = {}) {
   const sha = { code: shortSHA(b.head) }, reviews = latestReviews(b.commit && b.commit.reviews), missing = missingApprovals(b);
   const reviewers = checksOf(b, "reviewer"), base = { code: b.base };
   const threads = checksOf(b, "threads").find((c) => !c.met);
   const yours = !mayApprove ? "" : missing === 1 ? ", which yours would be" : ", one of which yours would be";
-  return [checksLine(b), ...reviewers.map((c) => reviewerLine(b, c, sha)), approversLine(b, reviews, sha),
+  return [...checksOf(b, "conflict").map((c) => ({ tone: "danger", glyph: "circle-x", words: ["It conflicts with ", base, " in ", ...inFiles(c.paths)] })),
+    checksLine(b), ...reviewers.map((c) => reviewerLine(b, c, sha)), approversLine(b, reviews, sha),
     missing ? { tone: "warning", glyph: "circle-dashed", words: [opening(missing, "more approval") + yours] } : null,
     ...adviceFrom(b, reviews).map((p) => ({ tone: "warning", glyph: "circle-alert", words: [p.displayName + " asked for changes to ", sha] })),
     threads ? { tone: "danger", glyph: "circle-x", words: [opening(threads.count, "comment") + (threads.count === 1 ? " is" : " are") + " open, which holds the merge"] } : null,
@@ -102,7 +103,7 @@ function heldBy(b) {
   const of = (is) => checksOf(b, "annotation").filter((c) => !c.met && is(c)), failed = of((c) => c.status === "failed"), open = of((c) => c.status !== "failed");
   const checks = (list, one, many) => (list.length > 2 ? [[inWords(list.length) + " checks " + many]] : list.map((c) => [{ code: c.name }, " " + one]));
   const missing = missingApprovals(b), threads = checksOf(b, "threads").find((c) => !c.met);
-  return [...checks(failed, "failed", "failed"), ...checks(open, "hasn’t passed yet", "haven’t passed yet"),
+  return [...checksOf(b, "conflict").map((c) => ["it conflicts with ", { code: b.base }, " in ", ...inFiles(c.paths)]), ...checks(failed, "failed", "failed"), ...checks(open, "hasn’t passed yet", "haven’t passed yet"),
     ...checksOf(b, "reviewer").filter((c) => !c.met).map((c) => [reviewerName(b, c) + (c.reviewerState === "changes_requested" ? " asked for changes" : " hasn’t approved it")]),
     ...(missing ? [["it waits for " + countOf(missing, "more approval")]] : []), ...(threads ? [[countOf(threads.count, "comment") + (threads.count === 1 ? " is open" : " are open")]] : []),
     ...(checksOf(b, "issue").some((c) => !c.met) ? [["no issue is linked"]] : [])];

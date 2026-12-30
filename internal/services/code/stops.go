@@ -57,12 +57,14 @@ type BranchStops struct {
 }
 
 // PushStop is what a branch brings: how many commits its base lacks, or lacked when it merged, nil when that isn't
-// known, and when a push last moved it. IssueMissing is whether its base requires a linked issue and it has none.
+// known, and when a push last moved it. IssueMissing is whether its base requires a linked issue and it has none,
+// and Conflicting whether it conflicts with its base, which only another push solves.
 type PushStop struct {
 	State        StopState
 	CommitCount  *int
 	PushedAt     time.Time
 	IssueMissing bool
+	Conflicting  bool
 }
 
 // ChecksStop counts the annotations on a branch's head and those its base requires, the deliveries' left out, and names
@@ -213,7 +215,7 @@ func stopAt(f StopFacts) Stop {
 		return StopLive
 	case f.Status == StatusReady:
 		return StopQueue
-	case f.Status == StatusEmpty, f.waitsForPush(), unmet(func(c Check) bool { return c.Kind == CheckIssue }):
+	case f.Status == StatusEmpty, f.waitsForPush(), unmet(func(c Check) bool { return c.Kind == CheckIssue || c.Kind == CheckConflict }):
 		return StopPush
 	case unmet(isJobCheck):
 		return StopChecks
@@ -274,16 +276,20 @@ func isDeliveryAnnotation(name string) bool {
 	return strings.HasPrefix(name, DeliveryAnnotation(""))
 }
 
-// pushStop is a branch's first stop: done once it brings a commit, unless it lacks an issue its base requires.
+// pushStop is a branch's first stop: done once it brings a commit, unless it conflicts with its base or lacks an issue its
+// base requires.
 func pushStop(f StopFacts) PushStop {
 	stop := PushStop{State: StopDone, CommitCount: f.CommitCount, PushedAt: f.PushedAt}
 	stop.IssueMissing = !f.Merged && slices.ContainsFunc(f.Checks, func(c Check) bool { return c.Kind == CheckIssue && !c.Met })
+	stop.Conflicting = !f.Merged && !f.waitsForPush() && slices.ContainsFunc(f.Checks, func(c Check) bool { return c.Kind == CheckConflict })
 	switch {
 	case f.Merged:
 	case f.waitsForPush():
 		stop.State = StopRunning
 	case f.Status == StatusEmpty:
 		stop.State = StopNotStarted
+	case stop.Conflicting:
+		stop.State = StopFailed
 	case stop.IssueMissing:
 		stop.State = StopWaiting
 	}

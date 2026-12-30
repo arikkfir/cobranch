@@ -26,6 +26,8 @@ type statusRow struct {
 	Behind int
 	Merges *int
 	Checks []map[string]any
+	// Conflict are the paths of its conflict check, its last, which Checks leaves out; nil without one.
+	Conflict []any
 }
 
 // resolvedThreads is the check every branch into main carries last while none of its review comments is open.
@@ -63,6 +65,12 @@ func branchStatusCases() []branchStatusCase {
 		commit(t, dir, "feature.txt", "a feature\n")
 		mustGit(t, dir, "push", "-q", "origin", "feature")
 	}
+	conflict := func(t *testing.T, dir string) {
+		feature(t, dir)
+		mustGit(t, dir, "checkout", "-q", "main")
+		commit(t, dir, "feature.txt", "main's own\n")
+		mustGit(t, dir, "push", "-q", "origin", "main")
+	}
 	return []branchStatusCase{
 		{name: "nothing required, a commit to merge", build: feature,
 			want: statusRow{Status: "ready", Ahead: 1, Checks: []map[string]any{}}},
@@ -80,6 +88,26 @@ func branchStatusCases() []branchStatusCase {
 			commit(t, dir, "main.txt", "main moves on\n")
 			mustGit(t, dir, "push", "-q", "origin", "main")
 		}, want: statusRow{Status: "ready", Ahead: 1, Behind: 1, Checks: []map[string]any{}}},
+		{name: "in conflict with main, which moved on", build: conflict,
+			want: statusRow{Status: "blocked", Ahead: 1, Behind: 1, Checks: []map[string]any{}, Conflict: []any{"feature.txt"}}},
+		{name: "in conflict with main on a path beyond ASCII", build: func(t *testing.T, dir string) {
+			feature(t, dir)
+			commit(t, dir, "café.txt", "a feature\n")
+			mustGit(t, dir, "push", "-q", "origin", "feature")
+			mustGit(t, dir, "checkout", "-q", "main")
+			commit(t, dir, "café.txt", "main's own\n")
+			mustGit(t, dir, "push", "-q", "origin", "main")
+		}, want: statusRow{Status: "blocked", Ahead: 2, Behind: 1, Checks: []map[string]any{}, Conflict: []any{"café.txt"}}},
+		{name: "a conflict with main solved by a push", build: func(t *testing.T, dir string) {
+			conflict(t, dir)
+			mustGit(t, dir, "checkout", "-q", "feature")
+			mustGit(t, dir, "merge", "-q", "-X", "ours", "main")
+			mustGit(t, dir, "push", "-q", "origin", "feature")
+		}, want: statusRow{Status: "ready", Ahead: 2, Checks: []map[string]any{}}},
+		{name: "a conflict with main that a push of another branch leaves", build: func(t *testing.T, dir string) {
+			conflict(t, dir)
+			mustGit(t, dir, "push", "-q", "origin", "main:other")
+		}, want: statusRow{Status: "blocked", Ahead: 1, Behind: 1, Checks: []map[string]any{}, Conflict: []any{"feature.txt"}}},
 		{name: "at main's tip", build: func(t *testing.T, dir string) { mustGit(t, dir, "push", "-q", "origin", "main:feature") },
 			want: statusRow{Status: "empty", Checks: []map[string]any{}}},
 	}
@@ -111,7 +139,11 @@ func TestBranchStatus(t *testing.T) {
 				}
 			}
 			tt.want.Checks = append(tt.want.Checks, resolvedThreads)
-			if got := branchStatus(t, s, "feature"); !reflect.DeepEqual(got, tt.want) {
+			got := branchStatus(t, s, "feature")
+			if last := len(got.Checks) - 1; got.Checks[last]["kind"] == "conflict" {
+				got.Conflict, got.Checks = got.Checks[last]["paths"].([]any), got.Checks[:last]
+			}
+			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("feature = %+v, want %+v", got, tt.want)
 			}
 		})

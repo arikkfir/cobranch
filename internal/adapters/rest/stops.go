@@ -11,7 +11,8 @@ func branchStops(s *code.BranchStops) *commonapi.BranchStops {
 		return nil
 	}
 	return &commonapi.BranchStops{At: commonapi.BranchStopsAt(s.At),
-		Push: commonapi.PushStop{State: commonapi.StopState(s.Push.State), CommitCount: s.Push.CommitCount, PushedAt: s.Push.PushedAt.UTC(), IssueMissing: s.Push.IssueMissing},
+		Push: commonapi.PushStop{State: commonapi.StopState(s.Push.State), CommitCount: s.Push.CommitCount, PushedAt: s.Push.PushedAt.UTC(), IssueMissing: s.Push.IssueMissing,
+			Conflicting: s.Push.Conflicting},
 		Checks: commonapi.ChecksStop{State: commonapi.StopState(s.Checks.State), Count: s.Checks.Count, PassedCount: s.Checks.PassedCount, RunningCount: s.Checks.RunningCount,
 			RequiredCount: s.Checks.RequiredCount, RequiredPassedCount: s.Checks.RequiredPassedCount, FailedNames: nonNil(s.Checks.FailedNames)},
 		Preview: commonapi.PreviewStop{State: commonapi.StopState(s.Preview.State), Environments: mapAll(s.Preview.Environments, stopEnvironment), Paused: s.Preview.Paused, TornDown: s.Preview.TornDown},

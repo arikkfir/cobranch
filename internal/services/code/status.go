@@ -46,6 +46,9 @@ const (
 	// CheckIssue is the base requiring the branch linked to an issue. It says no more than whether one is linked, since
 	// whoever reads the branch may not read the issue.
 	CheckIssue CheckKind = "issue"
+	// CheckConflict is a conflict with the base, on Paths, which its author solves by merging the base in and pushing. No
+	// file asks for it, and only a branch that conflicts has it, so it is never met.
+	CheckConflict CheckKind = "conflict"
 )
 
 // ReviewerState is how a reviewer's check of a branch's head stands, or what holds an approvals check pending.
@@ -99,7 +102,8 @@ func (s ReviewerState) pending() bool {
 // carries none; for approvals, the approvals that count
 // and the Required ones, and, while they fall short, the state of an open review task of the head; for a reviewer, the
 // username as it is required, the person or agent who holds it (uuid.Nil when nobody does) and their kind, their state
-// and why they can't approve, or why their review task failed or was cancelled.
+// and why they can't approve, or why their review task failed or was cancelled; for a conflict, the paths in conflict, at
+// most git.MaxConflictPaths.
 type Check struct {
 	Kind         CheckKind
 	Name         string
@@ -110,6 +114,7 @@ type Check struct {
 	Required     int
 	Reviewer     ReviewerState
 	Reason       string
+	Paths        []string
 	Met          bool
 }
 
@@ -176,7 +181,8 @@ func Evaluate(s Standing) (BranchStatus, []Check) {
 }
 
 // Checks lists how a branch meets its base's requirements: each required annotation on its head, Successful; the
-// approvals required of its head, each required reviewer's approval, its review comments, resolved, and a linked issue.
+// approvals required of its head, each required reviewer's approval, its review comments, resolved, and a linked issue;
+// and its conflict with its base, which the merge queue can't merge, if it has one.
 func Checks(s Standing) []Check {
 	checks := make([]Check, 0, len(s.Requirements.Annotations)+len(s.Required)+3)
 	for _, name := range s.Requirements.Annotations {
@@ -199,6 +205,9 @@ func Checks(s Standing) []Check {
 	}
 	if s.Requirements.LinkedIssue {
 		checks = append(checks, Check{Kind: CheckIssue, Met: s.LinkedIssue})
+	}
+	if len(s.Facts.ConflictPaths) > 0 {
+		checks = append(checks, Check{Kind: CheckConflict, Paths: s.Facts.ConflictPaths})
 	}
 	return checks // not its base's tip: the merge queue brings that in itself
 }

@@ -9,7 +9,7 @@ const noa = { id: "p1", displayName: "Noa Levi", username: "noa" }, dana = { id:
 const approvals = (count, required) => ({ kind: "approvals", count, required, met: count >= required });
 const reviewer = (person, reviewerState = "unreviewed") => ({ kind: "reviewer", principalID: person.id, name: person.username, reviewerState, met: reviewerState === "approved" });
 const check = (name, status) => ({ kind: "annotation", name, status, met: status === "successful" });
-const threads = (count) => ({ kind: "threads", count, met: count === 0 }), issue = { kind: "issue", met: false };
+const threads = (count) => ({ kind: "threads", count, met: count === 0 }), issue = { kind: "issue", met: false }, conflict = { kind: "conflict", met: false, paths: ["go.mod", "go.sum"] };
 const review = (person, state) => ({ state, reviewer: person });
 const branchOf = (checks, reviews = [], extra = {}) => ({ base: "main", head: "h1h1h1h1h1", status: "blocked", checks, commit: { reviews }, ...extra });
 // words are parts as they read, code between backticks.
@@ -91,6 +91,7 @@ test("what a merge still needs", async (t) => {
     { name: "one who asked for changes, and one at work", b: branchOf([reviewer(dana, "changes_requested"), reviewer(avi, "running")], [review(dana, "changes_requested")]), want: ["danger: Dana Paz asked for changes to `h1h1h1h`", "info: Avi reviewing"] },
     { name: "changes asked for by one it doesn't ask", b: branchOf([approvals(1, 1)], [review(avi, "approved"), review(dana, "changes_requested")]), want: ["success: Avi Bar approves `h1h1h1h`", "warning: Dana Paz asked for changes to `h1h1h1h`"] },
     { name: "open comments, and no issue", b: branchOf([approvals(1, 1), threads(1), issue]), want: ["danger: One comment is open, which holds the merge", "danger: No issue is linked, and `main` asks for one"] },
+    { name: "a conflict with its base", b: branchOf([approvals(1, 1), conflict]), want: ["danger: It conflicts with `main` in `go.mod` and `go.sum`"] },
     { name: "several open comments", b: branchOf([approvals(1, 1), threads(3)]), want: ["danger: Three comments are open, which holds the merge"] },
   ];
   for (const { name, b, mayApprove, want } of cases) await t.test(name, () => assert.deepEqual(linesOf(mergeNeeds(b, { mayApprove })), want));
