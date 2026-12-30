@@ -168,6 +168,7 @@ export const containerSpecimens = () => [
       ["All clear", card({}, emptyState("circle-check", "You’re all caught up", "Reviews, plans and findings that wait for you show here.", null, { tone: "success" }))],
       ["A failure", card({},
         emptyState("triangle-alert", "This page can’t be shown", "Cobranch didn’t answer. What you wrote is still here.", secondaryButton("Try again", { size: "m" }), { tone: "danger" }))],
+      ["Centred", card({}, emptyState("clock", "Nothing yet", "Each step shows here as it works.", null, { centred: true }))],
       ["Under a header", card({ title: "Queue" }, emptyState("clock", "No tasks queued", "Tasks wait here until Builder starts them."))],
       ["Ways forward", waysForward(emptyState("plus", "Create a repository", "Start empty, or with a README that says what it is for.", primaryButton("New repository", { size: "m" }), { tone: "info" }),
       emptyState("bot", "Bring an agent in", "It clones, writes and opens branches like anyone else here.", secondaryButton("New agent", { size: "m" }), { tone: "ai" }),

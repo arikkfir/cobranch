@@ -58,7 +58,6 @@
 .page-header-story code { font: var(--text-code-lead-regular); }
 .page-header-story .principal { font: var(--text-lead-medium); }
 @media screen and (max-width: 767px) {
-  .page-header-told .page-header-title { font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); }
   .page-header-story { font: var(--text-body-regular); }
   .page-header-story code { font: var(--text-code-regular); }
   .page-header-story .principal { font: var(--text-body-medium); }
@@ -519,6 +518,7 @@ a.event-subject:hover { text-decoration: underline; }
    side by side. */
 .empty-state { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: var(--space-16); padding: var(--space-24); }
 .card-header + .empty-state { padding: var(--space-8) var(--space-16) var(--space-16); }
+.empty-state-centred { align-items: center; gap: var(--space-12); padding: var(--space-20) var(--space-24) var(--space-40); text-align: center; }
 .empty-state-text { display: grid; gap: var(--space-4); max-width: 640px; }
 .empty-state-title { margin: 0; color: var(--color-fg-default); font: var(--text-lead-semibold); letter-spacing: var(--text-lead-semibold-tracking); overflow-wrap: anywhere; }
 .empty-state-description { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }

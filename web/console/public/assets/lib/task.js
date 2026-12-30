@@ -58,7 +58,7 @@ export async function showTask(org, main, can, agentID, number) {
   recrumb(main, [{ label: org.name, href: base + org.slug }, ...agentCrumbs(org, t.agent.id, t.agent.displayName), { label: "Task #" + t.number, windowTitle: "#" + t.number + " " + t.title }]);
   const transcript = transcriptCard(t, org);
   const head = h("div", { class: "task-head" });
-  const side = h("div", { class: "agent-column" });
+  const side = h("div", { class: "agent-column task-side" });
   const draw = () => {
     const shown = shownTask(t, transcript.stepCount());
     head.replaceChildren(...[taskHeader(org, shown, can, end), taskSays(org, shown)].filter(Boolean));

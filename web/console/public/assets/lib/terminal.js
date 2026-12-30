@@ -52,6 +52,13 @@ const written = (value) => (typeof value === "string" ? value : JSON.stringify(v
 // callArguments are what a call asked, by name.
 const callArguments = (args) => (args && typeof args === "object" ? Object.entries(args) : []);
 
+// calledTool is the tool that call calls, by its name, and what it asks of it, args. Cobranch's other tools are called
+// through one of them, which names the tool.
+export function calledTool(call) {
+  const wrapped = call.name === "cobranch" && call.arguments?.tool;
+  return { name: String(wrapped || call.name || ""), args: wrapped ? call.arguments.input : call.arguments };
+}
+
 // callLine is what a call asked, in one line: its first text as it is, then every other argument after its name. cut is
 // whether the line leaves some of it out.
 export function callLine(args) {

@@ -333,8 +333,8 @@ export function failure() {
 
 // emptyState is an Empty state, for a list or a page with nothing to show: its icon in a disc of tone, neutral unless it
 // is good news or a failure, a title, text on what would fill it, and the action that does, if any. titleTag is h1 where
-// it stands for the whole page.
-export const emptyState = (glyph, title, text, action, { tone = "neutral", titleTag = "h2" } = {}) => h("div", { class: "empty-state" }, statusDisc(tone, glyph, { size: 40 }),
+// it stands for the whole page. centred is for one that a wide card holds alone, beside narrower ones.
+export const emptyState = (glyph, title, text, action, { tone = "neutral", titleTag = "h2", centred = false } = {}) => h("div", { class: "empty-state" + (centred ? " empty-state-centred" : "") }, statusDisc(tone, glyph, { size: 40 }),
   h("div", { class: "empty-state-text" }, h(titleTag, { class: "empty-state-title" }, title), h("p", { class: "empty-state-description" }, text)),
   action ? h("div", { class: "empty-state-action" }, action) : null);
 
