@@ -477,6 +477,7 @@ Which page belongs to which slice is in [Addresses](./flow/routes.mdx), and whic
 | `lib/diff.js`, `lib/diffthreads.js`                                        | Code and review   | –                                                     |
 | `lib/branches.js`, `lib/branch.js`, `lib/branchmerge.js`                   | Code and review   | Issues, Home                                          |
 | `lib/code.js`                                                              | Code and review   | Home, which owns what a README and a first push need  |
+| `lib/directory.js`, `lib/clone.js`                                         | Home              | Code and review                                       |
 | `lib/runs.js`, `lib/run.js`, `lib/environment.js`, `lib/delivery.js`       | Runs and delivery | Code and review                                       |
 | `lib/issuegroups.js`, `lib/viewbar.js`, `lib/issuepanel.js`, `lib/plan.js` | Issues            | The shell, for a plan in a conversation               |
 | `lib/agent.js`, `lib/agentdialogs.js`, `lib/transcript.js`                 | Agents            | Issues, Runs and delivery, Settings, Home             |
@@ -574,7 +575,7 @@ A loop in the Git server, beside the one that picks [icons](./repository-icons.m
 
 ### The statistics
 
-Three reads, because they change, cost and open differently.
+Three reads, because they change, cost and open differently. [A repository's home](./repository-home.mdx) says what Now and the last 30 days count.
 
 | Read             | Answers                                                                                                                 | Followed                   | A visitor                                                                                           |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------- |

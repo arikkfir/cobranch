@@ -1,9 +1,14 @@
 package graphql
 
 import (
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
+	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/overview"
 )
 
@@ -37,5 +42,66 @@ func TestOverviewQueries(t *testing.T) {
 			wantReason: "overview.period_invalid"},
 		{name: "a zone that isn't one", viewer: olivia, document: ask(`(zone: "Mars/Olympus")`), wantCode: "BAD_USER_INPUT", wantReason: "overview.zone_invalid"},
 		{name: "as an outsider", viewer: nia, document: ask(``), want: []string{`"organization":null`}},
+	})
+}
+
+// onFigures is a document with website's figures: main live in production and rolling out in demo, 12 branches open,
+// and 3 commits of Olivia's and 2 of an agent's on 2 November.
+func onFigures(document func(*orgFixture) string) func(*orgFixture) string {
+	return func(f *orgFixture) string {
+		since, queuedBranchCount, pushToLive := time.Date(2026, 11, 2, 14, 20, 0, 0, time.UTC), int64(1), 42*time.Minute
+		main, older := strings.Repeat("c", 40), strings.Repeat("b", 40)
+		target := func(name string) code.Principal { return code.Principal{ID: uuid.New(), DisplayName: name} }
+		f.overviewStore.Standings[f.website.ID] = overview.RepositoryStanding{OpenBranchCount: 12, MovingBranchCount: 7, RunningRunCount: 2, QueuedBranchCount: &queuedBranchCount,
+			Issues: &overview.RepositoryIssues{OpenCount: 6, BlockedCount: 1},
+			Main: overview.Main{Commit: main, Environments: []overview.MainEnvironment{
+				{ID: uuid.New(), Target: target("demo"), Commit: older, Health: code.Progressing},
+				{ID: uuid.New(), Target: target("production"), Commit: main, HeldSince: &since, Health: code.Healthy,
+					Delivery: &overview.MainDelivery{Number: 28, Kind: code.DeliverCommit, State: code.DeliverySucceeded, Commit: main, EndedAt: &since}}}}}
+		f.overviewStore.Statistics[f.website.ID] = overview.RepositoryStatistics{MergedBranchCount: 31, PushToLive: &pushToLive, GitDataBytes: 84 << 20,
+			Runs: overview.Outcomes{SuccessCount: 1053, FailureCount: 67}, Deliveries: overview.Outcomes{SuccessCount: 27, FailureCount: 1}}
+		day := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
+		f.overviewStore.Authors[f.website.ID] = []overview.AuthorDay{
+			{Date: day, Key: "olivia", Kind: auth.KindUser, Principal: &code.Principal{ID: f.olivia.User.ID, DisplayName: "Olivia"}, CommitCount: 3, LatestAt: day},
+			{Date: day, Key: "scout", Kind: auth.KindAgent, Principal: &code.Principal{ID: f.scout.ID, DisplayName: "Scout"}, CommitCount: 2, LatestAt: day}}
+		return document(f)
+	}
+}
+
+func TestRepositoryStandingQueries(t *testing.T) {
+	ask := ofAcme(`repository(slug: "website") { standing { main { commit state environments { target { displayName } state commit since health paused ` +
+		`delivery { number kind commit state endedAt } } } branches { openCount movingCount needsViewerCount queuedCount } runningRunCount ` +
+		`issues { openCount blockedCount } } }`)
+	main, older := strings.Repeat("c", 40), strings.Repeat("b", 40)
+	runOrgCases(t, []orgCase{
+		{name: "where main runs, and what is open", viewer: olivia, document: onFigures(ask),
+			want: []string{`"main":{"commit":"` + main + `","state":"DELIVERING","environments":[{"target":{"displayName":"demo"},"state":"DELIVERING","commit":"` + older +
+				`","since":null,"health":"PROGRESSING","paused":false,"delivery":null},`,
+				`{"target":{"displayName":"production"},"state":"LIVE","commit":"` + main + `","since":"2026-11-02T14:20:00Z","health":"HEALTHY","paused":false,` +
+					`"delivery":{"number":28,"kind":"DELIVER","commit":"` + main + `","state":"SUCCEEDED","endedAt":"2026-11-02T14:20:00Z"}}]}`,
+				`"branches":{"openCount":12,"movingCount":7,"needsViewerCount":1,"queuedCount":1},"runningRunCount":2,"issues":{"openCount":6,"blockedCount":1}`}},
+		{name: "of a repository nothing was pushed to", viewer: olivia, document: ask, want: []string{`"main":{"commit":null,"state":"UNDELIVERED","environments":[]}`}},
+		{name: "as an outsider", viewer: nia, document: ask, want: []string{`"organization":null`}},
+	})
+}
+
+func TestRepositoryStatisticsQueries(t *testing.T) {
+	ask := func(args string) func(*orgFixture) string {
+		return ofAcme(`repository(slug: "website") { statistics` + args + ` { from to zone mergedBranchCount pushToLiveSeconds runs { successCount failureCount } ` +
+			`deliveries { successCount failureCount } days { date peopleCommitCount agentCommitCount automationCommitCount } ` +
+			`people { count latest { displayName } } agents { count latest { displayName } } gitDataBytes } }`)
+	}
+	days := `(from: "2026-11-01", to: "2026-11-02", zone: "Asia/Jerusalem")`
+	runOrgCases(t, []orgCase{
+		{name: "every day of the period, and who wrote its commits", viewer: olivia, document: onFigures(ask(days)),
+			want: []string{`"from":"2026-11-01","to":"2026-11-02","zone":"Asia/Jerusalem","mergedBranchCount":31,"pushToLiveSeconds":2520,` +
+				`"runs":{"successCount":1053,"failureCount":67},"deliveries":{"successCount":27,"failureCount":1}`,
+				`"days":[{"date":"2026-11-01","peopleCommitCount":0,"agentCommitCount":0,"automationCommitCount":0},` +
+					`{"date":"2026-11-02","peopleCommitCount":3,"agentCommitCount":2,"automationCommitCount":0}]`,
+				`"people":{"count":1,"latest":[{"displayName":"Olivia"}]},"agents":{"count":1,"latest":[{"displayName":"Scout"}]},"gitDataBytes":88080384`}},
+		{name: "with nothing in it", viewer: olivia, document: ask(days), want: []string{`"mergedBranchCount":0,"pushToLiveSeconds":null`, `"people":{"count":0,"latest":[]}`}},
+		{name: "a period longer than a quarter", viewer: olivia, document: ask(`(from: "2026-08-01", to: "2026-12-01")`), wantCode: "BAD_USER_INPUT",
+			wantReason: "overview.period_invalid"},
+		{name: "as an outsider", viewer: nia, document: ask(days), want: []string{`"organization":null`}},
 	})
 }

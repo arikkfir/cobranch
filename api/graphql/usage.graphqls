@@ -124,3 +124,139 @@ type OverviewRepository {
   jobMinutes: Int64!
   jobs: Int64!
 }
+
+extend type Repository {
+  "How the repository stands now: where main runs, and its open branches, running runs and open issues; takes repo.read."
+  standing: RepositoryStanding! @visitor
+  "What the repository did over the days from from to to, both included, written as 2026-11-01, in the IANA time zone zone: to is today there when absent, from the 30th day before to, to itself counted, and zone UTC. At most 92 days; takes repo.read."
+  statistics(from: String, to: String, zone: String): RepositoryStatistics! @visitor
+}
+
+"How a repository stands now, as the viewer sees it."
+type RepositoryStanding {
+  main: MainStanding!
+  branches: OpenBranchCounts!
+  "The job runs that are running, those that wait or are queued left out."
+  runningRunCount: Int64!
+  "Its open issues; null for a viewer who doesn't read them."
+  issues: RepositoryIssueCounts
+}
+
+"A repository's default branch, and where it runs."
+type MainStanding {
+  "The commit it is at; null before its first."
+  commit: String
+  "The worst of its environments' states, and UNDELIVERED with none."
+  state: Liveness!
+  "The environments that follow it, but those in dry mode, by target."
+  environments: [MainEnvironment!]!
+}
+
+"How far an environment that follows main got with it."
+enum Liveness {
+  "Its newest delivery failed."
+  FAILED
+  "Its objects aren't all well."
+  UNHEALTHY
+  "A delivery, or the rollout after it, is on its way."
+  DELIVERING
+  "It got no commit yet."
+  UNDELIVERED
+  "It runs its commit well."
+  LIVE
+}
+
+"An environment that follows main."
+type MainEnvironment {
+  id: ID!
+  target: PrincipalRef!
+  state: Liveness!
+  "The commit it holds; null before its first delivery."
+  commit: String
+  "When a delivery brought that commit there; null when that isn't known any more."
+  since: Time
+  health: EnvironmentHealth!
+  "A paused environment takes no delivery until resumed."
+  paused: Boolean!
+  "Its newest delivery, but those cancelled and the dry ones; null before one."
+  delivery: MainDelivery
+}
+
+"A delivery to an environment that follows main."
+type MainDelivery {
+  "Counts the repository's deliveries from 1."
+  number: Int64!
+  kind: DeliveryKind!
+  "The commit it delivers."
+  commit: String!
+  state: DeliveryState!
+  "When it succeeded or failed; null while it is on its way."
+  endedAt: Time
+}
+
+"A repository's live branches, but main, that aren't merged."
+type OpenBranchCounts {
+  openCount: Int64!
+  "Those whose head moved in the last 7 days; the others are quiet."
+  movingCount: Int64!
+  "Those that wait for the viewer to fix, review or merge them; null to a visitor."
+  needsViewerCount: Int64
+  "Those the merge queue holds; null to a visitor."
+  queuedCount: Int64
+}
+
+"A repository's open issues, epics left out."
+type RepositoryIssueCounts {
+  openCount: Int64!
+  "Those of them that are Blocked."
+  blockedCount: Int64!
+}
+
+"What a repository did over a period of days in a time zone."
+type RepositoryStatistics {
+  "The period's first day, such as 2026-11-01."
+  from: String!
+  "The period's last day."
+  to: String!
+  "The time zone its days begin and end in."
+  zone: String!
+  "The branches merged into main."
+  mergedBranchCount: Int64!
+  "The median time from the push of a merged head until every environment that follows main held the merge, over the merges that went live in the period; null when none did, as when no environment follows main."
+  pushToLiveSeconds: Int64
+  runs: Outcomes!
+  deliveries: Outcomes!
+  "Every day of the period, first to last."
+  days: [CommitDay!]!
+  "The people who wrote the period's commits, and authors Cobranch doesn't know."
+  people: CommitAuthors!
+  "The agents who did."
+  agents: CommitAuthors!
+  "The size of its Git data now, in bytes."
+  gitDataBytes: Int64!
+}
+
+"How job runs or deliveries ended over a period's days in UTC. One that was cancelled counts in neither."
+type Outcomes {
+  successCount: Int64!
+  failureCount: Int64!
+}
+
+"The commits of one day, merges left out: those pushed to the repository that were written that day, a commit rebased or cherry-picked counted once."
+type CommitDay {
+  "The day, such as 2026-11-05."
+  date: String!
+  "Those that people wrote, and authors Cobranch doesn't know."
+  peopleCommitCount: Int64!
+  "Those that agents wrote."
+  agentCommitCount: Int64!
+  "Those of everything else, such as a job."
+  automationCommitCount: Int64!
+}
+
+"Who wrote a period's commits."
+type CommitAuthors {
+  count: Int64!
+  "Those of them who wrote last, latest first, at most 10; without those Cobranch doesn't know, or the viewer may not see."
+  latest: [PrincipalRef!]!
+}
