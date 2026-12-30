@@ -52,6 +52,15 @@ export function focusField(e) {
   field.focus();
 }
 
+// leavePage answers key event e when it is Escape, pressed once, that nothing on the page takes: it calls leave, which answers
+// whether it left anything. What is open takes the key before, a dialog as the browser closes it, and a field that somebody
+// types in keeps it.
+export function leavePage(e, leave) {
+  if (e.key !== "Escape" || e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+  if (e.target.closest?.("input:not([type=checkbox], [type=radio]), select, textarea, [contenteditable]") || document.querySelector("dialog[open]")) return;
+  if (leave()) e.preventDefault();
+}
+
 // sendKey is whether key event e is the shortcut that sends a text area's form: ⌘Enter on a Mac, Ctrl+Enter elsewhere,
 // and no other modifier. sendKeyName is it as a title says it, and sendKeyARIA as aria-keyshortcuts names it.
 export const sendKey = (e, onMac = mac()) => e.key === "Enter" && e.metaKey === onMac && e.ctrlKey === !onMac && !e.altKey && !e.shiftKey;

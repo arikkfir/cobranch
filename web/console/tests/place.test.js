@@ -1,6 +1,6 @@
 // Tests of lib/place.js, which brings the part of a page that its address names by a fragment, such as a branch's reviews
 // (#reviews) or a file's changes (#file-2), into view: once each time the reader arrives at the address, and in place,
-// without drawing the page again, for a link to a part of the page shown. A page without one opens where its reader left
+// without drawing the page again, for a link to a part of the page shown; and of the way back to a page's list (lib/router.js returnToList). A page without one opens where its reader left
 // it, on Back, Forward and a reload, and at its top by a link. Each test opens its pages through the router and the shell,
 // as a browser does. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
@@ -97,12 +97,13 @@ const { repoPages } = await import("../public/assets/lib/assets.js");
 const { repositoryFiles } = await import("../public/assets/lib/code.js");
 const { commitChanges } = await import("../public/assets/lib/commitchanges.js");
 const { keepPageCount, keptPageCount, readsEnd, settle } = await import("../public/assets/lib/place.js");
-const { go, redirect, render, show } = await import("../public/assets/lib/router.js");
+const { go, redirect, render, returnToList, show } = await import("../public/assets/lib/router.js");
 const { setCarried } = await import("../public/assets/lib/state.js");
 let sections; // answers what a branch's page shows, each time it draws
 let drawnCount = 0; // how many times a branch's page drew
 let heldSections = null; // what a page waits for to draw, once the shell has it
-repoPages.set("branches", { nav: { label: "Branches", order: 1 }, default: async () => { drawnCount++; await heldSections; return sections(); } });
+const { list } = await import("../public/assets/pages/repo/branches.js");
+repoPages.set("branches", { nav: { label: "Branches", order: 1 }, list, default: async () => { drawnCount++; await heldSections; return sections(); } });
 repoPages.set("commits", { nav: { label: "Commits", order: 2 }, default: async () => { await heldSections; return [part("commits")]; } });
 
 // part is a part of a page, top pixels down it.
@@ -386,6 +387,44 @@ test("whoever writes over the address shown keeps its state", () => {
   assert.ok(written.length > 0);
   assert.deepEqual(written.filter(({ call }) => !/^history\.replaceState\((history\.state,|\{ \.\.\.history\.state,)/.test(call)),
     [{ path: "lib/router.js", call: 'history.replaceState(null, "", addressAt(path));' }]);
+});
+
+test("Escape on a branch's page returns to the branches as its viewer left them", async (t) => {
+  const list = "/acme/web/branches", x = list + "/x", review = x + "?tab=changes";
+  // returned presses Escape, and says that the page had a list to go to.
+  const returned = async () => {
+    assert.equal(returnToList(), true);
+    await drawn();
+  };
+  const scrolledTo = (top) => () => { scrolled.scrollTo({ top }); mock.timers.tick(400); };
+  // wantIndex is which of the history's entries shows, from the one that the test opens at.
+  const cases = [
+    { name: "with their filters, at their place", from: list + "?status=ready", moves: [scrolledTo(700), () => linked(x), returned], want: list + "?status=ready", wantIndex: 0, wantTop: 700 },
+    { name: "from one of its stops", from: list + "?status=ready", moves: [() => linked(x), () => linked(x + "?tab=checks"), returned], want: list + "?status=ready", wantIndex: 0 },
+    { name: "from another branch, which the first one led to", from: list + "?status=ready", moves: [() => linked(x), () => linked(list + "/y"), returned], want: list + "?status=ready", wantIndex: 0 },
+    { name: "after a reload", from: list + "?status=ready", moves: [() => linked(x), () => loaded(x, sections, history.state), returned], want: list + "?status=ready", wantIndex: 0 },
+    { name: "all of them, from a link to the branch", from: x, moves: [returned], want: list, wantIndex: 1 },
+    { name: "all of them, when another page led to it since", from: list + "?status=ready", moves: [() => linked("/acme/web/commits"), () => linked(x), returned], want: list, wantIndex: 3 },
+    { name: "by way of the branch, from the review of its change", from: list + "?status=ready", moves: [() => linked(x), () => linked(review), returned], want: x, wantIndex: 1 },
+    { name: "from the review in two steps", from: list + "?status=ready", moves: [() => linked(x), () => linked(review), returned, returned], want: list + "?status=ready", wantIndex: 0 },
+  ];
+  history.go = stepped;
+  for (const { name, from, moves, want, wantIndex, wantTop = 0 } of cases) {
+    await t.test(name, async () => {
+      await loaded(from, () => [part("reviews")]);
+      const firstIndex = shownIndex;
+      for (const move of moves) await move();
+      assert.deepEqual([location.pathname + location.search, shownIndex - firstIndex, scrolled.scrollTop], [want, wantIndex, wantTop]);
+    });
+  }
+  await t.test("and does nothing on the list, nor before the page moved to shows", async () => {
+    await loaded(list, () => [part("reviews")]);
+    assert.equal(returnToList(), false);
+    await loaded(x, () => [part("reviews")]);
+    go(list + "/y");
+    assert.deepEqual([returnToList(), location.pathname], [false, list + "/y"]);
+    await drawn();
+  });
 });
 
 // filePage draws a.go, a file of 40 lines, or, while isDown, that it can't be read.

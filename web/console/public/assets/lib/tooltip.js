@@ -14,6 +14,8 @@ const owners = "[title]:not(iframe), [data-tooltip]";
 const fields = "input, select, textarea";
 // What a tooltip that covers it gives way to, once the mouse is there.
 const pressables = "a[href], button, input, select, textarea, label, summary, [data-tooltip]";
+// What opens over the page and closes with Escape itself.
+const overlays = 'dialog, [role="menu"], [role="listbox"], [role="dialog"]';
 
 let shown = null; // the tooltip that shows: { el, owner, title, x, changes }
 let resting = 0, leaving = 0;
@@ -137,10 +139,13 @@ export function showTooltips() {
   listen("focusout", hideTooltip);
   listen("keydown", (e) => {
     if (e.key !== "Escape" || !shown) return;
-    // Escape closes the tooltip alone, and not the menu or the dialog that it stands over, with what was done in it.
+    const { owner, x } = shown;
+    hideTooltip();
+    // Escape closes the tooltip alone, and not the menu or the dialog that it stands over, with what was done in it. One of the
+    // page's own, which a mouse at rest shows with nobody asking for it, goes with whatever else the key does.
+    if (x !== null && !owner.closest(overlays)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    hideTooltip();
   });
   listen("scroll", () => { if (shown) stand(); });
   document.documentElement.addEventListener("pointerleave", hideTooltip);

@@ -24,6 +24,8 @@ export const heading = (rest) => !rest.length;
 // change, which is one of its own, names itself after the branch (lib/change.js).
 export const crumbs = ({ at, rest }) => !rest.length ? [{ label: "Branches" }] : reviews() ? [{ label: rest.join("/"), href: at.branchPage(rest.join("/")), code: true }, { label: "Review" }]
   : [{ label: rest.join("/"), code: true, isTitled: true }];
+// list is the branches, for a branch's page, and the branch, for the page that reviews its change.
+export const list = ({ root, at, rest }) => !rest.length ? null : reviews() ? at.branchPage(rest.join("/")) : root + "/branches";
 // visitorsSeeSubject says that a visitor reads a branch's chat on its page, as anyone who reads the repository does.
 export const visitorsSeeSubject = true;
 // The change under review takes the page's whole width, so the conversation shows over it.

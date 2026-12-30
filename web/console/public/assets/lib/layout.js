@@ -73,7 +73,8 @@ export const pageHeading = ({ facets, class: layoutClass, ...header }) => h("div
 let shell = null;
 // latest is what the page that the shell drew last gave it: main, its main element, org, can, crumbs, its breadcrumbs,
 // trail, the element that holds them, subject, the conversation's, and held, what the island and a phone's header and bar
-// hold (lib/island.js shellOf); then pathname, the address it is at, and isLeft, once the viewer moves on from it.
+// hold (lib/island.js shellOf), and list, as frame takes it; then pathname, the address it is at, and isLeft, once the
+// viewer moves on from it.
 let latest = null;
 // movedFrom is what had the focus as the viewer last moved to another address, until the page there takes it.
 let movedFrom = null;
@@ -188,12 +189,13 @@ export const nameCrumb = (main, last) => recrumb(main, [...(latest?.crumbs ?? []
 // whose trailHidden says that they name the browser's tab and a phone's way back alone, under a title that says as much,
 // and whose isTitled says it of that last one alone, so that the others still lead up from the page;
 // the heading above the page, when its group of pages has one (pageHeading); and its conversation's subject, as a page's
-// module names it (lib/conversationhost.js). A preview's page says so first, under its breadcrumbs.
-export function frame({ org, can, crumbs, subject, head }) {
+// module names it (lib/conversationhost.js); and list, the address of the list that the page is one of, "above" for the page
+// above it in its breadcrumbs, or nothing. A preview's page says so first, under its breadcrumbs.
+export function frame({ org, can, crumbs, subject, head, list }) {
   const main = h("main", { class: "page" });
   // A page that draws itself again keeps what its viewer did to it (lib/keepstate.js).
   main.replaceChildren = (...nodes) => replaceKeeping(main, nodes);
-  latest = { main, org, can, crumbs, trail: h("div", { class: "app-crumbs", hidden: Boolean(crumbs.at(-1)?.trailHidden) }, trailOf(crumbs)), subject, held: shellOf(org, can), pathname: location.pathname, isLeft: false };
+  latest = { main, org, can, crumbs, trail: h("div", { class: "app-crumbs", hidden: Boolean(crumbs.at(-1)?.trailHidden) }, trailOf(crumbs)), subject, list, held: shellOf(org, can), pathname: location.pathname, isLeft: false };
   shell ??= build();
   // What opened from the page before goes with it. What opened from the island since the move stays.
   closeMenuIn(shell.content);
@@ -223,9 +225,26 @@ export function frameAddress(org, can) {
 // null while there is no shell yet.
 export function frameAgain() {
   if (!latest) return null;
-  const { org, can, crumbs, subject, pathname } = latest;
-  return { org, can, main: pathname === location.pathname ? frame({ org, can, crumbs, subject }) : frameAddress(org, can) };
+  const { org, can, crumbs, subject, list, pathname } = latest;
+  return { org, can, main: pathname === location.pathname ? frame({ org, can, crumbs, subject, list }) : frameAddress(org, can) };
 }
 
 // hasDrawn is whether the page of the address shown drew something in the shell since the viewer moved there.
 export const hasDrawn = () => !!latest && !latest.isLeft && latest.main.childElementCount > 0;
+
+// shownList is the address of the list that the page shown is one of, null for a page of no list and once the viewer moves on.
+export function shownList() {
+  if (!latest || latest.isLeft) return null;
+  return (latest.list === "above" ? latest.crumbs.at(-2)?.href : latest.list) || null;
+}
+
+// sidePanel is the panel beside what the page lists, as { el, close }: its element, which is hidden while it is closed, and what
+// closes it.
+let sidePanel = null;
+export const keepSidePanel = (el, close) => { sidePanel = { el, close }; };
+// closeSidePanel closes the side panel of the page shown, and answers whether one was open.
+export function closeSidePanel() {
+  if (!sidePanel?.el.isConnected || sidePanel.el.hidden) return false;
+  sidePanel.close();
+  return true;
+}

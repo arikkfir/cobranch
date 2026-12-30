@@ -19,6 +19,7 @@ export const nav = { label: "Artifacts", order: 60, icon: "file", inMenu: "phone
 // shows, and the API answers no other.
 export const allowed = (can, sub) => can("org.read") || !!sub;
 export const crumbs = ({ root, sub }) => sub ? [{ label: "Artifacts", href: root + "/artifacts" }, { label: titleOf(sub) }] : [{ label: "Artifacts" }];
+export const list = ({ sub }) => !!sub && "above";
 // subject is, on an artifact's page, the viewer's conversation about its repository, where they ask an agent to revise it.
 export const subject = ({ org, can, sub }) => (sub ? artifactSubject(org, can, sub) : null);
 export const hint = ({ sub }) => (sub ? null : "Find an artifact, or have an agent write one");

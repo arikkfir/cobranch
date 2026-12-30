@@ -50,6 +50,8 @@ export const allowed = (can, sub, org) => (!visiting(org) && holdsIssues(org, "i
 // organization's.
 export const crumbs = ({ org, sub }) => visiting(org) ? [{ label: sub, code: true }] : [{ label: "Issues", href: base + org.slug + "/issues", trailHidden: !namesIssue(sub) },
   ...(namesIssue(sub) ? [{ label: sub, code: true }] : [])];
+// list is the issues that the page of an issue is under, or the epics.
+export const list = ({ sub }) => namesIssue(sub) && "above";
 // visitorsSeeSubject says that a visitor reads an issue's comments on its page; subject is that conversation, where what
 // the viewer may do is what the issue says, unless they may do everything at the organization, or only visit it.
 export const visitorsSeeSubject = true;

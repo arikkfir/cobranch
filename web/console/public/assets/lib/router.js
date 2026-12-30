@@ -1,6 +1,7 @@
 import { consolePages, orgPages, repoPages } from "./assets.js";
 import { goToThread } from "./conversationhost.js";
-import { showMove } from "./layout.js";
+import { showMove, shownList } from "./layout.js";
+import { isSameList } from "./listpath.js";
 import { showFailure } from "./pagefailure.js";
 import { showConsolePage, showOrganization, showShellPage } from "./organization.js";
 import { arrive, goToPlace, keepPlace, keepPlaces } from "./place.js";
@@ -25,9 +26,23 @@ export function go(path, replace) {
   if (replace) history.replaceState(null, "", addressAt(path));
   else {
     keepPlace();
-    history.pushState(null, "", addressAt(path));
+    const left = location.pathname + location.search;
+    history.pushState({ trail: shownList() ? [...trail(), left].slice(-trailLimit) : [left] }, "", addressAt(path));
   }
   show("route");
+}
+// trail is the way to the page shown, in the browser's entry for its address: the addresses right before it in the history,
+// from the last that was no page of a list, such as the list itself. trailLimit is how many it keeps at most.
+const trail = () => history.state?.trail ?? [], trailLimit = 50;
+// returnToList goes to the list that the page shown is one of, and answers whether it is of any: back to it, with its filters
+// and where the viewer left it, when the way here led through it, or else to the whole list.
+export function returnToList() {
+  const list = shownList();
+  if (!list) return false;
+  const addresses = trail(), i = addresses.findLastIndex((address) => isSameList(address, list));
+  if (i < 0) go(list.slice(base.length - 1));
+  else history.go(i - addresses.length);
+  return true;
 }
 // redirect goes to path in place of the address shown, whose page is at path now, and keeps that address's query and
 // fragment, so a link someone kept still opens the tab, the filters and the message it names, and the place its page was

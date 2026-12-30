@@ -29,6 +29,8 @@ export const heading = false;
 export const accepts = (rest) => rest.length === 1;
 // The page is titled with the branch's name, so its breadcrumbs end at the repository, as a live branch's do.
 export const crumbs = () => [{ label: "Archived branch", isTitled: true }];
+// list is the archived branches, and the branch for its change.
+export const list = ({ root, at, rest }) => showsChange() ? at.archived(rest[0]) : root + "/branches?state=archived";
 // Beside the page is the conversation the branch had, or over it the repository's when the branch can't be read, and over the
 // change, which takes the page's whole width.
 export const placement = () => showsChange() ? "over" : "beside";

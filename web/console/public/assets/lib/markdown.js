@@ -62,7 +62,7 @@ export function renderedFrame(html, { drawn = null, ...options } = {}) {
     // A details element that opens or closes changes the document's height; its toggle doesn't bubble.
     doc.addEventListener("toggle", fit, true);
     doc.addEventListener("click", (e) => (selectTab(e) ? fit() : enlarge(e) ? undefined : follow(e, frame)));
-    doc.addEventListener("keydown", (e) => (selectTab(e) ? fit() : enlarge(e)));
+    doc.addEventListener("keydown", (e) => (selectTab(e) ? fit() : enlarge(e) ? undefined : handEscape(e, frame)));
     const drawnWhole = Promise.all([doc.fonts.ready.then(fit), drawDiagrams(frame, fit)]).finally(() => { leastHeight = 0; fit(); });
     if (location.hash) openAtAnchor(frame, drawnWhole);
   });
@@ -87,6 +87,11 @@ function enlarge(e) {
   const full = renderedFrame(diagram(svg.cloneNode(true)).outerHTML, { title: "Diagram at full size" });
   showDialog(diagramDialog(full, Math.ceil(drawingWidth(svg.getAttribute("viewBox"))), () => { frames.delete(full); figure.focus({ preventScroll: true }); }));
   return true;
+}
+
+// handEscape hands an Escape pressed in frame's document on to the page, which hears no key of a frame.
+function handEscape(e, frame) {
+  if (e.key === "Escape") frame.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", repeat: e.repeat, bubbles: true, cancelable: true }));
 }
 
 // follow follows a click on a link in a rendered document's frame: the Console's own pages within the Console, at their

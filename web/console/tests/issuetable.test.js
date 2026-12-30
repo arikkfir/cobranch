@@ -242,6 +242,18 @@ test("a row's box picks its issue beside those picked", async () => {
   assert.deepEqual([[...selection.numbers], boxes().map((el) => el.checked)], [["2"], [false, true]]);
 });
 
+test("Escape drops the selection alone, and the page hears the next one", async () => {
+  await show();
+  await until(() => numbers().length === 2, "the issues show");
+  body.querySelectorAll('input[type="checkbox"]')[0].click();
+  const row = body.querySelector("tr[data-number]"), pressed = [1, 2].map(() => {
+    const event = { type: "keydown", key: "Escape", bubbles: true };
+    row.dispatchEvent(event);
+    return [selection.numbers.size, Boolean(event.defaultPrevented)];
+  });
+  assert.deepEqual(pressed, [[0, true], [0, false]]);
+});
+
 test("a phone shows two lines of each issue, and the table comes back in a wide window", async () => {
   phone.matches = true;
   issues[0].blockedBy = ["ACME-9"];

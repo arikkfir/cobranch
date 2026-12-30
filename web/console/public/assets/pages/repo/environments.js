@@ -19,6 +19,8 @@ export const heading = (rest) => !rest.length;
 // crumbs name the Delivery tab, and under it an environment, which its page and its deliveries' name once they read it, and one of
 // its deliveries, by its number.
 export const crumbs = ({ root, rest, at }) => [{ label: "Delivery", href: root + "/environments" }, ...(rest.length ? [{ label: "Environment", href: at.environment(rest[0]) }] : []), ...(rest.length > 1 ? [{ label: rest[1] }] : [])];
+// list is the Delivery tab, for an environment's page, and the environment, for one of its deliveries.
+export const list = ({ root, at, rest }) => rest.length > 1 ? at.environment(rest[0]) : rest.length ? root + "/environments" : null;
 // subject is an environment's branch's conversation, on the environment's page and on its deliveries'. A merge queue
 // candidate's environment shows the queued branch's conversation. It opens over the page.
 export const placement = "over";

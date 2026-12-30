@@ -24,6 +24,7 @@ import { changeIssue, settled } from "./issuegroups.js";
 import { agentsMenu, giveToAgent, issueMore } from "./issuehead.js";
 import { relationsInPanel } from "./issuerelations.js";
 import { blockedByMark, closedStatuses, epicIcon, epicItems, issuePath, issuesPath } from "./issues.js";
+import { keepSidePanel } from "./layout.js";
 import { pause, readTagged, watchLists } from "./live.js";
 import { readOnly, visiting } from "./organization.js";
 import { base, follows } from "./state.js";
@@ -47,6 +48,7 @@ const changesAtOnce = 6;
 export function issuePanel({ org, can, choices, selection, onName, onClose }) {
   const p = { org, can, choices, selection, onName, onClose, key: "", conversationNumber: null, epicIssues: null, parts: new Map(), failures: null, error: failure(),
     el: h("aside", { class: "issue-panel", "aria-label": "Selected issues", hidden: true }) };
+  keepSidePanel(p.el, onClose);
   return { el: p.el, show: () => show(p) };
 }
 
