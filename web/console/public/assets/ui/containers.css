@@ -18,6 +18,7 @@
 .page-header-title { font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); }
 .page-header-code { overflow: hidden; font: var(--text-code-heading-medium); letter-spacing: var(--text-code-heading-medium-tracking); text-overflow: ellipsis; white-space: nowrap; }
 .section-header-title { font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); }
+.section-header-title code { color: inherit; font: var(--text-code-heading-bold); letter-spacing: var(--text-code-heading-bold-tracking); }
 .page-header-description, .section-header-description { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
 /* What cuts a line short leaves 4px around it, without moving it, so that it doesn't cut the focus ring of whom it names. */
 .page-header-cut { margin: calc(-1 * var(--space-4)); padding: var(--space-4); scroll-padding: var(--space-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
