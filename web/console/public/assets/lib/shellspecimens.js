@@ -7,7 +7,7 @@ import { section, states } from "./specimens.js";
 import { issueStatuses } from "./statusicons.js";
 import { aiButton, iconButton, secondaryButton, segmentedControl } from "./ui/actions.js";
 import { choicesButton, menu, menuDivider, menuGroup, menuHeading, menuItem, menuNote } from "./ui/overlay.js";
-import { crumbTrail, island, islandMenu, islandSearch, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneActions, phoneBar, phoneHeader } from "./ui/shell.js";
+import { crumbTrail, island, islandDonate, islandMenu, islandSearch, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneActions, phoneBar, phoneHeader } from "./ui/shell.js";
 import { statusIcon, statusWord } from "./ui/status.js";
 
 // latest is what a menu holds of its latest of kind: rows, filled, or what stands in their place while they are "loading",
@@ -53,6 +53,8 @@ const without = (name) => places.filter((place) => place.name !== name);
 const outside = { search: null, conversation: null, places: [{ name: "In the open", href: "#open" }, { name: "Documentation", href: "#documentation" }], currentHref: "#open" };
 const conversation = (attrs) => iconButton("message-square", "Conversation", { size: 36, "aria-pressed": "false", ...attrs });
 const search = (attrs) => islandSearch("⌘K", attrs), phoneSearch = () => iconButton("search", "Search", { size: 36 });
+
+const donationLinks = [["GitHub Sponsors", "Monthly or one-time"], ["Ko-fi", "Buy a coffee"], ["PayPal", "Send any amount"]].map(([name, note]) => ({ name, note, url: "https://example.com" }));
 
 // pathCrumbs are the steps to a file, which open what lies beside each.
 const besides = { website: ["api", "website"], web: ["docs", "web"], "app.js": ["app.css", "app.js", "index.html"] };
@@ -142,20 +144,22 @@ const everyState = (name, rows) => [name, menusOf(...["filled", "loading", "fail
 
 // shellSpecimens are the family's sections on the page.
 export const shellSpecimens = () => [
-  section("Island", "The way around, over every page. Each name on it is a link to its place, and opens its latest under it: on a hover after a moment, with the down arrow, and with a finger’s first tap, whose menu’s first row leads there. The mark leads home, and the organization’s name opens its menu, or, for someone in none, Cobranch the way to create or join one. A hover takes neither the focus nor the place of what the page has open. Text on its glass is fg/default or fg/muted, which read over anything. The conversation’s button leaves its room empty on a page without one, so that the island is as wide on every page. As the window narrows the organization’s name is cut, and the places never are; under 768 the phone’s header and bar take the island’s place.",
-    [["Island", "island() islandSearch()"], ["Island organization", "island({ organization })"]],
+  section("Island", "The way around, over every page. Each name on it is a link to its place, and opens its latest under it: on a hover after a moment, with the down arrow, and with a finger’s first tap, whose menu’s first row leads there. The mark leads home, and the organization’s name opens its menu, or, for someone in none, Cobranch the way to create or join one. A hover takes neither the focus nor the place of what the page has open. Text on its glass is fg/default or fg/muted, which read over anything. The conversation’s button leaves its room empty on a page without one, so that the island is as wide on every page. As the window narrows the organization’s name is cut, and the places never are; under 768 the phone’s header and bar take the island’s place. Donate stands there where the installation has ways to donate, and is off by default.",
+    [["Island", "island() islandSearch() islandDonate()"], ["Island organization", "island({ organization })"]],
     () => [states(["Without a conversation", around({ conversation: null })], ["Conversation, closed", around()], ["Conversation, open", around({ conversation: conversation({ "aria-pressed": "true" }) })], ["No conversation here", around({ conversation: conversation({ hidden: true }) })],
       ["A long name", around({ organization: { name: longName, rows: organizationRows } })], ["Without Agents", around({ places: without("Agents") })], ["A place, hovered", around({}, { place: "#issues", state: "hover" })],
       ["A place, pressed", around({}, { place: "#issues", state: "pressed" })], ["A place, focused", around({}, { place: "#issues", state: "focus" })], ["A place, its menu open", around({}, { place: "#issues" })],
-      ["The current place, its menu open", around({ currentHref: "#issues" }, { place: "#issues" })], ["No place", around({ currentHref: null })],
+      ["The current place, its menu open", around({ currentHref: "#issues" }, { place: "#issues" })], ["With ways to donate", around({ donate: islandDonate(donationLinks) })], ["No place", around({ currentHref: null })],
       ["A visitor", around({ conversation: null, organization: { name: "Acme" }, places: [{ name: "Repositories", href: "#repositories" }], currentHref: "#repositories", viewer: { signInHref: "#sign-in" } }, { class: "specimens-visited" })],
       ["Signed out", around({ ...outside, organization: { name: "Cobranch" }, viewer: { signInHref: "#sign-in" } }, { class: "specimens-visited" })], ["In no organization", around({ ...outside, organization: { name: "Cobranch", rows: newOrganization } })],
       ["1024 wide", around({ organization: { name: longName, rows: organizationRows } }, { class: "specimens-1024" })], ["768 wide", around({ organization: { name: longName, rows: organizationRows } }, { class: "specimens-768" })],
+      ["768 wide, with ways to donate", around({ organization: { name: longName, rows: organizationRows }, donate: islandDonate(donationLinks) }, { class: "specimens-768" })],
       ["Island organization", h("div", { class: "specimens-row" }, [null, "hover", "pressed", "focus", "open"].map(named))], ["Island search", h("div", { class: "specimens-row" }, [null, "hover", "pressed", "focus"].map((state) => search({ "data-held": state })))]),
     over(inUse((held) => island({ homeHref: "#", search: search(), conversation: conversation(), ...held }), places), { page: page() })]),
   section("Island menu", "What a name on the island opens: a Menu, 12 under it. A place’s is centred on its name, 320 wide in every state, so that it stays where it is as it fills, and at most 480 high, where it scrolls. Its first row leads to the place. It shows its latest at once where it knows them, and says so while they load, when they fail and when there are none. The organization’s starts at its name, and the account’s ends at the avatar.",
     [["Island menu", "islandMenu() latestIssue() latestRepository() latestAgent() latestRows() organizationChoice() menuSetting()"]],
-    () => states(["Organization", menusOf(menu("Acme", organizationRows()), menu("Acme, on a phone", organizationRows(true)), menu("Cobranch", newOrganization()))], everyState("Issues", issueRows), everyState("Repositories", repositoryRows), everyState("Agents", agentRows), everyState("Artifacts", artifactRows), ["Account", menusOf(menu("Your account", accountRows()))])),
+    () => states(["Organization", menusOf(menu("Acme", organizationRows()), menu("Acme, on a phone", organizationRows(true)), menu("Cobranch", newOrganization()))], everyState("Issues", issueRows), everyState("Repositories", repositoryRows), everyState("Agents", agentRows), everyState("Artifacts", artifactRows), ["Account", menusOf(menu("Your account", accountRows()))],
+      ["Donate", menusOf(menu("Donate", donationLinks.map(({ name, note, url }) => menuItem(name, { tail: note, href: url }))))])),
   section("Crumbs", "Where the page stands, at its head under the island: each step a link to its page, and the last the page itself, in code type where its name is code. What a person copies often has its button after it. One line, where the last step is cut and its Tooltip gives it whole. A step of a path opens a Menu of what lies beside it, under the pointer too.",
     [["Crumbs", "crumbTrail()"]],
     () => states(["A path", boxed("specimens-crumbs", pathCrumbs())], ...[["Words", [{ label: "Settings", href: "#" }, { label: "Members" }]], ["Code", [{ label: "website", href: "#", code: true }, { label: "web/console/index.html", code: true }]], ["Code to copy", [{ label: "Issues", href: "#" }, { label: "ACME-42", code: true }], { copyButton: copyButton() }],

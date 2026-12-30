@@ -3,7 +3,7 @@
 # bundled database, packs in a Google Cloud Storage bucket, moved there from the database, which maintenance deletes
 # from, backups to another, a host per workload,
 # SSH behind a load balancer, Google,
-# traces and metrics for Prometheus, and with an external database, packs moving from the
+# traces, metrics for Prometheus and a way to donate, and with an external database, packs moving from the
 # database into an S3 bucket, a migration and rollouts that may take 20 minutes,
 # one host with a path per workload, SSH with the operator's host key, another provider, an autoscaled push worker, no
 # traces, its own limits, the demo data with its seed Job, job pods placed, bounded by a quota and held by the
@@ -29,6 +29,7 @@ helm template cobranch "$chart" --namespace cobranch --set blob.url=gs://cobranc
   --set telemetry.traces.endpoint=http://otel-collector.observability:4318 --set telemetry.traces.headersSecret=otlp \
   --set-json telemetry.traces.sampleRatio=0.25 --set telemetry.env.OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=ci \
   --set telemetry.metrics.exporter=prometheus \
+  --set-json 'console.donationLinks=[{"name":"Ko-fi","note":"Buy a coffee","url":"https://ko-fi.com/example"}]' \
   >"$out/routes.yaml"
 helm template cobranch "$chart" --namespace cobranch --set blob.url=s3://cobranch-objects --set blob.moveFromURL=postgres:// \
   --set postgresql.enabled=false --set externalDatabase.existingSecret=cobranch-database \

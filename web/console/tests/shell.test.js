@@ -10,7 +10,7 @@ import { icon } from "../public/assets/lib/icons.js";
 import { closeMenu } from "../public/assets/lib/menu.js";
 import { iconButton } from "../public/assets/lib/ui/actions.js";
 import { menuItem } from "../public/assets/lib/ui/overlay.js";
-import { crumbTrail, island, islandMenu, islandSearch, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneActions, phoneBar, phoneHeader } from "../public/assets/lib/ui/shell.js";
+import { crumbTrail, island, islandDonate, islandMenu, islandSearch, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneActions, phoneBar, phoneHeader } from "../public/assets/lib/ui/shell.js";
 
 const { body } = document;
 const shown = () => body.querySelector(".app-popover");
@@ -57,6 +57,7 @@ test("what stands on the island and on a phone's bars, for whom", async (t) => {
     { name: "a page with no conversation, whose button leaves its room", el: () => island(member({ conversation: hidden, places: [] })).el, want: [home, "Acme opens", "|", "(room)", "Conversation", "Your account, Noa Levi opens"] },
     { name: "a page that is none of the places", el: () => island(member({ places: placesOf(["Issues"]), currentHref: null })).el, want: [home, "Acme opens", "|", "Issues to /acme/issues opens", "Conversation", "Your account, Noa Levi opens"] },
     { name: "Search, before the conversation's room", el: () => island(member({ search: islandSearch("⌘K"), places: placesOf(["Issues"]) })).el, want: [home, "Acme opens", "|", "Issues to /acme/issues opens", "|", "Search", "Conversation", "Your account, Noa Levi opens"] },
+    { name: "ways to donate, after Search", el: () => island(member({ search: islandSearch("⌘K"), donate: islandDonate([]), places: placesOf(["Issues"]) })).el, want: [home, "Acme opens", "|", "Issues to /acme/issues opens", "|", "Search", "Donate opens", "Conversation", "Your account, Noa Levi opens"] },
     { name: "a visitor's island", el: () => island(visitor()).el, want: [home, "Acme", "|", "Repositories to /acme/repositories current", "|", "Sign in to /sign-in"] },
     { name: "a phone's header at a place", el: () => phoneHeader(member()).el, want: [home, "Acme opens", "Conversation", "Your account, Noa Levi opens"] },
     { name: "a phone's header with Search", el: () => phoneHeader(member({ search: phoneSearch() })).el, want: [home, "Acme opens", "Search", "Conversation", "Your account, Noa Levi opens"] },
@@ -289,6 +290,15 @@ test("the rows of the island's menus", async (t) => {
   });
   await t.test("a menu of a place, and a setting in one", () => assert.equal(islandMenu("Issues", menuSetting("Theme", "Light")).outerHTML,
     '<div class="menu island-menu" role="menu" aria-label="Issues" tabindex="-1"><div class="island-menu-setting"><span>Theme</span>Light</div></div>'));
+});
+
+test("Donate opens the ways to donate, each in a tab of its own", () => {
+  const donate = islandDonate([{ name: "Ko-fi", note: "Buy a coffee", url: "https://ko-fi.test/acme" }, { name: "PayPal", url: "https://paypal.test/acme" }]);
+  body.append(donate);
+  donate.click();
+  assert.deepEqual(rowsOf(shown()), ["Ko-fiBuy a coffee", "PayPal"]);
+  assert.deepEqual(shown().querySelectorAll("a").map((a) => [a.getAttribute("href"), a.getAttribute("target"), a.getAttribute("rel")]),
+    [["https://ko-fi.test/acme", "_blank", "noopener"], ["https://paypal.test/acme", "_blank", "noopener"]]);
 });
 
 test("the crumbs lead to each page above this one, which is the last", async (t) => {

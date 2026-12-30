@@ -1349,6 +1349,36 @@
         "resources"
       ],
       "properties": {
+        "donationLinks": {
+          "type": "array",
+          "description": "The ways to donate to whoever runs the installation, which Donate at the top of the Console's every page opens a menu of. Empty: there is no Donate.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "url"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "What the menu calls it, such as Ko-fi."
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 40,
+                "description": "What the menu says of it, such as Buy a coffee."
+              },
+              "url": {
+                "type": "string",
+                "pattern": "^https://[^\\s]+$",
+                "description": "Where it leads, in a tab of its own."
+              }
+            }
+          }
+        },
         "replicas": {
           "type": "integer",
           "minimum": 1

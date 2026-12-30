@@ -19,7 +19,7 @@ import { dropPendingPage, showPage } from "./swap.js";
 import { setTheme, theme, themes } from "./theme.js";
 import { secondaryButton, segmentedControl } from "./ui/actions.js";
 import { pageHeader, panel } from "./ui/containers.js";
-import { crumbTrail, island, phoneActions, phoneBar, phoneHeader } from "./ui/shell.js";
+import { crumbTrail, island, islandDonate, phoneActions, phoneBar, phoneHeader } from "./ui/shell.js";
 
 // outsideArrival is the arrival (lib/place.js) whose page was last drawn outside the shell.
 let outsideArrival = null;
@@ -103,7 +103,8 @@ function tellShell() {
 function build() {
   const { island: held, phone } = latest.held;
   const content = h("div", { class: "app-content" });
-  const parts = { island: island({ homeHref: base, search: searchButton(), conversation: conversationToggle(), ...held }), header: phoneHeader({ homeHref: base, search: phoneSearchButton(), conversation: conversationToggle(), ...phone }), bar: phoneBar(phone), actions: phoneActions() };
+  const donate = config.donationLinks?.length ? islandDonate(config.donationLinks) : null;
+  const parts = { island: island({ homeHref: base, search: searchButton(), donate, conversation: conversationToggle(), ...held }), header: phoneHeader({ homeHref: base, search: phoneSearchButton(), conversation: conversationToggle(), ...phone }), bar: phoneBar(phone), actions: phoneActions() };
   const skip = secondaryButton("Skip to the page", { class: "app-skip", href: "#page", onclick: (e) => { e.preventDefault(); focusPage(); } });
   const root = h("div", { class: me ? "app" : "app app-signed-out" }, skip, h("div", { class: "app-wide" }, parts.island.el), h("div", { class: "app-phone" }, parts.header.el, h("div", { class: "app-phone-foot" }, parts.bar.el, parts.actions.el, askBarButton())),
     h("div", { class: "app-body" }, content, me ? null : h("footer", { class: "app-credit" }, credit), askBarElement(), paletteElement(), conversationElement()));

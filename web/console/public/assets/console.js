@@ -31,7 +31,7 @@ export function start(loaded, root, again) {
     // A page of a release before this one names no files: this release's page does, once the Console loads again.
     if (!c.files) return again() || unavailable();
     const assets = load(c.files).then(() => true, () => false);
-    setConfig({ restURL: c.restURL || "", authURL: c.authURL || "", gitURL: (c.gitURL || "").replace(/\/$/, ""), gitSSHURL: (c.gitSSHURL || "").replace(/\/$/, "") });
+    setConfig({ restURL: c.restURL || "", authURL: c.authURL || "", gitURL: (c.gitURL || "").replace(/\/$/, ""), gitSSHURL: (c.gitSSHURL || "").replace(/\/$/, ""), donationLinks: c.donationLinks || [] });
     const previewed = startPreview();
     try {
       if (!previewed) await readViewer(c.me);

@@ -70,6 +70,10 @@ spec:
             - name: COBRANCH_{{ $var }}_URL
               value: {{ $url | trimSuffix "/" | quote }}
             {{- end }}
+            {{- with $values.donationLinks }}
+            - name: COBRANCH_DONATION_LINKS
+              value: {{ toJson . | quote }}
+            {{- end }}
             {{- if .release }}
             - name: COBRANCH_RELEASE
               value: {{ .image.tag | default $root.Chart.AppVersion | quote }}

@@ -45,10 +45,12 @@
 /* Island organization: the organization's name, which opens its menu. */
 .button.island-organization { --action-icon: var(--space-14); min-width: 0; padding: 0 calc(var(--space-10) - 1px) 0 calc(var(--space-8) - 1px); font: var(--text-body-semibold); }
 
-/* Island search: what finds a thing by its name. Its words and its key give way to the icon alone in a window under 1024. */
+/* Island search: what finds a thing by its name. Island donate: what opens the installation's ways to donate. Their words, and
+   Search's key, give way to the icon alone in a window under 1024. */
 .button.island-search { --action-icon: 15px; flex: none; padding: 0 calc(var(--space-8) - 1px) 0 calc(var(--space-12) - 1px); font: var(--text-body-regular); }
-.island-search > .icon { color: var(--color-fg-subtle); }
-@media (max-width: 1023px) { .button.island-search { width: var(--size-control-md); height: var(--size-control-md); padding: 0; } .island-search > .island-search-words { display: none; } }
+.button.island-donate { flex: none; }
+:is(.island-search, .island-donate) > .icon { color: var(--color-fg-subtle); }
+@media (max-width: 1023px) { .button:is(.island-search, .island-donate) { width: var(--size-control-md); height: var(--size-control-md); padding: 0; } .island-search > .island-search-words, .island-donate > .island-donate-words { display: none; } }
 
 /* Island menu: what a place opens, a Menu as wide in every state, so that it stays where it is as it fills. */
 .island-menu { width: 320px; }

@@ -5,7 +5,7 @@
 // which config.json names, and which every directory serves. Every page's path is relative to it; the Auth
 // server sends a failed sign-in back to /sign-in.
 export let base = "/";
-export let config = { restURL: "", authURL: "", gitURL: "", gitSSHURL: "" };
+export let config = { restURL: "", authURL: "", gitURL: "", gitSSHURL: "", donationLinks: [] };
 export let me = null;
 export let orgs = [];
 export let publicAccess = true; // whether the installation shows anyone what is public, read for a viewer in no organization

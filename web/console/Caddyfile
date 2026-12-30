@@ -3,9 +3,10 @@
 # server does (COBRANCH_AUTH_URL; empty, sign-in isn't set up), where the Console itself does (COBRANCH_CONSOLE_URL,
 # whose path is the pages' root when a route mounts it at a prefix; empty, the root of their own host) and where Git
 # clients reach the Git server (COBRANCH_GIT_URL over HTTPS and COBRANCH_GIT_SSH_URL over SSH, which clone URLs start
-# with; empty, there are none), and names the release of the Console's files this server holds (COBRANCH_RELEASE;
-# empty, none), as config.json does for the pages of releases before (they ask for it beside themselves, and every
-# directory answers it). The operator's routes bring the domain and TLS.
+# with; empty, there are none), the installation's ways to donate (COBRANCH_DONATION_LINKS, a JSON list of objects with a
+# name, a note and a url, which the page alone carries; empty, there are none), and names the release of the Console's
+# files this server holds (COBRANCH_RELEASE; empty, none), as config.json does for the pages of releases before (they
+# ask for it beside themselves, and every directory answers it). The operator's routes bring the domain and TLS.
 {
 	admin off
 	auto_https off

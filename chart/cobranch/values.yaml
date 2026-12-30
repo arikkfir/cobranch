@@ -294,6 +294,12 @@ mcpServer:
 # The Console: its static files and config.json, served by Caddy.
 console:
   replicas: 2
+  # The ways to donate to whoever runs this installation: Donate at the top of every page opens a menu of them. Empty: there
+  # is no Donate. Such as:
+  #   - name: Ko-fi
+  #     note: Buy a coffee
+  #     url: https://ko-fi.com/example
+  donationLinks: []
   resources:
     requests:
       cpu: 10m
