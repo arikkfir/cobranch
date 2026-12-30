@@ -4,11 +4,12 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import "./support/shell.js";
-import { setConfig, setMe } from "../public/assets/lib/state.js";
+import { setAgents, setConfig, setMe } from "../public/assets/lib/state.js";
 
 const { default: page } = await import("../public/assets/pages/repo/branches.js");
 setConfig({ restURL: "https://api.test" });
-const olivia = { id: "olivia", kind: "user", username: "olivia", displayName: "Olivia Owner" }, noa = { id: "noa", kind: "user", username: "noa", displayName: "Noa Levi" }, builder = { id: "builder", kind: "agent", username: "builder", displayName: "Builder" };
+const olivia = { id: "olivia", username: "olivia", displayName: "Olivia Owner" }, noa = { id: "noa", username: "noa", displayName: "Noa Levi" }, builder = { id: "builder", username: "builder", displayName: "Builder" };
+const acme = { slug: "acme", viewerPermissions: ["org.read"] };
 setMe(olivia);
 
 const at = { branchPage: (name) => "/acme/web/branches/" + name, archived: (id) => "/acme/web/archived/" + id, blob: (ref, path) => "/acme/web/blob/" + ref + "/" + path };
@@ -19,7 +20,7 @@ const stopsAt = (at, state, pushedAt, more) => ({ ...Object.fromEntries(names.ma
 let branchCount = 0;
 const branch = (name, writer, status, stop, state, days = 1, more = {}) => ({ id: name, name, number: ++branchCount, status, updatedAt: ago(days), checks: [], stops: stopsAt(stop, state, ago(days), more.stops), autoMerge: more.autoMerge,
   commit: { sha: "a".repeat(40), author: { name: writer.displayName, principal: writer }, reviews: [] } });
-const main = { id: "main", name: "main", number: 0, commit: { sha: "a".repeat(40) }, requirements: { annotations: [], resolvedThreads: true, mergeQueue: { timeoutSeconds: 3600 } }, archivePolicy: { mergedAfterSeconds: 0 } };
+const main = { id: "main", name: "main", number: 0, commit: { sha: "a".repeat(40) }, requirements: { annotations: [], resolvedThreads: true, mergeQueue: { timeoutSeconds: 3600 } } };
 const queued = (position) => ({ stops: { queue: { state: "running", position } }, autoMerge: { queue: { position } } });
 const some = [branch("draft", noa, "blocked", "checks", "failed"), branch("quiet", noa, "blocked", "review", "waiting", 9), branch("mergeable", builder, "ready", "queue", "waiting", 20), branch("second", noa, "ready", "queue", "running", 1, queued(2)),
   branch("first", olivia, "ready", "queue", "running", 1, queued(1)), branch("reviewed", builder, "blocked", "review", "waiting", 2), branch("review-later", noa, "blocked", "review", "waiting", 3)];
@@ -30,7 +31,8 @@ const archived = [{ id: "gone", name: "gone", number: 90, merged: true, merge: {
 let answers, asked;
 beforeEach(() => {
   asked = [];
-  answers = { "/branches": { branches: [main, ...some] }, "/attention": { branches: needs }, "/archived-branches": { archivedCount: 1, branches: archived } };
+  setAgents(acme, [builder], true);
+  answers = { "/settings-summary": { archivePolicy: { mergedAfterSeconds: 0 } }, "/branches": { branches: [main, ...some] }, "/attention": { branches: needs }, "/archived-branches": { archivedCount: 1, branches: archived } };
   history.replaceState = (state, title, address) => { location.href = new URL(address, location).href; };
   globalThis.fetch = async (url) => {
     const { pathname, search } = new URL(url), found = Object.keys(answers).find((path) => pathname.endsWith(path));
@@ -41,9 +43,9 @@ beforeEach(() => {
 
 const standing = { path: "/orgs/acme/repos/web/standing", read: async () => ({ data: { main: { commit: "a".repeat(40), state: "undelivered", environments: [] }, branches: { openCount: 7 } }, tag: "t" }) };
 // branchesAt is the page at search, for a viewer who may do all, or nothing with may false.
-async function branchesAt(search, may = true) {
+async function branchesAt(search, may = true, org = acme) {
   location.href = "https://console.test/acme/web/branches" + search;
-  const [el] = await page({ org: { slug: "acme", viewerPermissions: ["org.read"] }, repo: { slug: "web" }, path: "/orgs/acme/repos/web", root: "/acme/web", at, rest: [], can: () => may, orgCan: () => may, fail: assert.fail, again() {}, follow() {}, standing });
+  const [el] = await page({ org, repo: { slug: "web" }, path: "/orgs/acme/repos/web", root: "/acme/web", at, rest: [], can: () => may, orgCan: () => may, fail: assert.fail, again() {}, follow() {}, standing });
   document.body.replaceChildren(el);
   return el;
 }
@@ -77,6 +79,27 @@ test("the first filter counts each kind, and lists another in place", async () =
   assert.deepEqual([namesIn(el), location.search], [["first"], "?show=yours"]);
 });
 
+test("a visitor, who reads no agents, no rules and nothing that waits for them, reads the rest", async () => {
+  setAgents(acme, [], true);
+  const visited = { slug: "acme", viewerPermissions: [] };
+  assert.deepEqual((await branchesAt("", false, visited)).querySelectorAll(".segment").map((segment) => segment.textContent), ["All7", "Need you0", "Yours1", "1 archived"]);
+  assert.match((await branchesAt("?state=archived", false, visited)).textContent, /archived when its repository\u2019s rules say so/);
+});
+
+test("the search lists what it finds once its typing pauses", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const el = await branchesAt(""), search = el.querySelector("input"), all = namesIn(el);
+  Object.assign(search, { value: "review" }).dispatchEvent({ type: "input" });
+  assert.deepEqual([namesIn(el), location.search], [all, ""]);
+  t.mock.timers.tick(250);
+  assert.deepEqual([namesIn(el), location.search], [["reviewed", "review-later"], "?q=review"]);
+});
+
+test("the page says when the repository archives a branch, by its rules", async () => {
+  assert.match((await branchesAt("")).querySelector(".hint").textContent, /A branch that merged is archived at once/);
+  assert.match((await branchesAt("?state=archived")).textContent, /A branch is archived as soon as it merges, or when someone archives it/);
+});
+
 test("the quiet branches open and close in place", async () => {
   const el = await branchesAt("");
   buttonNamed(el, "1 more branch").click();
@@ -101,7 +124,9 @@ test("what stands in place of the list", async (t) => {
   for (const c of cases) {
     await t.test(c.name, async () => {
       answers = { "/branches": { branches: c.branches }, "/attention": { branches: [] }, "/archived-branches": { archivedCount: c.archivedCount, branches: [] } };
-      assert.equal((await branchesAt(c.search ?? "")).querySelector(".empty-state-title").textContent, c.want);
+      const el = await branchesAt(c.search ?? "");
+      assert.equal(el.querySelector(".empty-state-title").textContent, c.want);
+      if (!c.search) buttonNamed(el, "Yours").click(); // lists nothing, and breaks nothing
     });
   }
 });

@@ -61,7 +61,8 @@ each("queueLimit", [
 ], ({ requirements }) => queueLimit(requirements));
 
 each("archivesWhen", [
-  { name: "no policy known", want: "A branch is archived when someone archives it." },
+  { name: "no policy known", want: "A branch is archived when its repository\u2019s rules say so, or when someone archives it." },
+  { name: "a policy that archives none by itself", policy: {}, want: "A branch is archived when someone archives it." },
   { name: "at its merge", policy: { mergedAfterSeconds: 0 }, want: "A branch is archived as soon as it merges, or when someone archives it." },
   { name: "days after its merge, or after its last news", policy: { mergedAfterSeconds: 2 * day, inactiveAfterSeconds: 30 * day }, want: "A branch is archived 2 days after it merges, or after 30 days with nothing new, or when someone archives it." },
 ], ({ policy }) => archivesWhen(policy));

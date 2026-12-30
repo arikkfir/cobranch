@@ -64,9 +64,10 @@ export function noBranchMatches({ show, status, words }) {
 // queueLimit says how long the merge queue tests one branch before it takes it out, and is empty for a main without a queue.
 export const queueLimit = ({ mergeQueue }) => (mergeQueue ? "The queue takes out a branch that it can\u2019t merge within " + timeoutWords(mergeQueue.timeoutSeconds) + "." : "");
 
-// archivesWhen says when a branch is archived, by the repository's archive policy, if one is known.
+// archivesWhen says when a branch is archived, by the repository's archive policy, or that it has one, for who can't read it.
 export function archivesWhen(policy) {
-  const { mergedAfterSeconds: merged, inactiveAfterSeconds: inactive } = policy ?? {};
+  if (!policy) return "A branch is archived when its repository\u2019s rules say so, or when someone archives it.";
+  const { mergedAfterSeconds: merged, inactiveAfterSeconds: inactive } = policy;
   const cobranch = [merged === undefined ? "" : merged ? waitSaid(merged) + " after it merges" : "as soon as it merges", inactive === undefined ? "" : "after " + waitSaid(inactive) + " with nothing new"].filter(Boolean);
   return "A branch is archived " + [...cobranch, "when someone archives it"].join(", or ") + ".";
 }

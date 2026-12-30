@@ -15,7 +15,7 @@ import { authorFace } from "./principal.js";
 import { go, render } from "./router.js";
 import { archivedCaption, branchBrings, branchWords, branchesNow, hideQuiet, noBranchMatches, queueLimit, quietBranches } from "./sentences/branches.js";
 import { archiveWords, mergeWords } from "./sentences/merging.js";
-import { base, me } from "./state.js";
+import { agents, base, me } from "./state.js";
 import { branchStopStates } from "./stops.js";
 import { ghostButton, link, secondaryButton, segmentedControl } from "./ui/actions.js";
 import { emptyCard, hint, leadSentence, showLead } from "./ui/containers.js";
@@ -34,17 +34,20 @@ const quietMillis = 7 * 24 * 60 * 60 * 1000;
 // page follows its branches, and how the repository stands.
 export async function repositoryBranches(ctx) {
   const { org, repo, path, can, fail, follow, standing } = ctx, isArchive = new URLSearchParams(location.search).get("state") === "archived";
-  const [{ data, tag }, { data: stands, tag: standsTag }, needs] = await Promise.all([readTagged(path + "/branches"), standing.read(), needsOf(org, repo)]);
+  const [{ data, tag }, { data: stands, tag: standsTag }, needs, policy] = await Promise.all([readTagged(path + "/branches"), standing.read(), needsOf(org, repo), policyOf(org, path)]);
   follow(path + "/branches", tag);
   const main = data.branches.find((b) => !b.status), listed = { branches: data.branches.filter((b) => b.status).sort(nearestFirst), needs };
-  const archived = isArchive ? await archivedPart(ctx, main?.archivePolicy) : { count: await archivedCount(path) };
+  const archived = isArchive ? await archivedPart(ctx, policy) : { count: await archivedCount(path) };
   if (!data.branches.length && !archived.count && !isArchive) return firstPush(org, repo, can("repo.push"));
   const lead = leadSentence(...branchesNow(stands), { tag: "h2" });
   if (!isArchive) follow(standing.path, standsTag, (now) => (showLead(lead, ...branchesNow(now)), true));
   const shown = isArchive ? { filters: [], parts: archived.parts } : branchesPart(ctx, listed, archived.count);
   return [h("div", { class: "branches-page" }, h("div", { class: "branches-now" }, lead), h("div", { class: "filters branches-filters" }, choices(listed, isArchive, shown.draw), shown.filters, archiveChoice(archived.count, isArchive)),
-    shown.parts, main?.requirements && !isArchive ? rules(ctx, main) : null)];
+    shown.parts, main?.requirements && !isArchive ? rules(ctx, main.requirements, policy) : null)];
 }
+
+// policyOf reads when the repository at path archives its branches, which a visitor may not.
+const policyOf = async (org, path) => (visiting(org) ? null : api("GET", path + "/settings-summary").then(({ archivePolicy }) => archivePolicy, () => null));
 
 // needsOf reads why branches of repo wait for the viewer, by their IDs: to fix, review or merge them. The organization's list
 // leaves out those that nobody waits for, and a visitor, for whom nothing waits, reads none.
@@ -58,9 +61,10 @@ const placeOf = ({ stops }) => stops.queue?.position ?? Number.MAX_SAFE_INTEGER;
 const nearestFirst = (a, b) => stopNames.indexOf(b.stops.at) - stopNames.indexOf(a.stops.at) || placeOf(a) - placeOf(b) || Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
 
 // choicesOf are the kinds of branches that the page lists, each by the name its address has for it, its words and which it
-// keeps: all, those that wait for the viewer, those whose head an agent wrote and those whose head the viewer did.
+// keeps: all, those that wait for the viewer, those whose head an agent of the organization's wrote, where the viewer reads which
+// they are and there is one, and those whose head the viewer did.
 const headWriter = (b) => b.commit?.author.principal;
-const choicesOf = (needs) => [["", "All", () => true], me ? ["needs", "Need you", (b) => needs.has(b.id)] : null, ["agents", "By agents", (b) => headWriter(b)?.kind === "agent"],
+const choicesOf = (needs) => [["", "All", () => true], me ? ["needs", "Need you", (b) => needs.has(b.id)] : null, agents.size ? ["agents", "By agents", (b) => agents.has(headWriter(b)?.id)] : null,
   me ? ["yours", "Yours", (b) => headWriter(b)?.id === me.id] : null].filter(Boolean);
 
 // choices is the control that picks one of them, with how many branches each has, for the list that shows (draw), or, on the
@@ -80,9 +84,15 @@ const archiveChoice = (count, isArchive) => segmentedControl("Archived branches"
 // the page's address: filters, their fields, parts, what stands under them, and draw, which lists what they keep now. Those that
 // nobody pushed to for a week are folded away under the others until the viewer opens them, or looks for one.
 function branchesPart(ctx, { branches, needs }, archivedCount) {
-  if (!branches.length) return { filters: [], parts: noBranches(archivedCount) };
+  if (!branches.length) return { filters: [], parts: noBranches(archivedCount), draw() {} };
   const list = h("div", { class: "branches-list" }), filterOf = (name) => new URLSearchParams(location.search).get(name) || "", isQuiet = (b) => !needs.has(b.id) && !b.stops.queue?.position && Date.now() - Date.parse(b.stops.push.pushedAt) > quietMillis;
   const keep = (changes) => { keepInAddress(changes); draw(); };
+  // The list waits for a pause in the typing, since a browser limits how often an address may change.
+  let typing = 0;
+  const search = (q) => {
+    clearTimeout(typing);
+    typing = setTimeout(() => { if (list.isConnected) keep({ q }); }, 250);
+  };
   const draw = () => {
     const show = filterOf("show"), status = filterOf("status"), words = filterOf("q"), keeps = choicesOf(needs).find(([value]) => value === show)?.[2] ?? (() => true);
     const found = branches.filter((b) => keeps(b) && (!status || shownStatus(b) === status) && b.name.toLowerCase().includes(words.toLowerCase()));
@@ -92,7 +102,7 @@ function branchesPart(ctx, { branches, needs }, archivedCount) {
       : [rowsOf(ctx, rows, needs), quietCount ? ghostButton(isOpen ? hideQuiet : quietBranches(quietCount), { size: "m", glyph: isOpen ? "chevron-down" : "chevron-right", "data-key": "quiet", "aria-expanded": String(isOpen), onclick: () => keep({ quiet: isOpen ? "" : "shown" }) }) : null].filter(Boolean));
   };
   draw();
-  return { filters: [searchField("Find a branch", (q) => keep({ q }), { size: "m", value: filterOf("q"), class: "filters-search" }), statusFilter(branches, filterOf("status"))], parts: list, draw };
+  return { filters: [searchField("Find a branch", search, { size: "m", value: filterOf("q"), class: "filters-search" }), statusFilter(branches, filterOf("status"))], parts: list, draw };
 }
 
 // statusFilter is the button that opens a menu of the statuses that branches have, and reads as the one that the list keeps.
@@ -129,7 +139,7 @@ const noBranches = (archivedCount) => (archivedCount
   : emptyCard("git-branch", "Only main", "Push another branch, and it shows here on its way to main.", null, { tone: "success" }));
 
 // rules says what a merge into main needs, what becomes of a branch after it, and which file on main says so.
-function rules({ at }, { requirements, archivePolicy }) {
+function rules({ at }, requirements, policy) {
   const file = link(h("code", {}, "cobranch.yaml"), at.blob("main", "cobranch.yaml"), { inSentence: true, "data-nav": "" });
-  return hint("shield-check", [mergeWords(requirements, archivePolicy), queueLimit(requirements), archiveWords(requirements, archivePolicy, file)].filter(Boolean).flatMap((words) => [words, " "]));
+  return hint("shield-check", [mergeWords(requirements, policy), queueLimit(requirements), archiveWords(requirements, policy, file)].filter(Boolean).flatMap((words) => [words, " "]));
 }
