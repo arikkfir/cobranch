@@ -439,6 +439,50 @@ func (q *Queries) IssueTasks(ctx context.Context, issueIds []uuid.UUID) ([]Issue
 	return items, nil
 }
 
+const issuesByID = `-- name: IssuesByID :many
+SELECT i.id, i.number, i.title, i.status, i.repo_id, o.issue_key
+FROM issues i JOIN organizations o ON o.id = i.org_id
+WHERE i.org_id = $1 AND i.id = ANY ($2::uuid[])
+`
+
+type IssuesByIDRow struct {
+	ID       uuid.UUID
+	Number   int32
+	Title    string
+	Status   string
+	RepoID   uuid.UUID
+	IssueKey string
+}
+
+// IssuesByID finds those of an organization's issues that ids name, each as another thing that names it shows it, with
+// its organization's issue key.
+func (q *Queries) IssuesByID(ctx context.Context, orgID uuid.UUID, ids []uuid.UUID) ([]IssuesByIDRow, error) {
+	rows, err := q.db.Query(ctx, issuesByID, orgID, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []IssuesByIDRow
+	for rows.Next() {
+		var i IssuesByIDRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Number,
+			&i.Title,
+			&i.Status,
+			&i.RepoID,
+			&i.IssueKey,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const issuesNumbered = `-- name: IssuesNumbered :many
 SELECT i.number::integer AS number, o.issue_key
 FROM issues i

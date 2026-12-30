@@ -49,6 +49,8 @@ type Store interface {
 	// Threads lists at most limit of the subject's threads, newest first, from the one before before names, or from
 	// the newest when it is uuid.Nil, each with its messages; and the cursor of the chat's updates, read first.
 	Threads(ctx context.Context, subj Subject, before uuid.UUID, limit int) ([]Thread, int64, error)
+	// ThreadsByID finds those of the subject's threads that ids name, in no order, each with its messages.
+	ThreadsByID(ctx context.Context, subj Subject, ids []uuid.UUID) ([]Thread, error)
 	// Thread finds one of the subject's threads with its messages, or repos.ErrNotFound.
 	Thread(ctx context.Context, subj Subject, id uuid.UUID) (Thread, error)
 	// Message finds a message of one of the subject's threads, or repos.ErrNotFound.
@@ -476,6 +478,31 @@ func (s *Service) Thread(ctx context.Context, v Viewer, subj Subject, id uuid.UU
 	return t, recordFailure(span, "reading the thread", err)
 }
 
+// ThreadsByID finds those of the chat's threads that ids name, each with its messages, by ID; it takes repo.read, or
+// issues.read for an issue's. The activity shows its threads by it.
+func (s *Service) ThreadsByID(ctx context.Context, v Viewer, subj Subject, ids []uuid.UUID) (map[uuid.UUID]Thread, error) {
+	ctx, span := tracer.Start(ctx, "chats.Service.ThreadsByID", trace.WithAttributes(subjectAttributes(subj)...))
+	defer span.End()
+	span.SetAttributes(attribute.Int("cobranch.chat.thread_count", len(ids)))
+	viewerAccess, err := s.holds(ctx, v, subj)
+	if err != nil {
+		return nil, recordFailure(span, "reading the threads", err)
+	}
+	ids = slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool { return viewerAccess.reaches(id) != nil })
+	list, err := s.store.ThreadsByID(ctx, subj, ids)
+	if err == nil {
+		err = s.present(ctx, v, subj, pointers(list)...)
+	}
+	if err != nil {
+		return nil, recordFailure(span, "reading the threads", err)
+	}
+	threads := make(map[uuid.UUID]Thread, len(list))
+	for _, t := range list {
+		threads[t.ID] = t
+	}
+	return threads, nil
+}
+
 // Message finds a message of one of the chat's threads; it takes repo.read, or issues.read for an issue's. One that
 // isn't there is repos.ErrNotFound.
 func (s *Service) Message(ctx context.Context, v Viewer, subj Subject, threadID, id uuid.UUID) (Message, error) {
@@ -886,19 +913,9 @@ func (s *Service) watch(subj Subject) (<-chan struct{}, func()) {
 // issue, or the repository or agent a conversation is about, is gone. An issue moved to another repository is checked
 // again there.
 func (s *Service) read(ctx context.Context, v Viewer, subj Subject, after int64) ([]Update, error) {
-	viewerAccess, err := s.holds(ctx, v, subj)
+	subj, viewerAccess, err := s.currentFor(ctx, v, subj)
 	if err != nil {
 		return nil, err
-	}
-	issueRepoID := subj.IssueRepoID
-	subj, err = s.current(ctx, subj)
-	if err != nil {
-		return nil, err
-	}
-	if subj.IssueRepoID != issueRepoID {
-		if viewerAccess, err = s.holds(ctx, v, subj); err != nil {
-			return nil, err
-		}
 	}
 	list, err := s.updates(ctx, subj, viewerAccess, after)
 	if err != nil {
@@ -938,6 +955,34 @@ func (s *Service) updates(ctx context.Context, subj Subject, viewerAccess access
 		}
 		after = list[len(list)-1].Cursor
 	}
+}
+
+// currentFor is the subject as it is now, and what v, who reads its chat, may do there. An issue moved to another
+// repository is checked again there.
+func (s *Service) currentFor(ctx context.Context, v Viewer, subj Subject) (Subject, access, error) {
+	viewerAccess, err := s.holds(ctx, v, subj)
+	if err != nil {
+		return Subject{}, access{}, err
+	}
+	issueRepoID := subj.IssueRepoID
+	subj, err = s.current(ctx, subj)
+	if err != nil {
+		return Subject{}, access{}, err
+	}
+	if subj.IssueRepoID != issueRepoID {
+		viewerAccess, err = s.holds(ctx, v, subj)
+	}
+	return subj, viewerAccess, err
+}
+
+// Current is the subject as it is now: a branch at its head, an issue by its identifier. It takes repo.read, or
+// issues.read for an issue's, and answers repos.ErrNotFound once the subject is gone. The activity's reads check their
+// viewer by it.
+func (s *Service) Current(ctx context.Context, v Viewer, subj Subject) (Subject, error) {
+	ctx, span := tracer.Start(ctx, "chats.Service.Current", trace.WithAttributes(subjectAttributes(subj)...))
+	defer span.End()
+	subj, _, err := s.currentFor(ctx, v, subj)
+	return subj, recordFailure(span, "reading the chat's subject", err)
 }
 
 // current is the subject as it is now: a branch by its ID, at its head, name and slugs now, archived or not, an issue

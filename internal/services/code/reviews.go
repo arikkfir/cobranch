@@ -214,6 +214,48 @@ func (s *Service) Review(ctx context.Context, v Viewer, repoID, id uuid.UUID) (R
 	return r, nil
 }
 
+// ReviewsByID finds those of the repository's reviews that ids name, by ID, as Review does each; it takes repo.read.
+func (s *Service) ReviewsByID(ctx context.Context, v Viewer, repoID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]Review, error) {
+	ctx, span := tracer.Start(ctx, "code.Service.ReviewsByID")
+	defer span.End()
+	span.SetAttributes(attribute.String("cobranch.repository.id", repoID.String()), attribute.Int("cobranch.review_count", len(ids)))
+	visiting, err := s.reads(ctx, v, repoID)
+	if err != nil {
+		return nil, recordFailure(span, "reading the reviews", err)
+	}
+	list, err := s.store.ReviewsByID(ctx, repoID, ids)
+	if err == nil && visiting {
+		list, err = s.reachedReviews(ctx, repoID, list)
+	}
+	if err == nil {
+		err = s.renderReviews(ctx, repoID, list)
+	}
+	if err != nil {
+		return nil, recordFailure(span, "reading the reviews", err)
+	}
+	reviews := make(map[uuid.UUID]Review, len(list))
+	for _, r := range list {
+		reviews[r.ID] = r
+	}
+	return reviews, nil
+}
+
+// reachedReviews is list without the reviews of commits that no live branch or tag of the repository reaches.
+func (s *Service) reachedReviews(ctx context.Context, repoID uuid.UUID, list []Review) ([]Review, error) {
+	reached := map[string]bool{}
+	for _, r := range list {
+		if _, asked := reached[r.SHA]; asked {
+			continue
+		}
+		err := s.reached(ctx, repoID, r.SHA)
+		if err != nil && !errors.Is(err, ErrRefNotFound) {
+			return nil, err
+		}
+		reached[r.SHA] = err == nil
+	}
+	return slices.DeleteFunc(list, func(r Review) bool { return !reached[r.SHA] }), nil
+}
+
 // SubmitReview submits v's review of one of the repository's commits, which works out again the status of the branches
 // at it, opens its comments as threads of the chat of the branch it names and posts its replies to their threads
 // there; it takes reviews.submit, and messages.post with comments or replies. A commit the repository doesn't hold is

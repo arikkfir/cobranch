@@ -118,6 +118,52 @@ func (q *Queries) ReviewOf(ctx context.Context, repoID uuid.UUID, iD uuid.UUID) 
 	return i, err
 }
 
+const reviewsByID = `-- name: ReviewsByID :many
+SELECT r.id, r.org_id, r.repo_id, r.sha, r.reviewer_id, r.state, r.body, r.submitted_at, p.display_name AS reviewer_display_name, p.username AS reviewer_username, p.kind AS reviewer_kind
+FROM reviews r LEFT JOIN principals p ON p.id = r.reviewer_id
+WHERE r.repo_id = $1 AND r.id = ANY ($2::uuid[])
+`
+
+type ReviewsByIDRow struct {
+	Review              Review
+	ReviewerDisplayName *string
+	ReviewerUsername    *string
+	ReviewerKind        *string
+}
+
+// ReviewsByID finds those of a repository's reviews that ids name, with the display names and kinds of their reviewers.
+func (q *Queries) ReviewsByID(ctx context.Context, repoID uuid.UUID, ids []uuid.UUID) ([]ReviewsByIDRow, error) {
+	rows, err := q.db.Query(ctx, reviewsByID, repoID, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReviewsByIDRow
+	for rows.Next() {
+		var i ReviewsByIDRow
+		if err := rows.Scan(
+			&i.Review.ID,
+			&i.Review.OrgID,
+			&i.Review.RepoID,
+			&i.Review.Sha,
+			&i.Review.ReviewerID,
+			&i.Review.State,
+			&i.Review.Body,
+			&i.Review.SubmittedAt,
+			&i.ReviewerDisplayName,
+			&i.ReviewerUsername,
+			&i.ReviewerKind,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const reviewsOf = `-- name: ReviewsOf :many
 SELECT r.id, r.org_id, r.repo_id, r.sha, r.reviewer_id, r.state, r.body, r.submitted_at, p.display_name AS reviewer_display_name, p.username AS reviewer_username, p.kind AS reviewer_kind
 FROM reviews r LEFT JOIN principals p ON p.id = r.reviewer_id

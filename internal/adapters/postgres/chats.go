@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 
 	"github.com/google/uuid"
@@ -197,6 +199,16 @@ func (s *ChatStore) Threads(ctx context.Context, subj chats.Subject, before uuid
 // Thread finds one of the subject's threads with its messages, or repos.ErrNotFound (chats.Store).
 func (s *ChatStore) Thread(ctx context.Context, subj chats.Subject, id uuid.UUID) (chats.Thread, error) {
 	return chatThread(ctx, s.db.In(subj.OrgID).Queries, subj, id)
+}
+
+// ThreadsByID finds those of the subject's threads that ids name, each with its messages (chats.Store).
+func (s *ChatStore) ThreadsByID(ctx context.Context, subj chats.Subject, ids []uuid.UUID) ([]chats.Thread, error) {
+	threads, err := chatThreads(ctx, s.db.In(subj.OrgID).Queries, subj, ids)
+	if err != nil {
+		return nil, err
+	}
+	list := slices.Collect(maps.Values(threads))
+	return list, withMessages(ctx, s.db.In(subj.OrgID).Queries, list)
 }
 
 // chatThread finds one of the subject's threads with its messages, or repos.ErrNotFound.

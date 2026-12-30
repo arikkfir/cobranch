@@ -281,15 +281,40 @@ func (s *Service) Activity(ctx context.Context, v Viewer, orgID uuid.UUID, numbe
 		return nil, recordFailure(span, "reading the issue's activity", err)
 	}
 	events, err := s.store.Activity(ctx, issue.ID)
+	if err == nil {
+		events, err = s.visible(ctx, v, issue, events)
+	}
 	if err != nil {
 		return nil, recordFailure(span, "reading the issue's activity", err)
 	}
-	g, err := s.reads(ctx, v, orgID)
+	return events, nil
+}
+
+// VisibleEvents is events, which happened to one of the organization's issues, as Activity shows them to v, without
+// those it leaves out; it takes issues.read. The issue's timeline shows its events by it.
+func (s *Service) VisibleEvents(ctx context.Context, v Viewer, orgID uuid.UUID, number int, events []Event) ([]Event, error) {
+	ctx, span := tracer.Start(ctx, "issues.Service.VisibleEvents")
+	defer span.End()
+	span.SetAttributes(attribute.String("cobranch.organization.id", orgID.String()), attribute.Int("cobranch.issue.number", number))
+	issue, err := s.get(ctx, v, orgID, number)
+	if err == nil {
+		events, err = s.visible(ctx, v, issue, events)
+	}
 	if err != nil {
-		return nil, recordFailure(span, "reading the issue's activity", err)
+		return nil, recordFailure(span, "reading the issue's events", err)
+	}
+	return events, nil
+}
+
+// visible is issue's events as v, who reads it, sees them: without those v may not see, and with what the others name
+// blank where v may not see it.
+func (s *Service) visible(ctx context.Context, v Viewer, issue Issue, events []Event) ([]Event, error) {
+	g, err := s.reads(ctx, v, issue.OrgID)
+	if err != nil {
+		return nil, err
 	}
 	if events, err = s.withArtifacts(ctx, v, issue, events); err != nil {
-		return nil, recordFailure(span, "reading the issue's activity", err)
+		return nil, err
 	}
 	return hideIssues(hideRelations(hideRepositories(events, g.repoIDs), issue.Key, g.readable), issue.Key, g.readable), nil
 }

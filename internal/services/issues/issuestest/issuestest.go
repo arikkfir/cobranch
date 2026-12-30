@@ -762,6 +762,17 @@ func (s *Store) Activity(_ context.Context, issueID uuid.UUID) ([]issues.Event, 
 	return events, nil
 }
 
+// IssuesByID finds those of the organization's issues that ids name.
+func (s *Store) IssuesByID(_ context.Context, orgID uuid.UUID, ids []uuid.UUID) ([]issues.RelatedIssue, error) {
+	var list []issues.RelatedIssue
+	for _, id := range ids {
+		if i, ok := s.byID(id); ok && i.OrgID == orgID {
+			list = append(list, issues.RelatedIssue{ID: i.ID, Key: i.Key, Number: i.Number, Title: i.Title, Status: i.Status, RepositoryID: repoOf(i.Repository)})
+		}
+	}
+	return list, nil
+}
+
 // Assignee finds one of the organization's members or agents.
 func (s *Store) Assignee(_ context.Context, orgID, principalID uuid.UUID) (issues.Principal, error) {
 	agent := s.Agents[principalID] == orgID

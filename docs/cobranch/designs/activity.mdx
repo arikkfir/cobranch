@@ -1,6 +1,6 @@
 ---
 title: Activity
-description: "One record of everything that happened to each issue, branch and delivery, written as it happens."
+description: "One record of everything that happened to each issue, branch and delivery, written as it happens, read as one list and followed live."
 ---
 
 import { Badge } from '@astrojs/starlight/components';
@@ -12,7 +12,7 @@ Everything that happens to an issue, a branch or a delivery leaves an entry in i
 
 ## Scope
 
-What happened to a branch is spread over some ten tables: its pushes are events, its chat is threads and messages, its reviews, runs and deliveries have tables of their own, and its merge is a column. A timeline that merges them for each page would read all of them, sort them, and page through them with a cursor into each. This design gives the timelines one table, `timeline_entries`. It covers the table, what writes it, and the entries of what happened before it. It also covers what the messages of a timeline need: replies that name what they answer, and messages on a delivery. Nothing reads the table yet: the API and the Console's timelines come next.
+What happened to a branch is spread over some ten tables: its pushes are events, its chat is threads and messages, its reviews, runs and deliveries have tables of their own, and its merge is a column. A timeline that merges them for each page would read all of them, sort them, and page through them with a cursor into each. This design gives the timelines one table, `timeline_entries`. It covers the table, what writes it, and the entries of what happened before it. It also covers what the messages of a timeline need: replies that name what they answer, and messages on a delivery. And it covers how the API reads, filters and follows a timeline. The Console's timelines come next.
 
 <Flow
   id="fig-writers"
@@ -49,16 +49,17 @@ What happened to a branch is spread over some ten tables: its pushes are events,
 
 An entry belongs to exactly one issue, branch or delivery. What happened to two of them, as an issue's link to a branch, has an entry on each.
 
-| Column                                 | What it holds                                                                                                                                                                      |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `issue_id`, `branch_id`, `delivery_id` | Whose timeline it is on: one of the three                                                                                                                                          |
-| `type`                                 | `action`, `change`, `message`, `review_comment` or `review`: what a timeline filters by                                                                                            |
-| `at`                                   | When it happened. A thread's is when its newest message was posted, so a reply raises the whole thread. An edit, a deletion or a resolve leaves it                                 |
-| `actor_id`                             | Who did it: a person, an agent, a job, a delivery's target or Cobranch itself. A thread's is whoever started it. Null once they are gone                                           |
-| `thread_id`                            | The thread, for a `message` and a `review_comment`, which is a thread on a commit. The text stays in the chat's tables                                                             |
-| `review_id`                            | The review, for a `review`                                                                                                                                                         |
-| `event`                                | What happened, for an `action` and a `change`: its `kind`, and the IDs, commits, numbers and states it needs. Of a text it holds only what `events` holds of it                    |
-| `pushed_head`                          | The commit a push brought the branch to, worked out from `event`, by which a review of the commit finds its branches                                                               |
+| Column                                 | What it holds                                                                                                                                                   |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `issue_id`, `branch_id`, `delivery_id` | Whose timeline it is on: one of the three                                                                                                                       |
+| `type`                                 | `action`, `change`, `message`, `review_comment` or `review`: what a timeline filters by                                                                         |
+| `at`                                   | When it happened. A thread's is when its newest message was posted, so a reply raises the whole thread. An edit, a deletion or a resolve leaves it              |
+| `actor_id`                             | Who did it: a person, an agent, a job, a delivery's target or Cobranch itself. A thread's is whoever started it. Null once they are gone                        |
+| `thread_id`                            | The thread, for a `message` and a `review_comment`, which is a thread on a commit. The text stays in the chat's tables                                          |
+| `review_id`                            | The review, for a `review`                                                                                                                                      |
+| `event`                                | What happened, for an `action` and a `change`: its `kind`, and the IDs, commits, numbers and states it needs. Of a text it holds only what `events` holds of it |
+| `transaction_id`                       | The transaction that wrote the entry, or last changed its thread, by which a follower finds what changed. Null for what nothing changed since migration `00203` |
+| `pushed_head`                          | The commit a push brought the branch to, worked out from `event`, by which a review of the commit finds its branches                                            |
 
 ### What leaves an entry
 
@@ -98,6 +99,51 @@ Triggers write the entries, each named `write_timeline`. What the entries of a r
 
 The triggers wait for the commit because an entry's foreign key holds its branch. Every transaction locks the run queue and the annotations before the branches ([job queues](./job-queues.mdx)). An entry written at once would hold the branch first, and two transactions could wait for each other.
 
+## How it is read
+
+One read answers a page of a timeline, newest first, and one follow answers what changed since. Both take what reading the subject takes: `repo.read`, or `issues.read` on an issue.
+
+| Of                 | REST, under `/v1/orgs/{org}`                                      | GraphQL                                                     | MCP                             |
+| ------------------ | ----------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------- |
+| An issue           | `GET /issues/{number}/timeline`                                   | `Issue.timeline`, `issueTimelineUpdates`                    | `list_issue_timeline`           |
+| A branch           | `GET /repos/{repo}/branches/{branch}/timeline`                    | `Repository.timeline(branch:)`, `timelineUpdates`           | `list_branch_timeline`          |
+| An archived branch | `GET /repos/{repo}/archived-branches/{archivedBranchID}/timeline` | `Repository.timeline(archivedBranchID:)`, `timelineUpdates` | `list_archived_branch_timeline` |
+| A delivery         | `GET /repos/{repo}/deliveries/{number}/timeline`                  | `Repository.timeline(deliveryNumber:)`, `timelineUpdates`   | `list_delivery_timeline`        |
+
+REST and the MCP server follow with the same path and `/updates`, and the same tool and `_updates`: a read that waits up to 15 seconds for a change. GraphQL follows with the subscriptions.
+
+- **An entry** has its `id`, `type`, `at` and `actor`, and one of `event`, `thread` and `review`. A thread comes with its messages, as the chat shows it. An event's `kind` says which of its other fields it has, so a client shows a kind it doesn't know by its name.
+- **Filters.** `types` keeps the entries of some types. `authors` keeps the threads in which one of them has a message, and their reviews, so no action and no change. `open` leaves out the review comments that are resolved.
+- **A review's comments** are entries of their own. Each one's thread names its review as `reviewID`, so a client can show them under it.
+- **An entry the viewer may not see** is left out, as is one whose run, thread or issue is gone. A page can so hold fewer entries than asked for, though another follows.
+
+The table says what is on a timeline and in which order. The chats', the issues' and the reviews' services then show the thread, the event or the review of each entry, by the rules they already have.
+
+### Following
+
+<Sequence
+  id="fig-follow"
+  title="A change is sent once no older transaction can still come before it"
+  label="A follower asks for the changes after a cursor and waits. A reply is posted: the database raises the thread, marks its entry with the transaction, and tells the server as it commits. The server reads the changes after the cursor, below the oldest transaction still running, checks again what the viewer may see, and answers the entry as it is now with a new cursor"
+  actors={[
+      { id: 'c', name: 'A follower', tone: 'accent' },
+      { id: 's', name: 'API server' },
+      { id: 't', name: '`timeline_entries`' },
+    ]}
+  steps={[
+      { from: 'c', to: 's', text: 'what changed after this cursor?' },
+      { from: 't', to: 's', text: 'a reply marked its thread’s entry, and committed' },
+      { from: 's', to: 't', text: 'read the changes that are settled' },
+      { from: 's', to: 'c', text: 'the entry as it is now, and the next cursor', reply: true },
+    ]}
+/>
+
+- **A page names where the updates stand,** as `updatesCursor`. The updates after it hold every change the page may lack, some of which it may already show. A client replaces entries by ID and sorts them by `at`.
+- **The order is the transactions'.** A transaction that started earlier can commit later. So a change is sent only once every older transaction has ended, and no cursor passes a change that is still to come. A long transaction delays the updates for as long as it runs.
+- **What wakes a follower** is `notify_changes`, as for every other live read. One that saw a change it may not send yet reads again a second later. Every follower reads once a minute anyway.
+- **The follow knows no filter.** An update carries all that the filters go by, so a client that filters leaves out what it doesn't show.
+- **A deleted message** is a change of its thread, which is sent with the message in its place, without its text. An entry that is gone sends nothing.
+
 ## Messages
 
 A timeline's messages are its subject's chat: a [branch's](./agents.mdx), an [issue's](./issues.mdx#comments), and a delivery's, which works as they do.
@@ -106,13 +152,13 @@ A timeline's messages are its subject's chat: a [branch's](./agents.mdx), an [is
 - **A delivery has a chat.** Its threads point at no file, are read by whoever reads the repository, and are never resolved through the API. `chat_threads` gains `delivery_id` as a fourth subject beside a branch, an issue and a private conversation. A message there is a `message.posted` event of webhooks, which carries the delivery.
 - **No agent is asked on a delivery yet,** by a person or by another agent: an agent's task talks in the chat of a branch, an issue or a private conversation, and has no delivery to read. An agent posts there like anyone else.
 
-| REST, under `/v1/orgs/{org}/repos/{repo}/deliveries/{number}` | GraphQL | MCP | Takes |
-| --- | --- | --- | --- |
-| `POST /chat/threads` | `startDeliveryChatThread` | `start_delivery_thread` | `messages.post` |
-| `GET /chat/threads/{thread}` | | `get_delivery_thread` | `repo.read` |
-| `POST /chat/threads/{thread}/messages` | `postDeliveryChatMessage` | `post_delivery_message` | `messages.post` |
-| `GET /chat/threads/{thread}/messages/{message}` | | `get_delivery_message` | `repo.read` |
-| `PATCH`, `DELETE /chat/threads/{thread}/messages/{message}` | `editDeliveryChatMessage`, `deleteDeliveryChatMessage` | `edit_delivery_message`, `delete_delivery_message` | `messages.post` on one's own, `messages.moderate` to delete another's |
+| REST, under `/v1/orgs/{org}/repos/{repo}/deliveries/{number}` | GraphQL                                                | MCP                                                | Takes                                                                 |
+| ------------------------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------- | --------------------------------------------------------------------- |
+| `POST /chat/threads`                                          | `startDeliveryChatThread`                              | `start_delivery_thread`                            | `messages.post`                                                       |
+| `GET /chat/threads/{thread}`                                  |                                                        | `get_delivery_thread`                              | `repo.read`                                                           |
+| `POST /chat/threads/{thread}/messages`                        | `postDeliveryChatMessage`                              | `post_delivery_message`                            | `messages.post`                                                       |
+| `GET /chat/threads/{thread}/messages/{message}`               |                                                        | `get_delivery_message`                             | `repo.read`                                                           |
+| `PATCH`, `DELETE /chat/threads/{thread}/messages/{message}`   | `editDeliveryChatMessage`, `deleteDeliveryChatMessage` | `edit_delivery_message`, `delete_delivery_message` | `messages.post` on one's own, `messages.moderate` to delete another's |
 
 ### Who posts
 
@@ -131,12 +177,14 @@ A timeline's messages are its subject's chat: a [branch's](./agents.mdx), an [is
 | A table beside `events`                                    | `events` is the outbox of webhooks and jobs, with one subject and no order that a reply changes. Runs, reviews and messages aren't all in it      | More kinds of events, which every subscriber would then have to skip                            |
 | Threads and reviews by reference                           | Their texts are edited and deleted in one place                                                                                                   | A copy in the entry, which would keep a deleted text                                            |
 | `messages.post` and `messages.moderate` for every chat     | One rule for a timeline, wherever it is. A role can now let someone comment on issues without letting them change issues                          | `issues.write` on issues, and a third rule for deliveries                                       |
+| Each entry is shown by the service that shows it elsewhere | One rule for what a viewer sees of a thread, an issue's event or a review, wherever they read it                                                  | A second copy of those rules in the timeline's query                                            |
+| Changes in the order of their transactions                 | No cursor misses a change, and no lock makes the writers of a timeline wait for each other, as `recent_events` already does                       | A counter for each timeline, which every writer would lock                                      |
 | One view for each source, for triggers and migration alike | What happened before the table and after it read the same, which a test holds: it writes one of everything, then runs the migration over it again | A mapping in the triggers and another in the migration                                          |
 
 ## Security and failure modes
 
 - **Tenants.** The table has row-level security like every table of an organization ([tenant isolation](./tenant-isolation.mdx)). The views read as whoever queries them.
-- **Visitors** read the entries of the issues, branches and deliveries they read, but for what they don't see there: an agent's drive and its tasks, a delivery's roots, an artifact that is closed to them, and an issue they don't read ([public access](./public-access.mdx)).
+- **Visitors** read the entries of the issues, branches and deliveries they read, but for what they don't see there: an agent's drive and its tasks, a delivery's roots, an artifact that is closed to them, an issue they don't read, and a branch's auto-merge ([public access](./public-access.mdx)).
 - **A trigger that fails** fails the transaction, so nothing happens without its entry. That is also the risk: a bug in a view stops the writes of its table. One such failure is expected: a branch deleted for good in the instant that its run ends, whose end is then tried again.
 - **Deleting** an issue, a branch, a delivery, a thread or a review deletes its entries. An archived branch keeps them.
 
@@ -147,6 +195,20 @@ Migration `00201_timeline_entries.sql` makes the table, its triggers and the ent
 While it runs, pages still read, and every write to those tables waits. On generated data of cobranch.app's size (15,000 runs, 3,000 deliveries, 37,500 events, 22,500 messages), it took 3 seconds and wrote 96,000 entries, which take 40 MB with their indexes.
 
 Migration `00202_answers_and_delivery_threads.sql` adds the message answered, a delivery's chat and the permissions above. It only adds. Each reply posted before it answers its thread's first message.
+
+Migration `00203_timeline_changes.sql` adds `transaction_id` and the triggers that mark and tell of a change. It writes no entry again. It also fills in the message answered of a reply that an older server posted while `00202` rolled out.
+
+A page of 30 stays fast on a branch of 5,000 entries with 2,000 threads and 20,000 messages:
+
+| Read                                     | A member | A visitor |
+| ---------------------------------------- | -------- | --------- |
+| Everything                               | 3 ms     | 9 ms      |
+| An author of one message                 | 2 ms     | 11 ms     |
+| An author with a message in most threads | 8 ms     | 18 ms     |
+| Open review comments                     | 3 ms     | 9 ms      |
+| 100 changes after a cursor               | 4 ms     | 9 ms      |
+
+These are the query's times alone, before the threads and the reviews are read.
 
 ## Open questions
 

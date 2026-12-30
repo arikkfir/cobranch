@@ -440,6 +440,11 @@ func (s *Store) Review(_ context.Context, repoID, id uuid.UUID) (code.Review, er
 	return s.ReviewList[repoID][i], nil
 }
 
+// ReviewsByID finds those of the repository's reviews that ids name.
+func (s *Store) ReviewsByID(_ context.Context, repoID uuid.UUID, ids []uuid.UUID) ([]code.Review, error) {
+	return slices.DeleteFunc(slices.Clone(s.ReviewList[repoID]), func(r code.Review) bool { return !slices.Contains(ids, r.ID) }), s.Fail
+}
+
 // SubmitReview records actor's review of the repository's commit, as code.Store does, though it works out no
 // branch's status.
 func (s *Store) SubmitReview(_ context.Context, actor uuid.UUID, repoID uuid.UUID, sha string, in code.ReviewInput) (code.Review, error) {
