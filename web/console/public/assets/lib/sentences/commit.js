@@ -21,6 +21,9 @@ export const branchOf = ({ landing, branch }) => (landing ? landing.branch : isM
 // pushedTo are the names of the branches that push moved. A server of the release before, mid-upgrade, may name none.
 const pushedTo = (push) => push.branches ?? [];
 
+// isPushedToMain says whether a commit came to main by a push to main itself, which merged no branch.
+const isPushedToMain = ({ branch, push }) => isMain(branch) || pushedTo(push).includes("main");
+
 // commitOpening is what commit c's page opens with: what c does, by its own title, then who wrote it and when, up to
 // whether main holds it, which the page says after it: "and it is in main.", or "isn't", with yet while its branch may
 // still merge.
@@ -65,15 +68,16 @@ function reviewedStop({ reviews, landing, branch }) {
   if (asked.length) return { ...(landing || !branch || branch.archived ? { state: "done" } : { state: "needs-you", says: "Waits for changes" }), glyph: "eye", note: namesOf(asked) + " asked for changes" };
   if (approved.length) return { state: "done", glyph: "eye", note: namesOf(approved) + " approved it" };
   if (latest.length) return { state: "done", glyph: "eye", note: namesOf(latest.map((r) => r.reviewer)) + " commented on it" };
-  if (landing?.approvals.length && landing.branch) return { state: "done", glyph: "eye", note: namesOf(landing.approvals.map(({ by: approver }) => approver)) + " approved #" + landing.branch.number };
+  if (landing?.approvals.length) return { state: "done", glyph: "eye", note: namesOf(landing.approvals.map(({ by: approver }) => approver)) + " approved " + (landing.branch ? "#" + landing.branch.number : "it") };
   return { state: "next", note: "Nobody reviewed it" };
 }
 
 // landedStop is how a commit came to main, and since when it is live, or why it didn't. isBranchMerged is whether its
 // branch, archived, merged, undefined where that isn't known.
-function landedStop({ landing, branch, push }, isBranchMerged, now) {
+function landedStop(c, isBranchMerged, now) {
+  const { landing, branch } = c;
   if (landing) {
-    const how = landing.branch ? "Merged with #" + landing.branch.number : isMain(branch) || pushedTo(push).includes("main") ? "Pushed" : "Merged";
+    const how = landing.branch ? "Merged with #" + landing.branch.number : isPushedToMain(c) ? "Pushed" : "Merged";
     return { state: landing.liveSince ? "live" : "done", glyph: "git-merge", note: how + " " + atWhen(landing.at, now) + (landing.liveSince ? ", live since " + sinceWhen(landing.liveSince, now) : "") };
   }
   if (!branch || isMain(branch)) return { state: "next", note: "Not in main" };
@@ -130,6 +134,7 @@ export function peopleOf(c, now = new Date()) {
   const acted = (principal) => ({ principal, name: principal ? principal.displayName : "Someone since gone" });
   add(acted(c.push.pusher), "pushed it " + transports[c.push.transport], c.push.at);
   if (c.landing?.branch) add(acted(c.landing.by), "merged #" + c.landing.branch.number, c.landing.at);
+  else if (c.landing && !isPushedToMain(c)) add(acted(c.landing.by), "merged it", c.landing.at);
   return people.map(({ person, acts }) => {
     const { at } = acts.at(-1), whole = acts.filter((a) => a.at).map((a) => capitalized(a.did) + ", " + whenExactly(a.at)).join(" · ");
     return { person, did: andList(acts.map((a) => a.did)), when: at ? sinceWhen(at, now).replace(/^yesterday .*/, "Yesterday") : null, whole };

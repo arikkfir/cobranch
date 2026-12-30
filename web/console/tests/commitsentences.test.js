@@ -71,6 +71,7 @@ test("how far a commit got", async (t) => {
     { stop: "Reviewed", name: "changes asked for, then approved by the same reviewer", c: commitOf({ reviews: [review(noa, "changes_requested", today(16)), review(noa, "approved", today(17))] }), want: ["done", "Noa Levi approved it", "eye"] },
     { stop: "Reviewed", name: "commented on alone", c: commitOf({ reviews: [review(noa, "neutral"), review(null, "neutral")] }), want: ["done", "Noa Levi and Someone since gone commented on it", "eye"] },
     { stop: "Reviewed", name: "by four", c: commitOf({ reviews: [noa, dana, builder, avi].map((by) => review(by, "approved")) }), want: ["done", "Noa Levi, Dana Paz and 2 others approved it", "eye"] },
+    { stop: "Reviewed", name: "with a branch that isn't known", c: commitOf(merged({ branch: undefined, approvals: [{ by: dana, at: today(16, 30) }] })), want: ["done", "Dana Paz approved it", "eye"] },
     { stop: "Reviewed", name: "with its branch", c: commitOf(merged({ approvals: [{ by: dana, at: today(16, 30) }] })), want: ["done", "Dana Paz approved #419", "eye"] },
     { stop: "In main", name: "not yet", c: commitOf(), want: ["next", "#419 isn’t merged yet"] },
     { stop: "In main", name: "merged", c: commitOf(merged()), want: ["done", "Merged with #419 at " + clock(16, 44), "git-merge"] },
@@ -102,6 +103,8 @@ test("who is behind it", async (t) => {
   const cases = [
     { name: "one who did it all", c: commitOf(), want: ["Builder wrote it and pushed it over HTTPS, " + clock(15, 40)] },
     { name: "and who merged it", c: commitOf(merged()), want: ["Builder wrote it and pushed it over HTTPS, " + clock(15, 40), "Noa Levi merged #419, " + clock(16, 44)] },
+    { name: "and who merged it, with a branch that isn't known", c: commitOf(merged({ branch: undefined })), want: ["Builder wrote it and pushed it over HTTPS, " + clock(15, 40), "Noa Levi merged it, " + clock(16, 44)] },
+    { name: "nobody merged what was pushed to main itself", c: commitOf(pushedToMain), want: ["Builder wrote it, " + clock(15, 37), "Noa Levi pushed it over SSH, " + clock(16)] },
     { name: "each a step", c: commitOf({ author: wrote(dana, today(14)), push: { pusher: noa, transport: "ssh", at: today(16), branches: ["keys"] } }), want: ["Dana Paz wrote it, " + clock(14), "Builder committed it, " + clock(15, 37), "Noa Levi pushed it over SSH, " + clock(16)] },
     { name: "with co-authors, once each", c: commitOf({ message: "Say why\n\nCo-authored-by: Rui <rui@x.test>\nCo-Authored-By: Rui <RUI@x.test>\nCo-authored-by: Builder <p3@acme.test>" }), want: ["Builder wrote it and pushed it over HTTPS, " + clock(15, 40), "Rui wrote it too"] },
     { name: "yesterday", c: commitOf({ push: { transport: "api", at: new Date(2026, 11, 29, 9).toISOString(), branches: ["keys"] } }), want: ["Builder wrote it, " + clock(15, 37), "Someone since gone pushed it through the API, Yesterday"] },
