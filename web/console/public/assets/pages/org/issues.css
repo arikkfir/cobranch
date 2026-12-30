@@ -1,10 +1,5 @@
-/* The issues pages' layout: a view's table and board, over which lib/viewbar.css lays the view's head and bar,
-   and an issue's page, its main column and its description beside its properties; the components
-   draw everything else. */
-.issue-columns { container-type: inline-size; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-24); }
-.issue-main { display: flex; flex-direction: column; gap: var(--space-24); flex: 1; min-width: 0; }
-.issue-side { display: flex; flex-direction: column; gap: var(--space-24); flex: none; width: var(--aside-width); }
-.issue-assign { width: 100%; }
+/* The issues pages' layout: a view's table and board, over which lib/viewbar.css lays the view's head and bar, and the side
+   panel; an issue's page is in issue.css, and the components draw everything else. */
 /* The board reaches the page's bottom, and is 480px high at least, past which the page scrolls: it scrolls both ways
    itself, with its columns' names held at its top and its lanes' at its left. Its edges are past the page's own by the
    room that its cards' shadows and outlines take. Its columns share its width, from 200px, the 12px between them with it. */
@@ -45,16 +40,10 @@
 .issue-panel-title { margin: calc(-1 * var(--space-6)) 0 0; color: var(--color-fg-default); font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); overflow-wrap: anywhere; }
 .issue-panel-text { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
 .issue-panel-failure { display: block; }
+.issue-panel > .issue-assign { width: 100%; }
 .issue-task { flex: 1; }
 .issue-description { display: flex; flex-direction: column; gap: var(--space-12); }
 .issue-artifact-offers { display: grid; gap: var(--space-10); }
-/* An editor's Description: its label, then Write and Preview, a segmented control, at the end of its line. */
-.issue-description-editor { display: grid; }
-.issue-description-editor > * { grid-area: 1 / 1; min-width: 0; }
-.issue-description-views { z-index: var(--layer-part); justify-self: end; align-self: start; }
-.issue-description-field { grid-template-rows: var(--size-control-xs); align-items: center; }
-.issue-header { display: flex; flex-direction: column; gap: var(--space-8); }
-.issue-key { display: flex; align-items: center; gap: var(--space-8); }
 .issue-marks { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); min-width: 0; }
 /* An epic's issues on its page: their heading, how many are delivered and Add issue, over the Meter, then the view of them.
    Its board is as high as the window leaves under them, and 480px at least. */
@@ -63,9 +52,6 @@
 .epic-section > .issues-body:has(.issues-board) { flex: none; height: max(480px, calc(100dvh - var(--inset-top) - var(--inset-bottom) - 256px)); }
 /* In the side panel the Meter lies between the section's header and its issues. */
 .issue-panel .epic-meter { padding: var(--space-4) 0 var(--space-8); }
-/* The properties go under the rest in a narrow window, and beside a conversation that leaves the two too little room. */
-@media (max-width: 1100px) { .issue-main, .issue-side { flex: 1 0 100%; } }
-@container (max-width: 760px) { .issue-main, .issue-side { flex: 1 0 100%; } }
 @media screen and (max-width: 767px) {
   .issues-body { margin-top: calc(var(--space-20) - var(--space-24)); }
   .issues-board { --issues-board-room: var(--space-16); }

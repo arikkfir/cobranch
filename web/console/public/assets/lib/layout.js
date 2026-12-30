@@ -19,7 +19,7 @@ import { dropPendingPage, showPage } from "./swap.js";
 import { setTheme, theme, themes } from "./theme.js";
 import { secondaryButton, segmentedControl } from "./ui/actions.js";
 import { pageHeader, panel } from "./ui/containers.js";
-import { crumbTrail, island, phoneBar, phoneHeader } from "./ui/shell.js";
+import { crumbTrail, island, phoneActions, phoneBar, phoneHeader } from "./ui/shell.js";
 
 // outsideArrival is the arrival (lib/place.js) whose page was last drawn outside the shell.
 let outsideArrival = null;
@@ -82,7 +82,7 @@ let movedFrom = null;
 // above it, or, right under the organization, its place, unless the page is that place.
 function parentOf({ org, crumbs, held }, placeHref) {
   const above = crumbs.at(-2);
-  if (above?.href && above.href !== base + org?.slug) return { name: above.label, href: above.href };
+  if (above?.href && above.href !== base + org?.slug) return { name: above.label, href: above.href, child: crumbs.at(-1).phone?.name };
   const place = held.island.places.find(({ href }) => href === placeHref);
   return place && place.href !== location.pathname && place.name !== crumbs.at(-1).label ? { name: place.name, href: place.href } : null;
 }
@@ -90,9 +90,12 @@ function parentOf({ org, crumbs, held }, placeHref) {
 // tellShell tells the island and a phone's header and bar what holds now, by the page drawn last and the address shown.
 function tellShell() {
   const { island: { organization, places, viewer }, phone } = latest.held, currentPlaceHref = currentHref(places, latest.org);
+  const { more, actions = [] } = (!latest.isLeft && latest.crumbs.at(-1)?.phone) || {};
   shell.island.show({ organization, places, currentHref: currentPlaceHref, viewer });
-  shell.header.show({ organization: phone.organization, viewer, parent: parentOf(latest, currentPlaceHref) });
+  shell.header.show({ organization: phone.organization, viewer, parent: parentOf(latest, currentPlaceHref), more });
   shell.bar.show({ places: phone.places, currentHref: currentPlaceHref });
+  shell.bar.el.hidden = actions.length > 0;
+  shell.actions.show(actions);
 }
 
 // build makes the shell, for the page that latest is of. Whoever is signed out has no avatar's menu, which ends in the
@@ -100,9 +103,9 @@ function tellShell() {
 function build() {
   const { island: held, phone } = latest.held;
   const content = h("div", { class: "app-content" });
-  const parts = { island: island({ homeHref: base, search: searchButton(), conversation: conversationToggle(), ...held }), header: phoneHeader({ homeHref: base, search: phoneSearchButton(), conversation: conversationToggle(), ...phone }), bar: phoneBar(phone) };
+  const parts = { island: island({ homeHref: base, search: searchButton(), conversation: conversationToggle(), ...held }), header: phoneHeader({ homeHref: base, search: phoneSearchButton(), conversation: conversationToggle(), ...phone }), bar: phoneBar(phone), actions: phoneActions() };
   const skip = secondaryButton("Skip to the page", { class: "app-skip", href: "#page", onclick: (e) => { e.preventDefault(); focusPage(); } });
-  const root = h("div", { class: me ? "app" : "app app-signed-out" }, skip, h("div", { class: "app-wide" }, parts.island.el), h("div", { class: "app-phone" }, parts.header.el, h("div", { class: "app-phone-foot" }, parts.bar.el, askBarButton())),
+  const root = h("div", { class: me ? "app" : "app app-signed-out" }, skip, h("div", { class: "app-wide" }, parts.island.el), h("div", { class: "app-phone" }, parts.header.el, h("div", { class: "app-phone-foot" }, parts.bar.el, parts.actions.el, askBarButton())),
     h("div", { class: "app-body" }, content, me ? null : h("footer", { class: "app-credit" }, credit), askBarElement(), paletteElement(), conversationElement()));
   return { root, content, ...parts };
 }
@@ -146,11 +149,12 @@ function takeFocus() {
 
 // trailOf draws crumbs, each { label, href, code, beside }, the last with a copyButton when it has one (crumbTrail), and at
 // the end of their line the last one's tools, where it has any: what changes which page of its kind shows, such as the
-// branch whose files do. A phone shows the tools alone, since its header has the way back. A last crumb with isTitled is
-// left out: the page's own title names it.
+// branch whose files do, or what is done with the page. A phone shows the tools alone, since its header has the way back, and
+// not even those of a page that has something of its own there (phone). A last crumb with isTitled is left out: the page's own
+// title names it.
 function trailOf(crumbs) {
-  const { copyButton, tools, isTitled } = crumbs.at(-1) ?? {};
-  return [crumbTrail(isTitled ? crumbs.slice(0, -1) : crumbs, { copyButton, endsAtPage: !isTitled }), tools ? h("div", { class: "app-crumbs-tools" }, tools) : null].filter(Boolean);
+  const { copyButton, tools, phone, isTitled } = crumbs.at(-1) ?? {};
+  return [crumbTrail(isTitled ? crumbs.slice(0, -1) : crumbs, { copyButton, endsAtPage: !isTitled }), tools ? h("div", { class: "app-crumbs-tools" + (phone ? " app-crumbs-tools-wide" : "") }, tools) : null].filter(Boolean);
 }
 
 // nameWindow names the browser's tab after the last of the latest page's crumbs.
@@ -161,7 +165,10 @@ function nameWindow() {
 
 // recrumb draws the breadcrumbs of the page that draws into main again, each { label, href, code, beside }, the last the page
 // itself, and names the browser's tab after it, once the page has read what it shows. The crumb that has the focus keeps
-// it. The last may carry a copyButton, tools (trailOf), and a windowTitle that names the tab in its label's place. Nothing
+// it. The last may carry a copyButton, tools (trailOf), and a windowTitle that names the tab in its label's place, and phone,
+// { name, more, actions }, what a phone shows in the trail's stead until the viewer leaves the page: its name after its parent's
+// in the header, where nothing on the page says it, the rows of the header's More, and what stands in the place of the bar of
+// places, the Buttons of phoneActions (lib/ui/shell.js), each a second one beside that of tools. Nothing
 // but this and frame writes either, so a page the viewer left before its read answered renames neither.
 export function recrumb(main, crumbs) {
   if (main !== latest?.main || !main.isConnected) return;

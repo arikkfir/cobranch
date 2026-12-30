@@ -10,7 +10,7 @@ import { icon } from "../public/assets/lib/icons.js";
 import { closeMenu } from "../public/assets/lib/menu.js";
 import { iconButton } from "../public/assets/lib/ui/actions.js";
 import { menuItem } from "../public/assets/lib/ui/overlay.js";
-import { crumbTrail, island, islandMenu, islandSearch, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneBar, phoneHeader } from "../public/assets/lib/ui/shell.js";
+import { crumbTrail, island, islandMenu, islandSearch, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneActions, phoneBar, phoneHeader } from "../public/assets/lib/ui/shell.js";
 
 const { body } = document;
 const shown = () => body.querySelector(".app-popover");
@@ -124,9 +124,24 @@ test("show draws again only what changed", async (t) => {
     const start = el.firstElementChild;
     show(member({ parent: { name: "Issues", href: "/acme/issues" } }));
     assert.equal(el.querySelector(".phone-header-parent").textContent, "Issues");
+    show(member({ parent: { name: "Issues", child: "ACME-2", href: "/acme/issues" } }));
+    assert.equal(el.querySelector(".phone-header-parent").textContent, "Issues / ACME-2");
     show(member());
     assert.deepEqual([el.firstElementChild === start, el.querySelector(".phone-header-parent")], [true, null]);
   });
+});
+
+test("a phone's actions stand there while a page has some, and keep the one that has the focus", () => {
+  const { el, show } = phoneActions(), action = (name) => h("button", { "data-key": name }, name);
+  document.body.append(el);
+  assert.equal(el.hidden, true);
+  show([action("Give it to an agent"), action("Edit")]);
+  el.lastElementChild.focus();
+  show([action("Edit")]);
+  assert.deepEqual([el.hidden, el.textContent, document.activeElement === el.lastElementChild], [false, "Edit", true]);
+  show([]);
+  assert.equal(el.hidden, true);
+  el.remove();
 });
 
 test("the focus stays where it was as what holds changes", async (t) => {

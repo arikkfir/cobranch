@@ -115,11 +115,12 @@ const sidewaysWidth = () => new Promise((resolve) => requestAnimationFrame(() =>
 })));
 
 // misplacedParts runs in the page: what the shell shows that isn't for the window's width, the island in a phone's, or a
-// phone's header and bar in a wider one, the issue's panel where one of those lies over it, and a page that has a
-// conversation without either that or the ask bar, a phone's button for it included, or with both.
+// phone's header and bar in a wider one, which a page's own actions may stand in for,
+// the issue's panel where one of those lies over it, and a page that has a conversation without
+// either that or the ask bar, a phone's button for it included, or with both.
 function misplacedParts(isPhone) {
   const shownBoxes = (selector) => [...document.querySelectorAll(selector)].map((el) => el.getBoundingClientRect()).filter(({ height }) => height);
-  const [island, header, bar] = [".app-wide .island", ".app-phone .phone-header", ".app-phone .phone-bar"].map((selector) => shownBoxes(selector)[0]);
+  const [island, header, bar] = [".app-wide .island", ".app-phone .phone-header", ".app-phone .phone-bar, .app-phone .phone-actions"].map((selector) => shownBoxes(selector)[0]);
   const parts = { island: [island, !isPhone], "phone's header": [header, isPhone], "phone's bar": [bar, isPhone] };
   const problems = !document.querySelector(".app-wide") ? [] : Object.entries(parts).filter(([, [box, isExpected]]) => !box === isExpected).map(([name, [box]]) => `${box ? "shows" : "lacks"} the ${name}`);
   const conversationCount = shownBoxes(".app-conversation").length, askBarCount = shownBoxes(".app-ask-bar > .ask-bar, .app-phone .ask-button[aria-expanded=false]").length;

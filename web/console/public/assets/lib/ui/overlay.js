@@ -55,8 +55,18 @@ export const menuNote = (...words) => h("p", { class: "menu-note" }, words);
 export const menu = (name, rows, { class: layoutClass, ...attrs } = {}) => h("div", { class: classed("menu", layoutClass), role: "menu", "aria-label": name, tabindex: "-1", ...attrs }, rows);
 
 // searchMenu is a Menu under field, a Search field that finds its rows, which has the focus as it opens. So it is a panel to
-// assistive technology, and what one checks in it is a checkbox.
-export const searchMenu = (name, field, rows) => menu(name, [h("div", { class: "menu-search" }, field), rows], { role: "dialog" });
+// assistive technology, and what one checks in it is a checkbox. From the field, Enter takes the first row found, and the
+// down arrow goes to it. One that isOfField, which a field opens, may be as wide as that field.
+export function searchMenu(name, field, rows, { isOfField = false } = {}) {
+  const el = menu(name, [h("div", { class: "menu-search", onkeydown: (e) => {
+    const first = [...el.querySelectorAll(".menu-item")].find((row) => !row.hidden);
+    if (!first || e.isComposing || (e.key !== "Enter" && e.key !== "ArrowDown")) return;
+    e.preventDefault();
+    if (e.key === "Enter") first.click();
+    else first.focus();
+  } }, field), rows], { role: "dialog", class: isOfField ? "menu-of-field" : "" });
+  return el;
+}
 
 // filesMenu is the Menu that Go to file opens under its field, of the files that hold the letters typed there, each a
 // fileItem: its path, with those letters, at positions, marked. The field keeps the focus and moves through the rows, and
@@ -185,9 +195,9 @@ const escapeCalls = (leave) => ({
 // table or many fields. The x, Cancel and a press on the scrim close it, unless done names the one button that does, for
 // what is lost once it closes, or leave is what they do instead, such as ask first. With draft, it is something written in
 // it, such as a new issue: 720 wide, its title a small line beside tools, over what draftWords and draftFacts draw, and its
-// actions under a line, with other, another way to send it, in Cancel's place. With foot, it lists things (dialogRows): 640
-// wide, and foot, what adds one (dialogAdd), or null for who may not, stands in its actions' place. It answers its element,
-// its form and its action's button, and refusal, the failure at its body's head.
+// actions under a line. other, where given, stands in Cancel's place: another way to send it, or null. With foot, it lists
+// things (dialogRows): 640 wide, and foot, what adds one (dialogAdd), or null for who may not, stands in its actions'
+// place. It answers its element, its form and its action's button, and refusal, the failure at its body's head.
 export function dialog({ title, body, action, danger = false, ai = false, lead, wide = false, done, leave, draft = false, tools, other, foot }) {
   const id = "dialog-" + ++dialogCount;
   const refusal = failure();
@@ -199,7 +209,7 @@ export function dialog({ title, body, action, danger = false, ai = false, lead, 
   const kind = draft ? " dialog-wide dialog-draft" : foot !== undefined ? " dialog-listing" : wide ? " dialog-wide" : "";
   const el = h("dialog", { class: "dialog" + kind, "aria-labelledby": id + "-title", ...closing, onclose: () => closeMenu() },
     h("header", { class: "dialog-header" }, h("h2", { class: "dialog-title", id: id + "-title" }, title), tools, done ? null : iconButton("x", "Close", { size: 32, onclick: close })),
-    form, foot !== undefined ? foot : h("footer", { class: "dialog-actions" }, lead ? h("div", { class: "dialog-lead" }, lead) : null, draft ? other : secondaryButton(done || (action ? "Cancel" : "Close"), { size: "l", onclick: close }), button));
+    form, foot !== undefined ? foot : h("footer", { class: "dialog-actions" }, lead ? h("div", { class: "dialog-lead" }, lead) : null, other !== undefined ? other : secondaryButton(done || (action ? "Cancel" : "Close"), { size: "l", onclick: close }), button));
   return { el, form, button, refusal };
 }
 

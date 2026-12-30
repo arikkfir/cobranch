@@ -70,12 +70,14 @@ li:last-child > .line-stop::after { content: none; }
 .line-stop-compact > .line-stop-note { margin-top: 0; font: var(--text-caption-regular); }
 .line-stop-compact[aria-current="true"] { background: var(--color-bg-canvas); }
 .line-stop.line-stop-compact::after { content: none; }
-/* Mini, in a row of a list: a dot for each stop, larger where the line stands, and nothing to press. */
-.line-stop-mini { flex-direction: row; align-items: center; gap: var(--space-2); height: auto; }
-.line-stop-mini::before { content: ""; box-sizing: border-box; width: 10px; height: 10px; border-radius: var(--radius-full); background: var(--stop-ground); }
-:is(.line-stop-mini.line-stop-done, .line-stop-mini.line-stop-next)::before { width: 7px; height: 7px; }
-.line-stop-mini.line-stop-next::before { border: 1px solid var(--color-border-strong); }
-.line-stop-mini::after { position: static; width: var(--space-8); height: 2px; margin-right: var(--space-2); }
+/* Mini, in a row of a list: a dot for each stop, larger where the line stands, and nothing to press. Wide is larger, in a row
+   of a card, and a phone draws it as Mini. */
+.line-stop-mini, .line-stop-wide { --stop-dot: 7px; --stop-dot-here: 10px; --stop-gap: var(--space-2); --stop-length: var(--space-8); flex-direction: row; align-items: center; gap: var(--stop-gap); height: auto; }
+@media screen and (min-width: 768px) { .line-stop-wide { --stop-dot: 9px; --stop-dot-here: 13px; --stop-gap: var(--space-4); --stop-length: 22px; } }
+:is(.line-stop-mini, .line-stop-wide)::before { content: ""; box-sizing: border-box; width: var(--stop-dot-here); height: var(--stop-dot-here); border-radius: var(--radius-full); background: var(--stop-ground); }
+:is(.line-stop-mini, .line-stop-wide):is(.line-stop-done, .line-stop-next)::before { width: var(--stop-dot); height: var(--stop-dot); }
+:is(.line-stop-mini, .line-stop-wide).line-stop-next::before { border: 1px solid var(--color-border-strong); }
+:is(.line-stop-mini, .line-stop-wide)::after { position: static; width: var(--stop-length); height: 2px; margin-right: var(--stop-gap); }
 /* Small, a picture of a line beside other words: a dot for each stop, over its word, which stays muted. */
 .line-stop-small { flex: 1 1 0; gap: var(--space-10); height: auto; }
 .line-stop-small:last-child { flex: none; }
@@ -88,7 +90,7 @@ li:last-child > .line-stop::after { content: none; }
 :is(.line-stop-row, .line-stop-slim).line-stop-next > .line-stop-disc { border-style: solid; }
 :is(.line-stop-compact, .line-stop-row) > .line-stop-disc > .icon svg { width: var(--space-14); height: var(--space-14); stroke-width: calc(var(--space-14) / 12); }
 .line-stop-row::after { position: static; flex: 1; height: 2px; margin: 0 var(--space-6); }
-:is(.line-stop-mini, .line-stop-small, .line-stop-row):last-child::after { content: none; }
+:is(.line-stop-mini, .line-stop-wide, .line-stop-small, .line-stop-row):last-child::after { content: none; }
 
 /* Line of stops. */
 .line-of-stops > ol { display: flex; margin: 0; padding: 0; list-style: none; }
@@ -97,7 +99,7 @@ li:last-child > .line-stop::after { content: none; }
 .line-of-stops-numbered > ol > li:last-child { flex: 0 0 220px; }
 .line-of-stops-slim > ol > li:last-child { flex: 0 0 120px; }
 .line-of-stops-vertical > ol { flex-direction: column; gap: var(--space-8); }
-.line-of-stops-mini { display: inline-flex; align-items: center; vertical-align: middle; }
+.line-of-stops-mini, .line-of-stops-wide { display: inline-flex; align-items: center; vertical-align: middle; }
 .line-of-stops-small { display: flex; }
 /* A line of many stops scrolls across, each as wide as its word can be read at. */
 .line-of-stops-medium > ol { overflow-x: auto; scrollbar-width: thin; }

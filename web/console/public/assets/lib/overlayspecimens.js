@@ -121,6 +121,7 @@ export const overlaySpecimens = () => [
       ["Last choice", menu("Roles", [menuItem("Owner", { checked: true, several: true, why: "A member keeps at least one role" }), menuItem("Release manager", { checked: false, several: true })])],
       ["Found by name", searchMenu("Labels", searchField("Find a label", () => {}, { value: "doc" }), [menuItem(pill("docs"), { role: "checkbox", checked: true }), menuDivider(), menuItem("New label “doc”", { glyph: "plus" })])],
       ["Nothing", menu("Agents", menuNote("No agent works here yet."))],
+      ["Found by name, of a field", searchMenu("Repository", searchField("Find a repository", () => {}), ["cobranch", "docs"].map((name) => menuItem(name, { code: true, checked: name === "docs" })), { isOfField: true })],
       ["Go to file", filesMenu([[["docs/brand.mdx", [5, 6, 7, 8, 9]], ["web/brand/tokens.css", [4, 5, 6, 7, 8]], ["docs/cobranch/designs/branch-numbers.mdx", [7, 8, 9, 10, 14]]]
         .map(([path, positions], i) => fileItem(path, positions, { "aria-selected": String(i === 0) })), menuDivider(), menuNote("3 of 214 files · ↑↓ move · ↵ open · esc close")])],
       ["Button, closed", statusButton()], ["Button, open", h("div", { class: "specimens-opened" }, openedButton(), menu("Status", statusRows()))], ["Button, saving", savingButton()]),
