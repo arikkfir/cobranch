@@ -12,10 +12,11 @@ import { renderedFrame } from "./markdown.js";
 import { section, states } from "./specimens.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
 import { blameCell, changedFile, changedFiles, changedFilesHeading, codeLines, commitStop, commitStops, deed, deedsOf, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat,
-  diffThread, diffThreads, fileCard, fileDocument, fileEditor, fileLink, filePicture, fileText, foldDiffCard, logBlock, logLine, logNote, logText, markInside, pickCommitStop, terminal, terminalCall, terminalCommand, terminalLine, terminalMore,
+  diffThread, diffThreads, fileCard, fileDocument, fileEditor, fileLink, filePicture, fileText, foldDiffCard, logBlock, logLine, logNote, logText, pickCommitStop, terminal, terminalCall, terminalCommand, terminalLine, terminalMore,
   terminalNote, terminalSaid, terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow, wholeFileButton } from "./ui/code.js";
 import { card, cardBody, emptyState, well } from "./ui/containers.js";
 import { textArea } from "./ui/forms.js";
+import { markInside } from "./ui/code.js";
 import { agentAvatar, personAvatar } from "./ui/people.js";
 
 // ground is the raised surface that a part of a card stands on.
