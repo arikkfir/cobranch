@@ -97,9 +97,13 @@ test("the stop that an address names", async (t) => {
 test("who wants what", async (t) => {
   const cases = [
     ["some commits", branch(), "wants to merge 4 commits into `main`"], ["one", branch({ ahead: 1 }), "wants to merge 1 commit into `main`"], ["none", branch({ ahead: 0 }), "has nothing to merge into `main`"],
-    ["not counted yet", branch({ ahead: undefined }), "pushed `9f3c2e1`, to merge into `main`"], ["merged through the queue", mergedBranch({}), "merged 4 commits into `main` through the queue, today " + clock],
+    ["not counted yet", branch({ ahead: undefined }), "pushed `9f3c2e1`, to merge into `main`"], ["merged through the queue", mergedBranch({}), "4 commits merged into `main` through the queue, for Dana, today " + clock],
+    ["merged by itself, past the queue", mergedBranch({}, { autoMergeEnded: { reason: "merged", by: dana, at: today }, stops: { push: { commitCount: undefined } } }), "Merged into `main` automatically, for Dana, today " + clock],
     ["merged by hand", mergedBranch({}, { autoMergeEnded: undefined, stops: { push: { commitCount: undefined } } }), "merged it into `main`, today " + clock]];
-  for (const [name, b, words] of cases) await t.test(name, () => assert.equal(said(purposeOf(b, now).words), words));
+  for (const [name, b, words] of cases) await t.test(name, () => {
+    const { lead, principal, words: after } = purposeOf(b, now);
+    assert.equal((lead ? said(lead) + principal.displayName : "") + said(after), words);
+  });
 });
 
 test("what stands beside each part's title", async (t) => {

@@ -3,7 +3,7 @@
 // what reads as code, and { words, opens } for a link or a button, where opens names what it leads to.
 
 import { plainText } from "../ansi.js";
-import { autoMergeOffParts, autoMergedFor } from "../automerge.js";
+import { autoMergeOffParts, autoMergedFor, autoMergedHow } from "../automerge.js";
 import { tries } from "../deliveries.js";
 import { andList, atWhen, capitalized, plural, shortSHA, sinceWhen } from "../format.js";
 import { candidateWords, ordinal, timeoutWords } from "../mergequeue.js";
@@ -174,11 +174,13 @@ const ways = { push: pushWay, checks: checksWay, preview: previewWay, review: re
 export const wayOf = (b, viewer = {}) => ways[b.stops.at](b, { now: new Date(), ...viewer });
 
 // purposeOf is what whoever is behind b wants of it, or did, after their name: of a branch other than main, what it would
-// merge or merged. principal is who merged it, or whom it merged for, in place of its author; null for one since gone.
+// merge or merged. principal is who merged it, or whom it merged for, in place of its author; null for one since gone. One
+// that merged by itself has lead, what comes before the name.
 export function purposeOf(b, now = new Date()) {
   if (b.status === "merged") {
-    const holder = autoMergedFor(b), count = b.stops?.push.commitCount;
-    return { principal: holder ?? b.merge?.by ?? null, words: ["merged " + (count ? inFigures(count, "commit") : "it") + " into ", main, (b.autoMergeEnded?.candidate && holder ? " through the queue" : "") + (b.merge ? ", " + dayWhen(b.merge.at, now) : "")] };
+    const holder = autoMergedFor(b), count = b.stops?.push.commitCount, when = b.merge ? ", " + dayWhen(b.merge.at, now) : "";
+    if (holder) return { lead: [(count ? inFigures(count, "commit") + " merged" : "Merged") + " into ", main, " " + autoMergedHow(b) + ", for "], principal: holder, words: [when] };
+    return { principal: b.merge?.by ?? null, words: ["merged " + (count ? inFigures(count, "commit") : "it") + " into ", main, when] };
   }
   if (b.ahead === undefined) return { words: ["pushed ", commit(b.head), ", to merge into ", main] };
   return b.ahead ? { words: ["wants to merge " + inFigures(b.ahead, "commit") + " into ", main] } : { words: ["has nothing to merge into ", main] };

@@ -71,6 +71,8 @@ test("the top says what the branch is for, who is behind it, and what it works o
   await t.test("two by their keys, the one it is part of last", async () => assert.deepEqual((await branchPageOf(stoppedAt("review", { issues: [part, issue] }))).texts(".branch-issue, .branch-part-of"), ["ACME-6", "Part of", "ACME-9"]));
   await t.test("none, for one who may link it", async () => assert.match((await branchPageOf(stoppedAt("review"))).texts(".branch-facts")[0], /^Omer Katz wants to merge 2 commits into main·Link it to an issue$/));
   await t.test("none, for a visitor", async () => assert.deepEqual((await branchPageOf(stoppedAt("review"), { viewer: visitor })).texts(".branch-facts"), ["Omer Katz wants to merge 2 commits into main"]));
+  for (const [name, fields, words] of [["merged by a person", {}, /^Dana Paz merged 2 commits into main, /], ["merged through the queue, for someone", { autoMergeEnded: { reason: "merged", by: dana, at: since, candidate: { number: 17 } } }, /^2 commits merged into main through the queue, for Dana Paz, /]])
+    await t.test(name, async () => assert.match((await branchPageOf(stoppedAt("live", { status: "merged", ahead: 0, merge: { by: dana, at: since }, ...fields }))).texts(".branch-facts")[0], words));
   await t.test("a description of one paragraph is whole", async () => assert.deepEqual((await branchPageOf(stoppedAt("review"))).texts(".branch-text-lead, .branch-text-foot"), ["It packs a note."]));
   await t.test("a longer one unfolds, and stays so while the page is drawn again", async () => {
     const b = stoppedAt("review", { description: two }), page = await branchPageOf(b);
@@ -109,6 +111,7 @@ test("the part Push", async (t) => {
   await t.test("what it merged", async () => {
     const page = await branchPageOf(stoppedAt("live", { status: "merged", ahead: 0 }), { search: "?tab=push" });
     assert.deepEqual([page.note(), page.texts(".branch-note")[0]], ["2 commits merged into main", "main has every commit of it."]);
+    assert.ok(page.texts(".branch-part a").includes("Read the change"));
   });
 });
 
@@ -177,6 +180,8 @@ test("the part Review", async (t) => {
     assert.doesNotMatch(card.textContent, /four/);
   });
   await t.test("what can't be read of its comments leaves it to its words", async () => assert.match((await branchPageOf(held, { answers: { "/chat": new Error("Gone") } })).page.querySelector(".branch-holding").textContent, /An empty note prints a card\./));
+  for (const [name, status, reads] of [["leads to the change of one that merged", "merged", true], ["and to none of one with nothing to merge", "empty", false]]) await t.test(name, async () =>
+    assert.equal((await branchPageOf(stoppedAt("live", { status, ahead: 0 }), { search: "?tab=review" })).texts(".branch-part a").includes("Read the change"), reads));
   await t.test("the viewer's own review, on the page itself", async () => {
     const page = await branchPageOf(held, { answers });
     assert.match(page.review().textContent, /Your review/);

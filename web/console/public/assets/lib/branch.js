@@ -28,7 +28,7 @@ import { arrival } from "./place.js";
 import { author, principal } from "./principal.js";
 import { go, redirect, render, unlessLeft } from "./router.js";
 import { aheadWords, previewNote, purposeOf, pushSays, stopNamed, wayOf } from "./sentences/branch.js";
-import { allCommits, environmentRow, liveNote, wholeChange } from "./sentences/branchrows.js";
+import { allCommits, environmentRow, hasChange, liveNote, wholeChange } from "./sentences/branchrows.js";
 import { environmentStanding } from "./sentences/environments.js";
 import { base, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
@@ -129,10 +129,10 @@ function descriptionOf(ctx, b) {
 // branchFacts are who is behind b, what they want of it, or did, and the issues it works on, which a viewer who may link one
 // finds a way to where it works on none.
 function branchFacts(ctx, b) {
-  const { org } = ctx, { principal: merger, words } = purposeOf(b), isMerged = b.status === "merged";
+  const { org } = ctx, { lead, principal: merger, words } = purposeOf(b), isMerged = b.status === "merged";
   const who = isMerged ? merger && principal(merger, { org }) : b.commit && author(b.commit.author, { org });
   const issues = b.issues?.length ? issueChips(org, b.issues) : b.issues && !isMerged && holdsIssues(org, "issues.write") ? sentenceAction("Link it to an issue", () => linkDialog(ctx, b)) : null;
-  return [h("span", { class: "branch-purpose", title: "Created " + whenExactly(b.createdAt) }, who || "Someone since gone", " ", said(ctx, b, words)), issues ? [h("span", { class: "branch-facts-dot", "aria-hidden": "true" }, "·"), issues] : null];
+  return [h("span", { class: "branch-purpose", title: "Created " + whenExactly(b.createdAt) }, lead ? said(ctx, b, lead) : null, who || "Someone since gone", lead ? null : " ", said(ctx, b, words)), issues ? [h("span", { class: "branch-facts-dot", "aria-hidden": "true" }, "·"), issues] : null];
 }
 
 // issueChips are the issues that a branch works on, each a link to its page after its live status icon: the only one with its
@@ -169,7 +169,7 @@ const waySentence = (tone, lead, rest) => h("p", { class: "branch-way-words" + (
 // pushPart is what b would merge: how far it is from its base, how much it changes, its commits, the first of its
 // first-parent history, as many as it is ahead, which are exactly those while none of them is a merge, and its files.
 async function pushPart({ path, at, can }, b) {
-  if (!b.ahead) return branchPart("Push", { note: aheadWords(b) }, partNote(pushSays(b, mayArchive(b, can))));
+  if (!b.ahead) return branchPart("Push", { note: aheadWords(b) }, partNote(pushSays(b, mayArchive(b, can))), hasChange(b) ? link(wholeChange(), at.changes(b.name), { "data-nav": "" }) : null);
   const branchPath = path + "/branches/" + encodeURIComponent(b.name);
   const [page, counts, change] = await Promise.all([apiPage(path + "/commits?" + new URLSearchParams({ branch: b.name, limit: Math.min(b.ahead, commitCount) })),
     ...["/diff-counts", "/diff"].map((read) => api("GET", branchPath + read).catch(() => null))]);

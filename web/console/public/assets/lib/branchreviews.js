@@ -12,7 +12,7 @@ import { authorParts, principalParts } from "./principal.js";
 import { notPersonTitles, reviewDrafting } from "./reviews.js";
 import { render } from "./router.js";
 import { reviewNote } from "./sentences/branch.js";
-import { holdingReview, linesSaid, reviewersIn, verdictOf } from "./sentences/branchrows.js";
+import { hasChange, holdingReview, linesSaid, reviewersIn, verdictOf } from "./sentences/branchrows.js";
 import { inFigures } from "./sentences/words.js";
 import { me } from "./state.js";
 import { ghostButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
@@ -34,7 +34,7 @@ export async function reviewPart(ctx, b, reads) {
   const standing = viewerStanding(b, can, pusher), earlier = reviewers.flatMap((r) => r.earlier.map((review) => ({ ...r, review, says: null, pill: verdictOf(review), asks: null })))
     .sort((x, y) => y.review.submittedAt.localeCompare(x.review.submittedAt));
   const list = (items) => card({}, h("ul", { class: "branch-reviewers" }, items.map((r) => h("li", {}, reviewerRow(ctx, b, r)))));
-  return branchPart("Review", { note: said(ctx, b, reviewNote(b)), tool: b.ahead ? secondaryButton("Read the change", { size: "s", href: at.changes(b.name), "data-nav": "" }) : null },
+  return branchPart("Review", { note: said(ctx, b, reviewNote(b)), tool: hasChange(b) ? secondaryButton("Read the change", { size: "s", href: at.changes(b.name), "data-nav": "" }) : null },
     holding ? card({ class: "branch-holding" }, reviewerRow(ctx, b, holding), threads) : null,
     others.length ? list(others) : holding ? null : partNote("Nobody has reviewed it."),
     openThreadCount > threads.length ? h("div", {}, ghostButton(inFigures(openThreadCount, "open comment"), { glyph: "message-square", href: at.changes(b.name), "data-nav": "" })) : null,
