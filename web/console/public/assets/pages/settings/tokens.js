@@ -17,6 +17,7 @@ import { menuItem, moreButton } from "../../lib/ui/overlay.js";
 import { statusWord } from "../../lib/ui/status.js";
 
 export const tab = { label: "Tokens", order: 30, glyph: "lock" };
+export const view = "settings.tokens";
 
 export default async ({ acting, refresh }) => {
   const [tokens, { labels }] = await Promise.all([acting.tokens, api("GET", "/permissions?scope=organization")]);

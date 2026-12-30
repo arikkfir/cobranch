@@ -11,7 +11,7 @@ const { tabPages } = await import("../public/assets/lib/assets.js");
 const { closeMenu } = await import("../public/assets/lib/menu.js");
 const { h } = await import("../public/assets/lib/dom.js");
 const state = await import("../public/assets/lib/state.js");
-const { default: show, crumbs } = await import("../public/assets/pages/settings.js");
+const { default: show, crumbs, view } = await import("../public/assets/pages/settings.js");
 const { setTheme, theme } = await import("../public/assets/lib/theme.js");
 const parts = ["index", "preferences", "ssh-keys", "tokens", "connected-apps", "artifacts", "sessions"];
 tabPages.set("settings", new Map(await Promise.all(parts.map(async (part) => [part === "index" ? "" : part, await import(`../public/assets/pages/settings/${part}.js`)]))));
@@ -67,22 +67,25 @@ test("a list that can't be read leaves the other parts as they are", async () =>
   await assert.rejects(open("connected-apps"));
 });
 
-test("each part shows at an address of its own, its tile chosen", async (t) => {
+test("each part shows at an address of its own, its tile chosen, and counts its views by its name", async (t) => {
   const cases = [["profile", "Profile", "Profile"], ["preferences", "Preferences", "Preferences"], ["ssh-keys", "SSH keys", "SSH keys"], ["tokens", "Tokens", "Tokens"], ["connected-apps", "Connected apps", "Connected apps"], ["artifacts", "Your artifacts", "Your artifacts"], ["sessions", "Sessions", "Where you are signed in"]];
   for (const [part, words, title] of cases) {
     await t.test(part, async () => {
       const { main, card } = await open(part), chosen = main.querySelectorAll(".settings-tile").filter((tile) => tile.getAttribute("aria-current") === "page");
       assert.deepEqual([chosen.map((tile) => tile.getAttribute("href")), card().querySelector("h2").textContent], [["/settings/" + part], title]);
       assert.deepEqual(crumbs({ rest: [part] }).map(({ label }) => label), ["Your settings", words]);
+      assert.equal(view([part]), ["profile", "preferences"].includes(part) ? "settings" : "settings." + part);
     });
   }
   const { main } = await open();
-  assert.deepEqual([main.querySelector("h1").textContent, main.querySelector(".settings-card h2").textContent, crumbs({ rest: [] }).length], ["You are signed in on 2 devices. Nothing here needs you.", "Profile", 1]);
+  assert.deepEqual([main.querySelector("h1").textContent, main.querySelector(".settings-card h2").textContent, crumbs({ rest: [] }).length, view([])], ["You are signed in on 2 devices. Nothing here needs you.", "Profile", 1, "settings"]);
 });
 
 test("the username changes from the version read, and says why it can't", async (t) => {
   const cases = [
     { name: "one that is free", typed: "noa-l", want: [["PATCH", "/me", { username: "noa-l" }]], username: "noa-l" },
+    { name: "one typed in capitals", typed: "Noa-L", want: [["PATCH", "/me", { username: "noa-l" }]], username: "noa-l" },
+    { name: "their own in capitals, which changes nothing", typed: "NOA", want: [], username: "noa" },
     { name: "one of the wrong shape, which nobody is asked for", typed: "noa l", want: [], error: "Lower case letters and digits, joined by single hyphens, 39 at most." },
     { name: "one that somebody took meanwhile", typed: "dan", refusal: [409, "username.taken"], want: [["PATCH", "/me", { username: "dan" }]], error: "Someone has it." },
   ];
@@ -90,7 +93,7 @@ test("the username changes from the version read, and says why it can't", async 
     await t.test(name, async () => {
       sent.length = 0;
       state.setMe({ ...state.me, username: "noa" });
-      answers["/me"] = { ...state.me, username: typed };
+      answers["/me"] = { ...state.me, username: typed.toLowerCase() };
       if (refusal) [statuses["/me"], problemCodes["/me"]] = refusal;
       const { main, button } = await open("profile");
       button("Username").click();
@@ -100,7 +103,7 @@ test("the username changes from the version read, and says why it can't", async 
       await drawnAgain();
       assert.deepEqual([sent, state.me.username], [want, username ?? "noa"]);
       if (error) assert.ok(panel.textContent.includes(error), panel.textContent);
-      else assert.deepEqual([button("Username").textContent, main.querySelector(".settings-tile-note").textContent], ["noa-l.", "Known as noa-l"]);
+      else assert.deepEqual([button("Username").textContent, main.querySelector(".settings-tile-note").textContent], [username + ".", "Known as " + username]);
       closeMenu();
     });
   }
@@ -232,6 +235,16 @@ test("all the viewer's artifacts are shared with whoever isn't there yet, and wh
   role.value = "lister";
   await confirm();
   assert.deepEqual(sent, [["POST", "/me/artifact-access", { principalID: "u2", role: "lister" }], ["POST", "/me/artifact-access", { principalID: "g1", role: "lister" }]]);
+});
+
+test("sharing them all says so where nobody is left to share with", async () => {
+  answers["/orgs/acme/members"] = { members: [{ userID: "u2", displayName: "Dan Cohen" }] };
+  answers["/orgs/acme/agents"] = { agents: [] };
+  const { button, main } = await open("artifacts");
+  button("Share them all").click();
+  await drawnAgain();
+  assert.equal(dialog(), null);
+  assert.ok(main.textContent.includes("Nobody you can see in your organizations is left to share them with."), main.textContent);
 });
 
 test("whoever sees the viewer's artifacts is said to have left only where every organization's lists say so", async (t) => {

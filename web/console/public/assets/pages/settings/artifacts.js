@@ -14,6 +14,7 @@ import { fieldRow, formField, select } from "../../lib/ui/forms.js";
 import { menuButton, menuItem, moreButton } from "../../lib/ui/overlay.js";
 
 export const tab = { label: "Your artifacts", order: 50, glyph: "file-text" };
+export const view = "settings.artifacts";
 
 // roleWords are what each role on all of the viewer's artifacts lets somebody do, as a row says it, as its menu does, and as the
 // dialog that gives it does.
@@ -60,9 +61,11 @@ function granteeRow(grant, who, refresh, fail) {
     moreButton("More for " + displayName, () => [menuItem("Stop sharing with them", { glyph: "x", danger: true, onclick: stop })]));
 }
 
-// shareAll asks whom among known, those whom grants leaves out, the viewer shares all their artifacts with, and what they see.
+// shareAll asks whom among known, those whom grants leaves out, the viewer shares all their artifacts with, and what they see,
+// or says that nobody is left.
 function shareAll(known, grants, refresh) {
   const left = [...known.values()].filter((one) => !one.record?.retiredAt && !grants.some((grant) => grant.principalID === one.principalID)).sort((a, b) => a.name.localeCompare(b.name));
+  if (!left.length) throw new Error("Nobody you can see in your organizations is left to share them with.");
   const group = (label, kind, wordsOf) => ({ label, choices: left.filter((one) => one.kind === kind).map((one) => [one.principalID, wordsOf(one)]) });
   const who = select([["", "Pick someone"], group("Members", "user", (one) => one.name), group("Agents", "agent", (one) => one.name + ", of " + one.orgs[0].name)], { name: "principalID", size: "l", required: true });
   const role = select(Object.entries(roleWords).map(([value, [, , words]]) => [value, words]), { name: "role", size: "l", value: "viewer" });

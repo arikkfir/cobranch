@@ -11,6 +11,7 @@ import { formField, textArea, textField } from "../../lib/ui/forms.js";
 import { menuItem, moreButton } from "../../lib/ui/overlay.js";
 
 export const tab = { label: "SSH keys", order: 20, glyph: "key-round" };
+export const view = "settings.ssh-keys";
 
 export default async ({ acting, refresh, fail }) => {
   const keys = await acting.sshKeys;

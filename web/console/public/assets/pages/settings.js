@@ -15,11 +15,11 @@ import { failure } from "../lib/ui/containers.js";
 // (pages/org/settings.js), with a sentence on how their parts stand and a tile for each, over the part shown, a tab whose
 // module of pages/settings/ (lib/tabs.js) is at /settings/<part>. Profile, its index.js, is at /settings/profile, and at
 // /settings too, where a phone shows the parts alone (lib/settings.css).
-export const view = "settings";
 
 // partOf is the part that the route names after settings/, "" for Profile, and tabOf its tab's module, if one is there.
 const partOf = (sub) => (sub === "profile" ? "" : sub || "");
 const tabOf = (sub) => (tabPages.get("settings") || new Map()).get(partOf(sub));
+export const view = ([sub]) => tabOf(sub)?.view || "settings";
 
 export const crumbs = ({ rest: [sub] }) => [{ label: "Your settings", href: base + "settings" }, ...(sub && tabOf(sub) ? [{ label: tabOf(sub).tab.label }] : [])];
 

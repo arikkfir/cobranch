@@ -11,6 +11,7 @@ import { listRow, settingsCard, statusSentence } from "../../lib/ui/containers.j
 import { sideWords } from "../../lib/sidewords.js";
 
 export const tab = { label: "Connected apps", order: 40, glyph: "plug" };
+export const view = "settings.connected-apps";
 
 export default async ({ acting, refresh }) => {
   const apps = await acting.connectedApps, orgNames = new Map(orgs.map((org) => [org.id, org.name]));

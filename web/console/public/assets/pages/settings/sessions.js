@@ -10,6 +10,7 @@ import { listRow, settingsCard } from "../../lib/ui/containers.js";
 import { statusWord } from "../../lib/ui/status.js";
 
 export const tab = { label: "Sessions", order: 60, glyph: "monitor" };
+export const view = "settings.sessions";
 
 export default async ({ acting, refresh, fail }) => {
   const sessions = (await acting.sessions).toSorted((a, b) => b.current - a.current || (a.lastSeenAt < b.lastSeenAt ? 1 : -1));

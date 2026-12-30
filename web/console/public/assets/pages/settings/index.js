@@ -25,10 +25,13 @@ export default ({ restate }) => {
     joined.length ? sentence("You are a member of ", andParts(joined), ".") : sentence("You are in no organization yet. An invitation shows on Today, or you can ", link("create one", base + "new", { inSentence: true, "data-nav": "" }), ".")));
 };
 
-// rename gives the viewer the username typed, from the version of them that the Console read.
+// rename gives the viewer the username typed, in lower case as every username is, from the version of them that the Console
+// read. Their own changes nothing.
 async function rename(typed) {
   const wrong = usernameShape(typed);
   if (wrong) throw new Error(wrong);
-  setMe(await api("PATCH", "/me", { username: typed }, { "Content-Type": "application/merge-patch+json", "If-Match": `"${me.version}"` })
+  const username = typed.trim().toLowerCase();
+  if (username === me.username) return;
+  setMe(await api("PATCH", "/me", { username }, { "Content-Type": "application/merge-patch+json", "If-Match": `"${me.version}"` })
     .catch((err) => { throw err.code === "username.taken" ? new Error(takenWords) : err; }));
 }
