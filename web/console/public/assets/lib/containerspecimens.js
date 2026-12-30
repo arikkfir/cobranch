@@ -8,8 +8,8 @@ import { renderedFrame } from "./markdown.js";
 import { section, states } from "./specimens.js";
 import { aiButton, dangerButton, destructiveButton, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, softButton, valueButton } from "./ui/actions.js";
 import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardPart, cardSection, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, eventSubject, fact, factsAcross, factsHeader,
-  factsOf, hero, hint, inkTile, invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection, panelViewer,
-  rowAside, sectionHeader, settingsCard, sideLine, sideLines, sideSection, standing, standings, statusSentence, wayIn, waysForward, waysIn, well } from "./ui/containers.js";
+  factsOf, hero, hint, inkTile, invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, noValue, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection,
+  panelViewer, rowAside, sectionHeader, settingsCard, sideAside, sideFacts, sideLine, sideLines, sideNote, sideSection, standing, standings, statusSentence, wayIn, waysForward, waysIn, well } from "./ui/containers.js";
 import { fileDocument } from "./ui/code.js";
 import { cell, historyOf, historyStep, lineOfStops, numberCell, table, tableBody, tableRow } from "./ui/data.js";
 import { editableWord, formField, searchField, sentence, sentences, textField } from "./ui/forms.js";
@@ -38,6 +38,8 @@ const deeds = () => [["Builder", "file-text", " wrote its plan for ", [h("code",
 const noa = (attrs) => listRow({ lead: personAvatar("Noa Levi", { size: 32 }), title: "Noa Levi", meta: "noa · here 12 minutes ago", ...attrs }, rowAside("Developer"), iconButton("ellipsis", "More for Noa Levi"));
 const passed = (attrs) => listRow({ lead: statusIcon("success", "circle-check", "Successful"), title: "test", meta: "48 passed", line: true, ...attrs }, rowAside("1 min 12 s"));
 const commit = () => listRow({ lead: personAvatar("Noa Levi", { size: 24 }), title: "Hand pushes to the push worker before returning", href: "#", meta: "Noa Levi committed 12 minutes ago" }, rowAside("9f3c2e1", { code: true }));
+// related is a Side line of the issue of key, called name, after how it relates.
+const related = (before, key, name, glyph, attrs) => sideLine(glyph, name, { before, key, href: "#", more: iconButton("x", "Remove the relation to " + key, { title: "Remove" }), ...attrs });
 const facts = () => [fact("Reviews", "1 approval"), fact("Namespace", "storefront-main", { code: true }), fact("Assignee", principal(personAvatar("Noa Levi"), "Noa Levi", { href: "#" }))];
 const noFile = () => cardNote("No file yet. Add a screenshot, a log or anything else, and say who may open it.");
 const shot = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 32"><path fill="#eaf1ff" d="M0 0h48v32H0z"/></svg>');
@@ -131,19 +133,25 @@ export const containerSpecimens = () => [
       covered("report", "Report", "success", "Load test report", "500 pushes a minute for an hour"), covered("page", "Page", "neutral", "The merge queue, step by step", "What the queue does with a branch"),
       covered("file", "File", "neutral", "Load test, 500 pushes a minute", "The raw figures of an hour"), covered("listed", "Document", "info", "Salaries, 2027", "You may see that it exists, not open it.")])],
       ["Hover", coverCards([covered("document", "Document", "info", "Push worker design", "How a push waits for the worker", { "data-held": "hover" })])])),
-  section("Beside a page", "Side section is something to know that stands beside what a page holds, on the page's own ground: who sees an artifact, or what it belongs with. Its small title may end in an action. It holds a list, whose rows are closer than a card's, or Side lines, each an icon and a few words, which may end in what copies them; the icon is in an agent's violet where an agent made what the line names. A Standing says how one part of the thing stands, in the tone of its icon, and leads to that part; a note in Warning asks for something. On a phone it is as tall as a finger needs.",
-    [["Side section", "sideSection()"], ["Side line", "sideLines() sideLine()"], ["Standing", "standings() standing()"]],
-    () => states(["A list", sideSection("Who sees it", ghostButton("Change", { size: "xs" }), listOf([listRow({ lead: statusDisc("neutral", "building-2"), title: "Everyone in Acme" }, rowAside("Can view")), listRow({ lead: personAvatar("Noa Levi", { size: 32 }), title: "Noa Levi" }, rowAside("Editor"))], { flush: true }))],
-      ["Lines", sideSection("It belongs with", null, sideLines([sideLine("git-branch", h("code", {}, "feature/push-worker"), { byAgent: true, end: iconButton("copy", "Copy branch name") }), sideLine("folder-git-2", h("code", {}, "storefront"))]))],
-      ["Standings", h("div", { class: "specimens-aside" }, sideSection("Now", null, standings(standing("rocket", "main is live", "8d10c4e runs in production since 14:20", { tone: "success", href: "#" }),
+  section("Beside a page", "Side section is something to know that stands beside what a page holds, on the page's own ground: who sees an artifact, what it belongs with, or the branches and the files of an issue in its side panel. Beside its small title may stand a count, and an action at the end. It holds a list, whose rows are closer than a card's, Events, or Side lines, or a line of words where there is none. A Side line is an icon and a few words, or a thing's key and its name, which open it; ahead of them may stand how it relates to the thing beside it, in red where that is in the way, and at its end how it stands, or what copies it. Its menu shows once the line is pointed at or the keyboard is there. Its icon is in an agent's violet where an agent made what the line names.",
+    [["Side section", "sideSection() sideHeader()"], ["Side line", "sideLines() sideLine() sideNote() sideAside()"], ["Standing", "standings() standing()"]],
+    () => states(["A list", sideSection({ title: "Who sees it", action: ghostButton("Change", { size: "xs" }) }, listOf([listRow({ lead: statusDisc("neutral", "building-2"), title: "Everyone in Acme" }, rowAside("Can view")), listRow({ lead: personAvatar("Noa Levi", { size: 32 }), title: "Noa Levi" }, rowAside("Editor"))], { flush: true }))],
+      ["Lines", sideSection({ title: "It belongs with" }, sideLines([sideLine("git-branch", h("code", {}, "feature/push-worker"), { byAgent: true, end: iconButton("copy", "Copy branch name") }), sideLine("folder-git-2", h("code", {}, "storefront"))]))],
+      ["A count and an action", sideSection({ title: "Fixed by", meta: "1 branch", action: ghostButton("Link one", { size: "xs", glyph: "plus" }) }, sideLines([sideLine("git-branch", h("code", {}, "acme-7-push-worker"), { href: "#", end: pill("Ready", { tone: "success" }) })]))],
+      ["Things by their keys", sideSection({ title: "Relations", meta: "2 issues" }, sideLines([related("Blocked by", "ACME-5", "Move the key secret", "octagon-alert", { danger: true }), related("Related to", "ACME-9", "Say when a push waits for a person", "circle")]))],
+      ["Hover", sideLines([related("Blocks", "ACME-9", "Say when a push waits for a person", "circle", { "data-held": "hover" })])],
+      ["Few words at the end", sideSection({ title: "Files", meta: "1 file" }, sideLines([sideLine("paperclip", h("code", {}, "crash.log"), { href: "#", end: sideAside("2.0 KiB", icon("users", "Everyone who reads this issue opens it")) })]))],
+      ["Standings", h("div", { class: "specimens-aside" }, sideSection({ title: "Now" }, standings(standing("rocket", "main is live", "8d10c4e runs in production since 14:20", { tone: "success", href: "#" }),
         standing("git-branch", "12 branches", "2 need you, and 1 is in the queue", { noteTone: "warning", href: "#" }), standing("circle-dot", "6 issues open", "1 is blocked", { href: "#" }))))],
-      ["Standings, one failed", h("div", { class: "specimens-aside" }, sideSection("Now", null, standings(standing("circle-x", "main is not live", "The delivery of 8d10c4e failed 12 minutes ago", { tone: "danger", href: "#" }),
+      ["Standings, one failed", h("div", { class: "specimens-aside" }, sideSection({ title: "Now" }, standings(standing("circle-x", "main is not live", "The delivery of 8d10c4e failed 12 minutes ago", { tone: "danger", href: "#" }),
         standing("git-branch", "Only main", "No branch is open", { href: "#" }), standing("circle-dot", "No issues open", null, { href: "#" }))))],
-      ["A Standing that leads nowhere", h("div", { class: "specimens-aside" }, sideSection("Now", null, standings(standing("rocket", "main is on its way", "8d10c4e goes to production", { tone: "info" }))))])),
-  section("Facts", "Fact is one property of a card's thing: its name, then its value, which wraps beside it. The names share a column, as wide as the widest. A value is words, code, whoever it is, or the button that changes it, and Mixed where several things differ.",
-    [["Fact", "factsOf() fact() mixedValue()"]],
+      ["A Standing that leads nowhere", h("div", { class: "specimens-aside" }, sideSection({ title: "Now" }, standings(standing("rocket", "main is on its way", "8d10c4e goes to production", { tone: "info" }))))],
+      ["None yet", sideSection({ title: "Fixed by" }, sideNote("No branch yet. Push one whose name holds acme-7."))])),
+  section("Facts", "Fact is one property of a card's thing: its name, then its value, which wraps beside it. The names share a column, as wide as the widest. A value is words, code, whoever it is, or the button that changes it, Mixed where several things differ, and in grey what the thing lacks. In a panel or a side column they stand on its own ground, closer to each other.",
+    [["Fact", "factsOf() sideFacts() fact() mixedValue() noValue()"]],
     () => states(["Default", card({}, factsOf(facts(),
-      fact("Priority", valueButton("High", { size: "xs", menu: true, "aria-label": "Priority: change it" })), fact("Status", mixedValue())))])),
+      fact("Priority", valueButton("High", { size: "xs", menu: true, "aria-label": "Priority: change it" })), fact("Status", mixedValue())))],
+      ["In a panel", sideFacts(fact("Status", valueButton([statusIcon("info", "eye", null, { size: 14 }), "In review"], { size: "xs", "aria-label": "Status: change it" })), fact("Size", noValue("No size")), fact("Priority", mixedValue()), fact("Namespace", "storefront-main", { code: true }), fact("Opened", "Dec 29 by Noa Levi", { muted: true }))])),
   section("Hints", "Words on the page itself that help whoever looks for what isn’t there, such as which condition of a filter to take away. What is wrong, or waits, is a notice instead.",
     [["Hint", "hint()"]],
     () => states(["Hint", hint("lightbulb", "Without ", h("strong", {}, "Status is Blocked"), ", four issues match.")])),

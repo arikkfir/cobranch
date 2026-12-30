@@ -1,13 +1,8 @@
-// What the Console makes of an agent's grants, apart from Settings · Agents, which draws them: the roles at the
-// organization a viewer may still give the agent, and the paths that give and take a role at the organization or on
-// one of its repositories.
+// What the Console makes of an agent's grants, apart from the dialogs that change them (lib/agentchanges.js): the roles that
+// a viewer may give, and the paths that give and take a role at the organization or on one of its repositories.
 
-// grantableOrgRoles is the organization's roles that the agent doesn't hold there yet and whose every permission the
-// viewer holds at the organization.
-export const grantableOrgRoles = (roles, grants, viewerPermissions) => {
-  const held = new Set(grants.filter((g) => !g.repositorySlug).map((g) => g.roleID));
-  return roles.filter((r) => !held.has(r.id) && r.permissions.every((p) => viewerPermissions.includes(p)));
-};
+// grantableRoles is those of roles, the organization's, whose every permission the viewer holds at the organization.
+export const grantableRoles = (roles, viewerPermissions) => roles.filter((r) => r.permissions.every((p) => viewerPermissions.includes(p)));
 
 // grantPath is where a role goes to give it to the agent: at the organization when repoSlug is empty, else on that
 // repository.

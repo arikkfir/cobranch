@@ -224,15 +224,11 @@ for (const { name, first, older, then, olderThen, want } of [
   });
 }
 
-test("its setup, with the way to change it for one who may", async () => {
-  const factsOf = (main) => Object.fromEntries(main.querySelectorAll(".fact").map((fact) => fact.children.map(wordsOf)));
-  const main = await drawn("setup");
-  assert.deepEqual(factsOf(main), { Model: "large", Provider: "Anthropic", "Provider key": "KEY", Secrets: "NPM", "Spend cap": "$8.00 a task", "Acts as": "Whoever gave it the task, and never more than they may", Instructions: "Be brief" });
-  assert.equal(main.querySelector(".card-actions a").getAttribute("href"), "/acme/settings/agents?agent=a1");
-  Object.assign(answers, { [prefix + "/agents/a1"]: { ...builder, repositoryID: "r1", repositorySlug: "docs" }, [prefix + "/models"]: { models: [] }, [prefix + "/model-providers"]: { modelProviders: [{ name: "anthropic", broken: true }] } });
-  const declared = await drawn("setup", ["org.read"]);
-  assert.deepEqual([wordsOf(declared.querySelector(".card-actions a")), factsOf(declared)["Provider key"], factsOf(declared)["Made by"], wordsOf(declared.querySelector(".notice-title"))],
-    ["Open /cobranch.yaml", "Its key is gone", "Declared by /cobranch.yaml on main of docs", "Its model is gone"]);
+test("its setup, whose words change for one who may", async () => {
+  Object.assign(answers, { [prefix + "/agents/a1"]: { ...builder, grants: [] } });
+  const main = await drawn("setup"), reads = await drawn("setup", ["org.read"]);
+  assert.deepEqual([main, reads].map((el) => [textsOf(el, ".settings-card h2, .settings-card h3"), wordsOf(el.querySelector(".sentence-words")), el.querySelectorAll("button.editable-word").length > 0]),
+    [true, false].map((changes) => [["How Builder is set up", "Its instructions"], "It is called Builder, and answers to @builder.", changes]));
 });
 
 test("no such agent", async () => {

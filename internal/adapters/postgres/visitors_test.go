@@ -282,6 +282,7 @@ var visitorReads = map[string]string{
 	"repository_slugs":    "repo_id = $2",
 	"refs":                "repo_id = $2",
 	"repository_icons":    "repo_id = $2",
+	"repository_facts":    "repo_id = $2",
 	"packs":               "repo_id = $2",
 	"pushes":              "repo_id = $2",
 	"commits":             "repo_id = $2",

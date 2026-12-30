@@ -1,6 +1,6 @@
 // What the Console makes of the organization's models, which the installation's catalog brings, apart from the pages
-// that draw them (Settings · Models and Settings · Agents): how a price and a provider read, the day a provider retires
-// a model, whether an agent runs on a model the catalog has, and the models a picker offers.
+// that draw them (Settings · Models, Settings · Agents and an agent's Setup): how a price and a provider read, the day a
+// provider retires a model, whether an agent runs on a model the catalog has, and the models a picker offers.
 import { capitalized } from "./format.js";
 
 // dollars writes an amount as the API sends it, which keeps the digits a fraction of a cent takes: $0.00015.

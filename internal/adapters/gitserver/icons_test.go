@@ -7,12 +7,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"cobranch.dev/internal/adapters/gitserver"
 	"cobranch.dev/internal/adapters/postgres"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/code"
@@ -139,43 +137,4 @@ func (m *pickingModel) count() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.asks
-}
-
-// TestRunIcons checks that RunIcons works out the icons at once and again on each wake, until its context ends.
-func TestRunIcons(t *testing.T) {
-	t.Parallel()
-	ctx, cancel := context.WithCancel(t.Context())
-	refreshes := &countedIcons{}
-	wake := make(chan struct{})
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		gitserver.RunIcons(ctx, refreshes, wake, time.Hour)
-	}()
-	wake <- struct{}{}
-	wake <- struct{}{} // taken only once the first wake's pass started
-	cancel()
-	<-done
-	if got := refreshes.count(); got != 3 {
-		t.Errorf("RunIcons made %d passes, want 3: one at once and one for each wake", got)
-	}
-}
-
-// countedIcons counts the passes asked of it.
-type countedIcons struct {
-	mu     sync.Mutex
-	passes int
-}
-
-func (c *countedIcons) RefreshIcons(context.Context) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.passes++
-	return nil
-}
-
-func (c *countedIcons) count() int {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.passes
 }

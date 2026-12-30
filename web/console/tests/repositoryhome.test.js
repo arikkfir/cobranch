@@ -42,7 +42,7 @@ const entries = [{ kind: "blob", name: "go.mod", path: "go.mod" }, { kind: "tree
 const lastChanges = { count: 2, latestSHA: "c1", entries: { "README.md": "c1", "go.mod": "c2" }, commits: [{ sha: "c1", message: "Say what it is", author: ada }, { sha: "c2", message: "Start\n\nBody", author: ada }] };
 const gitServers = { gitURL: "https://git.test", gitSSHURL: "ssh://git@git.test" };
 const urls = { https: "https://git.test/acme/web.git", ssh: "ssh://git@git.test/acme/web.git" };
-let homeCount = 0; // a repository's figures are kept for a minute, so each home here has a path of its own
+let homeCount = 0; // a repository's figures are kept for a minute, so each home here has a path of its own, unless a test names it
 
 // production runs main's head, c0, and standingOf is how a repository stands whose main is there, but for what of it
 // says otherwise.
@@ -52,8 +52,8 @@ const unborn = { main: { state: "undelivered", environments: [] } };
 
 // homeOf is the home of the repository whose API answers what answered says, by the end of the path: its element, and
 // what it follows, by path.
-async function homeOf(answered, { permissions = ["repo.push"], draw = home, ...rest } = {}) {
-  const ownPath = path + ++homeCount, follows = {};
+async function homeOf(answered, { permissions = ["repo.push"], draw = home, ownPath = path + ++homeCount, ...rest } = {}) {
+  const follows = {};
   answers = Object.fromEntries(Object.entries({ "/standing": standingOf(), ...answered }).map(([end, answer]) => [ownPath + end, answer]));
   const follow = (followed, tag, same) => { follows[followed.slice(ownPath.length)] = { tag, same }; };
   const el = document.createElement("main");
@@ -213,6 +213,32 @@ test("beside the README, the last 30 days say what they came to", async (t) => {
       assert.equal(column.querySelector("button")?.textContent, button);
     });
   }
+});
+
+test("beside the README, what the code says of itself leads to where it says so", async () => {
+  const none = { successCount: 0, failureCount: 0 }, nobody = { count: 0, latest: [] };
+  const facts = { commit: "c0", languages: [{ name: "Go", bytes: 3 }, { name: "SQL", bytes: 1 }], licenses: [{ path: "docs/LICENSE", spdxID: "MIT" }], commitCount: 12, firstCommitAt: "2019-03-03T12:00:00Z",
+    latestTag: { name: "v0.0.2", createdAt: new Date().toISOString() } };
+  const { el, follows } = await homeOf({ "/tree": { commitSHA: "c0", entries }, "/tree/commits": lastChanges,
+    "/statistics": { mergedBranchCount: 0, runs: none, deliveries: none, days: [], people: nobody, agents: nobody, gitDataBytes: 2048, facts } });
+  const column = el.querySelector(".repository-aside"), tagRow = ["v0.0.2", "The latest tag, just now", "/acme/web/tree/v0.0.2"];
+  assert.deepEqual(column.querySelectorAll(".side-section-title").map((title) => title.textContent), ["Now", "The last 30 days", "Written in", "About"]);
+  assert.deepEqual(column.querySelectorAll(".meter-low").map((meter) => meter.querySelector(".meter-head").textContent), ["Go 75%", "SQL 25%"]);
+  assert.deepEqual(column.querySelectorAll(".side-line-words").map((line) => line.textContent), ["12 commits since " + new Date(2019, 2).toLocaleDateString(undefined, { month: "long", year: "numeric" }), "2.0 KiB of Git data", "MIT License"]);
+  assert.deepEqual(hrefs(column).slice(-2), ["/acme/web/commits/main", "/acme/web/blob/main/docs/LICENSE"]);
+  assert.deepEqual(rowsOf(el).at(-1), tagRow);
+  follows["/standing"].same(standingOf({ branches: { openCount: 5, movingCount: 5 } }));
+  assert.deepEqual(rowsOf(el).slice(-2), [["5 branches", "Pushed to in the last week", "/acme/web/branches"], tagRow]);
+});
+
+test("beside the README, a tag leaves with the figures that no longer have it", async () => {
+  const none = { successCount: 0, failureCount: 0 }, nobody = { count: 0, latest: [] }, ownPath = path + "-tagged";
+  const homeWith = (tag, again) => homeOf({ "/tree": { commitSHA: "c0", entries }, "/tree/commits": lastChanges,
+    "/statistics": { mergedBranchCount: 0, runs: none, deliveries: none, days: [], people: nobody, agents: nobody, gitDataBytes: 0,
+      facts: { commit: "c0", languages: [], licenses: [], commitCount: 0, ...tag } } }, { ownPath, again });
+  const tags = ({ el }) => rowsOf(el).map(([title]) => title).filter((title) => title === "v0.0.2");
+  assert.deepEqual(tags(await homeWith({ latestTag: { name: "v0.0.2", createdAt: new Date().toISOString() } })), ["v0.0.2"]);
+  assert.deepEqual(tags(await homeWith({}, true)), []);
 });
 
 test("the Branches page switches between the active branches and the archived ones", async (t) => {

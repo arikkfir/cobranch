@@ -13,9 +13,9 @@ import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { ghostButton } from "../public/assets/lib/ui/actions.js";
 import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, cover, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, eventSubject, fact, factsOf,
-  failure, hero, hint, inkTile, invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageTitle, panel, panelButtons, panelForm, panelNote, panelOr,
-  panelSection, panelViewer, rowAside, sectionHeader, sectionTitle, settingsCard, showLead, sideLine, sideLines, sideSection, standing, standings, statusSentence, wayIn, waysForward, waysIn,
-  well } from "../public/assets/lib/ui/containers.js";
+  failure, hero, hint, inkTile, invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, noValue, pageHeader, pageTitle, panel, panelButtons, panelForm, panelNote, panelOr, panelSection,
+  panelViewer, rowAside, sectionHeader, sectionTitle, settingsCard, showLead, sideAside, sideFacts, sideHeader, sideLine, sideLines, sideNote, sideSection, standing, standings, statusSentence, wayIn, waysForward,
+  waysIn, well } from "../public/assets/lib/ui/containers.js";
 import { statusDisc } from "../public/assets/lib/ui/status.js";
 
 const glyph = (name) => icon(name).outerHTML;
@@ -100,6 +100,25 @@ for (const { name, drawn, markup } of [
   { name: "a SHA at a row's end", drawn: rowAside("9f3c2e1", { code: true, class: "agent-task-spend", title: "The commit" }), markup: `<span class="list-row-aside list-row-aside-code agent-task-spend" title="The commit">9f3c2e1</span>` },
   { name: "Facts", drawn: factsOf(fact("Reviews", "1 approval"), null, fact("Namespace", ["storefront", h("i")], { code: true })),
     markup: `<dl class="facts"><div class="fact"><dt class="fact-label">Reviews</dt><dd class="fact-value">1 approval</dd></div><div class="fact"><dt class="fact-label">Namespace</dt><dd class="fact-value fact-code">storefront<i></i></dd></div></dl>` },
+  { name: "Facts of a panel, one that matters less", drawn: sideFacts(fact("Opened", "Dec 29", { muted: true }), null),
+    markup: `<dl class="facts facts-side"><div class="fact"><dt class="fact-label">Opened</dt><dd class="fact-value fact-muted">Dec 29</dd></div></dl>` },
+  { name: "what a Fact's thing lacks", drawn: noValue("No size"), markup: `<span class="fact-none">No size</span>` },
+  { name: "a Side section of a title alone", drawn: sideSection({ title: "What happened" }, h("i")),
+    markup: `<section class="side-section"><header class="side-section-header"><h2 class="side-section-title">What happened</h2></header><i></i></section>` },
+  { name: "a Side section by its title, a part of it left out", drawn: sideSection("Now", null, h("i")),
+    markup: `<section class="side-section"><header class="side-section-header"><h2 class="side-section-title">Now</h2></header><i></i></section>` },
+  { name: "a Side section with a count and an action", drawn: sideSection({ title: "Files", meta: "1 file", action: retry() }),
+    markup: `<section class="side-section"><header class="side-section-header"><h2 class="side-section-title">Files</h2><span class="side-section-meta">1 file</span>${retry().outerHTML}</header></section>` },
+  { name: "a Side section whose page draws the header", drawn: sideSection({}, sideHeader({ title: "Issues" })), markup: `<section class="side-section"><header class="side-section-header"><h2 class="side-section-title">Issues</h2></header></section>` },
+  { name: "Side lines", drawn: sideLines([sideLine("folder-git-2", "storefront", { end: h("i") }), sideLine(h("b"), "main", { byAgent: true })]),
+    markup: `<ul class="side-lines"><li class="side-line">${glyph("folder-git-2")}<span class="side-line-words">storefront</span><i></i></li><li class="side-line side-line-by-agent"><b></b><span class="side-line-words">main</span></li></ul>` },
+  { name: "a Side line of a thing that is in the way", drawn: sideLine("circle", "Move it", { before: "Blocked by", danger: true, key: "ACME-5", href: "/5", more: h("i"), title: "Its tooltip" }),
+    markup: `<li class="side-line" title="Its tooltip"><span class="side-line-before side-line-danger">Blocked by</span>${glyph("circle")}<span class="side-line-words"><a class="side-line-name" href="/5" data-nav=""><code class="side-line-key">ACME-5</code> Move it</a></span>` +
+      `<span class="side-line-more"><i></i></span></li>` },
+  { name: "a Side line of a thing that its viewer can't open", drawn: sideLine("circle", "Move it", { before: "Blocks", key: "ACME-5" }),
+    markup: `<li class="side-line"><span class="side-line-before">Blocks</span>${glyph("circle")}<span class="side-line-words"><span class="side-line-name"><code class="side-line-key">ACME-5</code> Move it</span></span></li>` },
+  { name: "the words at a Side line's end", drawn: sideAside("2.0 KiB", h("i")), markup: `<span class="side-line-aside">2.0 KiB<i></i></span>` },
+  { name: "a Side section's words where there is none", drawn: sideNote("No branch yet."), markup: `<p class="side-note">No branch yet.</p>` },
   { name: "a Fact on which several things differ", drawn: mixedValue(), markup: `<span class="fact-mixed">Mixed</span>` },
   { name: "Events", drawn: eventsOf([eventRow({ face: h("i"), name: "Noa", when: { at: "2026-12-29T10:00:00Z", words: "now", exactly: "10:00" }, "data-event-id": "e1" }, " pushed")]),
     markup: `<ol class="events"><li class="event" data-event-id="e1"><i></i><span class="event-words"><span class="event-name">Noa</span> pushed</span><time class="event-time" datetime="2026-12-29T10:00:00Z" title="10:00">now</time></li></ol>` },
@@ -121,13 +140,13 @@ for (const { name, drawn, markup } of [
   { name: "a large Page header, which says on a phone how its place stands", drawn: pageHeader({ title: "website", code: true, large: true, description: "The shop", standing: [h("b", {}, "main is live"), "."] }),
     markup: `<header class="page-header page-header-large"><div class="page-header-text"><div class="page-header-line"><h1 class="page-header-title page-header-code">website</h1></div><p class="page-header-description">The shop</p>` +
       `<p class="page-header-standing"><b>main is live</b>.</p></div></header>` },
-  { name: "a Side section of Standings, one of which leads nowhere", drawn: sideSection("Now", null, standings(standing("rocket", "main is live", "Since 14:20", { tone: "success", href: "/e", class: "main-row" }),
+  { name: "a Side section of Standings, one of which leads nowhere", drawn: sideSection({ title: "Now" }, standings(standing("rocket", "main is live", "Since 14:20", { tone: "success", href: "/e", class: "main-row" }),
     standing("git-branch", "2 branches", "1 needs you", { noteTone: "warning" }), null, standing("circle-dot", "No issues open"))),
   markup: `<section class="side-section"><header class="side-section-header"><h2 class="side-section-title">Now</h2></header><ul class="standings">` +
     `<li class="main-row"><a class="standing" href="/e" data-nav=""><span class="standing-mark tone-success">${glyph("rocket")}</span><span class="standing-text"><span class="standing-title">main is live</span> <span class="standing-note">Since 14:20</span></span>${glyph("chevron-right")}</a></li>` +
     `<li><div class="standing"><span class="standing-mark">${glyph("git-branch")}</span><span class="standing-text"><span class="standing-title">2 branches</span> <span class="standing-note tone-warning">1 needs you</span></span></div></li>` +
     `<li><div class="standing"><span class="standing-mark">${glyph("circle-dot")}</span><span class="standing-text"><span class="standing-title">No issues open</span></span></div></li></ul></section>` },
-  { name: "a Side section of Side lines, with an action", drawn: sideSection("It belongs with", h("b", {}, "Change"), sideLines([sideLine("git-branch", "main", { byAgent: true, end: h("i") }), sideLine("database", "84 MiB")])),
+  { name: "a Side section of Side lines, with an action", drawn: sideSection({ title: "It belongs with", action: h("b", {}, "Change") }, sideLines([sideLine("git-branch", "main", { byAgent: true, end: h("i") }), sideLine("database", "84 MiB")])),
     markup: `<section class="side-section"><header class="side-section-header"><h2 class="side-section-title">It belongs with</h2><b>Change</b></header><ul class="side-lines">` +
       `<li class="side-line side-line-by-agent">${glyph("git-branch")}<span class="side-line-words">main</span><i></i></li><li class="side-line">${glyph("database")}<span class="side-line-words">84 MiB</span></li></ul></section>` },
   { name: "a Hero", drawn: hero("Two branches wait.", "Everything else moves."),

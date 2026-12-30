@@ -11,7 +11,6 @@ import { changeRoles, isOwnerRole, roleSelect, rolesMenu } from "../../../lib/or
 import { principalParts } from "../../../lib/principal.js";
 import { rowSearch } from "../../../lib/rowsearch.js";
 import { base, me, roles, setRoles } from "../../../lib/state.js";
-import { recount } from "../../../lib/tabs.js";
 import { link, primaryButton, secondaryButton } from "../../../lib/ui/actions.js";
 import { failure, listOf, listRow, rowAside, settingsCard, statusSentence } from "../../../lib/ui/containers.js";
 import { fieldRow, formField, textField } from "../../../lib/ui/forms.js";
@@ -19,8 +18,7 @@ import { menuItem, moreButton } from "../../../lib/ui/overlay.js";
 import { personAvatar } from "../../../lib/ui/people.js";
 import { statusWord } from "../../../lib/ui/status.js";
 
-export const tab = { label: "Members", order: 10 };
-export const count = ({ org }) => api("GET", "/orgs/" + org.slug + "/members").then((d) => d.members.length);
+export const tab = { label: "Members", order: 10, glyph: "users" };
 export const view = "organization.members";
 export default ({ org, main, can }) => showMembers(org, main, can);
 
@@ -48,7 +46,6 @@ async function showMembers(org, main, can, failed = null) {
   const [{ roles: orgRoles }, ...answers] = await Promise.all([api("GET", path + "/roles"), ...lists.map((list) => readTagged(list))]);
   const [{ members }, { invitations } = { invitations: [] }, { joinRequests } = { joinRequests: [] }] = answers.map((answer) => answer.data);
   setRoles(orgRoles);
-  recount("members", members.length);
 
   const drawn = { org, path, manages, grants: can("org.grants.manage"), act, refresh, fail: error.fail };
   const rows = [...joinRequests.map((request) => requestRow(request, drawn)), ...members.map((member) => memberRow(member, drawn)), ...invitations.map((invitation) => invitationRow(invitation, drawn))];

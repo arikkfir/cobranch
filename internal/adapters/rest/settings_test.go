@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/limits"
 	"cobranch.dev/internal/services/overview"
 	"cobranch.dev/internal/services/publication"
@@ -71,5 +72,27 @@ func TestOrganizationSettingsSummary(t *testing.T) {
 				}
 			}},
 		{name: "an outsider", viewer: nia, method: "GET", path: onSettings(path), wantStatus: 404, wantCode: "organization.not_found"},
+	})
+}
+
+// TestRepositorySettingsSummary checks a repository's settings' summary as the API shows it: whole to who may open every
+// part, and without a trace of what a reader may not open.
+func TestRepositorySettingsSummary(t *testing.T) {
+	t.Parallel()
+	onRepositorySettings := func(f *orgFixture) string {
+		f.withReviewer()
+		f.store.Grant(f.max.User.ID, auth.RoleReader, auth.ScopeRepository, f.website.ID)
+		f.overviewStore.RepositorySettings[f.website.ID] = overview.RepositorySettingsCounts{Secrets: overview.SecretsSummary{SecretCount: 3},
+			Mirrors: overview.MirrorsSummary{MirrorCount: 4, WaitingMirrorCount: 1, FailingMirrorCount: 2}, Webhooks: overview.WebhooksSummary{WebhookCount: 2, FailingWebhookCount: 1}}
+		f.publicationStore.Add(publication.Check{ID: uuid.New(), OrgID: f.acme.ID, RepoID: f.website.ID, State: publication.StateDone, ScannedAt: now, ReaderVersion: publication.ReaderVersion})
+		return "/v1/orgs/acme/repos/website/settings-summary"
+	}
+	const everyone = `"access":{"memberCount":2,"agentCount":0,"apiKeyCount":0},"mirrors":{"mirrorCount":4,"waitingMirrorCount":1,"failingMirrorCount":2},
+		"reviewers":{"reviewerCount":2,"requiredReviewerCount":1}`
+	runOrgCases(t, []orgCase{
+		{name: "an owner", viewer: olivia, method: "GET", path: onRepositorySettings, wantStatus: 200,
+			check: showsSettings(`{`+everyone+`,"secrets":{"secretCount":3},"webhooks":{"webhookCount":2,"failingWebhookCount":1},"publication":{}}`, true)},
+		{name: "a reader", viewer: maxim, method: "GET", path: onRepositorySettings, wantStatus: 200, check: showsSettings(`{`+everyone+`}`, false)},
+		{name: "an outsider", viewer: nia, method: "GET", path: onRepositorySettings, wantStatus: 404, wantCode: "repository.not_found"},
 	})
 }

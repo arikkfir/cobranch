@@ -36,6 +36,12 @@
 :where(.document) h1 code { font: var(--text-code-title-medium); letter-spacing: var(--text-code-title-medium-tracking); }
 :where(.document) h2 code { font: var(--text-code-heading-medium); letter-spacing: var(--text-code-heading-medium-tracking); }
 :where(.document) :is(h3, h4, h5, h6) code { font: var(--text-code-large-medium); letter-spacing: var(--text-code-large-medium-tracking); }
+:where(.document-compact) { font: var(--text-body-regular); letter-spacing: var(--text-body-regular-tracking); }
+:where(.document-compact) :is(h1, h2) { font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
+:where(.document-compact) :is(h3, h4, h5, h6) { font: var(--text-body-semibold); letter-spacing: var(--text-body-semibold-tracking); }
+:where(.document-compact) :is(h1, h2) code { font: var(--text-code-large-medium); letter-spacing: var(--text-code-large-medium-tracking); }
+:where(.document-compact) :is(h3, h4, h5, h6) code { font: var(--text-code-medium); letter-spacing: var(--text-code-medium-tracking); }
+:where(.document-compact) :not(h1, h2, h3, h4, h5, h6) > code { font: var(--text-code-regular); letter-spacing: var(--text-code-regular-tracking); }
 :where(.document) kbd {
   display: inline-block; padding: 0 var(--space-6); border-radius: var(--radius-sm); background: var(--fill-bg, var(--color-bg-sunken)); color: var(--color-fg-muted);
   font: var(--text-caption-regular);

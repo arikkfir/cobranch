@@ -2782,13 +2782,23 @@ type Role struct {
 	Description string `json:"description"`
 
 	// HolderCount How many principals (members, API keys, agents) hold it at the organization; only on the organization's list of roles.
-	HolderCount *int               `json:"holderCount,omitempty"`
-	Id          openapi_types.UUID `json:"id"`
-	Name        string             `json:"name"`
+	HolderCount *int `json:"holderCount,omitempty"`
+
+	// Holders Who holds a role at the organization, counted by kind; only on the organization's list of roles.
+	Holders *RoleHolders       `json:"holders,omitempty"`
+	Id      openapi_types.UUID `json:"id"`
+	Name    string             `json:"name"`
 
 	// OrgID The organization a custom role belongs to; absent on a built-in role.
 	OrgID       *openapi_types.UUID `json:"orgID,omitempty"`
 	Permissions []string            `json:"permissions"`
+}
+
+// RoleHolders Who holds a role at the organization, counted by kind; only on the organization's list of roles.
+type RoleHolders struct {
+	AgentCount  int `json:"agentCount"`
+	ApiKeyCount int `json:"apiKeyCount"`
+	MemberCount int `json:"memberCount"`
 }
 
 // StartProblem A start the controller tried and failed, of a queued run, a queued delivery or a waiting root of a delivery, which stays as it is and is tried again: 15 seconds after it first failed, then twice as long after each failure, up to an hour, for as long as it waits; it never fails for it. Its cause is often the installation's, so it names the step that failed and never what the cluster answered, which operators read (the Admin API's start-problems). A running run's pod, a running root's or a running or waiting task's, that the cluster took and hasn't started (no node for it, an image it can't pull, a container it can't create) says so the same way, with attemptCount 0 and retryAt when it fails if its pod still waits.

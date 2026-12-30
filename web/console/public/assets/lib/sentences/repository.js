@@ -138,3 +138,46 @@ export const authorsCount = ({ people, agents }) => andList([people.count && inF
 
 // gitData is how much the repository's Git data takes; empty before its first push.
 export const gitData = ({ gitDataBytes }) => (gitDataBytes ? size(gitDataBytes) + " of Git data" : "");
+
+// What the code says of itself: the statistics' facts, which are absent until the Git servers worked them out.
+
+// tagStanding is the repository's latest tag, for the row of Now that leads to its files; null without one.
+export const tagStanding = ({ facts }) => (facts?.latestTag ? { title: facts.latestTag.name, note: "The latest tag, " + fromNow(facts.latestTag.createdAt) } : null);
+
+// shareWords is a share as a percentage. It never rounds a share that is there down to nothing, or one of several up to
+// all of them.
+function shareWords(share) {
+  const percent = Math.round(100 * share);
+  if (!percent) return "under 1%";
+  return percent === 100 && share < 1 ? "over 99%" : percent + "%";
+}
+
+// languageShares are the languages that the code is written in, each with its share of the bytes and that share in
+// words: four at most, the last of which is every other one where there are more.
+const mostLanguages = 4;
+export function languageShares({ facts }) {
+  const languages = facts?.languages ?? [], byteCount = languages.reduce((sum, { bytes }) => sum + bytes, 0);
+  const shown = languages.length > mostLanguages ? languages.slice(0, mostLanguages - 1) : languages;
+  const otherBytes = byteCount - shown.reduce((sum, { bytes }) => sum + bytes, 0);
+  return [...shown, ...(otherBytes ? [{ name: "Other", bytes: otherBytes }] : [])].map(({ name, bytes }) => ({ name, share: bytes / byteCount, words: shareWords(bytes / byteCount) }));
+}
+
+// historyLength says how many commits main holds, and since when; empty until it is known.
+export function historyLength({ facts }) {
+  if (!facts) return "";
+  const first = new Date(facts.firstCommitAt), year = first.getFullYear() === new Date().getFullYear() ? undefined : "numeric";
+  return inFigures(facts.commitCount, "commit") + " since " + first.toLocaleDateString(undefined, { month: "long", year });
+}
+
+// licenseLines are what the license files say, a line for each file, with its path. Without such a file one line says
+// so, and a text that Cobranch doesn't know isn't called none. There is no line until the files were read.
+export function licenseLines({ facts }) {
+  if (!facts) return [];
+  if (!facts.licenses.length) return [{ words: "No license file" }];
+  const byPath = Map.groupBy(facts.licenses, ({ path }) => path);
+  return [...byPath].map(([path, licenses]) => {
+    const names = licenses.map(({ spdxID }) => spdxID).filter(Boolean);
+    if (!names.length) return { words: "License not recognized", path };
+    return { words: names.length > 1 ? andList(names) + " Licenses" : /licen[sc]e/i.test(names[0]) ? names[0] : names[0] + " License", path };
+  });
+}

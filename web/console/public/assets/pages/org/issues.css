@@ -24,21 +24,28 @@
 .issues-board-lane { grid-column: 1 / -1; }
 .issues-board-lanes > .issues-board-cell { margin-bottom: var(--space-14); }
 .issues-board-hint { position: sticky; left: var(--issues-board-room); box-sizing: border-box; width: calc(100cqi - 2 * var(--issues-board-room)); margin: 0; padding-block: var(--space-24); color: var(--color-fg-subtle); font: var(--text-small-regular); }
-/* The side panel, 400px, beside the groups and level with their top: it stays in sight, with a scroll of its own, while
-   the page scrolls. Its sections lie flush in it, a line between them. */
-.issues-body { display: flex; align-items: flex-start; gap: var(--space-24); min-width: 0; }
+.issues-body { display: flex; align-items: flex-start; min-width: 0; }
 .issues-view-content { flex: 1; min-width: 0; }
-.issue-panel { position: sticky; top: calc(var(--inset-top) + var(--app-content-padding) + var(--space-24)); flex: none; width: 400px;
-  max-height: calc(100dvh - var(--inset-top) - var(--inset-bottom) - var(--app-content-padding) - 2 * var(--space-24)); overflow-y: auto; }
-@media (min-width: 1101px) { .issues-body:has(.issues-board) > .issue-panel { align-self: flex-start; max-height: 100%; } }
-.issue-panel > * { flex: none; }
-.issue-panel-header { position: sticky; z-index: var(--layer-part); top: 0; padding-right: var(--space-12); background: var(--color-bg-surface); }
-.issue-panel-subject { margin: 0; padding: var(--space-16) var(--space-16) var(--space-4); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); overflow-wrap: anywhere; }
-.issue-panel-note { padding: var(--space-16) var(--space-16) 0; }
-.issue-panel-note:last-child { padding-bottom: var(--space-16); }
-.issue-panel-note:has(> [hidden]) { display: none; }
+/* The side panel floats at the window's edge, over the ground, with a scroll of its own while the page scrolls, and the
+   page keeps clear of it: 24px at least, and up to 104 once the page's own margins leave the room. In a window of 1100 or
+   less it lies over the page, which keeps its width. Its head stays at its top. */
+.issue-panel { position: fixed; z-index: var(--layer-panel); top: calc(var(--inset-top) + var(--space-20) + var(--space-2)); right: var(--space-24); bottom: calc(var(--inset-bottom) + var(--space-10)); display: flex; flex-direction: column; gap: var(--space-16);
+  box-sizing: border-box; width: var(--issue-panel-width); padding: 0 var(--space-20) var(--space-20); overflow-y: auto; overscroll-behavior: contain; border-radius: var(--radius-4xl); background: var(--color-bg-surface); box-shadow: var(--shadow-floating); }
+.app-content:has(.issue-panel) { --issue-panel-width: 408px; }
+@media screen and (min-width: 1101px) {
+  .app-content:has(.issue-panel:not([hidden])) { --issue-panel-room: calc(var(--issue-panel-width) + var(--space-16));
+    padding-right: calc(var(--app-content-padding) + clamp(0px, var(--issue-panel-room) + 2 * var(--space-40) - (100% - var(--page-width)) / 2, var(--issue-panel-room))); }
+}
+.issue-panel[hidden] { display: none; }
+.issue-panel > *, .issue-panel > .issue-marks { flex: none; }
+.issue-panel-head { position: sticky; z-index: var(--layer-part); top: 0; display: flex; align-items: center; gap: var(--space-2); margin-inline: calc(-1 * var(--space-20)); padding: var(--space-16) var(--space-16) var(--space-2) var(--space-20); background: var(--color-bg-surface); }
+.issue-panel-key { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
+.issue-panel-key > .icon { margin-right: var(--space-6); }
+.issue-panel-link { color: inherit; text-decoration: none; }
+.issue-panel-link:hover { text-decoration: underline; }
+.issue-panel-title { margin: calc(-1 * var(--space-6)) 0 0; color: var(--color-fg-default); font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); overflow-wrap: anywhere; }
+.issue-panel-text { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
 .issue-panel-failure { display: block; }
-.issue-panel-description, .issue-panel-agent { padding: var(--space-16); border-top: 1px solid var(--color-border-default); }
 .labels-table th:nth-child(1) { width: 220px; }
 .labels-table th:nth-child(3) { width: 120px; }
 .labels-table th:nth-child(4) { width: 180px; }
@@ -57,21 +64,18 @@
    Its board is as high as the window leaves under them, and 480px at least. */
 .epic-section { display: flex; flex-direction: column; gap: var(--space-16); min-width: 0; }
 .epic-section-head { display: flex; flex-direction: column; gap: var(--space-12); }
-.epic-section-head > .epic-meter { padding: 0; }
 .epic-section > .issues-body:has(.issues-board) { flex: none; height: max(480px, calc(100dvh - var(--inset-top) - var(--inset-bottom) - 256px)); }
-/* An epic's Issues card in the side panel: its Meter under the header, then its issues, flush in the card. */
-.epic-meter { padding: var(--space-12) var(--space-16) var(--space-16); }
+/* In the side panel the Meter lies between the section's header and its issues. */
+.issue-panel .epic-meter { padding: var(--space-4) 0 var(--space-8); }
 /* The properties go under the rest in a narrow window, and beside a conversation that leaves the two too little room. */
 @media (max-width: 1100px) { .issue-main, .issue-side { flex: 1 0 100%; } }
 @container (max-width: 760px) { .issue-main, .issue-side { flex: 1 0 100%; } }
-@media screen and (max-width: 1100px) {
-  .issue-panel { position: fixed; z-index: var(--layer-panel); top: var(--inset-top); right: 0; bottom: var(--inset-bottom); width: min(400px, 100%); max-height: none; border-width: 0 0 0 1px; border-radius: 0;
-    box-shadow: var(--shadow-floating); }
-}
 @media screen and (max-width: 767px) {
   .issues-body { margin-top: calc(var(--space-20) - var(--space-24)); }
   .issues-board { --issues-board-room: var(--space-16); }
   .labels-table :is(th, td):nth-child(2) { display: none; }
+  /* On a phone it covers the page between the header and the bar, and its ground goes on behind both. */
+  .issue-panel { inset: var(--inset-top) 0 var(--inset-bottom); width: auto; border-radius: 0; box-shadow: 0 0 0 var(--inset-bottom) var(--color-bg-surface); }
 }
 /* On paper, which scrolls nowhere, the board shows as far as it goes and as high as its cards, and what follows it on the
    page comes after, the side panel too. */
@@ -82,5 +86,5 @@
   .issues-view-content:has(> .issues-board) { display: block; flex: none; } /* in a row, a card that goes to the next sheet lies over what follows */
   .issues-body:has(.issues-board) { height: auto; }
   .epic-section > .issues-body:has(.issues-board) { height: auto; }
-  .issue-panel { position: static; width: auto; max-height: none; }
+  .issue-panel { position: static; width: auto; margin-top: var(--space-24); box-shadow: none; }
 }

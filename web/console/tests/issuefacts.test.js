@@ -58,13 +58,13 @@ const opened = (button) => {
 const drawing = (name) => (name === name.toUpperCase() ? name : icon(name).innerHTML);
 const leadOf = (el) => (el ? all(el) : []).map((x) => x.innerMarkup || x.getAttribute("data-initials")).find(Boolean);
 
-test("each property's value follows its icon", async (t) => {
+test("each property's value follows its icon, but for a size, which is a letter", async (t) => {
   const cases = [
     { name: "status", label: "Status", icon: "eye", text: "In review" },
     { name: "priority", label: "Priority", icon: "signal-high", text: "High" },
     { name: "no priority", label: "Priority", changes: { priority: "none" }, icon: "minus", text: "No priority" },
-    { name: "estimate", label: "Size", icon: "ruler", text: "M" },
-    { name: "no estimate", label: "Size", changes: { estimate: "none" }, icon: "ruler", text: "No size" },
+    { name: "estimate", label: "Size", text: "M" },
+    { name: "no estimate", label: "Size", changes: { estimate: "none" }, text: "No size" },
     { name: "assignee", label: "Assignee", changes: { assignee: { id: "u1", displayName: "Alice", username: "alice" } }, icon: "A", text: "Alice", avatar: "avatar avatar-20 avatar-person" },
     { name: "nobody", label: "Assignee", icon: "user", text: "Nobody yet", avatar: "avatar avatar-20 avatar-unclaimed" },
     { name: "an epic", label: "Epic", changes: { epic: { number: 7, identifier: "ACME-7", title: "Billing" } }, icon: "boxes", text: "Billing" },
@@ -78,7 +78,7 @@ test("each property's value follows its icon", async (t) => {
       await t.test(c.name + ", for " + viewer, () => {
         const value = factsOf(permissions, c.changes).rows.get(c.label);
         assert.equal(value.textContent, c.text);
-        assert.equal(leadOf(value), drawing(c.icon));
+        assert.equal(leadOf(value), c.icon && drawing(c.icon));
         assert.equal(all(value).filter((x) => x.className.startsWith("avatar")).map((x) => x.className)[0], c.avatar);
         assert.equal(all(value).some((x) => x.tagName === "BUTTON"), viewer === "a writer");
       });
@@ -90,7 +90,7 @@ test("a property's menu offers each choice with its icon, and shows the one pick
   const cases = [
     { label: "Status", icons: ["circle-dashed", "circle", "loader-circle", "octagon-alert", "eye", "git-merge", "circle-check", "circle-slash", "copy"], pick: 1, patch: { status: "todo" } },
     { label: "Priority", icons: ["triangle-alert", "signal-high", "signal-medium", "signal-low", "minus"], pick: 0, patch: { priority: "urgent" } },
-    { label: "Size", icons: ["ruler", "ruler", "ruler", "ruler", "ruler", "ruler"], pick: 5, patch: { estimate: "xl" } },
+    { label: "Size", icons: ["ruler", "ruler", "ruler", "ruler", "ruler", "ruler"], pick: 5, patch: { estimate: "xl" }, saving: "loader-circle" },
     { label: "Assignee", icons: ["user", "A"], pick: 1, patch: { assigneeID: "u1" } },
     { label: "Epic", icons: ["boxes", "boxes"], pick: 1, patch: { epicNumber: 7 } },
   ];
@@ -102,7 +102,7 @@ test("a property's menu offers each choice with its icon, and shows the one pick
       assert.deepEqual(items.map(leadOf), c.icons.map(drawing));
       items[c.pick].click();
       assert.deepEqual(saved, [c.patch]);
-      assert.equal(leadOf(button), drawing(c.icons[c.pick]));
+      assert.equal(leadOf(button), drawing(c.saving ?? c.icons[c.pick]));
       assert.equal(button.getAttribute("aria-busy"), "true");
     });
   }

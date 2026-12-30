@@ -862,6 +862,16 @@ func (s *Store) Roles(_ context.Context, org uuid.UUID) ([]orgs.Role, error) {
 				}
 			}
 			r.HolderCount = len(holders)
+			for id := range holders {
+				switch {
+				case slices.Contains(s.Memberships[org], id):
+					r.Holders.MemberCount++
+				case s.AgentOrgs[id] == org:
+					r.Holders.AgentCount++
+				default:
+					r.Holders.APIKeyCount++
+				}
+			}
 			out = append(out, r)
 		}
 	}

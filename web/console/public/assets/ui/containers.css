@@ -4,7 +4,7 @@
    its frame takes them one by one (lib/ui/document.js). */
 
 /* An icon's stroke scales with it, as Figma draws it. */
-:is(.notice, .list-row, .list-row-icon, .page-header-line) > .icon svg { stroke-width: calc(var(--size-icon-sm) / 12); }
+:is(.notice, .list-row, .list-row-icon, .page-header-line, .side-line) > .icon svg { stroke-width: calc(var(--size-icon-sm) / 12); }
 
 /* Page header: the page's one title, a line on what the page holds and what can be done here, at the end or under them
    where there is no room beside. Section header: the same for a group of cards. */
@@ -206,7 +206,7 @@
 
 /* Card: a surface that its shadow alone sets off, without an edge, and without a line under its header. */
 .card { display: flex; flex-direction: column; min-width: 0; border-radius: var(--radius-4xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); overflow: hidden; }
-/* A card in a card, as in the issues' side panel, is a part of it, under a line. */
+/* A card in a card is a part of it, under a line. */
 .card > .card { flex: none; border-top: 1px solid var(--color-border-default); border-radius: 0; box-shadow: none; }
 /* A table alone is a card of its own, so in a card it gives up its shadow, and has the card's corners where it starts or
    ends it, so that the ring of one that scrolls follows them. */
@@ -254,7 +254,8 @@
 .settings-card > .status-sentence { padding: 0; }
 .settings-card .list-row-aside { color: var(--color-fg-muted); font: var(--text-small-medium); }
 /* The value that ends a row without a menu lines up with those before the menus of the others. */
-.settings-card .list:has(.list-row-ends > * + [aria-haspopup]) .list-row-ends > :only-child:not(.button-secondary, .status-word) { margin-right: calc(var(--size-control-xs) + var(--space-12)); }
+.settings-card .list:has(.list-row-ends > * + [aria-haspopup]) { --menu-width: calc(var(--size-control-xs) + var(--space-12)); }
+.settings-card .list-row-ends > :only-child:not(.button-secondary, .status-word) { margin-right: var(--menu-width, 0); }
 @media screen and (max-width: 767px) {
   .settings-card { padding: var(--space-20) var(--space-16); }
 }
@@ -386,21 +387,35 @@ a.list-row-name:hover { text-decoration: underline; }
 }
 
 /* Side section: something to know that stands beside what a page holds, on the page's own ground, its rows closer than a
-   card's. Side line: what its thing belongs with, on a line. */
+   card's. Side line: one of its things, on a line: its key and its name, cut where they don't fit. */
 .side-section { min-width: 0; }
-.side-section-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-height: var(--space-32); }
+.side-section-header { display: flex; align-items: center; gap: var(--space-6); min-height: var(--space-32); }
 .side-section-title { margin: 0; color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
+.side-section-meta { min-width: 0; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 /* The words of its action end where its rows do. */
-.side-section-header > :not(.side-section-title) { margin-right: calc(-1 * var(--space-10)); }
+.side-section-header > :not(.side-section-title, .side-section-meta) { margin: 0 calc(-1 * var(--space-10)) 0 auto; }
 .side-section > .list > .list-row { padding-block: var(--space-6); }
 .side-section .list-row-meta { color: var(--color-fg-subtle); }
+.side-section > .events { padding: 0; }
+.side-section > .events > .event { padding: var(--space-6) 0; }
 .side-lines { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
 .side-line { display: flex; align-items: center; gap: var(--space-10); min-width: 0; min-height: var(--space-32); color: var(--color-fg-default); font: var(--text-small-regular); }
 .side-line > .icon { color: var(--color-fg-subtle); }
 .side-line-by-agent > .icon { color: var(--color-status-ai-fg); }
+.side-line-before { flex: none; min-width: 68px; color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
+.side-line-danger { color: var(--color-status-danger-fg); }
 .side-line-words { flex: 1; min-width: 0; margin: calc(-1 * var(--space-4)); padding: var(--space-4); scroll-padding: var(--space-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-line-words a { color: inherit; text-decoration: none; }
 .side-line-words a:hover { text-decoration: underline; }
+.side-line-name { font: var(--text-small-medium); }
+.side-line-key { margin-right: var(--space-4); color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
+.side-line-aside { display: flex; flex: none; align-items: center; gap: var(--space-8); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.side-line-aside > .icon svg { width: var(--space-14); height: var(--space-14); stroke-width: calc(var(--space-14) / 12); }
+/* What a line offers beside what it says shows once the line is pointed at or the keyboard is there, and where nothing points. */
+.side-line-more { flex: none; opacity: 0; }
+.side-line:is(:hover, :focus-within) > .side-line-more, .side-line-more:has([aria-expanded="true"]) { opacity: 1; }
+@media (hover: none) { .side-line-more { opacity: 1; } }
+.side-note { margin: 0; padding-block: var(--space-6); color: var(--color-fg-subtle); font: var(--text-small-regular); }
 
 /* Standing: how one part of the thing stands, in a Side section, the whole of it a link to that part. */
 .standings { display: grid; margin: calc(-1 * var(--space-8)) 0 0; padding: 0; list-style: none; }
@@ -455,6 +470,7 @@ a.event-subject:hover { text-decoration: underline; }
 .fact { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; padding: var(--space-6) 0; }
 .fact-label { color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
 .fact-value { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-small-regular); overflow-wrap: anywhere; }
+.fact-value > button > code:not([class]), .facts-side > .fact > .fact-value > code { color: inherit; font: var(--text-code-small-regular); }
 /* A name in code keeps its icon and its copy button beside it, and breaks before they do. */
 .fact-code { flex-wrap: nowrap; column-gap: var(--space-4); font: var(--text-code-small-regular); }
 .card-part > .facts { padding: 0; }
@@ -464,9 +480,23 @@ a.event-subject:hover { text-decoration: underline; }
   .facts-across > .fact > .fact-value { min-height: var(--space-20); }
   .facts-across .icon-button { margin-block: calc(-1 * var(--space-4)); }
 }
-.fact-mixed { color: var(--color-fg-muted); }
+.fact-mixed, .fact-muted { color: var(--color-fg-muted); }
+.fact-none { color: var(--color-fg-subtle); }
+.fact-muted .principal { color: inherit; font: inherit; }
 /* A long value, such as an epic's subject, wraps beside its icon, and its button grows with it. */
 .fact-value > button { justify-content: flex-start; height: auto; min-height: var(--size-control-xs); padding-block: var(--space-4); border-radius: var(--radius-2xl); text-align: left; white-space: normal; overflow-wrap: anywhere; }
+/* Several labels go on to the next line. */
+.fact-value > button:has(> :not(.icon) + *) { flex-wrap: wrap; }
+.fact-value .icon:has(+ .fact-none) { color: var(--color-fg-subtle); }
+/* Those of a panel or a side column stand on its own ground, 4px apart, and what a value lacks reads as its name does. */
+.facts-side { grid-template-columns: 84px minmax(0, 1fr); gap: var(--space-4) 0; padding: 0; }
+.facts-side > .fact { min-height: var(--size-control-xs); padding: 0; }
+.facts-side > .fact > .fact-label { font: var(--text-small-regular); }
+.facts-side > .fact > .fact-value { padding: var(--space-4) var(--space-8); }
+.facts-side > .fact > .fact-value:has(> button) { padding: 0; }
+.facts-side > .fact > .fact-value > button { --action-icon: var(--size-icon-sm); padding: calc(var(--space-4) - 1px) calc(var(--space-8) - 1px); font: var(--text-small-regular); }
+.facts-side > .fact > .fact-value .status-icon { --status-glyph: var(--size-icon-sm); }
+.facts-side .fact-mixed { color: var(--color-fg-subtle); }
 
 /* Notice: what a page, a card or a form says about itself, on the tint of what it says, with what can be done about it at
    the end, or under it where there is no room beside. Neutral's words are muted, and AI is what an agent says. */

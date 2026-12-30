@@ -7,6 +7,7 @@
 .repository-home-main { min-width: 0; }
 .repository-aside, .repository-aside-period { display: grid; gap: var(--space-16); min-width: 0; }
 .repository-aside-period:empty { display: none; }
+.repository-aside-languages { display: grid; gap: var(--space-10); }
 .repository-aside-authors { margin-top: var(--space-10); }
 @media screen and (max-width: 1023px) {
   .repository-home { grid-template-columns: minmax(0, 1fr); gap: var(--space-24); }

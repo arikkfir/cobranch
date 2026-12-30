@@ -121,6 +121,11 @@ export const meter = (label, amount, rest, share = null, { tone = limitTone(shar
 export const shareMeter = (label, share, words, { tone = "inverse", fill = false, class: layoutClass, ...attrs } = {}) =>
   h("span", { class: classes("meter-share", fill && "meter-share-fill", layoutClass), ...attrs }, meterTrack(label, share, tone), words ? [" ", h("span", { class: "meter-words" }, words)] : null);
 
+// lowMeter is a Meter, Kind=Low: label, a part of a whole, and words with its share over a low track, in the narrow
+// column beside a page's main one.
+export const lowMeter = (label, share, words) =>
+  h("div", { class: "meter meter-low" }, h("div", { class: "meter-head" }, h("span", { class: "meter-label" }, label), " ", h("span", { class: "meter-value" }, words)), meterTrack(label, share, "inverse"));
+
 // amountMeter is a Meter, Kind=Amount: amount, before a track, which label names, of its share of the most in its column.
 // It is for a table's amountCell, whose amounts and tracks then stand in columns of their own.
 export const amountMeter = (label, amount, share, { tone = "inverse", whole, class: layoutClass, ...attrs } = {}) =>

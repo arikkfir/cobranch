@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/overview"
 )
 
@@ -20,6 +21,8 @@ type Store struct {
 	Overviews map[uuid.UUID]overview.Overview
 	// Settings are what the organizations' settings hold, by ID.
 	Settings map[uuid.UUID]overview.SettingsCounts
+	// RepositorySettings are what the repositories' settings hold of their own, by ID.
+	RepositorySettings map[uuid.UUID]overview.RepositorySettingsCounts
 	// Standings are the repositories' standings, by ID, each with its issues and the length of its merge queue, which
 	// only their own methods answer.
 	Standings map[uuid.UUID]overview.RepositoryStanding
@@ -37,7 +40,8 @@ type Store struct {
 // NewStore returns an empty Store.
 func NewStore() *Store {
 	return &Store{Overviews: map[uuid.UUID]overview.Overview{}, Settings: map[uuid.UUID]overview.SettingsCounts{},
-		Standings: map[uuid.UUID]overview.RepositoryStanding{}, Statistics: map[uuid.UUID]overview.RepositoryStatistics{}, Authors: map[uuid.UUID][]overview.AuthorDay{}}
+		RepositorySettings: map[uuid.UUID]overview.RepositorySettingsCounts{},
+		Standings:          map[uuid.UUID]overview.RepositoryStanding{}, Statistics: map[uuid.UUID]overview.RepositoryStatistics{}, Authors: map[uuid.UUID][]overview.AuthorDay{}}
 }
 
 // Overview answers the organization's overview, with only the repositories of repoIDs among ByRepository, and
@@ -66,6 +70,13 @@ func (s *Store) SettingsCounts(_ context.Context, orgID uuid.UUID) (overview.Set
 		return overview.SettingsCounts{}, s.Fail
 	}
 	return s.Settings[orgID], nil
+}
+
+// RepositorySettingsCounts answers what the repository's settings hold of their own.
+func (s *Store) RepositorySettingsCounts(_ context.Context, repoID uuid.UUID) (overview.RepositorySettingsCounts, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.RepositorySettings[repoID], s.Fail
 }
 
 // RepositoryStanding answers the repository's standing without its issues and its merge queue, as a store does.
@@ -97,7 +108,16 @@ func (s *Store) RepositoryStatistics(_ context.Context, repoID uuid.UUID, p over
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.Asked = p
-	return s.Statistics[repoID], s.Fail
+	st := s.Statistics[repoID]
+	st.Facts = nil
+	return st, s.Fail
+}
+
+// RepositoryFacts answers the facts of the repository's statistics.
+func (s *Store) RepositoryFacts(_ context.Context, repoID uuid.UUID) (*code.RepositoryFacts, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.Statistics[repoID].Facts, s.Fail
 }
 
 // AuthorDays answers who wrote the repository's commits, whatever the period.

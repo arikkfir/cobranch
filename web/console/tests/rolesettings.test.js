@@ -16,12 +16,13 @@ const acme = { id: "o1", slug: "acme", name: "Acme", membershipRoleID: "r2" };
 const labels = [["org.read", "Organization", "See the organization"], ["org.manage", "Organization", "Change the organization"], ["org.delete", "Organization", "Delete the organization"],
   ["repo.create", "Repositories", "Create repositories"], ["repo.merge", "Repositories", "Merge branches"], ["repo.deliver", "Repositories", "Start and stop deliveries"]].map(([id, group, label]) => ({ id, group, label }));
 const idsOf = (...groups) => labels.filter((p) => groups.includes(p.group)).map((p) => p.id);
+const held = (memberCount, agentCount, apiKeyCount) => ({ holderCount: memberCount + agentCount + apiKeyCount, holders: { memberCount, agentCount, apiKeyCount } });
 const roles = [
-  { id: "r3", name: "Release manager", builtIn: false, holderCount: 2, description: "Merges and delivers.", permissions: idsOf("Repositories") },
-  { id: "r2", name: "Member", builtIn: true, holderCount: 1, description: "Sees the organization.", permissions: ["org.read"] },
-  { id: "r5", name: "Auditor", builtIn: false, holderCount: 0, description: "", permissions: ["org.read"] },
-  { id: "r4", name: "Everything", builtIn: false, holderCount: 0, description: "", permissions: labels.map((p) => p.id) },
-  { id: "r1", name: "Owner", builtIn: true, holderCount: 1, description: "Everything in the organization.", permissions: labels.map((p) => p.id) },
+  { id: "r3", name: "Release manager", builtIn: false, ...held(1, 1, 0), description: "Merges and delivers.", permissions: idsOf("Repositories") },
+  { id: "r2", name: "Member", builtIn: true, ...held(2, 1, 1), description: "Sees the organization.", permissions: ["org.read"] },
+  { id: "r5", name: "Auditor", builtIn: false, ...held(0, 0, 0), description: "", permissions: ["org.read"] },
+  { id: "r4", name: "Everything", builtIn: false, ...held(0, 0, 2), description: "", permissions: labels.map((p) => p.id) },
+  { id: "r1", name: "Owner", builtIn: true, ...held(1, 0, 0), description: "Everything in the organization.", permissions: labels.map((p) => p.id) },
 ];
 beforeEach(() => {
   sent.length = 0;
@@ -52,14 +53,14 @@ async function submitted(dialog) {
   for (let i = 0; i < 5; i++) await settled();
 }
 
-test("each role says what it is for and how many hold it, those that hold most first and the organization's own after", async () => {
+test("each role says what it is for and who holds it, by kind, those that hold most first and the organization's own after", async () => {
   const main = await drawnRoles();
   assert.deepEqual(main.querySelectorAll(".list-row").map((row) => [".list-row-title", ".list-row-meta", ".list-row-aside"].map((part) => row.querySelector(part).textContent)), [
-    ["Owner", "Everything in the organization", "1 holder"],
-    ["Member", "Sees the organization", "1 holder"],
+    ["Owner", "Everything in the organization", "1 member"],
+    ["Member", "Sees the organization", "2 members, 1 agent, 1 API key"],
     ["Auditor", "Yours: see the organization", "Nobody yet"],
-    ["Everything", "Yours: see the organization, change the organization, delete the organization and 3 more", "Nobody yet"],
-    ["Release manager", "Yours: Merges and delivers", "2 holders"],
+    ["Everything", "Yours: see the organization, change the organization, delete the organization and 3 more", "2 API keys"],
+    ["Release manager", "Yours: Merges and delivers", "1 member, 1 agent"],
   ]);
 });
 
