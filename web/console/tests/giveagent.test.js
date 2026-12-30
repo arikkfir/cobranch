@@ -108,8 +108,13 @@ test("Give it to an agent takes an issue over from whoever has it", async () => 
   assert.equal(giveButton(pageOf({}, { permissions: ["issues.read"] })), null);
 });
 
+test("an agent that has the issue is not said to be taken over from", () => {
+  giveButton(pageOf({ assignee: { id: "a1", displayName: "Builder" } })).click();
+  assert.doesNotMatch(wordsOf(document.querySelectorAll("dialog").at(-1)), /takes it over/);
+});
+
 test("an agent whose work ended with the issue may start over", async () => {
-  const has = { id: "a1", displayName: "Builder", isAgent: true }, page = pageOf({ assignee: has }), el = shown(giveAgainCard(page, has));
+  const has = { id: "a1", displayName: "Builder" }, page = pageOf({ assignee: has }), el = shown(giveAgainCard(page, has));
   assert.equal(wordsOf(el.querySelector("h2")), "Have Builder start again?");
   answers[place] = {};
   press(el, "Give it to Builder again");

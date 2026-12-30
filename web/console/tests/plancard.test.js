@@ -10,7 +10,7 @@ let tellSeen = null;
 globalThis.IntersectionObserver = class { constructor(tell) { tellSeen = tell; } observe() {} disconnect() { tellSeen = null; } };
 const { planCard } = await import("../public/assets/lib/plancard.js");
 
-const at = "2026-12-27T10:00:00Z", dana = { id: "u1", displayName: "Dana" }, noa = { id: "u2", displayName: "Noa" }, builder = { id: "a1", displayName: "Builder", isAgent: true };
+const at = "2026-12-27T10:00:00Z", dana = { id: "u1", displayName: "Dana" }, noa = { id: "u2", displayName: "Noa" }, builder = { id: "a1", displayName: "Builder" };
 const place = "/orgs/acme/issues/2", directs = ["issues.write", "agents.assign"];
 const waiting = { number: 1, state: "waiting", messageID: "m1", threadID: "t1", body: "What I will do", postedAt: at };
 const driveOf = (more) => ({ id: "d1", agent: builder, assignedBy: dana, state: "needs_you", needs: "approval", task: { number: 4, state: "done" }, threadID: "t1", plans: [waiting], createdAt: at, updatedAt: at, version: 1, ...more });
@@ -140,6 +140,17 @@ test("a plan answered while the viewer writes keeps their words, to post or let 
   card().requestSubmit();
   await settled();
   assert.deepEqual([sent, told], [[["POST", place + "/chat/threads/t1/messages", { body: "Leave the button." }]], [undefined]]);
+});
+
+test("the viewer's own answer is never somebody else's", async () => {
+  const mine = driveOf({ version: 2, plans: [{ ...waiting, state: "changes_asked", answeredBy: dana, answeredAt: at }] });
+  const { el, kept, told, card } = shown();
+  asks(el, "Leave the button.");
+  answers[answersPath + "request-changes"] = answers[place + "/drive"] = mine;
+  submit(el);
+  await kept.check();
+  await settled();
+  assert.deepEqual([card(), told], [el, [undefined]]);
 });
 
 // asksOnPhone writes words in the sheet that a phone's foot opens, sends them, and answers the sheet and the foot.

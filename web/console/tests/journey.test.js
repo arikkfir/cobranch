@@ -7,9 +7,9 @@ import { answers, app, asked, sent, settled, statuses } from "./support/shell.js
 import "./support/messagewords.js";
 
 globalThis.IntersectionObserver = class { observe() {} disconnect() {} };
-const { agentRow, journeyParts, readJourney } = await import("../public/assets/lib/journey.js");
+const { agentRow, journeyParts, readJourney } = await import("../public/assets/lib/journey.js"), { setAgents } = await import("../public/assets/lib/state.js");
 
-const at = "2026-12-27T10:00:00Z", dana = { id: "u1", displayName: "Dana" }, builder = { id: "a1", displayName: "Builder", isAgent: true }, web = { id: "r1", slug: "web" };
+const at = "2026-12-27T10:00:00Z", dana = { id: "u1", displayName: "Dana" }, builder = { id: "a1", displayName: "Builder" }, web = { id: "r1", slug: "web" };
 const org = { id: "o1", slug: "acme" }, place = "/orgs/acme/issues/2", directs = ["issues.read", "issues.write", "agents.assign"];
 const issueOf = (more) => ({ number: 2, identifier: "ACME-2", kind: "issue", status: "in_progress", assignee: builder, repository: web, blockedBy: [], ...more });
 const driveOf = (state, more) => ({ id: "d1", agent: builder, assignedBy: dana, state, task: { number: 4, state: "running" }, threadID: "t1", plans: [], spentUSD: "0", createdAt: at, updatedAt: at, version: 1, ...more });
@@ -24,6 +24,7 @@ const press = (el, words) => el.querySelectorAll("button").find((b) => wordsOf(b
 beforeEach(() => {
   for (const kept of [answers, statuses]) for (const path of Object.keys(kept)) delete kept[path];
   [asked.length, sent.length] = [0, 0];
+  setAgents(org, [{ id: "a1", name: "Builder" }], true);
 });
 
 test("the page reads the work, its task, its notes and the message that waits", async (t) => {

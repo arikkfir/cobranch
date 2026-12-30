@@ -18,7 +18,7 @@ import { mentionMenu } from "./mentionmenu.js";
 import { planCard, requestNotice } from "./plancard.js";
 import { agentBranches, numberOf } from "./sentences/issue.js";
 import { agentLine, broughtFigures, isQueued, isStranded, keptUntil, planOf, planStates, stoppedSays, tasksOf, waitingPlan } from "./sentences/journey.js";
-import { follows } from "./state.js";
+import { agents, follows } from "./state.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { card, cardBody, failure, listOf, listRow, noticeWith, rowAside } from "./ui/containers.js";
 import { answeringDots, messageBody } from "./ui/conversation.js";
@@ -30,7 +30,7 @@ import { agentAvatar } from "./ui/people.js";
 // that drive, the task it is on or was on last, its notes, and message, its plan that waits or its question. It is null
 // where no agent has the issue. What the viewer may not read is null.
 export async function readJourney(org, issue, path, drive) {
-  const its = drive ?? (issue.assignee?.isAgent && issue.kind !== "epic" ? await api("GET", path + "/drive").catch((err) => (err.status === 404 ? null : Promise.reject(err))) : null);
+  const its = drive ?? (agents.has(issue.assignee?.id) && issue.kind !== "epic" ? await api("GET", path + "/drive").catch((err) => (err.status === 404 ? null : Promise.reject(err))) : null);
   if (!its || its.agent.id !== issue.assignee?.id) return null;
   const read = (part) => api("GET", part).catch((err) => ([403, 404].includes(err.status) ? null : Promise.reject(err)));
   const plan = waitingPlan(its), thread = path + "/chat/threads/" + (plan?.threadID ?? its.threadID);

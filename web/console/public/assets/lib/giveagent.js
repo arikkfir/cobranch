@@ -102,11 +102,11 @@ export function giveButton(page) {
 }
 
 function giveDialog(page) {
-  const { issue } = page, agents = agentsFor(page), has = issue.assignee;
+  const { issue } = page, agents = agentsFor(page), has = issue.assignee, isPersons = has && !page.choices.agents.some(({ id }) => id === has.id);
   let picked = null, el = null;
   const wordsOf = (a) => [icon("sparkles"), "Give it to " + a.name];
   const choice = picking(page, agents, (a) => { picked = a; el?.querySelector('button[type="submit"]').replaceChildren(...wordsOf(a)); }, true);
-  el = openDialog({ title: "Give " + issue.identifier + " to an agent", wide: true, ai: true, action: wordsOf(picked), body: [has && !has.isAgent ? h("p", { class: "issue-journey-foot" }, has.displayName + " has it now. The agent takes it over.") : null, choice.el],
+  el = openDialog({ title: "Give " + issue.identifier + " to an agent", wide: true, ai: true, action: wordsOf(picked), body: [isPersons ? h("p", { class: "issue-journey-foot" }, has.displayName + " has it now. The agent takes it over.") : null, choice.el],
     submit: () => give(page, picked).catch((err) => { choice.refuse(picked, err); throw Object.assign(err, { shown: true }); }) });
 }
 

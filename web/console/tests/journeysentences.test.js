@@ -13,7 +13,7 @@ const { atWhen, sinceWhen } = await import("../public/assets/lib/format.js");
 const now = new Date(2026, 10, 7, 17, 0);
 // on is a moment of November 7, 2026, or of another of its days, as the API writes one.
 const on = (hour, minute = 0, day = 7) => new Date(2026, 10, day, hour, minute).toISOString();
-const builder = { id: "a1", displayName: "Builder", isAgent: true }, dana = { id: "u1", displayName: "Dana" }, noa = { id: "u2", displayName: "Noa" }, app = { id: "r1", slug: "app" };
+const builder = { id: "a1", displayName: "Builder" }, dana = { id: "u1", displayName: "Dana" }, noa = { id: "u2", displayName: "Noa" }, app = { id: "r1", slug: "app" };
 const issueOf = (more) => ({ number: 2, identifier: "ACME-2", status: "in_progress", repository: app, blockedBy: [], ...more });
 const driveOf = (state, more) => ({ id: "d1", agent: builder, assignedBy: dana, state, task: { number: 4, state: "running" }, plans: [], createdAt: on(14, 58), updatedAt: on(15), spentUSD: "0", ...more });
 const plan = (state, more) => ({ number: 1, state, postedAt: on(15), ...(["approved", "changes_asked"].includes(state) ? { answeredBy: noa, answeredAt: on(15, 2) } : {}), ...more });

@@ -98,7 +98,7 @@ test("a phone has the way back in its header, and what the page is there to do a
   for (const c of cases) {
     await t.test(c.name, async () => {
       answersFor(c.changes);
-      if (c.changes) answers[place + "/drive"] = { id: "d1", agent: { id: "a1", displayName: "Builder", isAgent: true }, assignedBy: noa, state: "working", task: { number: 4, state: "running" }, plans: [], createdAt: at, version: 1 };
+      if (c.changes) answers[place + "/drive"] = { id: "d1", agent: { id: "a1", displayName: "Builder" }, assignedBy: noa, state: "working", task: { number: 4, state: "running" }, plans: [], createdAt: at, version: 1 };
       await show(c.viewer);
       const header = app.querySelector(".phone-header"), actions = app.querySelector(".phone-actions"), bar = app.querySelector(".phone-bar");
       assert.equal(wordsOf(header.querySelector(".phone-header-parent")), "Issues / ACME-2");

@@ -32,7 +32,8 @@ export function planCard(page, drive, message, kept) {
   const { org, issue, path, refresh } = page, plan = waitingPlan(drive), name = drive.agent.displayName, before = drive.plans.findLast(({ state }) => state === "changes_asked");
   const directs = directsAgents(page.can), isGone = !plan.body, refused = h("div", { hidden: true }), answers = h("div", { class: "plan-card-answers" });
   const foot = h("p", { class: "issue-journey-foot" });
-  let text = null, phoneWays = null; // where the viewer writes what should change, once they do, and the answers at a phone's foot
+  // text is where the viewer writes what should change, once they do, and phoneWays the answers at a phone's foot.
+  let text = null, phoneWays = null, isSending = false;
 
   const refuse = (err) => {
     const said = refusedSays(name, err, Boolean(text));
@@ -44,10 +45,17 @@ export function planCard(page, drive, message, kept) {
     show([take("m")], "Then give it to " + name + " again. It starts over with a plan.");
   };
   // send sends an answer. One that came after somebody else's says who was first.
-  const send = (answer, body) => answerPlan(path + "/drive", plan, answer, body).then(() => refresh(), async (err) => {
-    if (!["plan.answered", "drive.ended"].includes(err.code)) throw err;
-    if (!await answeredBefore()) refresh();
-  });
+  const send = (answer, body) => {
+    isSending = true;
+    return answerPlan(path + "/drive", plan, answer, body).then(() => {
+      text = null;
+      return refresh();
+    }, async (err) => {
+      isSending = false;
+      if (!["plan.answered", "drive.ended"].includes(err.code)) throw err;
+      if (!await answeredBefore()) refresh();
+    });
+  };
   // answerWith sends an answer from button.
   const answerWith = (button, answer, body) => {
     const others = [...el.querySelectorAll("button")].filter((b) => b !== button);
@@ -116,12 +124,17 @@ export function planCard(page, drive, message, kept) {
     answers.classList.toggle("plan-card-answers-stuck", !entry.isIntersecting && entry.boundingClientRect.top > 0);
   });
   seen.observe(foot);
-  // The page waits for the viewer to finish before it draws itself again, so while they write the card follows the plan itself.
+  // The page waits for the viewer to finish before it draws itself again, so while they write the card follows the plan itself. While
+  // their own answer is sent, what the plan became may be that answer.
   kept.check = async () => {
     let tag = null, delay = 1000;
     while (el.isConnected && text?.value.trim()) {
       try {
         const answer = await readTagged(path + "/drive", tag, tag ? 15 : 0);
+        if (isSending) {
+          delay = await pause(delay);
+          continue;
+        }
         if (answer && el.isConnected && await answeredBefore(answer.data)) return;
         tag = answer?.tag ?? tag;
         delay = 1000;
