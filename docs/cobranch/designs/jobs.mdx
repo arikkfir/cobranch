@@ -302,7 +302,7 @@ jobs:
 - **Re-run, cancel, start.** `jobs.run` re-runs a finished run as the next attempt of the same definition at the same commit, cancels a waiting, queued or running one, and starts a waiting one. Each is an event naming who did it.
 - **A re-run** keeps its run's trigger and cause, counts its attempt from the first run, names who re-ran it, and supersedes nothing: re-running an older commit's run leaves the newer ones alone. Its job is checked against `main`'s ceiling again, and a run of the job at that commit that hasn't ended refuses it.
 - **Each run has a number** in its repository, `#42`, for the Console and the reasons.
-- **A run that failed keeps all its job said**, then the reason. Its annotation holds 500 characters, so there the job's words are cut to the room that the reason leaves, or left out when it leaves none.
+- **A run that failed keeps all its job said**, then the reason. Its annotation holds 500 characters, so there the job's words are cut to the room that the reason leaves, or left out when it leaves none, and a reason longer than that is cut itself.
 
 A commit's runs also gate its deliveries: a [delivery](./delivery.mdx#a-deliverys-life) of the commit starts once the newest run of every job it ran succeeded, and fails once one failed or was cancelled.
 

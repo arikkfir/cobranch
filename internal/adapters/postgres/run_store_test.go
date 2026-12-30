@@ -398,7 +398,9 @@ func TestRunStoreEndsNoPodRunItsAnnotationReports(t *testing.T) {
 func TestRunStoreKeepsWhatAJobSaid(t *testing.T) {
 	t.Parallel()
 	const report = "https://example.com/report"
+	const filling = "Its pod: "
 	long, cut := strings.Repeat("é", code.MaxAnnotationSummary), strings.Repeat("é", code.MaxAnnotationSummary-19)+"…"
+	filled := filling + strings.Repeat("é", code.MaxAnnotationSummary-len(filling)-1) + "…"
 	tests := []struct {
 		name, summary, link  string
 		state                jobs.State
@@ -413,7 +415,9 @@ func TestRunStoreKeepsWhatAJobSaid(t *testing.T) {
 		{name: "more than an annotation holds beside the reason", summary: long, state: jobs.StateFailed, reason: "its pod vanished",
 			want: long + ". Its pod vanished", wanted: cut + " Its pod vanished"},
 		{name: "a reason that fills an annotation", summary: "2 of 309 tests failed", link: report, state: jobs.StateFailed, reason: "its pod: " + long,
-			want: "2 of 309 tests failed. Its pod: " + long, wanted: "Its pod: " + long},
+			want: "2 of 309 tests failed. " + filling + long, wanted: filled},
+		{name: "nothing, and a reason that fills an annotation", summary: summaryRunning, state: jobs.StateFailed, reason: "its pod: " + long,
+			want: "its pod: " + long, wanted: filled},
 		{name: "a link alone", link: report, state: jobs.StateSucceeded, reason: "succeeded", want: "succeeded", wanted: "Succeeded"},
 		{name: "nothing", summary: summaryRunning, state: jobs.StateFailed, reason: "its pod vanished", want: "its pod vanished", wanted: "Its pod vanished"},
 		{name: "nothing, and a reason that starts outside ASCII", summary: summaryRunning, state: jobs.StateFailed, reason: "échec", want: "échec", wanted: "Échec"},

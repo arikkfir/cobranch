@@ -201,7 +201,8 @@ func saidByJob(ctx context.Context, q *queries.Queries, runID uuid.UUID) (said, 
 
 // endReason is the reason of a run that ends in state for reason, once its job said said, and its annotation's summary:
 // its words alone when it succeeded, as the job wrote them, and otherwise its words, then reason. A summary holds only
-// code.MaxAnnotationSummary characters, so there the words are cut to the room that reason leaves, or left out.
+// code.MaxAnnotationSummary characters, so there the words are cut to the room that reason leaves, or left out when it
+// leaves none.
 func endReason(said string, state jobs.State, reason string) (runReason, summary string) {
 	why := capitalize(reason)
 	if said == "" {
