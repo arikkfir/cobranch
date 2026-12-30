@@ -47,8 +47,8 @@ const words = (el, selector) => [...el.querySelectorAll(selector)].map((one) => 
 const button = (el, name) => [...el.querySelectorAll("button")].find((one) => one.textContent === name);
 const production = environment("production", "main", { url: "https://shop.example.com/" });
 
-test("an environment's page has a title of its own, and a delivery's has not", () => {
-  assert.deepEqual([[], ["production"], ["production", "8"]].map(heading), [true, false, true]);
+test("an environment's page and a delivery's have a title of their own, and the list of them has not", () => {
+  assert.deepEqual([[], ["production"], ["production", "8"]].map(heading), [true, false, false]);
 });
 
 test("an environment's page says what it runs, how, and since when", async (t) => {

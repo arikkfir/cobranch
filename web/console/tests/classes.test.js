@@ -10,7 +10,7 @@ import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
 import { appAndPerson, arrival, card, cardBody, cardFootnote, cardNote, cardPart, cardSection, coverCard, coverCards, emptyState, eventRow, eventsOf, eventSubject, fact, factsAcross, factsHeader, factsOf, failure, hero, hint,
-  invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, noValue, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection, panelViewer, rowAside,
+  invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, noValue, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection, panelViewer, reportCard, rowAside,
   sectionHeader, settingsCard, sideAside, sideFacts, sideLine, sideLines, sideNote, sideSection, standing, standings, statusSentence, wayIn, waysForward, waysIn, well } from "../public/assets/lib/ui/containers.js";
 import { askBar, askBarNotice, askBarSearch, askButton } from "../public/assets/lib/ui/askbar.js";
 import * as conversation from "../public/assets/lib/ui/conversation.js";
@@ -189,7 +189,7 @@ function drawnContainers() {
     sideSection({ title: "Now", meta: "1 branch", action: "Change" }, standings(standing("rocket", "main is live", "Since 14:20", { tone: "success", href: "/" })), sideLines(sideLine("git-branch", "main", { byAgent: true, before: "Blocked by", danger: true, key: "ACME-5", more: "x", end: sideAside("2 KiB") })), sideNote("None yet.")), sectionHeader("Webhooks", "Who hears.", "Add"), panel({ title: "Sign in", centred: true }, panelForm({}, panelSection("Ask to join", { meta: "1 of 3" }, panelButtons("Ask"))), panelOr(),
       panelNote("You asked.", { waits: true, centred: true }), panelViewer(null, "Noa Levi")), waysIn([wayIn({ lead: "Google", name: "Continue with Google" })]), appAndPerson(null), invitations("Acme invited you", [invitation("Acme", "As Developer")]),
     arrival({ lead: "Every change,", rest: "to live." }, "Sign in", ["Cobranch"]),
-    settingsCard({ title: "General", about: "What it is called.", actions: actions.primaryButton("Check"), foot: "It asks first.", footAction: "Delete" }), cardPart("What it ran before", data.historyOf("Deliveries", [])), factsAcross(fact("Namespace", "main")),
+    settingsCard({ title: "General", about: "What it is called.", actions: actions.primaryButton("Check"), foot: "It asks first.", footAction: "Delete" }), cardPart("What it ran before", data.historyOf("Deliveries", [])), reportCard({ glyph: "box", name: "storefront", says: "changed two objects.", about: "Both are healthy.", mark: actions.ghostButton("Notes"), facts: [fact("Namespace", "main", { code: true })] }, cardNote("None yet."), actions.ghostButton("Show all")), factsAcross(fact("Namespace", "main")),
     card({ title: "Commits", meta: "4 ahead", actions: "Add", large: true }, table("Commits", [], tableBody([]))), card({}, notice("info", "Read this"), card({}, cardSection("Objects"), cardBody("Words"), cardNote("None yet."), cardFootnote("Declared on main."))),
     listOf([listRow({ glyph: "git-branch", title: "main", code: true, meta: principal(null, "Noa Levi"), wrapped: true }, rowAside("9f3c2e1", { code: true })), listRow({ picture: "/a.png", title: "a.png", line: true, menu: actions.iconButton("ellipsis", "More") }, rowAside("4 min"))], { flush: true }), listOf(listRow({ title: "Load test", words: "By the hour" }, ...["word", "time", "times"].map((width) => rowAside("now", { width }))), { onPage: true }),
     listOf(listRow({ title: "ci/test", number: "#7", meta: actions.iconButton("copy", "Copy"), face: personAvatar("Noa Levi"), words: "Noa pushed" }), { onPage: true, stacks: true }),
@@ -217,12 +217,14 @@ function drawnConversation() {
     conversationHeading("", ""), row, threadItem(), columns];
 }
 function drawnData() {
-  const { actionsCell, amountCell, amountMeter, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags,
-    codeCell, draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, historyOf, historyStep, issueCard, lineOfStops, lowBars, lowMeter, menuCell, meter, mutedCell, noteRow, numberCell,
-    numberedSteps, outcomes, part, partsOf, pickedCardClass, rail, rowOfCounts, shareMeter, statistic, statistics, stopRow, stopRows, table, tableBody, tableRow, takingCellClass, tickCell, tickColumn, timeCell } = data;
-  const states = ["done", "live", "now", "agent", "needs-you", "failed", "next"].map((state) => ({ state, word: "Stop", note: "Now" }));
+  const { actionsCell, amountCell, amountMeter, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, columnsOfStops, cellBranch, cellIssue, cellLed, cellLines, cellNothing,
+    cellSays, cellTags, codeCell, draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, historyOf, historyStep, issueCard, lineOfStops, lowBars, lowMeter, menuCell, meter, mutedCell,
+    noteRow, numberCell, numberedSteps, objectChange, objectChanges, outcomes, part, partsOf, pickedCardClass, rail, rowOfCounts, shareMeter, statistic, statistics, stopRow, stopRows, table, tableBody,
+    tableRow, takingCellClass, tickCell, tickColumn, timeCell } = data;
+  const states = ["done", "live", "now", "agent", "needs-you", "failed", "dry", "next"].map((state) => ({ state, word: "Stop", note: "Now" }));
   const went = ["Push", "Live"].map((word, i) => ({ state: i ? "next" : "done", word }));
-  return [...["large", "medium", "numbered", "vertical", "small", "mini", "row"].map((size) => lineOfStops("Steps", states, { size })),
+  return [...["large", "medium", "numbered", "vertical", "small", "mini", "row"].map((size) => lineOfStops("Steps", states, { size })), ...[[states, went], [states]].map((columns) => columnsOfStops("Roots", columns.map((stops) => ({ caption: "First", went: true, stops })))),
+    objectChanges("What it holds", ["neutral", "info", "success", "warning", "danger"].map((tone) => objectChange({ tone, glyph: "x", name: "worker", detail: "1 of 2 ready", word: "Unwell", error: "It ran out of memory." }))),
     rail("Branches", [{ name: "Checks", branches: [{ name: "#1", reason: "Ready", state: "ready", agent: true }] }], { state: "live", words: "Live" }), numberedSteps(["Push"]), outcomes("Runs", ["success", "danger", "info", "neutral"].map((tone) => ({ tone, says: "#7", selected: tone === "info", href: "/7" }))),
     stopRows("Environments", ["Push", "Live"], [...["neutral", "info", "success", "warning", "danger"].map((tone) => stopRow({ glyph: "box", tone, title: "main", href: "/", meta: "main", stops: went, words: "Live" }))], { pickedOnPhone: true }),
     partsOf(part({ glyph: "box", name: "api", href: "/", kind: "Deployment", mark: actions.ghostButton("Notes", { size: "xs" }), why: "It can't start.", amount: "1 of 2", standing: "Unwell" })),

@@ -1,5 +1,5 @@
 // logview.js draws a log on the page of what wrote it, a run's step (lib/run.js) or a delivery's root
-// (lib/delivery.js): the header of its card, its lines when it was read whole, and the lines a stream adds to it while it
+// (lib/delivery.js): its lines when it was read whole, and the lines a stream adds to it while it
 // is still written. Its lines are numbered, or say how long after their step started each was logged.
 
 import { ansiReader } from "./ansi.js";
@@ -7,15 +7,7 @@ import { whenExactly } from "./format.js";
 import { newLines } from "./livelog.js";
 import { readsEnd } from "./place.js";
 import { showEnd } from "./scroll.js";
-import { ghostButton } from "./ui/actions.js";
 import { logBlock, logFold, logLine, relabelLine } from "./ui/code.js";
-import { cardHeader } from "./ui/containers.js";
-import { statusWord } from "./ui/status.js";
-
-// logHeader is the header of a log's card: the name of what wrote it, meta, Live while it is written, and Raw, which
-// opens it as text at rawURL, unless that is null, as while it has no text.
-export const logHeader = (name, meta, live, rawURL) => cardHeader({ title: name, meta, actions: [live ? statusWord("info", "activity", "Live") : null,
-  rawURL ? ghostButton("Raw", { size: "xs", href: rawURL, target: "_blank", rel: "noopener", title: "Open " + name + "'s log as text" }) : null] });
 
 // streamedLog is an empty log for a stream to fill (addLogLines): its block (el), its lines' rows (rows), those read and not
 // drawn yet (folded, wholeLog), how many lines it holds (count), and what reads the next ones in the colours the last left.
@@ -37,9 +29,6 @@ export function wholeLog(text, times = [], { startedAt, timed, shownCount = Infi
   log.el.append(...(foldedCount ? [logFold("Show the " + foldedCount.toLocaleString() + " lines before these", () => unfoldLog(log))] : []), ...log.rows);
   return log;
 }
-
-// numberedLog is the block of a log's text, its lines numbered.
-export const numberedLog = (text) => wholeLog(text).el;
 
 // addLogLines adds the lines of batch, a stream's lines event, that log lacks to its end, and draws none of the others
 // again. A reader at the page's end stays there, and one who scrolled up stays where they are.

@@ -1,5 +1,5 @@
 // Tests of how long a run or a delivery waited before it began, and how long it ran then (lib/runs.js,
-// lib/deliveries.js, lib/delivery.js). A run in a pod waits in its queue and then for its pod, until its first step
+// lib/deliveries.js). A run in a pod waits in its queue and then for its pod, until its first step
 // starts. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -26,7 +26,6 @@ globalThis.setInterval = () => 0;
 const { began, pushRuns, ran, timesKept, tookInAll, tookInAllKept, waited, waitedThenRan } = await import("../public/assets/lib/runs.js");
 const { unfollow } = await import("../public/assets/lib/state.js");
 const { deliveryWaitedThenRan } = await import("../public/assets/lib/deliveries.js");
-const { metaLine } = await import("../public/assets/lib/delivery.js");
 
 // textOf is what an element says: its text and its children's, in order.
 const textOf = (el) => (typeof el === "string" ? el : el.children.map(textOf).join(""));
@@ -203,21 +202,4 @@ test("deliveryWaitedThenRan", async (t) => {
     { name: "a delivery cancelled before it started", d: { queuedAt: delivery.queuedAt, endedAt: delivery.endedAt }, want: "waited 1 min" },
   ];
   for (const c of cases) await t.test(c.name, () => assert.equal(deliveryWaitedThenRan(c.d), c.want));
-});
-
-test("a delivery's line says how long it waited, then ran", async (t) => {
-  const at = { commit: (sha) => "/commit/" + sha, branchPage: (b) => "/branch/" + b, branchIcon: () => null };
-  const base = { trigger: "push", branch: "main", sha: "c0ffee1", subject: "fix: the thing" };
-  const cases = [
-    { name: "a delivery that ran", d: { ...base, ...delivery, state: "succeeded" }, want: "waited 1 min · ran 31 s" },
-    { name: "a delivery cancelled before it started", d: { ...base, queuedAt: delivery.queuedAt, endedAt: delivery.endedAt, state: "cancelled" }, want: "waited 1 min" },
-    { name: "a queued delivery says when it was queued", d: { ...base, queuedAt: ago(48), state: "queued" }, want: null },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, () => {
-      const text = textOf(metaLine(at, c.d, null));
-      if (c.want) assert.match(text, new RegExp(c.want));
-      else assert.doesNotMatch(text, /waited/);
-    });
-  }
 });

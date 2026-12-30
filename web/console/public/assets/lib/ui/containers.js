@@ -199,6 +199,15 @@ export const settingsCard = ({ title, about, actions, foot, footAction }, ...con
 // cardPart is a Card part, one of the things that a Settings card about one thing says of it: its title, a caption, over content.
 export const cardPart = (title, ...content) => h("section", { class: "card-part" }, h("h3", { class: "card-part-title" }, title), content);
 
+// reportCard is a Report card, how one part of a thing went, such as a root of a delivery: the icon glyph names, the part's
+// name and what became of it, says, as one sentence, over a line about it, with mark, its state in a Pill, across from them;
+// then facts of it (fact), one after another in a strip, and its content, such as what it changed (lib/ui/data.js, objectChanges)
+// and Card parts.
+export const reportCard = ({ glyph, name, says, about, mark, facts = [] }, ...content) => card({ class: "report-card" },
+  h("header", { class: "report-card-header" }, h("span", { class: "report-card-tile" }, icon(glyph)),
+    h("div", { class: "report-card-text" }, h("h2", { class: "report-card-title" }, h("code", { class: "report-card-name" }, name), " ", says), about ? h("p", { class: "report-card-about" }, about) : null), mark),
+  facts.some(Boolean) ? h("dl", { class: "facts facts-strip" }, facts) : null, content);
+
 // well is a Well, a sunken part of a card or a notice: a few words, or with code, lines as they are written.
 export const well = (content, { code = false } = {}) => h(code ? "pre" : "div", { class: "well" + (code ? " well-code" : "") }, content);
 

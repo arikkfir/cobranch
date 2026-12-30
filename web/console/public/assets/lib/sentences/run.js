@@ -5,14 +5,8 @@ import { plainText } from "../ansi.js";
 import { cantStart, capitalized, fromNow, spelledUnits, startProblemText } from "../format.js";
 import { candidateFor, candidateWords } from "../mergequeue.js";
 import { began, duration, ran, runLeft, waited } from "../runs.js";
-import { unstopped } from "./environments.js";
 import { reasonOf } from "./runs.js";
-import { inWords } from "./words.js";
-
-// sentence is what the server, or an estimate, says of something as a sentence of its own, and none for nothing; sentences
-// are those of parts that say something.
-const sentence = (text) => (text ? capitalized(unstopped(plainText(text))) + "." : "");
-const sentences = (...parts) => parts.filter(Boolean).join(" ");
+import { inWords, sentence, sentences, unstopped } from "./words.js";
 
 // active are the states of a run that hasn't ended.
 export const active = ["waiting", "queued", "running"];

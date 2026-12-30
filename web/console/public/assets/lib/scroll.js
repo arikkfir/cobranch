@@ -56,6 +56,27 @@ export function revealInPart(el, block) {
   if (part !== root()) setScrollTop(top);
 }
 
+// showAcross scrolls box, wider than its room when it holds much, until el, which it holds, is in the middle of it. It leaves
+// box where it is while all of el shows.
+export function showAcross(box, el) {
+  if (!box || !el || box.scrollWidth <= box.clientWidth) return;
+  const left = el.getBoundingClientRect().left - box.getBoundingClientRect().left;
+  if (left < 0 || left + el.offsetWidth > box.clientWidth) box.scrollLeft += left - (box.clientWidth - el.offsetWidth) / 2;
+}
+
+// pickedShower answers what a page calls each time it has drawn the stops in line, each a link: it brings the one that is picked
+// into view once line is on the page. It does so once for each stop picked, so that a page which draws again while a run or a
+// delivery goes on leaves its viewer where they scrolled to.
+export function pickedShower(line) {
+  let shownURL = null;
+  return () => requestAnimationFrame(() => {
+    const picked = line.querySelector("[aria-current]"), url = picked?.getAttribute("href");
+    if (!line.isConnected || !url || url === shownURL) return;
+    shownURL = url;
+    showAcross(line.querySelector("ol, .columns-of-stops"), picked.parentElement);
+  });
+}
+
 // onScroll calls listener after the page scrolls, whoever scrolled it, and answers what stops that.
 export function onScroll(listener) {
   document.addEventListener("scroll", listener, { passive: true });

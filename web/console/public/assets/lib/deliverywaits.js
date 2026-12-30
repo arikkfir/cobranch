@@ -27,33 +27,10 @@ export function awaitedRoots(r, roots) {
   return r.dependsOn.filter((name) => unendedRootNames.has(name));
 }
 
-// rootWaitNote says which roots waiting root r starts after, among its delivery's roots; empty when it waits for none.
-export function rootWaitNote(r, roots) {
-  const names = awaitedRoots(r, roots);
-  return names.length ? "It starts once " + names.join(", ") + " succeeded." : "";
-}
-
 // busyDelivery is the delivery of its environment that queued delivery d waits behind, among the environment's
 // deliveries: one that has started and hasn't ended. None for a delivery that isn't queued.
 export const busyDelivery = (d, deliveries) => (d.state === "queued"
   && deliveries.find((o) => o.number !== d.number && !["queued", "waiting", "succeeded", "failed", "cancelled"].includes(o.state))) || null;
-
-// sentence ends text with a full stop, unless it ends with one of its own.
-const sentence = (text) => (/[.!?]$/.test(text) ? text : text + ".");
-
-// waitParts are the parts of the notice that says why queued delivery d hasn't started, each a text, a run to link
-// ({ run }) or a delivery to link ({ delivery }): the jobs of its commit it waits for, as runs holds them
-// (awaitedRuns), else the server's reason, else busy, the delivery of its environment it waits behind. None when it
-// waits for nothing the Console knows.
-export function waitParts(d, runs, busy) {
-  if (!d || d.state !== "queued") return [];
-  if (waitReason(d) && runs.length) {
-    return ["Waits for " + (runs.length === 1 ? "job " : "jobs "), ...runs.flatMap((r, i) => [i ? ", " : "", { run: r }, " (" + r.state + ")"]).filter(Boolean),
-      " of its commit. It starts once " + (runs.length === 1 ? "it succeeds." : "they succeed.")];
-  }
-  if (waitReason(d)) return [sentence(waitReason(d).charAt(0).toUpperCase() + waitReason(d).slice(1))];
-  return busy ? ["Waits for ", { delivery: busy }, " of this environment to finish " + busy.state + "."] : [];
-}
 
 // queuedNote is what a queued delivery's line says after when it was queued: its reason, as a start that can't
 // start yet when stalled says so.
