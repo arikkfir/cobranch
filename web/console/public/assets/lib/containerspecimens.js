@@ -7,9 +7,10 @@ import { icon } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
 import { states } from "./specimens.js";
 import { dangerButton, destructiveButton, ghostButton, iconButton, link, primaryButton, secondaryButton, valueButton } from "./ui/actions.js";
-import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, hero, leadSentence, listOf, listRow, mixedValue, notice, noticeWith,
+import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardPart, cardSection, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, fact, factsAcross, factsOf, hero, leadSentence, listOf, listRow, mixedValue, notice, noticeWith,
   pageHeader, pageHero, panel, panelButtons, panelSection, rowAside, sectionHeader, settingsCard, statusSentence, waysForward, well } from "./ui/containers.js";
 import { fileDocument } from "./ui/code.js";
+import { historyOf, historyStep } from "./ui/data.js";
 import { editableWord, formField, searchField, sentence, sentences, textField } from "./ui/forms.js";
 import { agentAvatar, personAvatar, principal, principalFace } from "./ui/people.js";
 import { codeChip, pill, statusDisc, statusIcon, statusWord } from "./ui/status.js";
@@ -77,8 +78,8 @@ export const containerSpecimens = (section) => [
       ["Cards in a card", card({ title: "ACME-42" }, factsOf(facts()), card({ title: "Files" }, noFile()), card({ title: "Relations", meta: "1 issue", actions: secondaryButton("Add", { glyph: "plus" }) }, listOf(commit())))],
       ["A document’s cards", card({}, fileDocument(renderedFrame("<h2>Where to clone from</h2>" + card({ title: "Clone", meta: "over HTTPS" },
         cardBody("Git asks for a user name and a password. The password is a personal token of yours, or a credential this page makes for an hour.")).outerHTML)))])),
-  section("Settings cards", "One part of the settings: its title over a line on what it is about, with what can be done here at the end of the header. It holds what the part is set to as Sentences, or how it stands as a Status sentence, over rows of what it knows. It may be those rows alone, with a Search field in the header once they are too many to read at a glance. Its foot says what else there is to know, and may end in an action.",
-    [["Settings card", "settingsCard()"]],
+  section("Settings cards", "One part of the settings: its title over a line on what it is about, with what can be done here at the end of the header. It holds what the part is set to as Sentences, or how it stands as a Status sentence, over rows of what it knows. It may be those rows alone, with a Search field in the header once they are too many to read at a glance. A page about one thing, such as an environment, is one of these, whose Card parts each say one thing of it. Its foot says what else there is to know, and may end in an action.",
+    [["Settings card", "settingsCard()"], ["Card part", "cardPart()"], ["Facts, side by side", "factsAcross()"]],
     states(["Sentences", settingsCard({ title: "General", about: "What the organization is called, and who finds it.", foot: "Deleting the organization removes its repositories, issues and artifacts for good. It asks for its name first.", footAction: destructiveButton("Delete organization") },
       sentences(sentence("It is called ", editableWord("Name", "Acme", { save: asIs, field: typedName }), ", and its address is ", editableWord("Address", "cobranch.example/acme", { code: true, save: asIs, field: typedName }), "."),
         sentence("It is ", editableWord("Visibility", "private", { opens() {} }), ": only its members see that it exists.")))],
@@ -88,7 +89,11 @@ export const containerSpecimens = (section) => [
         listRow({ glyph: "circle-check", title: "Its history", meta: "1,204 files, 312 commit messages and 4 annotated tags", wrapped: true }, statusWord("success", "circle-check", "Clean"))], { flush: true }))],
       ["Rows alone", settingsCard({ title: "Members", about: "People, and what they may do.", actions: [searchField("Filter people", () => {}), primaryButton("Invite someone", { size: "l", glyph: "plus" })] },
         listOf([listRow({ lead: personAvatar("Noa Levi", { size: 32 }), title: "Noa Levi", meta: "noa · joined Dec 2026", wrapped: true }, valueButton("Member, Release manager", { size: "xs", menu: true }), iconButton("ellipsis", "More for Noa Levi", { "aria-haspopup": "menu" })),
-          listRow({ lead: personAvatar("Dana Mor", { size: 32 }), title: "Dana Mor", meta: "dana · joined Nov 2026", wrapped: true }, rowAside("Guest"))], { flush: true }))])),
+          listRow({ lead: personAvatar("Dana Mor", { size: 32 }), title: "Dana Mor", meta: "dana · joined Nov 2026", wrapped: true }, rowAside("Guest"))], { flush: true }))],
+      ["Parts", settingsCard({ title: "production", about: "Delivers main.", actions: [ghostButton("Pause", { size: "l", glyph: "pause" }), secondaryButton("Deliver again", { size: "l", glyph: "refresh-cw" })] },
+        cardPart("What it ran before", historyOf("Deliveries", [historyStep({ state: "holds", title: "Show pushes as they land", href: "#", code: h("code", {}, "8d10c4e"), words: "14 minutes ago · #215 · push", took: "22 s" })]), ghostButton("Older deliveries")),
+        cardPart("What waits", cardNote("Nothing.")),
+        cardPart("Where it runs", factsAcross(fact("Namespace", "storefront-production", { code: true }), fact("Address", h("a", { href: "#" }, "storefront.example.com"), { code: true }), fact("Branch", "main", { code: true }))))])),
   section("Lists", "List holds rows, each one thing: its title over what more there is to say, and at its end how it stands and what can be done. Pointing at a row tints it, and the one that a pane or a form shows is picked; no line divides them. A row about a thing leads with its icon in a square, or with a picture of the file. A row of one line says the rest beside its title. What is longer than its line is cut, and shows whole under the pointer; a setting's words, and those a page says nowhere else, wrap. An Event is what someone did, and when.",
     [["List row", "listOf() listRow() rowAside()"], ["Row lead", "glyph, picture"], ["Event", "eventsOf() eventRow()"]],
     states(["Default", card({}, listOf(noa()))], ["Hover", card({}, listOf(noa({ "data-held": "hover" })))], ["Selected", card({}, listOf(noa({ selected: true })))], ["Focus", card({}, listOf(noa({ href: "#", whole: true, "data-held": "focus" })))],
@@ -157,6 +162,7 @@ export const containerSpecimens = (section) => [
     [["Hero", "hero() pageHero()"], ["Page header", "pageHeader() pageTitle()"], ["Section header", "sectionHeader() sectionTitle()"], ["Panel", "panel() panelSection() panelButtons()"]],
     states(["Hero", hero("Two branches wait for your review.", "Everything else moves by itself.", { over: "Good morning, Noa · Friday, 26 June" })],
       ["Hero, the rest waits", hero("Production runs 8d10c4e.", "Its next delivery waits for a yes.", { over: "storefront · main", waits: true, actions: [primaryButton("Review the plan", { size: "m" }), secondaryButton("Open the delivery", { size: "m" })] })],
+      ["Hero, medium, for one thing among others", hero([h("code", {}, "production"), " runs ", h("code", {}, "8d10c4e"), "."], "It is healthy.", { size: "m", under: "Two other environments are live, and one is being delivered.", tone: "success" })],
       ["Hero, all that a page says", pageHero("Cobranch doesn’t answer.", "It has tried for 40 seconds, and tries again by itself.", primaryButton("Try now", { size: "l", glyph: "refresh-cw" }), "Next try in 8 seconds")],
       ["Title", pageHeader({ title: "Artifacts" })],
       ["Said, with actions", pageHeader({ title: "Agents", description: "Actors like people: each has its own name, its own access and its own work.", actions: [secondaryButton("Quotas", { size: "m" }), primaryButton("New agent", { size: "m" })] })],

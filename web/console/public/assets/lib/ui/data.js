@@ -52,7 +52,7 @@ export const stopRows = (label, stopNames, rows, { pickedOnPhone = false } = {})
 // anywhere on the row, and meta, where it comes from; how far it is, stops as a Line of stops takes them; and how it stands,
 // words in tone. The one that the page is about is selected.
 export const stopRow = ({ glyph, tone, title, href, meta, stops, words, selected = false, ...attrs }) => h("li", { class: "stop-row tone-" + tone, "aria-current": selected ? "true" : null, ...attrs },
-  h("div", { class: "stop-row-thing" }, h("span", { class: "stop-row-tile" }, icon(glyph)),
+  h("div", { class: "stop-row-thing" }, h("span", { class: "stop-row-tile stop-row-tile-" + tone }, icon(glyph)),
     h("div", { class: "stop-row-text" }, h("a", { class: "stop-row-name", href, "data-nav": "" }, title), h("span", { class: "stop-row-meta", title: meta }, meta))),
   stops ? lineOfStops(title, stops, { size: "row" }) : null, h("span", { class: "stop-row-words" }, words));
 
@@ -61,15 +61,16 @@ export const stopRow = ({ glyph, tone, title, href, meta, stops, words, selected
 // much of it there is, and standing, its Status word.
 export const partsOf = (rows) => h("ul", { class: "parts" }, rows);
 export const part = ({ glyph, name, href, kind, mark, why, amount, standing, ...attrs }) => h("li", { class: "part", ...attrs }, icon(glyph),
-  h("div", { class: "part-text" }, h("div", { class: "part-line" }, h(href ? "a" : "span", { class: "part-name", href, "data-nav": href ? "" : null }, name), h("span", { class: "part-kind" }, kind), mark), why ? h("p", { class: "part-why" }, why) : null),
+  h("div", {}, h("div", { class: "part-line" }, h(href ? "a" : "span", { class: "part-name", href, "data-nav": href ? "" : null }, name), h("span", { class: "part-kind" }, kind), mark), why ? h("p", { class: "part-why" }, why) : null),
   amount ? h("span", { class: "part-amount" }, amount) : null, h("span", { class: "part-standing" }, standing));
 
 // historyOf is what a thing went through, newest first, each a History step (historyStep), on a line. label names it.
 export const historyOf = (label, steps) => h("ol", { class: "history", "aria-label": label }, steps);
 
 // historyStep is a History step in state: holds, for the one that holds now, past, now, for one under way, failed, or never, for
-// one that never ran. Its title opens it, code is the commit that it brought, words say when and how it went, and took how long.
-export const historyStep = ({ state, title, href, code, words, took, ...attrs }) => h("li", { class: "history-step history-step-" + state, ...attrs },
+// one that never ran. Its title opens it, code is the commit that it brought, words say when and how it went, cut to a line, and
+// took how long; whole is what its tooltip says.
+export const historyStep = ({ state, title, href, code, words, took, whole, ...attrs }) => h("li", { class: "history-step history-step-" + state, title: whole, ...attrs },
   h("div", { class: "history-step-text" }, h("a", { class: "history-step-title", href, "data-nav": "" }, title), h("div", { class: "history-step-line" }, code ? [code, h("span", {}, " \u00b7 ")] : null, h("span", {}, words))),
   took ? h("span", { class: "history-step-took" }, took) : null);
 

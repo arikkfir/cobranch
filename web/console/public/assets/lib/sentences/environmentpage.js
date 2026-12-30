@@ -4,8 +4,9 @@
 import { plainText } from "../ansi.js";
 import { deliveryLeft, ended, isTornDown, running, tries, wouldChange } from "../deliveries.js";
 import { waitReason } from "../deliverywaits.js";
-import { cantStart, capitalized, doingOrState, fromNow, plural, shortSHA, sinceWhen } from "../format.js";
+import { age, cantStart, capitalized, doingOrState, fromNow, plural, shortSHA, sinceWhen } from "../format.js";
 import { candidateFor, candidateWords } from "../mergequeue.js";
+import { chartOf } from "../releases.js";
 import { environmentName, environmentStanding, liveSince, standingName, unstopped } from "./environments.js";
 
 // standingWords is how e stands, as its row ends: what its delivery does while one runs, since when it is live, for one of
@@ -64,10 +65,10 @@ export function environmentAbout(e, performance) {
 // tornDownWhen says when e is torn down.
 export const tornDownWhen = (e) => (!e.branch ? "When main drops it or its tags" : e.branch === "main" ? "When main stops matching it" : "When its branch is archived, or main stops matching it");
 
-// deliveryStep is how delivery d went, as a History step says it: its state, its title and its words. next is the delivery that
+// deliveryStep is how delivery d went, as a History step says it: its state, its title and its words, how it went, its number, and why. next is the delivery that
 // brought another commit after it, if one did, which ended what d held; d is what its environment holds now without one.
 export function deliveryStep(d, next) {
-  const step = (state, ...parts) => ({ state, title: d.kind === "teardown" ? "Teardown" : d.subject || "Delivery #" + d.number, words: [...parts, "#" + d.number].filter(Boolean).join(" \u00b7 ") });
+  const step = (state, how, more) => ({ state, title: d.kind === "teardown" ? "Teardown" : d.subject || "Delivery #" + d.number, words: [how, "#" + d.number, more].filter(Boolean).join(" \u00b7 ") });
   const reason = d.reason ? unstopped(plainText(d.reason)) : null;
   if (d.state === "failed") return step("failed", "failed " + fromNow(d.endedAt || d.queuedAt), reason);
   if (d.state === "cancelled") return step("never", "cancelled " + fromNow(d.endedAt || d.queuedAt), reason);
@@ -81,3 +82,18 @@ export function deliveryStep(d, next) {
 
 // replaces is whether delivery d ended what those before it held: it brought a commit, or deleted everything.
 export const replaces = (d) => ended(d) && d.state === "succeeded" && !d.dryRun;
+
+// firstWords is what e's page says in place of deliveries while it has none.
+export const firstWords = (e) => (candidateFor(e.candidate, e.branch) ? "No deliveries yet. The merge queue delivers the candidate\u2019s commit here."
+  : "No deliveries yet. " + (e.branch ? "A push to " + e.branch : "A tag that its target matches") + " delivers it.");
+
+// objectAmount is how much of object o is there, for a kind that counts, "3 of 3 ready", or "1 of 1 done" for one that ends,
+// and how old it is.
+export function objectAmount(o) {
+  const [count, of] = (o.readiness || "").split("/");
+  const days = o.createdAt ? Math.floor((Date.now() - new Date(o.createdAt)) / 86400000) : 0;
+  return [of ? count + " of " + of + (["Job", "CronJob"].includes(o.kind) ? " done" : " ready") : o.readiness, o.createdAt ? (days ? days + " d" : age(o.createdAt)) : null].filter(Boolean).join(" \u00b7 ") || null;
+}
+
+// releaseAmount is the chart that Helm release r was made from, and which revision of it runs.
+export const releaseAmount = (r) => [chartOf(r), "revision " + r.revision].filter(Boolean).join(", ");

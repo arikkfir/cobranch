@@ -33,6 +33,7 @@
 .hero-m .hero-rest { font: var(--text-title-large-medium); letter-spacing: var(--text-title-large-medium-tracking); }
 .hero-rest-waits { color: var(--color-status-warning-fg); }
 .hero .hero-rest-toned { color: var(--tone-fg); font: inherit; letter-spacing: inherit; }
+.hero-title code { color: inherit; }
 .hero-m > .hero-title code { font: var(--text-code-title-large-bold); letter-spacing: var(--text-code-title-large-bold-tracking); }
 .hero-under { max-width: 720px; margin: 0; color: var(--color-fg-muted); font: var(--text-lead-regular); letter-spacing: var(--text-lead-regular-tracking); }
 .hero-actions, .page-hero-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
@@ -133,6 +134,7 @@
 .card-part { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-6); min-width: 0; }
 .card-part-title { margin: 0; padding-bottom: var(--space-4); color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
 .card-part > .card-note { padding: 0; }
+.card-part > .history { margin-top: calc(-1 * var(--space-4)); }
 .card-part > .button { align-self: flex-start; }
 
 /* Well: a sunken part of a card, or of a notice, where it is on the surface, for words or lines apart from the rest. */
@@ -265,8 +267,10 @@ a.list-row-name:hover { text-decoration: underline; }
 .fact-code { flex-wrap: nowrap; column-gap: var(--space-4); font: var(--text-code-small-regular); }
 .card-part > .facts { padding: 0; }
 @media screen and (min-width: 768px) {
-  .facts-across { display: flex; flex-wrap: wrap; gap: var(--space-12) var(--space-40); }
+  .facts-across { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-12) var(--space-40); }
   .facts-across > .fact { display: grid; grid-template-columns: minmax(0, auto); gap: var(--space-4); padding: 0; }
+  .facts-across > .fact > .fact-value { min-height: var(--space-20); }
+  .facts-across .icon-button { margin-block: calc(-1 * var(--space-4)); }
 }
 .fact-mixed { color: var(--color-fg-muted); }
 /* A long value, such as an epic's subject, wraps beside its icon, and its button grows with it. */

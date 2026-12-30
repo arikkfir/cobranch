@@ -38,7 +38,7 @@ globalThis.addEventListener = () => {};
 // lib/router.js reports page views every 30 seconds. This test shows no pages, and the timer would keep it running.
 globalThis.setInterval = () => 0;
 const { transcriptCard } = await import("../public/assets/lib/transcript.js");
-const { environmentCard } = await import("../public/assets/lib/environment.js");
+const { environmentsOf } = await import("../public/assets/lib/environment.js");
 const { branchIcon } = await import("../public/assets/lib/statusicons.js");
 const { subject } = await import("../public/assets/pages/repo/archived.js");
 const { setConfig } = await import("../public/assets/lib/state.js");
@@ -133,7 +133,7 @@ test("an environment's status line says how its deliveries stand, linking the co
     await t.test(c.name, async () => {
       answers = { [base + "/objects"]: { objects: [] }, [base + "/releases"]: { releases: [] }, [base + "/deliveries"]: { deliveries: c.list.map((d) => deliveries[d]) } };
       const ctx = { path: "/orgs/acme/repos/web", at: c.at || links, follow() {}, orgCan: () => true, can: () => false, fail() {} };
-      const card = await environmentCard(ctx, { ...environment, ...c.e }, { head: c.head || "" });
+      const [card] = await environmentsOf(ctx, { head: c.head || "" }, [{ ...environment, ...c.e }]);
       const line = all(card).find((el) => el.className.startsWith("environment-text"));
       assert.match(textOf(line), c.text);
       assert.deepEqual(commitHrefs(line), c.hrefs);

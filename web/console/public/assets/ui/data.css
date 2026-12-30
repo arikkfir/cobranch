@@ -83,18 +83,18 @@ li:last-child > .line-stop::after { content: none; }
 .stop-rows > ul { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
 .stop-row, .stop-rows-names { display: grid; grid-template-columns: minmax(0, 330fr) minmax(0, 616fr) minmax(0, 230fr); align-items: center; padding: var(--space-16) var(--space-20); }
 .stop-rows-names { padding-block: 0 var(--space-10); color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
-.stop-rows-names > div { display: flex; grid-column: 2; }
+.stop-rows-names > div { display: flex; grid-column: 2; align-items: flex-end; }
 .stop-rows-names > div > span { flex: 1 1 0; }
 .stop-row { position: relative; border-radius: var(--radius-3xl); }
 .stop-row:is(:hover, [aria-current="true"], [data-held="hover"]) { background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
 .stop-row-thing { display: flex; align-items: center; gap: var(--space-14); min-width: 0; padding-right: var(--space-20); }
-.stop-row-tile { display: grid; flex: none; place-items: center; width: var(--space-40); height: var(--space-40); border-radius: var(--radius-xl); background: var(--stop-tile); }
+.stop-row-tile { display: grid; flex: none; place-items: center; width: var(--space-40); height: var(--space-40); border-radius: var(--radius-xl); }
 .stop-row-tile > .icon svg { width: 18px; height: 18px; }
-.stop-row.tone-neutral { --stop-tile: var(--color-bg-sunken); }
-.stop-row.tone-info { --stop-tile: var(--color-status-info-bg); }
-.stop-row.tone-success { --stop-tile: var(--color-status-success-bg); }
-.stop-row.tone-warning { --stop-tile: var(--color-status-warning-bg); }
-.stop-row.tone-danger { --stop-tile: var(--color-status-danger-bg); }
+.stop-row-tile-neutral { background: var(--color-bg-sunken); }
+.stop-row-tile-info { background: var(--color-status-info-bg); }
+.stop-row-tile-success { background: var(--color-status-success-bg); }
+.stop-row-tile-warning { background: var(--color-status-warning-bg); }
+.stop-row-tile-danger { background: var(--color-status-danger-bg); }
 .stop-row-text { display: flex; flex-direction: column; min-width: 0; }
 .stop-row-name, .stop-row-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stop-row-name { color: var(--color-fg-default); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); text-decoration: none; }
@@ -117,15 +117,19 @@ li:last-child > .line-stop::after { content: none; }
   .stop-row .line-stop-disc > .icon { display: none; }
   .stop-row .line-stop-row::after { flex: none; width: var(--space-8); margin: 0 var(--space-2) 0 0; }
 }
-@media screen and (max-width: 767px) { .stop-rows-picked-on-phone > ul > .stop-row:not([aria-current="true"]) { display: none; } }
+@media screen and (max-width: 767px) {
+  .stop-rows-picked-on-phone > ul > .stop-row { display: none; }
+  .stop-rows-picked-on-phone > ul > .stop-row[aria-current="true"] { display: grid; }
+}
 
 /* Part: one of the things that a thing is made of, and how it stands, why under its name while it is unwell. */
 .parts { container-type: inline-size; margin: 0; padding: 0; list-style: none; }
 .part { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 104px; align-items: start; column-gap: var(--space-12); padding: var(--space-8) 0; }
 .part:not(:last-child) { margin-bottom: var(--space-6); }
 .part > .icon { margin-top: var(--space-2); color: var(--color-fg-subtle); }
-.part-line { display: flex; align-items: baseline; gap: var(--space-6); min-width: 0; }
-.part-name { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-medium); text-overflow: ellipsis; white-space: nowrap; }
+.part-line { display: flex; align-items: baseline; gap: var(--space-6); min-width: 0; height: var(--space-20); }
+.part-name { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-medium); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+a.part-name:hover { text-decoration: underline; }
 .part-kind { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 .part-line > .button { flex: none; margin-block: calc(-1 * var(--space-4)); }
 .part-why { margin: var(--space-2) 0 0; color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }

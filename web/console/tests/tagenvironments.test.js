@@ -29,8 +29,6 @@ const { icon } = await import("../public/assets/lib/icons.js");
 const { metaLine } = await import("../public/assets/lib/delivery.js");
 const { deliveryPhrase } = await import("../public/assets/pages/org/activity.js");
 const { environmentsCard: overviewCard } = await import("../public/assets/lib/branchlist.js");
-const { branchLives } = await import("../public/assets/pages/repo/environments.js");
-const { setConfig } = await import("../public/assets/lib/state.js");
 const { branchIcon } = await import("../public/assets/lib/statusicons.js");
 
 // textOf is what an element says: its text and its children's, in order.
@@ -107,27 +105,6 @@ test("the overview's Environments card names each by its branch, or its tag, or 
       const name = all(overviewCard(at, "/acme/shop", [e])).find((el) => el.className.startsWith("list-row-title"));
       assert.equal(textOf(name.children[0]), c.want);
       assert.deepEqual(copyLabels(name), c.copy);
-    });
-  }
-});
-
-test("an environment's page asks whether its branch still is, and an environment of tags asks nothing", async (t) => {
-  setConfig({ restURL: "https://api.test" });
-  const cases = [
-    { name: "an environment of tags", env: { tag: "v1.2.0" }, status: 200, want: true, asked: [] },
-    { name: "a live branch's environment", env: { branch: "fix/x" }, status: 200, want: true, asked: ["https://api.test/v1/acme/shop/branches/fix%2Fx"] },
-    { name: "a deleted branch's environment", env: { branch: "fix/x" }, status: 404, want: false, asked: ["https://api.test/v1/acme/shop/branches/fix%2Fx"] },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, async () => {
-      const asked = [];
-      globalThis.fetch = async (url) => {
-        asked.push(url);
-        return new Response(JSON.stringify(c.status === 200 ? { name: "fix/x" } : { status: 404, title: "Not found" }),
-          { status: c.status, headers: { "Content-Type": c.status === 200 ? "application/json" : "application/problem+json" } });
-      };
-      assert.equal(await branchLives("/acme/shop", c.env), c.want);
-      assert.deepEqual(asked, c.asked);
     });
   }
 });

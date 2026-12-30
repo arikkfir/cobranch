@@ -2,19 +2,20 @@ import { api } from "../../lib/api.js";
 import { branchSubject } from "../../lib/chat.js";
 import { h } from "../../lib/dom.js";
 import { deliveryPage as deliveryOf } from "../../lib/delivery.js";
-import { environmentCard } from "../../lib/environment.js";
 import { environmentList } from "../../lib/environmentlist.js";
+import { environmentPage } from "../../lib/environmentpage.js";
 import { targetsCard } from "../../lib/environments.js";
 import { readTagged } from "../../lib/live.js";
 import { candidateFor } from "../../lib/mergequeue.js";
 import { noTargets, repositoryDelivery } from "../../lib/sentences/environments.js";
-import { ghostButton } from "../../lib/ui/actions.js";
 import { emptyCard, leadSentence } from "../../lib/ui/containers.js";
 
 export const nav = { label: "Delivery", order: 30 };
 export const accepts = (rest) => rest.length <= 2;
-export const heading = () => true;
-// crumbs name the Delivery tab, an environment under it, or one of its deliveries by its number.
+// An environment's page has its own title in place of the repository's heading.
+export const heading = (rest) => rest.length !== 1;
+// crumbs name the Delivery tab, an environment under it, which its page names once it read it, or one of its deliveries by
+// its number.
 export const crumbs = ({ root, rest }) => (rest.length === 2 ? [{ label: "Delivery #" + rest[1] }]
   : [{ label: "Delivery", href: root + "/environments" }, ...(rest.length ? [{ label: "Environment" }] : [])]);
 // subject is an environment's branch's conversation, on the environment's page and on its deliveries'. A merge queue
@@ -44,31 +45,4 @@ async function deliveryPage({ path, at, follow, orgCan }) {
   const lead = envs.length || declared.length ? repositoryDelivery(envs) : null;
   return [h("div", { class: "delivery-page" }, lead ? leadSentence(lead[0], lead.slice(1), { tag: "h2" }) : null, envs.length ? environmentList(at, envs) : null,
     declared.length ? targetsCard(at, declared, !orgCan("org.read")) : emptyCard("rocket", ...noTargets))];
-}
-
-// environmentPage is an environment's page: its card, the full width, under a button back to Delivery. It follows the
-// environment, which says once it is torn down.
-async function environmentPage(ctx, id) {
-  const back = ghostButton("Delivery", { glyph: "arrow-left", href: ctx.root + "/environments", "data-nav": "" });
-  const at = ctx.path + "/environments/" + encodeURIComponent(id);
-  let e;
-  try {
-    const answer = await readTagged(at);
-    e = answer.data;
-    ctx.follow(at, answer.tag);
-  } catch (err) {
-    if (err.status !== 404 && err.status !== 400) throw err;
-    return [h("div", { class: "environment-page" }, back, emptyCard("globe", "No such environment", "This repository has no such environment, or it was torn down."))];
-  }
-  return [h("div", { class: "environment-page" }, back, await environmentCard(ctx, e, { page: true, live: await branchLives(ctx.path, e) }))];
-}
-
-// branchLives reports whether environment e's branch, in the repository at path, still is, which says why a teardown
-// deletes it. An environment of tags has none to ask about.
-export async function branchLives(path, e) {
-  if (!e.branch) return true;
-  return api("GET", path + "/branches/" + encodeURIComponent(e.branch)).then(() => true, (err) => {
-    if (err.status === 404) return false;
-    throw err;
-  });
 }

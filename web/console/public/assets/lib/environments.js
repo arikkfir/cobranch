@@ -30,24 +30,6 @@ export const environmentWords = (e, d) => [cantStart(d) ? statusWord("warning", 
 export const clusterName = (t, own) => t.clusterName ? t.clusterName + " (secret)" : t.clusterSecretID ? h("span", { class: "environment-quiet", title: t.clusterSecretID }, "A secret")
   : h("span", { class: own ? null : "environment-quiet" }, own || "This installation");
 
-// refIcon is the icon of the tag an environment delivers; none before its first tag, and none for a branch, whose link
-// starts with its status icon (environmentBranch).
-export const refIcon = (e) => (!e.branch && e.tag ? icon("tag") : null);
-
-// environmentBranch is the branch an environment delivers, after its live status icon, linking to its page on tab,
-// then Copy branch name. A merge queue candidate's environment shows the queued branch and the candidate instead. It
-// has no Copy branch name, since the candidate's own branch is hidden. A visitor's candidate names the merge queue in
-// place of the queued branch, after icon/git-branch, with no link. An environment of tags shows the tag it was last
-// given.
-export function environmentBranch(at, e, tab) {
-  if (!e.branch) return e.tag ? tagLink(at, e.tag) : null;
-  const candidate = candidateFor(e.candidate, e.branch);
-  if (!candidate) return [at.branchIcon({ name: e.branch }), link(e.branch, at.branchPage(e.branch, tab), { class: "environment-branch", "data-nav": "" }), copyBranchName(e.branch)];
-  if (!candidate.branch) return [icon("git-branch"), h("span", { class: "candidate-tag" }, "merge queue · " + candidateWords(candidate))];
-  return [at.branchIcon({ name: candidate.branch }), link(candidate.branch, at.branchPage(candidate.branch, tab), { class: "environment-branch", "data-nav": "" }),
-    h("span", { class: "candidate-tag" }, "· " + candidateWords(candidate))];
-}
-
 // addressLink is where an environment answers, opening apart from the Console, or null for one without an address, and once
 // a teardown deletes what answered there.
 export const addressLink = (e) => (e.url && !isTornDown(e.latestDelivery)
