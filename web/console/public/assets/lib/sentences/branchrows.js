@@ -136,3 +136,7 @@ export const linesSaid = ({ startLine, endLine }) => (endLine > startLine ? "lin
 
 // allCommits is what leads to every commit of a branch, count of them, from the few that the part Push lists.
 export const allCommits = (count) => "All " + inFigures(count, "commit");
+
+// wholeChange is what leads to the whole change of a branch, count files, or an unknown count of them, from the few that the
+// part Push lists.
+export const wholeChange = (count) => (count > 1 ? "Read all " + inFigures(count, "file") + " as one change" : "Read the change");

@@ -590,7 +590,7 @@ flowchart LR
       { id: 'api', x: 16, y: 24, w: 216, h: 64, title: 'The branch, with its stops', lines: ['one read, which the page follows'], tone: 'muted' },
       { id: 'way', x: 272, y: 24, w: 216, h: 64, title: 'How it stands', lines: ['a sentence over six stops'], tone: 'accent' },
       { id: 'tab', x: 528, y: 24, w: 216, h: 64, title: 'The address', lines: ['`?tab=` names a stop, or none'], tone: 'muted' },
-      { id: 'push', x: 16, y: 148, w: 112, h: 84, title: 'Push', lines: ['its commits'] },
+      { id: 'push', x: 16, y: 148, w: 112, h: 84, title: 'Push', lines: ['its commits', 'and its files'] },
       { id: 'checks', x: 139, y: 148, w: 112, h: 84, title: 'Checks', lines: ['each check,', 'earlier pushes'] },
       { id: 'preview', x: 262, y: 148, w: 112, h: 84, title: 'Preview', lines: ['its own', 'environments'] },
       { id: 'review', x: 385, y: 148, w: 112, h: 84, title: 'Review', lines: ['who reviews it,', 'and yours'] },
@@ -609,6 +609,7 @@ flowchart LR
 - **The stop that matters now shows.** The page opens at the stop that the branch stands at, `stops.at`, and stays there while it is drawn again as the branch moves on. A press on another stop opens that one, at an address of its own.
 - **Every older address still leads somewhere.** `?tab=jobs` opens Checks, and `?tab=environment` opens Preview, or Live on `main`'s page.
 - **The sentence is a function of what the API answers,** tested case by case: how the branch stands, then why, naming the check, the comment, the reviewer or the run it waits for. Where a member can act on it, the words are the link.
+- **Push names the four files that change the most,** each a link to its change, with one more to the whole change. It reads the branch's diff for them, since the diff's counts name no file, and only while this part shows.
 - **`main`'s page has no stops,** since it merges into nothing: it shows the checks of its newest commit, what runs it, what it asks of a merge, and its latest commits.
 - **A visitor reads the same page** without what the API keeps from them: the queue, agents' tasks and every action.
 - **The page follows at most three reads:** the branch, and what the part that shows reads besides. An environment's objects and releases, which its tab once listed, are on [the environment's own page](./delivery.mdx#the-console).

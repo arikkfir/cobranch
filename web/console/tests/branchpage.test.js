@@ -96,6 +96,15 @@ test("the part Push", async (t) => {
     assert.equal(page.page.querySelectorAll(".commit-rows > li").length, 2);
   });
   await t.test("more than it lists", async () => assert.ok((await branchPageOf(stoppedAt("push", { ahead: 14 }), { answers: commits })).button("All 14 commits")));
+  await t.test("the files it changes the most, and the whole change", async () => {
+    const files = [["docs/a.md", 1, 0], ["b.go", 90, 6], ["c.go", 20, 9], ["logo.png", 0, 0], ["d & e.go", 100, 22]].map(([path, additions, deletions]) => ({ path, additions, deletions }));
+    const page = await branchPageOf(stoppedAt("push"), { answers: { ...commits, "/diff": { files }, "/diff-counts": { fileCount: 5, additions: 211, deletions: 37 } } });
+    assert.deepEqual(page.texts(".branch-file"), ["d & e.go+100−22", "b.go+90−6", "c.go+20−9", "docs/a.md+1"]);
+    const [first, ...others] = page.page.querySelectorAll(".branch-files > a").map((el) => el.getAttribute("href"));
+    assert.deepEqual([first, others.at(-1)], ["/acme/web/branches/feature/x?tab=changes&path=d%20%26%20e.go", "/acme/web/branches/feature/x?tab=changes"]);
+    assert.equal(page.texts(".branch-files > .link")[0], "Read all 5 files as one change");
+  });
+  await t.test("a change that can't be read", async () => assert.deepEqual((await branchPageOf(stoppedAt("push"), { answers: { ...commits, "/diff-counts": new Error("No Git server"), "/diff": new Error("No Git server") } })).texts(".branch-files > a"), ["Read the change"]));
   await t.test("nothing to merge", async () => assert.equal((await branchPageOf(stoppedAt("push", { status: "empty", ahead: 0 }))).texts(".branch-note")[0], "main has every commit of it already. Push one more, or archive it."));
 });
 

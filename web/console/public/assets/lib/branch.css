@@ -46,6 +46,12 @@
 .branch-fold > button { justify-self: start; }
 
 .branch-commits { padding: var(--space-8); }
+.branch-files { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; }
+.branch-files > a { display: flex; align-items: center; min-height: var(--space-40); }
+.branch-file { gap: var(--space-12); width: 100%; min-width: 0; color: var(--color-fg-default); text-decoration: none; }
+.branch-file > .icon svg { width: var(--space-16); height: var(--space-16); }
+.branch-file > code { flex: 1; min-width: 0; font: var(--text-code-regular); overflow-wrap: anywhere; }
+.branch-file:hover > code { text-decoration: underline; }
 
 /* One push of a branch, under those that came after it. */
 .push { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-10); }

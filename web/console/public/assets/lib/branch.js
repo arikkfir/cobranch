@@ -1,8 +1,8 @@
 // A live branch's page, as the Branch screens draw it: its name and what it is for, how it stands on its way to live, in a
-// sentence over its stops, and the part of the stop that shows: Push, its commits; Checks (branchchecks.js); Preview, its
-// environments; Review (branchreviews.js); Queue (branchqueue.js); and Live, main's environments. Its change is reviewed on a
-// page of its own (change.js), and its conversation stands beside. The default branch, which merges into nothing, has its
-// checks, what runs it, what it asks of a merge and its latest commits instead.
+// sentence over its stops, and the part of the stop that shows: Push, its commits and its files; Checks
+// (branchchecks.js); Preview, its environments; Review (branchreviews.js); Queue (branchqueue.js); and Live, main's
+// environments. Its change is reviewed on a page of its own (change.js), and its conversation stands beside. The default
+// branch, which merges into nothing, has its checks, what runs it, what it asks of a merge and its latest commits instead.
 
 import { api, apiPage } from "./api.js";
 import { archivedNamed } from "./archived.js";
@@ -27,20 +27,21 @@ import { arrival } from "./place.js";
 import { author, principal } from "./principal.js";
 import { go, redirect, render, unlessLeft } from "./router.js";
 import { aheadWords, previewNote, purposeOf, pushSays, stopNamed, wayOf } from "./sentences/branch.js";
-import { allCommits, environmentRow, liveNote } from "./sentences/branchrows.js";
+import { allCommits, environmentRow, liveNote, wholeChange } from "./sentences/branchrows.js";
 import { environmentStanding } from "./sentences/environments.js";
 import { base, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
 import { branchStops } from "./stops.js";
 import { plainSubject } from "./subjectline.js";
-import { ghostButton, secondaryButton } from "./ui/actions.js";
+import { ghostButton, link, secondaryButton } from "./ui/actions.js";
 import { commitRows, diffStat } from "./ui/code.js";
 import { card, emptyCard, listOf, listRow, noticeWith, pageHeader, well } from "./ui/containers.js";
 import { menuDivider, menuItem, moreButton } from "./ui/overlay.js";
 import { pill, statusDisc } from "./ui/status.js";
 
-// commitCount is how many of a branch's commits its page lists before the link to all of them.
-const commitCount = 10;
+// commitCount is how many of a branch's commits its page lists before the link to all of them, and fileCount how many of the
+// files it changes.
+const commitCount = 10, fileCount = 4;
 
 // liveBranch reads the repository's live branch name, which the page follows, or answers null when no live branch has it.
 export async function liveBranch(ctx, name) {
@@ -164,15 +165,24 @@ async function wayCard(ctx, b, shown, reads) {
 // waySentence is how a branch stands: lead in tone, null for one that asks for nothing, then rest.
 const waySentence = (tone, lead, rest) => h("p", { class: "branch-way-words" + (tone ? " tone-" + tone : "") }, h("strong", {}, lead), " ", rest);
 
-// pushPart is what b would merge: how far it is from its base, how much it changes, and its commits, the first of its
-// first-parent history, as many as it is ahead, which are exactly those while none of them is a merge.
+// pushPart is what b would merge: how far it is from its base, how much it changes, its commits, the first of its
+// first-parent history, as many as it is ahead, which are exactly those while none of them is a merge, and its files.
 async function pushPart({ path, at, can }, b) {
   if (!b.ahead) return branchPart("Push", { note: aheadWords(b) }, partNote(pushSays(b, mayArchive(b, can))));
   const branchPath = path + "/branches/" + encodeURIComponent(b.name);
-  const [page, counts] = await Promise.all([apiPage(path + "/commits?" + new URLSearchParams({ branch: b.name, limit: Math.min(b.ahead, commitCount) })), api("GET", branchPath + "/diff-counts").catch(() => null)]);
+  const [page, counts, change] = await Promise.all([apiPage(path + "/commits?" + new URLSearchParams({ branch: b.name, limit: Math.min(b.ahead, commitCount) })),
+    ...["/diff-counts", "/diff"].map((read) => api("GET", branchPath + read).catch(() => null))]);
   const changes = counts && [" · " + plural(counts.fileCount, "file"), counts.additions + counts.deletions ? [" · ", diffStat(counts.additions, counts.deletions)] : null];
-  return branchPart("Push", { note: [aheadWords(b), changes] }, commitsCard(at, page.data.commits, b), b.ahead > commitCount ? moreCommits(allCommits(b.ahead), at.history(b.name)) : null);
+  return branchPart("Push", { note: [aheadWords(b), changes] }, commitsCard(at, page.data.commits, b), b.ahead > commitCount ? moreCommits(allCommits(b.ahead), at.history(b.name)) : null,
+    counts?.fileCount === 0 ? null : filesOf(at.changes(b.name), change?.files ?? [], counts));
 }
+
+// filesOf are the files that a branch changes the most of files, a row each, which leads to its change on the page at href,
+// where the whole change is read. counts are the change's own, or null where they weren't read.
+const filesOf = (href, files, counts) => h("div", { class: "branch-files" },
+  files.toSorted((a, b) => b.additions + b.deletions - a.additions - a.deletions).slice(0, fileCount).map((f) => h("a", { class: "branch-file", href: href + "&path=" + encodeURIComponent(f.path), "data-nav": "" },
+    icon("file"), h("code", {}, f.path), f.additions + f.deletions ? diffStat(f.additions, f.deletions) : null)),
+  link(wholeChange(counts?.fileCount), href, { "data-nav": "" }));
 
 // commitsCard lists commits of branch b, a row each, and moreCommits, called words, leads to the history that holds the rest.
 const commitsCard = (at, commits, b) => card({ class: "branch-commits" }, commitRows(commits.map((c) => commitRowOf(at, c, b))));

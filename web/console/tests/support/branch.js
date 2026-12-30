@@ -51,7 +51,7 @@ export async function branchPageOf(b, { name = b?.name, search = "", hash = "", 
   if (!again) arrive();
   Object.assign(location, { pathname: "/acme/web/branches/" + name, hash, search });
   const missing = Object.assign(new Error("No such branch"), { status: 404 }), encoded = "/branches/" + encodeURIComponent(name);
-  Object.assign(api, { sent: [], reads: [], address: "", answers: { [encoded]: b ?? missing, "/runs": { runs: [] }, "/environments": { environments: [] }, "/commits": { commits: [] }, "/diff-counts": { fileCount: 3, additions: 40, deletions: 2 },
+  Object.assign(api, { sent: [], reads: [], address: "", answers: { [encoded]: b ?? missing, "/runs": { runs: [] }, "/environments": { environments: [] }, "/commits": { commits: [] }, "/diff-counts": { fileCount: 3, additions: 40, deletions: 2 }, "/diff": { files: [] },
     "/chat": { threads: [], updatesCursor: "c" }, "/archived-branches": { branches: [] }, ["/commits/" + head]: { sha: head, push: { pusher: omer } }, ...answers } });
   const followed = new Set(), failures = [];
   const org = { id: "o1", slug: "acme", name: "Acme", issueKey: "ACME", viewerPermissions: viewer.permissions, viewerIssuePermissions: viewer.issuePermissions };
