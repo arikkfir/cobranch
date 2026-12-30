@@ -4,11 +4,11 @@
 import { plainText } from "../ansi.js";
 import { deliveryLeft, ended, isTornDown, running, tries, wouldChange } from "../deliveries.js";
 import { waitReason } from "../deliverywaits.js";
-import { age, cantStart, capitalized, doingOrState, fromNow, plural, shortSHA, sinceWhen } from "../format.js";
+import { age, andList, cantStart, capitalized, doingOrState, fromNow, plural, shortSHA, sinceWhen } from "../format.js";
 import { candidateFor, candidateWords } from "../mergequeue.js";
 import { chartOf } from "../releases.js";
 import { environmentName, environmentStanding, liveSince, standingName } from "./environments.js";
-import { sentence, sentences, unstopped } from "./words.js";
+import { countOf, readyWords, sentence, sentences, unstopped } from "./words.js";
 
 // standingWords is how e stands, as its row ends: what its delivery does while one runs, since when it is live, for one of
 // main or of tags, or that it published its tag, when it holds nothing whose health is known, else its standing.
@@ -62,6 +62,23 @@ export function environmentAbout(e, performance) {
 // tornDownWhen says when e is torn down.
 export const tornDownWhen = (e) => (!e.branch ? "When main drops it or its tags" : e.branch === "main" ? "When main stops matching it" : "When its branch is archived, or main stops matching it");
 
+// noParts is what e's page says where it has no part of e to show: that nothing is there yet, or now. An environment with nothing in a
+// cluster has only what held brought, the delivery it holds: its roots, which a visitor may not read, and null where they couldn't be.
+export function noParts(e, { held, roots, isMember }) {
+  if (!held && (!e.revision || e.dryRun)) return "Nothing yet.";
+  if (e.namespace) return "Nothing runs there now.";
+  if (!isMember) return "The organization\u2019s members read what a delivery brought.";
+  return roots ? "Its last delivery brought nothing." : "What it delivered couldn\u2019t be read just now.";
+}
+
+// rootCounts is what an environment with nothing in a cluster delivers: how many images, buckets and Terraform roots, of those of
+// the delivery it holds. It is empty for none.
+export function rootCounts(roots) {
+  const countsOf = { image: (count) => countOf(count, "image"), bucket: (count) => "the files of " + countOf(count, "bucket"), terraform: (count) => countOf(count, "Terraform root") };
+  const said = Object.entries(countsOf).map(([kind, words]) => [roots.filter((r) => r.kind === kind).length, words]).filter(([count]) => count).map(([count, words]) => words(count));
+  return capitalized(andList(said));
+}
+
 // deliveryStep is how delivery d went, as a History step says it: its state, its title and its words, which are how it went,
 // its number and why. next is the delivery that ended what d held, by bringing another commit; without one, d is what its
 // environment holds now.
@@ -84,12 +101,6 @@ export const replaces = (d) => ended(d) && d.state === "succeeded" && !d.dryRun;
 // firstWords is what e's page says in place of deliveries while it has none.
 export const firstWords = (e) => (candidateFor(e.candidate, e.branch) ? "No deliveries yet. The merge queue delivers the candidate's commit here."
   : "No deliveries yet. " + (e.branch ? "A push to " + e.branch : "A tag that its target matches") + " delivers it.");
-
-// readyWords says how much of object o is there, for a kind that counts: "3 of 3 ready", or "1 of 1 done" for one that ends.
-export function readyWords(o) {
-  const [count, of] = (o.readiness || "").split("/");
-  return of ? count + " of " + of + (["Job", "CronJob"].includes(o.kind) ? " done" : " ready") : o.readiness || "";
-}
 
 // objectAmount is readyWords, and how old o is.
 export function objectAmount(o) {

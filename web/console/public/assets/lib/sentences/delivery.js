@@ -15,8 +15,10 @@ const spaced = (...parts) => parts.filter((part) => part && part.length).flatMap
 // saidLength is how long a server's reason may be to stand in the page's title: a longer one stands under it.
 const saidLength = 160;
 
-// rootName is a root's name as the page says it: a delivery to a target that lists no roots has one, named *.
+// rootName is a root's name as the page says it: a delivery to a target that lists no roots has one, named *. rootSubject is what the
+// sentence of its card is about: that one's is the delivery.
 export const rootName = (r) => (r.name === "*" ? "All roots" : r.name);
+export const rootSubject = (r) => (r.name === "*" ? "The delivery" : r.name);
 
 // named are up to three of names, and how many more there are.
 const named = (names) => (names.length > 3 ? names.slice(0, 2).join(", ") + " and " + inWords(names.length - 2) + " more" : andList(names));

@@ -3,7 +3,7 @@
 // asking until it shows again, and its first ask then answers at once with what changed meanwhile.
 
 import { answer, namingPath } from "./api.js";
-import { changeSettled, pause, untilShown, watchLists as watchRead } from "./listchange.js";
+import { changeSettled, pause, takingTurns, turnMillis, untilShown, watchLists as watchRead } from "./listchange.js";
 import { pageCovered } from "./popovers.js";
 import { previewHeaders } from "./preview.js";
 import { config, follows } from "./state.js";
@@ -53,13 +53,14 @@ export const watchLists = (lists, still, signal, options) => watchRead(readTagge
 // say a list gone is a change (watchLists), and so does the Console drawing another page, or the page following anew,
 // which abandon the reads in flight. It starts a task later, once the draw that called it has put its elements in the
 // page, so that a part of a page may follow what it read before the page that awaits it shows it. A page that its reader
-// left before it drew follows nothing, and stops nothing that the page shown follows.
-export async function followLists(lists, still, onChange, options = {}) {
-  const stop = new AbortController();
+// left before it drew follows nothing, and stops nothing that the page shown follows. A page whose lists may be
+// many says how many it asks about at a time, heldCount: then they take turns (lib/listchange.js takingTurns).
+export async function followLists(lists, still, onChange, { heldCount = lists.length, ...options } = {}) {
+  const stop = new AbortController(), read = lists.length > heldCount ? takingTurns(readTagged, heldCount, turnMillis) : readTagged;
   await new Promise((resolve) => setTimeout(resolve));
   if (!still()) return;
   follows(stop);
-  if (await changeSettled(readTagged, lists, still, stop.signal, options) && still()) onChange();
+  if (await changeSettled(read, lists, still, stop.signal, options) && still()) onChange();
 }
 
 // typed are the kinds of the page's fields that take text, its filter aside.

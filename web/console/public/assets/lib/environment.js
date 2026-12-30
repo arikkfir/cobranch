@@ -97,11 +97,11 @@ function tornDown(e, list) {
 // as a delivery's log names it.
 export const rendered = (r) => r.kind + " " + (!r.chart ? r.path : r.chart.name + " " + r.chart.version + (r.chart.repository ? " of " + r.chart.repository : ""));
 
-// facts are e's cluster, but to a visitor, its namespace, what its branch's head renders, when it is torn down, and,
-// in dry mode, that its deliveries apply nothing.
+// facts are e's cluster, but to a visitor, and namespace, if it has one, what its branch's head renders, when it is torn
+// down, and, in dry mode, that its deliveries apply nothing.
 const facts = (e, list, visitor) => factsOf(
-  visitor ? null : fact("Cluster", clusterName(e, "This installation’s cluster")),
-  fact("Namespace", e.namespace, { code: true }),
+  visitor || !e.namespace ? null : fact("Cluster", clusterName(e, "This installation’s cluster")),
+  e.namespace ? fact("Namespace", e.namespace, { code: true }) : null,
   fact("Renders", e.renders.length ? e.renders.map(rendered).join(" · ") : h("span", { class: "environment-quiet" }, "Nothing: no root renders for it"), { code: e.renders.length > 0 }),
   fact("Torn down", tornDown(e, list)),
   e.dryRun ? fact("Mode", "Dry run: deliveries plan and compare, and apply nothing") : null);

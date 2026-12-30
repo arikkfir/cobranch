@@ -13,23 +13,23 @@
 // number as data-number. A layout that says in a group's place that its issues load, or didn't, has noteOf(t, leaf) too,
 // which draws that; one without it says what went wrong over the page.
 
-import { api, apiPage } from "./api.js";
+import { api, apiPage, apiPathOf } from "./api.js";
 import { putChildren } from "./dom.js";
 import { plural } from "./format.js";
 import { groupsPath, leafPath, selectedAfter } from "./issueviews.js";
-import { burstMillis, takingTurns, watchLists as watchRead } from "./listchange.js";
+import { burstMillis, takingTurns, turnMillis, watchLists as watchRead } from "./listchange.js";
 import { pause, readTagged, watchLists } from "./live.js";
 import { keepPageCount, keptPageCount } from "./place.js";
 import { pageCovered } from "./popovers.js";
-import { config, follows } from "./state.js";
+import { follows } from "./state.js";
 
 // pageSize is how many issues a layout reads of a group at a time.
 const pageSize = 50;
 // firstLeafCount is how many groups a layout reads before it first shows, so it shows with issues rather than empty.
 const firstLeafCount = 4;
 // followedPageCount is how many pages of its groups a layout asks about at a time, beside its counts: a page may hold three
-// requests open, whatever it lists. turnMillis is how long, in milliseconds, each is asked about while others wait.
-const followedPageCount = 2, turnMillis = 2000;
+// requests open, whatever it lists.
+const followedPageCount = 2;
 
 // createGroups makes a layout's object of its options and of what it does (above). scroller is the element its groups
 // scroll in, null for the page. selection holds the numbers of the issues selected, as text, and the one a range
@@ -206,9 +206,6 @@ function tend(t, leaf) {
   } else if (!leaf.loaded) loadMore(t, leaf);
   else if (!leaf.follow || leaf.isStale) followLeaf(t, leaf);
 }
-
-// apiPathOf is the API's path of a page's address, as a layout follows it.
-const apiPathOf = (at) => (at.startsWith("/") ? at : at.slice(new URL(config.restURL + "/v1", location.href).href.length));
 
 // firstPath is the API's path of a group's first page, which names the group whatever draws it.
 const firstPath = (t, leaf) => leafPath(t.org, t.shown, leaf.values, optionsOf(t), pageSize);

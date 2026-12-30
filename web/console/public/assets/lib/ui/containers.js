@@ -73,10 +73,11 @@ export const sectionHeader = (title, description, ...actions) => h("header", { c
 // over it, when and where, under a line on what else there is, and actions are what can be done about it, under them. end
 // stands beside it: a control that changes what it tells of, such as the period, or what makes one more of what the page
 // lists. size is l, or m for the page of one thing among others, such as an environment or a file. lead, an avatar of 64,
-// stands before a sentence on whom the page is about.
-export const hero = (now, rest, { over, under, waits = false, leadTone, tone, actions, end, size = "l", lead } = {}) => {
+// stands before a sentence on whom the page is about, and one of 88, of size l, before a person's name, whose rest is their
+// username, in code. underWaits ends the line under them, in the warning's ink, with what waits for the viewer.
+export const hero = (now, rest, { over, under, underWaits, waits = false, leadTone, tone, actions, end, size = "l", lead } = {}) => {
   const title = h("h1", { class: "hero-title" }, leadTone ? h("span", { class: "hero-lead-toned tone-" + leadTone }, now) : now, rest ? [" ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") + (tone ? " hero-rest-toned tone-" + tone : "") }, rest)] : null);
-  const more = under ? h("p", { class: "hero-under" }, under) : null, words = lead ? h("div", { class: "hero-text" }, title, more) : title;
+  const more = under || underWaits ? h("p", { class: "hero-under" }, under, underWaits ? [" ", h("strong", { class: "hero-under-waits" }, underWaits)] : null) : null, words = lead ? h("div", { class: "hero-text" }, title, more) : title;
   return h("header", { class: "hero" + (size === "m" ? " hero-m" : "") + (end ? " hero-ended" : "") + (lead ? " hero-led" : "") }, over ? h("p", { class: "hero-over" }, over) : null,
     end || lead ? h("div", { class: "hero-line" }, lead, words, end) : words, lead ? null : more, actions ? h("div", { class: "hero-actions" }, actions) : null);
 };
@@ -141,7 +142,8 @@ export const wayIn = ({ lead, name, end, ...attrs }) => h("a", { class: "way-in"
   typeof lead === "string" ? h("span", { class: "way-in-letter", "aria-hidden": "true" }, firstLetterOf(lead)) : lead, h("span", { class: "way-in-name" }, name), end);
 
 // inkTile is an Ink tile, what stands for a thing that has no picture: the icon that glyph names, or name's first letter.
-export const inkTile = ({ glyph, name }) => h("span", { class: "ink-tile", "aria-hidden": "true" }, glyph ? icon(glyph) : firstLetterOf(name));
+// small is for a row of a narrow column.
+export const inkTile = ({ glyph, name, small = false }) => h("span", { class: "ink-tile" + (small ? " ink-tile-small" : ""), "aria-hidden": "true" }, glyph ? icon(glyph) : firstLetterOf(name));
 const firstLetterOf = (name) => initialsOf(name).slice(0, 1);
 
 // appAndPerson is an App and person, what an app that asks to act as someone is to them, at a glance: the app's tile, a line
@@ -241,15 +243,15 @@ const rowLink = (href, external, download) => external ? { target: "_blank", rel
 // its page (listOf's onPage) says between its title and its end, words on one line or a picture of how the thing stands,
 // which a phone has no room for: its title's tooltip says cut words whole, since its link lies over them. face, the avatar of
 // whoever is behind them, stands before them. note, { words, tone }, stands under them, smaller, for what a row has to add,
-// such as why its thing failed, in danger's tone; without words, it stands in their place. number tells the thing from
-// others of its title, such as #1484, and stands after it, quieter. menu, the More button of a row with one end, such as a
-// time, stands in that end's place while the row is pointed at or holds the focus, and beside it where nothing points.
-export function listRow({ lead, glyph, picture, title, number, mark, href, external = false, whole = false, code = false, meta, words, note, face, wrapped = false, line = false, selected, menu, class: layoutClass, ...attrs }, ...ends) {
+// such as why its thing failed, in danger's tone; without words, it stands in their place. dots, a mini Line of stops, stand
+// there instead of words, in no more room than they need. number tells the thing from others of its title, such as #1484,
+// and stands after it, quieter. menu, the More button of a row with one end, such as a time, stands in that end's place while the row is pointed at or holds the focus, and beside it where nothing points.
+export function listRow({ lead, glyph, picture, title, number, mark, href, external = false, whole = false, code = false, meta, words, dots, note, face, wrapped = false, line = false, selected, menu, class: layoutClass, ...attrs }, ...ends) {
   const classes = classed("list-row", [line ? "list-row-line" : null, menu && ends.flat(3).some(Boolean) ? "list-row-menued" : null, wrapped ? "list-row-wrapped" : null, layoutClass].filter(Boolean).join(" "));
   const ofLine = wrapped ? {} : cutLine;
   const said = words ? h(face ? "span" : "div", { class: face || note ? "list-row-said" : "list-row-words" }, words) : null;
   const noted = note ? h("div", { class: "list-row-note" + (note.tone ? " list-row-note-" + note.tone : "") }, note.words) : null;
-  const between = noted ? h("div", { class: "list-row-words list-row-words-noted" }, said, noted) : face && said ? h("div", { class: "list-row-words list-row-words-led" }, face, said) : said;
+  const between = noted ? h("div", { class: "list-row-words list-row-words-noted" }, said, noted) : face && said ? h("div", { class: "list-row-words list-row-words-led" }, face, said) : dots ? h("div", { class: "list-row-dots" }, dots) : said;
   const cutParts = [said, noted].filter(Boolean);
   const name = { class: "list-row-name", ...ofLine, ...(cutParts.length ? { onpointerenter: ({ currentTarget: line }) => sayWhole(line, line, ...cutParts) } : {}) };
   const named = number ? [title, " ", h("span", { class: "list-row-number" }, number)] : title;
@@ -261,8 +263,8 @@ export function listRow({ lead, glyph, picture, title, number, mark, href, exter
 }
 
 // rowAside is a few words at a row's end, such as who may read it or when it ran; code sets a SHA or an amount in code
-// type. width lines the ends of a list's rows up, by what they hold: a word, such as a Status word, a time, or times, two
-// lines of them, an element each, the first of which leads.
+// type. width lines the ends of a list's rows up, by what they hold: a word, such as a Status word, a state, one without its
+// icon, which stands at the row's very end, a time, or times, two lines of them, an element each, the first of which leads.
 export const rowAside = (content, { code = false, width, class: layoutClass, ...attrs } = {}) =>
   h("span", { class: classed(["list-row-aside", code ? "list-row-aside-code" : null, width ? "list-row-aside-" + width : null].filter(Boolean).join(" "), layoutClass), ...attrs }, content);
 
@@ -369,8 +371,9 @@ export function failure() {
 
 // emptyState is an Empty state, for a list or a page with nothing to show: its icon in a disc of tone, neutral unless it
 // is good news or a failure, a title, text on what would fill it, and the action that does, if any. titleTag is h1 where
-// it stands for the whole page. centred is for one that a wide card holds alone, beside narrower ones.
-export const emptyState = (glyph, title, text, action, { tone = "neutral", titleTag = "h2", centred = false } = {}) => h("div", { class: "empty-state" + (centred ? " empty-state-centred" : "") }, statusDisc(tone, glyph, { size: 40 }),
+// it stands for the whole page. centred is for one that a wide card holds alone, beside narrower ones. A
+// large one stands in the middle of the page, on the page's own ground, for all that the page would show.
+export const emptyState = (glyph, title, text, action, { tone = "neutral", titleTag = "h2", centred = false, large = false } = {}) => h("div", { class: "empty-state" + (centred ? " empty-state-centred" : "") + (large ? " empty-state-large" : "") }, statusDisc(tone, glyph, { size: large ? 64 : 40 }),
   h("div", { class: "empty-state-text" }, h(titleTag, { class: "empty-state-title" }, title), h("p", { class: "empty-state-description" }, text)),
   action ? h("div", { class: "empty-state-action" }, action) : null);
 
