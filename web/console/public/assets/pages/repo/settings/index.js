@@ -3,6 +3,7 @@ import { confirmByName, dangerCard } from "../../../lib/danger.js";
 import { groupsPath } from "../../../lib/issueviews.js";
 import { readTagged } from "../../../lib/live.js";
 import { visibilityPill } from "../../../lib/organization.js";
+import { goTo } from "../../../lib/place.js";
 import { publicAccessAllowed } from "../../../lib/publication.js";
 import { go, render } from "../../../lib/router.js";
 import { primaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
@@ -53,7 +54,9 @@ function showGeneral(org, repo, path, manage, paused, publishable) {
       if (updatedRepo.slug !== repo.slug) return go("/" + org.slug + "/" + updatedRepo.slug + "/settings");
       // The whole page draws again, so the heading takes a new name and description too.
       await render();
-      document.querySelector("main .notice-success").hidden = false;
+      const drawnNotice = document.querySelector("main .notice-success");
+      drawnNotice.hidden = false;
+      goTo(drawnNotice);
     } catch (err) {
       error.fail(err);
       showReady(save);

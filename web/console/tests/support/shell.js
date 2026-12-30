@@ -27,6 +27,7 @@ Object.assign(globalThis, { window: globalThis, location: new URL("https://cobra
     }
     disconnect() { delete this.el.append; }
   },
+  ResizeObserver: class { observe() {} disconnect() {} },
   // HTMLTextAreaElement keeps what is written, as lib/codemarks.js reads it.
   HTMLTextAreaElement: class { get value() { return this.text ?? this.defaultValue; } set value(text) { this.text = text; } }, requestAnimationFrame: () => 0, getComputedStyle: () => ({}) });
 Object.assign(document.body.constructor.prototype, { setSelectionRange() {}, scrollIntoView() {}, requestSubmit() { this.dispatchEvent({ type: "submit", preventDefault() {} }); } });

@@ -5,6 +5,7 @@ import { frame, nameCrumb, recrumb } from "./layout.js";
 import { drawAgain, followLists } from "./live.js";
 import { crumbsOf, subjectOf, visiting } from "./organization.js";
 import { showNothing } from "./pagefailure.js";
+import { goTo } from "./place.js";
 import { busyUntil } from "./reads.js";
 import { repositoryHeading, standingReader } from "./repositoryheading.js";
 import { redirect, render } from "./router.js";
@@ -72,8 +73,9 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
   const main = frame({ org, can: orgCan, crumbs: [orgCrumb, { label: repo.slug, href: root, code: true }, ...crumbsOf(pageModule, ctx)],
     subject: subjectOf(pageModule, ctx, repoSubject(org, repo, orgCan)), head });
   const { el: error, fail } = failure();
-  if (carried) {
-    fail(carried);
+  const carriedErr = carried;
+  if (carriedErr) {
+    fail(carriedErr);
     setCarried(null);
   }
   const still = () => main.isConnected;
@@ -119,6 +121,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
     if (lists.size) followAll();
   };
   await draw(false);
+  if (carriedErr && still()) goTo(error);
 }
 
 // numberedPage is the page of the repository's branch of a number, live or archived, under the Console's root; null for a

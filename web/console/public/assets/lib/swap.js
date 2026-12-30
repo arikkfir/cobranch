@@ -2,9 +2,10 @@
 // then the next one shows at once, so moving between pages, or between a page's tabs, never shows the content blank, or
 // a part the two pages share (its Facets, a header) gone and back.
 //
-// It imports only lib/progress.js and lib/scroll.js, which import nothing, so its tests run in Node
-// (web/console/tests/swap.test.js).
+// It imports only lib/keepstate.js, lib/progress.js and lib/scroll.js, which import nothing but the last, so its tests run
+// in Node (web/console/tests/swap.test.js).
 
+import { passFocus, stateOf } from "./keepstate.js";
 import { endProgress } from "./progress.js";
 import { setScrollTop } from "./scroll.js";
 
@@ -19,7 +20,9 @@ let pendingPage = null;
 // content, hidden (app-pending) but connected, so the page draws into them as into a page shown; after longestMillis
 // they show as they are. A page that another takes the place of before it drew never shows. Showing a page ends the
 // line that shows a move to it (lib/progress.js), once the router has drawn the latest move's page, and calls onShow.
-export function showPage(content, parts, main, shown, { onShow = () => {}, longestMillis = pageLongestMillis } = {}) {
+// isRedraw answers, as the page is about to show, whether it is the one shown, drawn again whole, as once its organization
+// has another name: then what stands for the element that had the focus takes it.
+export function showPage(content, parts, main, shown, { isRedraw = () => false, onShow = () => {}, longestMillis = pageLongestMillis } = {}) {
   dropPendingPage();
   if (!shown || !content.childElementCount) {
     content.replaceChildren(...parts);
@@ -38,8 +41,10 @@ export function showPage(content, parts, main, shown, { onShow = () => {}, longe
   };
   const swap = () => {
     settle();
-    before.forEach((el) => el.remove());
     parts.forEach((el) => el.classList.remove("app-pending"));
+    const active = document.activeElement, focused = isRedraw() ? stateOf(before, parts, active).focused : null;
+    before.forEach((el) => el.remove());
+    passFocus(active, focused);
     setScrollTop(0);
     endProgress();
     onShow();

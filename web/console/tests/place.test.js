@@ -53,7 +53,7 @@ Object.assign(document.body.constructor.prototype, {
   getClientRects() { return shows(this) ? [{}] : []; },
   getBoundingClientRect() { return { top: (this.top ?? 0) - scrolled.scrollTop }; },
   scrollIntoView({ block }) {
-    assert.equal(block, this.matches(".code-line") ? "center" : "start");
+    assert.equal(block, this.matches(".code-line, .notice") ? "center" : "start");
     scrolled.scrollTo({ top: this.top ?? 0 });
   },
 });
@@ -99,6 +99,7 @@ const { diffView } = await import("../public/assets/lib/diff.js");
 const { foldedFiles } = await import("../public/assets/lib/folds.js");
 const { keepPageCount, keptPageCount, readsEnd, settle } = await import("../public/assets/lib/place.js");
 const { go, redirect, render, show } = await import("../public/assets/lib/router.js");
+const { setCarried } = await import("../public/assets/lib/state.js");
 let sections; // answers what a branch's page shows, each time it draws
 let drawnCount = 0; // how many times a branch's page drew
 let heldSections = null; // what a page waits for to draw, once the shell has it
@@ -208,13 +209,14 @@ test("a page stays at its place as the parts above it draw", async (t) => {
   }
 });
 
-// A page draws itself again after an action on it, such as a description's Save, and shows its top then.
-test("a page drawn again at the address shown goes to its part no more", async (t) => {
+// A page draws itself again after an action on it, such as a description's Save.
+test("a page drawn again at the address shown stays where its reader is, and goes to its part no more", async (t) => {
   const reviewed = "/acme/web/branches/x#reviews";
   const cases = [
-    { name: "once its reader scrolled", first: () => loaded(reviewed, sections), then: () => scrolled.scrollTo({ top: 300 }), want: 0 },
-    { name: "once it has long been drawn", first: () => loaded(reviewed, sections), then: () => mock.timers.tick(5000), want: 0 },
-    { name: "after a link to the part, in place", first: () => loaded("/acme/web/branches/x", sections).then(() => cameTo(reviewed)), then: () => scrolled.scrollTo({ top: 300 }), want: 0 },
+    { name: "once its reader scrolled", first: () => loaded(reviewed, sections), then: () => scrolled.scrollTo({ top: 300 }), want: 300 },
+    { name: "once its reader scrolled to its top", first: () => loaded(reviewed, sections), then: () => scrolled.scrollTo({ top: 0 }), want: 0 },
+    { name: "once it has long been drawn, though its part is elsewhere by then", first: () => loaded(reviewed, sections), then() { mock.timers.tick(5000); sections = () => [part("reviews", { top: 1400 })]; }, want: 900 },
+    { name: "after a link to the part, in place", first: () => loaded("/acme/web/branches/x", sections).then(() => cameTo(reviewed)), then: () => scrolled.scrollTo({ top: 300 }), want: 300 },
     { name: "but for one still opening", first: () => loaded(reviewed, sections), then() {}, want: 900 },
     { name: "but for a link to its address, which arrives there again", first: () => loaded(reviewed, sections), then: () => scrolled.scrollTo({ top: 300 }), again: () => linked(reviewed), want: 900 },
   ];
@@ -232,6 +234,43 @@ test("a page drawn again at the address shown goes to its part no more", async (
       assert.equal(scrolled.scrollTop, c.want);
     });
   }
+});
+
+test("a page drawn again that is shorter at first takes its reader back as it grows, wherever they read meanwhile", async (t) => {
+  const cases = [
+    { name: "where they were", meanwhile() {}, want: 700 },
+    { name: "where they scrolled before it showed", meanwhile: () => scrolled.scrollTo({ top: 1000 }), want: 1000 },
+    { name: "but not once they scroll it themselves", meanwhile() {}, then: () => scrolled.scrollTo({ top: 50 }), want: 50 },
+  ];
+  for (const { name, meanwhile, then = () => {}, want } of cases) {
+    await t.test(name, async (t) => {
+      t.after(() => { heldSections = null; });
+      await loaded("/acme/web/branches/x", () => [part("reviews")]);
+      scrolled.scrollTo({ top: 700 });
+      const { promise, resolve } = Promise.withResolvers();
+      heldSections = promise;
+      render();
+      for (let i = 0; i < 30; i++) await new Promise(setImmediate);
+      meanwhile();
+      scrolled.scrollHeight = 800;
+      resolve();
+      await drawn();
+      then();
+      scrolled.scrollHeight = 3000;
+      await drawn();
+      assert.equal(scrolled.scrollTop, want);
+    });
+  }
+});
+
+test("a page drawn again shows what went wrong at its top, and stays there as it grows", async () => {
+  await loaded("/acme/web/branches/x", () => [part("reviews")]);
+  scrolled.scrollTo({ top: 700 });
+  setCarried(new Error("Merged, but the branch was kept"));
+  render();
+  await drawn();
+  await drawn();
+  assert.deepEqual([main().querySelector(".notice").textContent, scrolled.scrollTop], ["Merged, but the branch was kept", 0]);
 });
 
 test("a move to a part of the page shown brings it into view and draws nothing", async (t) => {
@@ -512,13 +551,13 @@ test("a file's changes show each time the reader arrives at them, though the fil
     Object.assign(withID(parts[0], "file-2"), { top: 900 });
     return parts;
   };
-  const atIt = { showing: true, top: 900 }, leftOut = { showing: false, top: 0 };
+  const atIt = { showing: true, top: 900 }, leftOut = { showing: false, top: 0 }, leftOutAgain = { showing: false, top: 900 };
   const cases = [
     { name: "as the page opens", moves: [], want: atIt },
     { name: "on Back from another page", moves: [() => linked("/acme/web/commits"), () => cameTo(secondFile)], want: atIt },
     { name: "by another link to them", moves: [() => linked("/acme/web/commits"), () => linked(secondFile)], want: atIt },
     { name: "in place", from: changes, moves: [() => cameTo(secondFile)], want: atIt, drawnCount: 1 },
-    { name: "but not as the page draws again once it is read", moves: [() => mock.timers.tick(5000), async () => { render(); await drawn(); }], want: leftOut },
+    { name: "but not as the page draws again once it is read", moves: [() => mock.timers.tick(5000), async () => { render(); await drawn(); }], want: leftOutAgain },
     { name: "but not for another file", from: changes + "#file-1", moves: [], want: leftOut },
     { name: "but not for a file the changes don't have", from: changes + "#file-3", moves: [], want: leftOut },
   ];

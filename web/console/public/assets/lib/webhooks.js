@@ -3,6 +3,7 @@ import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { capitalized, fromNow } from "./format.js";
 import { readTagged } from "./live.js";
+import { goTo } from "./place.js";
 import { render } from "./router.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
 import { emptyCard, noticeWith, sectionHeader } from "./ui/containers.js";
@@ -94,6 +95,15 @@ function reveal(shown) {
     beneath: copyField(shown.secret, { name: "Signing secret" }) }, secondaryButton("I copied it", { onclick: () => { signedSecret = null; render(); } }));
 }
 
+// showSecret draws the page again with the signing secret of signed, a webhook the API just answered, which replaced says
+// takes another's place, and brings it into view.
+async function showSecret(signed, replaced) {
+  signedSecret = { webhook: signed.webhook, secret: signed.signingSecret, replaced };
+  await render();
+  const drawnNotice = document.querySelector("main .notice-success"); // none once the viewer left the page
+  if (drawnNotice) goTo(drawnNotice);
+}
+
 // webhookForm is the fields of a webhook, as w holds them when it is changed: its receiver's URL, the events it wants,
 // the branches and issues it watches, how its posts carry them and the headers they add, whose values are sealed, so a
 // change shows each header's name alone, with an empty value that keeps it. A header may also copy its value from a
@@ -171,9 +181,7 @@ function addWebhook(path, listed, inRepository) {
   const form = webhookForm(null, listed, inRepository);
   openDialog({ title: "Add webhook", action: "Add", body: form.body,
     submit: async () => {
-      const signed = await api("POST", path, form.value());
-      signedSecret = { webhook: signed.webhook, secret: signed.signingSecret, replaced: false };
-      await render();
+      await showSecret(await api("POST", path, form.value()), false);
     } });
 }
 
@@ -188,9 +196,7 @@ function changeWebhook(item, w, ifMatch, listed, inRepository) {
       openDialog({ title: "Make a new signing secret?", action: "Make a new secret", danger: true,
         body: h("p", {}, "The secret it has stops signing at once: its receiver must take the new one to check the posts after it."),
         submit: async () => {
-          const signed = await api("POST", item + "/signing-secret");
-          signedSecret = { webhook: signed.webhook, secret: signed.signingSecret, replaced: true };
-          await render();
+          await showSecret(await api("POST", item + "/signing-secret"), true);
         } });
     } }),
     submit: () => api("PUT", item, form.value(), ifMatch).then(render) });
