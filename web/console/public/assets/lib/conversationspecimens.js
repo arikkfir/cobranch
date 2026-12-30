@@ -128,12 +128,13 @@ const openedStates = () => [
   ["Resolved", opened(threadHeader({ title: push, people: "You and Builder", resolved: "Resolved by you", action: secondaryButton("Reopen", { size: "s" }) }), spoken(), "Reply")],
   ["New thread", opened(threadHeader({ title: "New thread" }), noConversation({ none: startsOne }, true), "Message cobranch, or @mention an agent")],
   ["No threads yet", opened(null, noConversation({ title: "cobranch", code: true, none: startsOne }), "Message cobranch, or @mention an agent")]];
-// onPage is a Conversation page's own part of the page: its heading over its threads, of which a phone shows one or all.
+// onPage is a Conversation page's own part of the page, as wide as the narrowest window that shows its threads side by
+// side: its heading over them, of which a phone shows one or all.
 function onPage() {
   const columns = conversationColumns([], listOf(), openedStates()[0][1]);
   showOnPhone(columns, true);
-  return [conversationHeading(segmentedLinks("Whose conversation, a specimen", [{ words: "Repository", note: "cobranch", glyph: "folder-git-2", href: "#", isShown: true }, { words: "Agent", note: "Builder", glyph: "bot", href: "#" }]),
-    hero("Your conversation with cobranch.", "Only you see it. Branches and issues have their own.")), columns];
+  return h("div", { class: "specimens-scrolled" }, h("div", { class: "specimens-page" }, conversationHeading(segmentedLinks("Whose conversation, a specimen", [{ words: "Repository", note: "cobranch", glyph: "folder-git-2", href: "#", isShown: true }, { words: "Agent", note: "Builder", glyph: "bot", href: "#" }]),
+    hero("Your conversation with cobranch.", "Only you see it. Branches and issues have their own.")), columns));
 }
 
 // conversationSpecimens are the family's sections on the page.
