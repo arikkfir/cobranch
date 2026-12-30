@@ -1,4 +1,5 @@
 import { consolePages, orgPages, repoPages } from "./assets.js";
+import { goToThread } from "./conversationhost.js";
 import { showMove } from "./layout.js";
 import { showFailure } from "./pagefailure.js";
 import { showConsolePage, showOrganization, showShellPage } from "./organization.js";
@@ -121,7 +122,7 @@ function route() {
   return rest ? rest.split("/").map(decode) : [];
 }
 // Back and Forward fire popstate, and so does a link to a fragment, which the browser follows by itself.
-window.addEventListener("popstate", () => { if (!goToPlace()) show("route"); });
+window.addEventListener("popstate", () => { if (!goToPlace() && !goToThread()) show("route"); });
 document.addEventListener("click", (e) => {
   const a = e.target.closest("a[data-nav]");
   if (a && !e.metaKey && !e.ctrlKey) {
