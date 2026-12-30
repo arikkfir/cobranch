@@ -17,7 +17,7 @@ import { recrumb } from "./layout.js";
 import { renderedFrame } from "./markdown.js";
 import { visiting } from "./organization.js";
 import { principal, principalParts } from "./principal.js";
-import { go, redirect } from "./router.js";
+import { go, redirect, unlessLeft } from "./router.js";
 import { remember } from "./sections.js";
 import { olderVersion, readerCounts, versionName } from "./sentences/artifacts.js";
 import { countOf } from "./sentences/words.js";
@@ -196,12 +196,12 @@ export async function showArtifact(org, main, can, id) {
   const reads = read(org, id);
   let a;
   try {
-    a = await reads.read;
+    a = await unlessLeft(reads.read);
   } catch (err) {
     if (err.status === 404 || err.status === 400) return gone(org, main);
     throw err;
   }
-  const repo = await reads.repo;
+  const repo = await unlessLeft(reads.repo);
   const orgCrumb = { label: org.name, href: base + org.slug };
   recrumb(main, repo ? [orgCrumb, { label: repo.slug, href: base + org.slug + "/" + repo.slug, code: true },
     { label: "Artifacts", href: base + org.slug + "/" + repo.slug + "/artifacts" }, { label: a.title }]
@@ -211,7 +211,7 @@ export async function showArtifact(org, main, can, id) {
   const askedVersion = Number(new URLSearchParams(location.search).get("version")) || 0, path = artifactPath(org, a);
   let v;
   try {
-    v = await api("GET", path + "/versions/" + askedVersion);
+    v = await unlessLeft(api("GET", path + "/versions/" + askedVersion));
   } catch (err) {
     if (err.status === 404 && askedVersion) return redirect(artifactPage(org, a), "version");
     throw err;

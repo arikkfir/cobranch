@@ -8,7 +8,7 @@ import { showNothing } from "./pagefailure.js";
 import { goTo } from "./place.js";
 import { busyUntil } from "./reads.js";
 import { repositoryHeading, standingReader } from "./repositoryheading.js";
-import { redirect, render } from "./router.js";
+import { redirect, render, unlessLeft } from "./router.js";
 import { forgetRepository, rememberRepository } from "./settings.js";
 import { base, carried, config, setCarried } from "./state.js";
 import { branchIcon } from "./statusicons.js";
@@ -40,7 +40,7 @@ const repoSubject = (org, repo, orgCan) => privateSubject("repo:" + org.slug + "
 export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, sub, rest) {
   let repo;
   try {
-    repo = await api("GET", "/orgs/" + org.slug + "/repos/" + encodeURIComponent(slug));
+    repo = await unlessLeft(api("GET", "/orgs/" + org.slug + "/repos/" + encodeURIComponent(slug)));
   } catch (err) {
     if (err.status !== 404) throw err;
     forgetRepository(org, slug);
@@ -49,7 +49,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
   }
   if (repo.slug !== slug) return redirect("/" + [org.slug, repo.slug, sub, ...rest].filter(Boolean).map(encodeURIComponent).join("/"));
   if (/^[1-9]\d*$/.test(sub || "") && !rest.length) {
-    const page = await numberedPage(org, repo, sub);
+    const page = await unlessLeft(numberedPage(org, repo, sub));
     if (page) return redirect(page);
   }
   if (!visiting(org)) rememberRepository(org, repo.slug);

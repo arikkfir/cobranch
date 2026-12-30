@@ -2,6 +2,7 @@ import { showArrival, startStep } from "../lib/arrival.js";
 import { answerOf, appHost, cantAsk, managesInstallation, onThisComputer, sendsTo } from "../lib/consent.js";
 import { h } from "../lib/dom.js";
 import { replaceKeeping } from "../lib/keepstate.js";
+import { unlessLeft } from "../lib/router.js";
 import { base, config, me, orgs } from "../lib/state.js";
 import { inverseButton, primaryButton, secondaryButton, showBusy, showReady } from "../lib/ui/actions.js";
 import { appAndPerson, fact, factsOf, failure, notice, panelButtons, panelForm, panelNote, well } from "../lib/ui/containers.js";
@@ -25,14 +26,14 @@ export async function showAuthorize(rest) {
   if (!me) return showSignIn();
   let read;
   try {
-    read = await fetch(config.authURL + "/authorizations/" + encodeURIComponent(token), { credentials: "include", headers: { Accept: "application/json" } });
+    read = await unlessLeft(fetch(config.authURL + "/authorizations/" + encodeURIComponent(token), { credentials: "include", headers: { Accept: "application/json" } }));
   } catch {
     return showCantAsk("internal");
   }
   if (read.status === 401) return showSignIn();
   if (read.status === 404) return showCantAsk("expired");
   if (!read.ok) return showCantAsk("internal");
-  showConsent(token, await read.json());
+  showConsent(token, await unlessLeft(read.json()));
 }
 
 // showCantAsk says why Cobranch can't ask the viewer about an app, by the Auth server's code.

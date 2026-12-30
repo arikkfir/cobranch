@@ -13,7 +13,7 @@ import { ago, cantStart, cantStartText, capitalized, separated, shownTask, whenE
 import { recrumb } from "./layout.js";
 import { principal } from "./principal.js";
 import { repoLinks } from "./repository.js";
-import { redirect } from "./router.js";
+import { redirect, unlessLeft } from "./router.js";
 import { base, follows } from "./state.js";
 import { placeParts, transcriptCard, turnsOf } from "./transcript.js";
 import { dangerButton, link, secondaryButton } from "./ui/actions.js";
@@ -51,7 +51,7 @@ export async function showTask(org, main, can, agentID, number) {
   const path = "/orgs/" + org.slug + "/tasks/" + encodeURIComponent(number);
   let t;
   try {
-    t = await api("GET", path);
+    t = await unlessLeft(api("GET", path));
   } catch (err) {
     if (err.status !== 404 && err.status !== 400) throw err;
     return main.replaceChildren(emptyCard("sparkles", "No such task", "There is no task #" + number + " in " + org.name + ", or you may not see it."));

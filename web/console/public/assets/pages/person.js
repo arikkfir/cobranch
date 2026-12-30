@@ -1,5 +1,5 @@
 import { api } from "../lib/api.js";
-import { redirect } from "../lib/router.js";
+import { redirect, unlessLeft } from "../lib/router.js";
 import { base } from "../lib/state.js";
 import { link } from "../lib/ui/actions.js";
 import { card, emptyCard, fact, factsOf, pageHeader } from "../lib/ui/containers.js";
@@ -16,10 +16,10 @@ export const crumbs = ({ rest }) => [{ label: "@" + rest[0] }];
 // organization, in place of the address.
 export async function draw({ main, rest }) {
   const username = rest[0];
-  const holder = !username ? null : await api("GET", "/principals/" + encodeURIComponent(username)).catch((err) => {
+  const holder = !username ? null : await unlessLeft(api("GET", "/principals/" + encodeURIComponent(username)).catch((err) => {
     if (err.status === 404) return null;
     throw err;
-  });
+  }));
   const org = holder && holder.organizations[0];
   if (holder && holder.kind === "agent" && org) return redirect("/" + org.slug + "/agents/" + holder.id);
   if (!holder || holder.kind !== "user") return main.replaceChildren(nobody(username));

@@ -1,5 +1,5 @@
 import { api } from "../../lib/api.js";
-import { redirect } from "../../lib/router.js";
+import { redirect, unlessLeft } from "../../lib/router.js";
 import { emptyCard } from "../../lib/ui/containers.js";
 
 // Tasks: the addresses tasks had before each moved under its agent (lib/task.js), kept for the links that name them,
@@ -16,7 +16,7 @@ export default async function show({ org, main, sub }) {
   }
   let t;
   try {
-    t = await api("GET", "/orgs/" + org.slug + "/tasks/" + encodeURIComponent(sub));
+    t = await unlessLeft(api("GET", "/orgs/" + org.slug + "/tasks/" + encodeURIComponent(sub)));
   } catch (err) {
     if (err.status !== 404 && err.status !== 400) throw err;
     return main.replaceChildren(emptyCard("sparkles", "No such task", "There is no task #" + sub + " in " + org.name + ", or you may not see it."));

@@ -2,7 +2,7 @@ import { api } from "../lib/api.js";
 import { h } from "../lib/dom.js";
 import { continueOnGitHub, forgetMirror, pendingMirror, repositoryPath } from "../lib/github.js";
 import { icon } from "../lib/icons.js";
-import { go, redirect } from "../lib/router.js";
+import { go, redirect, unlessLeft } from "../lib/router.js";
 import { base } from "../lib/state.js";
 import { primaryButton, secondaryButton } from "../lib/ui/actions.js";
 import { card, listOf, listRow, notice, pageHeader } from "../lib/ui/containers.js";
@@ -46,7 +46,7 @@ export default async function show({ main, rest }) {
   main.replaceChildren(pageHeader({ title: "Adding the mirror", description: "GitHub sent you back: Cobranch now makes " + remoteName(pending) + " the mirror of " + org.slug + "/" + slug + "." }),
     card({}, listOf(listRow({ lead: icon("loader-circle"), title: "Asking GitHub who you are, whether you administer " + pending.github + ", and whether Cobranch's GitHub App covers it", wrapped: true }))));
   try {
-    await api("POST", repositoryPath(pending.repository) + "/mirrors", { ...pending.mirror, host: "github", githubCode: back.code });
+    await unlessLeft(api("POST", repositoryPath(pending.repository) + "/mirrors", { ...pending.mirror, host: "github", githubCode: back.code }));
   } catch (err) {
     return showRefused(main, pending, err.message, !err.code || retryable.has(err.code));
   }

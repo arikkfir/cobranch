@@ -11,7 +11,7 @@ import { issueCan, issueChoices, issueItem } from "./issues.js";
 import { recrumb } from "./layout.js";
 import { drawAgain, followLists } from "./live.js";
 import { visiting } from "./organization.js";
-import { go, redirect } from "./router.js";
+import { go, redirect, unlessLeft } from "./router.js";
 import { remember } from "./sections.js";
 import { base } from "./state.js";
 import { secondaryButton } from "./ui/actions.js";
@@ -39,7 +39,7 @@ export async function showIssue(org, main, can, identifier, { viewID = "all", me
   if (!number) return redirect("/" + org.slug + "/issues");
   let read, choices;
   try {
-    [read, choices] = await Promise.all([readIssue(org, number[1], !visiting(org)), issueChoices(org)]);
+    [read, choices] = await unlessLeft(Promise.all([readIssue(org, number[1], !visiting(org)), issueChoices(org)]));
   } catch (err) {
     if (err.status !== 404) throw err;
     return main.replaceChildren(emptyCard("circle-dot", "No such issue",
