@@ -152,8 +152,8 @@ repositories and tag `dev`:
 
 ```bash
 docker build --build-arg VERSION=dev -t registry.example.com/cobranch:dev .
-docker build -t registry.example.com/cobranch-console:dev web/console
-docker build -t registry.example.com/cobranch-back-office:dev -f web/back-office/Dockerfile web
+docker build -t registry.example.com/cobranch-console:dev -f web/console/Dockerfile .
+docker build -t registry.example.com/cobranch-back-office:dev -f web/back-office/Dockerfile .
 docker push registry.example.com/cobranch:dev && docker push registry.example.com/cobranch-console:dev
 docker push registry.example.com/cobranch-back-office:dev
 ```
@@ -161,7 +161,7 @@ docker push registry.example.com/cobranch-back-office:dev
 Image `cobranch-opencode` is needed by an installation with agents, whose every task runs on it:
 
 ```bash
-docker build -t registry.example.com/cobranch-opencode:dev opencode
+docker build -t registry.example.com/cobranch-opencode:dev -f opencode/Dockerfile .
 docker push registry.example.com/cobranch-opencode:dev
 ```
 

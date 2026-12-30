@@ -52,7 +52,7 @@ The export doesn't read paint and grid styles, a text style's decoration, an eff
 
 The typefaces themselves, Inter and JetBrains Mono, are served with the Console (`public/assets/fonts.css`).
 
-The Back-office draws with the same files: its image is built from `web/` and takes `tokens.css`, `fonts.css`, `fonts/` and `lib/brand.js` from the Console's (`web/back-office/Dockerfile`), so it needs no export of its own.
+The Back-office draws with the same files: its image takes `tokens.css`, `fonts.css`, `fonts/` and `lib/brand.js` from the Console's (`web/back-office/Dockerfile`), so it needs no export of its own.
 
 ## Pictures of the pages
 
