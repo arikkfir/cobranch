@@ -19,6 +19,9 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.IntersectionObserver = class { observe() {} unobserve() {} };
 globalThis.CSS = { escape: (s) => s };
 globalThis.addEventListener = globalThis.removeEventListener = () => {};
+// The conversation's composer marks code in its text (lib/codemarks.js), which reads a textarea's own value.
+globalThis.HTMLTextAreaElement = class { get value() { return this.text || ""; } set value(v) { this.text = v; } setRangeText() {} };
+globalThis.requestAnimationFrame = () => 0;
 // lib/router.js reports page views every 30 seconds, and the timer would keep this test running.
 globalThis.setInterval = () => 0;
 
@@ -185,6 +188,17 @@ test("a read of an issue that fails says why, and leaves another issue's comment
       assert.equal(readCount > count, c.triedAgain);
     });
   }
+});
+
+test("Comments opens the conversation on the issue the panel shows", async (t) => {
+  t.after(() => setOpen(true));
+  setOpen(false);
+  issues = [issueOf(2)];
+  const { el } = await shown([2]);
+  assert.equal(conversationElement().hidden, true);
+  el.querySelector('[aria-label="Comments"]').click();
+  assert.equal(conversationElement().hidden, false);
+  assert.equal(conversationTitle(), "ACME-2");
 });
 
 test("a part of the panel whose issue changed elsewhere stays in place", async () => {
