@@ -46,6 +46,7 @@
 .hero-m .hero-rest { font: var(--text-title-large-medium); letter-spacing: var(--text-title-large-medium-tracking); }
 .hero-rest-waits { color: var(--color-status-warning-fg); }
 .hero .hero-rest-toned { color: var(--tone-fg); font: inherit; letter-spacing: inherit; }
+.hero-lead-toned { color: var(--tone-fg); }
 .hero-title code { color: inherit; }
 .hero-m > .hero-title code { font: var(--text-code-title-large-bold); letter-spacing: var(--text-code-title-large-bold-tracking); }
 .hero-under { max-width: 720px; margin: 0; color: var(--color-fg-muted); font: var(--text-lead-regular); letter-spacing: var(--text-lead-regular-tracking); }

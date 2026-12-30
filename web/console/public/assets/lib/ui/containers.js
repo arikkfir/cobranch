@@ -67,11 +67,11 @@ export const sectionHeader = (title, description, ...actions) => h("header", { c
 
 // hero is a Hero, the one sentence that an area opens with, which is its page's title: what is true now, then the rest of
 // it, muted, or with waits in the warning's ink, where the rest waits for the viewer, or in tone, where it says how the
-// thing that the page is about stands. over is the line over it, when and where, under a line on what else there is, actions
+// thing that the page is about stands; leadTone has the first words in a tone, in the rest's stead. over is the line over it, when and where, under a line on what else there is, actions
 // are what can be done about it, under it, and end what makes one more of what the page lists, at its end. One with nothing
 // more to say has no rest. size is l, or m for the page of one thing among others, such as an environment or a file.
-export const hero = (now, rest, { over, under, waits = false, tone, actions, end, size = "l" } = {}) => h("header", { class: "hero" + (size === "m" ? " hero-m" : "") + (end ? " hero-ended" : "") }, over ? h("p", { class: "hero-over" }, over) : null,
-  h("h1", { class: "hero-title" }, now, rest ? [" ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") + (tone ? " hero-rest-toned tone-" + tone : "") }, rest)] : null),
+export const hero = (now, rest, { over, under, waits = false, leadTone, tone, actions, end, size = "l" } = {}) => h("header", { class: "hero" + (size === "m" ? " hero-m" : "") + (end ? " hero-ended" : "") }, over ? h("p", { class: "hero-over" }, over) : null,
+  h("h1", { class: "hero-title" }, leadTone ? h("span", { class: "hero-lead-toned tone-" + leadTone }, now) : now, rest ? [" ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") + (tone ? " hero-rest-toned tone-" + tone : "") }, rest)] : null),
   under ? h("p", { class: "hero-under" }, under) : null, actions ? h("div", { class: "hero-actions" }, actions) : null, end);
 
 // pageHero is all that a page says when it has nothing else to show: a Hero, over what can be done about it, Buttons of

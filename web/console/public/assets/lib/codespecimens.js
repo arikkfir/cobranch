@@ -12,7 +12,7 @@ import { renderedFrame } from "./markdown.js";
 import { section, states } from "./specimens.js";
 import { ghostButton, iconButton, link, primaryButton } from "./ui/actions.js";
 import { blameCell, changedFile, changedFiles, codeLines, commitStop, commitStops, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads,
-  fileCard, fileDocument, fileEditor, fileLink, filePicture, fileText, foldDiffCard, logBlock, logLine, logNote, logText, pickCommitStop, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid,
+  fileCard, fileDocument, fileEditor, fileLink, filePicture, fileText, findLine, foldDiffCard, logBlock, logCard, logFind, logFold, logLine, logNote, logText, pickCommitStop, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid,
   terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow } from "./ui/code.js";
 import { card, cardBody, emptyState } from "./ui/containers.js";
 import { checkbox, option, textArea } from "./ui/forms.js";
@@ -59,6 +59,13 @@ const treeRows = () => tree([treeRow("up", { href: "#", name: ".." }),
   treeRow("folder", { href: "#", name: "console", message: { href: "#", words: "Keep a page's scroll when it draws again" }, when: { words: "yesterday" } }),
   treeRow("file", { href: "#", name: "README.md", message: { href: "#", words: "Say where the pages live" }, when: { words: "2 weeks ago" } }),
   treeRow("submodule", { name: "theme @ 41d0b6e", message: { href: "#", words: "Pin the docs' theme" }, when: { words: "3 weeks ago" } })]);
+
+// foundLines are lines of a log that hold what its reader looks for, the first the one they are at.
+function foundLines() {
+  const lines = ["=== RUN   TestPushStream", "--- FAIL: TestPushStream (0.41s)"].map((text, i) => logLine(34 + i, [{ text }]));
+  lines.forEach((line, i) => findLine(line, true, i === 0));
+  return logBlock(...lines);
+}
 
 // A line of a change, by its kind, with the words of it that changed, and what a comment button calls on this page.
 const context = (n, text, noNewline) => ({ kind: "context", oldLine: n, newLine: n, text, noNewline });
@@ -249,13 +256,16 @@ export const codeSpecimens = () => [
       ["Away", h("div", { class: "diff-parts" }, ground(awayThreads()))], ["Reply drafted", h("div", { class: "diff-parts" }, ground(diffLines([thread({ reply: "The test holds it for a hash of another length too." })])))],
       ["At rest", ground(diffLines([writtenThread()]))], ["Draft", ground(diffLines([diffDraft(draft("Say why an hour, where the grace is set."))]))])),
   section("Logs and terminals", "A log's line starts with how long its step had run, or with its number, and keeps the colours of its own codes: red for danger, green for success, yellow for warning, and blue, cyan and magenta for info, since violet means an agent. What an agent did in its task shows as in a terminal: its commands with what they printed, and anything else between them.",
-    [["Log line", "logBlock() logLine() logNote()"], ["Terminal step", "terminal() terminalCommand() terminalThought() terminalSaid() terminalCall() terminalSubagent()"]],
+    [["Log line", "logBlock() logLine() logNote() findLine()"], ["Log fold", "logFold()"], ["Log card", "logCard() logFind()"], ["Terminal step", "terminal() terminalCommand() terminalThought() terminalSaid() terminalCall() terminalSubagent()"]],
     () => states(["Log line", ground(logBlock(logLine("0:14", [{ text: "go test -race ./..." }]),
       logLine("0:27", [{ text: "ok", style: { tone: "success" } }, { text: "   cobranch.dev/internal/services/auth  1.204s" }, { text: "   (cached)", style: { tone: "muted" } }]),
       logLine("0:29", [{ text: "warn", style: { tone: "warning" } }, { text: "   no answer yet, trying again", style: { italic: true } }, { text: "   " }, { text: "https://status.example", style: { tone: "info", underline: true } }]),
       logLine("1:32", [{ text: "--- FAIL: TestAcknowledgeAfterStatus (0.42s)", style: { tone: "danger", bold: true } }]),
       logLine("1:32", [{ text: "    worker_test.go:88: the push was acknowledged 214 ms before its status was recorded, want after: the client saw a branch that had not moved yet" }])))],
       ["Numbered", ground(logBlock(logLine(128, [{ text: "google_cloud_run_v2_service.web: Modifying... [id=projects/acme/web]" }])))],
+      ["Found", ground(foundLines())], ["Log fold", ground(logBlock(logFold("Show the 1,168 lines before these", () => {}), logLine(1169, [{ text: "FAIL" }])))],
+      ["Log card", logCard("test", "Failed after 1 min 05 s \u00b7 exited 1", [logFind("1 of 2", [iconButton("chevron-up", "The line found before"), iconButton("chevron-down", "The next line found")], () => {}, { value: "PushStream" }), ghostButton("Times", { size: "s", "aria-pressed": "false" }),
+        ghostButton("Whole log", { size: "s", glyph: "external-link", href: "#" })], foundLines())],
       ["No log", ground(logBlock(logNote("This installation keeps no logs: it has no object store for them.")))],
       ["Terminal step", ground(agentSteps())])),
   section("Documents", "A written document, in a frame of its own that runs nothing: a README, a page, an artifact, the description of an issue or a branch. A change marks what it did on the document itself, and a mermaid block shows as its diagram, which opens at full size when its document shrinks it.",

@@ -11,7 +11,7 @@ import { section, states } from "./specimens.js";
 import { ghostButton, iconButton, secondaryButton, valueButton } from "./ui/actions.js";
 import { card } from "./ui/containers.js";
 import { actionsCell, actionsColumn, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell,
-  draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, historyOf, historyStep, issueCard, limitTone, lineOfStops, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps, part,
+  draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, historyOf, historyStep, issueCard, limitTone, lineOfStops, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps, outcomes, part,
   partsOf, pickedCardClass, rail, shareMeter, stopRow, stopRows, table, tableBody, tableRow, takingCellClass, tickCell, tickColumn, timeCell } from "./ui/data.js";
 import { checkbox } from "./ui/forms.js";
 import { agentAvatar, personAvatar, unclaimedAvatar } from "./ui/people.js";
@@ -139,6 +139,10 @@ const cards = [["Card", {}], ["Pointed at", { "data-held": "hover" }], ["Picked"
   ["Unassigned", {}, { marks: [], branches: [], person: unclaimedAvatar(null, { alone: true }) }], ["Epic", {}, { head: [epicIcon({ kind: "epic" }), issueKey("KF-64")], subject: "What agents cost", marks: [], branches: [], progress: progressMeter({ deliveredCount: 3, issueCount: 8 }) }],
   ["Every property", {}, everyProperty]];
 
+// lastRuns are how the last runs of a job went, attrs the second one's.
+const lastRuns = (attrs = {}) => outcomes("How the last runs of ci/test went, the latest last", [["success", "passed"], ["success", "passed"], ["neutral", "was cancelled"], ["success", "passed"], ["info", "runs"], ["danger", "failed"]]
+  .map(([tone, went], i) => ({ tone, says: "#" + (1479 + i) + " " + went, href: "#", selected: i === 5, ...(i === 1 ? attrs : {}) })));
+
 // dataSpecimens are the family's sections on the page.
 export const dataSpecimens = () => [
   section("Lines", "Steps in their order, and how far they are. A stop's disc says its state, by its colour, its icon and a word for assistive technology, and a stop that has a page of its own is a link to it. In a row of a list the line is one picture of dots, which says all of its stops.",
@@ -171,6 +175,9 @@ export const dataSpecimens = () => [
       historyStep({ state: "failed", title: "Move the queue to its own worker", href: "#", code: h("a", { href: "#" }, "9f3c2e1"), words: "copying images failed yesterday · #214 · push", took: "1 min 05 s" }),
       historyStep({ state: "past", title: "Rotate the signing keys", href: "#", code: h("code", {}, "e41b6a2"), words: "2 days ago · #213 · Noa Levi", took: "24 s" }),
       historyStep({ state: "never", title: "Name the release", href: "#", code: h("code", {}, "77ab0d3"), words: "cancelled 3 days ago · #212 · push" })]))])),
+  section("Outcomes", "How the latest of one thing went, such as the runs of a job, oldest first: a mark each, in the colour of how it went, that says so under the pointer and opens it. The one that the page is about is taller.",
+    [["Outcome", "outcomes()"]],
+    () => states(["Default", lastRuns()], ["Hover", lastRuns({ "data-held": "hover" })], ["Focus", lastRuns({ "data-held": "focus" })])),
   section("Steps", "What to do in order, in an MDX page or an issue's description. Each step's number sits in a disc, with a line down to the next.", [["Step", "numberedSteps()"]],
     () => ground(numberedSteps([["Read the plan", "It lists every object that the delivery will change."], ["Apply the plan", "The delivery starts by itself once it is approved."]]
       .map(([title, says]) => [h("p", { class: "specimens-title" }, title), h("p", { class: "muted-paragraph" }, says)])))),

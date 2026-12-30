@@ -115,6 +115,8 @@ for (const { name, drawn, markup } of [
   { name: "a Hero", drawn: hero("Two branches wait.", "Everything else moves."),
     markup: `<header class="hero"><h1 class="hero-title">Two branches wait. <span class="hero-rest">Everything else moves.</span></h1></header>` },
   { name: "a Hero of one thing among others, with nothing more to say", drawn: hero("rotate.go changed today.", null, { size: "m" }), markup: '<header class="hero hero-m"><h1 class="hero-title">rotate.go changed today.</h1></header>' },
+  { name: "a Hero whose first words say how its one thing went, in a tone", drawn: hero("test failed.", "Exited 1.", { size: "m", leadTone: "danger" }),
+    markup: `<header class="hero hero-m"><h1 class="hero-title"><span class="hero-lead-toned tone-danger">test failed.</span> <span class="hero-rest">Exited 1.</span></h1></header>` },
   { name: "a Hero whose rest waits for the viewer, under a line, with actions", drawn: hero("Production runs.", "Its next delivery waits.", { over: "storefront", waits: true, actions: [retry(), null] }),
     markup: `<header class="hero"><p class="hero-over">storefront</p><h1 class="hero-title">Production runs. <span class="hero-rest hero-rest-waits">Its next delivery waits.</span></h1><div class="hero-actions">${retry().outerHTML}</div></header>` },
   { name: "a Cover of what its viewer can't open", drawn: cover("listed"), markup: `<div class="cover cover-listed" aria-hidden="true"><span class="cover-lock">${glyph("lock")}</span></div>` },

@@ -17,6 +17,9 @@ import { searchField } from "../../lib/ui/forms.js";
 import { menuButton, menuDivider, menuItem } from "../../lib/ui/overlay.js";
 
 export const nav = { label: "Jobs", order: 20 };
+// A run's page has a title of its own, how the run stands, so the repository's heading stays out of it.
+export const heading = (rest) => !rest.length;
+export const hint = "Ask why a job failed, or what it does";
 export const accepts = (rest) => rest.length <= 1;
 // crumbs name the Jobs list, or a run by its number until its page reads its job's name.
 export const crumbs = ({ rest }) => [{ label: rest.length ? "#" + rest[0] : "Jobs" }];

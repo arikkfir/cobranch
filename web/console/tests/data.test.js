@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
-import { actionsCell, actionsColumn, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell, figure, groupRow, issueCard, limitTone, lineOfStops, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps, rail, shareMeter, table, tableBody,
+import { actionsCell, actionsColumn, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell, figure, groupRow, issueCard, limitTone, lineOfStops, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps, outcomes, rail, shareMeter, table, tableBody,
   tableRow, tickCell, tickColumn, timeCell } from "../public/assets/lib/ui/data.js";
 
 const glyph = (name, label) => icon(name, label).outerHTML.replace(/ style="[^"]*"/, "");
@@ -48,6 +48,10 @@ for (const { name, drawn, markup } of [
   { name: "a mini Line of stops, one picture that says them all", drawn: lineOfStops("#412", [{ state: "done", word: "Push" }, { state: "failed", says: "ci/test failed", word: "Checks" }, { state: "next", word: "Live" }], { size: "mini" }),
     markup: `<span class="line-of-stops line-of-stops-mini" role="img" aria-label="#412: Push, Done; Checks, ci/test failed; Live, Not started"><span class="line-stop line-stop-mini line-stop-done"></span>` +
       `<span class="line-stop line-stop-mini line-stop-failed"></span><span class="line-stop line-stop-mini line-stop-next"></span></span>` },
+  { name: "how the last of something went, one of them the page's own", drawn: outcomes("The last runs of test", [{ tone: "success", says: "#6 passed", href: "/6" }, { tone: "danger", says: "#7 failed", selected: true, href: "/7" }], { class: "strip" }),
+    markup: `<ol class="outcomes strip" aria-label="The last runs of test"><li><a class="outcome outcome-success" aria-label="#6 passed" title="#6 passed" data-nav="" href="/6"></a></li>` +
+      `<li><a class="outcome outcome-danger" aria-label="#7 failed" title="#7 failed" aria-current="true" data-nav="" href="/7"></a></li></ol>` },
+  ...["info", "neutral"].map((tone) => ({ name: "an Outcome in the tone " + tone, drawn: outcomes("Runs", [{ tone, says: "#8", href: "/8" }]), markup: `<ol class="outcomes" aria-label="Runs"><li><a class="outcome outcome-${tone}" aria-label="#8" title="#8" data-nav="" href="/8"></a></li></ol>` })),
   { name: "numbered steps, which their list counts", drawn: numberedSteps(["Push the branch.", "Turn on auto-merge."], { class: "setup" }),
     markup: `<div class="steps setup"><ol><li>Push the branch.</li><li>Turn on auto-merge.</li></ol></div>` },
   { name: "a Rail, with a person's branch and an agent's", drawn: rail("Open branches of api", [{ name: "Checks", branches: [branch, { ...branch, state: "ready", reason: "Ready", agent: true }] }, { name: "Queue", branches: [] }], { state: "live", words: "Live 1 h ago" }),

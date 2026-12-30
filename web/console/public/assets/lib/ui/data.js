@@ -67,6 +67,11 @@ export const part = ({ glyph, name, href, kind, mark, why, amount, standing, ...
   h("div", {}, h("div", { class: "part-line" }, h(href ? "a" : "span", { class: "part-name", href, "data-nav": href ? "" : null }, name), h("span", { class: "part-kind" }, kind), mark), why ? h("p", { class: "part-why" }, why) : null),
   amount ? h("span", { class: "part-amount" }, amount) : null, h("span", { class: "part-standing" }, standing));
 
+// outcomes are how the latest of what label names went, oldest first, an Outcome each, a link in the tone of how it went:
+// says is all that it says, and the one that the page is about is selected, and taller.
+export const outcomes = (label, marks, { class: layoutClass } = {}) => h("ol", { class: classes("outcomes", layoutClass), "aria-label": label }, marks.map(({ tone, says, selected = false, ...attrs }) =>
+  h("li", {}, h("a", { class: "outcome outcome-" + tone, "aria-label": says, title: says, "aria-current": selected ? "true" : null, "data-nav": "", ...attrs }))));
+
 // historyOf is what a thing went through, newest first, each a History step (historyStep), on a line. label names it.
 export const historyOf = (label, steps) => h("ol", { class: "history", "aria-label": label }, steps);
 

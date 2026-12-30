@@ -174,6 +174,7 @@ export const containerSpecimens = () => [
     () => states(["Hero", hero("Two branches wait for your review.", "Everything else moves by itself.", { over: "Good morning, Noa · Friday, 26 June" })],
       ["Hero, the rest waits", hero("Production runs 8d10c4e.", "Its next delivery waits for a yes.", { over: "storefront · main", waits: true, actions: [primaryButton("Review the plan", { size: "m" }), secondaryButton("Open the delivery", { size: "m" })] })],
       ["Hero, M", hero("rotate.go changed 2 hours ago.", "Noa Levi: keep the old key alive until its grace ends.", { size: "m" })],
+      ["Hero, M, toned", hero("ci/test failed after 2 min 14 s.", "1 of 49 tests failed.", { size: "m", leadTone: "danger", end: primaryButton("Run it again", { size: "l", glyph: "refresh-cw" }) })],
       ["Hero, medium, for one thing among others", hero([h("code", {}, "production"), " runs ", h("code", {}, "8d10c4e"), "."], "It is healthy.", { size: "m", under: "Two other environments are live, and one is being delivered.", tone: "success" })],
       ["Hero, all that a page says", pageHero("Cobranch doesn’t answer.", "It has tried for 40 seconds, and tries again by itself.", primaryButton("Try now", { size: "l", glyph: "refresh-cw" }), "Next try in 8 seconds")],
       ["Hero, with what makes one more", hero("Twenty-one artifacts by people and agents.", "Six are new this week.", { end: primaryButton("Add an artifact", { size: "m", glyph: "plus" }) })],

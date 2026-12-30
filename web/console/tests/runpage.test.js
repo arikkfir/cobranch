@@ -1,0 +1,188 @@
+// Tests of a run's own page (lib/run.js, lib/runside.js): what it shows of a run in each state to whom, what it offers,
+// which step's log it opens, what stands beside it, and how it follows a run that hasn't ended. What it says is in
+// tests/runpagesentences.test.js. Run with `node --test web/console/tests/`.
+import assert from "node:assert/strict";
+import { beforeEach, test } from "node:test";
+import { answers, asked, settled, statuses } from "./support/shell.js";
+
+const { default: page, heading, hint } = await import("../public/assets/pages/repo/runs.js");
+const { expiry } = await import("../public/assets/lib/runside.js");
+const { setConfig } = await import("../public/assets/lib/state.js");
+setConfig({ restURL: "https://api.test" });
+
+const path = "/orgs/acme/repos/web", root = "/acme/web", sha = "e41b6a2".padEnd(40, "0");
+const at = { runs: () => root + "/runs", run: (number) => root + "/runs/" + number, commit: (id) => root + "/commit/" + id, tree: (ref) => root + "/tree/" + ref, branchPage: (name) => root + "/branches/" + name, branchIcon: () => "git-branch" };
+const ago = (secondCount) => new Date(Date.now() - secondCount * 1000 - 200).toISOString();
+const ended = ["succeeded", "failed", "cancelled"];
+const pod = { name: "ci/test", kind: "pod", on: { push: {} }, permissions: ["repo.read"], checkout: true, pod: { containers: [{ name: "test", image: "golang:1.27", resources: { requests: { cpu: "2" } } }] } };
+const run = (state, more) => ({ number: 40, ref: "refs/heads/feature/a", sha, state, reason: "", trigger: { kind: "push" }, causedBy: { displayName: "Noa Levi" }, attempt: 1, job: { displayName: "ci/test" }, definition: pod, queuedAt: ago(300), startedAt: state === "waiting" || state === "queued" ? undefined : ago(290),
+  stepsStartedAt: ended.includes(state) ? ago(290) : undefined, endedAt: ended.includes(state) ? ago(225) : undefined, ...more });
+const step = (name, state, more) => ({ name, state, exitCode: 0, reason: "", ...(state === "waiting" ? {} : { startedAt: ago(290) }), ...(state === "succeeded" || state === "failed" ? { endedAt: ago(225) } : {}), ...more });
+
+// passes are the runs of the job that passed on main, which the page asks for beside the job's last ones, and stream is
+// what a run that hasn't ended sends. The shell's API answers by path alone, so these are answered here.
+let passes = [], stream = null;
+const { fetch } = globalThis;
+globalThis.fetch = (url, options) => {
+  const { pathname, searchParams } = new URL(url);
+  if (pathname.endsWith("/runs") && searchParams.get("state") === "succeeded") return Promise.resolve({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({ runs: passes }) });
+  if (pathname.endsWith("/log-stream") && stream) return Promise.resolve({ status: 200, ok: true, headers: { get: () => null }, body: new Blob([stream]).stream() });
+  return fetch(url, options);
+};
+
+beforeEach(() => {
+  for (const held of [answers, statuses]) for (const key of Object.keys(held)) delete held[key];
+  asked.length = 0;
+  passes = [];
+  stream = null;
+  location.search = "";
+});
+
+// answer has the API answer r, with its steps, the logs that it kept, its artifacts and its job's last runs.
+function answer(r, { steps = [], logs = [], artifacts = [], runs = [r], branch = { name: "feature/a", number: 7 } } = {}) {
+  const runPath = path + "/runs/" + r.number;
+  Object.assign(answers, { [runPath]: r, [runPath + "/steps"]: { steps }, [runPath + "/logs"]: { logs }, [runPath + "/artifacts"]: { artifacts }, [path + "/runs"]: { runs },
+    [path + "/commits/" + sha]: { sha, message: "Rotate the keys\n\nThey are old." }, ...(branch ? { [path + "/branches/" + encodeURIComponent("feature/a")]: branch } : {}) });
+}
+
+// shown is the page of a run, for someone who holds permissions, with what its breadcrumbs say.
+async function shown(permissions = ["org.read", "repo.read", "jobs.run", "agents.assign"], number = 40) {
+  const crumbs = [], may = (permission) => permissions.includes(permission);
+  const [el] = await page({ org: { slug: "acme" }, repo: { slug: "web", visibility: "private" }, path, root, at, rest: [String(number)], orgCan: may, can: may, fail: assert.fail, recrumb: (now) => crumbs.push(...now.map(({ label, href }) => label + (href ? " \u2192 " + href : ""))), follow() {}, nameCrumb() {} });
+  document.body.replaceChildren(el);
+  return { el, crumbs };
+}
+const words = (el, selector) => [...el.querySelectorAll(selector)].map((one) => one.textContent);
+const buttons = (el, selector) => words(el, selector + " .button");
+const go = (search) => { location.search = search; };
+
+test("the page of a run has a sentence of its own for a title, and the list of them has not", () => {
+  assert.deepEqual([[], ["40"]].map(heading), [true, false]);
+  assert.equal(hint, "Ask why a job failed, or what it does");
+});
+
+test("a run that isn't there says so", async () => {
+  const { el } = await shown(undefined, 99);
+  assert.equal(el.querySelector("h1").textContent, "No run #99");
+  assert.equal(el.querySelector("a").getAttribute("href"), "/acme/web/runs");
+});
+
+test("a run that failed says why, opens the log that says so, and offers what helps", async () => {
+  const lines = Array.from({ length: 100 }, (_, i) => "line " + (i + 1)).join("\n") + "\n";
+  answer(run("failed", { reason: "container test exited with code 1" }), {
+    steps: [step("clone", "succeeded"), step("test", "failed", { exitCode: 1, reason: "Error" }), step("artifacts", "waiting")],
+    logs: [{ container: "clone", text: "cloned\n", times: [] }, { container: "test", text: lines, times: [] }], artifacts: [{ name: "report", sizeBytes: 3 << 20, held: true }],
+    runs: [run("failed"), run("succeeded", { number: 39, ref: "refs/heads/main" })],
+  });
+  passes = [run("succeeded", { number: 39, ref: "refs/heads/main", endedAt: ago(7200) })];
+  const { el, crumbs } = await shown();
+  assert.deepEqual(crumbs, ["web \u2192 /acme/web", "#7 feature/a \u2192 /acme/web/branches/feature/a", "ci/test #40"]);
+  assert.equal(el.querySelector("h1").textContent, "ci/test failed after 1 min 05 s. Container test exited with code 1. The same job passed on main 2 hours ago.");
+  assert.deepEqual(words(el, ".hero-lead-toned.tone-danger"), ["ci/test failed after 1 min 05 s."]);
+  assert.deepEqual(buttons(el, ".run-actions"), ["Run it again"]);
+  assert.ok(el.querySelector(".run-actions .button").className.includes("button-primary"), "what helps leads");
+  assert.deepEqual(words(el, ".line-stop-word"), ["Queued", "clone", "test", "artifacts"]);
+  assert.deepEqual(words(el, "[aria-current=true] .line-stop-word"), ["test"]);
+  assert.equal(el.querySelector(".log-card-name").textContent + ": " + el.querySelector(".log-card-words").textContent, "test: Failed after 1 min 05 s \u00b7 exited 1");
+  assert.deepEqual([words(el, ".log-fold"), words(el, ".log-text").length, words(el, ".log-text").at(-1)], [["Show the 60 lines before these"], 40, "line 100"]);
+  assert.match(el.querySelector(".notice").textContent, /An agent can fix it.*It reads this log, and works on feature\/a until ci\/test passes\./);
+  assert.deepEqual(words(el, ".run-side h2"), ["What ran", "This step\u2019s container", "This job\u2019s last 2 runs", "What it left"]);
+  assert.match(el.querySelector(".run-side").textContent, /Rotate the keys/);
+  assert.deepEqual([...el.querySelectorAll(".outcome")].map((one) => one.getAttribute("href") + (one.getAttribute("aria-current") ? ", this one" : "")), ["/acme/web/runs/39", "/acme/web/runs/40, this one"]);
+  const [report, logs] = el.querySelectorAll(".run-side a.list-row");
+  assert.deepEqual([report.getAttribute("href"), report.getAttribute("download")], ["https://api.test/v1" + path + "/runs/40/artifacts/report/content", "report.tar"]);
+  assert.match(report.textContent, /report.*3\.0 MiB \u00b7 kept while delivered/);
+  assert.match(logs.textContent, /ci-test-40\.log.*Every step\u2019s log, in one file/);
+});
+
+test("who is offered an agent, and to run it again", async (t) => {
+  const steps = [step("test", "failed", { exitCode: 1 })], later = run("succeeded", { number: 41 });
+  const cases = [
+    { name: "a member", notice: true, actions: ["Run it again"] },
+    { name: "a member who gives no work to agents", permissions: ["org.read", "repo.read", "jobs.run"], notice: false, actions: ["Run it again"] },
+    { name: "a visitor", permissions: [], notice: false, actions: [] },
+    { name: "a member, once the job ran again", runs: [later, run("failed")], notice: false, actions: ["Run it again"] },
+    { name: "a member, once the branch is gone", branch: null, notice: false, actions: ["Run it again"] },
+    { name: "a member, of a run that passed", state: "succeeded", notice: false, actions: ["Run it again"] },
+  ];
+  for (const { name, permissions, state = "failed", runs, branch, notice, actions } of cases) {
+    await t.test(name, async () => {
+      answer(run(state), { steps, runs, branch });
+      const { el } = await shown(permissions);
+      assert.equal(words(el, ".notice").some((text) => text.includes("An agent can fix it")), notice);
+      assert.deepEqual(buttons(el, ".run-actions"), actions);
+    });
+  }
+});
+
+test("the log that shows is that of the step that matters, or of the one its address names", async (t) => {
+  const steps = [step("clone", "succeeded"), step("test", "succeeded"), step("artifacts", "succeeded")];
+  const cases = [
+    { name: "one that passed opens at its job's own last step", state: "succeeded", steps, want: "test" },
+    { name: "one that failed opens at what failed", state: "failed", steps: [step("clone", "failed"), step("test", "waiting")], want: "clone" },
+    { name: "its address names a step", state: "succeeded", steps, search: "?step=clone", want: "clone" },
+    { name: "its address names none of its steps", state: "succeeded", steps, search: "?step=lint", want: "test" },
+    { name: "one older than steps shows its logs' containers", state: "succeeded", steps: [], logs: [{ container: "clone", text: "a" }, { container: "test", text: "b" }], want: "clone" },
+  ];
+  for (const { name, state, search = "", want, ...read } of cases) {
+    await t.test(name, async () => {
+      answer(run(state), read);
+      go(search);
+      const { el } = await shown();
+      assert.deepEqual([words(el, ".log-card-name"), words(el, "[aria-current=true] .line-stop-word")], [[want], [want]]);
+    });
+  }
+  await t.test("a press on a step shows its log", async () => {
+    answer(run("succeeded"), { steps });
+    const { el } = await shown();
+    globalThis.history.replaceState = (_state, _title, address) => go(new URL(address, "https://cobranch.test").search);
+    [...el.querySelectorAll(".line-stop")].find((stop) => stop.textContent.includes("clone")).dispatchEvent({ type: "click", preventDefault() {} });
+    assert.deepEqual(words(el, ".log-card-name"), ["clone"]);
+    [...el.querySelectorAll(".run-side a")].find((link) => link.textContent.includes("declares it")).dispatchEvent({ type: "click", preventDefault() {} });
+    assert.match(el.querySelector(".run-main").textContent, /ci\/test.*As cobranch\.yaml declared it for this run/);
+  });
+});
+
+test("a run that has no log here says where it is", async (t) => {
+  const webhook = { definition: { name: "ci/deploy", kind: "webhook", on: { push: {} }, permissions: [], webhook: { url: "https://ci.example.com/hook" } } };
+  const cases = [
+    { name: "one that waits", r: run("queued"), title: "Nothing to read yet", stops: ["Queued", "test"] },
+    { name: "one that a cancel ended before it started", r: run("cancelled", { startedAt: undefined, stepsStartedAt: undefined }), title: "No log", stops: ["Queued", "test"] },
+    { name: "a webhook's", r: run("succeeded", webhook), title: "Its log is not here", stops: ["Queued", "ci.example.com"] },
+  ];
+  for (const { name, r, title, stops } of cases) {
+    await t.test(name, async () => {
+      answer(r);
+      const { el } = await shown();
+      assert.deepEqual([words(el, ".run-main h2"), words(el, ".line-stop-word")], [[title], stops]);
+    });
+  }
+});
+
+test("a run that hasn't ended is followed in place", async () => {
+  const event = (name, data) => "event: " + name + "\ndata: " + JSON.stringify(data) + "\n\n";
+  const r = run("running");
+  answer(r);
+  stream = event("state", r) + event("steps", { steps: [step("clone", "succeeded"), step("test", "running")] }) + event("lines", { container: "test", fromLine: 1, lines: ["ok a", "ok b"], times: [ago(200), ago(100)] });
+  const { el } = await shown();
+  await settled();
+  assert.match(el.querySelector("h1").textContent, /^ci\/test has run for 4 min 50 s\./);
+  assert.deepEqual(words(el, "[aria-current=true] .line-stop-word"), ["test"]);
+  assert.deepEqual(words(el, ".log-text"), ["ok a", "ok b"]);
+  assert.equal(el.querySelector(".log-card-words").textContent, "Running for 4 min 50 s");
+  assert.deepEqual(buttons(el, ".run-actions"), ["Cancel"]);
+  assert.ok(!asked.includes(path + "/runs/40/steps") && !asked.includes(path + "/runs/40/logs"), "its steps and its logs come from its stream alone");
+});
+
+test("expiry says when an artifact goes", () => {
+  const now = Date.parse("2026-12-21T09:00:00Z");
+  const cases = [
+    { name: "minutes away", artifact: { expiresAt: "2026-12-21T09:40:30Z" }, want: "expires in 40 min" },
+    { name: "hours away", artifact: { expiresAt: "2026-12-22T08:59:00Z" }, want: "expires in 23 h" },
+    { name: "days away", artifact: { expiresAt: "2026-12-24T10:00:00Z" }, want: "expires in 3 days" },
+    { name: "past, before maintenance ran", artifact: { expiresAt: "2026-12-21T08:00:00Z" }, want: "expires soon" },
+    { name: "held by a delivery", artifact: { held: true }, want: "kept while delivered" },
+    { name: "kept for ever", artifact: { held: false }, want: "" },
+  ];
+  for (const c of cases) assert.equal(expiry(c.artifact, now), c.want, c.name);
+});

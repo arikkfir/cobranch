@@ -39,7 +39,7 @@ const reviewed = { approved: "approved it", changes_requested: "asked for change
 
 // causeWords says what queued run r, and who: "Dan Cohen pushed", "After ci/build passed". Whoever started a run, or ran
 // it again, is its cause in place of what triggered it.
-function causeWords(r) {
+export function causeWords(r) {
   const { kind, name, state } = r.trigger;
   const by = (did) => (r.causedBy ? r.causedBy.displayName : "Someone since gone") + " " + did;
   if (r.attempt > 1) return by("ran it again");
