@@ -126,6 +126,7 @@
 .lead-sentence { max-width: 860px; margin: 0; color: var(--color-fg-muted); font: var(--text-heading-medium); letter-spacing: var(--text-heading-medium-tracking); overflow-wrap: anywhere; }
 .lead-sentence-lead, .lead-sentence-waits { font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); }
 .lead-sentence-lead { color: var(--color-fg-default); }
+.lead-sentence code { color: inherit; }
 .lead-sentence-part { border-radius: var(--radius-xs); color: inherit; text-decoration: underline dotted 1px; text-underline-offset: 4px; }
 .lead-sentence-part:hover { text-decoration-style: solid; }
 .lead-sentence-waits { color: var(--color-status-warning-fg); }

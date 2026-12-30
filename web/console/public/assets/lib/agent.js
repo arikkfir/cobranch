@@ -9,7 +9,7 @@ import { dollars, providerName } from "./modeldata.js";
 import { opensCard } from "./principal.js";
 import { base, me } from "./state.js";
 import { link } from "./ui/actions.js";
-import { cell, cellLed, cellLines, cellNothing, codeCell } from "./ui/data.js";
+import { cell, cellLed, cellLines } from "./ui/data.js";
 import { agentAvatar } from "./ui/people.js";
 import { statusIcon, statusWord } from "./ui/status.js";
 
@@ -63,9 +63,6 @@ export const agentItem = (org, a) => ({ key: a.id, name: a.name, username: a.use
 // page that opens its card. state is its avatar's, on a page that shows who works.
 export const agentCell = (org, a, line, { state, ...attrs } = {}) => cell(opensCard(cellLed(agentAvatar(a.name || a.displayName, { size: 32, state }),
   cellLines(a.name || a.displayName, line), { href: agentPage(org, a.id), "data-nav": "" }), a, { agent: true, org }), attrs);
-// heldCell is the cell beside it for what the agent holds, such as its secrets, in code on one line: nothing, a dash
-// unless it says it better, when it holds none.
-export const heldCell = (held, nothing) => (held ? codeCell(held, { cut: true }) : cell(cellNothing(nothing)));
 // taskPage is the address of a task's page, under its agent's: t's own agent's, or agent's for a task that doesn't name
 // it (TaskCost).
 export const taskPage = (org, t, agent) => agentPage(org, t.agent ? t.agent.id : agent) + "/tasks/" + t.number;
