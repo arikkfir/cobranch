@@ -230,7 +230,7 @@ func newServices(ctx context.Context, a api, cfg config.Server, pool *pgxpool.Po
 		mirrors:     mirrors.NewService(mirrorStore, authorizer).WithChecks(publicationService).WithNotifier(changeHub).WithGitHub(mirrorStore, box, gitHubClient(gitHubServerWait)),
 		publication: publicationService,
 		artifacts:   artifactService.WithNotifier(changeHub),
-		overview:    overview.NewService(postgres.NewOverviewStore(pool), authorizer, repositoryService, publicationService).WithNotifier(changeHub),
+		overview:    overview.NewService(postgres.NewOverviewStore(pool), authorizer, repositoryService, publicationService, codeService).WithNotifier(changeHub),
 		idTokens:    idTokens, administration: administration, gitURL: cfg.GitURL.URL,
 		consoleURL: cfg.Console.URL, gitSSHURL: cfg.GitSSHURL, taskLimits: cfg.TaskLimits, restURL: cfg.REST.URL}, closeStore, nil
 }

@@ -525,6 +525,7 @@ Which page belongs to which slice is in [Addresses](./flow/routes.mdx), and whic
 | `lib/diff.js`, `lib/diffthreads.js`                                        | Code and review   | –                                                     |
 | `lib/branches.js`, `lib/branch.js`, `lib/branchmerge.js`                   | Code and review   | Issues, Home                                          |
 | `lib/code.js`, `lib/directory.js`                                          | Code and review   | Home, for main's README and files                     |
+| `lib/clone.js`                                                             | Home              | –                                                     |
 | `lib/runs.js`, `lib/run.js`, `lib/environment.js`, `lib/delivery.js`       | Runs and delivery | Code and review                                       |
 | `lib/issuegroups.js`, `lib/viewbar.js`, `lib/issuepanel.js`, `lib/plan.js` | Issues            | The shell, for a plan in a conversation               |
 | `lib/agent.js`, `lib/agentdialogs.js`, `lib/transcript.js`                 | Agents            | Issues, Runs and delivery, Settings, Home             |
@@ -622,13 +623,13 @@ A loop in the Git server, beside the one that picks [icons](./repository-icons.m
 
 ### The statistics
 
-Three reads, because they change, cost and open differently.
+Three reads, because they change, cost and open differently. [A repository's home](./repository-home.mdx) says what Now and the last 30 days count.
 
 | Read             | Answers                                                                                                                 | Followed                   | A visitor                                                                                           |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------- |
 | The document     | The overview and [its state](#the-written-overview). The README stays with the files' own read                          | Yes                        | Absent until Public overviews                                                                       |
 | Now              | Whether `main` is live, the branches moving, those in the queue and those that need the viewer, issues open and blocked | Yes                        | Without the queue and what needs them; issues only where they may read them                         |
-| The last 30 days | Merges, push to live, runs and deliveries that succeeded, commits a day and by whom, code facts                         | No, read as the page opens | What a public repository shows, and it counts among [a visitor's costly reads](./public-access.mdx) |
+| The last 30 days | Merges, push to live, runs and deliveries that succeeded, commits a day and by whom                                     | No, read as the page opens | What a public repository shows, and it counts among [a visitor's costly reads](./public-access.mdx) |
 
 - **Push to live** runs from the push of the merged head to the end of its delivery. It is hidden where nothing follows `main`, and where every merge is from before the times are recorded.
 - **Commits fall into three groups,** by the account behind a commit's author: people, agents, and automation, which is every other. What a commit's trailers claim isn't read.

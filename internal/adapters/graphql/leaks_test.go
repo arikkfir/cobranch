@@ -161,7 +161,7 @@ func organizationAndCodeReads(archived stacktest.Archived) []read {
 		`treeCommits { __typename }`, `paths { __typename }`, `blob(path: "README.md") { __typename }`, `blame(path: "README.md") { __typename }`,
 		`numberedBranch(number: 1) { name }`, `branchDiff(name: "feature") { __typename }`, `branchDiffCounts(name: "feature") { __typename }`,
 		`archivedBranchDiff(id: "` + old + `") { __typename }`, `archivedBranchDiffCounts(id: "` + old + `") { __typename }`,
-		`commitDiff(sha: "` + a + `") { __typename }`} {
+		`commitDiff(sha: "` + a + `") { __typename }`, `standing { __typename }`, `statistics { __typename }`} {
 		name, _, _ := strings.Cut(field, "(")
 		name, _, _ = strings.Cut(name, " ")
 		cases = append(cases, read{document: website(field), path: []string{"organization", "repository", name}})

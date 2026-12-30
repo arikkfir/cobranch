@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel"
@@ -21,7 +22,7 @@ import (
 
 var tracer = otel.Tracer("cobranch.dev/internal/services/overview")
 
-// Store reads an organization's figures.
+// Store reads the figures of an organization and of its repositories.
 type Store interface {
 	// Overview reads how the organization's work stands and what it did from p's first moment until the moment after
 	// its last: its counts, beside Ready and Blocked over the repositories of repoIDs, and its issues over those in
@@ -33,24 +34,44 @@ type Store interface {
 	Overview(ctx context.Context, orgID uuid.UUID, repoIDs, issueScopeIDs []uuid.UUID, p Period) (Overview, error)
 	// SettingsCounts counts what each part of the organization's settings holds now, every count set.
 	SettingsCounts(ctx context.Context, orgID uuid.UUID) (SettingsCounts, error)
+	// RepositoryStanding reads how the repository stands: main's commit and the environments that follow it, its open
+	// branches, those whose head moved since movedSince as moving, and its running runs. It leaves every Liveness and
+	// the counts that not every viewer sees unset.
+	RepositoryStanding(ctx context.Context, repoID uuid.UUID, movedSince time.Time) (RepositoryStanding, error)
+	// RepositoryIssues counts the repository's open and Blocked issues.
+	RepositoryIssues(ctx context.Context, repoID uuid.UUID) (*RepositoryIssues, error)
+	// QueuedBranchCount counts the branches the repository's merge queue holds, which no visitor may read.
+	QueuedBranchCount(ctx context.Context, repoID uuid.UUID) (*int64, error)
+	// RepositoryStatistics sums up what the repository did over p. It leaves Period, Days, People and Agents unset.
+	RepositoryStatistics(ctx context.Context, repoID uuid.UUID, p Period) (RepositoryStatistics, error)
+	// AuthorDays lists, by day of p in its zone, who wrote the commits the repository got then, and how many.
+	AuthorDays(ctx context.Context, repoID uuid.UUID, p Period) ([]AuthorDay, error)
 }
 
-// Service answers an organization's figures.
+// Branches says which branches need a viewer: the service of the repositories' code (code.Service).
+type Branches interface {
+	// AttentionCount counts the repository's branches that wait for v to act.
+	AttentionCount(ctx context.Context, v Viewer, repoID uuid.UUID) (int64, error)
+}
+
+// Service answers the figures of an organization and of its repositories.
 type Service struct {
 	store Store
 	authz *auth.Authorizer
 	// usage and checks answer the parts of the settings' summary that other services know.
 	usage  UsageReader
 	checks CheckLister
+	// branches says which of a repository's branches need whoever reads its standing.
+	branches Branches
 	// notifier says when an organization's figures may have changed, for those who follow them; nil, which never says,
 	// leaves followers to read again once a minute.
 	notifier live.Notifier
 }
 
 // NewService returns a Service over store, checking permissions with authz, which takes an organization's usage from
-// usage and its publication checks from checks.
-func NewService(store Store, authz *auth.Authorizer, usage UsageReader, checks CheckLister) *Service {
-	return &Service{store: store, authz: authz, usage: usage, checks: checks}
+// usage, its publication checks from checks, and what a repository's branches need from branches.
+func NewService(store Store, authz *auth.Authorizer, usage UsageReader, checks CheckLister, branches Branches) *Service {
+	return &Service{store: store, authz: authz, usage: usage, checks: checks, branches: branches}
 }
 
 // Viewer is who an operation runs for: a signed-in user, or the user or API key a credential acts as.
@@ -118,7 +139,7 @@ func everyDay(p Period, days []Day) []Day {
 // recordFailure records err on span as the failure of what, and wraps it, unless it is an answer the viewer's request earns.
 func recordFailure(span trace.Span, what string, err error) error {
 	var verr *orgs.ValidationError
-	if errors.Is(err, orgs.ErrNotFound) || errors.As(err, &verr) {
+	if errors.Is(err, orgs.ErrNotFound) || errors.Is(err, repos.ErrNotFound) || errors.As(err, &verr) {
 		return err
 	}
 	span.RecordError(err)

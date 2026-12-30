@@ -725,6 +725,13 @@ type Commit struct {
 	Branch *CommitBranch `json:"branch,omitempty"`
 }
 
+// Who wrote a period's commits.
+type CommitAuthors struct {
+	Count int64 `json:"count"`
+	// Those of them who wrote last, latest first, at most 10; without those Cobranch doesn't know, or the viewer may not see.
+	Latest []*PrincipalRef `json:"latest"`
+}
+
 // The branch that brought a commit, live or archived: the one the push that first brought the commit brought it to, where the conversation and the reviews behind it are. A live one is read by its name (Repository.branch), an archived one by its ID (Repository.archivedBranch).
 type CommitBranch struct {
 	// The branch's ID, which outlives its name.
@@ -733,6 +740,18 @@ type CommitBranch struct {
 	Name string `json:"name"`
 	// Whether it is archived.
 	Archived bool `json:"archived"`
+}
+
+// The commits made on one day and first pushed in the period, merges left out: those that a live branch or tag holds, a commit rebased or cherry-picked counted once.
+type CommitDay struct {
+	// The day, such as 2026-11-05.
+	Date string `json:"date"`
+	// Those that people wrote, and authors Cobranch doesn't know.
+	PeopleCommitCount int64 `json:"peopleCommitCount"`
+	// Those that agents wrote.
+	AgentCommitCount int64 `json:"agentCommitCount"`
+	// Those of everything else, such as a job.
+	AutomationCommitCount int64 `json:"automationCommitCount"`
 }
 
 // A page of history, nearest first.
@@ -1985,6 +2004,44 @@ type LogFindingPatch struct {
 	Reason *string `json:"reason,omitempty"`
 }
 
+// A delivery to an environment that follows main.
+type MainDelivery struct {
+	// Counts the repository's deliveries from 1.
+	Number int64        `json:"number"`
+	Kind   DeliveryKind `json:"kind"`
+	// The commit it delivers.
+	Commit string        `json:"commit"`
+	State  DeliveryState `json:"state"`
+	// When it succeeded or failed; null while it is on its way.
+	EndedAt *time.Time `json:"endedAt,omitempty"`
+}
+
+// An environment that follows main.
+type MainEnvironment struct {
+	ID     string        `json:"id"`
+	Target *PrincipalRef `json:"target"`
+	State  Liveness      `json:"state"`
+	// The commit it holds; null before its first delivery.
+	Commit *string `json:"commit,omitempty"`
+	// When a delivery brought that commit there; null when that isn't known any more.
+	Since  *time.Time        `json:"since,omitempty"`
+	Health EnvironmentHealth `json:"health"`
+	// A paused environment takes no delivery until resumed.
+	Paused bool `json:"paused"`
+	// Its newest delivery, but those cancelled and the dry ones; null before one.
+	Delivery *MainDelivery `json:"delivery,omitempty"`
+}
+
+// A repository's default branch, and where it runs.
+type MainStanding struct {
+	// The commit it is at; null before its first.
+	Commit *string `json:"commit,omitempty"`
+	// The worst of its environments' states, and UNDELIVERED with none.
+	State Liveness `json:"state"`
+	// The environments that follow it, but those in dry mode, by target.
+	Environments []*MainEnvironment `json:"environments"`
+}
+
 // The change of a Markdown file between two commits, rendered as one document: the new one, sanitized as a file's html, with what the change added, removed and changed marked by classes no document's own HTML keeps.
 type MarkdownDiff struct {
 	// The commit base resolved to; null when base was left out or its commit doesn't hold the file.
@@ -2437,6 +2494,17 @@ type NumberedBranch struct {
 	Archived bool `json:"archived"`
 }
 
+// A repository's live branches, but main, that aren't merged.
+type OpenBranchCounts struct {
+	OpenCount int64 `json:"openCount"`
+	// Those whose head moved in the last 7 days; the others are quiet.
+	MovingCount int64 `json:"movingCount"`
+	// Those that wait for the viewer to fix, review or merge them, over the 1,000 that moved last; null to a visitor.
+	NeedsViewerCount *int64 `json:"needsViewerCount,omitempty"`
+	// Those the merge queue holds; null to a visitor.
+	QueuedCount *int64 `json:"queuedCount,omitempty"`
+}
+
 // An organization: a slug for its URLs, a name, and its settings.
 type Organization struct {
 	ID   string `json:"id"`
@@ -2630,6 +2698,12 @@ type OrganizationUsage struct {
 	RunArtifacts *Usage `json:"runArtifacts"`
 	// The repositories the viewer reads, by slug, each with its Git data.
 	ByRepository []*RepositoryUsage `json:"byRepository"`
+}
+
+// How job runs or deliveries ended over a period's days in UTC. One that was cancelled counts in neither.
+type Outcomes struct {
+	SuccessCount int64 `json:"successCount"`
+	FailureCount int64 `json:"failureCount"`
 }
 
 // One agent's share of a period's figures: its tasks queued, and what its tasks' calls cost.
@@ -3140,6 +3214,10 @@ type Repository struct {
 	Secrets []*Secret `json:"secrets"`
 	// The repository's jobs, the principals its secrets are granted to, by name; takes repo.read. A job becomes a principal when it first queues a run.
 	JobPrincipals []*Grantee `json:"jobPrincipals"`
+	// How the repository stands now: where main runs, and its open branches, running runs and open issues; takes repo.read.
+	Standing *RepositoryStanding `json:"standing"`
+	// What the repository did over the days from from to to, both included, written as 2026-11-01, in the IANA time zone zone: to is today there when absent, from the 30th day before to, to itself counted, and zone UTC. At most 92 days; takes repo.read.
+	Statistics *RepositoryStatistics `json:"statistics"`
 	// The repository's own webhooks, never with their headers' values or signing secrets; takes webhooks.manage on the repository.
 	Webhooks []*Webhook `json:"webhooks"`
 }
@@ -3176,6 +3254,13 @@ type RepositoryInput struct {
 	Description *string `json:"description,omitempty"`
 }
 
+// A repository's open issues, epics left out.
+type RepositoryIssueCounts struct {
+	OpenCount int64 `json:"openCount"`
+	// Those of them that are Blocked.
+	BlockedCount int64 `json:"blockedCount"`
+}
+
 // A reviewer of a repository's pushes, of either level.
 type RepositoryReviewer struct {
 	Level ReviewerLevel `json:"level"`
@@ -3196,6 +3281,40 @@ type RepositoryReviewer struct {
 	Instructions string   `json:"instructions"`
 	Include      []string `json:"include"`
 	MaxDiffLines int      `json:"maxDiffLines"`
+}
+
+// How a repository stands now, as the viewer sees it.
+type RepositoryStanding struct {
+	Main     *MainStanding     `json:"main"`
+	Branches *OpenBranchCounts `json:"branches"`
+	// The job runs that are running, those that wait or are queued left out.
+	RunningRunCount int64 `json:"runningRunCount"`
+	// Its open issues; null for a viewer who doesn't read them.
+	Issues *RepositoryIssueCounts `json:"issues,omitempty"`
+}
+
+// What a repository did over a period of days in a time zone.
+type RepositoryStatistics struct {
+	// The period's first day, such as 2026-11-01.
+	From string `json:"from"`
+	// The period's last day.
+	To string `json:"to"`
+	// The time zone its days begin and end in.
+	Zone string `json:"zone"`
+	// The branches merged into main.
+	MergedBranchCount int64 `json:"mergedBranchCount"`
+	// The median time from the push of a merged head until every environment that follows main held the merge, over the merges that went live in the period; null when none did, as when no environment follows main.
+	PushToLiveSeconds *int64    `json:"pushToLiveSeconds,omitempty"`
+	Runs              *Outcomes `json:"runs"`
+	Deliveries        *Outcomes `json:"deliveries"`
+	// Every day of the period, first to last.
+	Days []*CommitDay `json:"days"`
+	// The people who wrote the period's commits, and authors Cobranch doesn't know.
+	People *CommitAuthors `json:"people"`
+	// The agents who did.
+	Agents *CommitAuthors `json:"agents"`
+	// The size of its Git data now, in bytes.
+	GitDataBytes int64 `json:"gitDataBytes"`
 }
 
 // A repository summed up for its organization's list, which alone answers it.
@@ -7691,6 +7810,73 @@ func (e *LinkVerb) UnmarshalJSON(b []byte) error {
 }
 
 func (e LinkVerb) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+// How far an environment that follows main got with it.
+type Liveness string
+
+const (
+	// Its newest delivery failed.
+	LivenessFailed Liveness = "FAILED"
+	// Its objects aren't all well.
+	LivenessUnhealthy Liveness = "UNHEALTHY"
+	// A delivery, or the rollout after it, is on its way.
+	LivenessDelivering Liveness = "DELIVERING"
+	// It got no commit yet.
+	LivenessUndelivered Liveness = "UNDELIVERED"
+	// It runs its commit well.
+	LivenessLive Liveness = "LIVE"
+)
+
+var AllLiveness = []Liveness{
+	LivenessFailed,
+	LivenessUnhealthy,
+	LivenessDelivering,
+	LivenessUndelivered,
+	LivenessLive,
+}
+
+func (e Liveness) IsValid() bool {
+	switch e {
+	case LivenessFailed, LivenessUnhealthy, LivenessDelivering, LivenessUndelivered, LivenessLive:
+		return true
+	}
+	return false
+}
+
+func (e Liveness) String() string {
+	return string(e)
+}
+
+func (e *Liveness) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = Liveness(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid Liveness", str)
+	}
+	return nil
+}
+
+func (e Liveness) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *Liveness) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e Liveness) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

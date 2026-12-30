@@ -83,6 +83,7 @@ export default [
     ['Console', 'console'],
     ['Flow', 'flow'],
     ['Homepage', 'homepage'],
+    ["A repository's home", 'repository-home'],
     ['Back-office', 'back-office'],
     ['Monitoring', 'monitoring'],
     ['Backups', 'backups'],
