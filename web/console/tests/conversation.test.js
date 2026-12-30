@@ -183,6 +183,15 @@ test("a Composer's text grows with what is written", () => {
   assert.equal(text.style.height, "auto", "one that isn't drawn has no height to take");
 });
 
+test("a Composer's text is as high as its words take beside the agent they ask", () => {
+  const form = asking(), text = form.querySelector(".composer-text");
+  for (const [name, height] of [["Builder", 76], [null, 54]]) {
+    text.scrollHeight = height;
+    showAsked(form, name, () => {});
+    assert.equal(text.style.height, height + "px", String(name));
+  }
+});
+
 test("the × beside the agent a message asks clears it", () => {
   const form = asking();
   let clearedCount = 0;

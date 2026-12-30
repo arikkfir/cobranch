@@ -120,10 +120,11 @@ export function composerSend(words, size = 32) {
 }
 
 // showAsked shows before form's text the agent that its message asks, by name, whose × calls clear; without a name, that
-// it asks nobody.
+// it asks nobody. In the Ask bar the name takes from the words' width, so they are fitted again.
 export function showAsked(form, name, clear) {
   form.querySelector(".composer-asked")?.remove();
   if (name) form.querySelector(".composer-field").before(h("div", { class: "composer-asked" }, h("span", { class: "composer-asked-agent" }, icon("sparkles"), h("span", {}, name), iconButton("x", "Ask nobody", { size: 24, onclick: clear }))));
+  fitText(form.querySelector(".composer-text"));
 }
 
 // composerNote stands in a Composer's place for a reader who may not write, and says who may.
