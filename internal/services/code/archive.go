@@ -54,7 +54,7 @@ type ArchivedBranch struct {
 	// AutoMergeEnded is why its auto-merge last went off, as it stood when it was archived: merged, for a branch its
 	// auto-merge merged. nil when it never had one on, and for a visitor.
 	AutoMergeEnded *AutoMergeEnded
-	// Stops are how far it got on its way to live; nil for a visitor who reads it without its commit.
+	// Stops are how far it got on its way to live; nil for a visitor while the default branch doesn't hold its head.
 	Stops *BranchStops
 }
 
@@ -334,7 +334,8 @@ func (s *Service) NumberedBranch(ctx context.Context, v Viewer, repoID uuid.UUID
 
 // hideUnreached leaves out b's commit, for a visitor, while no live branch or tag reaches its head: a visitor reads
 // such a branch, with its head, but none of its code, its commit's message, people, annotations and reviews included
-// (D14 of the public access design), and so none of its stops, which say what those come to. A commit a live ref reaches keeps its annotations as visitorAnnotation has them.
+// (D14 of the public access design), and so none of its stops, which say what those come to. A commit a live ref reaches
+// keeps its annotations as visitorAnnotation has them.
 func (s *Service) hideUnreached(ctx context.Context, repoID uuid.UUID, b *ArchivedBranch) error {
 	if b.Commit == nil {
 		return nil

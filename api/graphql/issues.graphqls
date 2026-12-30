@@ -523,7 +523,7 @@ type IssueBranch {
   deleted: Boolean!
   "How far it got, which moves the issue."
   stage: BranchStage!
-  "How far it got on its way to where its merge runs; null for main, and for a visitor when it was deleted without a merge."
+  "How far it got on its way to where its merge runs; null for main, and for a visitor while it is deleted and main doesn't hold its head."
   stops: BranchStops
   verb: LinkVerb!
   linkOrigin: LinkOrigin!

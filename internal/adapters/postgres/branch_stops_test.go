@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/db/migrations"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/git"
@@ -319,6 +320,94 @@ func TestBranchStopsTakenOutOfQueue(t *testing.T) {
 	f.push(t, p)
 	if got, want := queue(), (code.QueueStop{State: code.StopNotStarted}); got != want {
 		t.Errorf("the queue after another push = %+v, want %+v", got, want)
+	}
+}
+
+// TestBranchStopsOfRewrittenMerge checks that a visitor no longer reads the stops of an archived branch, which say who
+// reviewed it, once a rewrite of main drops its merge, wherever they read the branch, and that a member still does.
+func TestBranchStopsOfRewrittenMerge(t *testing.T) {
+	t.Parallel()
+	f := newStopsFixture(t)
+	ctx := context.Background()
+	p := pushOf(f.website.ID, f.max, "pack-2", []git.RefUpdate{created("acme-1-login", shaB)}, commit(shaB, person("Max", "max@example.com"), shaA))
+	p.Facts, p.MayMerge = []git.Facts{{Branch: "acme-1-login", Ahead: 1}}, true
+	f.recordPush(t, p)
+	f.review(t, f.olivia)
+	moveMain := func(pack, from, to string, brought []git.Brought, commits ...git.Commit) {
+		p := pushOf(f.website.ID, f.max, pack, []git.RefUpdate{{Name: "refs/heads/main", Old: from, New: to}}, commits...)
+		p.Brought, p.MayMerge, p.Settings, p.Requirements = brought, true, []git.TipSettings{tip(t, "main", "blob-1", stopsFile)}, stopsRequirements
+		f.recordPush(t, p)
+	}
+	moveMain("", shaA, shaB, []git.Brought{{Branch: git.DefaultBranch, Heads: []git.Head{{Branch: "acme-1-login", SHA: shaB}}}})
+	f.archive(t)
+	want := "at live, push done 1, checks not_started 0/1, preview done torn down, live running [production https://shop.example.com], review done 1/1 by Olivia, queue done by Max"
+	f.checkStops(ctx, t, "merged", want)
+	f.checkStops(auth.AsVisitor(ctx), t, "merged, to a visitor", want)
+	moveMain("pack-3", shaB, shaC, nil, commit(shaC, person("Max", "max@example.com"), shaA))
+	f.checkStops(ctx, t, "rewritten", want)
+	f.checkStops(auth.AsVisitor(ctx), t, "rewritten, to a visitor", "none")
+}
+
+// TestBranchStopsPushedAt checks that a branch's stops say when a push last moved it, and not when it was archived or
+// restored.
+func TestBranchStopsPushedAt(t *testing.T) {
+	t.Parallel()
+	f := newStopsFixture(t)
+	ctx := context.Background()
+	author := person("Max", "max@example.com")
+	f.recordPush(t, pushOf(f.website.ID, f.max, "pack-2", []git.RefUpdate{created("acme-1-login", shaC)}, commit(shaC, author, shaA)))
+	before := time.Now()
+	f.recordPush(t, pushOf(f.website.ID, f.max, "pack-3", []git.RefUpdate{{Name: "refs/heads/acme-1-login", Old: shaC, New: shaB}}, commit(shaB, author, shaA)))
+	after := time.Now()
+	id := f.first.ID
+	for _, step := range []struct {
+		name string
+		act  func()
+	}{{name: "pushed", act: func() {}}, {name: "archived", act: func() { f.archive(t) }}, {name: "restored", act: func() { f.restore(t) }}} {
+		step.act()
+		linked, err := f.is.Branches(ctx, id)
+		if err != nil || len(linked) != 1 || linked[0].Stops == nil {
+			t.Fatalf("%s: Branches() = %+v, %v; want one with its stops", step.name, linked, err)
+		}
+		if at := linked[0].Stops.Push.PushedAt; at.Before(before) || at.After(after) {
+			t.Errorf("%s: pushed at %s, want between %s and %s", step.name, at, before, after)
+		}
+	}
+}
+
+// TestBranchPushTimesMigrationBackfills checks that migration 00191 finds when a push last moved each branch of before
+// it: not when the branch was archived or restored, nor when another branch of its name was pushed.
+func TestBranchPushTimesMigrationBackfills(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := testDatabase(t)
+	if err := newSchema(t, pool, migrationsBefore(t, "00191")).Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	f := &backfillFixture{t: t, pool: pool, repo: insertRepositories(ctx, t, pool, map[string][]string{"website": {"website"}})["website"],
+		at: time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)}
+	if err := pool.QueryRow(ctx, "SELECT org_id FROM repositories WHERE id = $1", f.repo).Scan(&f.org); err != nil {
+		t.Fatal(err)
+	}
+	f.push(0, [][3]string{{"refs/heads/archived", "", "0"}, {"refs/heads/moved", "", "0"}, {"refs/heads/restored", "", "0"}}, nil)
+	f.push(1, [][3]string{{"refs/heads/moved", "0", "a"}}, nil)
+	f.push(2, [][3]string{{"refs/heads/moved", "a", "0"}}, nil)
+	f.push(3, [][3]string{{"refs/heads/archived", "0", ""}, {"refs/heads/restored", "0", ""}}, nil)
+	f.push(4, [][3]string{{"refs/heads/archived", "", "0"}, {"refs/heads/restored", "", "0"}}, nil)
+	want := map[uuid.UUID]int{f.branch("archived", 0, 3): 0, f.branch("moved", 0, -1): 2, f.branch("restored", 0, -1): 0}
+	want[f.branch("archived", 4, -1)] = 4
+	if err := newSchema(t, pool, migrations.FS, migrations.Go...).Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for id, minutes := range want {
+		var name string
+		var got time.Time
+		if err := pool.QueryRow(ctx, "SELECT name, pushed_at FROM branches WHERE id = $1", id).Scan(&name, &got); err != nil {
+			t.Fatal(err)
+		}
+		if at := f.at.Add(time.Duration(minutes) * time.Minute); !got.Equal(at) {
+			t.Errorf("%s was pushed at %s, want %s", name, got, at)
+		}
 	}
 }
 

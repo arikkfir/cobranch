@@ -153,7 +153,8 @@ type BranchSummary struct {
 	Status  string
 	Deleted bool
 	Stage   Stage
-	// Stops are how far it got on its way to live; nil for main, and for a visitor when it was deleted unmerged.
+	// Stops are how far it got on its way to live; nil for main, and for a visitor while it is deleted and main doesn't
+	// hold its head.
 	Stops *code.BranchStops
 }
 

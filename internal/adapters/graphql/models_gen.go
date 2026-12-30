@@ -756,11 +756,11 @@ type CommitLanding struct {
 	CommitSha string `json:"commitSHA"`
 	// The branch whose merge brought it; null for a commit pushed to main itself, for one a push of several merges doesn't tell the branch of, and once the branch was deleted for good.
 	Branch *CommitBranch `json:"branch,omitempty"`
-	// How many commits main gained with it, its merge commit left out.
+	// How many of main's commits came with that push, the merge commits of the branches it merged left out.
 	CommitCount int `json:"commitCount"`
-	// The approvals that counted at the head merged, the oldest first; none without a branch.
+	// The approvals that counted at the head merged, the oldest first; none without a branch, and for a visitor once main no longer holds that head.
 	Approvals []*CommitApproval `json:"approvals"`
-	// Since when every environment that follows main holds the merge; null until one does, and for a merge nobody recorded the delivery of.
+	// Since when every environment that follows main holds the merge; null until one does, for a merge nobody recorded the delivery of, and once the branch was deleted for good.
 	LiveSince *time.Time `json:"liveSince,omitempty"`
 }
 
@@ -1455,7 +1455,7 @@ type IssueBranch struct {
 	Deleted bool          `json:"deleted"`
 	// How far it got, which moves the issue.
 	Stage BranchStage `json:"stage"`
-	// How far it got on its way to where its merge runs; null for main, and for a visitor when it was deleted without a merge.
+	// How far it got on its way to where its merge runs; null for main, and for a visitor while it is deleted and main doesn't hold its head.
 	Stops      *BranchStops `json:"stops,omitempty"`
 	Verb       LinkVerb     `json:"verb"`
 	LinkOrigin LinkOrigin   `json:"linkOrigin"`
@@ -2906,7 +2906,7 @@ type PushStop struct {
 	State StopState `json:"state"`
 	// How many commits its base lacks, or lacked when it merged; null until a push works it out, and for a merge Cobranch recorded before it counted them.
 	CommitCount *int `json:"commitCount,omitempty"`
-	// When a push last moved it.
+	// When a push last moved it, which archiving or restoring it doesn't.
 	PushedAt time.Time `json:"pushedAt"`
 	// Whether its base requires a linked issue and it has none.
 	IssueMissing bool `json:"issueMissing"`

@@ -31,8 +31,8 @@ type stopsReader interface {
 }
 
 // branchStopsOf works out the stops of the branches ids names, live or archived, by ID. The default branch has none. A
-// visitor's have neither the queue nor the agent that reads a head, whose tables their role may not read, and a branch
-// archived unmerged has none for them: nothing public reaches its head, whose reviews and checks they are.
+// visitor's have neither the queue nor the agent that reads a head, whose tables their role may not read, and an archived
+// branch has some for them only while main holds its head, whose reviews and checks they are.
 func branchStopsOf(ctx context.Context, q stopsReader, ids []uuid.UUID) (map[uuid.UUID]*code.BranchStops, error) {
 	if len(ids) == 0 {
 		return nil, nil
@@ -54,7 +54,7 @@ func branchStopsOf(ctx context.Context, q stopsReader, ids []uuid.UUID) (map[uui
 	}
 	stops := make(map[uuid.UUID]*code.BranchStops, len(rows))
 	for _, r := range rows {
-		if visiting && r.ArchivedAt != nil && !r.Merged {
+		if visiting && r.ArchivedAt != nil && !r.InMain {
 			continue
 		}
 		facts, err := stopFactsOf(r)
@@ -112,7 +112,7 @@ func stopFactsOf(r queries.BranchStopFactsRow) (code.StopFacts, error) {
 	if err != nil {
 		return code.StopFacts{}, err
 	}
-	f := code.StopFacts{Status: code.BranchStatus(orEmpty(r.Status)), Checks: checks, PushedAt: r.UpdatedAt, Head: r.Head, Archived: r.ArchivedAt != nil,
+	f := code.StopFacts{Status: code.BranchStatus(orEmpty(r.Status)), Checks: checks, PushedAt: r.PushedAt, Head: r.Head, Archived: r.ArchivedAt != nil,
 		Merged: r.Merged, DeliveredAt: r.DeliveredAt, DeliveredSomewhere: r.DeliveredSomewhere}
 	commitCount := r.Ahead
 	if r.Merged {

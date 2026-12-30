@@ -693,7 +693,7 @@ type PushStop {
   state: StopState!
   "How many commits its base lacks, or lacked when it merged; null until a push works it out, and for a merge Cobranch recorded before it counted them."
   commitCount: Int
-  "When a push last moved it."
+  "When a push last moved it, which archiving or restoring it doesn't."
   pushedAt: Time!
   "Whether its base requires a linked issue and it has none."
   issueMissing: Boolean!
@@ -876,7 +876,7 @@ type ArchivedBranch {
   merge: BranchMerge
   "Why and when its auto-merge last went off, as it stood when it was archived: reason MERGED, by its holder, for a branch its auto-merge merged. Null when it never had one on, and for a visitor."
   autoMergeEnded: AutoMergeEnded
-  "How far it got on its way to where its merge runs; null for a visitor when it was archived without a merge."
+  "How far it got on its way to where its merge runs; null for a visitor while main doesn't hold its head."
   stops: BranchStops
 }
 
@@ -1099,11 +1099,11 @@ type CommitLanding {
   commitSHA: String!
   "The branch whose merge brought it; null for a commit pushed to main itself, for one a push of several merges doesn't tell the branch of, and once the branch was deleted for good."
   branch: CommitBranch
-  "How many commits main gained with it, its merge commit left out."
+  "How many of main's commits came with that push, the merge commits of the branches it merged left out."
   commitCount: Int!
-  "The approvals that counted at the head merged, the oldest first; none without a branch."
+  "The approvals that counted at the head merged, the oldest first; none without a branch, and for a visitor once main no longer holds that head."
   approvals: [CommitApproval!]!
-  "Since when every environment that follows main holds the merge; null until one does, and for a merge nobody recorded the delivery of."
+  "Since when every environment that follows main holds the merge; null until one does, for a merge nobody recorded the delivery of, and once the branch was deleted for good."
   liveSince: Time
 }
 

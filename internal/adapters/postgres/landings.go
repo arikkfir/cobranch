@@ -7,11 +7,13 @@ import (
 	"github.com/google/uuid"
 
 	"cobranch.dev/internal/adapters/postgres/queries"
+	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 )
 
 // Landings reads what those of the repository's pushes that pushIDs names brought to its default branch, by push
-// (code.Store).
+// (code.Store). A visitor's leave out the reviews of a head that a rewrite of the default branch dropped since, which
+// they can't reach.
 func (s *CodeStore) Landings(ctx context.Context, repoID uuid.UUID, pushIDs []uuid.UUID) (map[uuid.UUID]code.LandingFacts, error) {
 	rows, err := s.db.Of(Repositories, repoID).Landings(ctx, repoID, pushIDs)
 	if err != nil {
@@ -28,6 +30,9 @@ func (s *CodeStore) Landings(ctx context.Context, repoID uuid.UUID, pushIDs []uu
 			merged, err := mergedHeadOf(r)
 			if err != nil {
 				return nil, fmt.Errorf("reading the merge of %s by push %s: %w", r.Head, r.ID, err)
+			}
+			if auth.Visiting(ctx) && !r.HeadInMain {
+				merged.Reviews = nil
 			}
 			f.Merges = append(f.Merges, merged)
 		}

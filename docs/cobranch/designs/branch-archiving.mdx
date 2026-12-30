@@ -363,7 +363,7 @@ The branch a commit was pushed to first needn't be the one that merged it: work 
   The push that brought a commit into `main` is the one fact kept. The rest is read from that push, the head it merged, the head's reviews and the branch.
 </Sequence>
 
-- **What lands.** A push that moves `main` lands each commit its new tip reaches and `main` didn't hold: the walk from the tip stops at what landed before. A force-push that drops commits takes their landing away. The migration replays the pushes recorded so far, in the order `main` took them.
+- **What lands.** A push that moves `main` lands each commit its new tip reaches and `main` didn't hold: the walk from the tip stops at what landed before. A force-push that drops commits takes their landing away. Where `main` keeps a commit of a merge whose head it dropped, a visitor's landing leaves out who approved that head, which they can't reach. The migration replays the pushes recorded so far, in the order `main` took them.
 - **Which merge.** One push may merge several branches. A commit is of the merge whose head it is or that it makes, else of the one whose branch held it first, else of the only one. When none of these tells, the landing names no branch, rather than guess. A commit pushed to `main` itself has a landing without one.
 - **Whose approvals.** Those that counted at the head merged, by the rule of [a merge's requirements](./branch-status.mdx): each reviewer's latest review of it, never one by an author of its commits.
 - **Since when it is live** is the later of the merge and the moment that every environment that follows `main` held it, as [the branch's stop Live](./branch-status.mdx#the-six-stops) says. A merge from before Cobranch recorded deliveries has none.

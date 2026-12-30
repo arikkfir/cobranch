@@ -14749,7 +14749,7 @@ components:
       description: >-
         How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its
         preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the
-        one they are told in. main has none, and a visitor reads none of a branch archived without a merge.
+        one they are told in. main has none, and a visitor reads none of an archived branch whose head main doesn't hold.
       required: [at, push, checks, preview, review, live]
       properties:
         at:
@@ -14793,7 +14793,7 @@ components:
         pushedAt:
           type: string
           format: date-time
-          description: When a push last moved it.
+          description: When a push last moved it, which archiving or restoring it doesn't.
         issueMissing:
           type: boolean
           description: Whether its base requires a linked issue and it has none.
@@ -15676,16 +15676,16 @@ components:
             - $ref: "#/components/schemas/CommitBranch"
         commitCount:
           type: integer
-          description: How many commits main gained with it, its merge commit left out.
+          description: How many of main's commits came with that push, the merge commits of the branches it merged left out.
         approvals:
           type: array
-          description: The approvals that counted at the head merged, the oldest first; none without a branch.
+          description: The approvals that counted at the head merged, the oldest first; none without a branch, and for a visitor once main no longer holds that head.
           items:
             $ref: "#/components/schemas/CommitApproval"
         liveSince:
           type: string
           format: date-time
-          description: Since when every environment that follows main holds the merge; absent until one does, and for a merge nobody recorded the delivery of.
+          description: Since when every environment that follows main holds the merge; absent until one does, for a merge nobody recorded the delivery of, and once the branch was deleted for good.
     CommitApproval:
       type: object
       description: A review that approved a merge's head, with who submitted it and when.

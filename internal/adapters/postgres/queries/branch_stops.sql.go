@@ -13,11 +13,11 @@ import (
 )
 
 const branchStopFacts = `-- name: BranchStopFacts :many
-SELECT b.id, b.repo_id, b.name, b.head, b.status, b.checks, b.ahead, b.created_at, b.updated_at, b.archived_at, coalesce(b.merged_head = b.head, false)::boolean AS merged,
+SELECT b.id, b.repo_id, b.name, b.head, b.status, b.checks, b.ahead, b.created_at, b.pushed_at, b.archived_at, coalesce(b.merged_head = b.head, false)::boolean AS merged,
     b.merged_at, b.merged_commit_count, b.merged_by, m.display_name AS merged_by_name, m.username AS merged_by_username, b.delivered_at,
     EXISTS (SELECT 1 FROM environments e WHERE e.repo_id = b.repo_id AND e.branch = 'main' AND NOT e.dry_run
         AND e.created_at <= b.delivered_at AND (e.deleted_at IS NULL OR e.deleted_at > b.delivered_at))::boolean AS delivered_somewhere,
-    c.author_id, p.pusher_id,
+    c.author_id, p.pusher_id, (c.landing_push_id IS NOT NULL)::boolean AS in_main,
     coalesce((SELECT jsonb_agg(jsonb_build_object('name', a.name, 'status', a.status) ORDER BY a.name)
         FROM annotations a WHERE a.repo_id = b.repo_id AND a.sha = b.head), '[]')::jsonb AS annotations,
     coalesce((SELECT jsonb_agg(jsonb_build_object('state', rv.state, 'at', rv.submitted_at, 'id', w.id, 'kind', w.kind, 'name', w.display_name, 'username', w.username)
@@ -40,7 +40,7 @@ type BranchStopFactsRow struct {
 	Checks             []byte
 	Ahead              *int32
 	CreatedAt          time.Time
-	UpdatedAt          time.Time
+	PushedAt           time.Time
 	ArchivedAt         *time.Time
 	Merged             bool
 	MergedAt           *time.Time
@@ -52,6 +52,7 @@ type BranchStopFactsRow struct {
 	DeliveredSomewhere bool
 	AuthorID           *uuid.UUID
 	PusherID           *uuid.UUID
+	InMain             bool
 	Annotations        []byte
 	Reviews            []byte
 }
@@ -59,7 +60,7 @@ type BranchStopFactsRow struct {
 // BranchStopFacts reads what the stops of the branches ids names follow from, live or archived but main: each branch as
 // a request to merge and its last merge, and its head's authors, annotations and reviews, in the order they were
 // submitted. delivered_somewhere is whether an environment that doesn't run dry followed main when its merge was
-// recorded delivered.
+// recorded delivered, and in_main whether main holds its head.
 func (q *Queries) BranchStopFacts(ctx context.Context, ids []uuid.UUID) ([]BranchStopFactsRow, error) {
 	rows, err := q.db.Query(ctx, branchStopFacts, ids)
 	if err != nil {
@@ -78,7 +79,7 @@ func (q *Queries) BranchStopFacts(ctx context.Context, ids []uuid.UUID) ([]Branc
 			&i.Checks,
 			&i.Ahead,
 			&i.CreatedAt,
-			&i.UpdatedAt,
+			&i.PushedAt,
 			&i.ArchivedAt,
 			&i.Merged,
 			&i.MergedAt,
@@ -90,6 +91,7 @@ func (q *Queries) BranchStopFacts(ctx context.Context, ids []uuid.UUID) ([]Branc
 			&i.DeliveredSomewhere,
 			&i.AuthorID,
 			&i.PusherID,
+			&i.InMain,
 			&i.Annotations,
 			&i.Reviews,
 		); err != nil {

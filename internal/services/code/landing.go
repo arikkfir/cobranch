@@ -22,12 +22,14 @@ type Landing struct {
 	// Branch is the branch whose merge brought the commit, which needn't be the one that held it first; nil for a commit
 	// pushed to the default branch itself, and for one a push brought among several merges, when none of them names it.
 	Branch *CommitBranch
-	// CommitCount is how many commits the default branch gained with it, a merge commit left out.
+	// CommitCount is how many of the default branch's commits came with that push, but for the merge commits of the
+	// branches it merged.
 	CommitCount int
-	// Approvals are the approvals that counted at the head merged, the oldest first.
+	// Approvals are the approvals that counted at the head merged, the oldest first; none for a visitor once the default
+	// branch no longer holds that head.
 	Approvals []Approval
-	// LiveSince is since when every environment that follows the default branch holds the merge; nil until one does, and
-	// when nobody recorded it.
+	// LiveSince is since when every environment that follows the default branch holds the merge; nil until one does, when
+	// nobody recorded it, and once the branch was deleted for good, which held it.
 	LiveSince *time.Time
 }
 
@@ -38,7 +40,7 @@ type Approval struct {
 }
 
 // LandingFacts are what a push brought to its repository's default branch, which the landings of its commits follow
-// from. CommitCount counts the commits it brought there, its merge commit included.
+// from. CommitCount is a Landing's.
 type LandingFacts struct {
 	PushID      uuid.UUID
 	At          time.Time
@@ -61,10 +63,6 @@ type MergedHead struct {
 // landingOf is how commit c came into the default branch with the push f tells of.
 func landingOf(c Commit, f LandingFacts) *Landing {
 	landing := &Landing{At: f.At, By: f.By, CommitSHA: f.CommitSHA, CommitCount: f.CommitCount, Approvals: []Approval{}}
-	atTip := func(m MergedHead) bool { return m.SHA == f.CommitSHA }
-	if len(f.Merges) > 0 && !slices.ContainsFunc(f.Merges, atTip) {
-		landing.CommitCount-- // the merge commit
-	}
 	merged, ok := mergeOf(c, f)
 	if !ok {
 		return landing

@@ -3907,7 +3907,7 @@ type ArchivedBranch struct {
 	// Number Its running number in the repository, which it had while it was live and keeps for good.
 	Number int32 `json:"number"`
 
-	// Stops How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the one they are told in. main has none, and a visitor reads none of a branch archived without a merge.
+	// Stops How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the one they are told in. main has none, and a visitor reads none of an archived branch whose head main doesn't hold.
 	Stops *BranchStops `json:"stops,omitempty"`
 }
 
@@ -4246,7 +4246,7 @@ type Branch struct {
 	// Status Where a branch stands as a request to merge into its base, the first that holds: processing while the push worker hasn't worked out its last push, a required annotation on its head is pending or in progress, a required agent's review task for its head is open, or any review task for its head is while its approvals fall short; blocked when it has commits to merge and a requirement holds them back, a required person's approval among them; empty when it has none; merged when a merge took its head into its base; ready otherwise.
 	Status *BranchStatus `json:"status,omitempty"`
 
-	// Stops How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the one they are told in. main has none, and a visitor reads none of a branch archived without a merge.
+	// Stops How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the one they are told in. main has none, and a visitor reads none of an archived branch whose head main doesn't hold.
 	Stops *BranchStops `json:"stops,omitempty"`
 
 	// UpdatedAt When a push last moved it.
@@ -4358,7 +4358,7 @@ type BranchStage string
 // BranchStatus Where a branch stands as a request to merge into its base, the first that holds: processing while the push worker hasn't worked out its last push, a required annotation on its head is pending or in progress, a required agent's review task for its head is open, or any review task for its head is while its approvals fall short; blocked when it has commits to merge and a requirement holds them back, a required person's approval among them; empty when it has none; merged when a merge took its head into its base; ready otherwise.
 type BranchStatus string
 
-// BranchStops How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the one they are told in. main has none, and a visitor reads none of a branch archived without a merge.
+// BranchStops How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the one they are told in. main has none, and a visitor reads none of an archived branch whose head main doesn't hold.
 type BranchStops struct {
 	// At The stop it stands at: the first with a requirement it doesn't meet, queue once it is Ready, and live once it merged.
 	At BranchStopsAt `json:"at"`
@@ -4659,7 +4659,7 @@ type CommitBranch struct {
 
 // CommitLanding How a commit came into main: with the push that moved main to commitSHA, as part of its branch's merge. Its branch needn't be the one that held the commit first. A commit read by itself, in a history or in a blame has it, while main holds the commit.
 type CommitLanding struct {
-	// Approvals The approvals that counted at the head merged, the oldest first; none without a branch.
+	// Approvals The approvals that counted at the head merged, the oldest first; none without a branch, and for a visitor once main no longer holds that head.
 	Approvals []CommitApproval `json:"approvals"`
 
 	// At When main moved.
@@ -4671,13 +4671,13 @@ type CommitLanding struct {
 	// By Who merged it, or pushed it to main; absent once they are gone.
 	By *Actor `json:"by,omitempty"`
 
-	// CommitCount How many commits main gained with it, its merge commit left out.
+	// CommitCount How many of main's commits came with that push, the merge commits of the branches it merged left out.
 	CommitCount int `json:"commitCount"`
 
 	// CommitSHA The commit main came to, the merge commit, or the branch's head when it merged by a fast-forward.
 	CommitSHA string `json:"commitSHA"`
 
-	// LiveSince Since when every environment that follows main holds the merge; absent until one does, and for a merge nobody recorded the delivery of.
+	// LiveSince Since when every environment that follows main holds the merge; absent until one does, for a merge nobody recorded the delivery of, and once the branch was deleted for good.
 	LiveSince *time.Time `json:"liveSince,omitempty"`
 }
 
@@ -5971,7 +5971,7 @@ type IssueBranch struct {
 	// Status Where a branch stands as a request to merge into its base, the first that holds: processing while the push worker hasn't worked out its last push, a required annotation on its head is pending or in progress, a required agent's review task for its head is open, or any review task for its head is while its approvals fall short; blocked when it has commits to merge and a requirement holds them back, a required person's approval among them; empty when it has none; merged when a merge took its head into its base; ready otherwise.
 	Status *BranchStatus `json:"status,omitempty"`
 
-	// Stops How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the one they are told in. main has none, and a visitor reads none of a branch archived without a merge.
+	// Stops How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the one they are told in. main has none, and a visitor reads none of an archived branch whose head main doesn't hold.
 	Stops *BranchStops `json:"stops,omitempty"`
 
 	// Verb What a branch does for an issue it works on: it fixes the issue, or it is part of the work on it, which more branches finish. Only a branch that fixes an issue takes it to merged and delivered.
@@ -5999,7 +5999,7 @@ type IssueBranchSummary struct {
 	// Status Where a branch stands as a request to merge into its base, the first that holds: processing while the push worker hasn't worked out its last push, a required annotation on its head is pending or in progress, a required agent's review task for its head is open, or any review task for its head is while its approvals fall short; blocked when it has commits to merge and a requirement holds them back, a required person's approval among them; empty when it has none; merged when a merge took its head into its base; ready otherwise.
 	Status *BranchStatus `json:"status,omitempty"`
 
-	// Stops How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the one they are told in. main has none, and a visitor reads none of a branch archived without a merge.
+	// Stops How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the one they are told in. main has none, and a visitor reads none of an archived branch whose head main doesn't hold.
 	Stops *BranchStops `json:"stops,omitempty"`
 }
 
@@ -8178,7 +8178,7 @@ type PushStop struct {
 	// IssueMissing Whether its base requires a linked issue and it has none.
 	IssueMissing bool `json:"issueMissing"`
 
-	// PushedAt When a push last moved it.
+	// PushedAt When a push last moved it, which archiving or restoring it doesn't.
 	PushedAt time.Time `json:"pushedAt"`
 
 	// State How one of a branch's stops stands: nothing happened at it yet, a machine or an agent is at work on it, it waits for a person, it went wrong, the branch passed it, or the branch doesn't go through it.

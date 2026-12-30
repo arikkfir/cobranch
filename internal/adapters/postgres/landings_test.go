@@ -11,12 +11,13 @@ import (
 
 	"cobranch.dev/db/migrations"
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/git"
 )
 
 // landingLines are what brought each commit of shas into website's main, as the store tells whoever ctx reads as, by the
-// first letter of the commit: the commit main came to, who moved it, how many commits it brought, and each branch it
-// merged, with its reviews and whether it is live.
+// first letter of the commit: the commit main came to, who moved it, how many commits it brought but for merge commits, and
+// each branch it merged, with its reviews and whether it is live.
 func (f *stageFixture) landingLines(ctx context.Context, t *testing.T, shas ...string) map[string]string {
 	t.Helper()
 	commits, err := f.cs.CommitsAt(ctx, f.website.ID, shas)
@@ -76,7 +77,7 @@ func TestCommitLandings(t *testing.T) {
 		f.recordPush(t, p)
 	}
 	all := []string{shaA, shaB, sha("e"), sha("f"), sha("g"), sha("h"), sha("i"), sha("j")}
-	const login, landed = "b of acme-1-login#2 approved by Olivia from Max from Max", "e by Max, 2, "
+	const login, landed = "b of acme-1-login#2 approved by Olivia from Max from Max", "e by Max, 1, "
 	for _, step := range []struct {
 		name string
 		act  func()
@@ -96,8 +97,8 @@ func TestCommitLandings(t *testing.T) {
 				commit(sha("f"), olivia, shaA), commit(sha("g"), olivia, sha("e"), sha("f")), commit(sha("h"), olivia, sha("g"))))
 			moveMain(f.max, "", sha("e"), sha("h"), []git.Head{{Branch: "one", SHA: sha("f")}, {Branch: "two", SHA: sha("h")}})
 		}, want: map[string]string{"a": "a by Olivia, 1", "b": landed + login + " live", "e": landed + login + " live",
-			"f": "h by Max, 3, f of one#3 from Olivia from Olivia, h of two#4 from Olivia from Olivia", "g": "h by Max, 3, f of one#3 from Olivia from Olivia, h of two#4 from Olivia from Olivia",
-			"h": "h by Max, 3, f of one#3 from Olivia from Olivia, h of two#4 from Olivia from Olivia"}},
+			"f": "h by Max, 2, f of one#3 from Olivia from Olivia, h of two#4 from Olivia from Olivia", "g": "h by Max, 2, f of one#3 from Olivia from Olivia, h of two#4 from Olivia from Olivia",
+			"h": "h by Max, 2, f of one#3 from Olivia from Olivia, h of two#4 from Olivia from Olivia"}},
 		{name: "a rewrite, which keeps only the first merge", act: func() {
 			moveMain(f.olivia, "pack-5", sha("h"), sha("i"), nil, commit(sha("i"), olivia, sha("e")))
 		}, want: map[string]string{"a": "a by Olivia, 1", "b": landed + login + " live", "e": landed + login + " live",
@@ -117,6 +118,29 @@ func TestCommitLandings(t *testing.T) {
 					t.Errorf("%s, to %s: %s came %q, want %q", step.name, reader, c, got[c], want)
 				}
 			}
+		}
+	}
+}
+
+// TestCommitLandingsOfRewrittenMerge checks that a commit main keeps from a merge whose head a rewrite dropped still names
+// the merge, and that only a member reads there who reviewed that head.
+func TestCommitLandingsOfRewrittenMerge(t *testing.T) {
+	t.Parallel()
+	f := newStopsFixture(t)
+	ctx := context.Background()
+	author := person("Max", "max@example.com")
+	f.recordPush(t, pushOf(f.website.ID, f.max, "pack-2", []git.RefUpdate{created("acme-1-login", shaC)}, commit(shaB, author, shaA), commit(shaC, author, shaB)))
+	if _, err := f.cs.SubmitReview(ctx, f.olivia, f.website.ID, shaC, code.ReviewInput{State: code.ReviewApproved}); err != nil {
+		t.Fatal(err)
+	}
+	merge := pushOf(f.website.ID, f.max, "", []git.RefUpdate{{Name: "refs/heads/main", Old: shaA, New: shaC}})
+	merge.Brought = []git.Brought{{Branch: git.DefaultBranch, Heads: []git.Head{{Branch: "acme-1-login", SHA: shaC}}}}
+	f.recordPush(t, merge)
+	f.recordPush(t, pushOf(f.website.ID, f.max, "", []git.RefUpdate{{Name: "refs/heads/main", Old: shaC, New: shaB}}))
+	const merged, reviewed, authored = "c by Max, 1, c of acme-1-login#2", " approved by Olivia", " from Max from Max"
+	for want, readCtx := range map[string]context.Context{merged + reviewed + authored: ctx, merged + authored: auth.AsVisitor(ctx)} {
+		if got := f.landingLines(readCtx, t, shaB)["b"]; got != want {
+			t.Errorf("b came %q, want %q", got, want)
 		}
 	}
 }

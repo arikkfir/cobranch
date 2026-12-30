@@ -33,41 +33,39 @@ var landingCases = []struct {
 	name       string
 	commit     Commit
 	tip        string
-	count      int
 	merges     []MergedHead
 	wantBranch *CommitBranch
-	wantCount  int
 	wantLive   *time.Time
 }{
-	{name: "a branch's commit, with its merge commit", commit: Commit{SHA: "c1", Branch: loginBranch}, tip: "m", count: 4, merges: []MergedHead{loginMerged()},
-		wantBranch: loginBranch, wantCount: 3, wantLive: stopTime(30)},
-	{name: "the merge commit itself", commit: Commit{SHA: "m", Parents: []string{"old", "login"}}, tip: "m", count: 4, merges: []MergedHead{loginMerged()},
-		wantBranch: loginBranch, wantCount: 3, wantLive: stopTime(30)},
-	{name: "a merge by a fast-forward counts every commit", commit: Commit{SHA: "login", Branch: loginBranch}, tip: "login", count: 3, merges: []MergedHead{loginMerged()},
-		wantBranch: loginBranch, wantCount: 3, wantLive: stopTime(30)},
-	{name: "a commit that another branch held first", commit: Commit{SHA: "c1", Branch: searchBranch}, tip: "m", count: 4, merges: []MergedHead{loginMerged()},
-		wantBranch: loginBranch, wantCount: 3, wantLive: stopTime(30)},
-	{name: "two merges, by the branch that held it", commit: Commit{SHA: "c1", Branch: searchBranch}, tip: "m", count: 5,
-		merges: []MergedHead{loginMerged(), {SHA: "search", Branch: searchBranch}}, wantBranch: searchBranch, wantCount: 4},
-	{name: "two merges, by the merge it makes", commit: Commit{SHA: "m1", Parents: []string{"old", "login"}, Branch: searchBranch}, tip: "m2", count: 5,
-		merges: []MergedHead{{SHA: "search", Branch: searchBranch}, loginMerged()}, wantBranch: loginBranch, wantCount: 4, wantLive: stopTime(30)},
-	{name: "two merges, neither of which tells", commit: Commit{SHA: "c1"}, tip: "m", count: 5,
-		merges: []MergedHead{loginMerged(), {SHA: "search", Branch: searchBranch}}, wantCount: 4},
-	{name: "a push to the default branch itself", commit: Commit{SHA: "c1", FirstPushID: landingPushID}, tip: "c1", count: 1, wantCount: 1},
-	{name: "a commit pushed there together with a merge", commit: Commit{SHA: "c1", Parents: []string{"m"}, FirstPushID: landingPushID}, tip: "c1", count: 5,
-		merges: []MergedHead{loginMerged()}, wantCount: 4},
-	{name: "a merge of a branch deleted for good", commit: Commit{SHA: "c1"}, tip: "m", count: 2, merges: []MergedHead{{SHA: "login"}}, wantCount: 1},
+	{name: "a branch's commit, with its merge commit", commit: Commit{SHA: "c1", Branch: loginBranch}, tip: "m", merges: []MergedHead{loginMerged()},
+		wantBranch: loginBranch, wantLive: stopTime(30)},
+	{name: "the merge commit itself", commit: Commit{SHA: "m", Parents: []string{"old", "login"}}, tip: "m", merges: []MergedHead{loginMerged()},
+		wantBranch: loginBranch, wantLive: stopTime(30)},
+	{name: "the head of a merge by a fast-forward", commit: Commit{SHA: "login", Branch: loginBranch}, tip: "login", merges: []MergedHead{loginMerged()},
+		wantBranch: loginBranch, wantLive: stopTime(30)},
+	{name: "a commit that another branch held first", commit: Commit{SHA: "c1", Branch: searchBranch}, tip: "m", merges: []MergedHead{loginMerged()},
+		wantBranch: loginBranch, wantLive: stopTime(30)},
+	{name: "two merges, by the branch that held it", commit: Commit{SHA: "c1", Branch: searchBranch}, tip: "m",
+		merges: []MergedHead{loginMerged(), {SHA: "search", Branch: searchBranch}}, wantBranch: searchBranch},
+	{name: "two merges, by the merge it makes", commit: Commit{SHA: "m1", Parents: []string{"old", "login"}, Branch: searchBranch}, tip: "m2",
+		merges: []MergedHead{{SHA: "search", Branch: searchBranch}, loginMerged()}, wantBranch: loginBranch, wantLive: stopTime(30)},
+	{name: "two merges, neither of which tells", commit: Commit{SHA: "c1"}, tip: "m",
+		merges: []MergedHead{loginMerged(), {SHA: "search", Branch: searchBranch}}},
+	{name: "a push to the default branch itself", commit: Commit{SHA: "c1", FirstPushID: landingPushID}, tip: "c1"},
+	{name: "a commit pushed there together with a merge", commit: Commit{SHA: "c1", Parents: []string{"m"}, FirstPushID: landingPushID}, tip: "c1",
+		merges: []MergedHead{loginMerged()}},
+	{name: "a merge of a branch deleted for good", commit: Commit{SHA: "c1"}, tip: "m", merges: []MergedHead{{SHA: "login"}}},
 }
 
 func TestLandingOf(t *testing.T) {
 	by := &Actor{ID: stopPeople.alice.ID, DisplayName: "Alice"}
 	for _, tt := range landingCases {
 		t.Run(tt.name, func(t *testing.T) {
-			want := &Landing{At: *stopTime(20), By: by, CommitSHA: tt.tip, Branch: tt.wantBranch, CommitCount: tt.wantCount, LiveSince: tt.wantLive, Approvals: []Approval{}}
+			want := &Landing{At: *stopTime(20), By: by, CommitSHA: tt.tip, Branch: tt.wantBranch, CommitCount: 4, LiveSince: tt.wantLive, Approvals: []Approval{}}
 			if tt.wantBranch == loginBranch {
 				want.Approvals = []Approval{approvalBy(stopPeople.dana, auth.KindUser, 2), approvalBy(stopPeople.reviewer, auth.KindAgent, 3)}
 			}
-			facts := LandingFacts{PushID: landingPushID, At: *stopTime(20), By: by, CommitSHA: tt.tip, CommitCount: tt.count, Merges: tt.merges}
+			facts := LandingFacts{PushID: landingPushID, At: *stopTime(20), By: by, CommitSHA: tt.tip, CommitCount: 4, Merges: tt.merges}
 			if got := landingOf(tt.commit, facts); !reflect.DeepEqual(got, want) {
 				t.Errorf("landingOf() = %+v, want %+v", got, want)
 			}
