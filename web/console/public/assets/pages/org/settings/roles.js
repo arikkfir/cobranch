@@ -1,117 +1,90 @@
+// Settings · Roles of an organization (Figma "Settings", Roles): each role, built in or its own, with what it is for and who
+// holds it. A role's menu shows what it may do, and whoever manages roles defines, changes and deletes the
+// organization's own.
+
 import { api } from "../../../lib/api.js";
 import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { checkbox, failure, field, input } from "../../../lib/forms.js";
-import { plural } from "../../../lib/format.js";
-import { icon } from "../../../lib/icons.js";
-import { followLists, readTagged } from "../../../lib/live.js";
+import { andList, capitalized, plural } from "../../../lib/format.js";
+import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
+import { permissionPicks } from "../../../lib/permissionpicks.js";
 import { setRoles } from "../../../lib/state.js";
+import { primaryButton } from "../../../lib/ui/actions.js";
+import { listOf, listRow, rowAside, settingsCard } from "../../../lib/ui/containers.js";
+import { fieldRow, formField, groupField, textField } from "../../../lib/ui/forms.js";
+import { menuItem, moreButton } from "../../../lib/ui/overlay.js";
 
-export const tab = { label: "Roles", order: 20 };
+export const tab = { label: "Roles", order: 20, glyph: "shield-check" };
 export const view = "organization.roles";
-export default ({ org, main, can, actions }) => showRoles(org, main, can, actions);
-
-// sectionHeader is a section's title over the line on what it holds, with its action on the right.
-const sectionHeader = (title, description, action) => h("header", { class: "section-header" },
-  h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, title), h("p", { class: "section-header-description" }, description)), action || null);
-
-// holdersLabel is how many hold a role at the organization, as its row says it.
-const holdersLabel = (r) => r.holderCount ? plural(r.holderCount, "holder") : "Nobody yet";
+export default ({ org, main, can }) => showRoles(org, main, can);
 
 // byWeight orders the built-in roles first, those that hold most first, then the organization's own by name.
 const byWeight = (a, b) => b.builtIn - a.builtIn || (a.builtIn ? b.permissions.length - a.permissions.length : 0) || a.name.localeCompare(b.name);
 
-// showRoles lists what each role holds, built in or the organization's own, and the permissions of the one picked, by
-// area, as ticks; a viewer with org.grants.manage defines, renames, changes and deletes the organization's own. open is
-// the ID of the role picked. It follows the roles while it shows, and draws itself again once they change, here or
-// elsewhere, unless the role picked is open to change, whose ticks a draw would lose.
-async function showRoles(org, main, can, actions, open = null) {
-  const manage = can("org.grants.manage");
-  const error = failure();
-  const path = "/orgs/" + org.slug + "/roles";
+// deeds is what permissions, as people read them, let a role do, in one sentence.
+const deeds = (permissions) => andList(permissions.map((p) => p.label.charAt(0).toLowerCase() + p.label.slice(1)));
+
+// purpose is what a role is for, as its row says it: its description, or else the first of what it may do.
+function purpose(r, labels) {
+  const may = labels.filter((p) => r.permissions.includes(p.id));
+  const said = r.description || deeds(may.length > 4 ? [...may.slice(0, 3), { label: may.length - 3 + " more" }] : may);
+  return r.builtIn ? said.replace(/\.$/, "") : "Yours: " + said.replace(/\.$/, "");
+}
+
+// heldBy counts who holds a role, by kind, as its row says it.
+const heldBy = ({ memberCount, agentCount, apiKeyCount }) =>
+  [[memberCount, "member"], [agentCount, "agent"], [apiKeyCount, "API key"]].filter(([count]) => count).map(([count, kind]) => plural(count, kind)).join(", ") || "Nobody yet";
+
+// showRoles draws the page from the roles, which it follows while it shows, and again once they change, here or elsewhere.
+async function showRoles(org, main, can) {
+  const path = "/orgs/" + org.slug + "/roles", manages = can("org.grants.manage");
   const [list, labels] = await Promise.all([readTagged(path), api("GET", "/permissions?scope=organization").then((d) => d.labels)]);
-  const roles = list.data.roles;
+  const { roles } = list.data, refresh = () => showRoles(org, main, can);
   setRoles(roles);
-  const redraw = (pick) => showRoles(org, main, can, actions, pick === undefined ? open : pick);
-  const editable = (r) => manage && !r.builtIn;
-  actions.replaceChildren(manage ? h("button", { class: "btn btn-primary", type: "button",
-    onclick: () => defineRole(org, labels, (newRole) => redraw(newRole.id)) }, icon("plus"), "New role") : "");
+  const row = (r) => listRow({ glyph: "shield-check", title: r.name, meta: purpose(r, labels), wrapped: true }, rowAside(heldBy(r.holders)),
+    moreButton("More for " + r.name, () => manages && !r.builtIn ? [
+      menuItem("Change the role", { glyph: "pencil", onclick: () => define(path, labels, refresh, r) }),
+      menuItem("Delete the role", { glyph: "trash-2", danger: true, why: whyKept(org, r), onclick: () => remove(path, r, refresh) })]
+      : menuItem("See what it may do", { glyph: "eye", onclick: () => show(r, labels) })));
+  const card = settingsCard({ title: "Roles", about: "A role is a set of permissions. Cobranch checks permissions, never role names.",
+    actions: manages ? primaryButton("New role", { size: "l", glyph: "plus", onclick: () => define(path, labels, refresh) }) : null }, listOf([...roles].sort(byWeight).map(row), { flush: true }));
+  main.replaceChildren(card);
+  const still = () => card.isConnected;
+  followLists([[path, list.tag]], still, () => drawAgain(refresh, still));
+}
 
-  const row = (r) => {
-    const mayDelete = !r.holderCount && r.id !== org.membershipRoleID;
-    const reason = r.id === org.membershipRoleID ? "Everyone who joins gets it: pick another membership role first."
-      : r.holderCount ? "Revoke it from everyone who holds it first." : "Delete " + r.name;
-    const ghost = (label, onclick, glyph, attrs = {}) => h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick, ...attrs }, glyph ? icon(glyph) : null, label);
-    return h("div", { class: "card-row", "aria-selected": String(r.id === open) },
-      icon("users"),
-      h("div", { class: "card-row-text" },
-        h("span", { class: "card-row-title" }, r.name, h("span", { class: "tag" + (r.builtIn ? "" : " tone-info") }, r.builtIn ? "Built-in" : "Custom")),
-        h("span", { class: "card-row-meta" }, (r.permissions.length === labels.length ? "Everything" : plural(r.permissions.length, "permission")) + " · " + holdersLabel(r))),
-      h("div", { class: "card-row-actions" }, editable(r)
-        ? [ghost("Edit", () => redraw(r.id), "pencil"),
-          ghost("Delete", () => openDialog({ title: "Delete " + r.name + "?", action: "Delete", danger: true,
-            body: h("p", {}, "Nobody holds it, so nothing changes for anyone. Invitations that offer it are cancelled."),
-            submit: () => api("DELETE", "/orgs/" + org.slug + "/roles/" + r.id).then(() => redraw(open === r.id ? null : open)) }),
-          null, { disabled: !mayDelete, title: reason })]
-        : ghost("View", () => redraw(r.id))));
+// whyKept says why a role can't be deleted now, or nothing when it can.
+const whyKept = (org, r) => r.id === org.membershipRoleID ? "Whoever joins starts with it: pick another under General first."
+  : r.holderCount ? "Take it from everyone who holds it first." : null;
+
+// byArea is labels, permissions as people read them, by the area of Cobranch they are about.
+const byArea = (labels) => [...Map.groupBy(labels, (p) => p.group)];
+
+// show says what a role may do, by area, to whoever can't change it.
+const show = (r, labels) => openDialog({ title: r.name, body: [
+  h("p", {}, [r.description, r.builtIn ? "It is built in, so nobody changes it." : null].filter(Boolean).join(" ")),
+  ...byArea(labels.filter((p) => r.permissions.includes(p.id))).map(([area, may]) => groupField(area, capitalized(deeds(may))))] });
+
+// define asks for a new role's name, what it is for and what it may do, by area, and defines it, or changes role, one of
+// the organization's own, given it. It sends what changed alone, so that it takes back nothing that somebody else changed
+// meanwhile.
+function define(path, labels, refresh, role = null) {
+  const was = role ? { name: role.name, description: role.description, permissions: labels.filter((p) => role.permissions.includes(p.id)).map((p) => p.id) } : {};
+  const name = textField({ name: "name", size: "l", required: true, maxlength: 50, placeholder: "Release manager", value: was.name ?? "" });
+  const description = textField({ name: "description", size: "l", maxlength: 500, placeholder: "Merges and delivers", value: was.description ?? "" });
+  const picks = permissionPicks(labels, was.permissions);
+  const send = () => {
+    const now = { name: name.value, description: description.value, permissions: picks.picked() };
+    const changes = Object.fromEntries(Object.entries(now).filter(([field, value]) => JSON.stringify(value) !== JSON.stringify(was[field])));
+    return role ? api("PATCH", path + "/" + role.id, changes) : api("POST", path, changes);
   };
-  const picked = roles.find((r) => r.id === open);
-  main.replaceChildren(error.el,
-    sectionHeader("Roles", "A role is a set of permissions. Built-in roles cannot change; a custom role can be edited, and deleted while nobody holds it."),
-    h("section", { class: "card" }, [...roles].sort(byWeight).map(row)),
-    ...(picked ? editor(org, picked, labels, editable(picked), error, redraw) : []));
-  if (!picked || !editable(picked)) followLists([[path, list.tag]], () => error.el.isConnected, () => redraw().catch(error.fail));
+  openDialog({ title: role ? "Change " + role.name : "New role", action: role ? "Save" : "Create role", wide: true, submit: () => send().then(refresh),
+    body: [fieldRow([formField("Name", name), formField("Description", description)], "Give it only what you hold here yourself. " +
+      (role?.holderCount ? "It changes at once for the " + (role.holderCount === 1 ? "one who holds it." : role.holderCount + " who hold it.") : "Changing it later changes it for everyone who holds it.")),
+    picks.el] });
 }
 
-// editor shows a role's permissions by area, as ticks, which change it when it is the organization's own and the viewer
-// may: Save sends them, Discard draws them again as they were.
-function editor(org, r, labels, editable, error, redraw) {
-  const groups = Map.groupBy(labels, (p) => p.group);
-  const boxes = labels.map((p) => h("input", { type: "checkbox", value: p.id, checked: r.permissions.includes(p.id), disabled: !editable, "aria-label": p.label }));
-  const box = (id) => boxes.find((b) => b.value === id);
-  const save = h("button", { class: "btn btn-primary", type: "submit" }, "Save");
-  const form = h("form", { class: "card", onsubmit: async (e) => {
-    e.preventDefault();
-    error.el.hidden = true;
-    save.disabled = true;
-    try {
-      await api("PATCH", "/orgs/" + org.slug + "/roles/" + r.id, { permissions: boxes.filter((b) => b.checked).map((b) => b.value) });
-      await redraw();
-    } catch (err) {
-      error.fail(err);
-      save.disabled = false;
-    }
-  } },
-  [...groups].map(([group, perms]) => h("div", { class: "card-row" }, h("span", { class: "card-row-label" }, group),
-    h("div", { class: "card-row-picks" }, perms.map((p) => checkbox(box(p.id), p.label))))),
-  editable ? h("footer", { class: "card-footer" }, h("button", { class: "btn", type: "button", onclick: () => redraw() }, "Discard"), save) : null);
-  const line = r.builtIn ? "Built-in role · " + holdersLabel(r) + ". It cannot change." : "Custom role · " + holdersLabel(r) + "." + (editable ? " Tick what it may do: only what you hold here yourself." : "");
-  return [
-    h("header", { class: "section-header" },
-      h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, r.name), h("p", { class: "section-header-description" }, [r.description, line].filter(Boolean).join(" "))),
-      editable ? h("button", { class: "btn", type: "button", onclick: () => renameRole(org, r, () => redraw()) }, icon("pencil"), "Rename") : null),
-    form];
-}
-
-// defineRole asks for a new role's name, what it is for and its permissions, by area, and defines it.
-function defineRole(org, labels, done) {
-  const name = input({ name: "name", required: true, maxlength: 50, placeholder: "Release manager" });
-  const description = input({ name: "description", maxlength: 500 });
-  const boxes = labels.map((p) => h("input", { type: "checkbox", value: p.id, "aria-label": p.label }));
-  const groups = Map.groupBy(labels.map((p, i) => ({ ...p, box: boxes[i] })), (p) => p.group);
-  openDialog({ title: "New role", action: "Define",
-    body: [field("Name", name), field("Description", description),
-      h("div", { class: "field" }, h("span", { class: "field-label" }, "Permissions"), h("span", { class: "field-help" }, "Only what you hold here yourself. Changing a role later changes every grant of it."),
-        [...groups].map(([group, perms]) => h("div", { class: "field" }, h("span", { class: "field-help" }, group), perms.map((p) => checkbox(p.box, p.label)))))],
-    submit: () => api("POST", "/orgs/" + org.slug + "/roles", { name: name.value, description: description.value, permissions: boxes.filter((b) => b.checked).map((b) => b.value) }).then(done) });
-  name.focus();
-}
-
-// renameRole asks for a role's new name and what it is for, and saves them.
-function renameRole(org, r, done) {
-  const name = input({ name: "name", required: true, maxlength: 50, value: r.name });
-  const description = input({ name: "description", maxlength: 500, value: r.description });
-  openDialog({ title: "Rename " + r.name, action: "Save", body: [field("Name", name), field("Description", description)],
-    submit: () => api("PATCH", "/orgs/" + org.slug + "/roles/" + r.id, { name: name.value, description: description.value }).then(done) });
-  name.focus();
-}
+// remove asks before it deletes one of the organization's own roles.
+const remove = (path, r, refresh) => openDialog({ title: "Delete " + r.name + "?", action: "Delete", danger: true,
+  body: h("p", {}, "Nobody holds it, so nothing changes for anyone. Invitations that offer it are cancelled."),
+  submit: () => api("DELETE", path + "/" + r.id).then(refresh) });

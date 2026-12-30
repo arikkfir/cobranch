@@ -127,7 +127,7 @@ func TestHomeEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := repos.HomeEntry{RepoID: f.website.ID, OrganizationSlug: "acme", OrganizationName: "Acme", Slug: "website", Name: "Website",
+	want := repos.HomeEntry{RepoID: f.website.ID, OrgID: f.website.OrgID, OrganizationSlug: "acme", OrganizationName: "Acme", Slug: "website", Name: "Website",
 		Description: "The site.", Visibility: repos.VisibilityPublic, PushedAt: now.Add(time.Hour)}
 	if len(home.Public.Entries) != 1 || home.Public.Entries[0] != want {
 		t.Errorf("public = %+v, want %+v alone", home.Public.Entries, want)

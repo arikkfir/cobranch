@@ -2,7 +2,9 @@
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { scrollTop, setScrollTop } from "../public/assets/lib/scroll.js";
 import { showPage } from "../public/assets/lib/swap.js";
+import { ScrolledPage } from "./support/scrolledpage.js";
 
 // observers are the MutationObservers the page under test made, each with the element it watches.
 const observers = new Set();
@@ -19,7 +21,6 @@ class Element {
     this.name = name;
     this.children = [];
     this.parent = null;
-    this.scrollTop = 0;
     const classes = new Set();
     this.classList = { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) };
   }
@@ -53,6 +54,8 @@ const page = (name) => ({ head: new Element(name + " heading"), main: new Elemen
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
 test("showPage", async (t) => {
+  t.beforeEach(() => new ScrolledPage());
+
   await t.test("the first page shows at once", () => {
     const content = new Element("content");
     const first = page("first");
@@ -73,15 +76,16 @@ test("showPage", async (t) => {
     const first = page("first");
     const next = page("next");
     showPage(content, [first.head, first.main], first.main, false);
-    content.scrollTop = 300;
+    setScrollTop(300);
     showPage(content, [next.head, next.main], next.main, true);
     assert.deepEqual(shown(content), ["first heading", "first main"]);
+    assert.equal(scrollTop(), 300, "the page shown stays where its viewer reads");
     assert.equal(next.main.parent, content, "the next page draws into a main that is in the page");
     next.main.append(new Element("section"));
     await settle();
     assert.deepEqual(content.children.map((c) => c.name), ["next heading", "next main"]);
     assert.deepEqual(shown(content), ["next heading", "next main"]);
-    assert.equal(content.scrollTop, 0);
+    assert.equal(scrollTop(), 0);
   });
 
   await t.test("a page that draws nothing shows after longestMillis", async () => {
@@ -89,7 +93,7 @@ test("showPage", async (t) => {
     const first = page("first");
     const next = page("next");
     showPage(content, [first.head, first.main], first.main, false);
-    showPage(content, [next.head, next.main], next.main, true, 20);
+    showPage(content, [next.head, next.main], next.main, true, { longestMillis: 20 });
     assert.deepEqual(shown(content), ["first heading", "first main"]);
     await new Promise((r) => setTimeout(r, 40));
     assert.deepEqual(shown(content), ["next heading", "next main"]);

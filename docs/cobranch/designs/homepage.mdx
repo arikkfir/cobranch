@@ -40,7 +40,7 @@ The root of an installation becomes a page for everyone, signed in or not: the r
 - **One address, three viewers.** The root shows the same page to everyone; what differs is the first block and which repositories fill it.
 - **Members first.** "Your repositories" lists every repository you read through a grant of your own: one in an organization you belong to, or one you were added to alone.
 - **Then what is public.** Public repositories of public organizations that hold at least one push, without those already listed as yours.
-- **Never more than a visitor reads.** A row shows the organization and repository names, the description, the visibility tag and the latest push. No spend, no settings, no members, no counts of private things.
+- **Never more than a visitor reads.** A row shows the organization and repository names, the description, the latest push, how `main` stands and the branches on their way to it, each as its own page shows it to that viewer: a visitor's never says that a branch is in the queue. No spend, no settings, no members, no counts of private things.
 - **Public access off.** A signed-out visitor is asked to sign in, as today; a member sees only "Your repositories".
 
 ## The order
@@ -74,33 +74,52 @@ The root of an installation becomes a page for everyone, signed in or not: the r
 
 <Flow
   id="fig-screen"
-  title="The screen: a list, not a dashboard"
-  label="The home page under the top bar. For a signed-out visitor, a one-line introduction, with Sign in in the top bar. Then the section Your repositories, shown only when the viewer has any: rows of organization slash repository, description, visibility tag and when it was last pushed. Then the section Public repositories with the same rows and a Show more button."
+  title="The screen: a sentence, then a list, not a dashboard"
+  label="The home page under the island. First a sentence: what waits for a member, what somebody in no organization can do, or what Cobranch is for whoever is signed out. For somebody in no organization, two cards then lead into one: Start an organization and Ask to join one. Then the group Yours, shown only to a member and to whoever has any: a row for each repository, with a dot for each branch on its way to main, how main stands and when it was last pushed to. Then the group Built in the open with the same rows, and Show more under each."
   groups={[
-      { x: 8, y: 8, w: 744, h: 332, label: 'cobranch.app/' },
-      { x: 24, y: 104, w: 712, h: 104, label: 'Your repositories', tone: 'accent' },
-      { x: 24, y: 220, w: 712, h: 108, label: 'Public repositories', tone: 'success' },
+      { x: 8, y: 8, w: 744, h: 396, label: 'cobranch.app/' },
+      { x: 24, y: 160, w: 712, h: 104, label: 'Yours', tone: 'accent' },
+      { x: 24, y: 280, w: 712, h: 108, label: 'Built in the open', tone: 'success' },
     ]}
   nodes={[
-      { id: 'top', x: 24, y: 36, w: 712, h: 24, title: 'Top bar: Home · Sign in or your avatar' },
-      { id: 'intro', x: 24, y: 68, w: 712, h: 28, title: 'Signed out only: “Cobranch hosts code, CI, delivery and review in one place.”' },
-      { id: 'y1', x: 40, y: 132, w: 680, h: 28, title: 'acme / api · The public API · Private · pushed 2 hours ago' },
-      { id: 'y2', x: 40, y: 168, w: 680, h: 28, title: 'acme / website · Marketing site · Public · pushed yesterday' },
-      { id: 'p1', x: 40, y: 248, w: 680, h: 28, title: 'cobranch / website · cobranch.dev · Public · pushed 3 days ago' },
-      { id: 'more', kind: 'pill', x: 320, y: 288, w: 120, h: 28, title: 'Show more' },
+      { id: 'top', x: 24, y: 36, w: 712, h: 24, title: 'Island: the organization opened last · In the open for whoever is in none · Sign in, or your avatar' },
+      { id: 'intro', x: 24, y: 68, w: 712, h: 28, title: '“Welcome back, Noa. Two branches wait for you.”' },
+      { id: 'ways', x: 24, y: 104, w: 712, h: 40, title: 'In no organization only: Start an organization · Ask to join one' },
+      { id: 'y1', x: 40, y: 188, w: 680, h: 28, title: 'acme/api · The public API · ● ■ ● · Live 1 h ago · Pushed 12 min ago' },
+      { id: 'y2', x: 40, y: 224, w: 680, h: 28, title: 'acme/website · Marketing site · ● · Delivering · Pushed 1 h ago' },
+      { id: 'p1', x: 40, y: 308, w: 680, h: 28, title: 'cobranch/helm-charts · Charts to host it yourself · ● · Live 2 days ago · Pushed yesterday' },
+      { id: 'more', kind: 'pill', x: 320, y: 348, w: 120, h: 28, title: 'Show more' },
     ]}
 >
   A sketch of the layout; the Figma screens are the source for how it looks.
 </Flow>
 
-- **Signed out:** one line saying what Cobranch is, under the top bar's Sign in. No marketing page: cobranch.dev is that.
-- **Signed in, member of nothing:** the links to create or ask to join an organization (today's welcome page, which stays at `/new`), above the public repositories.
-- **Nothing to show:** an empty state per group; a signed-out visitor of an installation with nothing public is asked to sign in.
-- **12 rows per group**, then Show more.
-- **A row** names the repository as `organization/repository`, each part a link to its page, over its description, with its visibility tag and its last push.
-- **The shell** is every page's: a member keeps the sidebar of the organization they opened last, a viewer in none has the link to create or join one there, and a signed-out visitor has the mark alone.
-- **In Figma:** Home · Visitor, Home · Member, Home · Member of nothing and Home · Empty, light and dark, on the [design system](./design-system.mdx)'s Screens page.
-- **Getting here:** the Cobranch mark, at the top of the sidebar, opens the root. A member who opens the root lands here rather than in the organization they last used; the organization switcher is unchanged.
+- **It opens with a sentence** on whoever looks. A member reads how many branches of their repositories wait for them, "at least" while the page doesn't have all of theirs. Whoever is in no organization reads that they are in none, and signed out, what Cobranch is. No marketing page: cobranch.dev is that.
+- **Signed in, member of nothing:** two cards lead into an organization, to start one or to ask to join one, at `/new`, above the public repositories.
+- **Nothing to show:** a card in each group. Yours leads to the first repository where the viewer's role lets them make it; a signed-out visitor of an installation with nothing public is asked to sign in.
+- **12 rows per group**, then Show more. The one pushed to last is on top.
+- **What a visitor may do** in a public repository is in a line under the public ones, for whoever is in no organization.
+- **The shell** is every page's: a member keeps the island of the organization they opened last. Whoever is in none has one place on it, under the name Cobranch: In the open, or Home where the installation doesn't allow public access, since nothing is open there. Its menu creates or joins an organization, and a signed-out visitor has Sign in.
+- **In Figma:** [Home, across organizations](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=543-35048) and [Seen from outside](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=58-11813), light and dark, on a wide screen and on a phone.
+- **Getting here:** the Cobranch mark, at the start of the island, opens the root. A member who opens the root lands here rather than in the organization they last used; the organization switcher is unchanged.
+
+### A repository's row
+
+The home and [an organization's list of repositories](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=57-7246) draw a repository the same way, from [how it stands](./today.mdx#what-a-standing-says-to-a-list): the [Row of a rail](./design-system.mdx).
+
+| Part                        | What it says                                                                                                                                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Its icon and name           | Its own icon in an organization's list, a folder on the home. Its tone comes from its slug, so that the eye finds it again wherever the list moves it. An icon after the name says who reads it  |
+| A dot a branch              | Each branch that moves, at the stop where it waits: round for a person's, square for an agent's, in the tone of how it stands. Hovered or focused it says which branch it is and why it is there |
+| "+3" at a stop              | A stop has room for four dots. With more, three and how many are left, which opens the repository's branches; "at least" to assistive technology where the API lists only the first 30           |
+| How `main` stands           | What fails first, a delivery or a check, then what runs, then what is well, since when                                                                                                           |
+| How much moves, in the list | "7 moving, 2 wait for you", or for how long nothing did, and who works on it. How many are open, how many are ready and the last push show on a hover                                            |
+| When it was pushed, at home | The home is ordered by it across organizations                                                                                                                                                   |
+
+- **The list has its filters:** All, Moving, Need you and Quiet, which show only where some repository is of them, the order, by last push or by name, and a search in names and descriptions. The page's address keeps all three, so a link shows the same list. The list follows its repositories and how they stand while it shows; the home is read as it opens.
+- **On a narrow screen a row has no dots:** it says how much moves, and how `main` stands.
+- **An empty list says why, and what to do first:** start a repository, let an agent start it, or, for a member who may not, whom to ask. When the filters leave nothing it says which one did, with Show all.
+- **Left out though Figma draws it:** Copy from GitHub on the empty list, until New repository can do it.
 
 ## The read
 
@@ -128,7 +147,7 @@ The root of an installation becomes a page for everyone, signed in or not: the r
   A signed-out request counts against the visitor limits like any other; the page answers nothing where public access is off.
 </Sequence>
 
-- **`GET /v1/home`**, open to visitors, answers `yours` and `public`: lists of `{organization: {slug, name}, repository: {slug, name, description, visibility}, pushedAt}`, each with an opaque cursor (`?yoursAfter=`, `?publicAfter=`). GraphQL gets the same as `home`.
+- **`GET /v1/home`**, open to visitors, answers `yours` and `public`: lists of `{organization: {slug, name}, repository: {slug, name, description, visibility}, standing, pushedAt}`, where `standing` is [how the repository stands](./today.mdx#what-a-standing-says-to-a-list) to its viewer, each list with an opaque cursor (`?yoursAfter=`, `?publicAfter=`). GraphQL gets the same as `home`.
 - **Yours** goes through the authorizer, organization by organization, as the repositories list does today: no new way to read grants.
 - **Public** is the one read that spans organizations. It selects only rows whose organization and repository are both public, and only the columns above, so it reads nothing a visitor could not read by opening each organization in turn.
 - **Limits:** a signed-out request draws from the visitor's per-address limit like any other request.

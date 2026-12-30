@@ -1,142 +1,28 @@
-/* What every page of the Console shares: its elements, layout and status language, drawn with the design system's
-   tokens (tokens.css) and typefaces (fonts.css) only. A page's or a module's own styles sit beside it, as a stylesheet
-   of the same name (lib/assets.js). */
+/* What every page of the Console shares: its layout, status language and text outside the components, drawn with the
+   design system's tokens (tokens.css) and typefaces (fonts.css) only. A form control, a heading, a paragraph, a link or
+   a table takes its look from a class, never from its tag (tests/bareelements.test.js). A page's or a module's own
+   styles sit beside it, as a stylesheet of the same name (lib/assets.js). */
 * { box-sizing: border-box; }
+/* The measure that pages share, which the design system has no token for: the width of an aside beside a page's main column. */
+:root { --aside-width: 320px; }
 body {
   margin: 0;
   min-height: 100vh;
   background: var(--color-bg-canvas);
   color: var(--color-fg-default);
-  font: var(--text-body-medium);
-  letter-spacing: var(--text-body-medium-tracking);
+  font: var(--text-body-regular);
+  letter-spacing: var(--text-body-regular-tracking);
 }
 body.centered { display: grid; place-items: center; }
-h1 { margin: 0; font: var(--text-display); letter-spacing: var(--text-display-tracking); }
-h2 { margin: 0; font: var(--text-heading-small); letter-spacing: var(--text-heading-small-tracking); }
-h3 { margin: 0; font: var(--text-label-small); letter-spacing: var(--text-label-small-tracking); color: var(--color-fg-muted); text-transform: uppercase; }
-p { margin: 0; color: var(--color-fg-muted); }
-a { color: var(--color-fg-link); }
-/* A commit's short SHA in running text links its page (commitLink in lib/format.js), underlined on hover. */
-a.commit-link { text-decoration: none; }
-a.commit-link:hover { text-decoration: underline; }
-code { font: var(--text-code-medium); letter-spacing: var(--text-code-medium-tracking); color: var(--color-fg-default); }
+/* Text outside the components: a muted paragraph, and a muted line in Caption. */
+.muted-paragraph { margin: 0; color: var(--color-fg-muted); }
+.caption { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); }
+code { font: var(--text-code-regular); letter-spacing: var(--text-code-regular-tracking); color: var(--color-fg-default); }
 [hidden] { display: none !important; }
-main.card {
-  width: min(440px, calc(100vw - var(--space-32)));
-  display: grid;
-  gap: var(--space-16);
-  padding: var(--space-32);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-xl);
-  background: var(--color-bg-sunken);
-}
-h1.brand { display: flex; }
-.status {
-  justify-self: start;
-  padding: var(--space-2) var(--space-8);
-  border-radius: var(--radius-full);
-  border: 1px solid var(--color-status-warning-border);
-  background: var(--color-status-warning-bg);
-  color: var(--color-status-warning-fg);
-  font: var(--text-label-small);
-}
-.status[data-state="ready"] {
-  border-color: var(--color-status-success-border);
-  background: var(--color-status-success-bg);
-  color: var(--color-status-success-fg);
-}
-.buttons { display: grid; gap: var(--space-8); }
-.button {
-  display: inline-block;
-  padding: var(--space-6) var(--space-12);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-action-secondary-border);
-  background: var(--color-action-secondary-bg);
-  color: var(--color-action-secondary-fg);
-  font: var(--text-body-medium-strong);
-  text-align: center;
-  text-decoration: none;
-  cursor: pointer;
-}
-.button:hover { background: var(--color-action-secondary-bg-hover); }
-.buttons .button { display: block; width: 100%; }
-.button.primary { background: var(--color-action-primary-bg); border-color: var(--color-action-primary-bg); color: var(--color-action-primary-fg); }
-.button.primary:hover { background: var(--color-action-primary-bg-hover); border-color: var(--color-action-primary-bg-hover); }
-.button.danger { color: var(--color-status-danger-fg); border-color: var(--color-status-danger-border); }
-.button.small { padding: var(--space-2) var(--space-8); font: var(--text-body-small-strong); }
-.button > .icon { margin-right: var(--space-6); }
-.button:disabled { color: var(--color-fg-disabled); background: var(--color-action-secondary-bg); border-color: var(--color-border-default); cursor: default; }
-.alert {
-  padding: var(--space-8) var(--space-12);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--color-status-danger-border);
-  background: var(--color-status-danger-bg);
-  color: var(--color-status-danger-fg);
-}
-.notice {
-  padding: var(--space-8) var(--space-12);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--color-status-success-border);
-  background: var(--color-status-success-bg);
-  color: var(--color-status-success-fg);
-}
-.row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-12); flex-wrap: wrap; }
-.row.start { justify-content: flex-start; }
-.demo { padding-top: var(--space-12); border-top: 1px solid var(--color-border-default); display: grid; gap: var(--space-8); }
-form { display: grid; gap: var(--space-8); }
-form.inline { grid-template-columns: 1fr auto; align-items: end; }
-form.inline.with-role { grid-template-columns: 1fr auto auto; }
-label { display: grid; gap: var(--space-4); font: var(--text-body-medium-strong); }
-label span { color: var(--color-fg-muted); font: var(--text-caption); }
-label.check { grid-template-columns: auto 1fr; align-items: center; gap: var(--space-8); }
-input, select, textarea {
-  padding: var(--space-6) var(--space-8);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-default);
-  background: var(--color-bg-surface);
-  color: var(--color-fg-default);
-  font: var(--text-body-medium);
-  width: 100%;
-}
-input::placeholder, textarea::placeholder { color: var(--color-fg-subtle); }
 :focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
-.heading { display: grid; gap: var(--space-8); }
-.heading .row { justify-content: flex-start; }
+/* Colours that the viewer sets draw no shadow. A heading or a page that a move leaves the focus on has no ring either way. */
+@media (forced-colors: active) { :focus-visible:not(h1, main) { outline: 2px solid Highlight !important; } }
 main.page { width: min(880px, 100%); margin: 0 auto; padding: var(--space-24); display: grid; gap: var(--space-24); }
-section.panel { display: grid; gap: var(--space-12); padding: var(--space-16); border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); background: var(--color-bg-surface); }
-table { width: 100%; border-collapse: collapse; }
-th, td { text-align: left; padding: var(--space-8) var(--space-4); border-bottom: 1px solid var(--color-border-subtle); vertical-align: middle; }
-th { color: var(--color-fg-muted); font: var(--text-label-small); }
-td.actions { text-align: right; white-space: nowrap; }
-@media (max-width: 640px) { td.actions { white-space: normal; } }
-th.number, td.number { text-align: right; white-space: nowrap; }
-.chip { display: inline-block; padding: 0 var(--space-8); border-radius: var(--radius-full); border: 1px solid var(--color-border-default); background: var(--color-bg-surface); font: var(--text-caption); margin-right: var(--space-4); }
-.perms { display: flex; flex-wrap: wrap; gap: var(--space-4); }
-.perms code { font: var(--text-code-small); padding: 0 var(--space-6); border-radius: var(--radius-sm); background: var(--color-bg-sunken); border: 1px solid var(--color-border-default); }
-.chip button { all: unset; cursor: pointer; margin-left: var(--space-4); color: var(--color-fg-muted); }
-.chip button:hover { color: var(--color-status-danger-fg); }
-.grant { display: inline-flex; gap: var(--space-4); align-items: center; margin-top: var(--space-4); }
-.grant select { padding: var(--space-2) var(--space-6); font: var(--text-body-small); }
-.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-4) var(--space-12); }
-.picks label { display: flex; gap: var(--space-6); align-items: center; font: var(--text-body-small); }
-.picks label code { font: var(--text-code-small); }
-.picks input { width: auto; }
-.muted { color: var(--color-fg-muted); font: var(--text-caption); }
-section.panel.notice code { word-break: break-all; }
-.scroll { overflow-x: auto; }
-pre.message { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--text-code-medium); color: var(--color-fg-default); }
-dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-6) var(--space-16); margin: 0; }
-dl.facts dt { color: var(--color-fg-muted); }
-dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.chip { display: inline-block; padding: 0 var(--space-8); border-radius: var(--radius-full); border: 1px solid var(--color-border-default); background: var(--color-bg-surface); font: var(--text-caption-regular); margin-right: var(--space-4); }
 .icons { display: inline-flex; gap: var(--space-2); margin-right: var(--space-8); }
-.annotations td { vertical-align: top; }
-.annotations td.state, .runs td.state, .environments td.state, .deliveries td.state { width: 1%; white-space: nowrap; }
-.title { display: flex; align-items: center; gap: var(--space-8); flex-wrap: wrap; }
-.title h2 code { font: var(--text-code-large); overflow-wrap: anywhere; }
-.why { display: flex; gap: var(--space-8); align-items: flex-start; padding: var(--space-12); border-radius: var(--radius-lg); border: 1px solid var(--tone-border); background: var(--tone-bg); color: var(--tone-fg); }
-.why p { color: inherit; }
-.why strong { font-weight: 600; }
 .spacer { flex: 1; }
-.tabs { display: flex; gap: var(--space-4); }
-.tabs button[aria-pressed="true"] { border-color: var(--color-fg-link); color: var(--color-fg-link); }
-textarea { font: var(--text-code-medium); resize: vertical; }

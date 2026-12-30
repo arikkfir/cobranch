@@ -116,7 +116,9 @@ type Drive struct {
 	// Plans are its plans, the first first.
 	Plans []Plan
 	// Notes are what its agent last wrote of its work; nil until it did, and once their artifact was deleted.
-	Notes     *Notes
+	Notes *Notes
+	// Spent is what the calls of all of its tasks cost, those the viewer doesn't read too: the organization's money.
+	Spent     agents.USD
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	// Version counts its changes from 1: it is its ETag.
@@ -267,6 +269,9 @@ type DriveChange struct {
 	Event EventKind
 }
 
+// MaxQuestion is the most characters of an agent's question that Waiting answers.
+const MaxQuestion = 1000
+
 // DriveStore is what the database keeps of drives. An issue that closes or changes its assignee ends its live drive, by
 // whichever write of Store's it does: the drive's active task is cancelled, the plan that waits is closed, and the
 // auto-merges its agent holds on the issue's branches are turned off, all with that write.
@@ -275,6 +280,9 @@ type DriveStore interface {
 	StartDrive(ctx context.Context, actor uuid.UUID, d Drive) error
 	// Drive finds the issue's newest drive, one that ended too, or ErrDriveNotFound.
 	Drive(ctx context.Context, issueID uuid.UUID) (Drive, error)
+	// Questions finds the first MaxQuestion characters of what the agents of those of the organization's issues of
+	// issueIDs whose drives need an answer last wrote in their threads, by issue.
+	Questions(ctx context.Context, orgID uuid.UUID, issueIDs []uuid.UUID) (map[uuid.UUID]string, error)
 	// HoldIssue holds the issue against another change of it or of its drive until the transaction of ctx ends, or answers
 	// ErrNotFound. Messages posted to its chat don't wait for it.
 	HoldIssue(ctx context.Context, issueID uuid.UUID) error

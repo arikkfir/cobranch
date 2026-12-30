@@ -77,6 +77,11 @@ func (s *Service) apply(ctx context.Context, v Viewer, cur Issue, p Patch, g sig
 	if next, changes, err = s.reassign(ctx, cur, next, changes, p.AssigneeID); err != nil {
 		return Issue{}, nil, err
 	}
+	if assigns(changes) && s.begins(next) {
+		next.Status, next.StatusOrigin = StatusInProgress, StatusOriginHand
+		changes = slices.DeleteFunc(changes, func(c Change) bool { return c.Field == "status" }) // the status that p sets
+		changes = changed(changes, "status", string(cur.Status), string(next.Status))
+	}
 	if next, changes, err = s.relabel(ctx, cur, next, changes, p.LabelIDs); err != nil {
 		return Issue{}, nil, err
 	}

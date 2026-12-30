@@ -233,11 +233,13 @@ func TestGuardedTasks(t *testing.T) {
 		name   string
 		viewer agents.Viewer
 		want   []int64
+		// wantShared are those listed for the shared issue alone.
+		wantShared []int64
 	}{
-		{name: "an owner", viewer: f.olive, want: []int64{4, 3, 2, 1}},
+		{name: "an owner", viewer: f.olive, want: []int64{4, 3, 2, 1}, wantShared: []int64{3}},
 		{name: "a member who reads the repository", viewer: f.max, want: []int64{2, 1}},
 		{name: "a guest who reads the repository", viewer: f.gus, want: []int64{2, 1}},
-		{name: "a guest who reads the code and one issue", viewer: gil, want: []int64{3, 1}},
+		{name: "a guest who reads the code and one issue", viewer: gil, want: []int64{3, 1}, wantShared: []int64{3}},
 		{name: "a steward who reads no issues", viewer: f.stu},
 	}
 	for _, tt := range tests {
@@ -245,6 +247,10 @@ func TestGuardedTasks(t *testing.T) {
 			page, err := f.service.Tasks(context.Background(), tt.viewer, f.org, agents.TaskFilter{}, 10)
 			if err != nil || !slices.Equal(numbers(page.Tasks), tt.want) {
 				t.Errorf("Tasks() = %v, %v; want %v", numbers(page.Tasks), err, tt.want)
+			}
+			page, err = f.service.Tasks(context.Background(), tt.viewer, f.org, agents.TaskFilter{IssueID: sharedIssueID}, 10)
+			if err != nil || !slices.Equal(numbers(page.Tasks), tt.wantShared) {
+				t.Errorf("Tasks() of the shared issue = %v, %v; want %v", numbers(page.Tasks), err, tt.wantShared)
 			}
 			findsOnly(t, f, tt.viewer, 4, tt.want)
 			if _, err := f.service.CancelTask(context.Background(), tt.viewer, f.org, 3, agents.AnyVersion); !slices.Contains(tt.want, 3) && !errors.Is(err, orgs.ErrNotFound) {
@@ -267,7 +273,7 @@ func findsOnly(t *testing.T, f *fixture, v agents.Viewer, last int64, want []int
 
 // TestPrivateTasks has Mel ask Scout for two private tasks, one on website: Mel finds them whole, Olive, who owns acme,
 // lists them redacted, holding their places in Scout's queue, and finds neither; a listing of website's tasks, or of
-// its branch feature's, leaves out the one there, which would tell where it works. Bot, an agent, under the token of a private task of Mel's,
+// its branch feature's or an issue's, leaves out the one there, which would tell where it works. Bot, an agent, under the token of a private task of Mel's,
 // works for Mel and finds both; under a token of a task that isn't private, it works for itself and finds neither.
 func TestPrivateTasks(t *testing.T) {
 	t.Parallel()
@@ -275,10 +281,11 @@ func TestPrivateTasks(t *testing.T) {
 	f.grants.Grant(f.bot.ID, auth.RoleReader, auth.ScopeRepository, f.website)
 	scout := f.agent(t, f.olive, "Scout")
 	f.assign(t, f.mel, scout, "Public", uuid.Nil)
-	feature := uuid.New()
-	for _, where := range []struct{ repo, branch uuid.UUID }{{}, {f.website, feature}} {
+	feature, issueID := uuid.New(), uuid.New()
+	for _, where := range []struct{ repo, branch, issue uuid.UUID }{{}, {f.website, feature, issueID}} {
 		task := agents.Task{OrgID: f.org, Agent: agents.Principal{ID: scout.ID, DisplayName: "Scout"}, Kind: "chat", AssignedBy: &agents.Principal{ID: f.mel.ID},
-			Title: "Mel's own question", Instructions: "Only Mel reads this", Summary: "", RepoID: where.repo, BranchID: where.branch, Private: true, State: agents.TaskQueued}
+			Title: "Mel's own question", Instructions: "Only Mel reads this", Summary: "", RepoID: where.repo, BranchID: where.branch, BranchNumber: 7,
+			SubjectIssueID: where.issue, Issue: &agents.TaskIssue{Number: 1, Identifier: "ACME-1", Title: "Mel's own issue", TaskIndex: 1}, CapReached: true, Private: true, State: agents.TaskQueued}
 		if _, err := f.store.Assign(context.Background(), f.mel.ID, task); err != nil {
 			t.Fatal(err)
 		}
@@ -299,6 +306,7 @@ func TestPrivateTasks(t *testing.T) {
 		{name: "an owner", ctx: context.Background(), viewer: f.olive, whole: []int64{1}, listed: []int64{3, 2, 1}},
 		{name: "an owner listing the repository's", ctx: context.Background(), viewer: f.olive, whole: []int64{1}, filter: agents.TaskFilter{RepoID: f.website}},
 		{name: "an owner listing the branch's", ctx: context.Background(), viewer: f.olive, whole: []int64{1}, filter: agents.TaskFilter{BranchID: feature}},
+		{name: "an owner listing the issue's", ctx: context.Background(), viewer: f.olive, whole: []int64{1}, filter: agents.TaskFilter{IssueID: issueID}},
 		{name: "a private task's token", ctx: token(true), viewer: f.bot, whole: []int64{3, 2, 1}, listed: []int64{3, 2, 1}},
 		{name: "another task's token", ctx: token(false), viewer: f.bot, whole: []int64{1}, listed: []int64{3, 2, 1}},
 	}
@@ -325,7 +333,8 @@ func wholeOrRedacted(t *testing.T, tasks []agents.Task, whole []int64, scout uui
 	t.Helper()
 	for _, task := range tasks {
 		wanted := slices.Contains(whole, task.Number)
-		if redacted := task.Private && task.Title == "" && task.Instructions == "" && task.AssignedBy == nil && task.RepoID == uuid.Nil; redacted == wanted {
+		if redacted := task.Private && task.Title == "" && task.Instructions == "" && task.AssignedBy == nil && task.RepoID == uuid.Nil &&
+			task.BranchNumber == 0 && task.Issue == nil && !task.CapReached; redacted == wanted {
 			t.Errorf("task %d = %+v; want whole %t", task.Number, task, wanted)
 		}
 		if task.Agent.ID != scout || task.State != agents.TaskQueued {

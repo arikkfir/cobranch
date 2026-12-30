@@ -97,6 +97,25 @@ func TestPublicationStoreCreate(t *testing.T) {
 	}
 }
 
+// TestPublicationStoreRelease gives a claimed check back, as a worker that stops does: another claims it at once, with
+// no attempt counted, and the claim given back holds nothing more.
+func TestPublicationStoreRelease(t *testing.T) {
+	t.Parallel()
+	f := newPublicationFixture(t)
+	ctx := context.Background()
+	c := f.start(t)
+	first := f.claim(t, c.ID)
+	if held, err := f.checks.Release(ctx, first); err != nil || !held {
+		t.Fatalf("Release() = %t, %v; want the claim held", held, err)
+	}
+	if second := f.claim(t, c.ID); second.Attempts != 0 {
+		t.Errorf("Claim() after Release() counts %d failed attempts, want none", second.Attempts)
+	}
+	if held, err := f.checks.Release(ctx, first); err != nil || held {
+		t.Errorf("Release() of a claim already given back = %t, %v; want it not held", held, err)
+	}
+}
+
 // TestPublicationStoreScan claims a check, fails an attempt, claims it again and finishes it with its findings.
 func TestPublicationStoreScan(t *testing.T) {
 	t.Parallel()

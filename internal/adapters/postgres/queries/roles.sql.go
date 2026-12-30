@@ -161,16 +161,22 @@ func (q *Queries) OrganizationRoles(ctx context.Context, orgID uuid.UUID, anonym
 }
 
 const roleHolders = `-- name: RoleHolders :many
-SELECT role_id, count(DISTINCT principal_id)::int AS holders FROM grants
-WHERE scope = 'organization' AND scope_id = $1::uuid GROUP BY role_id
+SELECT g.role_id, count(DISTINCT p.id)::int AS holder_count, (count(DISTINCT p.id) FILTER (WHERE p.kind = 'user'))::int AS member_count,
+    (count(DISTINCT p.id) FILTER (WHERE p.kind = 'agent'))::int AS agent_count, (count(DISTINCT p.id) FILTER (WHERE p.kind = 'api_key'))::int AS api_key_count
+FROM grants g JOIN principals p ON p.id = g.principal_id
+WHERE g.scope = 'organization' AND g.scope_id = $1::uuid GROUP BY g.role_id
 `
 
 type RoleHoldersRow struct {
-	RoleID  uuid.UUID
-	Holders int32
+	RoleID      uuid.UUID
+	HolderCount int32
+	MemberCount int32
+	AgentCount  int32
+	ApiKeyCount int32
 }
 
-// RoleHolders counts, for each role granted at the organization, the principals who hold it there.
+// RoleHolders counts, for each role granted at the organization, the principals who hold it there, and its members, its
+// agents and its API keys among them.
 func (q *Queries) RoleHolders(ctx context.Context, orgID uuid.UUID) ([]RoleHoldersRow, error) {
 	rows, err := q.db.Query(ctx, roleHolders, orgID)
 	if err != nil {
@@ -180,7 +186,13 @@ func (q *Queries) RoleHolders(ctx context.Context, orgID uuid.UUID) ([]RoleHolde
 	var items []RoleHoldersRow
 	for rows.Next() {
 		var i RoleHoldersRow
-		if err := rows.Scan(&i.RoleID, &i.Holders); err != nil {
+		if err := rows.Scan(
+			&i.RoleID,
+			&i.HolderCount,
+			&i.MemberCount,
+			&i.AgentCount,
+			&i.ApiKeyCount,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

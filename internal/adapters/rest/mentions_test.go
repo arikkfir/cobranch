@@ -46,8 +46,8 @@ func TestPrincipalAddresses(t *testing.T) {
 			for _, org := range got.Organizations {
 				slugs = append(slugs, org.Slug)
 			}
-			if got.Kind != ProfileKindUser || got.Username != strings.ToLower(tt.username) || got.DisplayName == "" || !slices.Equal(slugs, tt.wantOrgs) {
-				t.Errorf("profile %+v, want %s, a person, in %v", got, tt.username, tt.wantOrgs)
+			if got.Kind != ProfileKindUser || got.Username != strings.ToLower(tt.username) || got.DisplayName == "" || !slices.Equal(slugs, tt.wantOrgs) || slices.ContainsFunc(got.Organizations, namesNoRole) {
+				t.Errorf("profile %+v, want %s, a person, in %v, with what they hold in each", got, tt.username, tt.wantOrgs)
 			}
 		})
 	}
@@ -62,6 +62,11 @@ func TestPrincipalAddresses(t *testing.T) {
 			t.Errorf("status = %d with ETag %q, want 304", rec.Code, tag)
 		}
 	})
+}
+
+// namesNoRole is whether a profile says nothing of what its person holds at the organization.
+func namesNoRole(org ProfileOrganization) bool {
+	return len(org.Roles) == 0 || org.Roles[0].Name == ""
 }
 
 // TestMentionsThroughTheAPI checks that a message mentions the people of its organization that it names, for a member

@@ -1,70 +1,50 @@
-import { agentPage, declaredIn, emptyState, spendReport } from "../../lib/agent.js";
+import { spendReport } from "../../lib/agent.js";
+import { cardOf, retiredCardOf, smallCardsUnder } from "../../lib/agentcards.js";
+import { heldIssues, recentTasks } from "../../lib/agentfeed.js";
+import { readAgents } from "../../lib/agents.js";
+import { directing, needCounts, standingOf, startOfDay } from "../../lib/agentstanding.js";
 import { api } from "../../lib/api.js";
 import { h } from "../../lib/dom.js";
-import { ago } from "../../lib/format.js";
-import { avatar, icon } from "../../lib/icons.js";
-import { readTagged } from "../../lib/live.js";
-import { popover } from "../../lib/menu.js";
-import { opensCard } from "../../lib/principal.js";
-import { go } from "../../lib/router.js";
+import { shownTask } from "../../lib/format.js";
+import { declaredLimit, declaredNow, declaredRetired } from "../../lib/sentences/agents.js";
+import { agentsCaption } from "../../lib/sentences/repository.js";
 import { base } from "../../lib/state.js";
+import { secondaryButton } from "../../lib/ui/actions.js";
+import { emptyCard, leadSentence } from "../../lib/ui/containers.js";
 
-// nav makes Agents one of a repository's tabs, after Issues, and count counts the agents main's /cobranch.yaml
-// declares.
+// nav makes Agents one of a repository's tabs, after Issues; count counts the agents main's /cobranch.yaml declares, and
+// told is what the tab says of so many.
 export const nav = { label: "Agents", order: 50 };
 // allowed keeps the agents, and their spend, to members.
 export const allowed = (can, orgCan) => orgCan("org.read");
 export const accepts = (rest) => !rest.length;
 export const crumbs = ({ root }) => [{ label: "Agents", href: root + "/agents" }];
 export const count = ({ org, repo }) => api("GET", "/orgs/" + org.slug + "/agents").then((d) => d.agents.filter((a) => a.repositoryID === repo.id && !a.retiredAt).length);
+export const told = (count) => ({ note: agentsCaption(count) });
 
-// The repository's agents (Figma "Repository · Agents"), which main's /cobranch.yaml declares.
-export default async ({ org, repo, follow }) => [h("div", { class: "repo-agents-page" }, await showAgents(org, repo, follow))];
-
-// fileOf is the path of main's /cobranch.yaml among the repository's files, under the Console's root.
-const fileOf = (org, repo) => org.slug + "/" + repo.slug + "/blob/main/cobranch.yaml";
-
-// showAgents is the repository's agents: the model each runs on, its image, the secrets its tasks receive,
-// the permissions it declares and its tasks this month, each with a menu, then those main's file no longer declares,
-// retired. Nothing here changes one: a push to main does, and Open /cobranch.yaml opens the file. It follows the
-// organization's agents with follow(path, tag).
-async function showAgents(org, repo, follow) {
-  const path = "/orgs/" + org.slug + "/agents";
-  const [list, report] = await Promise.all([readTagged(path), spendReport(org).catch(() => null)]);
-  const repoAgents = list.data.agents.filter((a) => a.repositoryID === repo.id)
-    .sort((x, y) => (x.retiredAt ? 1 : 0) - (y.retiredAt ? 1 : 0) || x.name.localeCompare(y.name));
-  const open = h("a", { class: "btn btn-sm", href: base + fileOf(org, repo), "data-nav": "" }, icon("file"), "Open /cobranch.yaml");
-  follow(path, list.tag);
-  return repoAgents.length ? [h("div", { class: "filters" }, h("p", { class: "repo-agents-note" },
-    "Declared in main's /cobranch.yaml, and changed only by a push to main. Each works in this repository alone, within its jobs' ceiling."), open),
-  table(org, repoAgents, report)]
-    : [h("div", { class: "card" }, emptyState("bot", "No agents yet", "Declare one under agents: in main's /cobranch.yaml, and it shows here once main has it.", open))];
+// The agents that main's /cobranch.yaml declares for the repository alone (Figma "Agents of a repository"): a sentence on how
+// they stand, a card for each in the file's order, what it is on and what the file gives it, then those it no longer declares.
+// Nothing here changes one: a push to main does. It follows the organization's agents and their newest tasks with follow(path, tag, same).
+export default async function show({ org, repo, orgCan, follow, again }) {
+  const { agents, follow: agentsRead } = await readAgents(org, again);
+  const own = agents.filter((a) => a.repositoryID === repo.id).sort((x, y) => (x.line ?? 0) - (y.line ?? 0) || x.name.localeCompare(y.name)), ownIDs = own.map((a) => a.id);
+  follow(...agentsRead);
+  const open = (size) => secondaryButton("Open /cobranch.yaml", { size, glyph: "file", href: base + org.slug + "/" + repo.slug + "/blob/main/cobranch.yaml", "data-nav": "" });
+  if (!own.length) return [noneDeclared(false, open)];
+  const [recent, issues, spend] = await Promise.all([recentTasks(org), heldIssues(org, ...ownIDs), spendReport(org).catch(() => null)]);
+  const statesOf = (tasks) => tasks.filter((t) => ownIDs.includes(t.agent.id)).map((t) => t.number + shownTask(t).state), known = statesOf(recent.tasks);
+  follow(...recent.follow, ({ tasks }) => statesOf(tasks).every((state) => known.includes(state)));
+  const directs = directing(org, orgCan), viewer = { gives: orgCan("agents.assign") }, dayStart = startOfDay();
+  const standings = own.map((agent) => standingOf(agent, { tasks: recent.tasks, issues, spend }, dayStart, directs));
+  const retired = standings.filter(({ state }) => state === "retired"), declared = standings.filter(({ state }) => state !== "retired");
+  const counts = { agentCount: declared.length, workingCount: declared.filter(({ state }) => state === "working").length };
+  return [h("section", { class: "repo-agents" },
+    declared.length ? [h("div", { class: "repo-agents-head" }, leadSentence(...declaredNow(counts, needCounts(issues.filter(directs)), h("code", {}, "/cobranch.yaml")), { tag: "h2" }), open("m")),
+      // The page follows their tasks, so one that the viewer gives shows by itself.
+      h("div", { class: "repo-agents-cards" }, declared.map((standing) => cardOf(org, standing, viewer, () => {}))), h("p", { class: "repo-agents-limit" }, declaredLimit(declared.length))] : noneDeclared(true, open),
+    retired.length ? smallCardsUnder("Retired agents", ...declaredRetired(retired.length), retired.map((standing) => retiredCardOf(org, standing))) : null)];
 }
 
-// table lists agents: what each is for, or when it was retired, the model it runs on, its image, the secrets its tasks
-// receive, the permissions it declares, its tasks this month, and its menu.
-function table(org, agents, report) {
-  const monthly = new Map((report ? report.agents : []).map((s) => [s.agent.id, s.tasks]));
-  const muted = (text) => h("td", { class: "cell-muted" }, text);
-  const mono = (text, none) => text ? h("td", { class: "cell-mono" }, text) : muted(none);
-  const row = (a) => h("tr", {},
-    h("td", {}, opensCard(h("a", { class: "agents-agent agents-agent-small", href: agentPage(org, a.id), "data-nav": "" }, avatar(a.name, true, 24),
-      h("span", { class: "cell-two-lines" }, h("span", {}, a.name),
-        a.retiredAt ? h("span", {}, "Retired " + ago(a.retiredAt)) : a.description ? h("span", {}, a.description) : "")), a, { agent: true, org })),
-    ...(a.retiredAt ? [muted("—"), muted("—"), muted("—"), muted("—")]
-      : [mono(a.model, "Not set"), mono(a.image, "The installation's"), mono(Object.keys(a.secrets).join(", "), "—"), mono(a.permissions.join(", "), "None")]),
-    h("td", {}, report ? String(monthly.get(a.id) || 0) : "–"),
-    h("td", { class: "cell-actions" }, menu(org, a)));
-  return h("table", { class: "table repo-agents" }, h("thead", {}, h("tr", {}, ["Agent", "Model", "Image", "Secrets", "Permissions", "Tasks"].map((t) => h("th", {}, t)),
-    h("th", { "aria-label": "Actions" }))), h("tbody", {}, agents.map(row)));
-}
-
-// menu is an agent's menu: open its page, and its lines of main's /cobranch.yaml while main declares it.
-function menu(org, a) {
-  const items = [["Open its page", "bot", () => go("/" + org.slug + "/agents/" + a.id)],
-    a.retiredAt ? null : ["Open its lines", "file", () => go(declaredIn(org, a).slice(base.length - 1))]].filter(Boolean);
-  const button = h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-haspopup": "menu", "aria-label": "More for " + a.name, title: "More for " + a.name }, icon("ellipsis"));
-  button.addEventListener("click", () => popover(button, "end", (close) => items.map(([word, glyph, run]) =>
-    h("button", { class: "menu-item", type: "button", role: "menuitem", onclick: () => { close(); run(); } }, icon(glyph), h("span", {}, word)))));
-  return button;
-}
+// noneDeclared says how a repository declares an agent of its own, before it has one, or once it has only had some (hadSome).
+const noneDeclared = (hadSome, open) => emptyCard("bot", "No agents of its own " + (hadSome ? "now" : "yet"),
+  ["Declare one under ", h("code", {}, "agents"), " in ", h("code", {}, "/cobranch.yaml"), " on main, and it shows here once main has it. It works for this repository alone."], open("m"));

@@ -10,10 +10,17 @@ import (
 	"github.com/google/uuid"
 
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/orgs"
 	"cobranch.dev/internal/services/orgs/orgstest"
 	"cobranch.dev/internal/services/overview"
 	"cobranch.dev/internal/services/overview/overviewtest"
+	"cobranch.dev/internal/services/publication"
+	"cobranch.dev/internal/services/publication/publicationtest"
+	"cobranch.dev/internal/services/repos"
+	"cobranch.dev/internal/services/repos/repostest"
+	"cobranch.dev/internal/services/reviewers"
+	"cobranch.dev/internal/services/reviewers/reviewerstest"
 )
 
 // TestPeriodIn checks which days a period covers, in which zone, and which periods are refused.
@@ -91,6 +98,13 @@ func TestPeriodUntil(t *testing.T) {
 // is a Member, Gus a Guest whose role on website doesn't read its issues, Ona an Owner, and Nia no member.
 type fixture struct {
 	store                *overviewtest.Store
+	repoStore            *repostest.Store
+	checkStore           *publicationtest.Store
+	reviewerStore        *reviewerstest.Store
+	grants               *orgstest.Store
+	branches             *overviewtest.Branches
+	issues               *overviewtest.Issues
+	limits               fixedLimits
 	service              *overview.Service
 	org, website, secret uuid.UUID
 	max, gus, ona, nia   overview.Viewer
@@ -103,7 +117,7 @@ func newFixture(t *testing.T) *fixture {
 	viewer := func(name string) overview.Viewer {
 		return overview.Viewer{Principal: auth.Principal{ID: uuid.New(), Kind: auth.KindUser, DisplayName: name}}
 	}
-	f := &fixture{store: overviewtest.NewStore(), org: uuid.New(), website: uuid.New(), secret: uuid.New(), max: viewer("Max"), gus: viewer("Gus"), ona: viewer("Ona"), nia: viewer("Nia")}
+	f := &fixture{store: overviewtest.NewStore(), grants: grants, org: uuid.New(), website: uuid.New(), secret: uuid.New(), max: viewer("Max"), gus: viewer("Gus"), ona: viewer("Ona"), nia: viewer("Nia")}
 	grants.Repos[f.website], grants.Repos[f.secret] = f.org, f.org
 	grants.Grant(f.max.ID, auth.RoleMember, auth.ScopeOrganization, f.org)
 	grants.Grant(f.max.ID, auth.RoleReader, auth.ScopeRepository, f.website)
@@ -112,7 +126,13 @@ func newFixture(t *testing.T) *fixture {
 	grants.RoleList = append(grants.RoleList, coder)
 	grants.Grant(f.gus.ID, coder.ID, auth.ScopeRepository, f.website)
 	grants.Grant(f.ona.ID, auth.RoleOwner, auth.ScopeOrganization, f.org)
-	f.service = overview.NewService(f.store, auth.NewAuthorizer(grants))
+	authorizer := auth.NewAuthorizer(grants)
+	f.branches = &overviewtest.Branches{Open: map[uuid.UUID]*code.OpenBranches{f.website: {Count: 12, NeedsViewerCount: ptr(int64(2)), QueuedCount: ptr(int64(1))}}}
+	f.issues = &overviewtest.Issues{}
+	f.repoStore, f.checkStore, f.reviewerStore = repostest.NewStore(grants), publicationtest.NewStore(grants), reviewerstest.NewStore(grants)
+	f.reviewerStore.Slugs[f.website] = "website"
+	f.service = overview.NewService(f.store, authorizer, repos.NewService(f.repoStore, authorizer).WithLimits(&f.limits), publication.NewService(f.checkStore, authorizer),
+		reviewers.NewService(f.reviewerStore, authorizer), f.branches, f.issues)
 	p, err := overview.PeriodIn("2026-11-01", "2026-11-05", "Asia/Jerusalem", time.Now())
 	if err != nil {
 		t.Fatalf("PeriodIn() error = %v", err)

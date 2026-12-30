@@ -88,12 +88,12 @@ An issue is a piece of the organization's work: what is wrong or wanted, who doe
 
 ## Statuses
 
-Nine fixed statuses, in Linear's order, with Blocked after In progress; an organization doesn't define its own. People move an issue between any two, and the branches linked to it move it too ([issue management](./issue-management.mdx#branches-drive-the-status)). An issue becomes a Duplicate only by duplicating another ([relations](./issue-management.mdx#relations)).
+Nine fixed statuses, in Linear's order, with Blocked after In progress; an organization doesn't define its own. People move an issue between any two, and the branches linked to it move it too ([issue management](./issue-management.mdx#branches-drive-the-status)), as does [assigning it to an agent](#agents). An issue becomes a Duplicate only by duplicating another ([relations](./issue-management.mdx#relations)).
 
 <Flow
   id="fig-statuses"
-  title="Nine statuses; people move an issue between any two, and its branches move it along"
-  label="An issue starts in Backlog or Todo; linking a branch moves it to In progress; a review of every branch moves it to In review; the merge of a branch that fixes it moves it to Merged, and its delivery to Delivered, or straight to Delivered where nothing delivers main; Blocked is set by hand while the work waits for something, and a branch that gets further moves the issue on; Canceled is reached by hand from any status, or when every branch is archived unmerged; Duplicate is reached by marking it a duplicate of another issue; people move it between any two statuses"
+  title="Nine statuses; people move an issue between any two, and its branches and its agent move it along"
+  label="An issue starts in Backlog or Todo; linking a branch or assigning it to an agent moves it to In progress; a review of every branch moves it to In review; the merge of a branch that fixes it moves it to Merged, and its delivery to Delivered, or straight to Delivered where nothing delivers main; Blocked is set by hand while the work waits for something, and a branch that gets further moves the issue on; Canceled is reached by hand from any status, or when every branch is archived unmerged; Duplicate is reached by marking it a duplicate of another issue; people move it between any two statuses"
   groups={[
       { x: 8, y: 8, w: 744, h: 132, label: 'Open', tone: 'plain' },
       { x: 8, y: 220, w: 744, h: 72, label: 'Closed', tone: 'plain' },
@@ -111,7 +111,7 @@ Nine fixed statuses, in Linear's order, with Blocked after In progress; an organ
     ]}
   edges={[
       { from: 'back', to: 'todo' },
-      { from: 'todo', to: 'prog', label: 'a branch is linked', tone: 'accent' },
+      { from: 'todo', to: 'prog', label: ['a branch is linked,', 'or an agent assigned'], tone: 'accent' },
       { from: 'prog', to: 'rev', tone: 'accent' },
       { from: 'prog', to: 'block', from_side: 'bottom', to_side: 'right', from_offset: -40, dashed: true },
       { from: 'rev', to: 'merged', tone: 'success' },
@@ -121,7 +121,7 @@ Nine fixed statuses, in Linear's order, with Blocked after In progress; an organ
       { from: 'todo', to: 'dup', from_side: 'bottom', to_side: 'top', from_offset: 30, dashed: true, via: [[null, 200], [360]], label: ['a duplicate', 'of another'], label_at: [268, 150], label_anchor: 'start' },
     ]}
   texts={[
-      { x: 16, y: 322, text: 'Solid arrows are the usual path; people move an issue between any two statuses, and the coloured moves come from its branches.' },
+      { x: 16, y: 322, text: 'Solid arrows are the usual path; people move an issue between any two statuses, and the coloured moves come by themselves.' },
     ]}
 >
   The branches never undo Canceled or Duplicate set by a person. Any other status set by hand holds until a branch changes stage, or a link changes.
@@ -289,7 +289,7 @@ A branch works on any number of issues, and an issue has any number of branches.
 
 - **The name names the issue.** A branch whose name holds an issue's identifier as a word of its own, in any case, is linked to that issue: `acme-42-login`, `alice/ACME-42`, `fix/acme-42_retry`. A word is bounded by the name's ends or by anything but a letter or digit, so `acme-420` names issue 420 and `xacme-42` none. A number never starts with 0, so `acme-042` names none. The first identifier in the name wins, and links as fixes. `main` and the merge queue's own branches are never linked.
 - **The push worker links it,** while it processes each push to the branch, so the push itself stays as fast as before. A name that names no issue yet is tried again when that issue is created: creating `ACME-42` links the organization's live branches that name it.
-- **The Console offers the name.** An issue's page shows a branch name to copy, its identifier and the words of its subject line in lowercase, such as `acme-42-show-pushes-before-the-client-returns`, as Linear's "Copy git branch name" does.
+- **The Console offers the name.** An issue's page has a branch name to copy, at the end of its breadcrumbs and in More: its identifier and the words of its subject line in lowercase, such as `acme-42-show-pushes-before-the-client-returns`, as Linear's "Copy git branch name" does.
 
 ### By description
 
@@ -302,7 +302,7 @@ A branch works on any number of issues, and an issue has any number of branches.
 
 - **Linking by hand wins.** `issues.write` links a branch to an issue, sets the verb of its link, and unlinks it. The text never undoes any of these: a branch unlinked by hand stays unlinked whatever its name or its description says, and a verb set by hand stays while the link does.
 - **The Console's branch page** names the issues the branch fixes and those it is part of. Its menu's Link to an issue opens a dialog that lists each link with its status, its verb and what made it, sets the verb, unlinks, and links another issue by its identifier or number.
-- **The Console's issue page** lists the branches under Fixed by, each with its repository, its verb and what linked it.
+- **An issue's page** lists its branches, each with its repository, its verb and what linked it. Link a branch there picks one by its name or its number, in any repository its viewer reads, and says whether it fixes the issue or is part of it. An x takes one off.
 
 ## Comments
 
@@ -337,7 +337,7 @@ An issue's comments are a chat, as a branch's are ([agents](./agents.mdx#branch-
 - **Live, as a branch chat is.** Each change appends its event, `chat.thread.started` to `chat.thread.reopened`, naming the issue as its subject, under a lock on the issue's chat, so followers read them in order; GraphQL's `issueChatUpdates` and REST's `…/chat/updates?waitSeconds=15` follow them. Each read checks the viewer's permissions again, and reads the issue again: a deleted issue ends its followers.
 - **Messages render as the description does,** in the Markdown the Console renders a repository's in, with no repository of their own to link into.
 - **They go with the issue.** Deleting an issue deletes its chat, its messages and their events with it; the audit log keeps what they said. A comment made while the issue is deleted either lands first, and goes with it, or finds no issue.
-- **The conversation pane shows them** beside the issue page, newest thread first, with a box to comment for `issues.write`.
+- **The issue's conversation shows them** beside its page, newest thread first, with a box to comment for `issues.write`.
 
 ## Agents
 
@@ -370,7 +370,7 @@ stateDiagram-v2
 <Sequence
   id="fig-agent"
   title="Assigning an issue to an agent starts its plan; nothing is pushed before a person’s yes"
-  label="A member assigns ACME-42 to the agent Builder; the API server checks issues.write and agents.assign and, in one transaction, sets the assignee, starts a drive and gives Builder a task that plans; the task reads the issue and the code with a token that can’t push, and posts its plan as a comment, so the issue shows Needs you; the member approves the plan with an action of its own; a second task works, pushes acme-42-task-8, which links by name and moves the issue to In progress, and writes its notes on the issue; the drive then sleeps"
+  label="A member assigns ACME-42 to the agent Builder; the API server checks issues.write and agents.assign and, in one transaction, sets the assignee, moves the issue to In progress, starts a drive and gives Builder a task that plans; the task reads the issue and the code with a token that can’t push, and posts its plan as a comment, so the issue shows Needs you; the member approves the plan with an action of its own; a second task works, pushes acme-42-task-8, which links by name, and writes its notes on the issue; the drive then sleeps"
   number
   actors={[
       { id: 'u', name: 'Member' },
@@ -382,7 +382,7 @@ stateDiagram-v2
   steps={[
       { from: 'u', to: 'api', text: 'assign `ACME-42` to Builder', wrap: 150 },
       { from: 'api', to: 'api', text: '`issues.write` and `agents.assign`', wrap: 160 },
-      { from: 'api', to: 'pg', text: 'one transaction: the assignee, a drive, and a task that plans', wrap: 200 },
+      { from: 'api', to: 'pg', text: 'one transaction: the assignee, In progress, a drive, and a task that plans', wrap: 200 },
       { from: 'pg', to: 'a', text: 'task #7, whose token can’t push', tone: 'ai', wrap: 200 },
       { from: 'a', to: 'api', text: '`post_issue_plan`: a comment, and the issue shows Needs you', tone: 'ai', wrap: 220 },
       { from: 'u', to: 'api', text: 'approve plan 1', wrap: 150 },
@@ -390,13 +390,14 @@ stateDiagram-v2
       { from: 'pg', to: 'a', text: 'task #8, with the plan', tone: 'ai', wrap: 200 },
       { from: 'a', to: 'g', text: 'push `acme-42-task-8`', tone: 'ai' },
       { from: 'a', to: 'api', text: '`write_issue_notes`: what it did, what it decided, what is next', tone: 'ai', wrap: 220 },
-      { note: 'The push worker links the branch by name: ACME-42 turns In progress. Its merge and its delivery take ACME-42 to Delivered, which ends the drive.', over: ['pg', 'g'], w: 320, tone: 'accent' },
+      { note: 'The push worker links the branch by name. Its merge and its delivery take ACME-42 to Delivered, which ends the drive.', over: ['pg', 'g'], w: 320, tone: 'accent' },
     ]}
 >
   Asking for changes gives the agent another task that plans, with what was asked for. The person who assigned the agent stays the assigner of every task.
 </Sequence>
 
 - **Assigning starts a drive,** with its first task, in the same transaction as the assignment, so both happen or neither does. The viewer is the assigner of every task of the drive, so the agent does no more than they can. The agent must read and write the issue: one that can't is refused (`assignee.readonly`), since it could post no plan.
+- **Assigning moves the issue to In progress,** from Backlog or Todo, since the agent starts at once and pushes no branch before its plan is approved. Any other status stays: Blocked and In review say more. The activity says it with the assignment, as the assigner's.
 - **The token holds a planning task back, not the harness.** A task that plans is of kind `plan` and reads the repository at `main`'s head. Its token is [a task's at a commit](./agents.mdx#tasks), which never holds `repo.push`, `repo.merge` or `repo.bypass`.
 - **A plan is a comment and a record.** The agent posts it with `post_issue_plan`, in the drive's thread, and each version has a number. Nobody can edit it, so what was approved stays what was read. Deleting its message closes the way to approve it. Plans are for agents alone: a person assigned an issue writes none, which departs from agents and people being one kind of actor, and the owner agreed to it on 2026-12-27.
 - **Approving is an action, never a comment's words.** So is asking for changes, whose text is posted as a reply under the plan. Both take what assigning takes, `issues.write` and `agents.assign`, and a person: an agent directs no agent's work. An answer names the plan it is about, and is refused once that plan has another answer or a newer version.
@@ -406,7 +407,7 @@ stateDiagram-v2
 - **Its tasks read as the issue does.** They carry the issue's title and description, so the agents service shows a task of kinds `plan` and `issue` only to viewers who read the issue, beside `repo.read` on the repository it names: whoever reads the repository's code but not its issues finds neither the issue nor its tasks. The issue shows the newest task's number and state to viewers who read its repository.
 - **The drive has one workspace, one conversation and one branch.** Its tasks take turns on [one volume](./agents.mdx#the-tasks-volume), so each finds the files the last one left and carries on [its conversation](./agents.mdx#opencode), and between them, asleep or paused, the drive holds no pod. The branch is named after the first task that works. The volume goes two weeks after the drive ends.
 - **It leaves notes on the issue.** Before a task that works ends, the agent rewrites a short page with `write_issue_notes`: what it did, what it decided and what is next. They are a Markdown [artifact](./artifacts.mdx) on the issue, "Builder's notes on ACME-42", which the issue's readers open and whoever assigned the agent owns, with a version for each time they were written. The next task's instructions quote them, so it knows where the work stands even if the volume is lost, and a person who changes them tells it something. A task that works in a drive can't end as done before it wrote them. Only the drive's newest task writes them, of 6,000 characters at most, and when a person deletes them or takes them off the issue, its next writing puts them back.
-- **The agent works like anyone.** It pushes a branch named after the issue, which links by name and moves the issue to In progress, and the branch's merge and delivery move it on to Delivered.
+- **The agent works like anyone.** It pushes a branch named after the issue, which links by name, and the branch's review, merge and delivery move the issue on to Delivered.
 - **Comments reach it as a chat does.** The issue's [comments](#comments) are a chat, so asking an agent there hands it work as a branch chat does. That task belongs to no drive.
 
 ## APIs
@@ -423,7 +424,7 @@ REST under `/v1/orgs/{org}`, GraphQL beside it, by the house's API rules: an ETa
 | Preview a draft of a description, rendered as one saved is, saving nothing                   | `POST /issues/preview`, the draft in the body, 200                                          | `Organization.issueDescriptionPreview`                                     | `issues.write` on any repository                                                        |
 | Its agent's task, number and state                                                           | the issue's `task`                                                                          | `Issue.task`                                                               | `issues.read`, and `repo.read` on the task's repository                                 |
 | Where its agent stands: its state, what it needs, whether it is paused                       | the issue's `drive`                                                                         | `Issue.drive`                                                              |                                                                                         |
-| Its agent's drive, with its plans                                                            | `GET /issues/{number}/drive`, 304 on its ETag, `waitSeconds`                                | `Organization.issueDrive(number)`                                          | `issues.read`                                                                           |
+| Its agent's drive, with its plans and what its tasks spent                                   | `GET /issues/{number}/drive`, 304 on its ETag, `waitSeconds`                                | `Organization.issueDrive(number)`                                          | `issues.read`                                                                           |
 | Post a plan, as the task that plans or works                                                 | `POST /issues/{number}/drive/plans`, 201 with its message's `Location`                      |                                                                            | the task's own token, `issues.write`                                                    |
 | Answer a plan                                                                                | `POST …/drive/plans/{plan}/approve`, `…/request-changes`                                    | `approveIssuePlan`, `requestIssuePlanChanges`                              | `issues.write` and `agents.assign`, a person                                            |
 | Write the notes, as the task that works                                                      | `POST …/drive/notes`, 201 with the `Location` of the version it wrote                       |                                                                            | the task's own token, `issues.write`                                                    |
@@ -452,50 +453,75 @@ REST under `/v1/orgs/{org}`, GraphQL beside it, by the house's API rules: an ETa
 
 ## The Console
 
-An organization gains an Issues page beside its repositories, as the [design system's Issue screen](./design-system.mdx#screens) draws it.
+An organization has Issues beside its repositories, and each issue a page of its own, as the [design system's Issue screen](./design-system.mdx#screens) draws it.
 
 <Flow
   id="fig-console"
-  title="The issue page, as the design system’s Issue screen draws it"
-  label="The issue page: the identifier, the status tag and a mark that names the issue that blocks it, the subject line and rendered description, a card of its files, a card of its relations to other issues, a card of linked branches with their status and a branch name to copy, the activity of events, and the comments with a box to comment; and a side column of status, priority, estimate, assignee (a member or an agent), repository, labels and who created it, with a card for the agent that works on it"
+  title="An issue's page, as the design system’s Issue screen draws it"
+  label="An issue's page: the subject line, a row of its properties, and a card that says where the issue is, with six stops from Backlog to Delivered and a row for each branch that works on it; then the description, its relations to other issues, its files and what happened to it; and beside them the conversation, its comments and a box to comment"
   groups={[
-      { x: 8, y: 8, w: 480, h: 608, label: 'Main column', tone: 'plain' },
-      { x: 504, y: 8, w: 248, h: 608, label: 'Side column', tone: 'plain' },
+      { x: 8, y: 8, w: 480, h: 640, label: 'The page', tone: 'plain' },
+      { x: 504, y: 8, w: 248, h: 640, label: 'Beside it', tone: 'plain' },
     ]}
   nodes={[
-      { id: 'h', x: 24, y: 40, w: 448, h: 52, title: '`ACME-42` · In progress · Blocked by ACME-17', lines: ['Show pushes before `git push` returns'] },
-      { id: 'd', x: 24, y: 104, w: 448, h: 52, title: 'Description', lines: ['Markdown or MDX, rendered'] },
-      { id: 'f', x: 24, y: 168, w: 448, h: 68, title: 'Files', lines: ['`push-timeout.png` · Everyone who reads this issue', 'Add files'], tone: 'accent' },
-      { id: 'r', x: 24, y: 248, w: 448, h: 68, title: 'Relations', lines: ['`ACME-17` · Blocked by · In review · Remove', 'Add relation'], tone: 'accent' },
-      { id: 'b', x: 24, y: 328, w: 448, h: 68, title: 'Branches', lines: ['`acme-42-login` · Blocked · 4 commits', 'Copy branch name: `acme-42-show-pushes-…`'], tone: 'accent' },
-      { id: 'a', x: 24, y: 408, w: 448, h: 84, title: 'Activity', lines: ['Alice created it', 'Alice assigned Builder · Todo → In progress'] },
-      { id: 'c', x: 24, y: 504, w: 448, h: 96, title: 'Comments', lines: ['a box to comment, for issues.write', 'Bob: Is this on the login page too? · Resolve', '  Alice: Yes, both.'], tone: 'accent' },
-      { id: 'p', x: 520, y: 40, w: 216, h: 196, title: 'Properties', lines: ['Status', 'Priority · Estimate', 'Assignee', 'Repository', 'Labels', 'Created by, when'] },
-      { id: 'ag', x: 520, y: 248, w: 216, h: 84, title: 'Its agent, with Pause', lines: ['Needs you', 'Plan 1 waits for a yes', 'Task #12'], tone: 'ai' },
+      { id: 'h', x: 24, y: 40, w: 448, h: 52, title: 'Show pushes before `git push` returns', lines: ['In review · High · Size M · Alice · dx · website · Share · Opened Nov 3 by Bob'] },
+      { id: 's', x: 24, y: 104, w: 448, h: 100, title: 'Where it is', lines: ['In review. The review of its one branch asks for changes.', 'Backlog · Todo · In progress · In review · Merged · Delivered', '`acme-42-login` #412 · Fixes · `website` · Changes requested'], tone: 'accent' },
+      { id: 'd', x: 24, y: 216, w: 448, h: 52, title: 'Description', lines: ['Markdown or MDX, rendered'] },
+      { id: 'r', x: 24, y: 280, w: 448, h: 68, title: 'Relations', lines: ['Blocked by `ACME-17` · In review', 'Add a relation'], tone: 'accent' },
+      { id: 'f', x: 24, y: 360, w: 448, h: 68, title: 'Files', lines: ['`push-timeout.png` · Open to everyone who reads the issue', 'Add a file'], tone: 'accent' },
+      { id: 'a', x: 24, y: 440, w: 448, h: 84, title: 'What happened', lines: ['website/acme-42-login got a review, so the issue moved to In review', 'Alice assigned Builder'] },
+      { id: 'c', x: 520, y: 40, w: 216, h: 132, title: 'Comments', lines: ['Bob: Is this on the', 'login page too?', '  Alice: Yes, both.', 'a box to comment, for', 'issues.write'], tone: 'accent' },
     ]}
 >
-  Each property saves as soon as it changes, and its labels once their check menu closes, naming the version it was made from; a change someone else made first reloads the page instead of overwriting it.
+  Each property saves as soon as it changes, and its labels once their menu closes, naming the version it was made from; a change someone else made first reloads the page instead of overwriting it.
 </Flow>
 
-- **The list** at `/<org>/issues` is a view of the issues: a view bar, a filter row and a live table, grouped by status at first ([issue management](./issue-management.mdx#views)). Each row is the issue's identifier, subject line and a mark such as "Blocked by ACME-17" while an open issue blocks it, then a column for each property the view shows: status, priority, estimate, assignee, labels, repository and when it last changed. A cell of the first five opens its menu and changes the issue in place. The issues selected show in a [side panel](./issue-management.mdx#side-panel) beside the table: one in full, or several to change at once.
+- **The list** at `/<org>/issues` is a view of the issues: its name, a sentence on how they stand, a bar that filters and lays them out, and a live table, grouped by status at first ([issue management](./issue-management.mdx#views)). Each row is the issue's identifier, subject line and the mark "Blocked" while an open issue blocks it, whose title names the issue, then a column for each property the view shows: status, priority, estimate, assignee, labels, repository and when it last changed. A cell of the first five opens its menu and changes the issue in place. The issues selected show in a [side panel](./issue-management.mdx#side-panel) beside the table: one in full, or several to change at once.
 - **A repository's Issues tab** at `/<org>/<repo>/issues` is the same list, of the issues that belong to that repository, without the repository filter and column, its tab counting the open ones. New issue from it starts one in the repository.
-- **The issue page** at `/<org>/issues/ACME-42` shows the identifier with a button that copies it, the status tag and a mark such as "Blocked by ACME-17" while an open issue blocks it, the subject line and rendered description, its [files](./issue-files.mdx), its relations to other issues, its branches under Fixed by, each a branch row with its status, its verb and what linked it, its activity, newest first; its [comments](#comments) are the conversation pane's, live; the side column edits status, priority, estimate, assignee and repository, whose pick asks first and says who will read the issue there, each value and each choice led by its [icon](./issue-management.mdx#icons-beside-an-issues-values), each pick saved at once, and labels, picked in a check menu and saved together when it closes, each save made with the version it was made from and showing its button saving until it ends, and shows who created it. The assignee menu lists the organization's agents too, for a viewer who holds `agents.assign`, and the agent that works on the issue has a card of its own under the properties. For `issues.write`, Add relation relates the issue to another, each relation's Remove takes it off, and the Status menu's Duplicate asks which issue it duplicates.
-- **The agent that works on an issue has a card** in place of Assign to an agent: where it stands, its plan, its newest task, who assigned it, and Pause or Resume. While it waits for a person, the issue carries the mark Needs you in every list, on every card and on its page, where a banner leads to what it waits for. Property [Agent](./issue-management.mdx#views) lists, filters, groups and sorts by where it stands.
-- **A plan is answered under the message that holds it,** in the conversation: Approve is one press, and Ask for changes takes what should change. Whoever can't answer it reads who did.
-- **Labels** at `/<org>/issues/labels` lists the organization's labels with what each is for and how many issues carry it, linked to the list filtered by it; for `issues.manage`, each row edits or deletes its label, and a dialog adds one, its name in lower case and its colour picked from swatches of its tag.
-- **New issue** at `/<org>/issues/new` asks for the repository, one of those where the viewer holds `issues.write`, then a subject line and the rest, as the side column does. The repository is filled in when they start from one ([pictures](./issue-access.mdx#in-the-console)). `issues` joins the repository slugs the Console reserves.
-- **A description is written under Write and seen under Preview,** in New issue and in the issue page's Edit dialog. Preview shows the draft as the page will show it once saved, and saves nothing ([issue management](./issue-management.mdx#previewing-a-draft)).
-- **A branch's page** names its issues under its status, those it fixes and then those it is part of, each linked to its page. Link to an issue, in its menu, opens the dialog that links, sets each verb and unlinks.
+- **An issue's page** at `/<org>/issues/ACME-42` says where the issue is, under its subject line and its properties ([issue management](./issue-management.mdx#an-issues-page)): a sentence, six stops from Backlog to Delivered, and the branches that work on it, each with its own stops, its verb and what linked it. Its description, its relations to other issues, its [files](./issue-files.mdx) and what happened to it follow, newest first; its [comments](#comments) are the conversation beside it, live. Each property is changed from its menu, led by its [icon](./issue-management.mdx#icons-beside-an-issues-values), and saved at once; labels are picked in a menu of several choices and saved together when it closes. Each save is made with the version it was made from, and its button shows it saving until it ends. A pick of another repository asks first and says who will read the issue there. The assignee's menu lists the organization's agents too, for a viewer who holds `agents.assign`. For `issues.write`, Add a relation relates the issue to another, each relation has what takes it off, and the Status menu's Duplicate asks which issue it duplicates.
+- **An issue's page follows the agent that has it** ([below](#an-agents-work-on-an-issues-page)). The issue carries a mark of where it stands, Needs you, Planning, Working, Asleep or Paused, in every list and on every card. Property [Agent](./issue-management.mdx#views) lists, filters, groups and sorts by where it stands.
+- **A plan is answered on the page, and under the message that holds it** in the conversation: Approve is one press, and Ask for changes takes what should change. Whoever can't answer it reads who did.
+- **Labels** is a dialog over the page it was asked from, and at `/<org>/issues/labels` over the list ([issue management](./issue-management.mdx#labels)). It lists the organization's labels with what each is for and how many issues carry it, each a link to the list filtered by it. For `issues.manage`, each row edits or deletes its label, and the row at its foot makes one.
+- **New issue** is a dialog over the page it was asked from, and at `/<org>/issues/new` over the list ([issue management](./issue-management.mdx#a-new-issue)). It asks for a subject line and a repository, one of those where the viewer holds `issues.write`, and offers the rest, as the side column does. The repository is filled in when they start from one. `issues` joins the repository slugs the Console reserves.
+- **A description is written under Write and seen under Preview,** in New issue and in Edit on an issue's page. Preview shows the draft as the page will show it once saved, and saves nothing ([issue management](./issue-management.mdx#previewing-a-draft)).
+- **A branch's page** names its issues beside who wants to merge it, those it fixes and then those it is part of, each linked to its page. Link to an issue, in its menu, opens the dialog that links, sets each verb and unlinks.
 
-**The issue page, with Copy issue key beside its key: the Console beside the Figma screen, light and dark**
-
-[![An issue's page with a copy button right after its key, in the Console and in Figma, light and dark](./issues/copy-issue-key.webp)](./issues/copy-issue-key.webp)
-
-**An agent's plan that waits for a yes, and the issues whose agents need a person: the Console beside the Figma screens, light and dark**
-
-[![An issue whose agent posted its plan: the Needs you mark, the banner, the agent's card, and Approve and Ask for changes under the plan, in the Console and in Figma, light and dark](./issues/agent-plan.webp)](./issues/agent-plan.webp)
+**The issues whose agents need a person: the Console beside the Figma screen, light and dark**
 
 [![The issues table with the Agent column, each agent's state as a badge and the Needs you mark, in the Console and in Figma, light and dark](./issues/agent-column.webp)](./issues/agent-column.webp)
+
+### An agent's work on an issue's page
+
+The page says where an issue is; while an agent has it, the page also says where the agent is, and asks for what it needs. [Figma](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=497-21128) draws every state.
+
+```mermaid
+flowchart TD
+  Page[An issue's page] --> Where[Where it is<br/>its sentence, its stops, its branches]
+  Where --> Row[The agent's row<br/>state, plan, task, spent, Pause]
+  Page --> Under{What the agent does}
+  Under -->|nobody has the issue| Give[Give it to an agent]
+  Under -->|plans, or works| Steps[Its last three steps]
+  Under -->|needs a yes| Plan[Its plan, with Approve]
+  Under -->|has a question| Ask[Its question, with an answer]
+  Under -->|stopped| Stop[Why, with Resume]
+  Under -->|asleep| Notes[Its notes]
+  Under -->|delivered the issue| Took[What it took, and what it left]
+```
+
+- **The agent stands where the issue stands.** Its row is in the card of the issue's stops, whose sentence and whose stop name what it does. Once a branch of its is reviewed, the issue's own sentence says more, and stays.
+- **What a person has to do is on the page,** whole: the plan to say yes to, the question to answer, the task to resume. The conversation holds the same plan and the same question, and either place answers them.
+- **An answer to a plan never crosses another.** Whoever answers second reads who was first, and what they were writing is kept, to post as a comment or let go. An answer that only something else about the agent's work crossed, such as a pause, is sent once more by itself.
+- **The page says only what the API holds.** It names no budget of an issue, no turn count and nothing that wakes a sleeping agent, since there is none yet.
+- **A viewer sees what they may read.** Whoever may not direct agents reads "Waits for a person" in place of "Needs you", with no button; one who can't read the issue's repository sees no task and no steps, and still its notes, which are open to the issue's readers.
+- **Giving an issue to an agent says first what happens then:** a plan, one branch, the limit of a task, and that the agent does no more than whoever gave it may. An agent that couldn't comment on the issue is refused, with the reason in the same card.
+
+**The agent's work, and its plan: the Console beside the Figma screens, light and dark**
+
+[![An issue's page while its agent works, sleeps, asks and once it is delivered, in the Console and in Figma, light and dark](./issues/agent-work.webp)](./issues/agent-work.webp)
+
+[![A plan that waits, on the page, while changes are asked for, after somebody else's answer and in the conversation, in the Console and in Figma, light and dark](./issues/agent-plan.webp)](./issues/agent-plan.webp)
+
+[![Giving an issue to an agent, with one picked and with one refused, in the Console and in Figma, light and dark](./issues/give-agent.webp)](./issues/give-agent.webp)
 
 ## Data model
 

@@ -1,6 +1,6 @@
 # An organization's issues: the work its members create, assign, relate to each other and move through nine statuses,
 # each named by the organization's issue key and a number, such as ACME-42
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issues.mdx).
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issues.mdx).
 
 extend type Organization {
   "The key its issues' identifiers start with, such as ACME in ACME-42; null for a viewer without org.read."
@@ -190,7 +190,7 @@ type IssueView {
   "Who saved it; null for a built-in view, and once they are gone."
   owner: IssuePrincipal
   definition: IssueViewDefinition!
-  "Whether the viewer pinned it, which the Console shows under Issues in the sidebar."
+  "Whether the viewer pinned it, which the Console shows in the Issues menu."
   pinned: Boolean!
   "When it was saved; null for a built-in view."
   createdAt: Time
@@ -360,7 +360,7 @@ type IssueRelation {
   createdAt: Time!
 }
 
-"The other issue of a relation."
+"An issue that something else names: the other issue of a relation, or one that the branch behind a commit works on."
 type RelatedIssue {
   number: Int!
   "Its organization's issue key and its number, such as ACME-17."
@@ -511,6 +511,8 @@ type IssueArtifact {
 
 "A branch linked to an issue: the commit it is at, its status as a request to merge, its stage, and its link. A deleted branch stays linked."
 type IssueBranch {
+  "Its running number in its repository, which it keeps for good, deleted too."
+  number: Int!
   repository: IssueRepository!
   "Its name, without refs/heads/."
   name: String!
@@ -521,6 +523,8 @@ type IssueBranch {
   deleted: Boolean!
   "How far it got, which moves the issue."
   stage: BranchStage!
+  "How far it got on its way to where its merge runs; null for main, and for a visitor while it is deleted and main doesn't hold its head."
+  stops: BranchStops
   verb: LinkVerb!
   linkOrigin: LinkOrigin!
   verbOrigin: VerbOrigin!
@@ -772,7 +776,7 @@ input IssueInput {
   priority: IssuePriority
   "NONE when left out."
   estimate: IssueEstimate
-  "One of the organization's members who reads the issues of its repository (BAD_USER_INPUT, assignee.unreadable), or one of its agents that does, which takes agents.assign too and starts the agent's drive (issueDrive), in its repository, which the viewer then reads. The agent then plans, which takes issues.write on the issue (BAD_USER_INPUT, assignee.readonly). An agent an epic is assigned to starts nothing."
+  "One of the organization's members who reads the issues of its repository (BAD_USER_INPUT, assignee.unreadable), or one of its agents that does, which takes agents.assign too and starts the agent's drive (issueDrive), in its repository, which the viewer then reads. The agent then plans, which takes issues.write on the issue (BAD_USER_INPUT, assignee.readonly), and an issue in BACKLOG or TODO moves to IN_PROGRESS. An agent an epic is assigned to starts nothing."
   assigneeID: ID
   "The repository it belongs to, one of the organization's where the viewer holds issues.write, or that they read for an import. Whoever reads the repository's issues reads it."
   repositoryID: ID!
@@ -828,7 +832,7 @@ input IssuePatch {
   status: IssueStatus
   priority: IssuePriority
   estimate: IssueEstimate
-  "One of the organization's members who reads the issues of its repository (BAD_USER_INPUT, assignee.unreadable), or one of its agents that does, which takes agents.assign too and starts the agent's drive (issueDrive), in its repository, which the viewer then reads; or null for nobody. The agent then plans, which takes issues.write on the issue (BAD_USER_INPUT, assignee.readonly). An agent an epic is assigned to starts nothing. Moving the issue from an agent, or closing it, ends the agent's drive; naming the agent again, once the issue is open, starts another."
+  "One of the organization's members who reads the issues of its repository (BAD_USER_INPUT, assignee.unreadable), or one of its agents that does, which takes agents.assign too and starts the agent's drive (issueDrive), in its repository, which the viewer then reads; or null for nobody. The agent then plans, which takes issues.write on the issue (BAD_USER_INPUT, assignee.readonly), and an issue in BACKLOG or TODO moves to IN_PROGRESS. An agent an epic is assigned to starts nothing. Moving the issue from an agent, or closing it, ends the agent's drive; naming the agent again, once the issue is open, starts another."
   assigneeID: ID
   "The repository it moves to, one of the organization's where the viewer holds issues.write. null is refused (BAD_USER_INPUT, repository.required), since every issue belongs to one."
   repositoryID: ID
@@ -866,7 +870,7 @@ extend type Mutation {
   updateIssueView(organizationID: ID!, id: String!, input: IssueViewPatch!, expectedVersion: Int): IssueView!
   "Deletes one of the organization's saved views, with everyone's pins of it, and answers true; takes what updateIssueView takes."
   deleteIssueView(organizationID: ID!, id: String!, expectedVersion: Int): Boolean!
-  "Pins one of the organization's saved views for the viewer and answers it. It takes a saved view the viewer reads; a visitor pins none. A built-in view always shows in the sidebar, so it has no pin (CONFLICT, issue_view.built_in). Pinning a view again changes nothing."
+  "Pins one of the organization's saved views for the viewer and answers it. It takes a saved view the viewer reads; a visitor pins none. A built-in view always shows in the Issues menu, so it has no pin (CONFLICT, issue_view.built_in). Pinning a view again changes nothing."
   pinIssueView(organizationID: ID!, id: String!): IssueView!
   "Takes one of the organization's saved views off the viewer's pins and answers true; takes what pinIssueView takes."
   unpinIssueView(organizationID: ID!, id: String!): Boolean!

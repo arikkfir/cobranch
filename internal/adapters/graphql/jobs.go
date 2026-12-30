@@ -190,7 +190,7 @@ func runsCursor(ctx context.Context, after *string) (int64, error) {
 
 // runPage is page as the API shows it.
 func runPage(page code.RunPage) (*RunPage, error) {
-	out := &RunPage{Runs: make([]*Run, 0, len(page.Runs)), Total: page.Total}
+	out := &RunPage{Runs: make([]*Run, 0, len(page.Runs)), Total: page.Total, Counts: runCounts(page.Counts)}
 	for _, r := range page.Runs {
 		apiRun, err := run(r)
 		if err != nil {
@@ -203,6 +203,15 @@ func runPage(page code.RunPage) (*RunPage, error) {
 		out.NextCursor = &next
 	}
 	return out, nil
+}
+
+// runCounts is c as the API shows it; nil for none.
+func runCounts(c *code.RunCounts) *RunCounts {
+	if c == nil {
+		return nil
+	}
+	return &RunCounts{WaitingCount: c.WaitingCount, QueuedCount: c.QueuedCount, RunningCount: c.RunningCount,
+		SucceededCount: c.SucceededCount, FailedCount: c.FailedCount, CancelledCount: c.CancelledCount}
 }
 
 // idOf is id as the API shows it, or nil for none.

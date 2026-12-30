@@ -1,0 +1,33 @@
+# The local stack's one address (dev/compose.yaml): the Console at its root and each server under a path, over HTTP/2.
+# A browser opens six HTTP/1.1 connections to a host at most, and the Console's reads that wait for a change
+# (waitSeconds) hold them all, so over HTTP/1.1 its pages stay empty at random. HTTP/2 takes TLS, with a certificate
+# Caddy signs itself.
+{
+	admin off
+	skip_install_trust
+	# No redirect from port 80, which only root may take in a job's container.
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+	}
+}
+
+# Passes a path, itself and all beneath it, to a server, without the path.
+(server) {
+	@{args[0]} path /{args[0]} /{args[0]}/*
+	handle @{args[0]} {
+		uri strip_prefix /{args[0]}
+		reverse_proxy {args[1]}:8080
+	}
+}
+
+localhost:{$STACK_PORT} {
+	tls internal
+	import server api rest-server
+	import server graphql graphql-server
+	import server auth auth-server
+	import server git git-server
+	handle {
+		reverse_proxy console:8080
+	}
+}

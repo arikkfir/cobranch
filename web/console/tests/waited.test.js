@@ -1,5 +1,5 @@
 // Tests of how long a run or a delivery waited before it began, and how long it ran then (lib/runs.js,
-// lib/environments.js, lib/delivery.js). A run in a pod waits in its queue and then for its pod, until its first step
+// lib/deliveries.js). A run in a pod waits in its queue and then for its pod, until its first step
 // starts. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -23,16 +23,18 @@ globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.addEventListener = () => {};
 // lib/router.js reports page views every 30 seconds. This test shows no pages, and the timer would keep it running.
 globalThis.setInterval = () => 0;
-const { began, pushRuns, ran, timesKept, tookInAll, tookInAllKept, waited, waitedThenRan } = await import("../public/assets/lib/runs.js");
+const { began, keptCurrent, pushRuns, ran, tookInAll, tookInAllKept, waited, waitedThenRan } = await import("../public/assets/lib/runs.js");
 const { unfollow } = await import("../public/assets/lib/state.js");
-const { deliveryWaitedThenRan, environmentsCard } = await import("../public/assets/lib/environments.js");
-const { metaLine } = await import("../public/assets/lib/delivery.js");
+const { deliveryWaitedThenRan } = await import("../public/assets/lib/deliveries.js");
 
 // textOf is what an element says: its text and its children's, in order.
 const textOf = (el) => (typeof el === "string" ? el : el.children.map(textOf).join(""));
 
 // ago is the moment s seconds before now.
 const ago = (s) => new Date(Date.now() - s * 1000).toISOString();
+// holdClock has the clock stand still for test t, so that however slow the machine is, a time that is said in seconds is
+// the one that the test names.
+const holdClock = (t) => t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
 
 const queuedAt = "2026-12-25T12:03:33Z";
 const startedAt = "2026-12-25T12:03:38Z";
@@ -55,6 +57,7 @@ test("began", async (t) => {
 });
 
 test("waited", async (t) => {
+  holdClock(t);
   const cases = [
     { name: "a run that waits in its queue", r: { definition: pod, queuedAt: ago(40) }, want: "40s" },
     { name: "a run whose pod waits", r: { definition: pod, queuedAt: ago(75), startedAt: ago(70) }, want: "1m 15s" },
@@ -67,6 +70,7 @@ test("waited", async (t) => {
 });
 
 test("ran", async (t) => {
+  holdClock(t);
   const cases = [
     { name: "a run that hasn't begun", r: { definition: pod, queuedAt, startedAt }, want: "—" },
     { name: "a run that ran", r: { definition: pod, queuedAt, startedAt, stepsStartedAt, endedAt }, want: "2m 50s" },
@@ -78,6 +82,7 @@ test("ran", async (t) => {
 });
 
 test("waitedThenRan", async (t) => {
+  holdClock(t);
   const cases = [
     { name: "a run that ran", r: { definition: pod, queuedAt, startedAt, stepsStartedAt, endedAt }, want: "waited 32s · ran 2m 50s" },
     { name: "a run that hasn't begun", r: { definition: pod, queuedAt: ago(40), startedAt: ago(35) }, want: "waited 40s" },
@@ -86,10 +91,12 @@ test("waitedThenRan", async (t) => {
   for (const c of cases) await t.test(c.name, () => assert.equal(waitedThenRan(c.r, c.steps), c.want));
 });
 
-// A merge card's candidate rows say each run's times with timesKept, which says them again every five seconds while
-// the run hasn't ended, until its words were on the page and left it, or never came onto it in a minute. Each case
+// timesKept says each of runs' times as a page does, in a span that keptCurrent keeps current while the run hasn't ended.
+const timesKept = (runs) => runs.map((r) => keptCurrent(() => waitedThenRan(r), !r.endedAt));
+
+// keptCurrent says a run's times again every five seconds while the run hasn't ended, until its words were on the page and left it, or never came onto it in a minute. Each case
 // says, tick by tick, whether the words are on the page then, and what they say after it.
-test("timesKept keeps a run's times current while it hasn't ended", async (t) => {
+test("keptCurrent keeps a run's times current while it hasn't ended", async (t) => {
   const now = Date.parse("2026-12-25T12:10:00Z");
   const before = (s) => new Date(now - s * 1000).toISOString();
   const running = { definition: pod, queuedAt: before(60), stepsStartedAt: before(40) };
@@ -196,6 +203,7 @@ test("pushRuns keeps a push's runs to its commit and its branch", async (t) => {
 const delivery = { queuedAt: "2026-12-25T12:06:33Z", startedAt: "2026-12-25T12:07:36Z", endedAt: "2026-12-25T12:08:07Z" };
 
 test("deliveryWaitedThenRan", async (t) => {
+  holdClock(t);
   const cases = [
     { name: "a delivery that ran", d: delivery, want: "waited 1 min · ran 31 s" },
     { name: "a delivery that waits", d: { queuedAt: ago(48) }, want: "waited 48 s" },
@@ -203,37 +211,4 @@ test("deliveryWaitedThenRan", async (t) => {
     { name: "a delivery cancelled before it started", d: { queuedAt: delivery.queuedAt, endedAt: delivery.endedAt }, want: "waited 1 min" },
   ];
   for (const c of cases) await t.test(c.name, () => assert.equal(deliveryWaitedThenRan(c.d), c.want));
-});
-
-test("a delivery's line says how long it waited, then ran", async (t) => {
-  const at = { commit: (sha) => "/commit/" + sha, branchPage: (b) => "/branch/" + b, branchIcon: () => null };
-  const base = { trigger: "push", branch: "main", sha: "c0ffee1", subject: "fix: the thing" };
-  const cases = [
-    { name: "a delivery that ran", d: { ...base, ...delivery, state: "succeeded" }, want: "waited 1 min · ran 31 s" },
-    { name: "a delivery cancelled before it started", d: { ...base, queuedAt: delivery.queuedAt, endedAt: delivery.endedAt, state: "cancelled" }, want: "waited 1 min" },
-    { name: "a queued delivery says when it was queued", d: { ...base, queuedAt: ago(48), state: "queued" }, want: null },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, () => {
-      const text = textOf(metaLine(at, c.d, null));
-      if (c.want) assert.match(text, new RegExp(c.want));
-      else assert.doesNotMatch(text, /waited/);
-    });
-  }
-});
-
-test("an environment's row on the Delivery page says how long its newest delivery waited, then ran", async (t) => {
-  const at = { environment: (id) => "/environments/" + id, delivery: (id, n) => "/environments/" + id + "/" + n, branchPage: (b) => "/branches/" + b, branchIcon: () => null };
-  const base = { number: 7, kind: "deliver", ...delivery };
-  const cases = [
-    { name: "a delivery", d: { ...base, state: "succeeded" }, want: /#7 delivered .+ · waited 1 min · ran 31 s/ },
-    { name: "a dry run", d: { ...base, state: "succeeded", dryRun: true }, want: /#7 dry run .+ · waited 1 min · ran 31 s/ },
-    { name: "a resync", d: { ...base, kind: "resync", state: "succeeded" }, want: /#7 resynced .+ · waited 1 min · ran 31 s/ },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, () => {
-      const e = { id: "env-1", target: { id: "t-1", displayName: "production" }, health: "healthy", sync: "synced", branch: "main", latestDelivery: c.d };
-      assert.match(textOf(environmentsCard(at, [e])), c.want);
-    });
-  }
 });

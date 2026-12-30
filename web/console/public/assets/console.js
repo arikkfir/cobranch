@@ -3,21 +3,24 @@
 
 import { answer, api } from "./lib/api.js";
 import { load } from "./lib/assets.js";
-import { h } from "./lib/dom.js";
-import { showCard } from "./lib/layout.js";
+import { showPanel, showUnreachable } from "./lib/layout.js";
 import { followOrganizations, readOrganizations } from "./lib/orgs.js";
 import { startPreview } from "./lib/preview.js";
 import { show } from "./lib/router.js";
-import { hintSend, sendForm } from "./lib/shortcuts.js";
+import { focusField, hintSend, sendForm } from "./lib/shortcuts.js";
 import { setBase, setConfig, setMe, setPermissions } from "./lib/state.js";
 import { followPreferences } from "./lib/theme.js";
+import { showTooltips } from "./lib/tooltip.js";
 
 // ⌘Enter (Ctrl+Enter elsewhere) in any text area sends its form, and the button it presses says so.
 addEventListener("keydown", (e) => sendForm(e));
 addEventListener("focusin", (e) => hintSend(e));
+// The letter that a field shows goes to it, as T goes to Go to file.
+addEventListener("keydown", focusField);
+showTooltips();
 
 // unavailable says the Console couldn't load its pages.
-const unavailable = () => showCard(h("span", { class: "status" }, "Console unavailable"), h("p", {}, "The Console couldn't load its pages. Try again in a moment."));
+const unavailable = () => showPanel({ title: "Console unavailable", text: "The Console couldn't load its pages. Try again in a moment." });
 
 // start draws the Console from its configuration (a promise), which names its files and holds the viewer's call, at
 // root, the Console's root; when its pages don't load, again() loads the Console again, or answers false once it tried
@@ -37,7 +40,7 @@ export function start(loaded, root, again) {
     }
     if (!(await assets)) return again() || unavailable();
     show("load");
-  }).catch(() => showCard(h("span", { class: "status" }, "REST API unreachable"), h("p", {}, "The Console couldn't reach this installation's REST API. Try again in a moment.")));
+  }).catch(showUnreachable);
 }
 
 // readViewer reads who the viewer is, from their call (a promise of its response), their preferences and organizations

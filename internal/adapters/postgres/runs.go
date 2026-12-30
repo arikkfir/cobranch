@@ -71,9 +71,9 @@ func supersede(ctx context.Context, q *queries.Queries, r newRun, jobID uuid.UUI
 }
 
 // setJobAnnotation sets the job's annotation of name on the commit to in, as the job, unless another principal holds
-// it there: then it changes nothing and names them.
+// it there: then it changes nothing and names them. It cuts a longer summary to what an annotation holds.
 func setJobAnnotation(ctx context.Context, q *queries.Queries, orgID, jobID, repoID uuid.UUID, sha, name string, in code.AnnotationInput) (string, error) {
-	in.Name, in.Version = name, 0
+	in.Name, in.Version, in.Summary = name, 0, code.AnnotationSummary(in.Summary)
 	row, created, err := lockAnnotation(ctx, q, jobID, orgID, repoID, sha, in)
 	switch {
 	case err != nil || created:
@@ -163,6 +163,16 @@ func withTasks(ctx context.Context, scope Scope, runs []code.Run) error {
 		runs[i].TaskNumber = numbers[runs[i].ID]
 	}
 	return nil
+}
+
+// RunCounts is how the repository's runs stand (code.Store).
+func (s *CodeStore) RunCounts(ctx context.Context, repoID uuid.UUID) (code.RunCounts, error) {
+	c, err := s.db.Of(Repositories, repoID).RunCounts(ctx, repoID)
+	if err != nil {
+		return code.RunCounts{}, fmt.Errorf("counting the runs by state: %w", err)
+	}
+	return code.RunCounts{WaitingCount: int(c.WaitingCount), QueuedCount: int(c.QueuedCount), RunningCount: int(c.RunningCount),
+		SucceededCount: int(c.SucceededCount), FailedCount: int(c.FailedCount), CancelledCount: int(c.CancelledCount)}, nil
 }
 
 // CountRuns counts the repository's runs that q's filters keep, whatever its page (code.Store).

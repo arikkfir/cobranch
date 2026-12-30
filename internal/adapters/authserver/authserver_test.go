@@ -258,6 +258,10 @@ func TestReturnURL(t *testing.T) {
 	}{
 		{name: "a Console path", to: "/orgs/acme", want: console + "/orgs/acme"},
 		{name: "the Console's home", to: "/", want: console + "/"},
+		{name: "a Console path's query and fragment", to: "/acme/web/branches/fix?tab=changes#message-1", want: console + "/acme/web/branches/fix?tab=changes#message-1"},
+		{name: "a Console path's escapes", to: "/acme/web/files/a%2Fb%3F?path=c%20d#L%31-L2", want: console + "/acme/web/files/a%2Fb%3F?path=c%20d#L%31-L2"},
+		{name: "a query on the Console's home", to: "/?q=acme", want: console + "/?q=acme"},
+		{name: "a Console path that doesn't parse", to: "/acme/%zz", want: console + "/"},
 		{name: "a Back-office page", to: backOffice + "/orgs", want: backOffice + "/orgs"},
 		{name: "a Back-office page's query and fragment", to: backOffice + "/orgs?q=acme#new", want: backOffice + "/orgs"},
 		{name: "a Console path that leaves the host", to: "//evil.example.com/x", want: console + "/"},

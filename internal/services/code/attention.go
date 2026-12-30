@@ -40,17 +40,17 @@ const (
 // needOrder ranks the needs as Attention lists them.
 var needOrder = []Need{NeedFix, NeedReview, NeedMerge, NeedWatch}
 
+// acts reports whether n waits for the viewer to act, as every need does but NeedWatch and none.
+func (n Need) acts() bool { return n != "" && n != NeedWatch }
+
 // Attention is a branch that needs a viewer, and why.
 type Attention struct {
 	RepoBranch
 	Need Need
 }
 
-// The most branches Attention weighs and lists.
-const (
-	attentionMaxWeighed = 200
-	attentionListed     = 20
-)
+// attentionListed is the most branches Attention lists.
+const attentionListed = 20
 
 // Attention lists the branches of the organization that need v, at most 20: those of the repositories v reads that
 // are Blocked with a head v wrote, wait for an approval v may give (reviews.submit) of a head v neither wrote nor
@@ -60,38 +60,69 @@ func (s *Service) Attention(ctx context.Context, v Viewer, orgID uuid.UUID) ([]A
 	ctx, span := tracer.Start(ctx, "code.Service.Attention")
 	defer span.End()
 	span.SetAttributes(attribute.String("cobranch.organization.id", orgID.String()))
-	permissions, err := s.authz.Holds(ctx, v.ID, auth.ScopeOrganization, orgID)
-	if err != nil {
-		return nil, recordFailure(span, "listing what needs the viewer", fmt.Errorf("reading the viewer's permissions: %w", err))
-	}
-	if !slices.Contains(permissions, orgs.PermRead) {
-		return nil, recordFailure(span, "listing what needs the viewer", orgs.ErrNotFound)
-	}
-	repoIDsByPermission, err := s.repositoriesWith(ctx, v, orgID, repos.PermRead, repos.PermMerge, PermReview)
+	weighed, readIDs, err := s.weighed(ctx, v, orgID)
 	if err != nil {
 		return nil, recordFailure(span, "listing what needs the viewer", err)
 	}
-	if len(repoIDsByPermission[repos.PermRead]) == 0 {
-		return nil, nil
+	needed := slices.DeleteFunc(weighed, func(b weighedBranch) bool { return b.need == "" })
+	slices.SortFunc(needed, compareWeighed)
+	listed, err := s.attentionOf(ctx, readIDs, needed[:min(len(needed), attentionListed)])
+	return listed, recordFailure(span, "listing what needs the viewer", err)
+}
+
+// weighedBranch is an open branch with why it needs the viewer; "" when it doesn't.
+type weighedBranch struct {
+	BranchState
+	need Need
+}
+
+// compareWeighed orders branches by need, those that need nobody last, then the latest moved first.
+func compareWeighed(a, b weighedBranch) int {
+	rank := func(n Need) int {
+		if n == "" {
+			return len(needOrder)
+		}
+		return slices.Index(needOrder, n)
 	}
-	branches, err := s.store.OpenBranches(ctx, repoIDsByPermission[repos.PermRead], attentionMaxWeighed)
+	return cmp.Or(cmp.Compare(rank(a.need), rank(b.need)), b.UpdatedAt.Compare(a.UpdatedAt), slices.Compare(a.ID[:], b.ID[:]))
+}
+
+// weighed weighs every open branch of the organization's repositories v reads, which it answers too: orgs.ErrNotFound
+// without org.read.
+func (s *Service) weighed(ctx context.Context, v Viewer, orgID uuid.UUID) ([]weighedBranch, []uuid.UUID, error) {
+	may, err := s.repositoriesOfMember(ctx, v, orgID, repos.PermRead, repos.PermMerge, PermReview)
 	if err != nil {
-		return nil, recordFailure(span, "listing what needs the viewer", err)
+		return nil, nil, err
 	}
-	out := make([]Attention, 0, len(branches))
-	for _, b := range branches {
-		if need, ok := needOf(v.ID, b, slices.Contains(repoIDsByPermission[repos.PermMerge], b.RepoID), slices.Contains(repoIDsByPermission[PermReview], b.RepoID)); ok {
-			out = append(out, Attention{RepoBranch: b, Need: need})
+	states, err := s.store.OpenBranchStates(ctx, v.ID, may[repos.PermRead])
+	if err != nil {
+		return nil, nil, fmt.Errorf("reading the open branches: %w", err)
+	}
+	weighed := make([]weighedBranch, 0, len(states))
+	for _, b := range states {
+		weighed = append(weighed, weighedBranch{BranchState: b, need: needOf(v.ID, b, may)})
+	}
+	return weighed, may[repos.PermRead], nil
+}
+
+// attentionOf reads the branches of weighed, which are of the repositories of repoIDs, in full and in order, each with
+// its repository's archive policy. One that merged or was archived meanwhile is left out.
+func (s *Service) attentionOf(ctx context.Context, repoIDs []uuid.UUID, weighed []weighedBranch) ([]Attention, error) {
+	ids := make([]uuid.UUID, 0, len(weighed))
+	for _, b := range weighed {
+		ids = append(ids, b.ID)
+	}
+	branches, err := s.store.BranchesAmong(ctx, repoIDs, ids)
+	if err != nil {
+		return nil, fmt.Errorf("reading the branches: %w", err)
+	}
+	listed := make([]Attention, 0, len(weighed))
+	for _, w := range weighed {
+		if i := slices.IndexFunc(branches, func(b RepoBranch) bool { return b.ID == w.ID }); i >= 0 {
+			listed = append(listed, Attention{RepoBranch: branches[i], Need: w.need})
 		}
 	}
-	slices.SortStableFunc(out, func(a, b Attention) int {
-		return cmp.Compare(slices.Index(needOrder, a.Need), slices.Index(needOrder, b.Need))
-	})
-	listed := out[:min(len(out), attentionListed)]
-	if err := s.applyArchivePolicies(ctx, listed); err != nil {
-		return nil, recordFailure(span, "listing what needs the viewer", err)
-	}
-	return listed, nil
+	return listed, s.applyArchivePolicies(ctx, listed)
 }
 
 // applyArchivePolicies gives each listed branch its repository's archive policy as it applies to it, as Branches does,
@@ -112,6 +143,18 @@ func (s *Service) applyArchivePolicies(ctx context.Context, listed []Attention) 
 	return nil
 }
 
+// repositoriesOfMember is repositoriesWith for a v who holds org.read; orgs.ErrNotFound without it.
+func (s *Service) repositoriesOfMember(ctx context.Context, v Viewer, orgID uuid.UUID, permissions ...string) (map[string][]uuid.UUID, error) {
+	held, err := s.authz.Holds(ctx, v.ID, auth.ScopeOrganization, orgID)
+	if err != nil {
+		return nil, fmt.Errorf("reading the viewer's permissions: %w", err)
+	}
+	if !slices.Contains(held, orgs.PermRead) {
+		return nil, orgs.ErrNotFound
+	}
+	return s.repositoriesWith(ctx, v, orgID, permissions...)
+}
+
 // repositoriesWith lists, for each of permissions, the organization's repositories where v holds it.
 func (s *Service) repositoriesWith(ctx context.Context, v Viewer, orgID uuid.UUID, permissions ...string) (map[string][]uuid.UUID, error) {
 	out := make(map[string][]uuid.UUID, len(permissions))
@@ -125,31 +168,26 @@ func (s *Service) repositoriesWith(ctx context.Context, v Viewer, orgID uuid.UUI
 	return out, nil
 }
 
-// needOf is why b needs viewer, who may merge it or review it as merge and review say, and false when it doesn't.
-func needOf(viewer uuid.UUID, b RepoBranch, mayMerge, mayReview bool) (Need, bool) {
-	wrote := b.Commit != nil && b.Commit.Author.Principal != nil && b.Commit.Author.Principal.ID == viewer
+// needOf is why b needs viewer, who holds each permission on the repositories may lists for it, and "" when it doesn't.
+func needOf(viewer uuid.UUID, b BranchState, may map[string][]uuid.UUID) Need {
+	wrote := b.AuthorID == viewer
 	switch {
 	case b.Status == StatusBlocked && wrote:
-		return NeedFix, true
-	case mayReview && !wrote && waitsForApproval(viewer, b) && !reviewed(viewer, b):
-		return NeedReview, true
-	case b.Status == StatusReady && mayMerge && (b.AutoMerge == nil || b.AutoMerge.Queue == nil):
-		return NeedMerge, true
+		return NeedFix
+	case !wrote && !b.Reviewed && waitsForApproval(viewer, b) && slices.Contains(may[PermReview], b.RepoID):
+		return NeedReview
+	case b.Status == StatusReady && !b.Queued && slices.Contains(may[repos.PermMerge], b.RepoID):
+		return NeedMerge
 	case b.Status == StatusProcessing && wrote:
-		return NeedWatch, true
+		return NeedWatch
 	}
-	return "", false
+	return ""
 }
 
 // waitsForApproval reports whether b waits for an approval viewer may give: its approvals check is unmet, or its check
 // of viewer as a required reviewer is.
-func waitsForApproval(viewer uuid.UUID, b RepoBranch) bool {
+func waitsForApproval(viewer uuid.UUID, b BranchState) bool {
 	return slices.ContainsFunc(b.Checks, func(c Check) bool {
 		return !c.Met && (c.Kind == CheckApprovals || (c.Kind == CheckReviewer && c.PrincipalID == viewer))
 	})
-}
-
-// reviewed reports whether viewer reviewed b's head.
-func reviewed(viewer uuid.UUID, b RepoBranch) bool {
-	return b.Commit != nil && slices.ContainsFunc(b.Commit.Reviews, func(r Review) bool { return r.Reviewer != nil && r.Reviewer.ID == viewer })
 }

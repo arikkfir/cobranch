@@ -42,7 +42,7 @@
   (https://cobranch.app/kfirs/issues/KFIRS-712). A larger task is an epic of its own
   (https://docs.dev.kfirs.com/CONTRIBUTING.md, "Issues"). `main` takes no branch without one: name the branch after
   its issue, `kfirs-123-short-slug`.
-- The repository lives on cobranch.app, as `kfirs/cobranch`; GitHub's `arikkfir-org/cobranch` is a read-only mirror:
+- The repository lives on cobranch.app, as `kfirs/cobranch`; GitHub's `arikkfir/cobranch` is a read-only mirror:
   never push to it. `/cobranch.yaml` declares its jobs and delivery, and a job's container names its command or runs
   a script file of `ci/` rather than an inline script of more than a few lines.
 
@@ -116,18 +116,30 @@
 
 ## Docs
 
-- The design system is the Figma file `ZJVoycorwQStSjh89hnSrK`, the source of truth for how the Console looks, and code
-  follows it, never leads (`docs/cobranch/designs/design-system.mdx`, "Design to code"). A visual change (a colour,
-  size, radius, text style, shadow, component or screen) is made in Figma first; a value that isn't a token is a Figma
-  change, never a CSS one. `web/console/public/assets/tokens.css` is generated from the file's export
-  (`web/console/tools/`): never edit it by hand, and a pull request that changes it names the Figma change it carries.
-  Each Figma component maps to one class of the Console's component stylesheet, named after it (`Badge/Quiet` is
-  `.badge-quiet`); a page composes those classes and writes no component CSS of its own. A page group is done when
+- The design system is in Figma, the source of truth for how the Console looks, and code follows it, never leads
+  (`docs/cobranch/designs/design-system.mdx`, "Design to code"). Two files hold it while the Console moves to its new
+  look (`docs/cobranch/designs/flow.mdx`): `mKKCglu5PbC9tt6PsjE5Zo` gives every token, and leads the layout, the
+  components and the look to build towards; `ZJVoycorwQStSjh89hnSrK` leads what hasn't moved. A slice of the
+  move follows the first. Any other change to a screen or a component that hasn't moved follows the second until its
+  slice ships. A visual change (a colour, size, radius, text style, shadow, blur, duration, easing, component or screen)
+  is made in Figma first; a value that isn't a token is a Figma change, never a CSS one. `web/console/public/assets/tokens.css` is generated
+  from the first file's export (`web/console/tools/`): never edit it by hand, and a pull request that changes it names
+  the Figma change it carries.
+  Each Figma component maps to one class named after it (`Status word` is `.status-word`), in the Console's component
+  stylesheet or, once its family has moved, in the family's own under `assets/ui/`. A component with a builder in
+  `lib/ui/` is drawn by calling it, and a test fails a page that writes its class; a page composes the classes of
+  those that have none yet, and writes no component CSS of its own. A page group is done when
   the Console matches its Figma screen at 1440 wide, light and dark, shown side by side in the pull request. Every
   screenshot, there or in any Artifact or page, opens at full size when clicked
   (https://docs.dev.kfirs.com/CONTRIBUTING.md, "Images at full size"). When
   the code needs what the file lacks (a state, an empty or error screen), the file gets it first; a forced divergence
   is said in the pull request and corrected in the file in the same unit of work.
+- `dev/stack.sh up` runs the checkout on the demo data (`README.md`, "The local stack"), and
+  `node web/console/tools/shots/shots.js before|after <set>` takes its pages' pictures, light and dark, and lays them out
+  beside Figma's (`web/console/tools/README.md`, "Pictures of the pages"). They go on the branch's issue as files, open
+  to its readers, and the branch's description shows them. Git holds only those a design page shows. Before pushing a
+  change to the Console, run `node web/console/tools/shots/check.js` on the stack, which opens every page and fails on an
+  error ("The check of every page", there).
 - Cobranch's pages are in `docs/cobranch/`, and every merge into `main` publishes them to the docs site. The designs are in
   `designs/`, MDX pages (`<name>.mdx`) whose components are in `designs/components/` (`index.js` lists
   them; `Flow` and `Sequence` draw a diagram from its data, which `diagrams.js` describes), and walk-throughs of the codebase in `walkthroughs/` (HTML pages that share `walkthrough.css` and

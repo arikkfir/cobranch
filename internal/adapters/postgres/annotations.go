@@ -1,9 +1,11 @@
 package postgres
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -90,7 +92,7 @@ func annotationSet(ctx context.Context, q *queries.Queries, actor, repoID uuid.U
 	if err := annotationRuns(ctx, q, actor, repoID, sha, in.Name, in.Status); err != nil {
 		return err
 	}
-	return reportedRuns(ctx, q, actor, repoID, sha, in.Name, in.Status)
+	return reportedRuns(ctx, q, actor, repoID, sha, in)
 }
 
 // lockAnnotation answers the annotation in.Name on the commit, locked until the transaction ends, and false; or, when
@@ -195,17 +197,19 @@ func annotationOf(a queries.Annotation, displayName, username *string) code.Anno
 var reportedState = map[code.AnnotationStatus]jobs.State{code.AnnotationSuccessful: jobs.StateSucceeded, code.AnnotationFailed: jobs.StateFailed}
 
 // reportedRuns ends the webhook runs of the job that set the annotation that haven't ended, queued ones included, when
-// it is the job's own annotation and says Successful or Failed: their receiver reported. annotationSet calls it after it queues the runs the
-// annotation triggers, so that those name them as their cause, as a pod's run is while it runs.
-func reportedRuns(ctx context.Context, q *queries.Queries, actor, repoID uuid.UUID, sha, name string, status code.AnnotationStatus) error {
-	state := reportedState[status]
+// it is the job's own annotation and in says Successful or Failed: their receiver reported, and its words are the runs'
+// reason. annotationSet calls it after it queues the runs the annotation triggers, so that those name them as their
+// cause, as a pod's run is while it runs.
+func reportedRuns(ctx context.Context, q *queries.Queries, actor, repoID uuid.UUID, sha string, in code.AnnotationInput) error {
+	state := reportedState[in.Status]
 	if state == "" {
 		return nil
 	}
-	endedRunIDs, err := q.FinishReportedRuns(ctx, queries.FinishReportedRunsParams{State: string(state), Reason: "its webhook's receiver reported " + string(status),
-		JobID: actor, RepoID: repoID, Sha: sha, Name: name})
+	reason := cmp.Or(strings.TrimSpace(in.Summary), "its webhook's receiver reported "+string(in.Status))
+	endedRunIDs, err := q.FinishReportedRuns(ctx, queries.FinishReportedRunsParams{State: string(state), Reason: reason, JobID: actor, RepoID: repoID,
+		Sha: sha, Name: in.Name})
 	if err != nil {
-		return fmt.Errorf("ending the webhook runs annotation %s reports: %w", name, err)
+		return fmt.Errorf("ending the webhook runs annotation %s reports: %w", in.Name, err)
 	}
 	for _, id := range endedRunIDs {
 		if err := q.DeleteRunToken(ctx, id); err != nil {

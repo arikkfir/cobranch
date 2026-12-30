@@ -1,0 +1,27 @@
+Subject: Read an empty history as no orders
+
+A browser that never ordered has nothing stored, which is no JSON.
+
+diff --git a/src/orders.js b/src/orders.js
+index a68bef9..0b2f8c0 100644
+--- a/src/orders.js
++++ b/src/orders.js
+@@ -10,5 +10,5 @@ export function remember(lines, placedAt = new Date(), storage = globalThis.loca
+ 
+ /** history lists the orders this browser placed, newest first. */
+ export function history(storage = globalThis.localStorage) {
+-  return JSON.parse(storage.getItem(key));
++  return JSON.parse(storage.getItem(key) ?? '[]');
+ }
+diff --git a/src/orders.test.js b/src/orders.test.js
+index de3eda9..2e66e79 100644
+--- a/src/orders.test.js
++++ b/src/orders.test.js
+@@ -15,3 +15,7 @@ test('the newest order comes first', () => {
+   remember([{ price: 2450, count: 2 }], new Date('2026-05-11T09:00:00Z'), storage);
+   assert.deepEqual(history(storage).map((order) => order.placedAt), ['2026-05-11T09:00:00.000Z', '2026-05-04T09:00:00.000Z']);
+ });
++
++test('a browser that never ordered has no history', () => {
++  assert.deepEqual(history(shelf()), []);
++});

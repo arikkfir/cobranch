@@ -37,6 +37,15 @@ func (j Job) Matches(e Event) bool {
 	return false
 }
 
+// SkipsChange reports whether the job, whose triggers fire for a push, has nothing to run on it: its push trigger names
+// paths, and the change touches none of them. Nil paths, a change whose files aren't known, skip no job.
+func (j Job) SkipsChange(paths []string) bool {
+	if j.On.Push == nil || len(j.On.Push.Paths) == 0 || paths == nil {
+		return false
+	}
+	return !slices.ContainsFunc(paths, func(path string) bool { return MatchList(j.On.Push.Paths, path) })
+}
+
 // Follows reports whether the job has a trigger for events of kind at all, whatever they say: a change that may
 // trigger it asks first, so that one no job follows needn't take the repository's run queue.
 func (j Job) Follows(kind EventKind) bool {
@@ -80,8 +89,8 @@ func (j Job) DueSlot(now time.Time, late time.Duration) (time.Time, bool) {
 	return due, !due.IsZero()
 }
 
-// MatchList reports whether a branch's or a tag's name matches a list of patterns, as every list of them in
-// /cobranch.yaml and the reviewers read: a pattern that starts with ! excludes the names the rest of it
+// MatchList reports whether a branch's or a tag's name, or a file's path, matches a list of patterns, as every list of
+// them in /cobranch.yaml and the reviewers read: a pattern that starts with ! excludes the names the rest of it
 // matches, and every other pattern takes them in. A name matches when a pattern takes it in and none excludes it; a
 // list of exclusions alone, an empty one included, starts from every name. So ["**", "!main"] and ["!main"] both match
 // every branch but main.
@@ -100,8 +109,8 @@ func MatchList(patterns []string, name string) bool {
 	return included || excludesOnly
 }
 
-// Match reports whether a branch's or a tag's name matches pattern: * matches any characters but /, ** any at all, ?
-// one character but /, and every other character itself. So release/* matches release/1.0 but not release/1.0/rc,
+// Match reports whether a branch's or a tag's name, or a file's path, matches pattern: * matches any characters
+// but /, ** any at all, ? one character but /, and every other character itself. So release/* matches release/1.0 but not release/1.0/rc,
 // which release/** matches.
 func Match(pattern, name string) bool {
 	for len(pattern) > 0 {

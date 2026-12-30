@@ -19,7 +19,7 @@ func (s *Service) WithNotifier(n live.Notifier) *Service {
 
 // FollowList sends the organization's repositories v reads, as List lists them, at once, then again each time they
 // change (one created, renamed or deleted, a push, a branch that opens, merges or changes its status, main's checks),
-// until ctx ends or a read fails, and then closes the channel. The Repositories page and the sidebar follow them.
+// until ctx ends or a read fails, and then closes the channel. The Repositories page and the Repositories menu follow them.
 func (s *Service) FollowList(ctx context.Context, v Viewer, orgID uuid.UUID) (<-chan []ListEntry, error) {
 	list, err := live.Follow(ctx, s.notifier, live.Poll, func(ctx context.Context) ([]ListEntry, error) { return s.List(ctx, v, orgID) }, orgID)
 	return list, wrap("following the repositories", err)

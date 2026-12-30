@@ -12,6 +12,9 @@
 {{- with include "cobranch.artifactsRetentionEnv" . | trim }}
 {{- $env = printf "%s\n%s" $env . }}
 {{- end }}
+{{- with (.Values.agents | default dict).providerURLs }}
+{{- $env = printf "%s\n- name: COBRANCH_AGENTS_PROVIDER_URLS\n  value: %s" $env (toJson . | quote) }}
+{{- end }}
 {{- $ports := list (dict "name" "internal" "containerPort" 8081) }}
 {{- if .Values.urls.gitSSH }}
 {{- $env = printf `%s

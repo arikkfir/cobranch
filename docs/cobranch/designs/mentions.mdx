@@ -38,7 +38,7 @@ Usernames are live ([usernames](./usernames.mdx)): every person and every agent 
 
 - **Written** as `@` and a username at the start of a word, in any case (`@Dana` is `@dana`): not inside a word (`dana@example.com` is an email), a link, inline code or a code block.
 - **Names** a member of the text's organization or one of its agents, an organization's or a repository's. Any other username stays as written, so a text never says who holds a name outside the organization, nor whether anyone does.
-- **Shows** as every person and agent shows in the Console: its avatar and name, a link to its address, opening its card on hover or focus. The stored text keeps `@dana`, which the API returns as written; the rendered HTML carries the mention.
+- **Shows** as every person and agent shows in the Console: its avatar and name, an agent's name in violet, a link to its address, opening its card on hover or focus. The stored text keeps `@dana`, which the API returns as written; the rendered HTML carries the mention.
 - **Resolved when read.** A rename shows at once; an old `@name` then names whoever in the organization holds it now, or nobody.
 - **Read by everyone who reads the text,** visitors to a public repository included: they already read the names of the organization's members and agents ([public access](./public-access.mdx#who-sees-what)).
 - **Can't be forged.** The server finds mentions in the text of the HTML it has already sanitized, outside links and code, so a writer's own HTML can't make something look like one.
@@ -83,7 +83,7 @@ The same pass links the branches a text cites by their numbers, such as `#412` (
       { id: 'open', x: 16, y: 56, w: 152, h: 56, title: 'Open `/@dana`' },
       { id: 'q', kind: 'decision', x: 216, y: 40, w: 176, h: 88, title: 'Viewer sees', lines: ['who holds it?'] },
       { id: 'agent', x: 496, y: 8, w: 248, h: 56, title: 'An agent', lines: ['its page in its organization'], tone: 'ai' },
-      { id: 'person', x: 496, y: 80, w: 248, h: 56, title: 'A person', lines: ['their page: avatar, name, organizations'], tone: 'success' },
+      { id: 'person', x: 496, y: 80, w: 248, h: 56, title: 'A person', lines: ['their page: what they have moving'], tone: 'success' },
       { id: 'none', x: 496, y: 152, w: 248, h: 56, title: 'Nobody it may see', lines: ['“No one goes by @dana here”'], tone: 'muted' },
     ]}
   edges={[
@@ -98,9 +98,22 @@ The same pass links the branches a text cites by their numbers, such as `#412` (
 
 - **`/@username`** in the Console, such as `/@dana`. No organization's slug holds `@`, so the address takes no path from them.
 - **An agent's** address opens its page in its organization.
-- **A person's** address is their page ([ENG-414](https://linear.app/arikkfir/issue/ENG-414)): their avatar, name and username, and the organizations the viewer reads that they are a member of. Every person's avatar and name in the Console link there, as an agent's link to its page.
+- **A person's** address is their page ([ENG-414](https://linear.app/arikkfir/issue/ENG-414)): who they are, what they are in each organization that the viewer reads, and [what they have moving](#what-a-persons-page-says). Every person's avatar and name in the Console link there, as an agent's link to its page.
 - **Who it shows to:** a signed-in viewer sees who holds a username when they read an organization the holder belongs to (a person as a member, an agent as its own), and always sees themselves. Anyone else, and a username nobody holds, gets the same answer, "No one goes by @name here", so the address never says that a name is held. A visitor is asked to sign in, as on every page outside a public organization.
-- **API:** REST `GET /v1/principals/{username}` answers the holder as the address shows it (ID, kind, username, display name, and the organizations it belongs to that the viewer reads: a person's memberships, an agent's own), or 404 `principal.not_found`; GraphQL `Query.principal(username)`; MCP tool `get_principal`.
+- **API:** REST `GET /v1/principals/{username}` answers the holder as the address shows it (ID, kind, username, display name, and the organizations it belongs to that the viewer reads, a person's memberships or an agent's own, each with the roles it holds there), or 404 `principal.not_found`; GraphQL `Query.principal(username)`; MCP tool `get_principal`.
+
+### What a person's page says
+
+| It says                      | From                                                                                                                                                                                                                               |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What they are                | `getPrincipal`: their roles in each organization that the viewer reads                                                                                                                                                             |
+| What of theirs waits for you | [Today](./today.mdx) narrowed to them, once for each of those organizations: how many of their branches ask for the viewer's review, or are ready for the viewer to merge. One's own page leaves it out, since Today says it there |
+| Their branches               | The same answers: those that wait for the viewer first, then those pushed to in the last 7 days, each with [its stops](./branch-status.mdx#the-six-stops) and what it waits for                                                    |
+| Their issues                 | The open issues assigned to them, those furthest on first. To a viewer who may read none, the page doesn't say that there are none                                                                                                 |
+
+- **The page holds only what its reader's own roles let them read,** and says so under the list. On one's own page it says that others see it the same way.
+- **It follows what it shows,** three lists at a time, however many organizations the two share. Show more reads the next page of each list.
+- **It doesn't say when they were last here** ([L34](./flow/later.mdx)), and offers no mention in a conversation, as Figma draws: a mention tells nobody until there are notifications ([L2](./flow/later.mdx)).
 
 ## Rollout
 

@@ -60,11 +60,10 @@ func TestLoadServer(t *testing.T) {
 				"COBRANCH_AUTH_PROVIDERS":           `[{"id":"google","name":"Google","preset":"google","clientID":"c1"}]`,
 				"COBRANCH_SECRETS_KEY":              "a secrets key of at least 32 characters",
 				"COBRANCH_GIT_INTERNAL_URL":         "http://cobranch-git-server-internal",
-				"COBRANCH_BLOB_URL":                 "gs://objects",
-				"COBRANCH_BLOB_MOVE_FROM_URL":       "postgres://",
-				"COBRANCH_JOBS_PODS_ENABLED":        "true",
-				"COBRANCH_JOBS_NAMESPACE_PREFIX":    "cobranch-jobs-",
-				"COBRANCH_JOBS_LOGS_MAX_BYTES":      "1Mi", "COBRANCH_JOBS_ARTIFACTS_MAX_SIZE": "2Gi",
+				"COBRANCH_BLOB_URL":                 "gs://objects", "COBRANCH_BLOB_MOVE_FROM_URL": "postgres://",
+				"COBRANCH_JOBS_PODS_ENABLED": "true", "COBRANCH_JOBS_NAMESPACE_PREFIX": "cobranch-jobs-",
+				"COBRANCH_JOBS_LOGS_MAX_BYTES": "1Mi", "COBRANCH_JOBS_ARTIFACTS_MAX_SIZE": "2Gi",
+				"COBRANCH_AGENTS_MAX_TURNS": "200", "COBRANCH_AGENTS_TIMEOUT": "24h",
 			},
 			want: func(t *testing.T) Server {
 				return Server{
@@ -77,6 +76,7 @@ func TestLoadServer(t *testing.T) {
 					GitInternalURL: mustURL(t, "http://cobranch-git-server-internal"),
 					RunLogs:        RunLogs{BlobURL: "gs://objects", BlobMoveFromURL: "postgres://", JobsPodsEnabled: true, JobsNamespacePrefix: "cobranch-jobs-", JobsLogsMaxBytes: 1 << 20, JobsArtifactsMaxSize: 2 << 30},
 					Visitors:       Visitors{RequestsPerMinute: 300, CostlyReadsPerMinute: 30},
+					TaskLimits:     TaskLimits{TurnCount: 200, Timeout: 24 * time.Hour},
 				}
 			},
 		},
@@ -380,6 +380,32 @@ func TestLoadMigrate(t *testing.T) {
 	}
 }
 
+func TestLoadSeed(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     map[string]string
+		want    Seed
+		wantErr bool
+	}{
+		{name: "a demo installation", env: map[string]string{"COBRANCH_SEED": "true", "COBRANCH_DATABASE_URL": "postgres://db/cobranch",
+			"COBRANCH_BLOB_URL": "s3://objects", "COBRANCH_BLOB_MOVE_FROM_URL": "file:///objects", "COBRANCH_SECRETS_KEY": "key"},
+			want: Seed{Enabled: true, DatabaseURL: "postgres://db/cobranch", BlobURL: "s3://objects", BlobMoveFromURL: "file:///objects", SecretsKey: "key"}},
+		{name: "an installation that seeds nothing", env: map[string]string{"COBRANCH_SEED": "false"}, wantErr: true},
+		{name: "an installation that says nothing of seeds", env: map[string]string{}, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := LoadSeed(variables(tt.env))
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("LoadSeed() error = %v, want one: %v", err, tt.wantErr)
+			}
+			if got != tt.want {
+				t.Errorf("LoadSeed() = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestLoadMaintenance(t *testing.T) {
 	catalogURL := "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json"
 	tests := []struct {
@@ -520,6 +546,10 @@ func TestLoadGitServer(t *testing.T) {
 			want: GitServer{HTTPAddr: ":8080", DataDir: "/var/lib/cobranch/git", CacheSize: 10 << 30, MaxPushSize: 2 << 30, InternalAddr: ":8081",
 				ShutdownTimeout: 20 * time.Second, SecretsKey: "a secrets key of at least 32 characters"}},
 		{name: "a limit below 0", env: with(map[string]string{"COBRANCH_LIMITS_ORGANIZATIONS_PER_USER": "-1"}), wantErr: true},
+		{name: "a provider's gateway", env: with(map[string]string{"COBRANCH_AGENTS_PROVIDER_URLS": `{"anthropic":"https://gateway.example.com/anthropic"}`}),
+			want: GitServer{HTTPAddr: ":8080", DataDir: "/var/lib/cobranch/git", CacheSize: 10 << 30, MaxPushSize: 2 << 30, InternalAddr: ":8081",
+				ShutdownTimeout: 20 * time.Second, ProviderURLs: JSON[map[string]string]{Value: map[string]string{"anthropic": "https://gateway.example.com/anthropic"}}}},
+		{name: "a provider's gateway that isn't a URL", env: with(map[string]string{"COBRANCH_AGENTS_PROVIDER_URLS": `{"anthropic":"gateway:8080"}`}), wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

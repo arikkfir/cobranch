@@ -77,6 +77,8 @@ func publicationChanges() []publicationChange {
 		{name: "a branch moves", statement: "UPDATE refs SET sha = '" + shaA + "' WHERE repo_id = $1 AND name = 'refs/heads/ci'", wantStale: true},
 		{name: "a branch written as it was", statement: "UPDATE refs SET sha = sha WHERE repo_id = $1"},
 		{name: "the repository's description", statement: "UPDATE repositories SET description = 'Changed' WHERE id = $1", wantStale: true},
+		{name: "a look that found the same overview", statement: "UPDATE written_overviews SET searched_written_at = written_at WHERE repo_id = $1"},
+		{name: "another overview", statement: "UPDATE written_overviews SET body = 'Changed', written_at = now() WHERE repo_id = $1", wantStale: true},
 		{name: "an annotation's summary", statement: "UPDATE annotations SET summary = 'Changed' WHERE repo_id = $1", wantStale: true},
 		{name: "a run's lease", statement: "UPDATE job_runs SET lease_until = now() WHERE repo_id = $1"},
 		{name: "a run that ends", statement: "UPDATE job_runs SET ended_at = clock_timestamp() WHERE repo_id = $1", wantStale: true},

@@ -133,8 +133,8 @@ func (s *Service) managed(ctx context.Context, v Viewer, orgID, id uuid.UUID) (W
 	return w, nil
 }
 
-// List lists the webhooks of the organization's own (repoID uuid.Nil) or of one of its repositories, oldest first;
-// it takes webhooks.manage there.
+// List lists the webhooks of the organization's own (repoID uuid.Nil) or of one of its repositories, oldest first, each
+// with how its last call went and since when it fails; it takes webhooks.manage there.
 func (s *Service) List(ctx context.Context, v Viewer, orgID, repoID uuid.UUID) (_ []Webhook, err error) {
 	ctx, span := tracer.Start(ctx, "webhooks.Service.List", trace.WithAttributes(orgAttr(orgID), repoAttr(repoID)))
 	defer span.End()
@@ -149,8 +149,8 @@ func (s *Service) List(ctx context.Context, v Viewer, orgID, repoID uuid.UUID) (
 	return list, nil
 }
 
-// FollowList sends the webhooks List lists at once, then again each time they change, until ctx ends or a read fails,
-// and then closes the channel. Settings · Webhooks follows them this way.
+// FollowList sends the webhooks List lists at once, then again each time they or their last calls change, until ctx ends
+// or a read fails, and then closes the channel. Settings · Webhooks follows them this way.
 func (s *Service) FollowList(ctx context.Context, v Viewer, orgID, repoID uuid.UUID) (_ <-chan []Webhook, err error) {
 	ctx, span := tracer.Start(ctx, "webhooks.Service.FollowList", trace.WithAttributes(orgAttr(orgID), repoAttr(repoID)))
 	defer span.End()

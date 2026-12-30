@@ -77,8 +77,8 @@ func wrapOrg(what string, err error) error {
 // organization is the domain's view of an organizations row, public when Anonymous holds a role there.
 func organization(o queries.Organization, public bool) orgs.Organization {
 	out := orgs.Organization{ID: o.ID, Slug: o.Slug, Name: o.Name, MembershipRoleID: o.MembershipRoleID,
-		AcceptsJoinRequests: o.AcceptsJoinRequests, Providers: o.Providers, IssueKey: o.IssueKey, CreatedAt: o.CreatedAt,
-		Visibility: orgs.VisibilityPrivate, Version: o.Version}
+		AcceptsJoinRequests: o.AcceptsJoinRequests, Providers: o.Providers, IssueKey: o.IssueKey, WritesOverviews: o.WritesOverviews,
+		CreatedAt: o.CreatedAt, Visibility: orgs.VisibilityPrivate, Version: o.Version}
 	if public {
 		out.Visibility = orgs.VisibilityPublic
 	}
@@ -255,8 +255,8 @@ func (s *OrgStore) CreateFor(ctx context.Context, actor, owner uuid.UUID, org or
 func create(ctx context.Context, q *queries.Queries, actor, owner uuid.UUID, createdBy *uuid.UUID, org orgs.Organization) error {
 	if err := q.InsertOrganization(ctx, queries.InsertOrganizationParams{
 		ID: org.ID, Slug: org.Slug, Name: org.Name, MembershipRoleID: org.MembershipRoleID,
-		AcceptsJoinRequests: org.AcceptsJoinRequests, Providers: org.Providers, IssueKey: issueKey(org), CreatedAt: org.CreatedAt,
-		CreatedBy: createdBy,
+		AcceptsJoinRequests: org.AcceptsJoinRequests, Providers: org.Providers, IssueKey: issueKey(org),
+		WritesOverviews: org.WritesOverviews, CreatedAt: org.CreatedAt, CreatedBy: createdBy,
 	}); err != nil {
 		return fmt.Errorf("inserting the organization: %w", err)
 	}
@@ -353,16 +353,32 @@ func (s *OrgStore) Update(ctx context.Context, actor uuid.UUID, org orgs.Organiz
 				return orgs.ErrSlugTaken
 			}
 		}
-		version, err = q.UpdateOrganization(ctx, queries.UpdateOrganizationParams{
-			ID: org.ID, Slug: org.Slug, Name: org.Name, MembershipRoleID: org.MembershipRoleID,
-			AcceptsJoinRequests: org.AcceptsJoinRequests, Providers: org.Providers, IssueKey: issueKey(org),
-		})
-		if err != nil {
-			return fmt.Errorf("updating the organization: %w", err)
+		if version, err = writeSettings(ctx, q, org); err != nil {
+			return err
 		}
-		return orgEvent(ctx, q, &org.ID, actor, "org.updated", org.ID, map[string]any{"slug": org.Slug, "name": org.Name, "issueKey": issueKey(org)})
+		return orgEvent(ctx, q, &org.ID, actor, "org.updated", org.ID, map[string]any{"slug": org.Slug, "name": org.Name, "issueKey": issueKey(org),
+			"writesOverviews": org.WritesOverviews})
 	})
 	return version, err
+}
+
+// writeSettings writes org's settings, deletes the overviews of its repositories when it has none written, and answers
+// its version since.
+func writeSettings(ctx context.Context, q *queries.Queries, org orgs.Organization) (int64, error) {
+	version, err := q.UpdateOrganization(ctx, queries.UpdateOrganizationParams{
+		ID: org.ID, Slug: org.Slug, Name: org.Name, MembershipRoleID: org.MembershipRoleID,
+		AcceptsJoinRequests: org.AcceptsJoinRequests, Providers: org.Providers, IssueKey: issueKey(org),
+		WritesOverviews: org.WritesOverviews,
+	})
+	if err != nil {
+		return 0, fmt.Errorf("updating the organization: %w", err)
+	}
+	if !org.WritesOverviews {
+		if err := q.DeleteWrittenOverviews(ctx, org.ID); err != nil {
+			return 0, fmt.Errorf("deleting the overviews that the organization turned off: %w", err)
+		}
+	}
+	return version, nil
 }
 
 // SetVisibility makes the organization public, granting Anonymous Visitor there, or private, taking every role
@@ -495,6 +511,19 @@ func (s *OrgStore) rolesHeld(ctx context.Context, orgID uuid.UUID) (map[uuid.UUI
 	return rolesByPrincipal, nil
 }
 
+// RolesOf lists the roles the principal holds at the organization, by name.
+func (s *OrgStore) RolesOf(ctx context.Context, orgID, principalID uuid.UUID) ([]orgs.Role, error) {
+	rows, err := s.db.In(orgID).OrganizationRolesOf(ctx, orgID, principalID)
+	if err != nil {
+		return nil, fmt.Errorf("listing the roles of %s at the organization: %w", principalID, err)
+	}
+	out := make([]orgs.Role, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, role(r.Role))
+	}
+	return out, nil
+}
+
 // Members lists the organization's members with the roles they hold there, by display name.
 func (s *OrgStore) Members(ctx context.Context, orgID uuid.UUID) ([]orgs.Member, error) {
 	rows, err := s.db.In(orgID).Members(ctx, orgID)
@@ -606,10 +635,12 @@ func notLastOwner(ctx context.Context, q *queries.Queries, orgID, userID uuid.UU
 	return nil
 }
 
-// invitation is the domain's view of an invitations row with its organization's slug and name and its role's name.
-func invitation(i queries.Invitation, slug, name, roleName string) orgs.Invitation {
-	out := orgs.Invitation{ID: i.ID, OrgID: i.OrgID, OrgSlug: slug, OrgName: name, Email: i.Email, RoleID: i.RoleID, RoleName: roleName,
-		State: orgs.State(i.State), CreatedAt: i.CreatedAt, ExpiresAt: i.ExpiresAt}
+// invitation is the domain's view of an invitations row with its organization's slug and name, its role's name and its
+// inviter's names, which every query reading one answers in the same columns.
+func invitation(r queries.InvitationRow) orgs.Invitation {
+	i := r.Invitation
+	out := orgs.Invitation{ID: i.ID, OrgID: i.OrgID, OrgSlug: r.Slug, OrgName: r.Name, Email: i.Email, RoleID: i.RoleID, RoleName: r.RoleName,
+		InviterName: orEmpty(r.InviterName), InviterUsername: orEmpty(r.InviterUsername), State: orgs.State(i.State), CreatedAt: i.CreatedAt, ExpiresAt: i.ExpiresAt}
 	if i.InvitedBy != nil { // gone with the API key that invited
 		out.InvitedBy = *i.InvitedBy
 	}
@@ -645,7 +676,7 @@ func (s *OrgStore) Invitation(ctx context.Context, id uuid.UUID) (orgs.Invitatio
 	if err != nil {
 		return orgs.Invitation{}, wrapOrg("reading the invitation", err)
 	}
-	return invitation(row.Invitation, row.Slug, row.Name, row.RoleName), nil
+	return invitation(row), nil
 }
 
 // Invitations lists the organization's pending invitations at now, oldest first.
@@ -656,7 +687,7 @@ func (s *OrgStore) Invitations(ctx context.Context, orgID uuid.UUID, now time.Ti
 	}
 	out := make([]orgs.Invitation, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, invitation(r.Invitation, r.Slug, r.Name, r.RoleName))
+		out = append(out, invitation(queries.InvitationRow(r)))
 	}
 	return out, nil
 }
@@ -669,7 +700,7 @@ func (s *OrgStore) InvitationsFor(ctx context.Context, emails []string, now time
 	}
 	out := make([]orgs.Invitation, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, invitation(r.Invitation, r.Slug, r.Name, r.RoleName))
+		out = append(out, invitation(queries.InvitationRow(r)))
 	}
 	return out, nil
 }
@@ -822,14 +853,16 @@ func (s *OrgStore) Roles(ctx context.Context, orgID uuid.UUID) ([]orgs.Role, err
 	if err != nil {
 		return nil, fmt.Errorf("counting the roles' holders: %w", err)
 	}
-	holderCounts := make(map[uuid.UUID]int, len(holders))
+	holdersByRole := make(map[uuid.UUID]queries.RoleHoldersRow, len(holders))
 	for _, h := range holders {
-		holderCounts[h.RoleID] = int(h.Holders)
+		holdersByRole[h.RoleID] = h
 	}
 	out := make([]orgs.Role, 0, len(rows))
 	for _, r := range rows {
 		each := role(r)
-		each.HolderCount = holderCounts[r.ID]
+		h := holdersByRole[r.ID]
+		each.HolderCount = int(h.HolderCount)
+		each.Holders = orgs.RoleHolders{MemberCount: int(h.MemberCount), AgentCount: int(h.AgentCount), APIKeyCount: int(h.ApiKeyCount)}
 		out = append(out, each)
 	}
 	return out, nil

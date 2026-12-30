@@ -1,0 +1,11 @@
+/* The layout of a list of what happened (lib/feed.js): each day under its name. What the viewer picks among it scrolls sideways
+   where a screen is too narrow for it, with room for a focus ring, which the scroll would cut. */
+.feed-find { flex: 0 1 220px; }
+.feed-picker { max-width: 100%; margin: calc(-1 * var(--space-4)); padding: var(--space-4); overflow-x: auto; }
+.feed-count { margin-left: auto; }
+.feed-day { margin: 0 0 var(--space-12); font: var(--text-body-semibold); }
+.feed-nothing { margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
+@media screen and (max-width: 767px) {
+  .feed-find { flex-basis: 100%; }
+  .feed-count { margin-left: 0; }
+}

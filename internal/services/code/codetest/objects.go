@@ -41,6 +41,9 @@ type Objects struct {
 	Earlier    bool       // answers a walk of history as a Git server of an earlier release: neither filtered nor counted
 	Opened     int        // the readers OpenObjects opened
 	Closed     int        // the readers closed
+	// Histories are what a reader's History answers, by commit, and Latest what its LatestTag does.
+	Histories map[string]code.History
+	Latest    *code.LatestTag
 }
 
 // The suffixes of the paths Objects holds a symlink or a submodule at.

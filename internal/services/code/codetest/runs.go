@@ -57,6 +57,21 @@ func (s *Store) CountRuns(_ context.Context, repoID uuid.UUID, q code.RunsQuery)
 	return n, nil
 }
 
+// RunCounts is how the repository's runs stand, as code.Store has it.
+func (s *Store) RunCounts(_ context.Context, repoID uuid.UUID) (code.RunCounts, error) {
+	if s.Fail != nil {
+		return code.RunCounts{}, s.Fail
+	}
+	byState := map[jobs.State]int{}
+	for _, r := range s.RunList[repoID] {
+		if r.State.Active() || r.EndedAt != nil && time.Since(*r.EndedAt) < 24*time.Hour {
+			byState[r.State]++
+		}
+	}
+	return code.RunCounts{WaitingCount: byState[jobs.StateWaiting], QueuedCount: byState[jobs.StateQueued], RunningCount: byState[jobs.StateRunning],
+		SucceededCount: byState[jobs.StateSucceeded], FailedCount: byState[jobs.StateFailed], CancelledCount: byState[jobs.StateCancelled]}, nil
+}
+
 // runKept reports whether q's filters keep r: its commit, job, branch and state, a query its job's name or branch
 // holds, ignoring case, or its commit starts with, and the branch of an ID, whose runs are those on its name queued in
 // its life, before another branch took the name.

@@ -227,7 +227,7 @@ What each user and organization may take of an installation ([ENG-238](https://l
 
 ## The Console
 
-- **An organization's settings show its usage:** repositories and Git data, each against the limit that applies, with a meter that turns to a warning at 90% and to danger at the limit, and each repository's own Git data beside it. Anyone with `org.read` there sees it.
+- **An organization's settings show its usage:** its repositories and what it stores, each against the limit that applies, with a meter that is amber from 80% and red at the limit, and under them each repository's own Git data, for those the viewer reads, and how many others count. Anyone with `org.read` there sees it.
 - **The APIs carry the same:** `GET /v1/orgs/{org}/usage` in REST and `Organization.usage` in GraphQL, `org.read`. A user's own count, which creating an organization shows, is `GET /v1/me/usage` and `User.usage`, which take no permission.
 - **Creating an organization** shows how many the user has created against their limit, and the button gives way to the reason once they reach it.
 
@@ -242,23 +242,61 @@ flowchart LR
   S["task_spend"] --> D
   J["job_runs that ended,<br/>minutes rounded up"] --> D
   D --> TOT["The period's totals"]
+  T --> OC["How those tasks stand now"]
+  T --> BA["By agent: tasks, spend"]
+  S --> BA
+  J --> BJ["By job, the ten longest:<br/>minutes, runs"]
+  R --> BJ
   R["The repositories<br/>the viewer reads"] --> BR["By repository: commits first pushed,<br/>branches merged, tasks, spend, job minutes"]
   R --> N["Ready and Blocked branches"]
   C["Members, agents, open issues,<br/>agents working, tasks queued"] --> O["The Overview"]
   TOT --> O
+  OC --> O
+  BA --> O
+  BJ --> O
   BR --> O
   N --> O
 ```
 
-- **A period is days in a time zone**: `from` and `to`, both included, at most 92 days, in the IANA zone the client names, UTC by default; `to` defaults to today there and `from` to the first of `to`'s month, so that neither asks for this month so far. A day begins and ends in that zone, so a day when the clocks change is 23 or 25 hours long. The Console offers This month, Last month and Last 30 days, in the browser's zone, and every figure follows it.
+- **A period is days in a time zone**: `from` and `to`, both included, at most 92 days, in the IANA zone the client names, UTC by default; `to` defaults to today there and `from` to the first of `to`'s month, so that neither asks for this month so far. A day begins and ends in that zone, so a day when the clocks change is 23 or 25 hours long. The Console offers This month, Last month and Last 30 days, in the browser's zone, and every figure follows it but those of what stands now. It reads the period before too, up to the same day, and says how the spend compares with it.
 - **What stands now**: the organization's members and agents, its open issues and those opened in the period, of those the viewer reads, [epics](./epics.mdx) left out, the live branches but `main` that are Ready and Blocked, the agents with a task running and the tasks queued.
 - **The period's days** count the tasks queued, what their calls of their models cost, and the job runs that ended, with the minutes each ran, rounded up to a minute. Like the usage above, they count every task and run of the organization, those on repositories the viewer doesn't read too: they are the organization's money, which [the agents' spend report](./agents.mdx#spend-and-caps) counts the same way.
+- **How they went** (`outcomes`): of the tasks the period's days count, those that succeeded, failed, of these those that reached their agent's cap, were cancelled, and have yet to end, each as it stands now.
+- **By agent** lists the agents that did anything in the period, the one with the most tasks first, with its tasks and its spend. It leaves out an agent that [a repository declares](./repo-agents.mdx) when the viewer doesn't read that repository, whose name and work it would tell, so the shares may add up to less than the totals.
+- **By job** lists the ten jobs whose runs took the most minutes in the period, of the repositories the viewer reads, each with its runs.
 - **By repository** lists the repositories the viewer reads that saw anything in the period, costliest first: the commits first pushed to each, the branches merged into its `main`, and its tasks', spend's and job runs' share.
 - Migration `00058` indexes tasks by when they were queued and job runs by when they ended, per organization; `task_spend` was indexed so already.
 
-| REST                                                        | GraphQL                                 | Takes                                                                                           |
-| ----------------------------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `GET /v1/orgs/{org}/overview?from&to&zone`, 304 on its ETag | `Organization.overview(from, to, zone)` | `org.read`; branches and repositories only with `repo.read`, issues only those the viewer reads |
+| REST                                                        | GraphQL                                 | Takes                                                                                                                                |
+| ----------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /v1/orgs/{org}/overview?from&to&zone`, 304 on its ETag | `Organization.overview(from, to, zone)` | `org.read`; branches, repositories, their jobs and the agents they declare only with `repo.read`, issues only those the viewer reads |
+
+## How the settings stand
+
+**One read sums up an organization's settings, a few counts for each part, so their page opens on what needs a look without asking for every list**
+
+```mermaid
+flowchart LR
+  V["A viewer with org.read"] --> S["The settings' summary"]
+  M["Members, roles, agents,<br/>reviewers, models"] --> S
+  L["The limit it is nearest to"] --> S
+  P["With org.members.manage:<br/>invitations, requests to join"] -.-> S
+  K["With org.principals.manage:<br/>API keys, connected apps"] -.-> S
+  C["With secrets.manage: secrets<br/>With webhooks.manage: webhooks"] -.-> S
+  O["With org.manage:<br/>the newest publication check"] -.-> S
+```
+
+- **A part takes the permission that reading its list takes**, and is absent from the answer without it, never zero. So a page never says "no secrets" to somebody who only may not see them. An outsider and a visitor get no summary, as they get no settings.
+- **What needs a look is counted beside the rest:** the API keys that were never used, though a secret of theirs still works; the webhooks that fail, which are those whose newest event that was tried has not been delivered; the model providers that lost their key; and the open findings of the newest publication check.
+- **Of the limits it names one**, the one the organization has used the largest share of. The rest are its [usage](#the-console).
+- **It counts the organization's own**: its repositories' secrets, webhooks and reviewers are theirs. Its agents are all of them, but those that a repository no longer declares.
+- **It waits as the lists do**, and wakes as they do, since each part's rows notify of their organization already. An invitation, a request or a key's secret that lapses notifies nobody: whoever waits sees it once their wait ends and they ask again.
+- **A repository has a summary of its own**, by the same rules: who reaches it, by kind, its secrets, mirrors, webhooks and reviewers, and its newest publication check. What needs a look there is a mirror that waits for someone to confirm its first sync, one that fails or whose remote takes others' writes, and a webhook that fails. Its reviewers count the organization's that take it, since they review its pushes too. It takes `repo.read` held on one's own, so a visitor of a public repository gets none.
+
+| REST                                                                | GraphQL                        | Tool                                | Takes                                 |
+| ------------------------------------------------------------------- | ------------------------------ | ----------------------------------- | ------------------------------------- |
+| `GET /v1/orgs/{org}/settings-summary`, 304 on its ETag              | `Organization.settingsSummary` | `get_organization_settings_summary` | `org.read`, and each part its list's  |
+| `GET /v1/orgs/{org}/repos/{repo}/settings-summary`, 304 on its ETag | –                              | `get_repository_settings_summary`   | `repo.read`, and each part its list's |
 
 ## Rollout
 

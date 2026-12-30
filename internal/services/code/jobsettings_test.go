@@ -75,6 +75,11 @@ func TestParseSettingsJobs(t *testing.T) {
 		{name: "a push to every branch but main", repository: defaults,
 			settings: "jobs:\n  ci/build:\n    on:\n      push:\n        branches: [\"**\", \"!main\"]\n    script: make build\n",
 			jobs:     []jobs.Job{buildJob(func(j *jobs.Job) { j.On = jobs.Triggers{Push: &jobs.PushTrigger{Branches: []string{"**", "!main"}}} })}},
+		{name: "a push that changes files it names", repository: defaults,
+			settings: "jobs:\n  ci/build:\n    on:\n      push:\n        paths: [\"**/*.go\", go.mod, \"!docs/**\"]\n    script: make build\n",
+			jobs: []jobs.Job{buildJob(func(j *jobs.Job) {
+				j.On = jobs.Triggers{Push: &jobs.PushTrigger{Paths: []string{"**/*.go", "go.mod", "!docs/**"}}}
+			})}},
 		{name: "every setting of a script", repository: defaults,
 			settings: "jobs:\n  ci/build:\n    on:\n      push:\n        branches: [main, \"release/**\"]\n      tag: {tags: [\"v*\"]}\n" +
 				"    script: make build\n    image: golang:1.27\n    secrets:\n      API_TOKEN: " + secretID + "\n" +
@@ -131,6 +136,19 @@ func TestParseSettingsTriggers(t *testing.T) {
 				On: jobs.Triggers{Review: &jobs.ReviewTrigger{States: []string{"approved"}}}}}},
 		{name: "the repository's settings", settings: "repository:\n  outsidePushes: run\n  jobs:\n    ceiling: Developer\n",
 			repository: jobs.RepositorySettings{OutsidePushes: jobs.OutsideRun, Ceiling: "Developer"}, jobs: []jobs.Job{}},
+	})
+}
+
+func TestParseSettingsRefusesPaths(t *testing.T) {
+	runParseCases(t, []parseCase{
+		{name: "a push's path from a slash", settings: "jobs:\n  a:\n    on:\n      push:\n        paths:\n          - go.mod\n          - /docs/**\n    script: x\n",
+			wantErr: "/cobranch.yaml: line 7: paths must be a list of paths from the root, or their patterns such as docs/**/*.md, without a / at their start"},
+		{name: "a push's excluded path from a slash", settings: "jobs:\n  a:\n    on:\n      push:\n        paths: [\"!/docs/**\"]\n    script: x\n",
+			wantErr: "/cobranch.yaml: line 5: paths must be a list of paths from the root, or their patterns such as docs/**/*.md, without a / at their start"},
+		{name: "a push's one path", settings: "jobs:\n  a:\n    on:\n      push:\n        paths: go.mod\n    script: x\n",
+			wantErr: "/cobranch.yaml: line 5: paths must be a list of paths from the root, or their patterns such as docs/**/*.md"},
+		{name: "a tag's paths", settings: "jobs:\n  a:\n    on:\n      tag: {paths: [go.mod]}\n    script: x\n",
+			wantErr: `/cobranch.yaml: line 4: tag takes no "paths"`},
 	})
 }
 

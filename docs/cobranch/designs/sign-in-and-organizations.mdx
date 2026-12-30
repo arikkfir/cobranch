@@ -102,7 +102,7 @@ Choices beyond the principals design are collected under [Decisions](#decisions)
     ]}
   steps={[
       { from: 'b', to: 'c', text: 'a page, with no session' },
-      { from: 'c', to: 'b', text: 'the sign-in page: a button per provider', reply: true },
+      { from: 'c', to: 'b', text: 'the sign-in page: a way in per provider', reply: true },
       { from: 'b', to: 'auth', text: 'sign in: the provider, the page to return to' },
       { from: 'auth', to: 'pg', text: 'a flow: state, nonce, PKCE verifier, return path; 10 minutes', wrap: 250 },
       { from: 'auth', to: 'b', text: 'a flow cookie; redirect to the provider with the state, nonce and PKCE challenge', reply: true, wrap: 300 },
@@ -130,7 +130,7 @@ Choices beyond the principals design are collected under [Decisions](#decisions)
 - **PKCE and a nonce** on every sign-in, so neither a stolen code nor a replayed ID token signs anyone in.
 - **The person chooses the account.** Every sign-in asks the provider for `prompt=select_account`, so signing out of Cobranch and in again offers the provider's account chooser instead of returning the account that just left. A provider whose discovery document lists its prompts without `select_account` gets no prompt, since it may refuse one it doesn't know.
 - **An identity is its provider's issuer and subject.** **Agreed:** OpenID Connect's own unique pair, never the email, so renaming a provider in the chart's values keeps its users.
-- **The return path** is a path of the Console's own URL, or a URL under the Back-office's ([Back-office](./back-office.mdx#sign-in)); anything else returns to the Console's home.
+- **The return path** is a path of the Console's own URL, with its query and its fragment, or a URL under the Back-office's ([Back-office](./back-office.mdx#sign-in)); anything else returns to the Console's home.
 
 ### Identity providers
 
@@ -295,7 +295,7 @@ Choices beyond the principals design are collected under [Decisions](#decisions)
       { x: 544, y: 44, text: 'from now on, at least one membership' },
     ]}
 >
-  The welcome page offers all three at once: create, join by slug, and the invitations waiting for the user’s verified emails. Without `orgs.create`, it offers only the other two.
+  The welcome page offers all three once the user has a username: the invitations waiting for their verified emails first, the one that the address names at their head, then creating an organization, with a button that asks to join one by its slug instead. Without `orgs.create`, or once they created as many as they may, asking to join stands in its place.
 </Flow>
 
 ### Creating one
@@ -335,6 +335,7 @@ Choices beyond the principals design are collected under [Decisions](#decisions)
 
 - **No mail in this slice.** **Agreed:** an invitation names an email, and only a user who holds that email, verified, can accept it. The Console shows it to them at sign-in, and gives the inviter a link to send however they like; the link is no secret. Sending mail, and verifying emails by mail, come later.
 - **The inviter is checked twice.** **Agreed:** at the invitation and again at its acceptance, so someone who lost `org.members.manage` meanwhile adds nobody.
+- **The inviter is named.** Whoever reads an invitation, the invitee or a member manager, reads who made it: `invitedBy`, their name and username: "By Dan Cohen, as Developer" on the welcome page. An invitation outlives an API key that made it, and names nobody then.
 
 ### Join requests
 
@@ -400,7 +401,7 @@ Choices beyond the principals design are collected under [Decisions](#decisions)
 
 ### Deleting one
 
-**Proposed** ([ENG-261](https://linear.app/arikkfir/issue/ENG-261)): an Owner deletes the organization from Settings · General's Danger zone. It is gone for everyone at once; its data goes once what it runs elsewhere is torn down.
+**Proposed** ([ENG-261](https://linear.app/arikkfir/issue/ENG-261)): an Owner deletes the organization from the foot of Settings · General. It is gone for everyone at once; its data goes once what it runs elsewhere is torn down.
 
 <Sequence
   id="fig-delete-org"
@@ -616,8 +617,8 @@ Every change is an event in the [architecture](./architecture.mdx#events-and-bac
   title="The Console’s first pages"
   label="Sign in leads to Welcome the first time, or to the organization; Welcome leads to the organization once the user creates or joins one; the organization has Members, Roles, API keys and Settings; the user menu leads to the Profile. Sign in, Welcome, the organization and Members are drawn in the design system; Roles, API keys, Settings and the Profile are not yet"
   nodes={[
-      { id: 'signin', x: 16, y: 48, w: 140, h: 52, title: 'Sign in', lines: ['a button per provider'] },
-      { id: 'welcome', x: 230, y: 48, w: 160, h: 52, title: 'Welcome', lines: ['create, join, invitations'] },
+      { id: 'signin', x: 16, y: 48, w: 140, h: 52, title: 'Sign in', lines: ['a way in per provider'] },
+      { id: 'welcome', x: 230, y: 48, w: 160, h: 52, title: 'Welcome', lines: ['username; join or create'] },
       { id: 'home', x: 440, y: 48, w: 140, h: 52, title: 'Organization', lines: ['and its switcher'], tone: 'accent' },
       { id: 'profile', x: 620, y: 48, w: 124, h: 52, title: 'Profile', lines: ['identities, sessions'], dashed: true },
       { id: 'members', x: 16, y: 176, w: 170, h: 52, title: 'Members', lines: ['invitations, requests'] },
@@ -644,7 +645,7 @@ Every change is an event in the [architecture](./architecture.mdx#events-and-bac
   Organization pages live under the organization’s slug, such as `/acme/settings/members`, which is why the Console’s own paths are reserved slugs.
 </Flow>
 
-The [design system](./design-system.mdx#screens) has drawn Sign in, the organization step of sign-up, the organization's home and its members. Settings is one page whose tabs are General, Members, Roles, API keys, Secrets, Models and Usage, and the old addresses (`/acme/members`) open their tab. The API keys tab lists each key's roles and secrets with their state, makes a key, rotates and revokes, and shows a new secret once with a copy button. The profile page is drawn there before the Console builds it.
+The [design system](./design-system.mdx#screens) has drawn Sign in, the username and the first organization, the organization's home and its members. This browser remembers the provider it last signed in through and offers it first, until a sign-in through it fails. Settings is one page with a tile for each of its parts, among them General, Members, Roles, API keys, Secrets, Models and Usage, and the old addresses (`/acme/members`) open their part. The API keys part lists each key's roles and secrets with their state, makes a key, rotates and revokes, and shows a new secret once with a copy button. The profile page is drawn there before the Console builds it.
 
 ## Configuration
 
@@ -662,7 +663,7 @@ An installation with no provider starts, and its Console says that sign-in isn't
 
 ## Previews and tests
 
-- **Previews sign in as seeded users.** **Agreed:** an identity provider registers every redirect URI exactly, and every preview has a host of its own. With seeding on, which a real installation never turns on, the sign-in page also lists the seeded users, an Owner, a Member, a Guest, one with no organization and Ada Admin, an administrator once an installation lists her in `auth.admins` ([Back-office](./back-office.mdx#previews-and-tests)), and signs in as any of them, so a reviewer tries each role ([previews](./helm-chart.mdx#previews)).
+- **Previews sign in as seeded users.** **Agreed:** an identity provider registers every redirect URI exactly, and every preview has a host of its own. With seeding on, which a real installation never turns on, the sign-in page also lists the seeded users, an Owner, a Member, a Guest, one with no organization and Ada Admin, an administrator once an installation lists her in `auth.admins` ([Back-office](./back-office.mdx#previews-and-tests)), and signs in as any of them, so a reviewer tries each role ([previews](./helm-chart.mdx#previews)). The people of organization Orchard, whose screens all show something, are listed with them ([demo data](./helm-chart.mdx#demo-data)).
 - **Tests run a fake provider.** Go tests serve one from `httptest`; the chart's kind test in CI installs the chart with the demo data on and signs in end to end as a seeded user, so no provider runs beside the cluster.
 
 ## Data model
@@ -748,7 +749,7 @@ These tables fill in the principals design's [data model](./principals-and-permi
 - **An account taken over at the provider** is the Cobranch user. Organizations narrow which providers count.
 - **Verified emails are the provider's word.** The `domains` policy and invitations trust `email_verified`; an operator adds only providers that verify emails.
 - **A parent-domain cookie** reaches every host under that parent. With one host, `__Host-` takes that away; with several, the operator keeps untrusted hosts off the parent.
-- **Seeded sign-in on a real installation** would let anyone in as a seeded user. It exists only with seeding on, which the chart's notes already forbid there, and seeded users hold no installation grants.
+- **Seeded sign-in on a real installation** would let anyone in as a seeded user. It exists only with seeding on, which the chart's notes already forbid there, and seeded users hold no installation grants, but for the one any sign-up gets while self-serve organizations are on, which the demo data's Rosa holds.
 
 ## Decisions
 
@@ -778,7 +779,7 @@ These tables fill in the principals design's [data model](./principals-and-permi
 | The Console asks for the name typed; the API takes the ETag                                                                                 | A deletion nobody can undo takes a deliberate step; scripts keep the house rule for `DELETE`                                                                                                         | Proposed |
 | The purge waits for teardowns at most a day                                                                                                 | A cluster that never answers doesn't keep an organization's data                                                                                                                                     | Proposed |
 | Maintenance deletes the run logs of repositories that are gone, not only those past retention                                               | Its logs go with the organization, not 30 days later                                                                                                                                                 | Proposed |
-| No grace period and no undo                                                                                                                 | The design's Danger zone says it can't be undone; a backup restores one                                                                                                                              | Proposed |
+| No grace period and no undo                                                                                                                 | The design's dialog says it can't be undone; a backup restores one                                                                                                                                   | Proposed |
 | The viewer's organizations follow changes live: database triggers notify, servers wait on the list's ETag (REST) or send it again (GraphQL) | One mechanism for every way the list changes, with nothing a store must remember to call; the same wake as chats ([ENG-277](https://linear.app/arikkfir/issue/ENG-277))                              | Proposed |
 
 ## Settled questions

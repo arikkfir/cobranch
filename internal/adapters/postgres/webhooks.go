@@ -77,17 +77,43 @@ func kinds(events []webhooks.Kind) []string {
 	return out
 }
 
-// List lists the webhooks of the organization's own, or of one of its repositories, oldest first.
+// List lists the webhooks of the organization's own, or of one of its repositories, oldest first, each with how its last
+// call went and since when it fails.
 func (s *WebhookStore) List(ctx context.Context, orgID, repoID uuid.UUID) ([]webhooks.Webhook, error) {
 	rows, err := s.db.In(orgID).Webhooks(ctx, orgID, nullable(repoID))
 	if err != nil {
 		return nil, fmt.Errorf("listing the webhooks: %w", err)
 	}
-	out := make([]webhooks.Webhook, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, webhookOf(queries.WebhookRow(r)))
+	ids := make([]uuid.UUID, len(rows))
+	for i, r := range rows {
+		ids[i] = r.ID
+	}
+	lasts, err := s.db.In(orgID).WebhookLastDeliveries(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("reading the last calls of %d webhooks: %w", len(ids), err)
+	}
+	out := make([]webhooks.Webhook, len(rows))
+	for i, r := range rows {
+		out[i] = webhookOf(queries.WebhookRow(r))
+		for _, last := range lasts {
+			if last.WebhookID == r.ID {
+				out[i].LastDelivery, out[i].FailingSince = lastDeliveryOf(last), orZero(last.FailingSince)
+			}
+		}
 	}
 	return out, nil
+}
+
+// lastDeliveryOf is the domain's view of a webhook's last call.
+func lastDeliveryOf(r queries.WebhookLastDeliveriesRow) *webhooks.LastDelivery {
+	out := &webhooks.LastDelivery{State: webhooks.DeliveryState(r.State), AttemptedAt: orZero(r.AttemptedAt), Reason: r.Reason}
+	if out.State == webhooks.DeliveryPending {
+		out.DueAt = r.DueAt
+	}
+	if r.StatusCode != nil {
+		out.StatusCode = int(*r.StatusCode)
+	}
+	return out
 }
 
 // Get finds a webhook.

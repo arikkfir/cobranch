@@ -174,7 +174,7 @@ GROUP BY r.id, lp.committed_at, i.icon;
 -- after_pushed_at, after_org_slug and after_slug name. It reads across organizations, for the home, and only these
 -- columns: nothing a visitor couldn't read by opening each organization in turn.
 -- name: HomePublicRepositories :many
-SELECT r.id, o.slug AS org_slug, o.name AS org_name, r.slug, r.name, r.description, lp.committed_at AS pushed_at
+SELECT r.id, r.org_id, o.slug AS org_slug, o.name AS org_name, r.slug, r.name, r.description, lp.committed_at AS pushed_at
 FROM repositories r
 JOIN organizations o ON o.id = r.org_id
 JOIN pushes lp ON lp.id = (SELECT p.id FROM pushes p WHERE p.repo_id = r.id ORDER BY p.committed_at DESC, p.id DESC LIMIT 1)

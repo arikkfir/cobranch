@@ -28,7 +28,7 @@ type ArchiveRequest struct {
 }
 
 // ArchivedBranch is a branch whose ref was removed: out of Git, its record kept
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/branch-archiving.mdx, "Live, archived,
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/branch-archiving.mdx, "Live, archived,
 // gone"). It keeps the head it was at, that commit when a push recorded it, when it was created and archived, who
 // archived it, nil when no one was recorded or they are gone, why, and its last merge, nil when none was recorded.
 type ArchivedBranch struct {
@@ -54,6 +54,8 @@ type ArchivedBranch struct {
 	// AutoMergeEnded is why its auto-merge last went off, as it stood when it was archived: merged, for a branch its
 	// auto-merge merged. nil when it never had one on, and for a visitor.
 	AutoMergeEnded *AutoMergeEnded
+	// Stops are how far it got on its way to live; nil for a visitor while the default branch doesn't hold its head.
+	Stops *BranchStops
 }
 
 // Merged reports whether b merged at the head it was archived at.
@@ -106,7 +108,7 @@ type ArchiveError struct {
 }
 
 // TaskAtWork is an agent task that hasn't ended on a live branch: a person's archive names it, and cancels it once they
-// confirm (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/branch-archiving.mdx, "Jobs,
+// confirm (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/branch-archiving.mdx, "Jobs,
 // environments and tasks"). Number is its number in its organization, Agent its agent's name. A private task shows its
 // title to its assigner alone.
 type TaskAtWork struct {
@@ -141,7 +143,7 @@ const (
 
 // ArchiveBranch archives one of the repository's branches for v, at head, the head they saw, or wherever it is for "",
 // and answers its ID once the Git server recorded a push that removes its ref
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/branch-archiving.mdx, "Archiving a
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/branch-archiving.mdx, "Archiving a
 // branch"). It takes repo.push, and repo.bypass for a branch the default branch's /cobranch.yaml names. The default
 // branch is never archived. A head the branch has moved from, or a branch that moved while the Git server recorded
 // it, is ErrBranchMoved; for "", a branch that moved meanwhile is read again and archived at its new head, up to
@@ -277,8 +279,8 @@ func (s *Service) ArchivedBranchNamed(ctx context.Context, v Viewer, repoID uuid
 		return ArchivedBranch{}, recordFailure(span, "reading the archived branch", err)
 	}
 	b, err := s.store.ArchivedBranchNamed(ctx, repoID, name)
-	if err == nil && visiting {
-		err = s.hideUnreached(ctx, repoID, &b)
+	if err == nil {
+		err = s.readArchived(ctx, repoID, visiting, &b)
 	}
 	if err != nil {
 		return ArchivedBranch{}, recordFailure(span, "reading the archived branch", err)
@@ -298,8 +300,8 @@ func (s *Service) ArchivedBranch(ctx context.Context, v Viewer, repoID, id uuid.
 		return ArchivedBranch{}, recordFailure(span, "reading the archived branch", err)
 	}
 	b, err := s.store.ArchivedBranch(ctx, repoID, id)
-	if err == nil && visiting {
-		err = s.hideUnreached(ctx, repoID, &b)
+	if err == nil {
+		err = s.readArchived(ctx, repoID, visiting, &b)
 	}
 	if err == nil {
 		var head string
@@ -332,19 +334,30 @@ func (s *Service) NumberedBranch(ctx context.Context, v Viewer, repoID uuid.UUID
 
 // hideUnreached leaves out b's commit, for a visitor, while no live branch or tag reaches its head: a visitor reads
 // such a branch, with its head, but none of its code, its commit's message, people, annotations and reviews included
-// (D14 of the public access design). A commit a live ref reaches keeps its annotations as visitorAnnotation has them.
+// (D14 of the public access design), and so none of its stops, which say what those come to.
 func (s *Service) hideUnreached(ctx context.Context, repoID uuid.UUID, b *ArchivedBranch) error {
 	if b.Commit == nil {
 		return nil
 	}
 	err := s.reached(ctx, repoID, b.Head)
-	switch {
-	case errors.Is(err, ErrRefNotFound):
-		b.Commit, err = nil, nil
-	case err == nil:
-		visitorAnnotations(b.Commit.Annotations)
+	if errors.Is(err, ErrRefNotFound) {
+		b.Commit, b.Stops, err = nil, nil, nil
 	}
 	return err
+}
+
+// readArchived makes b, one of the repository's archived branches, what the viewer reads of it: its commit as
+// readCommits has it, which hideUnreached leaves out for a visitor.
+func (s *Service) readArchived(ctx context.Context, repoID uuid.UUID, visiting bool, b *ArchivedBranch) error {
+	if visiting {
+		if err := s.hideUnreached(ctx, repoID, b); err != nil {
+			return err
+		}
+	}
+	if b.Commit == nil {
+		return nil
+	}
+	return s.readCommits(ctx, repoID, visiting, []Commit{*b.Commit})
 }
 
 // ArchivedBranches lists a page of the repository's archived branches that filter keeps, latest archived first, from
@@ -379,8 +392,8 @@ func (s *Service) ArchivedBranches(ctx context.Context, v Viewer, repoID uuid.UU
 		page.Branches = list[:limit]
 		page.Next = ArchivedCursor{At: list[limit-1].ArchivedAt, ID: list[limit-1].ID}
 	}
-	for i := 0; visiting && i < len(page.Branches); i++ {
-		if err := s.hideUnreached(ctx, repoID, &page.Branches[i]); err != nil {
+	for i := range page.Branches {
+		if err := s.readArchived(ctx, repoID, visiting, &page.Branches[i]); err != nil {
 			return ArchivedPage{}, recordFailure(span, "listing the archived branches", err)
 		}
 	}

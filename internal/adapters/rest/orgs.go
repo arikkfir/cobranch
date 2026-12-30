@@ -229,7 +229,7 @@ func organization(o orgs.Organization, permissions []string) Organization {
 	if o.SettingsWithheld {
 		return out
 	}
-	out.MembershipRoleID, out.AcceptsJoinRequests, out.IssueKey = &o.MembershipRoleID, &o.AcceptsJoinRequests, &o.IssueKey
+	out.MembershipRoleID, out.AcceptsJoinRequests, out.IssueKey, out.WritesOverviews = &o.MembershipRoleID, &o.AcceptsJoinRequests, &o.IssueKey, &o.WritesOverviews
 	if o.Providers != nil {
 		out.Providers = &o.Providers
 	}
@@ -253,8 +253,12 @@ func role(r orgs.Role) Role {
 }
 
 func invitation(i orgs.Invitation) Invitation {
-	return Invitation{Id: i.ID, OrgID: i.OrgID, OrgSlug: i.OrgSlug, OrgName: i.OrgName, Email: i.Email, RoleID: i.RoleID, RoleName: i.RoleName,
+	out := Invitation{Id: i.ID, OrgID: i.OrgID, OrgSlug: i.OrgSlug, OrgName: i.OrgName, Email: i.Email, RoleID: i.RoleID, RoleName: i.RoleName,
 		CreatedAt: i.CreatedAt, ExpiresAt: i.ExpiresAt}
+	if i.InvitedBy != uuid.Nil {
+		out.InvitedBy = &Principal{Id: i.InvitedBy, DisplayName: i.InviterName, Username: optional(i.InviterUsername)}
+	}
+	return out
 }
 
 func joinRequest(r orgs.JoinRequest) JoinRequest {
@@ -384,6 +388,7 @@ func (a api) UpdateOrganization(ctx context.Context, req UpdateOrganizationReque
 	}
 	settings := orgs.Settings{Slug: org.Slug, Name: org.Name, MembershipRoleID: org.MembershipRoleID, AcceptsJoinRequests: org.AcceptsJoinRequests, Providers: org.Providers}
 	b := req.Body
+	settings.WritesOverviews = b.WritesOverviews
 	if b.Slug != nil {
 		settings.Slug = *b.Slug
 	}
@@ -500,6 +505,7 @@ func (a api) ListRoles(ctx context.Context, req ListRolesRequestObject) (ListRol
 		out.Body.Roles = mapAll(list, func(r orgs.Role) Role {
 			apiRole := role(r)
 			apiRole.HolderCount = &r.HolderCount
+			apiRole.Holders = &RoleHolders{MemberCount: r.Holders.MemberCount, AgentCount: r.Holders.AgentCount, ApiKeyCount: r.Holders.APIKeyCount}
 			return apiRole
 		})
 		return listAnswer("roles", out.Body, req.Params.IfNoneMatch,

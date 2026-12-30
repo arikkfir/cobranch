@@ -6,14 +6,16 @@
 // It keeps the page's new elements, not the old ones that look the same: each draw's handlers know the elements and
 // the data of that draw, so a page of some old elements and some new would filter, follow or save the wrong ones.
 //
-// It imports nothing, so its tests run in Node (web/console/tests/keepstate.test.js).
+// It imports only lib/scroll.js, which imports nothing, so its tests run in Node (web/console/tests/keepstate.test.js).
+
+import { scrollTop, setScrollTop } from "./scroll.js";
 
 // keyOf is what tells an element from its siblings across two draws: its data-key, else its id, else none.
 const keyOf = (el) => el.getAttribute("data-key") || el.id || "";
 
 // pairsOf pairs each of the elements olds with the one of news that stands for the same thing: the one of its name
 // with its key, or, without a key, the one of its name and class at its place among those, as long as the two draws
-// hold as many of them. Where they don't, one was added or removed, a row of a list or a banner above a section, and
+// hold as many of them. Where they don't, one was added or removed, a row of a list or a notice above a section, and
 // place no longer tells which is which: those pair with none, and what they held is lost, not given to another.
 export function pairsOf(olds, news) {
   const kindOf = (el) => el.nodeName + (keyOf(el) ? "#" + keyOf(el) : "." + (el.getAttribute("class") || ""));
@@ -53,16 +55,23 @@ export function stateOf(olds, news, active) {
   return state;
 }
 
+// passFocus gives the focus of active to the element that stands for it now, if one does, and leaves the page where it is.
+export function passFocus(active, focused) {
+  if (!focused?.isConnected) return;
+  if (active.tabIndex < 0) focused.tabIndex = -1; // a heading takes the focus from code alone (lib/layout.js)
+  focused.focus({ preventScroll: true });
+}
+
 // replaceKeeping replaces el's children with nodes, as replaceChildren does, in one step, and keeps what stateOf finds
-// in those shown, and how far el's parent, which scrolls the page, was scrolled. An element stays only where the
+// in those shown, and how far the page was scrolled. An element stays only where the
 // browser can move it without loading it again (moveBefore); elsewhere its new one takes its place, as before. A new
 // frame is as tall as the old one until its document loads, so that the page stays long enough for its scroll.
 export function replaceKeeping(el, nodes) {
   const replace = Object.getPrototypeOf(el).replaceChildren;
   const before = [...el.childNodes];
-  const scroller = el.parentNode;
-  const top = scroller ? scroller.scrollTop : 0;
-  const state = stateOf([...el.children], nodes.filter((n) => n.nodeType === 1), el.ownerDocument.activeElement);
+  const top = scrollTop();
+  const active = el.ownerDocument.activeElement;
+  const state = stateOf([...el.children], nodes.filter((n) => n.nodeType === 1), active);
   for (const [now, height] of state.sized) now.style.height = height;
   if (state.kept.length && typeof el.moveBefore === "function") {
     el.append(...nodes);
@@ -75,7 +84,7 @@ export function replaceKeeping(el, nodes) {
   } else {
     replace.call(el, ...nodes);
   }
-  for (const [now, scrollTop, scrollLeft] of state.scrolled) Object.assign(now, { scrollTop, scrollLeft });
-  if (state.focused && state.focused.isConnected) state.focused.focus({ preventScroll: true });
-  if (scroller && before.length) scroller.scrollTop = top;
+  for (const [now, partTop, partLeft] of state.scrolled) Object.assign(now, { scrollTop: partTop, scrollLeft: partLeft });
+  passFocus(active, state.focused);
+  if (el.isConnected && before.length) setScrollTop(top);
 }

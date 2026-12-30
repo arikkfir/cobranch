@@ -1,165 +1,90 @@
-/* The Agents pages (pages/org/agents.js, its tabs, lib/agent.js, lib/task.js): an agent's page with its header, task
-   rows and facts, a task's page with its transcript and spend, the month's figures, an agent's costliest task against
-   its cap, and the events of the Activity tab. Tokens and components.css's components only; the task Row, the Turn
-   and the Stat are frames of the agent's screens, not components of the design system, and the facts are Fact rows
-   with the cards' own label and dividers. */
+/* The Agents pages (pages/org/agents.js, its parts, lib/agentpage.js, lib/task.js, lib/transcript.js): the agents with what they did and
+   spent, an agent's page with its header, task rows and facts, a task's page with its transcript and spend, and an agent's
+   dearest task against its cap. Tokens and components only; the Turn is a frame of the task's screen, not a component of the design system. */
 
-/* An agent's page: its header, then its tasks beside what it runs on. */
-.agent-header { align-items: center; gap: var(--space-12); }
-.agent-header-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.agent-columns { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-24); align-items: start; }
-.agent-column { display: grid; gap: var(--space-24); min-width: 0; }
-@media (max-width: 1024px) {
-  .agent-columns { grid-template-columns: minmax(0, 1fr); }
+/* An agent's page (lib/agentpage.js): how it stands and its parts' Tiles, over the part that shows, whose columns are what it is
+   on and what is around it. */
+.agent-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-24); min-width: 0; }
+.agent-columns { display: grid; grid-template-columns: minmax(0, 1fr) var(--aside-width); gap: var(--space-28); align-items: start; }
+.agent-column { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-24); min-width: 0; }
+@media (max-width: 1024px) { .agent-columns { grid-template-columns: minmax(0, 1fr); } }
+
+/* What it is on (lib/agentnow.js): whose it is and what to do about it, over how far it is and what it came to. */
+.agent-work-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-16); }
+.agent-work-words { flex: 1 1 360px; min-width: 0; }
+.agent-work-words > h2 { margin: 0; font: var(--text-lead-semibold); overflow-wrap: anywhere; }
+.agent-work-words > h2 a { color: inherit; font: inherit; }
+.agent-work-words > h2 code { font: var(--text-code-medium); }
+.agent-work-words > p { margin: var(--space-2) 0 0; color: var(--color-fg-muted); font: var(--text-small-regular); text-wrap: pretty; }
+.agent-work-actions { display: flex; flex-wrap: wrap; gap: var(--space-12); }
+.agent-work-facts { display: flex; flex-wrap: wrap; gap: var(--space-10) var(--space-28); margin: 0; padding-top: var(--space-16); border-top: 1px solid var(--color-border-default); color: var(--color-fg-muted); font: var(--text-small-regular); }
+.agent-work-facts strong { color: var(--color-fg-default); font: var(--text-small-semibold); }
+.agent-work-facts code { color: var(--color-fg-default); font: var(--text-code-small-regular); }
+
+/* The few tasks beside what it does, under their name. */
+.agent-listed { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
+.agent-listed > h2 { margin: 0; color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
+
+/* The rows of its issues and of its tasks, whose ends stand in columns, over a line on all of them. */
+.agent-issue-key { flex: none; width: 72px; color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
+.agent-row-stands { width: 112px; }
+.agent-row-given { overflow: hidden; width: 168px; text-overflow: ellipsis; }
+.agent-row-when { width: 136px; text-align: right; }
+.agent-row-spend { width: 64px; color: var(--color-fg-default); text-align: right; }
+.agent-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12); max-width: 900px; margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); text-wrap: pretty; }
+.agent-foot > p { margin: 0; }
+@media screen and (max-width: 767px) {
+  .agent-page { gap: var(--space-20); }
+  .agent-issue-key, .agent-row-stands, .agent-row-when, .agent-row-spend { width: auto; }
+  .agent-row-given { display: none; }
 }
 
-/* A task of the agent's page (Row): its number, its title over where it works, its state, what it spent against its
-   cap, when, and who assigned it. */
-.agent-task {
-  display: flex; align-items: center; gap: var(--space-12); min-width: 0; padding: var(--space-8) var(--space-16);
-  border-bottom: 1px solid var(--color-border-subtle); color: var(--color-fg-default); text-decoration: none;
-}
-.agent-task:last-child { border-bottom: 0; }
-a.agent-task:hover { background: var(--color-bg-hover); }
-.agent-task .row-meta { color: var(--color-fg-subtle); }
-.agent-task-number { flex: none; min-width: var(--space-24); color: var(--color-fg-subtle); font: var(--text-code-small); }
-.agent-task-spend { flex: none; min-width: 96px; white-space: nowrap; color: var(--color-fg-default); font: var(--text-code-small); text-align: right; }
-.agent-task-when { flex: none; color: var(--color-fg-subtle); font: var(--text-caption); text-align: right; white-space: nowrap; }
-.agent-task-nobody { flex: none; width: var(--size-icon-md); }
+/* How an agent is set up: what no word of it changes, a provider's key that is gone, and the instructions, as they are
+   written. */
+.agent-setup-rule { color: var(--color-fg-muted); }
+.agent-setup-broken { color: var(--color-status-danger-fg); }
+.agent-instructions { color: var(--color-fg-default); font: var(--text-small-regular); overflow-wrap: anywhere; white-space: pre-wrap; }
 
-/* What the agent runs on, its activity and a task's facts: Fact rows as the agent's and the task's cards draw them,
-   their label in Caption in an 88px column and a divider between rows. */
-.agent-facts .fact-row { border-bottom: 1px solid var(--color-border-subtle); }
-.agent-facts .fact-row:last-child { border-bottom: 0; }
-.agent-facts .fact-label { width: 88px; font: var(--text-caption); }
-.agent-facts .fact-value { overflow-wrap: anywhere; }
-.fact-row-clamp { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 6; white-space: pre-line; }
-/* An agent's Activity cuts each event to three lines, its line breaks folded into spaces. */
-.agent-activity .fact-row-clamp { -webkit-line-clamp: 3; white-space: normal; }
-/* A summary's rendered Markdown runs on as one paragraph there, its pictures and diagrams left to the task's page. */
-.agent-activity .fact-row-clamp :is(p, ul, ol, li, blockquote, pre, table, thead, tbody, tr, th, td, h1, h2, h3, h4, h5, h6) {
-  display: inline; margin: 0; padding: 0; border: 0; background: none; font: inherit;
-}
-.agent-activity .fact-row-clamp :is(img, iframe, hr, input) { display: none; }
-.fact-row-danger { color: var(--color-status-danger-fg); }
-
-/* An event's icon, in its tone. */
-.event-icon { display: inline-flex; flex: none; color: var(--tone-fg); }
-
-/* Agents: an agent as the table's first cell, its 32px avatar beside its name over what it is for. */
-.agents-agent { display: flex; align-items: center; gap: var(--space-12); padding-block: var(--space-12); }
-.agents-agent-small { gap: var(--space-8); padding-block: var(--space-8); }
-.table td a.agents-agent:hover { text-decoration: none; }
-.table td a.agents-agent:hover .cell-two-lines > :first-child { text-decoration: underline; }
-
-/* Agents · Activity: the agent, the event with its icon, and the task, a link. */
-.activity-event { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
-.activity-event > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 480px; }
-.table td a.activity-task { color: var(--color-fg-link); }
-
-/* Agents · Quotas: the month's figures (the screen's frames named Stat, not the Stat component), four across. */
-.quotas-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-16); }
-.quotas-stat {
-  display: grid; gap: var(--space-4); min-width: 0; padding: var(--space-12) var(--space-16);
-  border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); background: var(--color-bg-surface);
-}
-.quotas-stat-label, .quotas-stat-meta { color: var(--color-fg-muted); font: var(--text-caption); }
-.quotas-stat-value { color: var(--color-fg-default); font: var(--text-heading-large); letter-spacing: var(--text-heading-large-tracking); }
-.quotas-stat-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 1024px) {
-  .quotas-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* The agents: their cards, the repositories' in a line each, then what they did today beside what the month came to. */
+.agents { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-32); min-width: 0; }
+.agents-ends { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); }
+.agents-ends > .agents-filter { width: 220px; }
+.agents-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: var(--space-20); }
+.agents-declared { display: grid; gap: var(--space-6); }
+.agents-declared-head { margin: 0; padding: 0 var(--space-4); color: var(--color-fg-subtle); font: var(--text-small-regular); }
+.agents-declared-head > strong { margin-right: var(--space-4); color: var(--color-fg-default); font: var(--text-small-semibold); }
+.agents-declared-head code { font: var(--text-code-small-regular); }
+.agents-declared-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: var(--space-10); }
+.agents-day { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 466px); gap: var(--space-40); align-items: start; }
+.agents-did { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); min-width: 0; }
+.agents-did-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12); }
+.agents-did-head > h2 { margin: 0; font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); }
+.agents-did-more { margin: 0; padding-left: 56px; font: var(--text-small-medium); }
+.agents-nothing { margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
+.agents-shares { display: grid; gap: var(--space-16); }
+.agents-shares p { margin: var(--space-6) 0 0; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+@media (max-width: 1100px) { .agents-day { grid-template-columns: minmax(0, 1fr); } }
+@media screen and (max-width: 767px) {
+  .agents { gap: var(--space-24); }
+  .agents-ends > .agents-filter { width: auto; flex: 1 1 100%; }
 }
 
-/* An agent of By agent, its 24px avatar beside its name over its model; and its costliest task against its cap on a
-   260px Meter track. */
-.quota-agent { display: flex; align-items: center; gap: var(--space-8); padding-block: var(--space-8); }
-.quota-agent-text { display: grid; min-width: 0; }
-.quota-agent-name { color: var(--color-fg-default); font: var(--text-body-medium-strong); }
-.quota-agent-text code { color: var(--color-fg-muted); font: var(--text-code-small); }
-.table td a.quota-agent:hover, .table td a.quota:hover { text-decoration: none; }
-.quota { display: grid; gap: var(--space-4); width: 260px; }
-.quota-said { color: var(--color-fg-muted); font: var(--text-caption); }
+/* Spend this month: its sentence, over what each agent and each model spent. An agent's dearest task against its cap is a
+   Meter 268px wide, in a last column that takes no more. */
+.quotas { display: grid; gap: var(--space-32); min-width: 0; }
+.quotas .quota { width: 268px; padding-block: var(--space-8); }
+.quotas-agents th:last-child { width: 308px; }
 
-/* Agents and Activity: names, models and moments stay on one line; what a row says past its column's width ends in an
-   ellipsis, whole on hover. */
-.agents-table { table-layout: fixed; }
-.agents-table th:nth-child(2) { width: 200px; }
-.agents-table th:nth-child(3) { width: 120px; }
-.agents-table th:nth-child(4) { width: 280px; }
-.agents-table th:nth-child(5) { width: 80px; }
-.agents-table td, .activity-table td:first-child { white-space: nowrap; }
-.agents-table td, .agents-agent .cell-two-lines, .agents-agent .cell-two-lines > * { overflow: hidden; text-overflow: ellipsis; }
-.agents-agent .cell-two-lines { min-width: 0; }
-.table td .activity-task { display: inline-block; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
-
-/* A task's page (lib/task.js): its number beside its title, and its transcript as a terminal. Its header stays at the
-   top of the page as the steps scroll under it. */
-.task-number { flex: none; color: var(--color-fg-muted); font: var(--text-code-large); letter-spacing: var(--text-code-large-tracking); }
+/* A task's page (lib/task.js): its transcript's card, whose header stays at the top of the page as the steps scroll under
+   it. */
 .task-head { display: grid; gap: var(--space-16); min-width: 0; }
-.task-meta { font: var(--text-body-small); }
-.card.task-terminal { overflow: clip; scroll-margin-bottom: var(--app-content-padding, 0px); }
-.task-terminal > .card-header { position: sticky; top: calc(-1 * var(--app-content-padding, 0px)); z-index: 1; background: var(--color-bg-surface); }
-.task-transcript { background: var(--color-bg-sunken); }
-.task-steps { margin: 0; padding: var(--space-8) 0; list-style: none; }
-
-/* A command its agent ran (Command): the prompt, then what it printed, each line as the log's (Log/Line) with no space
-   between them. The cursor blinks while the command runs. */
-.task-command { padding-block: var(--space-4); }
-.task-line { display: flex; gap: var(--space-16); padding-inline: var(--space-16); color: var(--color-fg-default); font: var(--text-code-small); tab-size: 4; }
-.task-prompt { font: var(--text-code-small-strong); }
-.task-prompt-sign { color: var(--color-fg-muted); user-select: none; }
-.task-cursor { display: inline-block; width: var(--space-6); height: var(--space-12); margin-left: var(--space-6); background: var(--color-fg-default); vertical-align: text-bottom; animation: task-cursor 1s steps(2, jump-none) infinite; }
-@keyframes task-cursor { from { opacity: 1; } to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .task-cursor { animation: none; } }
-
-/* Any other step (Turn) is a card that breaks the terminal, its time in the terminal's column. Cards that follow each
-   other are the rows of one card. */
-.task-card { margin: var(--space-4) var(--space-8); border: 1px solid var(--color-border-default); border-radius: var(--radius-md); background: var(--color-bg-surface); overflow: clip; }
-.task-card:not(.task-inner):has(+ .task-card:not(.task-inner)), .task-card.task-inner:has(+ .task-card.task-inner) {
-  margin-bottom: 0; border-bottom-color: var(--color-border-subtle); border-bottom-left-radius: 0; border-bottom-right-radius: 0;
+.task-terminal { overflow: clip; scroll-margin-bottom: var(--app-content-padding, 0px); }
+.task-terminal-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; position: sticky; top: var(--inset-top); z-index: var(--layer-part); padding: var(--space-20) var(--space-24) var(--space-6) calc(var(--space-20) + var(--space-16)); background: var(--color-bg-surface); }
+.task-terminal-title { font: var(--text-lead-semibold); letter-spacing: var(--text-lead-semibold-tracking); }
+.task-terminal-steps { padding: calc(var(--space-14) / 2) var(--space-20) calc(var(--space-24) - var(--space-14) / 2); }
+/* On a phone the cards are close to the screen's edges, and what it spent comes before its facts, which its header tells. */
+@media screen and (max-width: 767px) {
+  .task-terminal-header { padding-inline: var(--space-24) var(--space-12); }
+  .task-terminal-steps { padding-inline: var(--space-8); }
+  .task-side > :first-child { order: 1; }
 }
-.task-card:not(.task-inner) + .task-card:not(.task-inner), .task-card.task-inner + .task-card.task-inner { margin-top: 0; border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
-.task-step { display: flex; align-items: flex-start; gap: var(--space-8); padding: var(--space-6) var(--space-8); }
-.task-step .log-time { font: var(--text-code-small); line-height: 18px; }
-.task-step-icon { display: inline-flex; flex: none; margin: 1px 0 1px var(--space-8); color: var(--color-fg-muted); }
-.task-step-icon:not(.tone-neutral) { color: var(--tone-fg); }
-.task-step-text { display: flex; flex-direction: column; gap: var(--space-2); flex: 1; min-width: 0; }
-.task-step-head { display: flex; align-items: center; gap: var(--space-6); min-width: 0; white-space: nowrap; }
-.task-step-name { color: var(--color-fg-default); font: var(--text-body-small-strong); }
-.task-step-note { flex: none; color: var(--color-fg-muted); font: var(--text-caption); }
-.task-step-note.tone-danger { color: var(--tone-fg); }
-.task-step-body { color: var(--color-fg-default); font: var(--text-body-small); white-space: pre-wrap; overflow-wrap: anywhere; }
-/* A step's rendered Markdown wraps as the chat's messages do, not as the raw text's lines. */
-.task-step-markdown { white-space: normal; }
-.task-step-markdown ul { list-style-type: disc; }
-
-/* A subagent's step stands further in than the agent's own, under the subagent's name (Log/Subagent). */
-.task-inner { margin-left: var(--space-24); }
-.task-card.task-inner { margin-left: var(--space-32); }
-
-/* Another tool's call: its name, what it asked and how it went on one line, which opens to what it answered. */
-.task-call { align-items: center; }
-summary.task-call { cursor: pointer; list-style: none; }
-summary.task-call::-webkit-details-marker { display: none; }
-summary.task-call:hover { background: var(--color-bg-hover); }
-.task-call-name { flex: none; color: var(--color-fg-default); font: var(--text-code-small-strong); }
-.task-call-line { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-muted); font: var(--text-code-small); text-overflow: ellipsis; white-space: nowrap; }
-.task-step-more { display: grid; gap: var(--space-4); padding: 0 var(--space-8) var(--space-8); }
-.task-step-output {
-  max-height: 480px; margin: 0; padding: var(--space-8) var(--space-12); overflow: auto; border-radius: var(--radius-sm);
-  background: var(--color-bg-sunken); color: var(--color-fg-default); font: var(--text-code-small); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4;
-}
-.task-step-cut { color: var(--color-fg-muted); font: var(--text-caption); }
-
-/* A task's facts: its run, branch or repository, beside its agent and its assigner (Principal). */
-.agent-facts a:not(.principal) { color: var(--color-fg-default); text-decoration: none; }
-.agent-facts a:not(.principal):hover { text-decoration: underline; }
-
-/* What a task spent (Spend): a Meter of it against the cap, then its counts, each a key over the row's width and its
-   value in code type. */
-.task-spend { padding: var(--space-12) var(--space-16); border-bottom: 1px solid var(--color-border-subtle); }
-.task-spend-facts { margin: 0; }
-.task-spend-row { display: flex; align-items: center; gap: var(--space-12); padding: var(--space-8) var(--space-16); border-bottom: 1px solid var(--color-border-subtle); }
-.task-spend-row:last-child { border-bottom: 0; }
-.task-spend-row dt { flex: 1; min-width: 0; color: var(--color-fg-muted); font: var(--text-caption); }
-.task-spend-row dd { margin: 0; color: var(--color-fg-default); font: var(--text-code-small); white-space: nowrap; }

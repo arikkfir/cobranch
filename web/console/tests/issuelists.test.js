@@ -1,5 +1,5 @@
 // Tests of what the Console asks the API for its lists of issues (lib/issues.js issuesPath): the path of a list and of
-// its counts, as the sidebar reads them. The views' own reads are in issueviews.test.js. Run with
+// its counts. The views' own reads are in issueviews.test.js. Run with
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";

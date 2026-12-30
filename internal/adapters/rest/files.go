@@ -183,7 +183,11 @@ func (a api) GetBlame(ctx context.Context, req GetBlameRequestObject) (GetBlameR
 	if err != nil {
 		return nil, codeFail(err)
 	}
-	body := Blame{CommitSHA: blame.Commit, Path: blame.Path, Commits: mapAll(blame.Commits, commit),
+	commits, err := a.commitsWithIssues(ctx, v, repo, blame.Commits)
+	if err != nil {
+		return nil, err
+	}
+	body := Blame{CommitSHA: blame.Commit, Path: blame.Path, Commits: commits,
 		Ranges: mapAll(blame.Ranges, func(r code.BlameRange) BlameRange { return BlameRange{Sha: r.SHA, Start: r.Start, Lines: r.Lines} })}
 	tag, err := bodyTag("blame", body, nil)
 	if err != nil {

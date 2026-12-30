@@ -1,6 +1,6 @@
 // Package agents holds an organization's agents and their tasks: an agent is a principal its organization owns, which
 // members create and assign tasks to, and a task does no more than both its agent and its assigner may
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "Agents" and "Tasks").
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "Agents" and "Tasks").
 package agents
 
 import (
@@ -52,6 +52,9 @@ var (
 	ErrBuiltIn = errors.New("a built-in agent is never deleted")
 	// ErrEnded is a cancellation of a task that has ended.
 	ErrEnded = errors.New("the task has ended")
+	// ErrKeyRefused is a model's provider that refuses the organization's key: it doesn't know it, or doesn't let it use
+	// the model.
+	ErrKeyRefused = errors.New("the model's provider refused the key")
 	// ErrChanged is a change from a version that is no longer the latest.
 	ErrChanged = errors.New("it changed since it was read")
 	// ErrSeesOrganization is a revocation that would leave an agent without a role that reads its organization; it is
@@ -216,6 +219,8 @@ type Task struct {
 	// BranchID and Branch name the branch of that repository it works on; uuid.Nil and empty for none.
 	BranchID uuid.UUID
 	Branch   string
+	// BranchNumber is that branch's number in the repository; 0 for none, and for a branch of Cobranch's own.
+	BranchNumber int32
 	// ThreadID is the thread of that branch's chat it talks in; uuid.Nil for none.
 	ThreadID uuid.UUID
 	// IssueID is the issue it works on, for a task its assignment to the issue gave it; uuid.Nil for none.
@@ -228,6 +233,9 @@ type Task struct {
 	// IssueRepoID is the repository that the issue it is about belongs to now; uuid.Nil for none, and for an issue
 	// deleted since.
 	IssueRepoID uuid.UUID
+	// Issue names the issue it is about, as it is now; nil for none, and for an issue deleted since. Whoever reads the
+	// task reads the issue (Guard).
+	Issue *TaskIssue
 	// SHA is the commit it works at, such as the head a review task reviews; empty for none.
 	SHA string
 	// RunID and RunNumber name the job's run a task of KindJob is; uuid.Nil and 0 for none, and once the run is gone.
@@ -263,6 +271,18 @@ type Task struct {
 	CacheWriteTokens int64
 	// Cap is the most it may spend, as its agent now caps it; 0 for none.
 	Cap USD
+	// CapReached is whether it failed on spending the most its agent let it, whatever the cap is now.
+	CapReached bool
+}
+
+// TaskIssue names the issue a task is about.
+type TaskIssue struct {
+	Number int
+	// Identifier is its organization's issue key and its number, such as ACME-42.
+	Identifier string
+	Title      string
+	// TaskIndex counts the issue's tasks up to this one, itself included: 1 for its first.
+	TaskIndex int64
 }
 
 // ByCobranch reports whether Cobranch started the task itself, so its agent's own grants alone cap it.
@@ -306,6 +326,8 @@ type TaskFilter struct {
 	RepoID  uuid.UUID
 	// BranchID keeps the tasks that work on one branch, live or archived.
 	BranchID uuid.UUID
+	// IssueID keeps the tasks about one issue, whether they work on it or talk in its chat.
+	IssueID uuid.UUID
 	// Before keeps the tasks numbered below it, for the next page; 0 for the newest.
 	Before int64
 }

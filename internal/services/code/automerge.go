@@ -16,7 +16,7 @@ import (
 )
 
 // AutoMerge is a branch's auto-merge while it is on: someone who may merge the branch asked Cobranch to merge it for
-// them the moment it is Ready (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/auto-merge.mdx).
+// them the moment it is Ready (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/auto-merge.mdx).
 type AutoMerge struct {
 	// Holder is who turned it on, whose merge it makes.
 	Holder Principal
@@ -53,7 +53,7 @@ type QueuedCandidate struct {
 type AutoMergeReason string
 
 // The reasons an auto-merge goes off
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/auto-merge.mdx, "What turns it off").
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/auto-merge.mdx, "What turns it off").
 const (
 	// AutoMergeMerged is auto-merge merging the branch, for its holder.
 	AutoMergeMerged AutoMergeReason = "merged"
@@ -77,6 +77,11 @@ const (
 	// candidate took longer than the queue's timeout, or the branch conflicts with main.
 	AutoMergeEjected AutoMergeReason = "ejected"
 )
+
+// Refuses reports whether r is a merge that was tried and didn't go through, rather than someone's choice.
+func (r AutoMergeReason) Refuses() bool {
+	return r == AutoMergeEjected || r == AutoMergeRefused || r == AutoMergeHolderCannotMerge
+}
 
 // AutoMergeEnded is why and when a branch's auto-merge last went off, until it is turned on again: who stopped it
 // (who turned it off, pushed, merged or archived it, or the holder whose merge it couldn't make; nil once they are

@@ -1,6 +1,6 @@
 // Package webhooks keeps an organization's and its repositories' webhooks, the receivers Cobranch posts the events
 // they name to, so that a change in Cobranch starts an outside system, such as an agent, instead of that system asking
-// again and again (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/mcp-server.mdx, "Events").
+// again and again (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/mcp-server.mdx, "Events").
 // The transaction that records an event queues a delivery to each webhook that wants it; the controller posts each,
 // signed with the webhook's signing secret, with the headers its manager set, whose values are sealed like secrets, and
 // tries it again for a day.
@@ -100,6 +100,23 @@ type Webhook struct {
 	CreatedAt time.Time
 	UpdatedBy uuid.UUID
 	UpdatedAt time.Time
+	// LastDelivery is how its last call went, in a list of webhooks; nil when it was never called, and for a webhook
+	// read alone.
+	LastDelivery *LastDelivery
+	// FailingSince is when the oldest event that failed since the last one delivered was queued, in a list of
+	// webhooks; zero unless its last call failed.
+	FailingSince time.Time
+}
+
+// LastDelivery is how a webhook's last call went: the delivery of its newest event that was tried, without the event.
+type LastDelivery struct {
+	State DeliveryState
+	// DueAt is when a pending delivery is tried next; zero once it ended.
+	DueAt       time.Time
+	AttemptedAt time.Time
+	// StatusCode is what the receiver answered, 0 for no answer, and Reason why the call failed, empty when it didn't.
+	StatusCode int
+	Reason     string
 }
 
 // Header is one of the headers a webhook's posts carry. Its value is Value, or the value of the header of the same name
@@ -418,7 +435,8 @@ func isTokenChar(r rune) bool {
 // Store is what the database keeps for webhooks. Each write is one transaction, which acts for actor, so the audit log
 // records who changed each row.
 type Store interface {
-	// List lists the webhooks of the organization's own (repoID uuid.Nil) or of one of its repositories, oldest first.
+	// List lists the webhooks of the organization's own (repoID uuid.Nil) or of one of its repositories, oldest first,
+	// each with how its last call went and since when it fails.
 	List(ctx context.Context, orgID, repoID uuid.UUID) ([]Webhook, error)
 	// Get finds a webhook, or ErrNotFound.
 	Get(ctx context.Context, id uuid.UUID) (Webhook, error)

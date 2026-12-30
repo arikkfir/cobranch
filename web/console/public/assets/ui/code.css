@@ -1,0 +1,528 @@
+/* Code: where files, changes, logs and terminals show, one class for each component of the section Code on the Components
+   page of the design's Figma file (docs/cobranch/designs/flow.mdx), which the builders of lib/ui/code.js draw. Each block
+   names its Figma component. Written documents are ui/document.css's. */
+
+/* File card: a file on a page of its own, on the raised surface that a Diff card and a Log card share: its header, then its
+   lines, its picture, its document or what its link leads to. */
+.file-card, .diff-card, .log-card { min-width: 0; border-radius: var(--radius-4xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.file-card { overflow: hidden; }
+.file-card-header {
+  display: flex; align-items: center; gap: var(--space-8); min-width: 0; min-height: 52px; box-sizing: border-box;
+  flex-wrap: wrap; padding: var(--space-8) var(--space-16); border-bottom: 1px solid var(--color-border-default);
+}
+/* An end with a button has less room, as the button's own ground takes some. */
+.file-card-header:has(> .file-card-actions > :is(.button, .icon-button)) { padding-right: var(--space-12); }
+.file-card-header > .icon { color: var(--color-fg-subtle); }
+.file-card-name { min-width: 0; margin: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-bold); text-overflow: ellipsis; white-space: nowrap; }
+.file-card-name a { color: inherit; text-decoration: none; }
+.file-card-name a:hover { text-decoration: underline; }
+.file-card-facts { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-subtle); font: var(--text-caption-regular); text-overflow: ellipsis; white-space: nowrap; }
+.file-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); }
+.file-card-document { padding: var(--space-24); }
+.file-card-document-leading { padding: var(--space-32) var(--space-40) var(--space-40); }
+@media screen and (max-width: 767px) {
+  .file-card-document { padding: var(--space-20) var(--space-16) var(--space-24); }
+  .file-card:has(> .file-card-document-leading) .file-card-editor { display: none; }
+}
+.file-card-text { margin: 0; padding: var(--space-24); color: var(--color-fg-default); font: var(--text-code-regular); white-space: pre-wrap; overflow-wrap: anywhere; }
+.file-card-picture { display: grid; place-items: center; padding: var(--space-48); background: var(--color-bg-sunken); }
+.file-card-picture img { max-width: 100%; max-height: 60vh; }
+.file-card-link { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); padding: var(--space-16); color: var(--color-fg-muted); font: var(--text-small-regular); }
+.file-card-link > .icon { color: var(--color-fg-subtle); }
+.file-card-link > a { font: var(--text-code-regular); overflow-wrap: anywhere; }
+
+/* Code line: a line of a file, its number before its text. The lines scroll together, so none is cut, and show each
+   character as it is written, never two as one sign. State=Picked is a line its reader picked; the first of those holds
+   the button that copies a link to them. */
+.code-lines { padding: var(--space-10) 0; overflow-x: auto; }
+.code-lines-rows { display: grid; width: max-content; min-width: 100%; }
+.code-line { display: flex; align-items: center; height: 22px; color: var(--color-fg-default); font: var(--text-code-regular); font-variant-ligatures: none; }
+.code-line-number {
+  flex: none; box-sizing: border-box; min-width: 52px; margin: 0; padding: 0 var(--space-14) 0 0; border: 0; background: none;
+  color: var(--color-fg-subtle); font: var(--text-code-small-regular); text-align: right; user-select: none;
+}
+button.code-line-number { cursor: pointer; }
+:is(button.code-line-number:hover, .code-line-picked > .code-line-number) { color: var(--color-fg-default); }
+/* What is as tall as its line, or stands where the lines scroll, has its ring inside: around it, the ring would be cut. */
+:is(button.code-line-number, .code-line-link, .blame a, .diff-gap-button):focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; border-radius: var(--radius-sm); box-shadow: none; }
+.code-line-text { padding-right: var(--space-20); white-space: pre; tab-size: 4; }
+/* Paper doesn't scroll, so a long line wraps on it. */
+@media print {
+  .code-lines { overflow: visible; }
+  .code-lines-rows { width: auto; }
+  .code-line { height: auto; align-items: flex-start; line-height: 22px; }
+  .code-line-text { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+}
+.code-line-picked { background: var(--color-status-info-bg); }
+.code-line-picked > .code-line-text { padding-right: var(--space-8); }
+/* State=Brought is a line that the commit picked beside the file brought. */
+/* The lines that a comment is on, where a page quotes them under it. */
+.code-line-commented { background: var(--color-status-warning-bg); }
+.code-line-brought { background: var(--color-status-info-bg); box-shadow: inset 3px 0 0 var(--color-status-info-solid); }
+/* What a part of the line is in its language. A keyword is as wide in Medium as in Regular. */
+.code-comment { color: var(--color-fg-subtle); }
+.code-string { color: var(--color-status-success-fg); }
+.code-keyword { color: var(--color-status-info-fg); font: var(--text-code-medium); }
+.code-line-link { display: grid; place-items: center; width: 30px; height: 22px; padding: 0; border: 0; background: none; color: var(--color-fg-link); cursor: pointer; }
+.code-line-link .icon svg { width: var(--space-14); height: var(--space-14); }
+
+/* Blame: who last changed a line, before its number. Its strip is as strong as the commit is recent among the file's.
+   Line=First opens a run of lines from one commit, Line=Branch names the branch that brought it, Line=Rest is empty, and
+   Line=Unknown has only the commit's name. */
+.blame { display: flex; flex: none; align-items: center; gap: var(--space-8); box-sizing: border-box; width: 300px; height: 100%; padding-right: var(--space-12); }
+.blame-first { box-shadow: inset 0 1px 0 var(--color-border-default); }
+.code-line:first-child > .blame-first { box-shadow: none; }
+.blame-age { flex: none; width: 3px; height: 100%; background: var(--color-status-info-solid); }
+.blame-title { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-muted); font: var(--text-caption-regular); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.blame-title:hover { text-decoration: underline; }
+.blame-title-sha { color: var(--color-fg-link); font: var(--text-code-small-regular); }
+.blame-when { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
+/* In line with the title over it. */
+.blame-branch { display: flex; min-width: 0; padding-left: var(--space-28); overflow: hidden; }
+.blame-branch > * { gap: var(--space-8); }
+.blame-branch .icon { color: var(--color-fg-subtle); }
+.blame-branch .icon svg { width: var(--space-14); height: var(--space-14); }
+.blame-branch > a { color: var(--color-fg-link); }
+
+/* On a phone who and when stand over the lines that they brought, as wide as the card however far the lines scroll. */
+@media screen and (max-width: 767px) {
+  .code-lines:has(.blame) { container-type: inline-size; }
+  .code-line:has(> .blame) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; height: auto; }
+  .code-line > .code-line-text { line-height: 22px; }
+  .blame:not(.blame-first) { display: none; }
+  .blame-first { position: sticky; left: 0; grid-column: 1 / -1; width: 100cqw; height: 32px; padding-right: var(--space-16); box-shadow: none; }
+}
+
+/* Commit stop: a commit on the line of those that changed a file, whose words a press of its title marks. State=Picked is
+   the one whose lines show. The title that is a button is pressed all over the stop, under the links that it holds. */
+.commit-stops { display: grid; margin: 0 calc(-1 * var(--space-10)); padding: 0; list-style: none; }
+.commit-stop { position: relative; display: flex; align-items: flex-start; gap: var(--space-12); min-width: 0; padding: var(--space-10) var(--space-12) var(--space-10) var(--space-10); border-radius: var(--radius-2xl); }
+.commit-stop:not(:last-child)::before { content: ""; position: absolute; top: 42px; bottom: calc(-1 * var(--space-6)); left: 23px; width: 2px; border-radius: var(--radius-full); background: var(--color-border-strong); }
+.commit-stop:has(> * > button:hover) { background: var(--color-bg-sunken); }
+.commit-stop:has(> * > button[aria-pressed="true"]) { background: var(--color-status-info-bg); }
+.commit-stop:has(> * > button:focus-visible) { box-shadow: var(--shadow-focus-ring); }
+.commit-stop-words { display: grid; gap: var(--space-2); min-width: 0; }
+.commit-stop-title { padding: 0; border: 0; background: none; color: var(--color-fg-default); font: var(--text-small-medium); text-align: left; text-decoration: none; overflow-wrap: anywhere; }
+button.commit-stop-title { cursor: pointer; }
+button.commit-stop-title:focus-visible { box-shadow: none; }
+button.commit-stop-title::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+a.commit-stop-title:hover { text-decoration: underline; }
+.commit-stop-by { margin: 0; color: var(--color-fg-subtle); font: var(--text-caption-regular); overflow-wrap: anywhere; }
+.commit-stop-by a { position: relative; color: inherit; font: inherit; text-decoration: none; }
+.commit-stop-by a:hover { text-decoration: underline; }
+.commit-stop-by code { color: inherit; font: var(--text-code-small-regular); }
+
+/* Commit row: a commit of a history, under its day, on the canvas, and raised under the pointer, whose press on what isn't
+   another link opens it. Lines=Yes has beside it the row's part of the lines that the commits are on, each a lane of 16px in
+   its colour, never agents'; the lanes of all days take the same room. */
+.commit-days { display: grid; grid-template-columns: minmax(0, 1fr); }
+.commit-day { min-width: 0; }
+.commit-day-title { display: flex; align-items: flex-end; gap: var(--space-12); height: var(--space-40); box-sizing: border-box; margin: 0; padding-bottom: var(--space-6); color: var(--color-fg-muted); font: var(--text-small-semibold); }
+.commit-day-title > .commit-graph { margin-bottom: calc(-1 * var(--space-6)); }
+.commit-rows { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+.commit-row { position: relative; display: flex; align-items: center; gap: var(--space-12); height: var(--space-56); padding-right: var(--space-8); border-radius: var(--radius-2xl); }
+.commit-row:hover, .commit-row[data-held="hover"] { background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.commit-row > :first-child:not(.commit-graph) { margin-left: var(--space-8); }
+.commit-day-title:not(:has(> .commit-graph)) { padding-left: var(--space-8); }
+.commit-row-words { flex: 1; min-width: 0; }
+.commit-row-title { display: block; overflow: hidden; color: var(--color-fg-default); font: var(--text-body-medium); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.commit-row-code { font: var(--text-code-medium); }
+.commit-row-title::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.commit-row-by { margin: 0; overflow: hidden; color: var(--color-fg-subtle); font: var(--text-small-regular); text-overflow: ellipsis; white-space: nowrap; }
+.commit-row :is(.commit-row-by, .commit-row-branch, .commit-row-sha) :is(a, [title], [tabindex]), .commit-row > :is(.principal-face, .commit-row-marks, .icon-button) { position: relative; z-index: var(--layer-part); }
+.commit-row-by :is(a, .principal) { color: inherit; font: inherit; }
+.commit-row-branch { display: flex; flex: none; align-items: center; gap: var(--space-4); max-width: 280px; }
+.commit-row-branch > a { min-width: 0; }
+.commit-row-marks, .merge-stop-marks { display: flex; margin-right: calc(-1 * var(--space-8)); } /* over the room that the icons leave after them */
+@media (hover: hover) { .commit-row:not(:hover, :focus-within, [data-held="hover"]) > .commit-row-branch > .icon-button { display: none; } }
+.commit-row-sha { flex: none; color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
+.commit-row-sha a, .merge-stop-sha a, .brought-commit-sha a { color: inherit; font: inherit; text-decoration: none; }
+:is(.commit-row-sha, .merge-stop-sha, .brought-commit-sha) a:hover { text-decoration: underline; }
+.commit-graph { position: relative; flex: none; align-self: stretch; width: var(--commit-lanes-width, 28px); }
+.commit-graph > svg { position: absolute; inset: 0 auto; display: block; }
+.commit-graph path { fill: none; stroke: var(--commit-lane); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.commit-dot { position: absolute; top: 50%; width: var(--space-10); height: var(--space-10); border-radius: var(--radius-full); background: var(--commit-lane); translate: -50% -50%; }
+.commit-lane-0 { --commit-lane: var(--color-fg-default); }
+.commit-lane-1 { --commit-lane: var(--color-status-success-solid); }
+.commit-lane-2 { --commit-lane: var(--color-status-warning-solid); }
+.commit-lane-3 { --commit-lane: var(--color-status-info-solid); }
+@media screen and (max-width: 767px) {
+  .commit-row { gap: var(--space-10); height: 64px; padding-right: 0; }
+  .commit-row > :first-child:not(.commit-graph) { margin-left: 0; }
+  .commit-day-title:not(:has(> .commit-graph)) { padding-left: 0; }
+  .commit-row > :is(.commit-row-branch, .icon-button) { display: none; } /* the commit's page has them */
+  .commit-graph { max-width: 92px; overflow: hidden; } /* five lanes */
+}
+
+/* Merge stop: a branch that landed on main, or a commit pushed straight to it, on main's line, whose press anywhere but on
+   a link shows what it brought. State=Open does, and Hover is raised. The line runs through a stop and the gap under it. */
+.merge-stops { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.merge-stop { position: relative; isolation: isolate; min-width: 0; }
+.merge-stop::before { content: ""; position: absolute; top: 0; bottom: calc(-1 * var(--space-4)); left: 36px; z-index: var(--layer-part); width: 3px; background: var(--color-fg-default); }
+.merge-stop:first-child::before { top: 36px; }
+.merge-stop:last-child::before { bottom: auto; height: 36px; }
+.merge-stop:only-child::before { content: none; }
+.merge-stop-head { position: relative; display: flex; align-items: center; gap: var(--space-16); min-height: var(--space-72); box-sizing: border-box; padding: var(--space-12) var(--space-20); border-radius: var(--radius-3xl); }
+.merge-stop-head:hover, .merge-stop[data-held="hover"] > .merge-stop-head { background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.merge-stop-head:not(:has(> .icon)) { padding-right: 52px; } /* where a chevron would stand */
+.merge-stop-head > .icon { color: var(--color-fg-subtle); }
+.merge-stop-open > .merge-stop-head > .icon { rotate: 90deg; }
+.merge-stop-disc { position: relative; z-index: var(--layer-part); display: grid; flex: none; place-items: center; width: var(--size-control-md); height: var(--size-control-md); border-radius: var(--radius-full); background: var(--color-bg-inverse); }
+.merge-stop-disc > .icon { color: var(--color-fg-inverse); }
+.merge-stop-words { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); min-width: 0; }
+.merge-stop-line { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
+.merge-stop-title { flex: none; max-width: 100%; margin: 0; font: var(--text-body-large-semibold); }
+.merge-stop-name { display: block; max-width: 100%; padding: 0; overflow: hidden; border: 0; background: none; color: var(--color-fg-default); font: inherit; text-align: left; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.merge-stop-code { font: var(--text-code-large-bold); }
+button.merge-stop-name { cursor: pointer; }
+.merge-stop-name:focus-visible { box-shadow: none; }
+.merge-stop-name::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-3xl); }
+.merge-stop-name:focus-visible::after { box-shadow: var(--shadow-focus-ring); }
+.merge-stop-branch { min-width: 0; overflow: hidden; color: var(--color-fg-subtle); font: var(--text-code-small-regular); text-overflow: ellipsis; white-space: nowrap; }
+.merge-stop-branch > a { color: inherit; font: inherit; text-decoration: none; }
+.merge-stop-branch > a:hover { text-decoration: underline; }
+.merge-stop-by { margin: 0; overflow: hidden; color: var(--color-fg-subtle); font: var(--text-small-regular); text-overflow: ellipsis; white-space: nowrap; }
+.merge-stop-end { display: flex; flex: none; align-items: center; gap: var(--space-16); }
+.merge-stop-sha { color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
+.merge-stop-head :is(.merge-stop-branch > a, .merge-stop-sha > a, .merge-stop-end > :is(.merge-stop-marks, .pill, .icon-button)) { position: relative; z-index: var(--layer-part); }
+.merge-stop-brought { padding: 0 var(--space-20) var(--space-14) var(--space-72); }
+
+/* Brought commit: a commit that came with the stop it is under. */
+.brought-commits { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+.brought-commit { display: flex; align-items: center; gap: var(--space-12); min-height: var(--space-40); padding: 0 var(--space-10); }
+.brought-commit > .icon { color: var(--color-fg-subtle); }
+.brought-commit-title { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-regular); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.brought-commit-title:hover { text-decoration: underline; }
+.brought-commit-by { flex: none; color: var(--color-fg-muted); font: var(--text-small-regular); }
+.brought-commit-by .principal { color: inherit; font: inherit; }
+.brought-commit-sha { flex: none; color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
+.brought-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); min-height: var(--space-40); margin: 0; padding: 0 var(--space-10); color: var(--color-fg-subtle); font: var(--text-small-regular); }
+.brought-note-failed { gap: var(--space-4) var(--space-12); color: var(--color-fg-muted); }
+.brought-note-failed > .icon { color: var(--color-status-warning-fg); }
+
+/* On a phone a stop's words wrap under its title, its end under them, and what it brought says no author. */
+@media screen and (max-width: 767px) {
+  .merge-stop::before { left: 14px; }
+  .merge-stop:first-child::before { top: var(--space-24); }
+  .merge-stop:last-child::before { height: var(--space-24); }
+  .merge-stop-head { flex-wrap: wrap; gap: var(--space-4) var(--space-12); min-height: 0; padding: var(--space-8) 0 var(--space-12) 44px; border-radius: 0; }
+  .merge-stop-head:hover, .merge-stop[data-held="hover"] > .merge-stop-head { background: none; box-shadow: none; }
+  .merge-stop-head:not(:has(> .icon)) { padding-right: 0; }
+  .merge-stop-disc { position: absolute; top: var(--space-8); left: 0; width: var(--size-control-sm); height: var(--size-control-sm); }
+  .merge-stop-words { flex-basis: 100%; gap: var(--space-4); }
+  .merge-stop-line { flex-wrap: wrap; gap: var(--space-4); }
+  .merge-stop-title { flex: 1 1 100%; box-sizing: border-box; padding-right: var(--space-24); }
+  .merge-stop-name { white-space: normal; overflow-wrap: anywhere; }
+  .merge-stop-by { white-space: normal; }
+  .merge-stop-head > .icon { position: absolute; top: 11px; right: 0; }
+  .merge-stop-end { flex-wrap: wrap; gap: var(--space-4) var(--space-10); }
+  .merge-stop-end > :is(.merge-stop-marks, .icon-button), .brought-commit-by { display: none; }
+  .merge-stop-brought { padding: 0 0 var(--space-12) 44px; }
+  .brought-commit, .brought-note { min-height: 44px; padding: 0; }
+  .brought-commit { gap: var(--space-8); }
+}
+
+/* Tree row: a folder or a file of a directory, with the commit that last changed it and when. The rows share their
+   columns: the names' is 200px, and as wide as its longest name needs up to two fifths of the row. */
+.tree { display: grid; grid-template-columns: auto fit-content(40%) minmax(0, 1fr) auto; column-gap: var(--space-12); margin: 0; padding: var(--space-8); list-style: none; }
+.tree-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 40px; padding: 0 var(--space-8); border-radius: var(--radius-xl); }
+.tree-row:hover { background: var(--color-bg-sunken); }
+.tree-row > .icon { color: var(--color-fg-subtle); }
+.tree-row-folder > .icon { color: var(--color-fg-link); }
+.tree-row-name { min-width: 200px; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-medium); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.tree-row-message { overflow: hidden; color: var(--color-fg-subtle); font: var(--text-small-regular); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.tree-row :is(a.tree-row-name, a.tree-row-message):hover { text-decoration: underline; }
+.tree-row-when { min-width: 92px; color: var(--color-fg-subtle); font: var(--text-caption-regular); text-align: right; white-space: nowrap; }
+/* On a phone the name takes the room of the commit's title. */
+@media screen and (max-width: 640px) {
+  .tree { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .tree-row-name { min-width: 0; }
+  .tree-row-message { display: none; }
+}
+
+/* Thread count: how many threads of a file are open, or how many were resolved once none is. */
+.thread-count { display: inline-flex; flex: none; align-items: center; gap: var(--space-4); color: var(--color-fg-subtle); font: var(--text-caption-regular); font-variant-numeric: tabular-nums; }
+.thread-count-open { color: var(--color-status-warning-fg); }
+:is(.thread-count, .changed-file-drafts) > .icon svg { width: var(--space-14); height: var(--space-14); }
+
+/* Diff card: one file of a change. Its header stays at the top of the content while its lines scroll under it, so the card
+   clips what overflows it instead of hiding it, which would make the card what the header sticks to. It says which file it
+   is, whose folder is cut before its name is, then holds its tools, after that or, as a card under review, in a line of
+   their own. State=Hover has the header on the canvas; State=Folded is the header alone. */
+.diff-card { --diff-card-header-height: calc(var(--size-control-xs) + 2 * var(--space-10)); overflow: clip; scroll-margin-top: var(--space-16); }
+.diff-card-tall { --diff-card-header-height: calc(2 * var(--size-control-xs) + var(--space-6) + 2 * var(--space-10)); }
+.diff-card-header { display: flex; align-items: center; gap: var(--space-6) var(--space-8); min-width: 0; padding: var(--space-10) var(--space-16); border-bottom: 1px solid var(--color-border-default); position: sticky; top: var(--inset-top); z-index: var(--layer-part-header); border-radius: var(--radius-4xl) var(--radius-4xl) 0 0; background: var(--color-bg-surface); }
+.diff-card:hover > .diff-card-header { background: var(--color-bg-canvas); }
+.diff-card-header:has(button:first-child) { padding-left: var(--space-12); }
+/* What takes the focus in a card comes into view under its header, not behind it. */
+.diff-card > :not(.diff-card-header) :is(a, button, input, summary, textarea) { scroll-margin-top: calc(var(--diff-card-header-height) + var(--space-8)); }
+.diff-card-file { display: flex; flex: 1 1 0; align-items: center; gap: var(--space-8); min-width: 0; min-height: var(--size-control-xs); }
+.diff-card-file > .icon { color: var(--color-fg-subtle); }
+.diff-card-path { display: flex; min-width: 0; color: var(--color-fg-default); font: var(--text-code-bold); text-decoration: none; white-space: nowrap; }
+a.diff-card-path:hover { text-decoration: underline; }
+.diff-card-path > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.diff-card-folder { flex-shrink: 1000; color: var(--color-fg-subtle); font: var(--text-code-regular); }
+.diff-card-tools { display: flex; flex: none; align-items: center; gap: var(--space-4); min-height: var(--size-control-xs); }
+.diff-card-actions { display: flex; flex: none; align-items: center; gap: inherit; margin-left: auto; }
+.diff-card-tall > .diff-card-header { flex-wrap: wrap; }
+.diff-card-tall > .diff-card-header > * { flex: 1 0 100%; }
+/* On a phone the file is its name alone, whose menu copies its path, over its tools, and Whole file is its icon alone. */
+@media screen and (max-width: 767px) {
+  .diff-card { --diff-card-header-height: calc(2 * var(--size-control-xs) + var(--space-6) + 2 * var(--space-10)); }
+  .diff-card-header, .diff-card-header:has(button:first-child) { flex-wrap: wrap; padding-inline: var(--space-14); }
+  .diff-card-header > * { flex: 1 0 100%; }
+  .diff-card-folder, .diff-card-path + .icon-button, .diff-card-whole > span:not(.icon) { display: none; }
+  .diff-card-tools { flex-wrap: wrap; }
+}
+.diff-card-folded > :not(.diff-card-header) { display: none; }
+.diff-card-folded > .diff-card-header { border-bottom-color: transparent; border-radius: var(--radius-4xl); }
+/* What a card says in place of lines, or above them. */
+.diff-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-12); margin: 0; padding: var(--space-12) var(--space-16); color: var(--color-fg-muted); font: var(--text-small-regular); }
+.diff-note + .diff-note { padding-top: 0; }
+.diff-note:has(+ :is(.document-frame, .diff-sides, .file-card-document)) { border-bottom: 1px solid var(--color-border-default); }
+/* A document before its change beside the same after it, with a line between them; a side without one is empty. */
+.diff-sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.diff-sides > :last-child { border-left: 1px solid var(--color-border-default); }
+.diff-sides-empty { background: var(--color-bg-canvas); }
+
+/* Diff stat: how many lines a change adds and removes. */
+.diff-stat { display: inline-flex; flex: none; gap: var(--space-4); font: var(--text-caption-regular); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.diff-stat-added { color: var(--color-status-success-fg); }
+.diff-stat-removed { color: var(--color-status-danger-fg); }
+
+/* Changed file: a file of a change in the list that leads to each: its number, its name, over its folder where no heading
+   says that, how many comments its reader drafted on it, its threads and how much it changes. State=Read is quiet, its number
+   a check, and State=Chosen, the one whose change shows, stands on the surface. The files stand under what they share, their
+   folder or their commit. */
+.changed-files { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.card > .changed-files { padding: var(--space-8); }
+.changed-files-heading { overflow: hidden; padding: var(--space-10) var(--space-10) var(--space-4); color: var(--color-fg-subtle); font: var(--text-code-small-regular); text-overflow: ellipsis; white-space: nowrap; }
+.changed-files-commit { display: flex; align-items: center; gap: var(--space-8); padding-top: var(--space-12); color: var(--color-fg-muted); font: var(--text-caption-medium); }
+.changed-files-commit > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.changed-file { display: flex; align-items: center; gap: var(--space-10); box-sizing: border-box; min-width: 0; min-height: var(--space-40); padding: var(--space-6) var(--space-10); border-radius: var(--radius-2xl); color: var(--color-fg-default); text-decoration: none; }
+.changed-file:hover { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
+.changed-file[aria-current] { background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.changed-file-mark { display: grid; flex: none; place-items: center; width: var(--space-24); height: var(--space-24); border-radius: var(--radius-full); background: var(--fill-bg, var(--color-bg-sunken)); color: var(--color-fg-muted); font: var(--text-caption-semibold); font-variant-numeric: tabular-nums; }
+.changed-file-mark > .icon svg { width: var(--space-14); height: var(--space-14); }
+.changed-file-words { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+:is(.changed-file-name, .changed-file-folder) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.changed-file-name { font: var(--text-code-medium); }
+.changed-file-folder { color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
+.changed-file-drafts { display: inline-flex; flex: none; align-items: center; gap: var(--space-4); color: var(--color-status-info-fg); font: var(--text-caption-regular); }
+.changed-file-binary { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.changed-file-read > .changed-file-mark { background: var(--color-bg-inverse); color: var(--color-fg-inverse); }
+.changed-file-read:not([aria-current]) .changed-file-name { color: var(--color-fg-subtle); }
+.changed-file[aria-current] .changed-file-name { font: var(--text-code-bold); }
+
+/* Diff line: a line of a change, its numbers before and after, its sign and its text, on the tint of what happened to it.
+   A line's own words that changed are marked, 17px of its 22. Its text passes AA on the tint and on the mark. The lines
+   scroll together, and show each character as it is written. */
+.diff-lines { container: diff-lines / inline-size; padding: var(--space-8) 0; overflow-x: auto; }
+.diff-lines-rows { display: grid; width: max-content; min-width: 100%; }
+.diff-line, .diff-half { position: relative; display: flex; align-items: flex-start; min-width: 0; color: var(--color-fg-default); font: var(--text-code-regular); font-variant-ligatures: none; }
+.diff-line > :not(.diff-comment), .diff-half > :not(.diff-comment) { line-height: 22px; }
+.diff-number { flex: none; box-sizing: border-box; width: 44px; padding-right: var(--space-10); color: var(--color-fg-subtle); font: var(--text-code-small-regular); text-align: right; user-select: none; }
+.diff-sign { flex: none; width: 22px; font: var(--text-code-bold); text-align: center; user-select: none; }
+.diff-text { padding-right: var(--space-20); white-space: pre; tab-size: 4; }
+@media print {
+  .diff-lines { overflow: visible; }
+  .diff-lines-rows { width: auto; }
+  .diff-text { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+}
+:is(.diff-line-added, .diff-half-added) { background: var(--color-status-success-bg); }
+:is(.diff-line-removed, .diff-half-removed) { background: var(--color-status-danger-bg); }
+:is(.diff-line-added, .diff-half-added) > .diff-sign { color: var(--color-status-success-fg); }
+:is(.diff-line-removed, .diff-half-removed) > .diff-sign { color: var(--color-status-danger-fg); }
+.diff-change { border-radius: var(--radius-2xs); }
+:is(.diff-line-added, .diff-half-added) .diff-change { background: var(--color-status-success-mark); }
+:is(.diff-line-removed, .diff-half-removed) .diff-change { background: var(--color-status-danger-mark); }
+.diff-inside-unmarked .diff-change { background: none; }
+.diff-no-newline { padding-left: var(--space-16); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+/* On a phone a line has one number: the one after the change, or before it for a line that it removes. */
+@media screen and (max-width: 767px) { .diff-line > .diff-number:is(:empty, :has(+ .diff-number:not(:empty))) { display: none; } }
+/* The button that comments on the line under the pointer, over its first number. */
+.diff-comment {
+  position: absolute; top: 1px; left: var(--space-4); z-index: var(--layer-part); display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; padding: 0;
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-full); background: var(--color-bg-surface); color: var(--color-fg-link); cursor: pointer; opacity: 0;
+}
+.diff-comment .icon svg { width: var(--space-12); height: var(--space-12); }
+:is(.diff-line, .diff-half):hover > .diff-comment, .diff-comment:focus-visible { opacity: 1; }
+
+/* Diff split line: the same line before beside after. A line and what replaced it (Kind=Replaced) are both blue, with
+   their changed words marked as in one column; one removed or added alone is on its own tint, beside the canvas. A long
+   line wraps inside its half, so that both stay in step. */
+.diff-lines-split { overflow-x: visible; }
+.diff-split-line, .diff-gap-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+:is(.diff-split-line, .diff-gap-split) > :last-child { border-left: 1px solid var(--color-border-default); }
+.diff-half > .diff-sign { width: 18px; }
+.diff-half > .diff-text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.diff-half-empty { background: var(--color-bg-canvas); }
+.diff-split-line-replaced > .diff-half { background: var(--color-status-info-bg); }
+
+/* Diff gap: the unchanged lines that a change leaves out, as the row between two of its hunks: over the numbers, the
+   buttons that show more of them, then where the next hunk is. In two columns it says the same on each side. */
+.diff-gap, .diff-gap-half { display: flex; align-items: center; min-width: 0; min-height: 30px; background: var(--color-bg-canvas); }
+.diff-gap-split { min-height: 0; }
+.diff-gap-buttons { display: flex; flex: none; align-self: stretch; width: 110px; }
+.diff-gap-half > .diff-gap-buttons { width: 62px; }
+.diff-gap-button { display: grid; flex: none; place-items: center; width: 44px; padding: 0; border: 0; background: none; color: var(--color-fg-subtle); cursor: pointer; }
+.diff-gap-half .diff-gap-button { width: 31px; }
+@media screen and (max-width: 767px) {
+  .diff-gap > .diff-gap-buttons { width: 66px; }
+  .diff-gap > .diff-gap-buttons > .diff-gap-button { width: 33px; }
+}
+.diff-gap-button:hover { background: var(--color-bg-sunken); color: var(--color-fg-default); }
+.diff-gap-button:disabled { background: none; color: var(--color-fg-disabled); cursor: default; }
+.diff-gap-text { min-width: 0; overflow: hidden; color: var(--color-fg-subtle); font: var(--text-code-small-regular); font-variant-ligatures: none; text-overflow: ellipsis; white-space: pre; }
+
+/* Diff thread: what people and agents say about a line, under it, at the indent of its text: a box that holds the
+   conversation's thread, folded to a row once resolved (State=Resolved). It stays in view while the lines scroll under
+   it. State=Being written is a reviewer's box with its text, and State=Draft one that waits for their review. */
+.diff-thread { position: sticky; left: 0; box-sizing: border-box; width: 100cqi; padding: var(--space-8) var(--space-20) var(--space-10) 110px; }
+.diff-lines-split .diff-thread { padding-left: 62px; }
+.diff-threads > .diff-thread { position: static; width: auto; padding-left: var(--space-16); }
+@container diff-lines (max-width: 560px) { .diff-thread, .diff-lines-split .diff-thread { padding-inline: var(--space-12); } }
+.diff-thread-box { display: grid; gap: var(--space-12); box-sizing: border-box; width: 580px; max-width: 100%; padding: var(--space-14) var(--space-16); border: 1px solid var(--color-border-default); border-radius: var(--radius-2xl); background: var(--color-bg-canvas); font: var(--text-small-regular); }
+.diff-thread > * + * { margin-top: var(--space-8); }
+.diff-thread-drafts { display: grid; gap: var(--space-8); }
+/* A drafted reply is as wide as the thread it stands in. */
+.diff-thread-drafts .diff-thread-box { width: auto; }
+:is(.diff-thread-writing, .diff-thread-draft) { background: var(--color-bg-surface); border-color: var(--color-border-strong); }
+.diff-thread-field { display: flex; align-items: flex-start; gap: var(--space-10); }
+.diff-thread-field > :last-child { flex: 1; min-width: 0; }
+.diff-thread-writing:focus-within { border-color: var(--color-border-focus); box-shadow: inset 0 0 0 1px var(--color-border-focus); }
+/* Its Text area has no ground, room or ring of its own: the box's are both's. */
+.diff-thread-writing textarea { min-height: 1lh; padding: 0; border-radius: 0; background-color: transparent; font: var(--text-small-regular); }
+.diff-thread-writing textarea:is(:hover, :focus-visible):enabled { background-image: none; outline: none; }
+.diff-thread-draft { border-style: dashed; }
+.diff-thread-draft-message { display: flex; align-items: flex-start; gap: var(--space-10); }
+.diff-thread-draft-words { display: grid; gap: var(--space-2); min-width: 0; }
+.diff-thread-draft-who { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-6); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.diff-thread-draft-who > strong { color: var(--color-fg-default); font: var(--text-small-semibold); }
+.diff-thread-draft-text { margin: 0; color: var(--color-fg-default); font: var(--text-small-regular); white-space: pre-wrap; overflow-wrap: anywhere; }
+.diff-thread-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-6); }
+
+/* Log line: a line of a log, after how long its step had run or its number, in the colours its own codes give it, black
+   and white excepted, so that it reads in both themes. A long line wraps. */
+.log-card { overflow: clip; }
+.log-card-header { position: sticky; top: var(--inset-top); z-index: var(--layer-part-header); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-10); box-sizing: border-box; min-height: var(--space-56); padding: var(--space-8) var(--space-16); border-bottom: 1px solid var(--color-border-default); border-radius: var(--radius-4xl) var(--radius-4xl) 0 0; background: var(--color-bg-surface); }
+.log-card-name { min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-code-bold); overflow-wrap: anywhere; }
+.log-card-words { color: var(--color-fg-muted); font: var(--text-small-regular); }
+.log-card-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); margin-left: auto; }
+/* A line that is found shows between the header and the window's end. */
+.log-card .log-line { scroll-margin-top: calc(var(--inset-top) + var(--space-56)); }
+.log-find { display: flex; align-items: center; gap: var(--space-4); }
+.log-find-field { --search-ground: var(--color-bg-canvas); width: 176px; }
+.log-find-count { color: var(--color-fg-subtle); font: var(--text-caption-regular); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media screen and (max-width: 767px) {
+  .log-card-tools, .log-find { flex: 1 0 100%; }
+  .log-find-field { flex: 1; order: -1; width: auto; }
+}
+.log { padding: var(--space-10) 0; }
+.log-line { display: flex; min-height: 18px; padding-right: var(--space-16); color: var(--color-fg-default); font: var(--text-code-small-regular); }
+.log-label { flex: none; box-sizing: border-box; min-width: 52px; padding-right: var(--space-14); color: var(--color-fg-subtle); font: var(--text-code-micro-regular); line-height: 18px; text-align: right; font-variant-numeric: tabular-nums; user-select: none; }
+.log-text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+.log-text > * { color: var(--tone-fg, inherit); }
+.log-muted { color: var(--color-fg-muted); }
+.log-bold { font: var(--text-code-small-bold); }
+.log-italic { font-style: italic; }
+.log-underline { text-decoration: underline; }
+.log-line-found { background: var(--color-status-warning-bg); }
+.log-line-found > .log-label { color: var(--color-status-warning-fg); }
+.log-line-found[aria-current="true"] { box-shadow: inset 3px 0 0 var(--color-status-warning-solid); }
+.log-fold { display: flex; align-items: center; gap: var(--space-8); box-sizing: border-box; width: 100%; min-height: 30px; padding: 0 var(--space-16) 0 52px; border: 0; background: var(--color-bg-canvas); color: var(--color-fg-subtle); font: var(--text-caption-regular); text-align: left; cursor: pointer; }
+.log:has(> .log-fold) { padding-top: 0; }
+.log-fold:hover { color: var(--color-fg-default); }
+.log-fold > .icon svg { width: 13px; height: 13px; }
+.log-note { margin: 0; padding: var(--space-4) var(--space-16); color: var(--color-fg-muted); font: var(--text-small-regular); }
+
+/* Terminal step: what an agent did in its task, after how long the task had run: a command, or anything else between
+   them. A subagent's steps stand further in, along a line. What stands without a box lines up with what a box holds. */
+.terminal { margin: 0; padding: calc(var(--space-14) / 2) 0; list-style: none; }
+.terminal-step { padding: calc(var(--space-14) / 2) 0; }
+.terminal-step > .terminal-row { padding: 0 var(--space-16); }
+.terminal-inner { margin-left: var(--space-24); padding-block: calc(var(--space-10) / 2); border-left: 2px solid var(--color-status-ai-bg); }
+.terminal-row { display: flex; align-items: flex-start; gap: var(--space-12); min-height: 18px; }
+.terminal-time { flex: none; min-width: 40px; color: var(--color-fg-subtle); font: var(--text-code-small-regular); line-height: 20px; font-variant-numeric: tabular-nums; user-select: none; }
+.terminal-icon { flex: none; display: flex; align-items: center; height: 20px; color: var(--tone-fg, var(--color-fg-subtle)); }
+.terminal-thought .terminal-icon svg { width: var(--space-14); height: var(--space-14); }
+/* Kind=Command, Running, Failed and No answer: the prompt, then what the command printed. */
+.terminal-prompt { flex: 1; min-width: 0; color: var(--color-fg-default); font: var(--text-code-bold); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+.terminal-sign { color: var(--color-status-ai-fg); user-select: none; }
+.terminal-cursor { display: inline-block; width: 7px; height: var(--space-14); margin-left: var(--space-8); background: var(--color-status-ai-solid); vertical-align: text-bottom; animation: terminal-cursor 1s steps(2, jump-none) infinite; }
+@keyframes terminal-cursor { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .terminal-cursor { animation: none; } }
+.terminal-command .log-text { color: var(--color-fg-muted); font: var(--text-code-small-regular); }
+.terminal-note { color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
+.terminal-note-failed { color: var(--color-status-danger-fg); }
+.terminal-more { padding: 0; border: 0; background: none; color: var(--color-status-info-fg); font: var(--text-caption-medium); text-align: left; cursor: pointer; }
+.terminal-more:hover { text-decoration: underline; }
+.terminal-more:focus-visible { border-radius: var(--radius-2xs); }
+/* Kind=Thought and Kind=Subagent. */
+.terminal-thoughts { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: var(--space-2); min-width: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
+.terminal-thoughts-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.terminal-thoughts > .terminal-note { font: var(--text-caption-regular); }
+.terminal-subagent-name { min-width: 0; color: var(--color-fg-default); font: var(--text-small-semibold); overflow-wrap: anywhere; }
+.terminal-subagent-name > span { margin-left: var(--space-6); color: var(--color-fg-subtle); font: var(--text-small-regular); }
+/* Kind=Said, Tool and Opened: a box between the commands. */
+.terminal-box { padding: var(--space-12) var(--space-16); border-radius: var(--radius-2xl); background: var(--color-bg-canvas); }
+.terminal-said-text { flex: 1; min-width: 0; color: var(--color-fg-default); font: var(--text-body-regular); white-space: pre-wrap; overflow-wrap: anywhere; }
+.terminal-said-text > div:not(.terminal-said-who) { font: inherit; white-space: normal; }
+.terminal-said-text ul { list-style-type: disc; }
+.terminal-said-who { display: flex; align-items: center; gap: var(--space-6); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.terminal-said-who > strong { color: var(--color-fg-default); font: var(--text-small-semibold); }
+.terminal-call-line { align-items: center; list-style: none; }
+summary.terminal-call-line { cursor: pointer; }
+summary.terminal-call-line::-webkit-details-marker { display: none; }
+summary.terminal-call-line:focus-visible { border-radius: var(--radius-sm); }
+.terminal-call-line > .icon { color: var(--color-fg-subtle); }
+.terminal-call-line > .icon svg { width: var(--space-14); height: var(--space-14); }
+.terminal-box[open] > .terminal-call-line > .icon { rotate: 90deg; }
+.terminal-call-name { flex: none; color: var(--color-fg-default); font: var(--text-code-bold); }
+.terminal-call-asked { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-muted); font: var(--text-small-regular); text-overflow: ellipsis; white-space: nowrap; }
+.terminal-call-went { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.terminal-call-failed { color: var(--color-status-danger-fg); }
+/* What a box opens to, under the tool's name: what it asked or answered as it was written, the words it writes, or the lines
+   that it changes. */
+.terminal-came { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-10); padding: var(--space-10) 0 0 52px; }
+.terminal-answer { max-height: 480px; margin: 0; padding: var(--space-8) var(--space-14); overflow: auto; border-radius: var(--radius-xl); background: var(--color-bg-surface); color: var(--color-fg-default); font: var(--text-code-small-regular); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+@media print { .terminal-answer { max-height: none; overflow: visible; } }
+.terminal-came > .terminal-note { font: var(--text-caption-regular); }
+.terminal-words { padding-block: var(--space-10); font: var(--text-small-regular); }
+.terminal-words > p { margin: 0; }
+.terminal-words > p + p { margin-top: var(--space-4); }
+.terminal-change { padding-inline: 0; }
+.terminal-change > .terminal-change-context { color: var(--color-fg-muted); }
+.terminal-change > div { padding: 0 var(--space-14); }
+.terminal-change > .terminal-change-added { background: var(--color-status-success-bg); color: var(--color-status-success-fg); }
+.terminal-change > .terminal-change-removed { background: var(--color-status-danger-bg); color: var(--color-status-danger-fg); }
+.terminal-change > .terminal-change-place { color: var(--color-fg-subtle); }
+@media screen and (max-width: 767px) { .terminal-came { padding-left: 0; } }
+/* Deed: a thing an agent did, in words, in a list of its latest. Its face is the icon of what it did, on an agent's ground,
+   and filled while it is doing it. One that opens shows what came of it, under its words. */
+.deeds { margin: 0; padding: var(--space-8) 0; list-style: none; }
+.deed-line { display: flex; align-items: center; gap: var(--space-14); padding: var(--space-10) var(--space-24); color: var(--color-fg-default); font: var(--text-body-regular); list-style: none; }
+summary.deed-line { cursor: pointer; }
+summary.deed-line::-webkit-details-marker { display: none; }
+summary.deed-line:hover, summary.deed-line[data-held="hover"] { background: var(--color-bg-canvas); }
+summary.deed-line:focus-visible, summary.deed-line[data-held="focus"] { border-radius: var(--radius-xl); outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
+.deed-face-ai { display: grid; flex: none; place-items: center; width: var(--space-24); height: var(--space-24); border-radius: var(--radius-full); background: var(--color-status-ai-bg); color: var(--color-status-ai-fg); }
+.deed-running .deed-face-ai { background: var(--color-status-ai-solid); color: var(--color-fg-on-solid); }
+.deed-face-ai > .icon { color: inherit; vertical-align: 0; }
+.deed-face-ai > .icon svg { width: var(--space-14); height: var(--space-14); }
+.deed-words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deed-words > strong { font: var(--text-body-medium); }
+.deed-words > span { color: var(--color-fg-muted); }
+.deed-words > code { color: var(--color-fg-muted); font: var(--text-code-regular); font-variant-ligatures: none; }
+.deed-went { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); font-variant-numeric: tabular-nums; }
+.deed-went-failed { color: var(--color-status-danger-fg); }
+.deed-line > .icon { color: var(--color-fg-subtle); }
+.deed-line > .icon svg { width: var(--space-14); height: var(--space-14); }
+details[open] > .deed-line > .icon { rotate: 90deg; }
+.deed-more { display: grid; gap: var(--space-8); padding: 0 var(--space-24) var(--space-12) 62px; }
+@media screen and (max-width: 767px) {
+  .deed-line { padding-inline: var(--space-16); }
+  .deed-more { padding-inline: var(--space-16); }
+}
+/* Each character as it is written, as in a file's lines. */
+:is(.log-line, .log-bold, .terminal-prompt, .terminal-command .log-text, .terminal-call-name, .terminal-call-asked, .terminal-answer) { font-variant-ligatures: none; }

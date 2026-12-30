@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// The signs of a generated file (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/reviews.mdx,
+// The signs of a generated file (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/reviews.mdx,
 // "Generated files"). Review agents leave such files out of what they read and count. Each sign is one that a tool or
 // a repository gives on purpose, so a file that a person wrote is hardly ever taken for one. A repository that
 // disagrees says so in its .gitattributes.

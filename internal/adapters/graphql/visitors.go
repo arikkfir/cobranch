@@ -26,10 +26,10 @@ const visitorDirective = "visitor"
 
 // costlyReads are the fields visitors read that take the most of a server and of what it calls, by their object and
 // name, each of which draws on its address's costly reads (server.CostlyReads): diffs, a Markdown file's rendered
-// change, blame, a tree's last commits and runs' and deliveries' logs.
+// change, blame, a tree's last commits, a repository's statistics and runs' and deliveries' logs.
 var costlyReads = []string{"Repository.branchDiff", "Repository.branchDiffCounts", "Repository.archivedBranchDiff",
 	"Repository.archivedBranchDiffCounts", "Repository.commitDiff", "Repository.blame", "Repository.markdownDiff",
-	"Repository.treeCommits", "Run.logs", "Subscription.runLog", "Subscription.deliveryLog"}
+	"Repository.treeCommits", "Repository.statistics", "Run.logs", "Subscription.runLog", "Subscription.deliveryLog"}
 
 // reviewMutations are the mutations a review task's token may ask for (auth.RefuseReviews), as the REST API's
 // reviewsReach: its review, comments and replies on branches and issues, resolving the threads it opened, and its

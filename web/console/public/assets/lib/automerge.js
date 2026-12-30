@@ -5,10 +5,10 @@ import { ejectedWhy } from "./mergequeue.js";
 // merged branch merged by itself. A branch carries `autoMerge` while it is on and `autoMergeEnded` once it went off,
 // both for members only.
 
-// mergeMethods are the methods a merge past the merge queue moves base by, each its value, its name and what it does,
+// mergeMethods are the methods a merge past the merge queue moves b's base by, each its value, its name and what it does,
 // as the Merge now dialog offers them.
-export const mergeMethods = (base) => [["merge", "Merge commit", "keeps its commits, and records the merge in a commit of its own"],
-  ["fast_forward", "Fast-forward", "moves " + base + " to its head"]];
+export const mergeMethods = (b) => [["merge", "Merge commit", "Keeps " + (b.ahead === 1 ? "its one commit" : "its " + b.ahead + " commits") + ", under one that names the branch."],
+  ["fast_forward", "Fast-forward", "Moves " + b.base + " to its head."]];
 
 // principalName is a principal's name, as words name it.
 const principalName = (p) => p.displayName;

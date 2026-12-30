@@ -70,6 +70,9 @@ type Store interface {
 	// ArchivedBranch finds an archived branch of the organization's repository by its ID, with its links, or
 	// ErrBranchNotFound.
 	ArchivedBranch(ctx context.Context, orgID, repoID, branchID uuid.UUID) (Branch, error)
+	// LinkedIssues lists the issues that those of the repositories' branches that branchIDs names, live or archived, work
+	// on, by branch: those a branch fixes first, then those it is part of, each by number.
+	LinkedIssues(ctx context.Context, repoIDs, branchIDs []uuid.UUID) (map[uuid.UUID][]RelatedIssue, error)
 	// Tallies counts the issues of issueIDs that are in an epic, by the epic and then by repository, as an epic's own
 	// Tallies count every one of its issues.
 	Tallies(ctx context.Context, orgID uuid.UUID, issueIDs []uuid.UUID) (map[uuid.UUID][]Tally, error)
@@ -527,6 +530,9 @@ func (s *Service) Create(ctx context.Context, v Viewer, orgID uuid.UUID, in Inpu
 	issue, err := s.issueFrom(ctx, v, orgID, in, PermWrite, g.readable)
 	if err != nil {
 		return Issue{}, recordFailure(span, "creating the issue", err)
+	}
+	if s.begins(issue) {
+		issue.Status = StatusInProgress
 	}
 	storedIssue, err := s.save(ctx, v, issue, true, func(ctx context.Context) (Issue, error) { return s.store.Create(ctx, v.ID, issue) })
 	if err != nil {

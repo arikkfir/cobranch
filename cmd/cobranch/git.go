@@ -18,6 +18,7 @@ import (
 	"cobranch.dev/internal/adapters/blob"
 	"cobranch.dev/internal/adapters/gitinternal"
 	"cobranch.dev/internal/adapters/gitserver"
+	"cobranch.dev/internal/adapters/markdown"
 	"cobranch.dev/internal/adapters/models"
 	"cobranch.dev/internal/adapters/postgres"
 	"cobranch.dev/internal/adapters/pushworker"
@@ -38,9 +39,9 @@ import (
 // autoMergeSweep is how often the Git server looks for queued auto-merges without a notification, in case one was lost.
 const autoMergeSweep = time.Minute
 
-// iconSweep is how often the Git server looks for repositories whose icons are due without a push's notification, in
-// case one was lost or a pass left some for the next.
-const iconSweep = 5 * time.Minute
+// refreshSweep is how often the Git server looks for repositories whose icons or facts are due without a push's
+// notification, in case one was lost or a pass left some for the next.
+const refreshSweep = 5 * time.Minute
 
 // runGitServer serves Git's smart HTTP protocol, SSH given an address, the internal call and the health endpoints
 // until ctx ends, and makes the merges branches' auto-merges queue. Its pushes' hook runs this binary as git-hook. It turns ready once its stores answer and the schema
@@ -93,7 +94,7 @@ func runGitServer(ctx context.Context, lookup config.Lookup, logs io.Writer) err
 			return serve(ctx, cfg.InternalAddr, cfg.ShutdownTimeout, schema, internal)
 		},
 	}
-	servers = append(servers, gitWorkers(pool, gitServer, secretsService)...)
+	servers = append(servers, gitWorkers(cfg, pool, gitServer, secretsService)...)
 	if cfg.SSHAddr != "" {
 		ssh, err := sshServer(ctx, cfg, gitServer)
 		if err != nil {
@@ -104,19 +105,31 @@ func runGitServer(ctx context.Context, lookup config.Lookup, logs io.Writer) err
 	return serveTogether(ctx, servers...)
 }
 
-// gitWorkers returns what runs beside the Git server until its context ends: the merge queues, and the repository
-// icons that are due, whose model keys secretsService opens.
-func gitWorkers(pool *pgxpool.Pool, gitServer *gitserver.Server, secretsService *secrets.Service) []func(context.Context) error {
+// gitWorkers returns what runs beside the Git server until its context ends: the merge queues, and the repositories'
+// facts, icons and overviews that are due, the last two with models whose keys secretsService opens and whose providers
+// cfg may send to other addresses.
+func gitWorkers(cfg config.GitServer, pool *pgxpool.Pool, gitServer *gitserver.Server, secretsService *secrets.Service) []func(context.Context) error {
 	codeStore := postgres.NewCodeStore(pool)
 	mergeQueuer := code.NewMergeQueuer(codeStore, gitServer)
-	icons := code.NewService(codeStore, nil, nil, nil).WithIcons(gitServer, secretsService, models.Asker{})
+	asker := models.Asker{ProviderURLs: cfg.ProviderURLs.Value}
+	icons := code.NewService(codeStore, nil, nil, nil).WithIcons(gitServer, secretsService, asker)
+	overviews := code.NewService(codeStore, nil, nil, nil).WithOverviews(gitServer, secretsService, secretsService, asker, markdown.New(nil, nil))
+	facts := code.NewService(codeStore, nil, nil, nil).WithFacts(gitServer)
 	return []func(context.Context) error{
 		func(ctx context.Context) error {
 			gitserver.RunMergeQueues(ctx, mergeQueuer, postgres.ListenAutoMerges(ctx, pool), autoMergeSweep)
 			return nil
 		},
 		func(ctx context.Context) error {
-			gitserver.RunIcons(ctx, icons, postgres.ListenPushes(ctx, pool), iconSweep)
+			gitserver.RunRefreshes(ctx, "icons", icons.RefreshIcons, postgres.ListenPushes(ctx, pool), refreshSweep)
+			return nil
+		},
+		func(ctx context.Context) error {
+			gitserver.RunRefreshes(ctx, "facts", facts.RefreshFacts, postgres.ListenPushes(ctx, pool), refreshSweep)
+			return nil
+		},
+		func(ctx context.Context) error {
+			gitserver.RunRefreshes(ctx, "overviews", overviews.RefreshOverviews, postgres.ListenPushes(ctx, pool), refreshSweep)
 			return nil
 		},
 	}

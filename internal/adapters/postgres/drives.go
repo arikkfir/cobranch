@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -53,13 +54,29 @@ func (s *IssueStore) Drive(ctx context.Context, issueID uuid.UUID) (issues.Drive
 	return d, nil
 }
 
+// Questions finds what the agents of the issues of issueIDs that need an answer last wrote, by issue (issues.DriveStore).
+func (s *IssueStore) Questions(ctx context.Context, orgID uuid.UUID, issueIDs []uuid.UUID) (map[uuid.UUID]string, error) {
+	if len(issueIDs) == 0 {
+		return nil, nil
+	}
+	rows, err := s.db.In(orgID).DriveQuestions(ctx, issues.MaxQuestion, issueIDs)
+	if err != nil {
+		return nil, fmt.Errorf("reading what the agents asked: %w", err)
+	}
+	questions := make(map[uuid.UUID]string, len(rows))
+	for _, r := range rows {
+		questions[r.IssueID] = r.Question
+	}
+	return questions, nil
+}
+
 // driveOf is the domain's view of a drive's row, without its plans.
 func driveOf(r queries.IssueDriveRow) issues.Drive {
 	d := r.Drive
 	out := issues.Drive{ID: d.ID, OrgID: d.OrgID, IssueID: d.IssueID, State: issues.DriveState(d.State), Needs: issues.DriveNeed(orEmpty(d.Needs)),
 		Agent:      issues.Principal{ID: d.AgentID, DisplayName: r.AgentName, Username: orEmpty(r.AgentUsername), IsAgent: true},
 		AssignedBy: namedPrincipal(d.AssignedBy, r.AssignerName, r.AssignerUsername), PausedAt: d.PausedAt, PausedBy: namedPrincipal(d.PausedBy, r.PauserName, r.PauserUsername),
-		EndedAt: d.EndedAt, EndReason: issues.EndReason(orEmpty(d.EndReason)), ThreadID: orNil(r.ThreadID), CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, Version: d.Version}
+		EndedAt: d.EndedAt, EndReason: issues.EndReason(orEmpty(d.EndReason)), ThreadID: orNil(r.ThreadID), Spent: agents.USD(r.Spent), CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, Version: d.Version}
 	if r.TaskID != nil && r.TaskNumber != nil {
 		out.TaskID, out.Task = *r.TaskID, &issues.Task{Number: *r.TaskNumber, State: agents.TaskState(orEmpty(r.TaskState)), RepoID: orNil(r.TaskRepoID)}
 	}
@@ -328,6 +345,37 @@ func (s *IssueStore) DefaultHead(ctx context.Context, repoID uuid.UUID) (string,
 type agentWorkReader interface {
 	IssueTasks(ctx context.Context, issueIDs []uuid.UUID) ([]queries.IssueTasksRow, error)
 	IssueDrives(ctx context.Context, issueIDs []uuid.UUID) ([]queries.IssueDrivesRow, error)
+}
+
+// issueWorkReader reads the work on issues: a scope, or a transaction's queries.
+type issueWorkReader interface {
+	agentWorkReader
+	stopsReader
+}
+
+// withWork sets the work on each of list: what an agent does on it, and how far each branch linked to it got on its way
+// to live.
+func withWork(ctx context.Context, q issueWorkReader, list []issues.Issue) error {
+	if err := withAgentWork(ctx, q, list); err != nil {
+		return err
+	}
+	var ids []uuid.UUID
+	for _, issue := range list {
+		for _, b := range issue.Branches {
+			ids = append(ids, b.ID)
+		}
+	}
+	slices.SortFunc(ids, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+	stops, err := branchStopsOf(ctx, q, slices.Compact(ids)) // a branch may be linked to several of them
+	if err != nil {
+		return err
+	}
+	for _, issue := range list {
+		for i := range issue.Branches {
+			issue.Branches[i].Stops = stops[issue.Branches[i].ID]
+		}
+	}
+	return nil
 }
 
 // withAgentWork sets on each of list whose assignee is an agent the newest task it gave the agent on it and its live

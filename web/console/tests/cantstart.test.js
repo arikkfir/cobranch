@@ -1,5 +1,5 @@
 // Tests of cantStart and cantStartText in lib/format.js: whether a run, a delivery, a root or a task has failed to start for
-// ten minutes, and what its warning banner says.
+// ten minutes, and what its warning notice says.
 // Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";

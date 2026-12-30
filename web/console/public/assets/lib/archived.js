@@ -1,22 +1,21 @@
+// The repository's archived branches, on its Branches (lib/branchlist.js), and bringing one back.
+
 import { api, apiPage } from "./api.js";
-import { autoMergedFor, autoMergedHow } from "./automerge.js";
-import { branchBadge, branchNumber } from "./branches.js";
-import { copyBranchName } from "./code.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { field, input } from "./forms.js";
-import { fromNow, shortSHA, whenExactly } from "./format.js";
-import { icon } from "./icons.js";
-import { popover } from "./menu.js";
-import { principal, principalFace } from "./principal.js";
+import { monthDay, shortSHA, whenExactly } from "./format.js";
+import { keepInAddress, listPath } from "./listpath.js";
 import { go } from "./router.js";
+import { archiveKeeps, archivedWords, archivesWhen, daysChosen, noArchivedMatch, olderOnes } from "./sentences/branches.js";
 import { base, follows, me } from "./state.js";
+import { ghostButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
+import { emptyCard, listOf, listRow, rowAside } from "./ui/containers.js";
+import { dateField, formField, searchField, showError, textField } from "./ui/forms.js";
+import { menuButton, menuDivider, menuItem, popoverButton } from "./ui/overlay.js";
+import { statusDisc } from "./ui/status.js";
 
-// archivedCount reads how many archived branches the repository at path has, and the ETag of the read, which a page
-// that shows the count follows; undefined from an API that doesn't count them yet, or when the read fails, which
-// leaves the count out.
-export const archivedCount = (path) => apiPage(path + "/archived-branches?limit=1")
-  .then((page) => ({ archivedCount: page.data.archivedCount, tag: page.tag }), () => ({}));
+// archivedCount reads how many archived branches the repository at path has, undefined when it can't.
+export const archivedCount = (path) => api("GET", path + "/archived-branches?limit=1").then((page) => page.archivedCount, () => undefined);
 
 // archivedNamed finds the repository's branch of name archived last, among those whose names hold it, or null.
 export async function archivedNamed(path, name) {
@@ -29,25 +28,9 @@ export async function archivedNamed(path, name) {
   return null;
 }
 
-// stateSwitch is the Branches tab's switch between the repository's active branches and its archived ones (Segmented
-// control, with counts): the one shown is pressed, the other opens it, and a count that isn't known stays out.
-export function stateSwitch(root, archivedShown, activeCount, archivedCount) {
-  const option = (label, count, shown, href) => h("button", { type: "button", "aria-pressed": String(shown), onclick: shown ? null : () => go(href.slice(base.length - 1)) },
-    label, count === undefined ? null : h("span", { class: "segmented-count" }, count.toLocaleString()));
-  return h("div", { class: "segmented branch-states", role: "group", "aria-label": "Branches shown" },
-    option("Active", activeCount, !archivedShown, root), option("Archived", archivedCount, archivedShown, root + "?state=archived"));
-}
-
 // filterNames are the archived list's filters, which the address names beside state=archived: a part of a name, merged
 // or not, a person, an issue's number, and the days it starts and ends on.
 const filterNames = ["q", "merged", "person", "issue", "from", "to"];
-// listPath is the list's path under the Console's root with the filters the address names now, each of changes set to
-// its value, or dropped for none.
-function listPath(changes) {
-  const p = new URLSearchParams(location.search);
-  for (const [name, value] of Object.entries(changes)) if (value) p.set(name, value); else p.delete(name);
-  return "/" + location.pathname.slice(base.length) + (p.toString() ? "?" + p : "");
-}
 // day is the start of the day a date input names, in the viewer's time zone, moved on by days, as the API takes a time;
 // null for no date, or one that is none.
 function day(value, days = 0) {
@@ -56,6 +39,8 @@ function day(value, days = 0) {
   d.setDate(d.getDate() + days);
   return d.toISOString();
 }
+// issueNumber is the number that an issue is named by, however it is named, such as 42 or ACME-42, and 0 for none.
+const issueNumber = (named) => Number(/(\d+)\s*$/.exec(named || "")?.[1] ?? 0);
 // apiQuery is the API's query for the archived branches the filters params name keep: an issue by its number, however
 // it is named, and the days from the first's start to the last's end.
 function apiQuery(params) {
@@ -63,38 +48,26 @@ function apiQuery(params) {
   if (params.get("q")) query.set("name", params.get("q"));
   if (["true", "false"].includes(params.get("merged"))) query.set("merged", params.get("merged"));
   if (params.get("person")) query.set("person", params.get("person"));
-  const issue = /(\d+)\s*$/.exec(params.get("issue") || "");
-  if (issue && Number(issue[1]) > 0) query.set("issue", String(Number(issue[1])));
+  const number = issueNumber(params.get("issue"));
+  if (number) query.set("issue", String(number));
   const since = day(params.get("from")), until = day(params.get("to"), 1);
   if (since) query.set("since", since);
   if (until && (!since || until > since)) query.set("until", until);
   return query;
 }
 
-// archivedList is the repository's archived branches as the Repository · Branches · Archived screen draws them, under
-// the switch and their filters: Filter archived branches, a part of a name, as it is typed; All, Merged and Not
-// merged; the person who archived, merged or wrote the head of them; the issue they worked on; and the days they were
-// archived between. The address keeps the filters. They come newest archived first, a page at a time, Older branches
-// adding the next. It follows the first page it shows with follow(path, tag), until the viewer reads older ones, which
-// a page drawn again would drop.
-export async function archivedList({ org, root, path, at, can, fail, follow }, activeCount) {
-  const rows = h("ul", { class: "list" });
-  const more = h("button", { class: "btn btn-sm", type: "button", hidden: true }, "Older branches");
-  const card = h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Archived"), h("span", { class: "card-meta" }, "Newest first")),
-    rows, h("div", { class: "branch-older" }, more));
-  const none = h("section", { class: "card", hidden: true });
-  const switchSlot = h("div", {});
-  let next = null;
-  let loadCount = 0;
-  // show draws the branches the address's filters keep, and the switch with the count it read beside them. A later
-  // show overtakes it: what it reads after one started draws nothing.
+// archivedPart is the repository's archived branches: count, how many it has, and parts, what Branches shows of them: when a
+// branch is archived, by policy; their filters, which the address keeps, a part of a name, merged or not, the person who
+// archived, merged or wrote the head of them, the issue they worked on and the days they were archived between; and those that
+// the filters keep, newest archived first, a page at a time. It follows the first page it shows with follow(path, tag), until
+// the viewer reads older ones, which a page drawn again would drop.
+export async function archivedPart({ org, path, at, can, fail, follow }, policy) {
+  const rows = listOf([], { onPage: true }), none = h("div", { hidden: true }), foot = h("div", {}), about = h("p", { class: "branches-archive-about" }, archivesWhen(policy) + " " + archiveKeeps);
+  let count, loadCount = 0;
+  // show draws the branches that the address's filters keep, and counts them all. A later show overtakes it: what it reads
+  // after one started draws nothing.
   async function show() {
-    const generation = ++loadCount;
-    // The list it replaces has no next page any more: Older branches waits for this one's.
-    next = null;
-    more.hidden = true;
-    const params = new URLSearchParams(location.search);
-    const first = path + "/archived-branches?" + apiQuery(params);
+    const generation = ++loadCount, params = new URLSearchParams(location.search), first = path + "/archived-branches?" + apiQuery(params);
     let page;
     try {
       page = await apiPage(first);
@@ -104,76 +77,63 @@ export async function archivedList({ org, root, path, at, can, fail, follow }, a
     }
     if (generation !== loadCount) return;
     follow(first, page.tag);
-    const total = page.data.archivedCount;
-    switchSlot.replaceChildren(stateSwitch(root, true, activeCount, total));
-    rows.replaceChildren(...page.data.branches.map((b) => archivedRow({ path, at, can }, b)));
-    next = page.next;
-    more.hidden = !next;
-    card.hidden = !page.data.branches.length;
-    none.hidden = !card.hidden;
-    none.replaceChildren(...(none.hidden ? [] : [noneShown(params, total)]));
-    // A repository with no archived branch has nothing to narrow.
-    narrowing.hidden = total === 0;
+    const { branches, archivedCount } = page.data, isFiltered = filterNames.some((name) => params.get(name));
+    count = archivedCount;
+    rows.replaceChildren(...branches.map((b) => archivedRow({ path, at, can }, b)));
+    rows.hidden = !branches.length;
+    none.hidden = !rows.hidden;
+    none.replaceChildren(...(none.hidden ? [] : [noneShown(isFiltered, policy, archivedCount)]));
+    about.hidden = filters.hidden = !branches.length && !isFiltered;
+    showOlder(page.next, isFiltered ? 0 : archivedCount - branches.length, generation);
   }
-  more.addEventListener("click", async () => {
-    if (!next) return;
-    follows(null);
-    more.disabled = true;
-    // A show that started meanwhile drew another list: this page isn't its next.
-    const generation = loadCount;
-    try {
-      const page = await apiPage(next);
-      if (generation !== loadCount) return;
-      rows.append(...page.data.branches.map((b) => archivedRow({ path, at, can }, b)));
-      next = page.next;
-      more.hidden = !next;
-    } catch (err) {
-      if (generation === loadCount) fail(err);
-    } finally {
-      more.disabled = false;
-    }
-  });
-  const params = new URLSearchParams(location.search);
-  let typing = 0;
-  // typed keeps what a field holds in the address, once its typing pauses, and shows what it keeps.
-  const typed = (name, field) => () => {
-    clearTimeout(typing);
-    typing = setTimeout(() => {
-      history.replaceState(history.state, "", base + listPath({ [name]: field.value.trim() }).slice(1));
-      show();
-    }, 250);
-  };
-  const text = h("input", { type: "search", placeholder: "Filter archived branches", "aria-label": "Filter archived branches", value: params.get("q") || "" });
-  text.oninput = typed("q", text);
-  const merged = params.get("merged") || "";
-  const groups = [["", "All"], ["true", "Merged"], ["false", "Not merged"]].map(([value, label]) => h("button", { class: "btn btn-sm" + (value === merged ? "" : " btn-ghost"),
-    type: "button", "aria-pressed": String(value === merged), onclick: () => go(listPath({ merged: value }), true) }, label));
-  // A visitor's organization comes without its issue key, so their hint names the number alone.
-  const issue = h("input", { class: "input branch-filter-issue", type: "text", inputmode: "numeric", placeholder: "Issue number", "aria-label": "Issue number",
-    title: "The number of the issue they worked on, such as 42" + (org.issueKey ? " or " + org.issueKey + "-42" : ""), value: params.get("issue") || "" });
-  issue.oninput = typed("issue", issue);
-  // A date field says what it is for until it holds a day: an empty one is a text field with a placeholder, which
-  // turns into the browser's date field while it has the focus.
-  const date = (name, label) => {
-    const value = params.get(name) || "";
-    const field = h("input", { class: "input branch-filter-date", type: value ? "date" : "text", placeholder: label, "aria-label": label, title: label, value });
-    field.onfocus = () => { field.type = "date"; };
-    field.onblur = () => { if (!field.value) field.type = "text"; };
-    field.onchange = () => go(listPath({ [name]: field.value }), true);
-    return field;
-  };
-  const narrowing = h("div", { class: "branch-filters" }, personFilter(org, params.get("person") || ""), issue, date("from", "Archived from"), date("to", "Archived until"));
+  // showOlder draws the button that adds the page at next under the rows, over how many more there are, where that is known.
+  function showOlder(next, olderCount, generation) {
+    const older = next && ghostButton(olderOnes(olderCount), { size: "m", onclick: async () => {
+      follows(null);
+      showBusy(older);
+      try {
+        const page = await apiPage(next);
+        // A show that started meanwhile drew another list: this page isn't its next.
+        if (generation !== loadCount) return;
+        rows.append(...page.data.branches.map((b) => archivedRow({ path, at, can }, b)));
+        showOlder(page.next, olderCount - page.data.branches.length, generation);
+      } catch (err) {
+        if (generation !== loadCount) return;
+        showReady(older);
+        fail(err);
+      }
+    } });
+    foot.hidden = !older;
+    foot.replaceChildren(...(older ? [older] : []));
+  }
+  const filters = archiveFilters(org, show);
   await show();
-  return [h("div", { class: "branch-filters" }, switchSlot, h("label", { class: "input branch-filter" }, icon("search"), text),
-    h("div", { class: "branch-groups", role: "group", "aria-label": "Show archived branches" }, groups)), narrowing, card, none];
+  return { count, parts: [filters, about, rows, foot, none] };
+}
+
+// archiveFilters are the fields that keep some of org's archived branches, which show then lists.
+function archiveFilters(org, show) {
+  const filterOf = (name) => new URLSearchParams(location.search).get(name) || "", keep = (changes) => go(listPath(changes), true);
+  let typing = 0;
+  const text = searchField("Find an archived branch", (q) => {
+    clearTimeout(typing);
+    typing = setTimeout(() => { keepInAddress({ q }); show(); }, 250);
+  }, { size: "m", value: filterOf("q"), class: "filters-search" });
+  const merged = segmentedControl("Merged or not", [{ value: "", words: "All" }, { value: "true", words: "Merged" }, { value: "false", words: "Not merged" }], filterOf("merged"), (value) => keep({ merged: value }));
+  const number = issueNumber(filterOf("issue")), from = filterOf("from"), to = filterOf("to");
+  // A visitor's organization comes without its issue key, so their hint names the number alone.
+  const issue = () => textField({ size: "l", inputmode: "numeric", value: filterOf("issue"), onchange: ({ target }) => keep({ issue: target.value.trim() }) });
+  const day = (name) => dateField({ size: "l", value: filterOf(name), onchange: ({ target }) => keep({ [name]: target.value }) });
+  return h("div", { class: "filters branches-archive-filters" }, text, merged, personFilter(org, filterOf("person"), keep),
+    popoverButton(secondaryButton(number ? "Issue " + (org.issueKey ? org.issueKey + "-" : "") + number : "Any issue", { size: "m", menu: true }), () => formField("Issue", issue(), "Its number, such as 42" + (org.issueKey ? " or " + org.issueKey + "-42" : "") + ". Empty is any issue."), { name: "Issue" }),
+    popoverButton(secondaryButton(daysChosen(from, to), { size: "m", menu: true }), () => h("div", { class: "branches-archive-days" }, formField("Archived from", day("from")), formField("Archived until", day("to"))), { name: "Time" }));
 }
 
 // personFilter is the button that keeps the archived branches a person archived, merged or wrote the head of: Anyone,
 // until its menu, of the viewer, then the organization's members and agents, names one. They are read when the menu
 // first opens.
-function personFilter(org, current) {
+function personFilter(org, current, keep) {
   const label = h("span", {}, me && current === me.id ? "Me" : current ? "One person" : "Anyone");
-  const button = h("button", { class: "btn btn-sm", type: "button", "aria-haspopup": "menu", title: "Who archived, merged or wrote the head of them" }, label, icon("chevron-down"));
   const people = () => Promise.all([api("GET", "/orgs/" + org.slug + "/members").then((d) => d.members.map((m) => [m.userID, m.displayName])),
     api("GET", "/orgs/" + org.slug + "/agents").then((d) => d.agents.map((a) => [a.id, a.name]), () => [])])
     .then(([members, agents]) => [...members, ...agents].filter(([id]) => !me || id !== me.id).sort(([, x], [, y]) => x.localeCompare(y)));
@@ -181,43 +141,21 @@ function personFilter(org, current) {
   const read = () => (peopleRead ||= people().catch((err) => { peopleRead = null; throw err; }));
   // The button names the person the address does, once the people arrive; until then, and when they don't, One person.
   if (current && !(me && current === me.id)) read().then((list) => { const found = list.find(([id]) => id === current); if (found) label.textContent = found[1]; }, () => {});
-  button.addEventListener("click", async () => {
+  const item = ([value, name]) => menuItem(name, { checked: value === current, onclick: () => keep({ person: value }) });
+  return menuButton(secondaryButton(label, { size: "m", menu: true, title: "Who archived, merged or wrote the head of them" }), async () => {
     // People who fail to arrive leave Anyone and the viewer in the menu, and the next click asks again.
     const list = await read().catch(() => []);
-    popover(button, "start", (close) => {
-      const item = ([value, name]) => h("button", { class: "menu-item", type: "button", role: "menuitemradio", "aria-checked": String(value === current),
-        onclick: () => { close(); go(listPath({ person: value }), true); } }, h("span", {}, name));
-      return [item(["", "Anyone"]), me ? item([me.id, "Me"]) : null, list.length ? h("hr", { class: "menu-divider" }) : null, list.map(item)];
-    });
-  });
-  return button;
+    return [item(["", "Anyone"]), me ? item([me.id, "Me"]) : null, list.length ? menuDivider() : null, list.map(item)];
+  }, { name: "Who" });
 }
 
-// archivedMeta is the line under an archived branch's name in its row: who archived it and when, and who merged it,
-// or for whom it merged by itself, or that it never merged.
-function archivedMeta(b) {
-  const by = b.archivedBy ? [" by ", principal(b.archivedBy)] : "";
-  const holder = autoMergedFor(b);
-  const merger = holder ? [" " + autoMergedHow(b) + ", for ", principal(holder)] : b.merge && b.merge.by ? [" by ", principal(b.merge.by)] : "";
-  return ["Archived", by, " " + fromNow(b.archivedAt) + " · ", b.merged ? ["merged", merger] : "never merged"];
-}
+// archivedRow is an archived branch as a row: whether it merged, its name, linking to its page, and its number over what became
+// of it, when it was archived, and Restore, for a viewer who may push to the repository.
+const archivedRow = ({ path, at, can }, b) => listRow({ lead: b.merged ? statusDisc("merged", "git-merge") : statusDisc("neutral", "archive"), title: b.name, number: "#" + b.number, href: at.archived(b.id), code: true, meta: archivedWords(b), "data-key": b.id },
+  rowAside(monthDay(b.archivedAt), { width: "time", title: "Archived " + whenExactly(b.archivedAt) }), can("repo.push") ? restoreButton(path, at, b, { inRow: true }) : null);
 
-// archivedRow is an archived branch as an Archived branch row: its name, linking to its page, over its number, who archived it and
-// when; Merged or Not merged; the avatar of who archived it; and Restore, for a viewer who may push to the repository.
-// Copy branch name follows the name.
-function archivedRow({ path, at, can }, b) {
-  const meta = archivedMeta(b);
-  return h("li", { class: "archived-branch-row" }, icon("archive"),
-    h("div", { class: "row-text" }, h("span", { class: "row-name" }, h("a", { class: "row-title", href: at.archived(b.id), "data-nav": "" }, b.name),
-      copyBranchName(b.name)),
-      h("span", { class: "row-meta", title: "Archived " + whenExactly(b.archivedAt) }, branchNumber(b), meta)),
-    b.merged ? branchBadge("merged") : h("span", { class: "tag" }, "Not merged"), b.archivedBy ? principalFace(b.archivedBy) : null,
-    can("repo.push") ? restoreButton(path, at, b) : null);
-}
-
-// restoreButton is Restore (a Ghost Small Button, archive-restore), which opens the dialog that restores b.
-export const restoreButton = (path, at, b) => h("button", { class: "btn btn-ghost btn-sm", type: "button", title: "Restore " + b.name,
-  onclick: () => restoreDialog(path, at, b) }, icon("archive-restore"), "Restore");
+// restoreButton is Restore, which opens the dialog that restores b: a quiet one in a row, and a large Secondary on b's page.
+export const restoreButton = (path, at, b, { inRow = false } = {}) => (inRow ? ghostButton : secondaryButton)("Restore", { size: inRow ? "xs" : "l", glyph: "archive-restore", title: "Restore " + b.name, onclick: () => restoreDialog(path, at, b) });
 
 // restoreDialog asks for the name the archived branch b of the repository at path comes back under, the name it was
 // archived with until another is typed, and restores it: the same branch, live again at the head it was archived at,
@@ -225,16 +163,13 @@ export const restoreButton = (path, at, b) => h("button", { class: "btn btn-ghos
 // takes another; b restored meanwhile opens as the live branch it became (openRestored); any other refusal, such as a
 // name the viewer may not push to, shows above it.
 export function restoreDialog(path, at, b) {
-  const own = "The name it was archived with, or another.";
-  const name = input({ type: "text", value: b.name, required: true, autofocus: true, autocomplete: "off", spellcheck: "false" });
-  const nameField = field("Name", name, own);
-  const help = nameField.querySelector(".field-help");
-  // taken marks the field for a name a live branch has, or clears it for none.
-  const taken = (named) => {
-    name.setAttribute("aria-invalid", String(!!named));
-    help.textContent = named ? "A live branch is named " + named + ": give this one another name." : own;
+  const name = textField({ value: b.name, required: true, autocomplete: "off", spellcheck: "false" });
+  const nameField = formField("Name", name, "The name it was archived with, or another.");
+  // refuse marks the field for a name that a live branch has, until another is typed.
+  const refuse = (taken) => {
+    showError(nameField, "A live branch is named " + taken + ": give this one another name.");
+    name.select();
   };
-  name.addEventListener("input", () => taken(null));
   openDialog({ title: "Restore " + b.name, action: "Restore branch",
     body: [h("p", {}, "It comes back as the same branch at " + shortSHA(b.head) + ", with its conversation, reviews and linked issue. Its status is worked out again " +
       "against main, its environments are delivered and its jobs run."), nameField],
@@ -246,8 +181,7 @@ export function restoreDialog(path, at, b) {
       } catch (err) {
         if (err.code === "branch.not_found") return openRestored(path, at, b, err);
         if (err.code !== "branch.name_taken") throw err;
-        taken(wanted);
-        name.select();
+        refuse(wanted);
         throw Object.assign(err, { shown: true });
       }
     } });
@@ -256,8 +190,7 @@ export function restoreDialog(path, at, b) {
   // b itself, restored meanwhile, is no other branch: Restore opens it.
   api("GET", path + "/branches/" + encodeURIComponent(b.name)).then((live) => {
     if (live.id === b.id || name.value.trim() !== b.name) return;
-    taken(b.name);
-    name.select();
+    refuse(b.name);
   }, () => {});
 }
 
@@ -270,16 +203,8 @@ async function openRestored(path, at, b, err) {
   throw Object.assign(err, { message: "It is no longer archived: it was restored under another name, or deleted, meanwhile." });
 }
 
-// noneShown is what the list shows in place of its card when it has no branch to show: none archived yet, or none the
-// filters params name keep, of the archivedCount the repository has, with the way to clear them.
-function noneShown(params, archivedCount) {
-  if (!filterNames.some((n) => params.get(n))) {
-    return h("div", { class: "empty-centred" }, h("div", { class: "empty" }, h("span", { class: "empty-icon" }, icon("archive")),
-      h("h2", { class: "empty-title" }, "No archived branches"),
-      h("p", { class: "empty-description" }, "Archive a branch once its work is done. It leaves the active branches and stays here, with its conversation, changes, jobs and deliveries.")));
-  }
-  const of = archivedCount === undefined ? "." : " of the " + archivedCount.toLocaleString() + " archived " + (archivedCount === 1 ? "branch." : "branches.");
-  return h("div", { class: "empty-centred" }, h("div", { class: "empty" }, h("span", { class: "empty-icon" }, icon("search")),
-    h("h2", { class: "empty-title" }, "No archived branch matches"), h("p", { class: "empty-description" }, "Change or clear the filters to see more" + of),
-    h("button", { class: "btn", type: "button", onclick: () => go(listPath(Object.fromEntries(filterNames.map((n) => [n, ""]))), true) }, "Clear filters")));
-}
+// noneShown is what stands in place of the list when it has no branch to show: none that the filters keep of the archivedCount
+// there are, with the way to clear them, or none archived yet, and when one is, by policy.
+const noneShown = (isFiltered, policy, archivedCount) => (isFiltered
+  ? emptyCard("search", "No archived branch matches", noArchivedMatch(archivedCount), secondaryButton("Clear filters", { size: "m", onclick: () => go(listPath(Object.fromEntries(filterNames.map((name) => [name, ""]))), true) }))
+  : emptyCard("archive", "Nothing is archived", archivesWhen(policy), null, { tone: "success" }));

@@ -5,8 +5,8 @@
   "author": {
     "name": "Kfirs"
   },
-  "homepage": "https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/guides/claude-code.md",
-  "repository": "https://github.com/arikkfir-org/cobranch",
-  "license": "MIT",
+  "homepage": "https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/guides/claude-code.md",
+  "repository": "https://github.com/arikkfir/cobranch",
+  "license": "AGPL-3.0-only",
   "keywords": ["cobranch", "git", "ci", "code-review", "issues", "delivery"]
 }

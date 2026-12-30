@@ -1,7 +1,7 @@
 // Package markdown renders a repository's Markdown as GitHub-flavoured Markdown, into HTML that runs nothing and loads
 // nothing from outside the installation but images from other hosts, which the viewer's browser loads: code.Renderer,
 // which the code service renders Markdown files and READMEs with
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/code-browsing.mdx, "Markdown").
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/code-browsing.mdx, "Markdown").
 package markdown
 
 import (
@@ -265,7 +265,7 @@ func (r *Renderer) outside(img *html.Token, u *url.URL) bool {
 
 // link is where href, a link of doc, points: a URL of http, https or mailto as it is, at https when it names a host
 // alone; an anchor of the document with idPrefix; a path in the repository, relative to doc or from the root, at the
-// Console's page of it at doc's ref, its tree's when it ends in a slash; "" for anything else.
+// Console's page of it at doc's ref, its tree's when it ends in a slash, with the rest of href; "" for anything else.
 func (r *Renderer) link(href string, doc code.Document) string {
 	u, err := url.Parse(strings.TrimSpace(href))
 	switch {
@@ -300,10 +300,7 @@ func (r *Renderer) link(href string, doc code.Document) string {
 	if p != "" {
 		out += "/" + escape(p)
 	}
-	if u.Fragment != "" {
-		out += "#" + anchor(u.Fragment)
-	}
-	return out
+	return out + rest(u)
 }
 
 // organizationLink is where u, a path link of doc, a document of an organization's rather than of a repository's, such
@@ -319,16 +316,23 @@ func (r *Renderer) organizationLink(u *url.URL, doc code.Document) string {
 		}
 		out = r.console + "/" + url.PathEscape(doc.Org) + "/" + escape(p)
 	}
+	return out + rest(u)
+}
+
+// rest is what follows u's path, its query and its fragment, as they are written: the page there reads them, which may
+// name a file's lines or a message as well as a heading.
+func rest(u *url.URL) string {
+	out := ""
 	if u.RawQuery != "" {
 		out += "?" + u.RawQuery
 	}
 	if u.Fragment != "" {
-		out += "#" + anchor(u.Fragment)
+		out += "#" + u.EscapedFragment()
 	}
 	return out
 }
 
-// anchor is the id a fragment names in a document's HTML: with idPrefix.
+// anchor is the id a fragment of a link within a document names in its HTML: with idPrefix.
 func anchor(fragment string) string {
 	if strings.HasPrefix(fragment, idPrefix) {
 		return url.PathEscape(fragment)

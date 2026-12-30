@@ -70,7 +70,7 @@ func (r *artifactResolver) Access(ctx context.Context, obj *Artifact) (*Artifact
 		return nil, artifactFail(ctx, err, "artifact", "listing who reaches the artifact")
 	}
 	return &ArtifactAccess{RepositoryAccess: reach(access.RepositoryAccess), OrganizationAccess: reach(access.OrganizationAccess),
-		PublicAccess: publicReach(access.PublicAccess), Grants: nonNil(mapAll(access.Grants, artifactGrant))}, nil
+		PublicAccess: publicReach(access.PublicAccess), Grants: nonNil(mapAll(access.Grants, artifactGrant)), MemberCount: access.MemberCount, AgentCount: access.AgentCount}, nil
 }
 
 // CreateArtifact is the resolver for the createArtifact field.

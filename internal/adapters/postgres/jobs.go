@@ -6,7 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -19,7 +20,7 @@ import (
 
 // recordSettings stores, in the push's transaction, the /cobranch.yaml at each branch tip the push moves and at each
 // tag's commit, and names a tip's on its branch, which the jobs of that tip then read
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/jobs.mdx, "/cobranch.yaml").
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/jobs.mdx, "/cobranch.yaml").
 func recordSettings(ctx context.Context, q *queries.Queries, orgID uuid.UUID, push git.Push) error {
 	var files []queries.InsertSettingsFileParams
 	branches := make([]queries.SetBranchSettingsParams, 0, len(push.Settings))
@@ -128,8 +129,8 @@ func pushEvent(ctx context.Context, q *queries.Queries, event jobs.Event, u refU
 }
 
 // queueRuns queues, in the transaction of the change that caused e, a run of each job whose triggers match it, by
-// name, each with its job's annotation set on e's commit: Pending, or Failed with the reason when it can't run, and
-// answers the numbers of the runs it queued. Jobs come from e's branch's head for events on a branch, which must still
+// name, but for those that skip a push's change (jobsToRun), each with its job's annotation set on e's commit: Pending,
+// or Failed with the reason when it can't run, and answers the numbers of the runs it queued. Jobs come from e's branch's head for events on a branch, which must still
 // be e's commit, and from the default branch's head for tags, posted events and schedules, read under the
 // repository's run lock, so a change queued meanwhile is seen. The branches at e's commit get their status worked out
 // again, unless they wait for the push worker, which then does. An organization being deleted gets no run.
@@ -162,11 +163,12 @@ func queueRuns(ctx context.Context, q *queries.Queries, e jobs.Event) ([]int64, 
 	if err != nil {
 		return nil, err
 	}
+	triggered, skippedCount, err := jobsToRun(ctx, q, orgID, e, defined)
+	if err != nil {
+		return nil, err
+	}
 	var queuedRunNumbers []int64
-	for _, job := range defined {
-		if !job.Matches(e) {
-			continue
-		}
+	for _, job := range triggered {
 		number, err := queueRun(ctx, q, newRun{orgID: orgID, event: e, job: job, wait: wait, ceiling: main.Repository.Ceiling})
 		if err != nil {
 			return nil, err
@@ -175,10 +177,69 @@ func queueRuns(ctx context.Context, q *queries.Queries, e jobs.Event) ([]int64, 
 			queuedRunNumbers = append(queuedRunNumbers, number)
 		}
 	}
-	if len(queuedRunNumbers) == 0 {
+	if len(queuedRunNumbers) == 0 && skippedCount == 0 {
 		return nil, nil
 	}
 	return queuedRunNumbers, restatusAt(ctx, q, e.RepoID, e.SHA)
+}
+
+// jobsToRun picks the jobs of defined that e triggers, and counts those of them that skip a push's change instead, whose
+// annotations it sets.
+func jobsToRun(ctx context.Context, q *queries.Queries, orgID uuid.UUID, e jobs.Event, defined []jobs.Job) ([]jobs.Job, int, error) {
+	changedPaths, err := pushedPaths(ctx, q, e)
+	if err != nil {
+		return nil, 0, err
+	}
+	var triggered []jobs.Job
+	skippedCount := 0
+	for _, job := range defined {
+		switch {
+		case !job.Matches(e):
+		case e.Kind == jobs.EventPush && job.SkipsChange(changedPaths):
+			if err := skipRun(ctx, q, orgID, e, job.Name); err != nil {
+				return nil, 0, err
+			}
+			skippedCount++
+		default:
+			triggered = append(triggered, job)
+		}
+	}
+	return triggered, skippedCount, nil
+}
+
+// pushedPaths lists the paths that the change of a push's branch touches at the commit pushed: nil when they aren't
+// known, as once a push that came meanwhile moved the branch on or deleted it, or for another event.
+func pushedPaths(ctx context.Context, q *queries.Queries, e jobs.Event) ([]string, error) {
+	branch, isBranch := git.Branch(e.Ref)
+	if e.Kind != jobs.EventPush || !isBranch {
+		return nil, nil
+	}
+	row, err := q.ReviewedBranch(ctx, e.RepoID, branch)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && row.Head != e.SHA) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("reading the paths branch %s changes: %w", branch, err)
+	}
+	return row.ChangedPaths, nil
+}
+
+// summarySkipped is what a job's annotation says on a commit whose change touches none of the paths it runs for.
+const summarySkipped = "Skipped: the change touches none of its paths"
+
+// skipRun sets the annotation of the job of name Successful on e's commit, in place of a run that would have nothing
+// to check, so that a branch that main requires it of isn't held back, and queues the runs that follow it. What the job
+// or another principal said there already stands.
+func skipRun(ctx context.Context, q *queries.Queries, orgID uuid.UUID, e jobs.Event, name string) error {
+	jobID, err := jobPrincipal(ctx, q, orgID, e.RepoID, name)
+	if err != nil {
+		return err
+	}
+	in := code.AnnotationInput{Name: name, Status: code.AnnotationSuccessful, Summary: summarySkipped}
+	if _, created, err := lockAnnotation(ctx, q, jobID, orgID, e.RepoID, e.SHA, in); err != nil || !created {
+		return err
+	}
+	return annotationRuns(ctx, q, jobID, e.RepoID, e.SHA, name, code.AnnotationSuccessful)
 }
 
 // queueBranchRuns queues, in the transaction of the change that caused e, the runs e triggers on each live branch
@@ -327,7 +388,7 @@ func headPushedFromOutside(ctx context.Context, q *queries.Queries, repoID uuid.
 // waitsForMember reports whether work that follows a push by pusherID into the repository waits for a member to
 // start it: when the default branch's /cobranch.yaml leaves repository.outsidePushes at wait, and the pusher is
 // outside the organization, as pushedFromOutside tells
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/jobs.mdx, "The outside-push gate").
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/jobs.mdx, "The outside-push gate").
 func waitsForMember(ctx context.Context, q *queries.Queries, repoID, pusherID uuid.UUID) (bool, error) {
 	main, err := mainSettings(ctx, q, repoID)
 	if err != nil || main.Repository.OutsidePushes == jobs.OutsideRun {
@@ -477,6 +538,13 @@ func runAnnotation(ctx context.Context, q *queries.Queries, repoID uuid.UUID, qu
 	return code.AnnotationInput{Status: code.AnnotationPending, Summary: "Waits its turn in queue " + queue}, nil
 }
 
+// What a run's job's annotation says while the run runs, until its job says something itself.
+const (
+	summaryRunning = "Running"
+	// prefixCantStart leads why a queued run's start, or a running one's pod, hasn't started.
+	prefixCantStart = "Can't start yet: "
+)
+
 // annotationOfState is what a run's job's annotation says of a run that just reached state, for reason.
 func annotationOfState(state jobs.State, reason string) code.AnnotationInput {
 	switch state {
@@ -485,7 +553,7 @@ func annotationOfState(state jobs.State, reason string) code.AnnotationInput {
 	case jobs.StateWaiting:
 		return code.AnnotationInput{Status: code.AnnotationPending, Summary: capitalize(reason)}
 	case jobs.StateRunning:
-		return code.AnnotationInput{Status: code.AnnotationInProgress, Summary: "Running"}
+		return code.AnnotationInput{Status: code.AnnotationInProgress, Summary: summaryRunning}
 	case jobs.StateSucceeded:
 		return code.AnnotationInput{Status: code.AnnotationSuccessful, Summary: capitalize(reason)}
 	}
@@ -494,8 +562,9 @@ func annotationOfState(state jobs.State, reason string) code.AnnotationInput {
 
 // capitalize starts s with a capital letter, as an annotation's summary does.
 func capitalize(s string) string {
-	if s == "" {
+	first, size := utf8.DecodeRuneInString(s)
+	if size == 0 {
 		return s
 	}
-	return strings.ToUpper(s[:1]) + s[1:]
+	return string(unicode.ToUpper(first)) + s[size:]
 }

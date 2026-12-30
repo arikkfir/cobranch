@@ -3,6 +3,7 @@ package issues_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -71,8 +72,9 @@ func TestCreateAssignedToAnAgent(t *testing.T) {
 	t.Parallel()
 	f := newAgentFixture(t)
 	got := f.create(t, f.max, issues.Input{Title: "Fix the login", Description: "It **fails**.", AssigneeID: f.builder.ID, RepositoryID: f.website.ID})
-	if got.Assignee == nil || !got.Assignee.IsAgent || got.Task == nil || got.Task.Number != 1 || got.Task.State != agents.TaskQueued {
-		t.Fatalf("Create = assignee %+v, task %+v; want Builder and task 1, queued", got.Assignee, got.Task)
+	if got.Assignee == nil || !got.Assignee.IsAgent || got.Task == nil || got.Task.Number != 1 || got.Task.State != agents.TaskQueued ||
+		got.Status != issues.StatusInProgress {
+		t.Fatalf("Create = assignee %+v, task %+v, status %s; want Builder and task 1, queued, in progress", got.Assignee, got.Task, got.Status)
 	}
 	task := f.task(t, 1)
 	want := agents.Task{Kind: issues.KindPlanTask, IssueID: got.ID, Title: "Plan ACME-1 Fix the login", RepoID: f.website.ID, SHA: websiteHead}
@@ -145,6 +147,69 @@ func TestAssignAnAgent(t *testing.T) {
 			if task.Title != tt.title || (tt.instructions != "" && !strings.HasSuffix(task.Instructions, tt.instructions)) ||
 				len([]rune(task.Instructions)) > agents.MaxInstructions {
 				t.Errorf("task = %q, %d characters of instructions; want %q ending %q", task.Title, len([]rune(task.Instructions)), tt.title, tt.instructions)
+			}
+		})
+	}
+}
+
+// statusChanges are the changes of its status that the issue's activity says.
+func (f *agentFixture) statusChanges(t *testing.T, issue issues.Issue) []issues.Change {
+	t.Helper()
+	events, err := f.service.Activity(context.Background(), f.max, f.acme.ID, issue.Number)
+	if err != nil {
+		t.Fatalf("Activity: %v", err)
+	}
+	var out []issues.Change
+	for _, e := range events {
+		for _, c := range e.Changes {
+			if c.Field == "status" {
+				out = append(out, c)
+			}
+		}
+	}
+	return out
+}
+
+// TestHandingOverStartsProgress moves an issue in Backlog or Todo to In progress as it is handed to an agent, whose work
+// starts then, and leaves every other.
+func TestHandingOverStartsProgress(t *testing.T) {
+	t.Parallel()
+	todo := issues.StatusTodo
+	tests := []struct {
+		name string
+		// from is the issue's status before, and status the one the assignment sets, nil for none.
+		from   issues.Status
+		status *issues.Status
+		// person is whether the issue is assigned to a person, not to the agent.
+		person bool
+		want   issues.Status
+		// changes are the changes of status that its activity says.
+		changes []issues.Change
+	}{
+		{name: "from Backlog", from: issues.StatusBacklog, want: issues.StatusInProgress, changes: []issues.Change{{Field: "status", From: "backlog", To: "in_progress"}}},
+		{name: "from Todo", from: issues.StatusTodo, want: issues.StatusInProgress, changes: []issues.Change{{Field: "status", From: "todo", To: "in_progress"}}},
+		{name: "as it opens again", from: issues.StatusCanceled, status: &todo, want: issues.StatusInProgress, changes: []issues.Change{{Field: "status", From: "canceled", To: "in_progress"}}},
+		{name: "in progress, as a change says Todo", from: issues.StatusInProgress, status: &todo, want: issues.StatusInProgress},
+		{name: "from Blocked", from: issues.StatusBlocked, want: issues.StatusBlocked},
+		{name: "in review", from: issues.StatusInReview, want: issues.StatusInReview},
+		{name: "while it is closed", from: issues.StatusDelivered, want: issues.StatusDelivered},
+		{name: "to a person", from: issues.StatusBacklog, person: true, want: issues.StatusBacklog},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newAgentFixture(t)
+			created := f.create(t, f.max, issues.Input{Title: "Fix", Status: tt.from, RepositoryID: f.website.ID})
+			id := f.builder.ID
+			if tt.person {
+				id = f.olivia.ID
+			}
+			got := f.update(t, created, issues.Patch{AssigneeID: &id, Status: tt.status})
+			if got.Status != tt.want || got.StatusOrigin != issues.StatusOriginHand {
+				t.Errorf("status = %s by %s; want %s by hand", got.Status, got.StatusOrigin, tt.want)
+			}
+			if changes := f.statusChanges(t, created); !slices.Equal(changes, tt.changes) {
+				t.Errorf("its activity says %+v; want %+v", changes, tt.changes)
 			}
 		})
 	}

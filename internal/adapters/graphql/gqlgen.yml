@@ -74,8 +74,11 @@ models:
       spend: { resolver: true }
       conversation: { resolver: true }
       attention: { resolver: true }
+      today: { resolver: true }
+      repositoryStandings: { resolver: true }
       activity: { resolver: true }
       overview: { resolver: true }
+      settingsSummary: { resolver: true }
   Issue:
     fields:
       activity: { resolver: true }
@@ -97,6 +100,11 @@ models:
     fields:
       issue: { resolver: true }
       description: { resolver: true }
+  # code.go's, which knows the read its issues come with.
+  CommitBranch:
+    model: cobranch.dev/internal/adapters/graphql.CommitBranch
+    fields:
+      issues: { resolver: true }
   # jobs.go's, which knows the repository its logs resolve from.
   Run:
     model: cobranch.dev/internal/adapters/graphql.Run
@@ -128,6 +136,8 @@ models:
       branches: { resolver: true }
       branch: { resolver: true }
       mergeQueue: { resolver: true }
+      standing: { resolver: true }
+      statistics: { resolver: true }
       archivedBranches: { resolver: true }
       archivedBranch: { resolver: true }
       numberedBranch: { resolver: true }
@@ -137,6 +147,7 @@ models:
       review: { resolver: true }
       tags: { resolver: true }
       tree: { resolver: true }
+      writtenOverview: { resolver: true }
       treeCommits: { resolver: true }
       paths: { resolver: true }
       blame: { resolver: true }

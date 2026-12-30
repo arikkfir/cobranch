@@ -31,6 +31,8 @@ type Code interface {
 	FollowBranches(ctx context.Context, v code.Viewer, repoID uuid.UUID) (<-chan []code.Branch, error)
 	Branch(ctx context.Context, v code.Viewer, repoID uuid.UUID, name string) (code.Branch, error)
 	FollowBranch(ctx context.Context, v code.Viewer, repoID uuid.UUID, name string) (<-chan code.Branch, error)
+	WrittenOverview(ctx context.Context, v code.Viewer, repoID uuid.UUID) (code.WrittenOverview, error)
+	FollowWrittenOverview(ctx context.Context, v code.Viewer, orgID, repoID uuid.UUID) (<-chan code.WrittenOverview, error)
 	MergeQueue(ctx context.Context, v code.Viewer, repoID uuid.UUID) (code.MergeQueue, error)
 	FollowMergeQueue(ctx context.Context, v code.Viewer, repoID uuid.UUID) (<-chan code.MergeQueue, error)
 	History(ctx context.Context, v code.Viewer, repoID uuid.UUID, q code.HistoryQuery) (code.Page, error)
@@ -75,6 +77,8 @@ type Code interface {
 	ArchivedBranchDiffCounts(ctx context.Context, v code.Viewer, repoID, id uuid.UUID) (code.DiffCounts, error)
 	ArchivedBranchDeliveries(ctx context.Context, v code.Viewer, repoID, id uuid.UUID, kinds []code.DeliveryKind, before int64,
 		limit int) (code.DeliveryPage, error)
+	FollowArchivedBranchDeliveries(ctx context.Context, v code.Viewer, repoID, id uuid.UUID, kinds []code.DeliveryKind, before int64,
+		limit int) (<-chan code.DeliveryPage, error)
 	ArchivedBranches(ctx context.Context, v code.Viewer, repoID uuid.UUID, filter code.ArchivedFilter, before code.ArchivedCursor, limit int) (code.ArchivedPage, error)
 	FollowArchivedBranches(ctx context.Context, v code.Viewer, repoID uuid.UUID, filter code.ArchivedFilter, before code.ArchivedCursor, limit int) (<-chan code.ArchivedPage, error)
 	Runs(ctx context.Context, v code.Viewer, repoID uuid.UUID, q code.RunsQuery) (code.RunPage, error)
@@ -152,14 +156,13 @@ func person(p code.Person) Person {
 	return Person{Name: p.Name, Email: p.Email, At: p.At.UTC(), Zone: p.Zone, Principal: principal(p.Principal)}
 }
 
-// commit is c as the API shows it, with its annotations and reviews; a list's commits come without their pushes.
+// commit is c as the API shows it, with its annotations and reviews; a list's commits come without their pushes, and
+// commitsWithIssues adds what its branches work on.
 func commit(c code.Commit) Commit {
 	out := Commit{Sha: c.SHA, Tree: c.Tree, Parents: nonNil(c.Parents), Message: c.Message, Author: person(c.Author),
 		Committer: person(c.Committer), Signature: c.Signature, Annotations: mapAll(c.Annotations, annotation),
 		Reviews: mapAll(c.Reviews, review)}
-	if c.Branch != nil {
-		out.Branch = &CommitBranch{Id: c.Branch.ID, Name: c.Branch.Name, Archived: c.Branch.Archived}
-	}
+	out.Branch, out.Landing = commitBranch(c.Branch), commitLanding(c.Landing)
 	return out
 }
 
@@ -211,9 +214,7 @@ func branch(b code.Branch) Branch {
 	if b.SettingsError != "" {
 		out.SettingsError = &b.SettingsError
 	}
-	if p := b.ArchivePolicy; p != nil {
-		out.ArchivePolicy = &ArchivePolicy{MergedAfterSeconds: p.MergedAfterSeconds, InactiveAfterSeconds: p.InactiveAfterSeconds}
-	}
+	out.ArchivePolicy = archivePolicy(b.ArchivePolicy)
 	if b.ReviewTasks != nil {
 		tasks := make([]ReviewTask, 0, len(b.ReviewTasks))
 		for _, t := range b.ReviewTasks {
@@ -229,6 +230,7 @@ func branch(b code.Branch) Branch {
 		ended := autoMergeEnded(*b.AutoMergeEnded)
 		out.AutoMergeEnded = &ended
 	}
+	out.Stops = branchStops(b.Stops)
 	return out
 }
 
@@ -238,6 +240,14 @@ const (
 	checkRetired   code.CheckKind = "changes_requested"
 	checkRetiredAI code.CheckKind = "ai"
 )
+
+// archivePolicy is p as the API shows it: nil for none, whether none applies or main's /cobranch.yaml doesn't parse.
+func archivePolicy(p *code.ArchivePolicy) *ArchivePolicy {
+	if p == nil {
+		return nil
+	}
+	return &ArchivePolicy{MergedAfterSeconds: p.MergedAfterSeconds, InactiveAfterSeconds: p.InactiveAfterSeconds}
+}
 
 // check is one of a branch's checks as the API shows it, each field only where its kind has it.
 func check(c code.Check) BranchCheck {
@@ -466,7 +476,11 @@ func (a api) ListCommits(ctx context.Context, req ListCommitsRequestObject) (Lis
 		pages, err := a.code.FollowHistory(ctx, v, repo.ID, q)
 		return pages, historyFail(err)
 	}, func(page code.Page) (ListCommitsResponseObject, bool, error) {
-		return historyAnswer(req.Params.IfNoneMatch, q, page)
+		commits, err := a.commitsWithIssues(ctx, v, repo, page.Commits)
+		if err != nil {
+			return nil, false, err
+		}
+		return historyAnswer(req.Params.IfNoneMatch, q, page, commits)
 	})
 }
 
@@ -481,11 +495,11 @@ func historyFail(err error) error {
 	return codeFail(err)
 }
 
-// historyAnswer is a page of the history q asks for as a read answers it, with the link to its next page: 304, which
-// it says, while tag names it.
-func historyAnswer(tag *IfNoneMatch, q code.HistoryQuery, page code.Page) (ListCommitsResponseObject, bool, error) {
+// historyAnswer is a page of the history q asks for, with its commits as the API shows them, as a read answers it, with
+// the link to its next page: 304, which it says, while tag names it.
+func historyAnswer(tag *IfNoneMatch, q code.HistoryQuery, page code.Page, commits []Commit) (ListCommitsResponseObject, bool, error) {
 	out := ListCommits200JSONResponse{}
-	out.Body.Commits, out.Body.Total = mapAll(page.Commits, commit), page.Total
+	out.Body.Commits, out.Body.Total = commits, page.Total
 	if page.Next != "" {
 		next := url.Values{"branch": {q.Branch}, "cursor": {page.Next}}
 		if q.Ref != "" {
@@ -559,7 +573,7 @@ func bodyTag(kind string, body any, link *string) (string, error) {
 	return `"` + hex.EncodeToString(sum[:16]) + `"`, nil
 }
 
-// GetCommit answers one of the repository's commits, with the push that first brought it.
+// GetCommit answers one of the repository's commits, with the push that first brought it and how it came into main.
 func (a api) GetCommit(ctx context.Context, req GetCommitRequestObject) (GetCommitResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
@@ -573,7 +587,11 @@ func (a api) GetCommit(ctx context.Context, req GetCommitRequestObject) (GetComm
 	if err != nil {
 		return nil, fail(err, "commit")
 	}
-	out := commit(c)
+	commits, err := a.commitsWithIssues(ctx, v, repo, []code.Commit{c})
+	if err != nil {
+		return nil, err
+	}
+	out := commits[0]
 	out.Push = &Push{Id: p.ID, Pusher: principal(p.Pusher), Transport: PushTransport(p.Transport), At: p.At.UTC(), Branches: nonNil(p.Branches)}
 	return GetCommit200JSONResponse(out), nil
 }

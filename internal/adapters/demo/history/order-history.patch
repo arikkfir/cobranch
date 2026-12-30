@@ -1,0 +1,47 @@
+Subject: Remember the orders a browser placed
+
+The page has no accounts, so an order stays in the browser that placed it.
+
+diff --git a/src/orders.js b/src/orders.js
+new file mode 100644
+index 0000000..a68bef9
+--- /dev/null
++++ b/src/orders.js
+@@ -0,0 +1,14 @@
++// The orders a browser remembers, newest first, so a customer finds what they ordered before.
++
++const key = 'orders';
++
++/** remember keeps an order's lines, with when it was placed. */
++export function remember(lines, placedAt = new Date(), storage = globalThis.localStorage) {
++  const orders = [{ placedAt: placedAt.toISOString(), lines }, ...history(storage)];
++  storage.setItem(key, JSON.stringify(orders));
++}
++
++/** history lists the orders this browser placed, newest first. */
++export function history(storage = globalThis.localStorage) {
++  return JSON.parse(storage.getItem(key));
++}
+diff --git a/src/orders.test.js b/src/orders.test.js
+new file mode 100644
+index 0000000..de3eda9
+--- /dev/null
++++ b/src/orders.test.js
+@@ -0,0 +1,17 @@
++import assert from 'node:assert/strict';
++import test from 'node:test';
++
++import { history, remember } from './orders.js';
++
++/** shelf is a localStorage that lives as long as one test. */
++function shelf() {
++  const items = new Map();
++  return { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => items.set(key, value) };
++}
++
++test('the newest order comes first', () => {
++  const storage = shelf();
++  remember([{ price: 1895, count: 1 }], new Date('2026-05-04T09:00:00Z'), storage);
++  remember([{ price: 2450, count: 2 }], new Date('2026-05-11T09:00:00Z'), storage);
++  assert.deepEqual(history(storage).map((order) => order.placedAt), ['2026-05-11T09:00:00.000Z', '2026-05-04T09:00:00.000Z']);
++});

@@ -156,6 +156,42 @@ func (q *Queries) DrivePlans(ctx context.Context, driveID uuid.UUID) ([]DrivePla
 	return items, nil
 }
 
+const driveQuestions = `-- name: DriveQuestions :many
+SELECT d.issue_id, left(m.body, $1::integer)::text AS question
+FROM drives d
+JOIN LATERAL (SELECT t.thread_id FROM agent_tasks t WHERE t.drive_id = d.id AND t.thread_id IS NOT NULL ORDER BY t.number DESC LIMIT 1) t ON true
+JOIN LATERAL (SELECT c.body FROM chat_messages c WHERE c.thread_id = t.thread_id AND c.author_id = d.agent_id AND c.deleted_at IS NULL
+    ORDER BY c.created_at DESC, c.id DESC LIMIT 1) m ON true
+WHERE d.issue_id = ANY ($2::uuid[]) AND d.state = 'needs_you' AND d.needs = 'answer'
+`
+
+type DriveQuestionsRow struct {
+	IssueID  uuid.UUID
+	Question string
+}
+
+// DriveQuestions finds, for the live drives of the issues issue_ids names that need an answer, the first question_length
+// characters of what each one's agent last wrote in the thread that IssueDrive names.
+func (q *Queries) DriveQuestions(ctx context.Context, questionLength int32, issueIDs []uuid.UUID) ([]DriveQuestionsRow, error) {
+	rows, err := q.db.Query(ctx, driveQuestions, questionLength, issueIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DriveQuestionsRow
+	for rows.Next() {
+		var i DriveQuestionsRow
+		if err := rows.Scan(&i.IssueID, &i.Question); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const endDrive = `-- name: EndDrive :one
 UPDATE drives SET state = 'ended', needs = NULL, paused_at = NULL, paused_by = NULL, ended_at = now(), end_reason = $1::text, updated_at = now()
 WHERE issue_id = $2 AND state <> 'ended'
@@ -237,7 +273,8 @@ SELECT d.id, d.org_id, d.issue_id, d.agent_id, d.assigned_by, d.state, d.needs, 
     (SELECT th.thread_id FROM agent_tasks th WHERE th.drive_id = d.id AND th.thread_id IS NOT NULL ORDER BY th.number DESC LIMIT 1) AS thread_id,
     nv.number AS notes_head, coalesce(left(nv.body, $1::integer), '')::text AS notes_body,
     EXISTS (SELECT 1 FROM issue_artifacts ia WHERE ia.issue_id = d.issue_id AND ia.artifact_id = d.notes_id) AS notes_attached,
-    coalesce((SELECT max(nt.number) FROM artifact_versions w JOIN agent_tasks nt ON nt.id = w.task_id WHERE w.artifact_id = d.notes_id AND nt.drive_id = d.id), 0)::bigint AS notes_task_number
+    coalesce((SELECT max(nt.number) FROM artifact_versions w JOIN agent_tasks nt ON nt.id = w.task_id WHERE w.artifact_id = d.notes_id AND nt.drive_id = d.id), 0)::bigint AS notes_task_number,
+    (SELECT coalesce(sum(s.cost), 0) FROM agent_tasks st JOIN task_spend s ON s.task_id = st.id WHERE st.drive_id = d.id)::bigint AS spent
 FROM drives d JOIN principals ag ON ag.id = d.agent_id
 LEFT JOIN principals asg ON asg.id = d.assigned_by LEFT JOIN principals ps ON ps.id = d.paused_by
 LEFT JOIN agent_tasks t ON t.drive_id = d.id AND t.number = (SELECT max(n.number) FROM agent_tasks n WHERE n.drive_id = d.id)
@@ -263,12 +300,13 @@ type IssueDriveRow struct {
 	NotesBody        string
 	NotesAttached    bool
 	NotesTaskNumber  int64
+	Spent            int64
 }
 
 // IssueDrive finds the newest drive of an issue, an ended one too, with the names of its agent, its assigner and who
 // paused it, its newest task, null for none, the thread that the newest of its tasks that talk in one talks in, and its
 // notes as they are, null for none: the first notes_length characters of what they say, whether they are on the issue, and
-// the number of the last task that wrote them, 0 for none.
+// the number of the last task that wrote them, 0 for none; and what the calls of all of its tasks cost.
 func (q *Queries) IssueDrive(ctx context.Context, notesLength int32, issueID uuid.UUID) (IssueDriveRow, error) {
 	row := q.db.QueryRow(ctx, issueDrive, notesLength, issueID)
 	var i IssueDriveRow
@@ -303,6 +341,7 @@ func (q *Queries) IssueDrive(ctx context.Context, notesLength int32, issueID uui
 		&i.NotesBody,
 		&i.NotesAttached,
 		&i.NotesTaskNumber,
+		&i.Spent,
 	)
 	return i, err
 }

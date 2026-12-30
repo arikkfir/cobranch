@@ -1,53 +1,97 @@
-// Dialogs a page opens over the scrim (B's Dialog): a title with a close button, the fields or the question, and the
-// actions in the footer, the one that does it last. Escape, the close button, Cancel and a click on the scrim close
-// it; what failed shows in a banner at the top of its body, unless its fields already show it, and the dialog stays
-// open to try again.
+// The dialogs a page opens: this opens the Dialog that lib/ui/overlay.js draws, runs what its action does, and takes it
+// off the page once it closes. Escape, the x, Cancel and a press on the scrim close one, but not what shows a secret once.
 
 import { h } from "./dom.js";
-import { failure } from "./forms.js";
-import { icon } from "./icons.js";
+import { closeMenu } from "./menu.js";
+import { showBusy, showReady } from "./ui/actions.js";
+import { copyField } from "./ui/forms.js";
+import { dialog, dialogNote } from "./ui/overlay.js";
 
-let dialogCount = 0; // numbers the dialogs, for the ids their labels and forms refer to
+// firstStops are where the focus starts in a dialog in which nothing asks for it: its first field, the first thing that it
+// lists, the name of the first it is to list, or the first of its actions, which does nothing yet.
+const firstStops = [".dialog-body :is(input, select, textarea):enabled", ".dialog-rows a", ".dialog-add input", ".dialog-actions > button"];
 
-// openDialog opens a dialog titled title over the page, holding body (its fields, or a sentence for a question), whose
-// action button, labelled action and in the danger style when danger is set, calls submit once the fields are valid;
-// once submit's promise resolves the dialog closes, and when it fails the dialog shows why, in its banner unless the
-// error is marked shown (a field that says what is wrong with it). Without an action it only
-// shows body, and its one button closes it. lead, when given, is a ghost action at the footer's start, away from the
-// others. It answers the dialog,
-// which fires close when it goes, done or cancelled, and then leaves the page.
-export function openDialog({ title, body, action, danger, submit, lead }) {
-  const id = "dialog-" + ++dialogCount;
-  const error = failure();
-  const close = () => el.close();
-  const button = action ? h("button", { class: "btn " + (danger ? "btn-danger" : "btn-primary"), type: "submit", form: id + "-form" }, action) : null;
-  const form = h("form", { id: id + "-form", class: "dialog-body", onsubmit: async (e) => {
-    e.preventDefault();
-    button.disabled = true;
-    error.el.hidden = true;
-    try {
-      await submit();
-      close();
-    } catch (err) {
-      if (!err.shown) error.fail(err);
-      button.disabled = false;
-    }
-  } }, error.el, body);
-  const el = h("dialog", { class: "dialog", "aria-labelledby": id + "-title", onclose: () => el.remove(),
-    onclick: (e) => { if (e.target === el) close(); } },
-  h("header", { class: "dialog-header" }, h("h2", { class: "dialog-title", id: id + "-title" }, title),
-    h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": "Close", title: "Close", onclick: close }, icon("x"))),
-  form,
-  h("footer", { class: "dialog-footer" }, lead ? h("div", { class: "dialog-footer-lead" }, lead) : null,
-    h("button", { class: "btn", type: "button", onclick: close }, action ? "Cancel" : "Close"), button));
+// showDialog shows el, a dialog, over the page, with the focus on what asks for it, else on the first of firstStops.
+// What is open over the page closes, and the dialog does as Back or Forward takes its viewer to another page, unless only its button closes it, or isBusy answers that its action runs. It answers el,
+// which fires close as it goes, and then leaves the page.
+export function showDialog(el, isBusy = () => false) {
+  closeMenu();
+  const shown = new AbortController(), address = pageAddress();
+  // A link to a fragment of the page fires popstate too, and leaves its reader where they are.
+  if (el.getAttribute("closedby") !== "none") window.addEventListener("popstate", () => { if (pageAddress() !== address && !isBusy()) el.close(); }, { signal: shown.signal });
+  el.addEventListener("close", () => {
+    shown.abort();
+    el.remove();
+  });
   document.body.append(el);
   el.showModal();
+  if (!el.querySelector("[autofocus]")) firstStops.map((stop) => el.querySelector(stop)).find(Boolean)?.focus();
   return el;
 }
 
-// dialog opens a dialog of body whose action, label in the button's tone (btn-primary or btn-danger), runs act.
-export const dialog = (title, body, label, tone, act) => openDialog({ title, body, action: label, danger: tone === "btn-danger", submit: act });
+const pageAddress = () => location.pathname + location.search;
 
-// ask asks before a step that can't be undone, with a Danger button that takes it (act), and resolves once the dialog
-// closes, done or cancelled.
-export const ask = (title, text, label, act) => new Promise((resolve) => dialog(title, [h("p", {}, text)], label, "btn-danger", act).addEventListener("close", resolve));
+// dialogLink are the attributes of a link to href, the address that shows a dialog over a page of its own. Pressed, it has
+// open show the dialog over this page instead, and leaves another tab to the browser.
+export const dialogLink = (href, open) => ({ href, onclick: (e) => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault();
+  open();
+} });
+
+// openDialog opens a dialog of the rest, as dialog takes it (lib/ui/overlay.js), whose action calls submit once its
+// fields are valid. It closes once submit's promise is kept. When that fails it stays, to try again, and says why over
+// its body, unless the error is marked shown: a field then says what is wrong with it. question, where given, answers what
+// the x, Escape and a press on the scrim ask before what was written goes, the title, the text and the button that ask
+// takes, or nothing while there is nothing to lose. They do nothing while the action runs, and neither does Back.
+export function openDialog({ submit, question, ...drawn }) {
+  let isBusy = false;
+  const leave = async () => {
+    if (isBusy) return;
+    const asked = question();
+    let isLeft = !asked;
+    if (asked) await ask(...asked, async () => { isLeft = true; });
+    if (isLeft) el.close();
+  };
+  const { el, form, button, refusal } = dialog({ ...drawn, ...(question ? { leave } : {}) });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    isBusy = true;
+    showBusy(button);
+    refusal.el.hidden = true;
+    try {
+      await submit();
+      el.close();
+    } catch (err) {
+      if (!err.shown) refusal.fail(err);
+      showReady(button);
+      isBusy = false;
+    }
+  });
+  return showDialog(el, () => isBusy);
+}
+
+// showOnce shows a secret that Cobranch never shows again: value, which name says what it is, to copy, under text, and over
+// note where there is more to say. It stays until its reader says that they copied it, so nothing else closes it, and opens
+// on Copy rather than on that.
+export function showOnce({ title, text, value, name, note }) {
+  const field = copyField(value, { name });
+  field.querySelector("button").setAttribute("autofocus", "");
+  return showDialog(dialog({ title, body: [h("p", {}, text), field, note ? dialogNote(note) : null], done: "I copied it" }).el);
+}
+
+// giveSecret opens a dialog of the rest, as openDialog takes it, whose action has give ask the API for something with a new
+// secret. Then it shows that secret, as shownOf draws the API's answer for showOnce, over the page drawn again by refresh:
+// also when the dialog was closed before the API answered, since nobody else ever sees it.
+export function giveSecret({ give, shownOf, refresh, ...drawn }) {
+  const asking = openDialog({ ...drawn, submit: async () => {
+    const given = await give();
+    asking.close();
+    showOnce(shownOf(given));
+    refresh().catch(() => {}); // the page follows what it lists, so a draw that fails here comes once the secret is copied
+  } });
+}
+
+// ask asks title before a step that can't be undone, says in text what goes, and takes the step (act) once its button,
+// named label, is pressed. It resolves once the dialog closes, done or cancelled.
+export const ask = (title, text, label, act) => new Promise((resolve) => openDialog({ title, body: h("p", {}, text), action: label, danger: true, submit: act }).addEventListener("close", resolve));

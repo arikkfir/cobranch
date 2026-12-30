@@ -1,0 +1,17 @@
+Subject: Follow the visitor's dark mode
+
+diff --git a/styles.css b/styles.css
+index 409cb4d..fafb6b9 100644
+--- a/styles.css
++++ b/styles.css
+@@ -7,3 +7,10 @@ body {
+ .boxes li {
+   padding: 0.5rem 0;
+ }
++
++@media (prefers-color-scheme: dark) {
++  body {
++    background: #1c1b1a;
++    color: #f2efe9;
++  }
++}

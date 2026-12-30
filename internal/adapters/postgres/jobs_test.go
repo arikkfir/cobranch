@@ -155,6 +155,54 @@ func TestGitStoreQueuesRuns(t *testing.T) {
 	f.checkQueued(t)
 }
 
+// pathsFile is a /cobranch.yaml of a job that runs for Go files, one that follows it, and one that runs for every push.
+const pathsFile = `jobs:
+  ci/go:
+    on: {push: {paths: ["**/*.go"]}}
+    script: make
+  ci/all:
+    on: {push: }
+    script: make all
+  report:
+    on: {annotation: {names: [ci/go]}}
+    script: make report
+`
+
+// TestGitStoreSkipsRunsByPaths checks that a push runs a job that names paths only when the branch's change touches one,
+// and that a job it skips passes, setting off what follows it.
+func TestGitStoreSkipsRunsByPaths(t *testing.T) {
+	t.Parallel()
+	const skipped = "successful: " + summarySkipped + " by ci/go"
+	tests := []struct {
+		name     string
+		paths    []string
+		wantRuns []string
+		wantNote string
+	}{
+		{name: "a path it names", paths: []string{"README.md", "cmd/main.go"}, wantRuns: []string{"#1 ci/all main@a queued", "#2 ci/go main@a queued"},
+			wantNote: "pending: Queued by ci/go"},
+		{name: "none it names", paths: []string{"README.md"}, wantRuns: []string{"#1 report main@a queued", "#2 ci/all main@a queued"}, wantNote: skipped},
+		{name: "no files", paths: []string{}, wantRuns: []string{"#1 report main@a queued", "#2 ci/all main@a queued"}, wantNote: skipped},
+		{name: "files that aren't known", wantRuns: []string{"#1 ci/all main@a queued", "#2 ci/go main@a queued"}, wantNote: "pending: Queued by ci/go"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newJobsFixture(t)
+			push := pushOf(f.website.ID, f.olivia, "pack-1", []git.RefUpdate{{Name: "refs/heads/main", Old: git.ZeroSHA, New: shaA}},
+				commit(shaA, person("Olivia", "olivia@example.com")))
+			push.Changes = []git.Change{{Branch: "main", Paths: tt.paths}}
+			f.push(t, push, tip(t, "main", "blob-1", pathsFile))
+			if got := f.runs(t, f.website.ID); !slices.Equal(got, tt.wantRuns) {
+				t.Errorf("runs = %q, want %q", got, tt.wantRuns)
+			}
+			if got := f.note(t, f.website.ID, shaA, "ci/go"); got != tt.wantNote {
+				t.Errorf("ci/go's annotation = %q, want %q", got, tt.wantNote)
+			}
+		})
+	}
+}
+
 // checkQueued checks what TestGitStoreQueuesRuns's pushes left beside the runs: the jobs' annotations, their
 // principals, and the recorded files.
 func (f *jobsFixture) checkQueued(t *testing.T) {
@@ -485,6 +533,38 @@ func TestCodeStoreFiltersRuns(t *testing.T) {
 	list, err := f.c.Runs(t.Context(), repo, code.RunsQuery{Limit: 10})
 	if err != nil || len(list) != 2 || list[0].CausedBy == nil || list[0].CausedBy.ID != f.nia || list[0].CausedBy.Kind != "user" {
 		t.Errorf("Runs() = %+v, %v, want #2 caused by Nia, who pushed it", list, err)
+	}
+}
+
+// A repository's runs stand as those that haven't ended, whenever they were queued, and those that ended in the last 24
+// hours; another repository's count nowhere.
+func TestCodeStoreCountsRunsByState(t *testing.T) {
+	t.Parallel()
+	f := newJobsFixture(t)
+	repo := f.website.ID
+	f.pushTwoRuns(t) // #1 queued, #2 waiting
+	ended := func(state string, hours int) string {
+		return fmt.Sprintf("('%s', now() - interval '%d hours')", state, hours)
+	}
+	if _, err := f.pool.Exec(t.Context(), `INSERT INTO job_runs (id, org_id, repo_id, number, job_id, sha, ref, trigger, definition, state, reason, attempt, ended_at)
+		SELECT gen_random_uuid(), r.org_id, r.repo_id, r.number + 1 + row_number() OVER (), r.job_id, r.sha, r.ref, r.trigger, r.definition, n.state, '', 1, n.ended_at
+		FROM job_runs r CROSS JOIN (VALUES ('running', NULL::timestamptz), `+
+		strings.Join([]string{ended("succeeded", 1), ended("succeeded", 23), ended("succeeded", 25), ended("failed", 2), ended("failed", 240),
+			ended("cancelled", 3), ended("cancelled", 4)}, ", ")+`) AS n (state, ended_at) WHERE r.repo_id = $1 AND r.number = 1`, repo); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name string
+		repo uuid.UUID
+		want code.RunCounts
+	}{
+		{name: "website", repo: repo, want: code.RunCounts{WaitingCount: 1, QueuedCount: 1, RunningCount: 1, SucceededCount: 2, FailedCount: 1, CancelledCount: 2}},
+		{name: "a repository without runs", repo: f.secret.ID},
+	}
+	for _, tt := range tests {
+		if got, err := f.c.RunCounts(t.Context(), tt.repo); err != nil || got != tt.want {
+			t.Errorf("%s: RunCounts() = %+v, %v; want %+v", tt.name, got, err, tt.want)
+		}
 	}
 }
 

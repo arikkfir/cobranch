@@ -1,5 +1,5 @@
 # Agents' work on issues: a drive for each assignment of an issue to an agent, with the plans it posts and the answers
-# people give them (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issues.mdx).
+# people give them (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issues.mdx).
 
 extend type Organization {
   "The drive of one of the organization's issues, by the issue's number: the newest one, one that ended too. Null for an issue no agent was ever assigned; takes issues.read on the issue."
@@ -73,6 +73,8 @@ type Drive {
   plans: [DrivePlan!]!
   "What its agent last wrote of its work; null until it did, and once their artifact was deleted."
   notes: DriveNotes
+  "What the calls of all of its tasks cost so far, ended ones too and those the viewer doesn't read, in US dollars such as 3.10."
+  spentUSD: String!
   createdAt: Time!
   updatedAt: Time!
   "Counts its changes from 1."

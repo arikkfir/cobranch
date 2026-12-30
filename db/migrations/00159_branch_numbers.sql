@@ -1,6 +1,6 @@
 -- Branch numbers: every branch has a running number in its repository, given when it is created and kept for good, live
 -- or archived, whatever its name becomes: kfirs/website#412
--- (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/branch-numbers.mdx).
+-- (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/branch-numbers.mdx).
 -- +goose Up
 
 -- The last number a repository gave a branch, which the next one's transaction increments: numbers are never shared or

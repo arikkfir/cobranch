@@ -1,0 +1,732 @@
+/* Data: what a page counts, and what goes through it stop by stop, one class for each component of the section Data on
+   the Components page of the design's Figma file (docs/cobranch/designs/flow.mdx), which the builders of lib/ui/data.js
+   draw. Each block names its Figma component. */
+
+/* Line stop, by its state: what fills its disc, what its icon and its word are drawn in, and the line that leads on from
+   it, in ink once it is done. */
+.line-stop { --stop-ground: transparent; --stop-glyph: var(--color-fg-on-solid); --stop-word: var(--color-fg-default); --stop-line: var(--color-border-strong); }
+.line-stop-done { --stop-ground: var(--color-bg-inverse); --stop-glyph: var(--color-fg-inverse); --stop-line: var(--color-bg-inverse); }
+.line-stop-live { --stop-ground: var(--color-status-success-solid); --stop-line: var(--color-bg-inverse); }
+.line-stop-now { --stop-ground: var(--color-status-info-solid); --stop-word: var(--color-status-info-fg); }
+.line-stop-agent { --stop-ground: var(--color-status-ai-solid); --stop-word: var(--color-status-ai-fg); }
+.line-stop-needs-you { --stop-ground: var(--color-status-warning-solid); --stop-word: var(--color-status-warning-fg); }
+.line-stop-ready { --stop-ground: var(--color-status-success-solid); --stop-word: var(--color-status-success-fg); }
+.line-stop-failed { --stop-ground: var(--color-status-danger-solid); --stop-word: var(--color-status-danger-fg); }
+.line-stop-dry { --stop-glyph: var(--color-fg-muted); --stop-line: var(--color-bg-inverse); }
+.line-stop-next { --stop-glyph: var(--color-fg-subtle); --stop-word: var(--color-fg-subtle); }
+/* Its disc, its word and its note, under each other in a line that runs across. */
+.line-stop { position: relative; display: flex; flex-direction: column; align-items: flex-start; box-sizing: border-box; min-width: 0; height: 100%; color: var(--color-fg-default); text-decoration: none; }
+.line-stop:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+.line-stop-disc { display: grid; flex: none; place-items: center; box-sizing: border-box; width: var(--stop-size); height: var(--stop-size); border-radius: var(--radius-full); background: var(--stop-ground); color: var(--stop-glyph); }
+.line-stop-agent:is(.line-stop-large, .line-stop-medium, .line-stop-vertical) > .line-stop-disc { border-radius: var(--radius-lg); }
+:is(.line-stop-dry, .line-stop-next) > .line-stop-disc { border: 1px dashed var(--color-border-strong); }
+.line-stop-disc > .icon { color: inherit; }
+.line-stop-disc > .icon svg { width: calc(var(--stop-size) / 2); height: calc(var(--stop-size) / 2); stroke-width: calc(var(--stop-size) / 24); }
+.line-stop-word, .line-stop-note { max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.line-stop-word { color: var(--stop-word); }
+.line-stop-note { margin-top: var(--space-2); color: var(--color-fg-subtle); }
+a.line-stop:hover > .line-stop-word { text-decoration: underline; }
+.line-stop::after { content: ""; position: absolute; border-radius: var(--radius-full); background: var(--stop-line); }
+li:last-child > .line-stop::after { content: none; }
+/* Large, a page's own line, whose shown stop's word is in ink; Medium and Vertical, in a card. */
+.line-stop-large { --stop-size: 36px; border-radius: var(--radius-lg); }
+.line-stop-large > .line-stop-disc { margin-left: var(--space-10); }
+.line-stop-large > .line-stop-word { margin-top: var(--space-8); padding: var(--space-2) var(--space-10); border-radius: var(--radius-full); font: var(--text-body-semibold); }
+.line-stop-large[aria-current="true"] > .line-stop-word { background: var(--color-bg-inverse); color: var(--color-fg-inverse); }
+.line-stop-large > .line-stop-note { padding: 0 var(--space-12) 0 var(--space-10); font: var(--text-small-regular); overflow-wrap: anywhere; white-space: normal; }
+.line-stop-large.line-stop-failed > .line-stop-note { color: var(--color-status-danger-fg); }
+.line-stop-large::after { top: 17px; right: 0; left: 56px; height: 2px; }
+.line-stop-medium { --stop-size: 32px; padding: var(--space-10) 0 var(--space-10) var(--space-12); border-radius: var(--radius-2xl); }
+.line-stop-medium > :is(.line-stop-word, .line-stop-note) { padding-right: var(--space-12); }
+.line-stop-medium > .line-stop-word { margin-top: var(--space-8); }
+.line-stop-medium::after { top: 25px; right: 0; left: 52px; height: 2px; }
+/* Numbered: smaller, its words in the page's own type, each disc with its number. The last has only the room it needs. */
+.line-stop-numbered { --stop-size: 28px; padding: var(--space-8) 0 var(--space-10) var(--space-10); border-radius: var(--radius-xl); }
+.line-stop-numbered > .line-stop-disc { font: var(--text-caption-semibold); }
+.line-stop-numbered > :is(.line-stop-word, .line-stop-note) { padding-right: var(--space-10); }
+.line-stop-numbered > .line-stop-word { margin-top: var(--space-8); font: var(--text-small-semibold); }
+.line-stop-numbered > .line-stop-note { font: var(--text-caption-regular); }
+.line-stop-numbered::after { top: 21px; right: var(--space-8); left: 46px; height: 2px; }
+/* Slim, in a card that tells of more than how far its thing is: small discs, and a larger one where it stands. */
+.line-stop-slim { --stop-size: var(--space-24); }
+:is(.line-stop-slim.line-stop-done, .line-stop-slim.line-stop-next) { --stop-size: var(--space-16); }
+.line-stop-slim > .line-stop-disc { margin-block: calc((var(--space-28) - var(--stop-size)) / 2); }
+.line-stop-slim > .line-stop-disc > .icon svg { width: calc(var(--stop-size) / 2 + 2px); height: calc(var(--stop-size) / 2 + 2px); stroke-width: calc((var(--stop-size) / 2 + 2px) / 12); }
+.line-stop-slim > :is(.line-stop-word, .line-stop-note) { padding-right: var(--space-8); }
+.line-stop-slim > .line-stop-word { margin-top: var(--space-8); font: var(--text-caption-semibold); }
+.line-stop-slim > .line-stop-note { font: var(--text-caption-regular); overflow-wrap: anywhere; white-space: normal; }
+.line-stop-slim::after { top: 13px; right: var(--space-8); left: calc(var(--stop-size) + var(--space-8)); height: 2px; }
+.line-stop-vertical { --stop-size: 32px; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-12); padding: var(--space-6) var(--space-8); border-radius: var(--radius-2xl); }
+.line-stop-vertical:has(> .line-stop-note) > .line-stop-disc { grid-row: span 2; }
+.line-stop-vertical > .line-stop-word { padding-top: var(--space-6); }
+.line-stop-vertical > :last-child { padding-bottom: var(--space-6); }
+.line-stop-vertical::after { top: 42px; bottom: calc(-1 * var(--space-10)); left: 23px; width: 2px; }
+:is(.line-stop-medium, .line-stop-vertical) > .line-stop-word { font: var(--text-code-bold); }
+:is(.line-stop-medium, .line-stop-vertical) > .line-stop-note { font: var(--text-caption-regular); }
+:is(.line-stop-medium, .line-stop-numbered, .line-stop-vertical)[aria-current="true"] { background: var(--color-bg-canvas); }
+/* Compact, in a column of stops: its word and its note beside a small disc, and no line. */
+.line-stop-compact { --stop-size: 24px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-10); padding: var(--space-4) var(--space-8); border-radius: var(--radius-lg); }
+.line-stop-compact:has(> .line-stop-note) > .line-stop-disc { grid-row: span 2; }
+.line-stop-compact > .line-stop-word { font: var(--text-code-small-medium); }
+.line-stop-compact > .line-stop-note { margin-top: 0; font: var(--text-caption-regular); }
+.line-stop-compact[aria-current="true"] { background: var(--color-bg-canvas); }
+.line-stop.line-stop-compact::after { content: none; }
+/* Mini, in a row of a list: a dot for each stop, larger where the line stands, and nothing to press. Wide is larger, in a row
+   of a card, and a phone draws it as Mini. */
+.line-stop-mini, .line-stop-wide { --stop-dot: 7px; --stop-dot-here: 10px; --stop-gap: var(--space-2); --stop-length: var(--space-8); flex-direction: row; align-items: center; gap: var(--stop-gap); height: auto; }
+@media screen and (min-width: 768px) { .line-stop-wide { --stop-dot: 9px; --stop-dot-here: 13px; --stop-gap: var(--space-4); --stop-length: 22px; } }
+:is(.line-stop-mini, .line-stop-wide)::before { content: ""; box-sizing: border-box; width: var(--stop-dot-here); height: var(--stop-dot-here); border-radius: var(--radius-full); background: var(--stop-ground); }
+:is(.line-stop-mini, .line-stop-wide):is(.line-stop-done, .line-stop-next)::before { width: var(--stop-dot); height: var(--stop-dot); }
+:is(.line-stop-mini, .line-stop-wide).line-stop-next::before { border: 1px solid var(--color-border-strong); }
+:is(.line-stop-mini, .line-stop-wide)::after { position: static; width: var(--stop-length); height: 2px; margin-right: var(--stop-gap); }
+/* Small, a picture of a line beside other words: a dot for each stop, over its word, which stays muted. */
+.line-stop-small { flex: 1 1 0; gap: var(--space-10); height: auto; }
+.line-stop-small:last-child { flex: none; }
+.line-stop-small::before { content: ""; box-sizing: border-box; width: var(--space-16); height: var(--space-16); border-radius: var(--radius-full); background: var(--stop-ground); }
+.line-stop-small.line-stop-next::before { border: 1.5px dashed var(--color-border-strong); }
+.line-stop-small > .line-stop-word { color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.line-stop-small::after { top: 7px; right: var(--space-6); left: 22px; height: 2px; }
+/* Row, in a Row of stops: its disc, and a line up to the next one's. */
+.line-stop-row { --stop-size: 24px; flex: 1 1 0; flex-direction: row; align-items: center; height: auto; }
+:is(.line-stop-row, .line-stop-slim).line-stop-next > .line-stop-disc { border-style: solid; }
+:is(.line-stop-compact, .line-stop-row) > .line-stop-disc > .icon svg { width: var(--space-14); height: var(--space-14); stroke-width: calc(var(--space-14) / 12); }
+.line-stop-row::after { position: static; flex: 1; height: 2px; margin: 0 var(--space-6); }
+:is(.line-stop-mini, .line-stop-wide, .line-stop-small, .line-stop-row):last-child::after { content: none; }
+
+/* Line of stops. */
+.line-of-stops > ol { display: flex; margin: 0; padding: 0; list-style: none; }
+.line-of-stops > ol > li { min-width: 0; }
+.line-of-stops-large > ol > li, .line-of-stops-medium > ol > li, .line-of-stops-numbered > ol > li, .line-of-stops-slim > ol > li { flex: 1 1 0; }
+.line-of-stops-numbered > ol > li:last-child { flex: 0 0 220px; }
+.line-of-stops-slim > ol > li:last-child { flex: 0 0 120px; }
+.line-of-stops-vertical > ol { flex-direction: column; gap: var(--space-8); }
+.line-of-stops-mini, .line-of-stops-wide { display: inline-flex; align-items: center; vertical-align: middle; }
+.line-of-stops-small { display: flex; }
+/* A line of many stops scrolls across, each as wide as its word can be read at. */
+.line-of-stops-medium > ol { overflow-x: auto; scrollbar-width: thin; }
+.line-of-stops-medium > ol > li { min-width: 124px; }
+/* A phone has no room for a line across: there it runs down, each stop's word and note beside its disc. */
+@media screen and (max-width: 767px) {
+  .line-of-stops-medium > ol { flex-direction: column; gap: var(--space-4); }
+  .line-stop-medium { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-12); padding: var(--space-6) var(--space-8); }
+  .line-stop-medium:has(> .line-stop-note) > .line-stop-disc { grid-row: span 2; }
+  .line-stop-medium > .line-stop-word { margin-top: 0; }
+  .line-stop-medium > .line-stop-note { margin-top: 0; }
+  .line-stop-medium::after { top: 42px; right: auto; bottom: calc(-1 * var(--space-6)); left: 23px; width: 2px; height: auto; }
+  .line-of-stops-large > ol { flex-direction: column; gap: var(--space-8); }
+  .line-stop-large { --stop-size: 32px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: var(--space-2); }
+  .line-stop-large > .line-stop-disc { grid-row: span 2; margin-left: 0; }
+  .line-stop-large > .line-stop-word { justify-self: start; margin-top: 0; }
+  .line-stop-large::after { top: 36px; right: auto; bottom: calc(-1 * var(--space-4)); left: 15px; width: 2px; height: auto; }
+  /* A slim one stays across, as dots alone. */
+  .line-of-stops-slim > ol > li:last-child { flex: none; }
+  .line-stop-slim { --stop-size: 13px; flex-direction: row; align-items: center; height: 13px; }
+  :is(.line-stop-slim.line-stop-done, .line-stop-slim.line-stop-next) { --stop-size: var(--space-8); }
+  .line-stop-slim > .line-stop-disc { margin: 0; }
+  .line-stop-slim > .line-stop-disc > .icon svg { display: none; }
+  .line-stop-slim > :is(.line-stop-word, .line-stop-note) { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; clip-path: inset(50%); }
+  .line-stop-slim::after { position: static; flex: 1; height: 2px; margin: 0 3px; }
+}
+
+.line-of-stops-row { display: flex; align-items: center; min-width: 0; }
+
+/* Columns of stops: the steps that start together under each other, and a line from the name of each column to the next, in
+   ink once all of its steps went. Many columns scroll across. One alone is a grid. */
+.columns-of-stops { display: flex; gap: var(--space-16); overflow-x: auto; scrollbar-width: thin; }
+.stop-column { flex: 1 0 168px; min-width: 0; }
+.stop-column > ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.stop-column-name { display: flex; align-items: center; gap: var(--space-8); padding: 0 0 var(--space-6) var(--space-8); color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
+.stop-column:not(:last-child) > .stop-column-name::after { content: ""; flex: 1; height: 2px; border-radius: var(--radius-full); background: var(--column-line, var(--color-border-strong)); }
+.stop-column-went { --column-line: var(--color-bg-inverse); }
+.columns-of-stops-one > .stop-column > .stop-column-name { display: none; }
+.columns-of-stops-one > .stop-column > ul { grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: var(--space-4) var(--space-8); }
+/* A sheet of paper doesn't scroll: what is wider goes on in another line. */
+@media print {
+  .columns-of-stops, .line-of-stops-medium > ol { flex-wrap: wrap; row-gap: var(--space-16); overflow: visible; }
+}
+
+/* Row of stops: what a thing is, how far it is, and how it stands, in columns that a list of them shares with the names of
+   the stops over it. The row pointed at, and the one that the page is about, rise off the page's ground; its title's link takes
+   a press anywhere on it, but on what can be done, at its end. Where the list is narrow, the stops are dots under how the
+   thing stands. */
+.stop-rows { container-type: inline-size; }
+.stop-rows > ul { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.stop-row, .stop-rows-names { display: grid; grid-template-columns: minmax(0, 330fr) minmax(0, 616fr) minmax(0, 230fr); align-items: center; padding: var(--space-16) var(--space-20); }
+.stop-rows-names { padding-block: 0 var(--space-10); color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
+.stop-rows-names > div { display: flex; grid-column: 2; align-items: flex-end; }
+.stop-rows-names > div > span { flex: 1 1 0; }
+.stop-row { position: relative; border-radius: var(--radius-3xl); }
+.stop-row:is(:hover, [aria-current="true"], [data-held="hover"]) { background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.stop-row-thing { display: flex; align-items: center; gap: var(--space-14); min-width: 0; padding-right: var(--space-20); }
+.stop-row-tile { display: grid; flex: none; place-items: center; width: var(--space-40); height: var(--space-40); border-radius: var(--radius-xl); }
+.stop-row-tile > .icon svg { width: 18px; height: 18px; }
+.stop-row-tile-neutral { background: var(--color-bg-sunken); }
+.stop-row-tile-info { background: var(--color-status-info-bg); }
+.stop-row-tile-success { background: var(--color-status-success-bg); }
+.stop-row-tile-warning { background: var(--color-status-warning-bg); }
+.stop-row-tile-danger { background: var(--color-status-danger-bg); }
+.stop-row-text { display: flex; flex-direction: column; min-width: 0; }
+.stop-row-name, .stop-row-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stop-row-name { color: var(--color-fg-default); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); text-decoration: none; }
+.stop-row-name::after { position: absolute; inset: 0; border-radius: inherit; content: ""; }
+.stop-row-name:focus-visible { outline: none; box-shadow: none; }
+.stop-row:has(> * > * > .stop-row-name:focus-visible), .stop-row[data-held="focus"] { box-shadow: var(--shadow-focus-ring); }
+.stop-row-meta { color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
+.stop-row-words { grid-column: 3; color: var(--tone-fg); font: var(--text-small-semibold); letter-spacing: var(--text-small-semibold-tracking); text-align: right; }
+.stop-row:not(:has(> .line-of-stops)) > .stop-row-thing { grid-column: 1 / 3; }
+.stop-row-lead { display: flex; flex: none; }
+.stop-row-title { display: flex; align-items: baseline; gap: var(--space-8); min-width: 0; }
+.stop-row-number { flex: none; color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
+.stop-row-says { overflow: hidden; color: var(--color-fg-subtle); font: var(--text-caption-regular); letter-spacing: normal; text-overflow: ellipsis; white-space: nowrap; }
+.stop-row-ends { position: relative; z-index: var(--layer-part); display: flex; flex: none; align-items: center; gap: var(--space-8); }
+.stop-rows-others { display: none; }
+@container (max-width: 900px) {
+  .stop-rows-names { display: none; }
+  .stop-row { grid-template-columns: minmax(0, 1fr) fit-content(50%); row-gap: var(--space-6); padding: var(--space-12) var(--space-16); }
+  .stop-row-thing { grid-row: 1 / span 2; gap: var(--space-12); padding-right: var(--space-12); }
+  .stop-row > .stop-row-words { grid-area: 1 / 2; align-self: end; }
+  .stop-row > .line-of-stops { grid-area: 2 / 2; align-self: start; justify-self: end; height: var(--space-10); }
+  .stop-row:not(:has(> .line-of-stops)) > .stop-row-thing { grid-column: 1; }
+  .stop-row:not(:has(> .line-of-stops)) > .stop-row-words { grid-row: 1 / span 2; align-self: center; }
+  .stop-row .line-stop-row { --stop-size: var(--space-10); flex: none; gap: var(--space-2); }
+  .stop-row :is(.line-stop-done, .line-stop-next) { --stop-size: 7px; }
+  .stop-row .line-stop-disc > .icon { display: none; }
+  .stop-row .line-stop-row::after { flex: none; width: var(--space-8); margin: 0 var(--space-2) 0 0; }
+}
+/* To main: each stop stands under the middle of its name, and the line of main, the last, runs down through them all. A stop
+   is larger where its branch stands, and main has a disc once the branch is in it. */
+.stop-rows-to-main > ul { position: relative; }
+.stop-rows-to-main .stop-row-thing { gap: var(--space-12); }
+.stop-rows-to-main .stop-row-name { font: var(--text-code-bold); letter-spacing: normal; }
+.stop-rows-to-main .stop-row-meta { font: var(--text-small-regular); }
+.stop-rows-to-main .stop-row-words { display: flex; flex-direction: column; min-width: 0; text-align: left; }
+@container (min-width: 901px) {
+  .stop-rows-to-main > ul::before { content: ""; position: absolute; z-index: var(--layer-part); top: 0; bottom: 0; left: calc(var(--space-16) + (100% - var(--space-32)) * 827 / 1184 - 1.5px); width: 3px; border-radius: var(--radius-full); background: var(--color-bg-inverse); pointer-events: none; }
+  .stop-rows-to-main :is(.stop-row, .stop-rows-names) { grid-template-columns: calc(100% * 310 / 1184) calc(100% * 564 / 1184) minmax(0, 1fr) auto; padding-inline: var(--space-16); }
+  .stop-rows-to-main .stop-rows-names > div > span { text-align: center; }
+  .stop-rows-to-main .stop-rows-names code { color: inherit; font: var(--text-code-small-bold); letter-spacing: normal; }
+  .stop-rows-to-main .stop-rows-names > div > span:last-child { color: var(--color-fg-default); }
+  .stop-rows-to-main .stop-row { min-height: 61px; padding-block: var(--space-8); box-sizing: border-box; }
+  .stop-rows-to-main .stop-row-words { padding-left: var(--space-20); }
+  .stop-rows-to-main .stop-row-ends { grid-row: 1; grid-column: 4; justify-content: flex-end; padding-left: var(--space-12); }
+  .stop-rows-to-main .line-stop-row { --stop-size: 22px; justify-content: center; }
+  .stop-rows-to-main :is(.line-stop-done, .line-stop-live) { --stop-size: var(--space-16); }
+  .stop-rows-to-main .line-stop-next { --stop-size: var(--space-8); }
+  .stop-rows-to-main .line-stop-row > .line-stop-disc > .icon svg { width: var(--space-10); height: var(--space-10); stroke-width: 1px; }
+  .stop-rows-to-main .line-stop-row:not(.line-stop-done, .line-stop-live) > .line-stop-disc > .icon { display: none; }
+  .stop-rows-to-main .line-stop-row:last-child > .line-stop-disc { position: relative; z-index: var(--layer-part); }
+  .stop-rows-to-main .line-stop-next:last-child > .line-stop-disc { visibility: hidden; }
+  .stop-rows-to-main .line-stop-row::after { position: absolute; right: calc(-50% + var(--space-16)); left: calc(50% + var(--space-16)); margin: 0; }
+}
+/* Where it is narrow, each row says what its branch waits for, in the colour of how it stands, in place of what it brings. */
+@container (max-width: 900px) {
+  .stop-rows-to-main .stop-row { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: var(--space-2) var(--space-12); }
+  .stop-rows-to-main :is(.stop-row-thing, .stop-row-text) { display: contents; }
+  .stop-rows-to-main .stop-row-lead { grid-row: 1 / span 2; }
+  .stop-rows-to-main .stop-row-title { grid-area: 1 / 2; }
+  .stop-rows-to-main .stop-row-meta { display: none; }
+  .stop-rows-to-main .stop-row > .stop-row-words { grid-area: 2 / 2; flex-direction: row; align-items: center; align-self: start; gap: var(--space-8); }
+  .stop-rows-to-main .stop-row > .line-of-stops { grid-area: 1 / 3 / span 2; align-self: center; }
+  .stop-rows-to-main .stop-row-ends { grid-area: 1 / 4 / span 2; }
+}
+@media screen and (max-width: 767px) {
+  .stop-rows-to-main > ul { gap: 0; }
+  .stop-rows-others { display: list-item; order: -1; padding: var(--space-8) 0 var(--space-4); color: var(--color-fg-muted); font: var(--text-small-semibold); }
+  .stop-rows-to-main .stop-row { padding: var(--space-12) var(--space-2); border-radius: 0; }
+  .stop-rows-to-main .stop-row:not(:last-child) { border-bottom: 1px solid var(--color-border-default); }
+  .stop-rows-to-main .stop-row-words > :first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .stop-rows-to-main .stop-row-says { color: var(--tone-fg); }
+  .stop-rows-to-main .stop-row-ends > .icon-button { display: none; }
+  /* One that waits for the viewer is a card, ahead of the others, its line across it and what settles it under that. */
+  .stop-rows-to-main .stop-row-waits { order: -2; margin-bottom: var(--space-12); padding: var(--space-16); border-radius: var(--radius-3xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+  .stop-rows-to-main .stop-row-waits:not(:last-child) { border-bottom: 0; }
+  .stop-rows-to-main .stop-row-waits > .line-of-stops { grid-area: 3 / 1 / auto / -1; justify-self: stretch; margin: var(--space-10) 0; }
+  .stop-rows-to-main .stop-row-waits .line-stop-row { flex: 1; }
+  .stop-rows-to-main .stop-row-waits .line-stop-row:last-child { flex: none; }
+  .stop-rows-to-main .stop-row-waits .line-stop-row::after { flex: 1; }
+  .stop-rows-to-main .stop-row-waits > .stop-row-ends { grid-area: 4 / 1 / auto / -1; }
+  .stop-rows-to-main .stop-row-waits > .stop-row-ends > .button { flex: 1; }
+}
+@media screen and (max-width: 767px) {
+  .stop-rows-picked-on-phone > ul > .stop-row { display: none; }
+  .stop-rows-picked-on-phone > ul > .stop-row[aria-current="true"] { display: grid; }
+}
+
+/* Outcome: how one of a thing's latest went, by its colour, all of them in a line; the one that the page is about is
+   taller. A press takes all of the line's height. */
+.outcomes { display: flex; margin: 0 calc(-1 * var(--space-2)); padding: 0; list-style: none; }
+.outcome { display: grid; align-items: center; height: var(--space-32); padding: 0 var(--space-2); border-radius: var(--radius-sm); }
+.outcome::before { content: ""; width: var(--space-14); height: var(--space-14); border-radius: var(--radius-xs); background: var(--outcome); opacity: 0.72; }
+.outcome[aria-current="true"]::before { height: 22px; opacity: 1; }
+.outcome:is(:hover, [data-held="hover"])::before { opacity: 1; }
+.outcome[data-held="focus"] { box-shadow: var(--shadow-focus-ring); }
+.outcome-neutral { --outcome: var(--color-border-strong); }
+.outcome-success { --outcome: var(--color-status-success-solid); }
+.outcome-danger { --outcome: var(--color-status-danger-solid); }
+.outcome-info { --outcome: var(--color-status-info-solid); }
+
+/* Part: one of the things that a thing is made of, and how it stands, why under its name while it is unwell. */
+.parts { container-type: inline-size; margin: 0; padding: 0; list-style: none; }
+.part { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 104px; align-items: start; column-gap: var(--space-12); padding: var(--space-8) 0; }
+.part:not(:last-child) { margin-bottom: var(--space-6); }
+.part > .icon { margin-top: var(--space-2); color: var(--color-fg-subtle); }
+.part-line { display: flex; align-items: baseline; gap: var(--space-6); min-width: 0; height: var(--space-20); }
+.part-name { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-medium); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+a.part-name:hover { text-decoration: underline; }
+.part-kind { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.part-line > .button { flex: none; margin-block: calc(-1 * var(--space-4)); }
+.part-why { margin: var(--space-2) 0 0; color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
+.part-amount { color: var(--color-fg-muted); font: var(--text-small-regular); }
+.part-standing { grid-column: 4; }
+@container (max-width: 480px) {
+  .part { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .part-amount { grid-area: 2 / 2; }
+  .part-standing { grid-column: 3; }
+}
+
+/* Object change: what was done to one of the things that a thing is made of, in the tone of that, and how it stands. */
+.object-changes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); margin: 0; padding: 0; list-style: none; }
+.object-change { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; column-gap: var(--space-12); }
+.object-change-neutral { --object-change-ground: var(--color-bg-sunken); }
+.object-change-info { --object-change-ground: var(--color-status-info-bg); }
+.object-change-success { --object-change-ground: var(--color-status-success-bg); }
+.object-change-warning { --object-change-ground: var(--color-status-warning-bg); }
+.object-change-danger { --object-change-ground: var(--color-status-danger-bg); }
+.object-change-tile { display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-md); background: var(--object-change-ground); color: var(--tone-fg); }
+.object-change-tile > .icon { color: inherit; }
+.object-change-tile > .icon svg { width: 13px; height: 13px; }
+.object-change-text { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-12); min-width: 0; padding-top: 1px; overflow-wrap: anywhere; }
+.object-change-name { color: var(--color-fg-default); font: var(--text-code-medium); }
+.object-change-detail { min-width: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); }
+.object-change-error { flex-basis: 100%; margin: var(--space-2) 0 0; color: var(--color-status-danger-fg); font: var(--text-small-regular); }
+.object-change-word { padding-top: var(--space-2); color: var(--tone-fg); font: var(--text-caption-medium); }
+
+/* History step: one of the things that a thing went through, on a line that leads from the newest down, by its dot: the one that
+   holds now, one that is past, one under way, one that failed, and one that never ran. */
+.history { margin: 0; padding: 0; list-style: none; }
+.history-step { position: relative; display: flex; align-items: center; gap: var(--space-14); padding: var(--space-8) 0; }
+.history-step:not(:last-child) { margin-bottom: var(--space-2); }
+.history-step::before { content: ""; position: relative; z-index: var(--layer-part); flex: none; box-sizing: border-box; width: var(--space-12); height: var(--space-12); margin: 0 var(--space-10); border-radius: var(--radius-full); background: var(--history-dot); }
+.history-step:not(:last-child)::after { content: ""; position: absolute; top: 50%; left: 15px; width: 2px; height: calc(100% + var(--space-2)); background: var(--color-border-strong); }
+.history-step-holds { --history-dot: var(--color-status-success-solid); }
+.history-step-past { --history-dot: var(--color-border-strong); }
+.history-step-now { --history-dot: var(--color-status-info-solid); }
+.history-step-failed { --history-dot: var(--color-status-danger-solid); }
+.history-step-never { --history-dot: var(--color-bg-surface); }
+.history-step-never::before { border: 1px dashed var(--color-border-strong); }
+.history-step-text { flex: 1; min-width: 0; }
+.history-step-title { display: block; overflow: hidden; color: var(--color-fg-default); font: var(--text-small-medium); letter-spacing: var(--text-small-medium-tracking); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.history-step-title:hover { text-decoration: underline; }
+.history-step-line { overflow: hidden; color: var(--color-fg-subtle); font: var(--text-caption-regular); text-overflow: ellipsis; white-space: nowrap; }
+.history-step-line > :is(a, code) { color: inherit; font: var(--text-code-small-regular); text-decoration: none; }
+.history-step-line > a:hover { text-decoration: underline; }
+.history-step-now > .history-step-text > .history-step-line > :last-child { color: var(--color-status-info-fg); }
+.history-step-failed > .history-step-text > .history-step-line > :last-child { color: var(--color-status-danger-fg); }
+.history-step-took { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+
+/* Rail: a repository's open branches, each in the column of its stage, on a line that ends at main. What stands on the
+   line breaks it with a gap of the ground around it, the page's canvas unless what holds the rail says another. */
+.rail { --rail-dot-size: var(--space-14); position: relative; display: grid; grid-template-columns: repeat(var(--rail-column-count), minmax(0, 1fr)); align-items: center; height: var(--size-control-xs); }
+.rail-small { --rail-dot-size: var(--space-10); }
+.rail::before { content: ""; position: absolute; right: 0; left: 0; height: 2px; border-radius: var(--radius-full); background: var(--color-border-default); }
+.rail-small::before { background: var(--color-border-strong); }
+.rail-stage { display: flex; align-items: center; margin: 0; padding: 0; list-style: none; }
+.rail-small > .rail-stage { justify-content: center; }
+.rail-branch { position: relative; display: block; padding: var(--space-2); border-radius: var(--radius-full); background: var(--rail-ground, var(--color-bg-canvas)); }
+.rail-branch::before { content: ""; display: block; width: var(--rail-dot-size); height: var(--rail-dot-size); border-radius: var(--radius-full); background: var(--tone-solid); }
+.rail-branch-agent { border-radius: var(--radius-sm); }
+.rail-branch-agent::before { border-radius: var(--radius-xs); }
+.rail-branch:focus-visible, .rail-branch[data-held="focus"] { outline: none; box-shadow: var(--shadow-focus-ring); }
+.rail-more { position: relative; display: block; padding: 0 var(--space-4); border-radius: var(--radius-sm); background: var(--rail-ground, var(--color-bg-canvas)); color: var(--color-fg-muted); font: var(--text-caption-semibold); text-decoration: none; }
+.rail-more:hover { color: var(--color-fg-default); text-decoration: underline; }
+.rail-main { position: relative; display: inline-flex; align-items: center; grid-column: -2 / -1; gap: var(--space-6); justify-self: end; padding: var(--space-4) 0 var(--space-4) var(--space-6); background: var(--rail-ground, var(--color-bg-canvas)); color: var(--tone-fg); font: var(--text-small-medium); white-space: nowrap; }
+.rail-main > .icon svg { width: 15px; height: 15px; stroke-width: 1.25; }
+/* The card of the branch that is pointed at or focused, over it: its name, and why it stands there in its tone. */
+.rail-card { position: absolute; bottom: calc(100% + var(--space-6)); left: calc(-1 * var(--space-40)); z-index: var(--layer-part); display: none; gap: var(--space-2); width: max-content; max-width: 280px; padding: var(--space-10) var(--space-14); border-radius: var(--radius-xl); background: var(--color-bg-surface); box-shadow: var(--shadow-floating); color: var(--color-fg-default); font: var(--text-code-bold); overflow-wrap: anywhere; }
+.rail-branch:is(:hover, :focus-visible, [data-held]) > .rail-card { display: grid; }
+.rail-reason { color: var(--tone-fg); font: var(--text-caption-regular); }
+
+/* Row of a rail: what a thing is, its rail, and how it stands, in columns that a list of them shares with the names over it.
+   The row pointed at rises off the page's ground; its title's link takes a press anywhere on it but on a dot, a face or what
+   holds it. Where the list is narrow the rail goes: how much moves stands under the title, and how it stands at the end. */
+.rail-rows { --rail-row-columns: minmax(0, 284fr) minmax(0, 556fr) minmax(0, 280fr); container-type: inline-size; }
+.rail-rows-small { --rail-row-columns: minmax(0, 498fr) minmax(0, 378fr) minmax(0, 190fr); }
+.rail-rows > ul { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.rail-rows-small > ul { gap: var(--space-6); }
+.rail-row, .rail-rows-names { display: grid; grid-template-columns: calc(var(--space-40) + var(--space-16)) var(--rail-row-columns); align-items: center; padding: var(--space-16) var(--space-20); }
+.rail-rows-names { padding-block: 0 var(--space-10); color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
+.rail-rows-names > div { display: flex; grid-column: 3; margin: 0 var(--space-10) 0 var(--space-8); }
+.rail-rows-names > div > span { flex: 1 1 0; }
+.rail-rows-names code { color: var(--color-fg-default); font: var(--text-code-small-bold); }
+.rail-rows-note { margin: var(--space-20) var(--space-20) 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
+.rail-rows-note code { color: var(--color-fg-default); font: var(--text-code-large-medium); }
+.rail-row { position: relative; grid-template-areas: "tile name rail end" "tile meta rail end"; border-radius: var(--radius-3xl); }
+.rail-row:is(:hover, [data-held="hover"]) { --rail-ground: var(--color-bg-surface); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.rail-row-tile { display: grid; grid-area: tile; place-items: center; width: 42px; height: 42px; border-radius: var(--radius-xl); }
+.rail-row-tile > .icon { color: inherit; }
+.rail-row-tile > .icon svg { width: 19px; height: 19px; stroke-width: 1.58; }
+.rail-row-tile-info { background: var(--color-status-info-bg); color: var(--color-status-info-fg); }
+.rail-row-tile-success { background: var(--color-status-success-bg); color: var(--color-status-success-fg); }
+.rail-row-tile-warning { background: var(--color-status-warning-bg); color: var(--color-status-warning-fg); }
+.rail-row-tile-ai { background: var(--color-status-ai-bg); color: var(--color-status-ai-fg); }
+.rail-row-name { grid-area: name; align-self: end; overflow: hidden; padding-right: var(--space-14); color: var(--color-fg-muted); font: var(--text-code-large-regular); text-overflow: ellipsis; white-space: nowrap; }
+.rail-row-name > .icon { margin-left: var(--space-8); color: var(--color-fg-subtle); vertical-align: middle; }
+.rail-row-name > .icon svg { width: var(--space-12); height: var(--space-12); stroke-width: 1; }
+.rail-row-owner { position: relative; z-index: var(--layer-part); color: inherit; text-decoration: none; }
+.rail-row-owner:hover { text-decoration: underline; }
+.rail-row-title { color: var(--color-fg-default); font: var(--text-code-large-bold); text-decoration: none; }
+.rail-row-title::after { position: absolute; inset: 0; border-radius: inherit; content: ""; }
+.rail-row-title:focus-visible { outline: none; box-shadow: none; }
+.rail-row:has(> * > .rail-row-title:focus-visible), .rail-row[data-held="focus"] { box-shadow: var(--shadow-focus-ring); }
+.rail-row-meta { grid-area: meta; align-self: start; overflow: hidden; padding-right: var(--space-14); color: var(--color-fg-subtle); font: var(--text-small-regular); text-overflow: ellipsis; white-space: nowrap; }
+.rail-row-name:not(:has(~ .rail-row-meta)) { grid-row: 1 / span 2; align-self: center; }
+.rail-row > .rail { grid-area: rail; margin: 0 var(--space-10) 0 var(--space-8); pointer-events: none; }
+.rail-row > .rail :is(.rail-branch, .rail-more) { pointer-events: auto; }
+.rail-row-end { display: flex; grid-area: end; align-items: center; justify-content: flex-end; gap: var(--space-14); min-width: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); text-align: right; }
+.rail-row-end > :is(.rail-row-faces, [title]) { position: relative; z-index: var(--layer-part); }
+.rail-row-state { display: none; align-items: center; gap: var(--space-6); color: var(--tone-fg); font: var(--text-small-medium); white-space: nowrap; }
+.rail-row-state > .icon svg { width: 15px; height: 15px; stroke-width: 1.25; }
+.rail-row-waits { color: var(--color-status-warning-fg); font: var(--text-small-medium); }
+.rail-row-note { font: var(--text-caption-regular); white-space: nowrap; }
+.rail-rows-small .rail-row { padding: var(--space-14) var(--space-16); }
+.rail-rows-small .rail-row-tile { width: var(--space-40); height: var(--space-40); }
+.rail-rows-small .rail-row-end { flex-direction: column; align-items: flex-end; gap: 0; }
+.rail-rows-small .rail-row-state { display: inline-flex; }
+.rail-rows-small .rail-row-moving { display: none; }
+@container (max-width: 960px) {
+  .rail-rows-names, .rail-rows-note, .rail-row > .rail, .rail-row-meta, .rail-row-faces, .rail-row-state > .icon, .rail-row-note { display: none; }
+  .rail-rows > ul { gap: 0; }
+  .rail-row, .rail-rows-small .rail-row { grid-template: "tile name state" "tile moving state" / calc(var(--space-40) + var(--space-12)) minmax(0, 1fr) auto; padding: var(--space-12) var(--space-2); }
+  .rail-row, .rail-row:hover { border-radius: 0; background: none; box-shadow: none; }
+  .rail-row:not(:last-child) { border-bottom: 1px solid var(--color-border-default); }
+  .rail-row-tile { width: var(--space-40); height: var(--space-40); }
+  .rail-row > .rail-row-name { grid-row: name; align-self: end; }
+  .rail-row > .rail-row-end { display: contents; }
+  .rail-row > .rail-row-end > .rail-row-state { display: block; grid-area: state; font: var(--text-caption-semibold); }
+  .rail-row > .rail-row-end > .rail-row-moving { display: block; grid-area: moving; align-self: start; overflow: hidden; padding-right: var(--space-14); color: var(--color-fg-subtle); font: var(--text-caption-regular); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+  .rail-row-waits { font: var(--text-caption-medium); }
+}
+
+/* Step: one of the numbered steps of an MDX page or description, an ordered list in .steps. Its number stands in a disc
+   level with its first line, whatever the text style there, and a line leads down to the next one's. */
+.steps { --step-size: 24px; }
+.steps > ol { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.steps > ol > li { position: relative; margin: 0; padding: calc((var(--step-size) - 1lh) / 2) 0 var(--space-20) calc(var(--step-size) + var(--space-12)); counter-increment: step; }
+.steps > ol > li::before {
+  content: counter(step); position: absolute; top: 0; left: 0; display: grid; place-items: center; width: var(--step-size); height: var(--step-size);
+  border-radius: var(--radius-full); background: var(--color-bg-sunken); color: var(--color-fg-default); font: var(--text-caption-semibold);
+}
+.steps > ol > li::after {
+  content: ""; position: absolute; top: calc(var(--step-size) + var(--space-4)); bottom: 0; left: calc(var(--step-size) / 2 - 1px); width: 2px;
+  border-radius: var(--radius-full); background: var(--color-border-strong);
+}
+.steps > ol > li:last-child { padding-bottom: 0; }
+.steps > ol > li:last-child::after { content: none; }
+.steps > ol > li > :last-child { margin-bottom: 0; }
+
+/* Meter: how much of a limit is used, or how much of a set is done. Its label and its amount stand over a 6px track. */
+.meter { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; gap: var(--space-8); min-width: 0; }
+a.meter { border-radius: var(--radius-sm); color: inherit; text-decoration: none; }
+a.meter .meter-label { color: var(--color-fg-link); }
+a.meter:hover .meter-label { text-decoration: underline; }
+.meter-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
+.meter-label { min-width: 0; overflow: hidden; color: var(--color-fg-muted); font: var(--text-small-regular); text-overflow: ellipsis; white-space: nowrap; }
+.meter-value { flex: none; color: var(--color-fg-subtle); font: var(--text-small-regular); font-variant-numeric: tabular-nums; }
+.meter-amount { color: var(--color-fg-default); font: var(--text-small-semibold); font-variant-numeric: tabular-nums; }
+.meter-track { display: block; overflow: hidden; height: var(--space-6); border-radius: var(--radius-full); background: var(--fill-bg, var(--color-bg-sunken)); }
+.meter-low { gap: var(--space-4); }
+.meter-low .meter-label { color: var(--color-fg-default); }
+.meter-low > .meter-track { height: var(--space-4); }
+.meter-bar { display: block; height: 100%; border-radius: var(--radius-full); background: var(--tone-solid); }
+/* Meter Kind=Share: a 100px track, or one that fills what its words leave of the width, and the words beside it. */
+.meter-share { display: flex; align-items: center; gap: var(--space-10); min-width: 0; }
+.meter-share > .meter-track { flex: none; width: 100px; }
+.meter-share-fill > .meter-track { flex: 1 1 100px; width: auto; }
+.meter-words { color: var(--color-fg-muted); font: var(--text-small-medium); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* At the end of a list's row its track is wider, and its words line up with those of the rows around it, in the track's tone
+   once that is amber or red. A phone has room for the words alone. */
+.meter-share-row { gap: var(--space-12); }
+.meter-share-row > .meter-track { width: 240px; }
+.meter-share-row > .meter-words { min-width: 40px; color: var(--tone-fg, var(--color-fg-muted)); text-align: right; }
+@media screen and (max-width: 767px) {
+  .meter-share-row > .meter-track { display: none; }
+}
+/* Meter Kind=Amount: the amount in a column of its own, 62px or as wide as it needs, and a track that fills what is left. */
+.meter-led { display: flex; align-items: center; gap: var(--space-10); min-width: 0; }
+.meter-led-amount { flex: none; min-width: 62px; color: var(--row-fg, var(--color-fg-default)); font: var(--text-small-medium); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.meter-led > .meter-track { flex: 1 1 60px; }
+
+/* Count: how many of a thing there are now, in a row that wraps, whose first icon lines up with what is over it. */
+.counts { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-16); margin: 0 calc(-1 * var(--space-10)); padding: 0; list-style: none; }
+.count { display: flex; align-items: center; gap: var(--space-10); padding: var(--space-8) var(--space-10); border-radius: var(--radius-xl); color: var(--color-fg-muted); font: var(--text-body-regular); letter-spacing: var(--text-body-regular-tracking); text-decoration: none; }
+.count > .icon { color: var(--color-fg-subtle); }
+.count-amount { color: var(--color-fg-default); font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); font-variant-numeric: tabular-nums; }
+a.count:hover { background: var(--color-bg-sunken); }
+a.count:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+
+/* Figure: one number of a page under the words that say what it counts, and a note on its baseline. */
+.figure { display: grid; gap: var(--space-4); min-width: 0; }
+.figure-label { margin: 0; color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
+.figure-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-6); }
+.figure-value { color: var(--color-fg-default); font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); font-variant-numeric: tabular-nums; }
+.figure-note { color: var(--tone-fg, var(--color-fg-subtle)); font: var(--text-caption-regular); }
+.figure-large .figure-value { font: var(--text-title-large-semibold); letter-spacing: var(--text-title-large-semibold-tracking); }
+.figure-large .figure-note { font: var(--text-small-regular); }
+
+/* Statistic: one number over the words that say what it counts, a few of them in a grid beside a page's main column. */
+.statistic { display: grid; min-width: 0; }
+.statistic-value { color: var(--color-fg-default); font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); font-variant-numeric: tabular-nums; }
+.statistic-words { color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.statistics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-14) var(--space-16); }
+
+/* Bars: a value by day under the figure of its total. A single series fades every day but the last; a day is as wide as
+   its place, so that the lowest is pointed at as easily as the highest. */
+.bars { display: grid; gap: var(--space-12); min-width: 0; }
+.bars-days { display: grid; gap: var(--space-8); }
+.bars-plot { display: flex; gap: var(--space-2); height: 96px; }
+.bars-day { display: flex; flex: 1 1 0; flex-direction: column; justify-content: flex-end; gap: 1px; min-width: 0; }
+.bars-part { flex: none; min-height: 3px; border-radius: var(--radius-2xs); background: var(--tone-solid); }
+.bars-part-past { opacity: 0.42; }
+.bars-part-none { background: var(--color-bg-sunken); }
+.bars-day:focus-visible { box-shadow: none; }
+.bars-day:is(:hover, :focus-visible) > .bars-part { opacity: 1; }
+.bars-axis { display: flex; justify-content: space-between; gap: var(--space-8); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.bars-legend { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-16); }
+.bars-key { --mark-radius: var(--radius-full); display: inline-flex; align-items: center; gap: var(--space-6); color: var(--color-fg-muted); font: var(--text-caption-regular); }
+.bars-key::before { content: ""; width: var(--space-8); height: var(--space-8); border-radius: var(--mark-radius); background: var(--tone-solid); }
+.bars-key-agent { --mark-radius: var(--radius-2xs); }
+/* While at most one day has a value, that day in the place of the plot and its axis. */
+.bars-lone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); height: 122px; color: var(--color-fg-subtle); font: var(--text-caption-regular); text-align: center; }
+.bars-low { gap: var(--space-8); }
+.bars-low .bars-plot { height: 56px; }
+.statistics + .bars-low { margin-top: var(--space-20); }
+.bars-low > .bars-lone { height: 82px; }
+.bars-total { color: var(--color-fg-default); font: var(--text-body-semibold); }
+.bars-lone-value { color: var(--color-fg-default); font: var(--text-body-semibold); font-variant-numeric: tabular-nums; }
+
+/* Table: objects of one kind on a ground of their own, which scrolls sideways once it is narrower than its columns. One
+   that scrolls and holds nothing to focus takes the focus itself, with its ring inside its edge, where no card cuts it. */
+.table { container-type: inline-size; overflow-x: auto; min-width: 0; border-radius: var(--radius-4xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+@media print { .table { overflow: visible; } }
+.table > table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.table-fixed > table { table-layout: fixed; }
+.table:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
+
+/* Table header cell. The arrow of the column that the table is sorted by points the way its values run. */
+.table th { position: relative; height: calc(var(--size-control-lg) + 1px); padding: 0 var(--space-16); border-bottom: 1px solid var(--color-border-default); color: var(--color-fg-subtle); font: var(--text-caption-semibold); text-align: left; white-space: nowrap; }
+.table th[aria-sort] { color: var(--color-fg-default); }
+.table-sorted { margin-left: var(--space-4); }
+.table-sort { margin: 0 calc(-1 * var(--space-4)); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; cursor: pointer; }
+.table-sort:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+/* A column that a person moves drags by its head, and one that they size by its edge, which shows while it is pointed at. */
+.table th[draggable="true"] { cursor: grab; }
+.table-resize { position: absolute; top: 0; right: 0; bottom: 0; width: var(--space-6); cursor: col-resize; }
+.table th:hover > .table-resize::after { content: ""; position: absolute; top: var(--space-12); right: 1px; width: 2px; height: var(--space-16); border-radius: var(--radius-full); background: var(--color-border-strong); }
+
+/* Table row, by its state. --row-fg is what a muted row, which no longer counts, draws all its words in, and a
+   person's avatar. */
+.table td { height: calc(var(--size-control-lg) + 1px); padding: var(--space-2) var(--space-16); border-bottom: 1px solid var(--color-border-default); color: var(--row-fg, var(--color-fg-default)); font: var(--text-small-regular); text-align: left; vertical-align: middle; }
+.table:not(.table-on-page) tbody:last-child > tr:nth-last-child(1 of :not([hidden])) > td { height: var(--size-control-lg); border-bottom: 0; }
+.table tbody > tr:hover > td { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
+.table .row-selected > td { background: var(--color-status-info-bg); --fill-bg: var(--color-bg-surface); --fill-info-bg: var(--color-bg-surface); }
+.table .row-muted { --row-fg: var(--color-fg-subtle); }
+.table .row-dragging { opacity: 0.5; }
+.table .row-lifted > td { background: var(--color-bg-surface); }
+.table .drop-line-before > td { box-shadow: inset 0 2px var(--color-border-focus); }
+.table .drop-line-after > td { box-shadow: inset 0 -2px var(--color-border-focus); }
+
+/* Table cell, by its kind. A link in one is ink, unless it is a Link or a Button of its own. */
+.table .cell-muted { color: var(--row-fg, var(--color-fg-muted)); }
+.table .cell-mono { font: var(--text-code-small-regular); }
+.table .cell-number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table .cell-amount { width: 232px; }
+/* On a phone an amount stands alone, under the end of its column's name, as a number does. */
+@media screen and (max-width: 767px) {
+  .table .cell-amount { width: auto; text-align: right; }
+  .cell-amount > .meter-led { justify-content: flex-end; }
+  .cell-amount > .meter-led > .meter-track { display: none; }
+}
+.table .cell-menu { padding: 0 var(--space-8); }
+.table .cell-actions { width: 1%; text-align: right; white-space: nowrap; }
+.table .cell-actions > * { vertical-align: middle; }
+.table .cell-actions > * + * { margin-left: var(--space-8); }
+.table td a:where(:not(.link, .button)) { color: inherit; text-decoration: none; }
+.table td a:where(:not(.link, .button)):hover { text-decoration: underline; }
+.table .cell-cut, .table .cell-wide, .table-cut td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.table .cell-wide { width: 100%; min-width: 10rem; max-width: 0; }
+.table .cell-wide ~ td { white-space: nowrap; }
+/* What cuts a line leaves room around it for the ring of a link in it. */
+.table-fixed .cell-line, .cell-wide :is(.cell-line, .cell-line-more) { margin: calc(-1 * var(--space-4)); padding: var(--space-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A hovered row is on bg/sunken, and the button of a value it holds on bg/surface. */
+.cell-menu > button { max-width: 100%; }
+.cell-menu > button:hover > * { --fill-bg: initial; --fill-info-bg: initial; }
+/* What a cell holds. A second line grows its row. */
+.cell-unassigned { color: var(--row-fg, var(--color-fg-subtle)); }
+.table td:has(.cell-lines) { padding-block: var(--space-10); }
+.cell-lines { display: grid; gap: var(--space-2); min-width: 0; }
+.cell-line { color: var(--row-fg, var(--color-fg-default)); font: var(--text-body-medium); }
+.cell-line-more { color: var(--color-fg-subtle); font: var(--text-small-regular); }
+/* A name in code sits on the line of the words around it without growing it. */
+.cell-line code { color: inherit; font: var(--text-code-regular); line-height: 1; }
+.cell-line-more code { color: inherit; font: var(--text-code-small-regular); line-height: 1; }
+/* On a narrow ground, the column that takes what fixed widths leave would vanish: the columns fit what they hold instead,
+   but in a table whose columns say their own widths, which scrolls over them. */
+@container (max-width: 960px) {
+  .table-fixed > table:not(:has(> colgroup)) { table-layout: auto; }
+  .cell-lines { min-width: 10rem; }
+  .table .cell-wide:has(.cell-lines) { min-width: 15rem; }
+}
+.cell-led { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
+.cell-led:has(> .cell-lines) { --cell-icon: var(--size-icon-md); --cell-icon-stroke: calc(var(--size-icon-md) / 12); gap: var(--space-12); }
+.cell-led > .icon { color: var(--color-fg-muted); }
+.cell-led:has(> .cell-lines) > .status-icon { --status-glyph: var(--size-icon-md); }
+.cell-led > .icon svg { width: var(--cell-icon, var(--size-icon-sm)); height: var(--cell-icon, var(--size-icon-sm)); stroke-width: var(--cell-icon-stroke, 1.5); }
+.table td a:is(.meter, .cell-led:has(> .cell-lines)):hover { text-decoration: none; }
+a.cell-led:hover .cell-line { text-decoration: underline; }
+.cell-tags { display: flex; align-items: center; gap: var(--space-4); min-width: 0; overflow: hidden; }
+.cell-branch { display: flex; align-items: center; gap: var(--space-4); }
+.cell-branch > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Its room in the column's gap, so the stops beside it keep theirs. */
+.table-on-page .cell-branch > .icon-button { margin-right: calc(-1 * var(--space-12)); }
+.cell-says { color: var(--tone-fg); }
+.cell-issue { container: issue-cell / inline-size; display: flex; align-items: center; gap: var(--space-10); min-width: 0; }
+.cell-issue > .icon { color: var(--color-fg-subtle); }
+.cell-issue-subject { flex: 1 0 var(--space-48); min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-body-medium); text-overflow: ellipsis; white-space: nowrap; }
+@container issue-cell (width < 16rem) { .cell-issue-subject { flex-shrink: 1; } }
+
+/* Table group: what a group of rows shares. */
+.table-group-label { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-body-semibold); text-overflow: ellipsis; white-space: nowrap; }
+.table-group-count { color: var(--color-fg-subtle); font: var(--text-small-regular); }
+
+/* Table on its page: one that has no ground of its own, so that nothing stands between a page and what it lists. It keeps
+   room around its rows for the outline of one that is picked. */
+.table-on-page { margin: calc(-1 * var(--space-4)); padding: var(--space-4); scroll-padding: var(--space-4); border-radius: 0; background: none; box-shadow: none; }
+
+/* Table names on its page. A line in the gap before a column, or after it, shows where one that is dragged would land. */
+.table-on-page th { height: auto; padding: 0 var(--space-12) var(--space-10) 0; border-bottom: 0; }
+.table-on-page th[draggable="true"]:hover { color: var(--color-fg-default); }
+.table-on-page th.column-dragging { opacity: 0.5; }
+.table-on-page .table-resize { right: var(--space-8); bottom: auto; width: var(--space-10); height: var(--space-20); }
+.table-on-page th:last-child > .table-resize { right: 0; }
+.table-on-page th:hover > .table-resize::after { top: 1px; right: var(--space-4); }
+.table-on-page th:is(.drop-line-before, .drop-line-after)::before { content: ""; position: absolute; top: -1px; width: 2px; height: var(--space-20); border-radius: var(--radius-full); background: var(--color-border-focus); }
+.table-on-page th.drop-line-before::before { left: calc(-1 * var(--space-8)); }
+.table-on-page th.drop-line-after::before { right: var(--space-6); }
+
+/* Table row on its page. The one that is pointed at gets a ground, and the one that is picked an outline around it. */
+.table-on-page td { height: calc(var(--size-control-lg) + var(--space-4)); padding: 0 var(--space-12) 0 0; border-bottom: 0; }
+.table-on-page :is(th, td):last-child { padding-right: var(--space-16); }
+.table-on-page tbody > tr { border-radius: var(--radius-xl); }
+.table-on-page td:first-child { border-radius: var(--radius-xl) 0 0 var(--radius-xl); }
+.table-on-page td:last-child { border-radius: 0 var(--radius-xl) var(--radius-xl) 0; }
+.table-on-page td:only-child { border-radius: var(--radius-xl); }
+.table-on-page tbody > tr:hover > td:not([colspan]), .table-on-page .row-selected > td, .table-on-page tr:focus-visible > td { background: var(--color-bg-surface); --fill-bg: initial; --fill-info-bg: initial; }
+.table-on-page .row-selected { outline: 2px solid var(--color-action-primary-bg); }
+.table-on-page tr:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; box-shadow: none; }
+.table-on-page :is(.drop-line-before, .drop-line-after) > td { border-radius: 0; }
+
+/* Its cells: what they hold starts where the column's name does, so a Value button's own padding lies outside them. */
+.table-on-page .cell-tick { padding: 0; }
+.cell-tick > label { display: flex; align-items: center; height: calc(var(--size-control-lg) + var(--space-4)); padding-left: var(--space-16); cursor: pointer; }
+/* What a row offers beside what it says shows once the row is pointed at or the keyboard is there, and where nothing points. */
+.table-on-page .cell-tick .checkbox, .table-on-page .cell-branch > .icon-button { opacity: 0; }
+.table-on-page :is(tr:hover, tr:focus-visible, .row-selected) :is(.cell-tick .checkbox, .cell-branch > .icon-button), .table-on-page :is(.cell-tick .checkbox, .cell-branch > .icon-button):focus-visible { opacity: 1; }
+@media (hover: none) { .table-on-page :is(.cell-tick .checkbox, .cell-branch > .icon-button) { opacity: 1; } }
+.table-on-page td.cell-time { color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
+.table-on-page .cell-time:last-child { text-align: right; }
+.table-on-page .cell-menu { padding: 0 var(--space-12) 0 0; }
+.table-on-page .cell-menu > button { max-width: calc(100% + 2 * var(--space-10)); margin-left: calc(-1 * var(--space-10)); }
+/* An issue's marks follow its subject line, which is as wide as its words. */
+.table-on-page .cell-issue-subject { max-width: max-content; }
+.table-on-page td .button-xs { --action-icon: var(--size-icon-sm); font: var(--text-small-regular); }
+.table-on-page td .button-xs > .status-icon { --status-glyph: var(--size-icon-sm); }
+.table-on-page td :is(.button-xs, .cell-led):has(> .avatar) { gap: var(--space-8); }
+.table-on-page td .cell-led:not(:has(> .avatar, > .cell-lines)) { gap: var(--space-6); }
+.table-note { display: flex; align-items: center; gap: var(--space-8); padding-left: calc(var(--space-16) + var(--space-28)); color: var(--color-fg-muted); }
+.table-note-failed { color: var(--color-fg-default); }
+.table-note-failed > .icon { color: var(--color-status-danger-solid); }
+
+/* Table group on its page: a name that opens and closes the rows under it, the first level's apart from the group before. */
+.table-on-page .table-group-row > td { height: auto; padding: var(--space-20) 0 0; }
+.table-on-page tbody:first-of-type > .table-group-row:first-child > td, .table-on-page .table-group-row-in-tree > td, .table-on-page .table-group-row-level-2 > td { padding-top: 0; }
+.table-group-toggle { display: inline-flex; align-items: center; gap: var(--space-10); max-width: 100%; height: var(--size-control-sm); padding: 0 var(--space-12); border: 0; border-radius: var(--radius-full); background: none; color: inherit; font: inherit; cursor: pointer; vertical-align: top; }
+.table-group-toggle:hover:not(:disabled) { background: var(--color-bg-sunken); }
+.table-group-toggle:disabled { cursor: default; }
+.table-group-toggle:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+.table-group-row-in-tree > td > .table-group-toggle > .icon:first-child { color: var(--color-fg-subtle); }
+.table-group-row-level-2 > td > .table-group-toggle { margin-left: var(--space-24); }
+.table-group-row-level-2 .table-group-label { font: var(--text-small-semibold); }
+.table-group-note { color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
+
+/* On a phone it is a list: no names of columns, and rows of two lines with a line between them, under names as small as
+   those of a list's groups. */
+@media screen and (max-width: 767px) {
+  .table-on-page:has(.cell-lines) { overflow: visible; }
+  .table-on-page thead, .table-group-hint { display: none; }
+  .table-on-page td:has(.cell-lines) { padding: var(--space-12) var(--space-2); border-bottom: 1px solid var(--color-border-default); border-radius: 0; }
+  .table-on-page tbody > tr:last-child > td { border-bottom: 0; }
+  .table-on-page td .cell-led:has(> .cell-lines) { gap: var(--space-12); }
+  .table-on-page .cell-lines { flex: 1; gap: 0; }
+  .table-on-page .cell-line-more { font: var(--text-caption-regular); }
+  .table-on-page .table-group-row > td { padding: var(--space-14) 0 0; }
+  .table-on-page .table-group-row-level-2 > td { padding: 0; }
+  .table-on-page .table-group-toggle { gap: var(--space-8); margin: 0 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-12)); }
+  .table-on-page tbody:first-of-type > .table-group-row:first-child .table-group-toggle { margin-top: calc(-1 * var(--space-6)); }
+  .table-on-page .table-group-label { color: var(--color-fg-muted); font: var(--text-small-semibold); }
+  .table-on-page .table-group-toggle > .icon, .table-on-page .table-group-toggle > .status-icon, .table-on-page .table-group-toggle > .avatar { display: none; }
+  .table-on-page .table-note { padding-left: var(--space-2); }
+}
+
+/* Board column: what the cards under it share, its icon on a stop, with the way to the next column where they go there. */
+.board-column { position: relative; min-width: 0; }
+.board-column-stop { display: grid; place-items: center; width: var(--size-control-md); height: var(--size-control-md); margin: var(--space-2) var(--space-6); border-radius: var(--radius-full); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); color: var(--color-fg-default); }
+.board-column-way { position: absolute; top: 19px; right: var(--space-14); left: calc(var(--space-6) + var(--size-control-md) + var(--space-8)); height: 2px; border-radius: var(--radius-full); background: var(--color-border-strong); }
+.board-column-words { display: flex; align-items: center; gap: var(--space-6); height: var(--size-control-lg); padding: 0 var(--space-14) 0 var(--space-6); }
+.board-name { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-body-semibold); text-overflow: ellipsis; white-space: nowrap; }
+.board-count { color: var(--color-fg-subtle); font: var(--text-small-regular); }
+
+/* Board lane: a row of cells across every column, under a line. Its name stays in sight where the board scrolls across,
+   --board-lane-left from its edge. */
+.board-lane { border-top: 1px solid var(--color-border-default); }
+.board-lane-words { position: sticky; left: var(--board-lane-left, 0px); display: flex; align-items: center; gap: var(--space-8); width: max-content; max-width: 100%; padding: var(--space-14) var(--space-6) var(--space-10); }
+
+/* Board cell: the cards of a column, or of one lane of it, with the gap to the next column on its right. While it takes the
+   card that is dragged over it, a ground shows around its cards. */
+.board-cell { --board-cell-ground: transparent; position: relative; display: flex; flex-direction: column; gap: var(--space-10); min-width: 0; padding-right: var(--space-12); }
+.board-cell::before { content: ""; position: absolute; inset: calc(-1 * var(--space-6)) var(--space-6) calc(-1 * var(--space-6)) calc(-1 * var(--space-6)); border-radius: var(--radius-2xl); background: var(--board-cell-ground); }
+.board-cell-taking { --board-cell-ground: var(--color-status-info-bg); }
+.board-note { position: relative; display: flex; gap: var(--space-8); padding: var(--space-6) var(--space-6) 0; color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
+.board-note > .icon { flex: none; height: calc(var(--space-20) - var(--space-2)); }
+.board-note-words { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-6); min-width: 0; }
+.board-note-failed { color: var(--color-fg-default); }
+.board-note-failed > .icon { color: var(--color-status-danger-solid); }
+
+/* Issue card: an issue on a board. It rises under the pointer, keeps an outline once it is picked, and fades while it is
+   dragged, when a line in the gap beside another card says where it would land. */
+.issue-card { position: relative; display: flex; flex: none; break-inside: avoid; flex-direction: column; gap: var(--space-10); min-width: 0; padding: var(--space-14) var(--space-14) var(--space-12); border-radius: var(--radius-2xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.issue-card:hover { box-shadow: var(--shadow-floating); }
+.issue-card:focus { outline: none; }
+.issue-card-picked, .issue-card-picked:focus { outline: 2px solid var(--color-action-primary-bg); }
+.issue-card:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
+.issue-card-dragging { opacity: 0.5; }
+.issue-card:is(.drop-line-before, .drop-line-after)::before { content: ""; position: absolute; right: 0; left: 0; height: 2px; background: var(--color-border-focus); }
+.issue-card.drop-line-before::before { top: calc(-1 * var(--space-6)); }
+.issue-card.drop-line-after::before { bottom: calc(-1 * var(--space-6)); }
+.issue-card-head { display: flex; align-items: center; gap: var(--space-8); height: 18px; color: var(--color-fg-muted); font: var(--text-caption-medium); }
+.issue-card-head > .icon { color: var(--color-fg-default); }
+.issue-card-head > .icon svg { stroke-width: calc(var(--size-icon-sm) / 12); }
+.issue-card-end { display: inline-flex; margin-left: auto; }
+.issue-card-subject { color: var(--color-fg-default); font: var(--text-body-medium); overflow-wrap: anywhere; }
+.issue-card-marks { display: flex; flex-wrap: wrap; gap: var(--space-4); min-width: 0; }
+.issue-card-facts { display: flex; flex-wrap: wrap; gap: var(--space-6) var(--space-12); min-width: 0; }
+.issue-card-fact, .issue-card-branch { display: flex; align-items: center; gap: var(--space-4); min-width: 0; max-width: 100%; color: var(--color-fg-muted); font: var(--text-caption-regular); }
+.issue-card-fact > .icon { color: var(--color-fg-subtle); }
+.issue-card-fact > .icon svg { width: var(--space-14); height: var(--space-14); stroke-width: calc(var(--space-14) / 12); }
+.issue-card-fact-words, .issue-card-branch > :not(.icon, .status-icon) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.issue-card-fact code { color: inherit; font: var(--text-code-small-regular); line-height: 1; }
+.issue-card-foot { display: flex; align-items: flex-end; gap: var(--space-8); min-width: 0; }
+.issue-card-branches { display: flex; flex: 1; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.issue-card-branch { font: var(--text-code-small-regular); }
+.issue-card-branch > a { color: var(--color-fg-default); text-decoration: none; }
+.issue-card-branch > a:is(:hover, :focus-visible) { text-decoration: underline; }
+.issue-card-more { color: var(--color-fg-subtle); font: var(--text-caption-regular); }

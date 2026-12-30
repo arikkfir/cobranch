@@ -30,8 +30,8 @@ func (j *JSON[T]) Decode(value string) error {
 }
 
 // Controller configures controller, which runs the jobs' runs in the cluster it runs in
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/jobs.mdx, "Where a run executes"), and
-// delivers into it (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/delivery.mdx, "The chart").
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/jobs.mdx, "Where a run executes"), and
+// delivers into it (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/delivery.mdx, "The chart").
 type Controller struct {
 	HTTPAddr        string        `envconfig:"HTTP_ADDR" default:":8080"`
 	DatabaseURL     string        `envconfig:"DATABASE_URL"`
@@ -250,13 +250,21 @@ func LoadController(lookup Lookup) (Controller, error) {
 	if c.Agents.Image == "" {
 		c.Agents.Image = c.CheckoutImage
 	}
-	for provider, raw := range c.Agents.ProviderURLs.Value {
-		var u URL
-		if err := u.Decode(raw); err != nil || u.URL == nil {
-			return Controller{}, fmt.Errorf("COBRANCH_AGENTS_PROVIDER_URLS names %s at %q, not an absolute http or https URL", provider, raw)
-		}
+	if err := checkProviderURLs(c.Agents.ProviderURLs.Value); err != nil {
+		return Controller{}, err
 	}
 	return c, nil
+}
+
+// checkProviderURLs refuses the addresses of model providers, by provider, when one isn't an absolute http or https URL.
+func checkProviderURLs(urls map[string]string) error {
+	for provider, raw := range urls {
+		var u URL
+		if err := u.Decode(raw); err != nil || u.URL == nil {
+			return fmt.Errorf("COBRANCH_AGENTS_PROVIDER_URLS names %s at %q, not an absolute http or https URL", provider, raw)
+		}
+	}
+	return nil
 }
 
 // checkInClusterRepositories refuses a list of the repositories that deliver into this installation's cluster that

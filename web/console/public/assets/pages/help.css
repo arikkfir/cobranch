@@ -1,15 +1,86 @@
-/* Help's components page: its specimens laid out as the Figma file's Components page lays them out. Layout only; every
-   component on it is drawn by components.css. */
-.specimens { display: grid; gap: var(--space-12); justify-items: start; }
-.specimens-names { font: var(--text-caption); }
-.specimens-grid { display: grid; grid-template-columns: repeat(var(--columns), auto); gap: var(--space-12) var(--space-24); align-items: center; }
-.specimens-head { color: var(--color-fg-muted); font: var(--text-label-small); }
+/* Help's two pages: the index of the components, by name, and the components page, whose specimens are laid out as the
+   Figma file's Components page lays them out. Layout only, but for the index's names; every component on the components
+   page is drawn by components.css or by its family's stylesheet under ui/. */
+
+/* The index: its families in as many columns as fit, each whole in one. */
+.component-search { flex: none; box-sizing: border-box; width: 100%; max-width: 320px; }
+.component-index { columns: 4 240px; column-gap: var(--space-32); }
+.component-family { margin-bottom: var(--space-20); break-inside: avoid; }
+.component-names { margin: 0; padding: 0; list-style: none; }
+.component-name { display: block; width: fit-content; padding: var(--space-4) 0; border-radius: var(--radius-xs); color: var(--color-fg-muted); font: var(--text-small-regular); text-decoration: none; }
+.component-name:hover { color: var(--color-fg-default); text-decoration: underline; }
+.component-name[aria-current] { color: var(--color-fg-default); font: var(--text-small-medium); }
+
+/* On the components page the index stays in view beside them, no taller than what shows, and its names scroll by
+   themselves, with room for their focus rings. A phone has no room for it: the way back leads to it. */
+.components { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--space-40); align-items: start; }
+.components-index { display: flex; flex-direction: column; gap: var(--space-12); position: sticky; top: calc(var(--inset-top) + var(--app-content-padding));
+  max-height: calc(100dvh - var(--inset-top) - var(--inset-bottom) - 2 * var(--app-content-padding)); }
+.components-index > .component-list { min-height: 0; margin: calc(-1 * var(--space-4)); padding: var(--space-4); overflow-y: auto; }
+.components-index .component-index { columns: auto; }
+.components-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-40); }
+@media screen and (max-width: 767px) {
+  .components { grid-template-columns: minmax(0, 1fr); }
+  .components-index { display: none; }
+  .component-search { max-width: none; }
+}
+
+.specimens { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); justify-items: start; scroll-margin-top: var(--space-16); }
+.specimens-names { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); }
+/* A grid wider than the page scrolls by itself, inside a margin that keeps its specimens' shadows and focus rings whole. */
+.specimens-grid { display: grid; grid-template-columns: repeat(var(--columns), auto); gap: var(--space-12) var(--space-24); align-items: center; max-width: calc(100% + 2 * var(--space-8)); margin: calc(-1 * var(--space-8)); padding: var(--space-8); overflow-x: auto; }
+.specimens-grid + .specimens-grid { margin-top: var(--space-4); }
+.specimens-grid + .specimens-fields { margin-top: var(--space-12); }
+.specimens-head { color: var(--color-fg-muted); font: var(--text-caption-medium); }
 .specimens-row { display: flex; flex-wrap: wrap; gap: var(--space-12); align-items: center; }
-.specimens-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--size-sidebar), 1fr)); gap: var(--space-24); width: 100%; }
-.specimens .list, .specimens .table, .specimens .page-header { width: 100%; }
-.specimens-menu { width: var(--size-sidebar); }
-.specimens-segmented { width: var(--size-sidebar); }
+.specimens-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--space-24); width: 100%; }
+.specimens-copy { flex: 1; }
+.specimens-wide { width: 100%; }
+/* A component's states as Figma's page lists them: each one's name beside what it draws. */
+.specimens-states { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: var(--space-20) var(--space-16); align-items: center; width: 100%; max-width: 900px; }
+/* What opens over a page, or stands alone in the window, is as wide as the window lets it: here it is in a column. */
+.specimens-states > div > * { max-width: 100%; }
+@media screen and (max-width: 767px) {
+  .specimens-states { grid-template-columns: minmax(0, 1fr); }
+  .specimens-copy { flex-basis: 100%; }
+}
 .specimens-stack { display: flex; flex-direction: column; gap: var(--space-12); align-items: flex-start; }
-.specimens-banners { width: 100%; max-width: calc(2 * var(--size-sidebar)); align-items: stretch; }
-.specimens-card { width: calc(1.5 * var(--size-sidebar)); }
-.specimens .dialog[open]:not(:modal) { position: static; margin: 0; }
+.specimens-notices { width: 100%; max-width: 480px; align-items: stretch; }
+.specimens-card { width: min(360px, calc(100vw - 2 * var(--space-16))); }
+.specimens-aside { width: 296px; max-width: 100%; }
+.specimens-conversation { box-sizing: border-box; width: 320px; max-width: 100%; }
+.specimens-conversation-inset { padding: var(--space-12); }
+.specimens-ground { gap: var(--space-12); padding: var(--space-16); }
+.specimens-title { margin: 0 0 var(--space-4); font: var(--text-body-semibold); }
+/* What is pointed at shows a card over itself. */
+.specimens-tipped { padding-top: var(--space-72); }
+.specimens-board { box-sizing: border-box; width: 204px; padding-block: var(--space-6); }
+/* A dialog that is drawn on the page rather than opened over it, and a menu under the button that opened it. */
+.specimens-dialog { position: static; margin: 0; }
+.specimens-agent { max-width: 289px; }
+.specimens-agent-small { max-width: 399px; }
+.specimens-long { max-height: calc(11 * var(--size-control-md)); }
+.specimens-opened { display: grid; gap: var(--space-4); justify-items: start; }
+.specimens-drawing { margin: 0; }
+/* The island and the phone's bars stand in the window: here in a box of their own, with the room that they cover of it at its
+   top and its foot. A box wider than the page scrolls. */
+.specimens-scrolled { box-sizing: border-box; width: 100%; padding-bottom: var(--space-24); overflow-x: auto; }
+.specimens-shell { --inset-top: var(--island-inset); --inset-bottom: 0px; position: relative; contain: layout; box-sizing: border-box; min-width: 768px; padding: var(--inset-top) 0 var(--inset-bottom); }
+.specimens-visited { --inset-top: var(--island-inset-with-sign-in); }
+.specimens-1024 { width: 1024px; }
+.specimens-768 { width: 768px; }
+.specimens-phone { --inset-top: var(--phone-inset-top); --inset-bottom: var(--phone-inset-bottom); width: 390px; min-width: 0; }
+.specimens-phone-top { --inset-bottom: 0px; }
+.specimens-phone-foot { --inset-top: 0px; }
+/* A page's own part, whose layout the window's width picks: as wide as the narrowest window that isn't a phone's. */
+.specimens-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-24); box-sizing: border-box; min-width: 768px; padding: 0 var(--space-32); }
+@media screen and (max-width: 767px) { .specimens-page { min-width: 0; padding: 0 var(--space-8); } }
+.specimens-crumbs { max-width: 460px; }
+.specimens-ask-phone { width: 358px; }
+.specimens-states:has(.specimens-shell, .specimens-menus) { row-gap: 0; max-width: none; }
+.specimens-menus { align-items: flex-start; padding-bottom: var(--space-32); }
+/* A page under it, scrolled as the window is. */
+.specimens-shell:has(> .specimens-under) { height: 560px; padding: 0; border-radius: var(--radius-xl); background: var(--color-bg-surface); }
+.specimens-under { box-sizing: border-box; height: 100%; padding: calc(var(--inset-top) + var(--space-24)) var(--space-24) calc(var(--inset-bottom) + var(--space-24)); overflow-y: auto; scroll-padding: var(--inset-top) 0 var(--inset-bottom); }
+/* An Arrival is as tall as its page, which it isn't here. */
+div.specimens-arrival > * { min-height: 0; }

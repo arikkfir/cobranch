@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -93,8 +94,9 @@ func TestInstallationAPI(t *testing.T) {
 	})
 }
 
-// TestInstallationAddresses checks that the installation names where its Console and Git server answer, those it has.
-func TestInstallationAddresses(t *testing.T) {
+// TestInstallationSettings checks that the installation names where its Console and Git server answer, those it has, and
+// what ends its agents' tasks, once told both limits.
+func TestInstallationSettings(t *testing.T) {
 	t.Parallel()
 	console, git := mustParse(t, "https://cobranch.example.com"), mustParse(t, "https://git.cobranch.example.com")
 	sshURL := "ssh://git@git.cobranch.example.com:2222"
@@ -109,6 +111,11 @@ func TestInstallationAddresses(t *testing.T) {
 				GitURL: optional("https://git.cobranch.example.com"), GitSSHURL: optional(sshURL)}},
 		{name: "SSH without a Git server", opts: []Option{WithConsoleURL(console), WithGitSSHURL(sshURL)},
 			want: Installation{PublicAccess: InstallationPublicAccessForbidden, ConsoleURL: optional("https://cobranch.example.com")}},
+		{name: "the agents' tasks' limits", opts: []Option{WithTaskLimits(200, 24*time.Hour)},
+			want: Installation{PublicAccess: InstallationPublicAccessForbidden, TaskLimits: &TaskLimits{TurnCount: 200, TimeoutSeconds: 86_400}}},
+		{name: "a time limit under a second, rounded up to one", opts: []Option{WithTaskLimits(200, 500*time.Millisecond)},
+			want: Installation{PublicAccess: InstallationPublicAccessForbidden, TaskLimits: &TaskLimits{TurnCount: 200, TimeoutSeconds: 1}}},
+		{name: "one limit alone", opts: []Option{WithTaskLimits(200, 0)}, want: Installation{PublicAccess: InstallationPublicAccessForbidden}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
