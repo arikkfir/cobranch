@@ -5,10 +5,13 @@ SELECT * FROM roles WHERE scope = 'organization' AND (org_id IS NULL OR org_id =
   AND NOT id = ANY (@anonymous_role_ids::uuid[])
 ORDER BY built_in DESC, name;
 
--- RoleHolders counts, for each role granted at the organization, the principals who hold it there.
+-- RoleHolders counts, for each role granted at the organization, the principals who hold it there, and its members, its
+-- agents and its API keys among them.
 -- name: RoleHolders :many
-SELECT role_id, count(DISTINCT principal_id)::int AS holders FROM grants
-WHERE scope = 'organization' AND scope_id = @org_id::uuid GROUP BY role_id;
+SELECT g.role_id, count(DISTINCT p.id)::int AS holder_count, (count(DISTINCT p.id) FILTER (WHERE p.kind = 'user'))::int AS member_count,
+    (count(DISTINCT p.id) FILTER (WHERE p.kind = 'agent'))::int AS agent_count, (count(DISTINCT p.id) FILTER (WHERE p.kind = 'api_key'))::int AS api_key_count
+FROM grants g JOIN principals p ON p.id = g.principal_id
+WHERE g.scope = 'organization' AND g.scope_id = @org_id::uuid GROUP BY g.role_id;
 
 -- name: InsertRole :exec
 INSERT INTO roles (id, scope, name, description, permissions, built_in, org_id)

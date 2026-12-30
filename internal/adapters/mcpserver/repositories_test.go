@@ -14,6 +14,8 @@ var repositoryListings = []listedTool{
 	{tool: "update_repository", wantRequired: []string{"org", "repo"}, wantOptional: []string{"description", "name", "slug"}, wantAnswered: "slug"},
 	{tool: "delete_repository", wantRequired: []string{"ifMatch", "org", "repo"}, wantDestructive: true},
 	{tool: "set_repository_visibility", wantRequired: []string{"ifMatch", "org", "repo", "visibility"}, wantAnswered: "visibility"},
+	{tool: "get_repository_settings_summary", wantRequired: []string{"org", "repo"}, wantOptional: []string{"ifNoneMatch", "waitSeconds"}, wantReadOnly: true,
+		wantAnswered: "mirrors"},
 	{tool: "get_repository_standing", wantRequired: []string{"org", "repo"}, wantOptional: []string{"ifNoneMatch", "waitSeconds"}, wantReadOnly: true,
 		wantAnswered: "runningRunCount"},
 	{tool: "get_repository_statistics", wantRequired: []string{"org", "repo"}, wantOptional: []string{"from", "ifNoneMatch", "to", "zone"}, wantReadOnly: true,

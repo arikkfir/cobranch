@@ -16,6 +16,8 @@ type Overview interface {
 	FollowOverview(ctx context.Context, v overview.Viewer, orgID uuid.UUID, p overview.Period) (<-chan overview.Overview, error)
 	SettingsSummary(ctx context.Context, v overview.Viewer, orgID uuid.UUID) (overview.SettingsSummary, error)
 	FollowSettingsSummary(ctx context.Context, v overview.Viewer, orgID uuid.UUID) (<-chan overview.SettingsSummary, error)
+	RepositorySettingsSummary(ctx context.Context, v overview.Viewer, orgID, repoID uuid.UUID) (overview.RepositorySettingsSummary, error)
+	FollowRepositorySettingsSummary(ctx context.Context, v overview.Viewer, orgID, repoID uuid.UUID) (<-chan overview.RepositorySettingsSummary, error)
 	RepositoryStanding(ctx context.Context, v overview.Viewer, repoID uuid.UUID) (overview.RepositoryStanding, error)
 	FollowRepositoryStanding(ctx context.Context, v overview.Viewer, repoID uuid.UUID) (<-chan overview.RepositoryStanding, error)
 	RepositoryStatistics(ctx context.Context, v overview.Viewer, repoID uuid.UUID, p overview.Period) (overview.RepositoryStatistics, error)

@@ -35,6 +35,8 @@ type Store interface {
 	Overview(ctx context.Context, orgID uuid.UUID, repoIDs, issueScopeIDs []uuid.UUID, p Period) (Overview, error)
 	// SettingsCounts counts what each part of the organization's settings holds now, every count set.
 	SettingsCounts(ctx context.Context, orgID uuid.UUID) (SettingsCounts, error)
+	// RepositorySettingsCounts counts what the parts of the repository's settings hold of its own now.
+	RepositorySettingsCounts(ctx context.Context, repoID uuid.UUID) (RepositorySettingsCounts, error)
 	// RepositoryStanding reads how the repository stands: main's commit and the environments that follow it, its open
 	// branches, those whose head moved since movedSince as moving, and its running runs. It leaves every Liveness and
 	// the counts that not every viewer sees unset.
@@ -62,9 +64,10 @@ type Branches interface {
 type Service struct {
 	store Store
 	authz *auth.Authorizer
-	// usage and checks answer the parts of the settings' summary that other services know.
-	usage  UsageReader
-	checks CheckLister
+	// repositories, checks and reviewers answer the parts of the settings' summaries that other services know.
+	repositories Repositories
+	checks       CheckLister
+	reviewers    ReviewerLister
 	// branches says which of a repository's branches need whoever reads its standing.
 	branches Branches
 	// notifier says when an organization's figures may have changed, for those who follow them; nil, which never says,
@@ -72,10 +75,11 @@ type Service struct {
 	notifier live.Notifier
 }
 
-// NewService returns a Service over store, checking permissions with authz, which takes an organization's usage from
-// usage, its publication checks from checks, and what a repository's branches need from branches.
-func NewService(store Store, authz *auth.Authorizer, usage UsageReader, checks CheckLister, branches Branches) *Service {
-	return &Service{store: store, authz: authz, usage: usage, checks: checks, branches: branches}
+// NewService returns a Service over store, checking permissions with authz, which takes an organization's usage and who
+// reaches a repository from repositories, their publication checks from checks, a repository's reviewers from reviewers,
+// and what its branches need from branches.
+func NewService(store Store, authz *auth.Authorizer, repositories Repositories, checks CheckLister, reviewers ReviewerLister, branches Branches) *Service {
+	return &Service{store: store, authz: authz, repositories: repositories, checks: checks, reviewers: reviewers, branches: branches}
 }
 
 // Viewer is who an operation runs for: a signed-in user, or the user or API key a credential acts as.

@@ -1,9 +1,10 @@
 -- BranchStopFacts reads what the stops of the branches ids names follow from, live or archived but main: each branch as
 -- a request to merge and its last merge, and its head's authors, annotations and reviews, in the order they were
 -- submitted. delivered_somewhere is whether an environment that doesn't run dry followed main when its merge was
--- recorded delivered, and in_main whether main holds its head.
+-- recorded delivered, and in_main whether main holds its head. push_pending is whether a push that moved the branch or
+-- its base waits to be worked out.
 -- name: BranchStopFacts :many
-SELECT b.id, b.repo_id, b.name, b.head, b.status, b.checks, b.ahead, b.created_at, b.pushed_at, b.archived_at, coalesce(b.merged_head = b.head, false)::boolean AS merged,
+SELECT b.id, b.repo_id, b.name, b.head, b.status, b.checks, (b.pending_push_id IS NOT NULL)::boolean AS push_pending, b.ahead, b.created_at, b.pushed_at, b.archived_at, coalesce(b.merged_head = b.head, false)::boolean AS merged,
     b.merged_at, b.merged_commit_count, b.merged_by, m.display_name AS merged_by_name, m.username AS merged_by_username, b.delivered_at,
     EXISTS (SELECT 1 FROM environments e WHERE e.repo_id = b.repo_id AND e.branch = 'main' AND NOT e.dry_run
         AND e.created_at <= b.delivered_at AND (e.deleted_at IS NULL OR e.deleted_at > b.delivered_at))::boolean AS delivered_somewhere,
