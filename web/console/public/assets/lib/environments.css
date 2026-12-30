@@ -1,6 +1,19 @@
-/* An environment's card (Branch · Environment, Repository · Environment): its status lines under the header, and the
-   widths of its releases' and its objects' tables; the components draw everything else. */
-.environment-page { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-24); }
+/* An environment's page: its sentence, the rows of the repository's environments, and its card, whose two longer parts
+   stand side by side where they have room. */
+.environment-page { display: flex; flex-direction: column; gap: var(--space-28); container-type: inline-size; }
+.environment-rows { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-12); }
+.environment-rows > :first-child { align-self: stretch; }
+.environment-about { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-16); }
+.environment-about > a { font: var(--text-code-regular); overflow-wrap: anywhere; }
+.environment-about > a > .icon svg { width: var(--space-14); height: var(--space-14); }
+.environment-columns { display: grid; grid-template-columns: minmax(0, 656fr) minmax(0, 464fr); gap: var(--space-20) var(--space-40); }
+@container (max-width: 900px) { .environment-columns { grid-template-columns: minmax(0, 1fr); } }
+@media screen and (min-width: 768px) { .environment-all-on-phone { display: none; } }
+/* The Delivery of a repository: how its environments stand, over them and the targets that make them. */
+.delivery-page { display: flex; flex-direction: column; gap: var(--space-20); }
+.delivery-page > .targets-card { margin-top: var(--space-12); }
+/* An environment's card on its branch's page: its status lines under the header, and the widths of its releases' and its
+   objects' tables; the components draw everything else. */
 .environment-card, .targets-card { align-self: stretch; container-type: inline-size; }
 .environment-branch { font: var(--text-code-small-regular); }
 .environment-status { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-8) var(--space-16) var(--space-4); }
@@ -9,8 +22,7 @@
 .environment-url { overflow-wrap: anywhere; }
 .environment-text { flex: 1; min-width: 0; }
 .environment-text.tone-danger, .environment-message.tone-danger { color: var(--tone-fg); }
-.environment-failed, .delivery-failed { color: var(--color-status-danger-fg); }
-.delivery-failed { white-space: normal; overflow-wrap: anywhere; }
+.delivery-failed { color: var(--color-status-danger-fg); white-space: normal; overflow-wrap: anywhere; }
 .environment-sha { flex: none; padding-top: 1px; font: var(--text-code-small-regular); }
 .environment-sha-plain { color: var(--color-fg-muted); }
 .environment-quiet { color: var(--color-fg-muted); }

@@ -36,8 +36,9 @@ test("isIdentifier knows the organization's own key, where its viewer is told it
 
 test("isMeant is whether an Enter that waited for a row meant the one that came", () => {
   const push = branch(412, "feature/push-worker"), pictures = thing("artifact", "ACME-88 in pictures"), other = issue(9, "After ACME-88"), meant = issue(88, "Push events reach the console late");
-  const cases = [[push, "worker", true], [push, "", true], [push, "queue", false], [meant, "acme-88", true], [pictures, "acme-88", false], [other, "acme-88", false], [thing("artifact", "Sprint-5 notes"), "sprint-5", true]];
+  const cases = [[push, "worker", true], [push, "", true], [push, "queue", false], [meant, "acme-88", true], [pictures, "acme-88", false], [other, "acme-88", false], [thing("artifact", "Sprint-5 notes"), "sprint-5", true], [{ ...meant, kind: "epic" }, "acme-88", true], [thing("artifact", "ACME-88"), "acme-88", false]];
   for (const [of, typed, want] of cases) assert.equal(isMeant(of, typed, "ACME"), want, `${typed} and ${of.name}`);
+  assert.ok(isMeant(thing("repository", "sprint-5"), "sprint-5", undefined), "a visitor, who isn't told the organization's key, may mean any thing of that name");
 });
 
 test("inPlace keeps the rows that show where they are", async (t) => {

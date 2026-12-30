@@ -253,8 +253,12 @@ func role(r orgs.Role) Role {
 }
 
 func invitation(i orgs.Invitation) Invitation {
-	return Invitation{Id: i.ID, OrgID: i.OrgID, OrgSlug: i.OrgSlug, OrgName: i.OrgName, Email: i.Email, RoleID: i.RoleID, RoleName: i.RoleName,
+	out := Invitation{Id: i.ID, OrgID: i.OrgID, OrgSlug: i.OrgSlug, OrgName: i.OrgName, Email: i.Email, RoleID: i.RoleID, RoleName: i.RoleName,
 		CreatedAt: i.CreatedAt, ExpiresAt: i.ExpiresAt}
+	if i.InvitedBy != uuid.Nil {
+		out.InvitedBy = &Principal{Id: i.InvitedBy, DisplayName: i.InviterName, Username: optional(i.InviterUsername)}
+	}
+	return out
 }
 
 func joinRequest(r orgs.JoinRequest) JoinRequest {

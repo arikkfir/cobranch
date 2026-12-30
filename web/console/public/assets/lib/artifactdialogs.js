@@ -84,6 +84,8 @@ export async function shareArtifact(org, a, access, refresh) {
     const { avatar, name } = principalParts(p, { agent: agent || isAgent(a, p), size: 24 });
     return listRow({ lead: avatar, title: name }, pill(roleWords[held]));
   });
+  // A Save retried after a failure keeps the audiences that the last one changed.
+  let tag = tagOf(a), saved = access;
   openDialog({
     title: "Share " + a.title,
     body: [repositoryAccess ? formField("Readers of " + a.repository.slug, repositoryAccess, "Everyone who reads the repository.") : null,
@@ -92,10 +94,16 @@ export async function shareArtifact(org, a, access, refresh) {
       fieldRow([formField("Share with", principal), formField("As", role)]), holders.length ? well(listOf(holders, { flush: true })) : null],
     action: "Save",
     submit: async () => {
-      const changes = Object.fromEntries(Object.entries({ repositoryAccess, organizationAccess, publicAccess }).filter(([name, field]) => field && field.value !== access[name]).map(([name, field]) => [name, field.value]));
-      if (Object.keys(changes).length) await change("PATCH", artifactPath(org, a), changes, tagOf(a), patch, refresh, "Close this and open Share again.");
-      if (principal.value) await api("POST", artifactPath(org, a) + "/access", { principalID: principal.value, role: role.value });
-      refresh();
+      const audiences = Object.fromEntries(Object.entries({ repositoryAccess, organizationAccess, publicAccess }).filter(([name, field]) => field && field.value !== saved[name]).map(([name, field]) => [name, field.value]));
+      if (Object.keys(audiences).length) {
+        tag = tagOf(await change("PATCH", artifactPath(org, a), audiences, tag, patch, refresh, "Close this and open Share again."));
+        saved = { ...saved, ...audiences };
+      }
+      try {
+        if (principal.value) await api("POST", artifactPath(org, a) + "/access", { principalID: principal.value, role: role.value });
+      } finally {
+        refresh();
+      }
     },
   });
 }

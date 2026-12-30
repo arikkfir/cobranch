@@ -17332,7 +17332,7 @@ components:
     ProfileOrganization:
       type: object
       description: An organization a profile's person or agent belongs to.
-      required: [id, slug, name]
+      required: [id, slug, name, roles]
       properties:
         id:
           type: string
@@ -17341,6 +17341,11 @@ components:
           type: string
         name:
           type: string
+        roles:
+          type: array
+          description: The roles they hold at the organization, by name.
+          items:
+            $ref: "#/components/schemas/Role"
     Push:
       type: object
       description: The push that first brought a commit; getCommit alone answers it.
@@ -19289,6 +19294,10 @@ components:
         roleName:
           type: string
           description: The role's name; empty once a custom role it offered is gone.
+        invitedBy:
+          description: Who made the invitation; absent once they are gone.
+          allOf:
+            - $ref: "#/components/schemas/Principal"
         createdAt:
           type: string
           format: date-time
@@ -21095,6 +21104,23 @@ components:
         branch:
           type: string
           description: The branch it came from; empty for none.
+        branchNumber:
+          type: integer
+          description: >-
+            The number of that branch in its repository, absent for none and for a name no branch had; getArtifact and
+            updateArtifact alone answer it.
+        issues:
+          type: array
+          description: >-
+            The issues it is on that the caller reads, the first it was added to first; getArtifact and updateArtifact
+            alone answer them.
+          items:
+            $ref: "#/components/schemas/ArtifactIssue"
+        grantCount:
+          type: integer
+          description: >-
+            How many principals hold a role on it itself, its owner and the agent that wrote it among them, as
+            getArtifactAccess lists them; absent for a caller without org.read, such as a visitor, or who may only list it.
         head:
           type: integer
           format: int32
@@ -21131,6 +21157,21 @@ components:
           format: uuid
         slug:
           type: string
+    ArtifactIssue:
+      type: object
+      description: An issue an artifact is on.
+      required: [number, identifier, title, status]
+      properties:
+        number:
+          type: integer
+        identifier:
+          type: string
+          description: Its organization's issue key and its number, such as ACME-42.
+        title:
+          type: string
+          description: Its subject line, one line of Markdown.
+        status:
+          $ref: "#/components/schemas/IssueStatus"
     ArtifactList:
       type: object
       required: [artifacts]
@@ -21257,7 +21298,7 @@ components:
     ArtifactAccess:
       type: object
       description: Who reaches an artifact; grants on its repository and at its organization reach it too.
-      required: [repositoryAccess, organizationAccess, publicAccess, grants]
+      required: [repositoryAccess, organizationAccess, publicAccess, grants, memberCount, agentCount]
       properties:
         repositoryAccess:
           $ref: "#/components/schemas/ArtifactReach"
@@ -21269,6 +21310,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ArtifactGrant"
+        memberCount:
+          type: integer
+          description: >-
+            How many of the organization's members read it, whichever way it reaches them: a role on it, on its owner, on
+            its repository or at its organization, an audience, or an issue it is open on. Its public audience counts nobody.
+        agentCount:
+          type: integer
+          description: How many of the organization's agents read it, counted the same way.
     ArtifactGrant:
       type: object
       description: A role a principal holds on an artifact itself.

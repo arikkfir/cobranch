@@ -3,7 +3,10 @@ package artifacts_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -475,6 +478,133 @@ func TestHidesRepository(t *testing.T) {
 		}
 		return passed(err)
 	}}})
+}
+
+// placedPlan readies Olivia's plan, from branch plan of website, number 7, on website's ACME-1, docs's ACME-2 and
+// ACME-3, about no repository. Everyone in Acme edits it.
+func (f *fixture) placedPlan() (issueID uuid.UUID) {
+	plan := f.store.Artifacts[f.plan.ID]
+	plan.Branch, plan.OrganizationAccess = "plan", artifacts.ReachEdit
+	f.store.Artifacts[f.plan.ID] = plan
+	f.orgs.Artifacts[f.plan.ID] = orgstest.ArtifactScope{OrgID: f.acme, RepoID: f.website, OwnerID: f.olivia.ID, RepositoryAccess: "none", OrganizationAccess: "edit", PublicAccess: "view"}
+	f.store.BranchNumbers["plan"] = 7
+	issueID = uuid.New()
+	for i, at := range []struct{ id, repoID uuid.UUID }{{uuid.New(), f.website}, {uuid.New(), f.docs}, {issueID, uuid.Nil}} {
+		f.store.OnIssues[f.plan.ID] = append(f.store.OnIssues[f.plan.ID], artifactstest.Issue{ID: at.id, RepoID: at.repoID,
+			Issue: artifacts.Issue{Number: i + 1, Identifier: fmt.Sprintf("ACME-%d", i+1), Title: "Plan it", Status: "todo"}})
+	}
+	f.orgs.IssueAt = func(id uuid.UUID) (orgstest.IssueScope, bool) {
+		return orgstest.IssueScope{OrgID: f.acme}, id == issueID
+	}
+	return issueID
+}
+
+// TestPlace checks that an artifact says which branch and issues it belongs with, and how many principals hold a role
+// on it, to those alone who read each: its repository, the issue, and its organization.
+func TestPlace(t *testing.T) {
+	title := "Renamed"
+	asItIs := func(*fixture, uuid.UUID) {}
+	answers := map[string]func(ctx context.Context, f *fixture, v artifacts.Viewer) (artifacts.Artifact, error){
+		"getting it": func(ctx context.Context, f *fixture, v artifacts.Viewer) (artifacts.Artifact, error) {
+			return f.service.Get(ctx, v, f.acme, f.plan.ID)
+		},
+		"changing it": func(ctx context.Context, f *fixture, v artifacts.Viewer) (artifacts.Artifact, error) {
+			return f.service.Update(ctx, v, f.acme, f.plan.ID, artifacts.AnyVersion, artifacts.Patch{Title: &title})
+		},
+	}
+	for _, tc := range []struct {
+		name             string
+		ready            func(f *fixture, issueID uuid.UUID)
+		viewer           func(f *fixture) artifacts.Viewer
+		wantBranchNumber int
+		wantIssues       []int
+		wantGrantCount   *int
+	}{
+		{name: "an Owner", ready: asItIs, viewer: func(f *fixture) artifacts.Viewer { return f.olivia }, wantBranchNumber: 7, wantIssues: []int{1, 2}, wantGrantCount: new(1)},
+		{name: "a Reader of website, one of two it is shared with", viewer: func(f *fixture) artifacts.Viewer { return f.gwen },
+			ready: func(f *fixture, _ uuid.UUID) {
+				f.orgs.Grant(f.gwen.ID, auth.RoleArtifactViewer, auth.ScopeArtifact, f.plan.ID)
+				f.orgs.Grant(f.scout.ID, auth.RoleArtifactViewer, auth.ScopeArtifact, f.plan.ID)
+			}, wantBranchNumber: 7, wantIssues: []int{1}, wantGrantCount: new(3)},
+		{name: "a Member who reads no repository", ready: asItIs, viewer: func(f *fixture) artifacts.Viewer { return f.rita }, wantGrantCount: new(1)},
+		{name: "a Member with whom one issue is shared", viewer: func(f *fixture) artifacts.Viewer { return f.rita },
+			ready: func(f *fixture, issueID uuid.UUID) {
+				f.orgs.Grant(f.rita.ID, auth.RoleIssueReader, auth.ScopeIssue, issueID)
+			},
+			wantIssues: []int{3}, wantGrantCount: new(1)},
+		{name: "an artifact nobody holds a role on", viewer: func(f *fixture) artifacts.Viewer { return f.rita },
+			ready: func(f *fixture, _ uuid.UUID) {
+				f.orgs.Grants = slices.DeleteFunc(f.orgs.Grants, func(g orgstest.Grant) bool { return g.Scope == auth.ScopeArtifact && g.ScopeID == f.plan.ID })
+			}, wantGrantCount: new(0)},
+		{name: "a visitor of a public repository", viewer: func(*fixture) artifacts.Viewer { return artifacts.Viewer{Principal: auth.Anonymous} },
+			ready: func(f *fixture, _ uuid.UUID) { f.public() }, wantBranchNumber: 7, wantIssues: []int{1}},
+	} {
+		for how, answer := range answers {
+			if how == "changing it" && strings.HasPrefix(tc.name, "a visitor") {
+				continue // changes nothing
+			}
+			t.Run(tc.name+", "+how, func(t *testing.T) {
+				f := newFixture(t)
+				issueID := f.placedPlan()
+				tc.ready(f, issueID)
+				a, err := answer(t.Context(), f, tc.viewer(f))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if numbers := issueNumbers(a); a.BranchNumber != tc.wantBranchNumber || !slices.Equal(numbers, tc.wantIssues) || !reflect.DeepEqual(a.GrantCount, tc.wantGrantCount) {
+					t.Errorf("branch %d, issues %v, grants %v; want %d, %v, %v", a.BranchNumber, numbers, count(a), tc.wantBranchNumber, tc.wantIssues, tc.wantGrantCount)
+				}
+			})
+		}
+	}
+}
+
+// issueNumbers are the numbers of the issues a is on.
+func issueNumbers(a artifacts.Artifact) []int {
+	var numbers []int
+	for _, i := range a.Issues {
+		numbers = append(numbers, i.Number)
+	}
+	return numbers
+}
+
+// count is a's GrantCount as a failed test prints it.
+func count(a artifacts.Artifact) string {
+	if a.GrantCount == nil {
+		return "none told"
+	}
+	return strconv.Itoa(*a.GrantCount)
+}
+
+// TestReaderCounts checks how many members and agents reach an artifact: its owner, and the Owners of its organization,
+// alone, then its repository's readers, a member it is shared with, and everyone in the organization.
+func TestReaderCounts(t *testing.T) {
+	f := newFixture(t)
+	for _, step := range []struct {
+		name string
+		do   func() error
+		want artifacts.ReaderCounts
+	}{
+		{name: "private", do: func() error { return nil }, want: artifacts.ReaderCounts{MemberCount: 1}},
+		{name: "website's readers", do: func() error { return f.reach(t.Context(), artifacts.ReachView, artifacts.ReachNone) }, want: artifacts.ReaderCounts{MemberCount: 3, AgentCount: 1}},
+		{name: "shared with Rita too", do: func() error {
+			return passed(f.service.Share(t.Context(), f.olivia, f.acme, f.plan.ID, f.rita.ID, artifacts.RoleViewer))
+		}, want: artifacts.ReaderCounts{MemberCount: 4, AgentCount: 1}},
+		{name: "Acme's readers", do: func() error { return f.reach(t.Context(), artifacts.ReachNone, artifacts.ReachView) }, want: artifacts.ReaderCounts{MemberCount: 4, AgentCount: 1}},
+	} {
+		if err := step.do(); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := f.service.Access(t.Context(), f.olivia, f.acme, f.plan.ID); err != nil || got.ReaderCounts != step.want {
+			t.Errorf("%s: %+v, %v, want %+v", step.name, got.ReaderCounts, err, step.want)
+		}
+	}
+}
+
+// reach has Olivia set the plan's audiences.
+func (f *fixture) reach(ctx context.Context, repository, organization artifacts.Reach) error {
+	_, err := f.service.Update(ctx, f.olivia, f.acme, f.plan.ID, artifacts.AnyVersion, artifacts.Patch{RepositoryAccess: &repository, OrganizationAccess: &organization})
+	return passed(err)
 }
 
 func TestReadVersions(t *testing.T) {

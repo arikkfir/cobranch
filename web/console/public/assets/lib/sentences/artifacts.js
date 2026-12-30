@@ -1,7 +1,7 @@
 // What the pages of artifacts say: what a list opens with (lib/ui/containers.js hero), where each function answers the
 // sentence that says how things stand, then the rest of it, and what one's own page says of its versions.
 
-import { capitalized, fromNow, whenExactly } from "../format.js";
+import { andList, capitalized, fromNow, plural, whenExactly } from "../format.js";
 import { shownPrincipal } from "../principaldata.js";
 import { countOf, inWords, opening } from "./words.js";
 
@@ -59,6 +59,9 @@ export function noMatch({ kind = "artifact", byAgents, mine, repositoryName, aud
   const sought = kind + (mine ? " of yours" : "") + (byAgents ? " by an agent" : "") + (repositoryName ? " in " + repositoryName : words ? "" : " here") + (reads[audience] || "");
   return words ? "No " + sought + " says \u201c" + words + "\u201d." : "There is no " + sought + ".";
 }
+
+// readerCounts says how many people and agents read an artifact, "6 people and 4 agents", and nothing of none.
+export const readerCounts = (personCount, agentCount) => andList([personCount ? personCount + (personCount === 1 ? " person" : " people") : null, agentCount ? plural(agentCount, "agent") : null].filter(Boolean));
 
 // versionName is what a version of an artifact is called: why it was written, where that was said, or its number.
 export const versionName = (v) => v.note || "Version " + v.number;

@@ -358,6 +358,31 @@ func (s *ArtifactStore) VersionByID(ctx context.Context, versionID uuid.UUID) (a
 	return s.Version(ctx, r.ArtifactID, r.Number)
 }
 
+// BranchNumber is the number of the branch the artifact names, in its repository, or 0 for none.
+func (s *ArtifactStore) BranchNumber(ctx context.Context, id uuid.UUID) (int, error) {
+	number, err := s.db.Of(Artifacts, id).ArtifactBranchNumber(ctx, id)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return 0, fmt.Errorf("finding the branch %s came from: %w", id, err)
+	}
+	if number == nil {
+		return 0, nil
+	}
+	return int(*number), nil
+}
+
+// Issues lists the issues the artifact is on in the scopes, the first it was added to first.
+func (s *ArtifactStore) Issues(ctx context.Context, id uuid.UUID, scopeIDs []uuid.UUID) ([]artifacts.Issue, error) {
+	rows, err := s.db.Of(Artifacts, id).ArtifactIssues(ctx, id, scopeIDs)
+	if err != nil {
+		return nil, fmt.Errorf("listing the issues %s is on: %w", id, err)
+	}
+	out := make([]artifacts.Issue, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, artifacts.Issue{Number: int(r.Number), Identifier: fmt.Sprintf("%s-%d", r.IssueKey, r.Number), Title: r.Title, Status: r.Status})
+	}
+	return out, nil
+}
+
 // Grants lists the roles principals hold on the artifact itself, by display name.
 func (s *ArtifactStore) Grants(ctx context.Context, id uuid.UUID) ([]artifacts.Grant, error) {
 	rows, err := s.db.Of(Artifacts, id).ArtifactGrantees(ctx, id)
@@ -365,6 +390,28 @@ func (s *ArtifactStore) Grants(ctx context.Context, id uuid.UUID) ([]artifacts.G
 		return nil, fmt.Errorf("listing the artifact's grants: %w", err)
 	}
 	return artifactGrants(rows), nil
+}
+
+// GrantCounts counts the principals holding a role on each of the artifacts itself.
+func (s *ArtifactStore) GrantCounts(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]int, error) {
+	rows, err := s.db.OfAny(Artifacts, ids).ArtifactGrantCounts(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("counting the artifacts' grants: %w", err)
+	}
+	out := make(map[uuid.UUID]int, len(rows))
+	for _, r := range rows {
+		out[r.ArtifactID] = int(r.GrantCount)
+	}
+	return out, nil
+}
+
+// ReaderCounts counts the organization's members, and its agents, that read the artifact.
+func (s *ArtifactStore) ReaderCounts(ctx context.Context, orgID, id uuid.UUID) (artifacts.ReaderCounts, error) {
+	r, err := s.db.In(orgID).ArtifactReaderCounts(ctx, orgID, id)
+	if err != nil {
+		return artifacts.ReaderCounts{}, fmt.Errorf("counting the readers of %s: %w", id, err)
+	}
+	return artifacts.ReaderCounts{MemberCount: int(r.MemberCount), AgentCount: int(r.AgentCount)}, nil
 }
 
 // PersonGrants lists the roles principals hold on the user, by display name.

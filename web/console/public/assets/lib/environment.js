@@ -4,7 +4,7 @@ import { andLeft, deliveryGlyphs, deliveryWaitedThenRan, dryRunWord, ended, runn
 import { queuedNote } from "./deliverywaits.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { clusterName, environmentBranch, environmentWords, refIcon } from "./environments.js";
+import { clusterName, environmentStatusWords } from "./environments.js";
 import { healthWord, notesLog, releaseWord } from "./facts.js";
 import { age, cantStart, capitalized, commitLink, doing, doingOrState, fromNow, plural, shortSHA, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
@@ -12,6 +12,7 @@ import { readTagged } from "./live.js";
 import { candidateFor, candidateName } from "./mergequeue.js";
 import { chartOf } from "./releases.js";
 import { render } from "./router.js";
+import { why } from "./sentences/environmentpage.js";
 import { follows } from "./state.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { card, cardNote, cardSection, emptyCard, fact, factsOf, listOf, listRow, rowAside } from "./ui/containers.js";
@@ -19,8 +20,9 @@ import { actionsCell, actionsColumn, cell, cellNothing, codeCell, mutedCell, tab
 import { menuItem, moreButton } from "./ui/overlay.js";
 import { statusIcon, statusWord } from "./ui/status.js";
 
-// An environment as the Figma file's Branch · Environment screens and its own page draw it: its health and how it stands
-// as Status words, its Facts, its objects in a table, and its deliveries, resyncs left out.
+// An environment as its branch's page draws it, after the Figma file's Branch · Environment screens: its health and how it
+// stands as Status words, its Facts, its objects in a table, and its deliveries, resyncs left out. Its own page draws it anew
+// (lib/environmentpage.js), and shares what acts on it.
 
 // retrying is what e's status line adds after a failed delivery: when the controller tries again, or that it gave up.
 function retrying(e) {
@@ -78,34 +80,30 @@ function statusLines(at, e, list, head) {
       " deletes what the environment holds · " + (teardown.startedAt ? "started " + fromNow(teardown.startedAt) : "queued " + fromNow(teardown.queuedAt))))];
   }
   const [text, danger] = statusText(at, e, list, head);
-  return [h("p", { class: "environment-line" }, healthWord(e.health), environmentWords(e, list.find((d) => !ended(d))), e.revision ? ["at", sha(at, e.revision)] : null,
+  return [h("p", { class: "environment-line" }, healthWord(e.health), environmentStatusWords(e, list.find((d) => !ended(d))), e.revision ? ["at", sha(at, e.revision)] : null,
     h("span", { class: "environment-text" + (danger ? " tone-danger" : "") }, e.revision ? "· " : "", text)), url];
 }
 
-// why is why an environment is torn down: its branch is gone, or, while the branch lives, main's targets no longer give
-// it one. An environment of tags is torn down when main drops it or its tags.
-const why = (e, live) => (!e.branch ? "main dropped it or its tags" : live ? "main stopped matching the branch" : "the branch was archived");
-
 // tornDown says when e is torn down: once its branch is gone, or main's targets no longer give it one, and while a
-// teardown runs, why it does. live is whether its branch still is.
-function tornDown(e, list, live) {
+// teardown runs, why it does.
+function tornDown(e, list) {
   const teardown = list[0] && list[0].kind === "teardown" && !ended(list[0]) ? list[0] : null;
-  if (teardown) return "Now: " + why(e, live) + " " + fromNow(teardown.queuedAt);
+  if (teardown) return "Now: " + why(e, true) + " " + fromNow(teardown.queuedAt);
   if (!e.branch) return "When main drops it or its tags";
   return e.branch === "main" ? "When main stops matching it" : "When the branch is archived, or when main stops matching it";
 }
 
 // rendered names what a root renders: its kind, then its directory, or a chart of a chart repository or a registry
 // as a delivery's log names it.
-const rendered = (r) => r.kind + " " + (!r.chart ? r.path : r.chart.name + " " + r.chart.version + (r.chart.repository ? " of " + r.chart.repository : ""));
+export const rendered = (r) => r.kind + " " + (!r.chart ? r.path : r.chart.name + " " + r.chart.version + (r.chart.repository ? " of " + r.chart.repository : ""));
 
 // facts are e's cluster, but to a visitor, its namespace, what its branch's head renders, when it is torn down, and,
 // in dry mode, that its deliveries apply nothing.
-const facts = (e, list, live, visitor) => factsOf(
+const facts = (e, list, visitor) => factsOf(
   visitor ? null : fact("Cluster", clusterName(e, "This installation’s cluster")),
   fact("Namespace", e.namespace, { code: true }),
   fact("Renders", e.renders.length ? e.renders.map(rendered).join(" · ") : h("span", { class: "environment-quiet" }, "Nothing: no root renders for it"), { code: e.renders.length > 0 }),
-  fact("Torn down", tornDown(e, list, live)),
+  fact("Torn down", tornDown(e, list)),
   e.dryRun ? fact("Mode", "Dry run: deliveries plan and compare, and apply nothing") : null);
 
 // objectsTable is what e holds, as its last apply recorded it, each with its kind, health, how much of it is ready and
@@ -125,7 +123,7 @@ function objectsTable(objects) {
 
 // openNotes opens a release's notes in a dialog (Repository · Environment · Release notes): what Helm rendered from its
 // chart's NOTES.txt for the revision, as Helm stores it.
-function openNotes(r) {
+export function openNotes(r) {
   const chart = chartOf(r);
   openDialog({ title: "Notes · " + r.name, wide: true, body: [h("div", { class: "caption" }, "NOTES.txt of revision " + r.revision + (chart ? ", chart " + chart : "") + ", as Helm rendered it."),
     notesLog(r.notes)] });
@@ -157,23 +155,31 @@ function deliveryAside(d) {
   return ["started " + fromNow(d.startedAt || d.queuedAt) + " · " + doingOrState(d) + andLeft(d), false];
 }
 
+// startDelivery is the button, called name, that starts delivery d to e, which waits for a member, then draws the page again.
+export function startDelivery({ path, fail }, e, d, name, size) {
+  const button = primaryButton(name, { size, glyph: "play", title: "Start #" + d.number + ", delivering " + shortSHA(d.sha) + " to " + e.target.displayName, onclick: () => {
+    showBusy(button);
+    api("POST", path + "/deliveries/" + d.number + "/start").then(render).catch((err) => { showReady(button); fail(err); });
+  } });
+  return button;
+}
+
 // deliveryRow is one of e's deliveries: its state's icon, its number, linking to its page, its commit and the commit's
 // subject, or what tears it down, Dry run when it applied nothing, and how it went; Start while it waits, for a viewer holding delivery.run.
-function deliveryRow({ path, at, can, fail }, e, d, live) {
+function deliveryRow(ctx, e, d, live) {
+  const { at, can } = ctx;
   const [glyph, tone, word] = d.kind === "teardown" && d.state !== "failed" ? ["trash-2", "neutral", "Teardown"] : deliveryGlyphs[d.state];
   const what = d.kind === "teardown" ? "Teardown: " + why(e, live) : [sha(at, d.sha), " ", d.subject];
   const [aside, danger] = deliveryAside(d);
-  const start = d.state === "waiting" && can("delivery.run") ? primaryButton("Start", { size: "xs", glyph: "play", title: "Start #" + d.number + ", delivering " + shortSHA(d.sha) + " to " + e.target.displayName, onclick: () => {
-      showBusy(start);
-      api("POST", path + "/deliveries/" + d.number + "/start").then(render).catch((err) => { showReady(start); fail(err); });
-    } }) : null;
+  const start = d.state === "waiting" && can("delivery.run") ? startDelivery(ctx, e, d, "Start", "xs") : null;
   return listRow({ lead: statusIcon(tone, glyph, capitalized(doing(d)) || word + (d.reason ? ": " + plainText(d.reason) : "")), line: true,
     title: h("span", { title: "Open #" + d.number + ": its roots and their logs" }, "#" + d.number), href: at.delivery(d.environmentID, d.number), code: true, meta: what },
   d.dryRun ? dryRunWord() : null, rowAside(aside, { class: danger ? "delivery-failed" : null, title: whenExactly(d.endedAt || d.startedAt || d.queuedAt) }), start);
 }
 
 // deliveriesList is e's deliveries of commits and teardowns, newest first, with a button that lists older ones; the
-// page stops following what it shows once the viewer lists them, which a draw would drop.
+// page stops following what it shows once the viewer lists them, which a draw would drop. live is whether e's branch
+// still is.
 function deliveriesList(ctx, e, first, live) {
   const list = listOf(first.data.deliveries.map((d) => deliveryRow(ctx, e, d, live)));
   let next = first.next;
@@ -199,14 +205,14 @@ function deliveriesList(ctx, e, first, live) {
 }
 
 // act asks the API to redeliver (Sync now), pause or resume e, then draws the page again.
-const act = ({ path, fail }, e, verb, button) => {
+export const act = ({ path, fail }, e, verb, button) => {
   if (button) showBusy(button);
   api("POST", path + "/environments/" + e.id + "/" + verb).then(render).catch((err) => { if (button) showReady(button); fail(err); });
 };
 
 // actions are e's header buttons: Open where it answers, until a teardown deletes it; Sync now, or Resume while it is paused, for a viewer
-// holding delivery.run; and its menu, which pauses or resumes it and, off its own page, opens it.
-function actions(ctx, e, list, page) {
+// holding delivery.run; and its menu, which opens its own page, and pauses or resumes it.
+function actions(ctx, e, list) {
   const { at, can } = ctx;
   const may = can("delivery.run");
   const tearing = list[0] && list[0].kind === "teardown" && !ended(list[0]);
@@ -215,19 +221,15 @@ function actions(ctx, e, list, page) {
   const open = e.url && !tearing ? secondaryButton("Open", { size: "xs", glyph: "globe", href: e.url, target: "_blank", rel: "noopener", title: "Open " + e.url }) : null;
   const main = !may ? null : e.paused ? primaryButton("Resume", { size: "xs", glyph: "play", disabled: tearing, title: "Resume " + name + " and deliver " + head, onclick: (ev) => act(ctx, e, "resume", ev.currentTarget) })
     : secondaryButton("Sync now", { size: "xs", glyph: "refresh-cw", disabled: tearing, title: "Deliver " + head + " to " + name + " again", onclick: (ev) => act(ctx, e, "redeliver", ev.currentTarget) });
-  // On its own page, the menu holds only Pause or Resume, which a teardown takes away.
-  if (page && (!may || tearing)) return [open, main];
   return [open, main, moreButton("More", () => [
-    page ? null : menuItem("Open its page", { glyph: "globe", href: at.environment(e.id), "data-nav": "" }),
+    menuItem("Open its page", { glyph: "globe", href: at.environment(e.id), "data-nav": "" }),
     may && !tearing ? menuItem(e.paused ? "Resume" : "Pause: take no delivery until resumed", { glyph: e.paused ? "play" : "circle-pause", onclick: () => act(ctx, e, e.paused ? "resume" : "pause") }) : null])];
 }
 
-// environmentCard is e's card: its target, and its branch or tag on its own page; Open, Sync now or Resume, and its menu;
-// its status; its facts; its Helm releases, for a member; its objects; and its deliveries, which it follows with
-// ctx.follow(path, tag) as an apply progresses. head is its branch's head, when known, and live whether the branch
-// still is.
-// On its own page, Copy branch name follows the branch, and Copy tag name the tag.
-export async function environmentCard(ctx, e, { page = false, head = "", live = true } = {}) {
+// environmentCard is e's card: its target; Open, Sync now or Resume, and its menu; its status; its facts; its Helm
+// releases, for a member; its objects; and its deliveries, which it follows with ctx.follow(path, tag) as an apply
+// progresses. head is its branch's head.
+async function environmentCard(ctx, e, head) {
   const { path, at, follow, orgCan } = ctx;
   const visitor = !orgCan("org.read");
   const base = path + "/environments/" + e.id;
@@ -242,9 +244,9 @@ export async function environmentCard(ctx, e, { page = false, head = "", live = 
   const objects = objectsAnswer.data.objects;
   const releases = releasesAnswer ? releasesAnswer.data.releases : [];
   const list = first.data.deliveries;
-  return card({ title: e.target.displayName, mark: page ? [refIcon(e), environmentBranch(at, e)] : null, actions: actions(ctx, e, list, page),
+  return card({ title: e.target.displayName, actions: actions(ctx, e, list),
     class: "environment-card", "aria-label": environmentName(e) },
-    h("div", { class: "environment-status" }, statusLines(at, e, list, head)), facts(e, list, live, visitor), releasesTable(releases), objectsTable(objects), deliveriesList(ctx, e, first, live));
+    h("div", { class: "environment-status" }, statusLines(at, e, list, head)), facts(e, list, visitor), releasesTable(releases), objectsTable(objects), deliveriesList(ctx, e, first, true));
 }
 
 // environmentName is an environment's target and the branch it delivers, as text, or the tag an environment of tags
@@ -288,5 +290,5 @@ export async function environmentsOf(ctx, b, envs) {
     return [emptyCard("globe", "No environment", "No target in /cobranch.yaml on main matches " + b.name +
       ". Add its pattern to a target’s branches on main to deliver this branch.")];
   }
-  return Promise.all(envs.map((e) => environmentCard(ctx, e, { head: b.head })));
+  return Promise.all(envs.map((e) => environmentCard(ctx, e, b.head)));
 }

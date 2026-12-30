@@ -258,6 +258,100 @@ func TestArtifactPermissions(t *testing.T) {
 	}
 }
 
+// TestArtifactBranchNumbers checks which branch an artifact came from once its name went to others: one a day before Findings
+// was made on it, one the day after, and one of a repository of the same name.
+func TestArtifactBranchNumbers(t *testing.T) {
+	t.Parallel()
+	f := newArtifactFixture(t)
+	ctx := context.Background()
+	task := f.assigned(t, "Report", true, uuid.Nil)
+	findings, notes := f.create(t, f.scout.ID, "Findings", artifacts.ReachNone, task.ID), f.create(t, f.olivia, "Notes", artifacts.ReachNone, uuid.Nil)
+	branch := func(repoID uuid.UUID, days int) int {
+		var number int
+		if err := f.pool.QueryRow(ctx, "INSERT INTO branches (id, org_id, repo_id, name, head, created_at, updated_at, archived_at, archive_cause) "+
+			"SELECT $1, $2, $3, 'feature', $4, a.created_at + make_interval(days => $5), now(), now(), 'push' FROM artifacts a WHERE a.id = $6 RETURNING number",
+			v7(), f.acme.ID, repoID, shaA, days, findings.ID).Scan(&number); err != nil {
+			t.Fatal(err)
+		}
+		return number
+	}
+	for _, step := range []struct {
+		name string
+		do   func() int
+	}{
+		{"the one branch of its name", func() int { return count(t, f.pool, "SELECT number FROM branches WHERE id = $1", f.feature.BranchID) }},
+		{"another repository's too", func() int {
+			branch(f.secret.ID, 0)
+			return count(t, f.pool, "SELECT number FROM branches WHERE id = $1", f.feature.BranchID)
+		}},
+		{"only one that took the name later", func() int {
+			exec(ctx, t, f.pool, "UPDATE branches SET name = 'renamed' WHERE id = $1", f.feature.BranchID)
+			branch(f.website.ID, 3)
+			return branch(f.website.ID, 2)
+		}},
+		{"the one that had the name last before it", func() int {
+			branch(f.website.ID, -4)
+			return branch(f.website.ID, -1)
+		}},
+		{"none of its name", func() int {
+			exec(ctx, t, f.pool, "UPDATE branches SET name = 'renamed' WHERE name = 'feature' AND repo_id = $1", f.website.ID)
+			return 0
+		}},
+	} {
+		want := step.do()
+		if got, err := f.store.BranchNumber(ctx, findings.ID); err != nil || got != want {
+			t.Errorf("%s: BranchNumber() = %d, %v, want %d", step.name, got, err, want)
+		}
+	}
+	if got, err := f.store.BranchNumber(ctx, notes.ID); err != nil || got != 0 {
+		t.Errorf("BranchNumber(of one from no branch) = %d, %v, want 0", got, err)
+	}
+}
+
+// TestArtifactReaders checks how many principals hold a role on Olivia's plan, and how many of Acme's members and agents
+// read it, whichever way it reaches them.
+func TestArtifactReaders(t *testing.T) {
+	t.Parallel()
+	f := newArtifactFixture(t)
+	ctx := context.Background()
+	plan, notes := f.create(t, f.olivia, "Plan", artifacts.ReachNone, uuid.Nil), f.unattached(t, f.max, "Notes")
+	for _, step := range []struct {
+		name       string
+		do         func()
+		wantCount  int
+		wantReader artifacts.ReaderCounts
+	}{
+		{name: "its owner's alone", do: func() {}, wantCount: 1, wantReader: artifacts.ReaderCounts{MemberCount: 1}},
+		{name: "shared with a member, twice", do: func() {
+			must(t, f.store.Share(ctx, f.olivia, plan, f.max, auth.RoleArtifactEditor))
+			must(t, f.store.Share(ctx, f.olivia, plan, f.max, auth.RoleArtifactViewer))
+		}, wantCount: 2, wantReader: artifacts.ReaderCounts{MemberCount: 2}},
+		{name: "website's readers view it", do: func() { f.audiences(t, plan, artifacts.ReachView, artifacts.ReachNone) },
+			wantCount: 2, wantReader: artifacts.ReaderCounts{MemberCount: 2, AgentCount: 1}},
+		{name: "unshared", do: func() { must(t, f.store.Unshare(ctx, f.olivia, plan, f.max)) }, wantCount: 1, wantReader: artifacts.ReaderCounts{MemberCount: 1, AgentCount: 1}},
+		{name: "Acme's readers view it", do: func() {
+			f.created(t, "Archivist")
+			f.audiences(t, plan, artifacts.ReachNone, artifacts.ReachView)
+		}, wantCount: 1, wantReader: artifacts.ReaderCounts{MemberCount: 2, AgentCount: 2}},
+		{name: "a member left", do: func() { must(t, f.orgs.Leave(ctx, f.olivia, f.acme.ID, f.max, now)) }, wantCount: 1, wantReader: artifacts.ReaderCounts{MemberCount: 1, AgentCount: 2}},
+	} {
+		step.do()
+		if got, err := f.store.GrantCounts(ctx, []uuid.UUID{plan.ID}); err != nil || len(got) != 1 || got[plan.ID] != step.wantCount {
+			t.Errorf("%s: GrantCounts() = %v, %v, want %d", step.name, got, err, step.wantCount)
+		}
+		if got, err := f.store.ReaderCounts(ctx, f.acme.ID, plan.ID); err != nil || got != step.wantReader {
+			t.Errorf("%s: ReaderCounts() = %+v, %v, want %+v", step.name, got, err, step.wantReader)
+		}
+	}
+	// Max's notes went from nobody but Max to nobody at all.
+	if got, err := f.store.GrantCounts(ctx, []uuid.UUID{plan.ID, notes.ID}); err != nil || len(got) != 1 || got[plan.ID] != 1 {
+		t.Errorf("GrantCounts(with one nobody holds) = %v, %v, want the plan's alone", got, err)
+	}
+	if got, err := f.store.ReaderCounts(ctx, f.acme.ID, notes.ID); err != nil || got != (artifacts.ReaderCounts{}) {
+		t.Errorf("ReaderCounts(of one nobody reads) = %+v, %v, want none", got, err)
+	}
+}
+
 func TestArtifactGrantsGoWithTheMembership(t *testing.T) {
 	t.Parallel()
 	f := newArtifactFixture(t)

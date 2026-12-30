@@ -1184,15 +1184,24 @@ type Artifact struct {
 	Audience *ArtifactAudience `json:"audience,omitempty"`
 
 	// Branch The branch it came from; empty for none.
-	Branch    *string    `json:"branch,omitempty"`
-	CreatedAt *time.Time `json:"createdAt,omitempty"`
+	Branch *string `json:"branch,omitempty"`
+
+	// BranchNumber The number of that branch in its repository, absent for none and for a name no branch had; getArtifact and updateArtifact alone answer it.
+	BranchNumber *int       `json:"branchNumber,omitempty"`
+	CreatedAt    *time.Time `json:"createdAt,omitempty"`
 
 	// CreatedBy Who is behind a commit's author or committer, a push, an annotation, a review, a merge or a deletion, who an issue is assigned to, created it or changed it, and the agent of a review task; absent from a person until the push worker maps their email, and from the rest once its principal is gone.
 	CreatedBy *Principal `json:"createdBy,omitempty"`
 
+	// GrantCount How many principals hold a role on it itself, its owner and the agent that wrote it among them, as getArtifactAccess lists them; absent for a caller without org.read, such as a visitor, or who may only list it.
+	GrantCount *int `json:"grantCount,omitempty"`
+
 	// Head Its newest version's number, the one it shows.
 	Head *int32             `json:"head,omitempty"`
 	Id   openapi_types.UUID `json:"id"`
+
+	// Issues The issues it is on that the caller reads, the first it was added to first; getArtifact and updateArtifact alone answer them.
+	Issues *[]ArtifactIssue `json:"issues,omitempty"`
 
 	// Kind What an artifact is for, which picks its icon and its filter, never its format; file is a file of any kind, which addIssueFile alone makes, and which has one version.
 	Kind ArtifactKind `json:"kind"`
@@ -1234,6 +1243,19 @@ type Artifact struct {
 
 // ArtifactAudience Its widest audience in its organization, as the list's badge names it. Its public audience stays apart, in `publicAccess`.
 type ArtifactAudience string
+
+// ArtifactIssue An issue an artifact is on.
+type ArtifactIssue struct {
+	// Identifier Its organization's issue key and its number, such as ACME-42.
+	Identifier string `json:"identifier"`
+	Number     int    `json:"number"`
+
+	// Status Where an issue stands. Blocked means its work waits for something: a person or an agent sets it, and the next stage of a linked branch moves the issue on. Merged means its work is in main and waits for its delivery. Delivered, canceled and duplicate close it. An issue is a duplicate while it duplicates another, which its relation sets: a change to duplicate is refused with 400 status.duplicate.
+	Status IssueStatus `json:"status"`
+
+	// Title Its subject line, one line of Markdown.
+	Title string `json:"title"`
+}
 
 // ArtifactKind What an artifact is for, which picks its icon and its filter, never its format; file is a file of any kind, which addIssueFile alone makes, and which has one version.
 type ArtifactKind string

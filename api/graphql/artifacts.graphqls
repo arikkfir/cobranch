@@ -103,6 +103,12 @@ type Artifact {
   taskNumber: Int64
   "The branch it came from; empty for none."
   branch: String
+  "The number of that branch in its repository, null for none and for a name no branch had; Organization.artifact and updateArtifact alone answer it."
+  branchNumber: Int
+  "The issues it is on that the viewer reads, the first it was added to first; Organization.artifact and updateArtifact alone answer them."
+  issues: [ArtifactIssue!]
+  "How many principals hold a role on it itself, its owner and the agent that wrote it among them, as access lists them; null for a viewer who doesn't read its organization, or who may only list it."
+  grantCount: Int
   "Its newest version's number, the one it shows."
   head: Int
   "The format of its newest version: text/markdown, image/svg+xml or text/html, or a file's media type."
@@ -129,6 +135,16 @@ type Artifact {
 type ArtifactRepository {
   id: ID!
   slug: String!
+}
+
+"An issue an artifact is on."
+type ArtifactIssue {
+  number: Int!
+  "Its organization's issue key and its number, such as ACME-42."
+  identifier: String!
+  "Its subject line, one line of Markdown."
+  title: String!
+  status: IssueStatus!
 }
 
 "Who wrote an artifact or a version of it, by name."
@@ -168,6 +184,10 @@ type ArtifactAccess {
   organizationAccess: ArtifactReach!
   publicAccess: ArtifactPublicAccess!
   grants: [ArtifactGrant!]!
+  "How many of the organization's members read it, whichever way it reaches them: a role on it, on its owner, on its repository or at its organization, an audience, or an issue it is open on. Its public audience counts nobody."
+  memberCount: Int!
+  "How many of the organization's agents read it, counted the same way."
+  agentCount: Int!
 }
 
 "A role a principal holds on an artifact itself, or on a person."

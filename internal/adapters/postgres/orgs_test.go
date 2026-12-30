@@ -200,6 +200,14 @@ func memberEmails(members []orgs.Member) map[uuid.UUID]string {
 	return emails
 }
 
+// namesOlivia fails t, naming what answered i, unless i says that Olivia invited.
+func (f *orgFixture) namesOlivia(t *testing.T, what string, i orgs.Invitation) {
+	t.Helper()
+	if i.InvitedBy != f.olivia || i.InviterName == "" || wrongUsername(t, f.pool, f.olivia, i.InviterUsername) {
+		t.Errorf("%s = %+v, want it to name Olivia, who invited", what, i)
+	}
+}
+
 func TestOrgStoreInvitations(t *testing.T) {
 	t.Parallel()
 	f := newOrgFixture(t)
@@ -217,6 +225,7 @@ func TestOrgStoreInvitations(t *testing.T) {
 	if err != nil || got.OrgSlug != "acme" || got.OrgName != "Acme" || got.Email != inv.Email || got.State != orgs.StatePending {
 		t.Fatalf("Invitation() = %+v, %v", got, err)
 	}
+	f.namesOlivia(t, "Invitation", got)
 	at := inv.CreatedAt
 	for name, list := range map[string]func() ([]orgs.Invitation, error){
 		"Invitations": func() ([]orgs.Invitation, error) { return f.s.Invitations(ctx, f.acme.ID, at) },
@@ -232,6 +241,9 @@ func TestOrgStoreInvitations(t *testing.T) {
 		}
 		if err != nil || len(got) != want {
 			t.Errorf("%s = %d (%v), want %d", name, len(got), err, want)
+		}
+		for _, i := range got {
+			f.namesOlivia(t, name, i)
 		}
 	}
 	// A request of Nia's waits too; joining by the invitation drops it.
@@ -254,6 +266,52 @@ func TestOrgStoreInvitations(t *testing.T) {
 	}
 	if n := count(t, f.pool, "SELECT count(*) FROM invitations WHERE state = 'accepted' AND decided_by = $1", f.nia); n != 1 {
 		t.Errorf("%d accepted invitations decided by Nia, want 1", n)
+	}
+}
+
+// TestOrgStoreInvitationOfADeletedKey checks that an invitation outlives the API key that made it, and names nobody then.
+func TestOrgStoreInvitationOfADeletedKey(t *testing.T) {
+	t.Parallel()
+	f := newOrgFixture(t)
+	ctx := context.Background()
+	key, _ := deployKey(t, f)
+	inv := orgs.Invitation{ID: uuid.New(), OrgID: f.acme.ID, Email: "nia@example.com", RoleID: auth.RoleGuest, InvitedBy: key.ID, State: orgs.StatePending, CreatedAt: now, ExpiresAt: now.Add(time.Hour)}
+	must(t, f.s.Invite(ctx, key.ID, inv))
+	if got, err := f.s.Invitation(ctx, inv.ID); err != nil || got.InvitedBy != key.ID || got.InviterName != "Deploy" || got.InviterUsername != "" {
+		t.Errorf("Invitation() of a key's = %+v, %v, want it to name the key", got, err)
+	}
+	must(t, f.s.DeleteAPIKey(ctx, f.olivia, f.acme.ID, key.ID))
+	if got, err := f.s.Invitation(ctx, inv.ID); err != nil || got.InvitedBy != uuid.Nil || got.InviterName != "" || got.InviterUsername != "" {
+		t.Errorf("Invitation() of a deleted key's = %+v, %v, want it to name nobody", got, err)
+	}
+}
+
+// TestOrgStoreRolesOf checks the roles one principal holds at Acme, by name, and none of what they hold elsewhere.
+func TestOrgStoreRolesOf(t *testing.T) {
+	t.Parallel()
+	f := newRepoFixture(t)
+	ctx := context.Background()
+	exec(ctx, t, f.pool, "INSERT INTO grants (principal_id, role_id, scope, scope_id, source) VALUES ($1, $2, 'organization', $3, 'grant'), ($1, $4, 'repository', $5, 'grant')",
+		f.max, auth.RoleGuest, f.acme.ID, auth.RoleMaintainer, f.website.ID)
+	for _, tc := range []struct {
+		name  string
+		orgID uuid.UUID
+		id    uuid.UUID
+		want  []string
+	}{
+		{"one role", f.acme.ID, f.olivia, []string{"Owner"}},
+		{"two, and one on a repository", f.acme.ID, f.max, []string{"Guest", "Member"}},
+		{"a stranger", f.acme.ID, f.nia, nil},
+		{"another organization", uuid.New(), f.olivia, nil},
+	} {
+		roles, err := f.s.RolesOf(ctx, tc.orgID, tc.id)
+		var got []string
+		for _, r := range roles {
+			got = append(got, r.Name)
+		}
+		if err != nil || !slices.Equal(got, tc.want) {
+			t.Errorf("%s: RolesOf() = %v, %v, want %v", tc.name, got, err, tc.want)
+		}
 	}
 }
 

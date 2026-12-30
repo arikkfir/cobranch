@@ -174,11 +174,11 @@ jobs:
 <Flow
   id="fig-shown"
   title="A run that waits its turn says for which run, wherever its reason shows"
-  label="A run’s reason is read with the run: for a run of a queue that waits behind another, it names the run right ahead of it and the queue. The Jobs tab’s tooltip, the run page’s line and Empty state, and the REST and GraphQL run all show that reason. The job’s annotation, set as the run is queued, says only that it waits its turn in the queue, which stays true until the run starts."
+  label="A run’s reason is read with the run: for a run of a queue that waits behind another, it names the run right ahead of it and the queue. The run’s row on the Jobs tab, the run page’s line and Empty state, and the REST and GraphQL run all show that reason. The job’s annotation, set as the run is queued, says only that it waits its turn in the queue, which stays true until the run starts."
   nodes={[
       { id: 'db', kind: 'store', x: 16, y: 58, w: 170, h: 76, title: '`job_runs`', lines: ['queue, queued_at, state'] },
       { id: 'r', x: 236, y: 64, w: 230, h: 66, title: 'The run, as read', lines: ['reason: waits for #42', 'in queue terraform'], tone: 'accent' },
-      { id: 't', x: 520, y: 16, w: 224, h: 48, title: 'Jobs tab', lines: ['Pending, its reason on hover'] },
+      { id: 't', x: 520, y: 16, w: 224, h: 48, title: 'Jobs tab', lines: ['Queued, its reason in its row'] },
       { id: 'p', x: 520, y: 74, w: 224, h: 48, title: 'Run page', lines: ['queued 3 min ago; waits for #42…'] },
       { id: 'a', x: 520, y: 132, w: 224, h: 48, title: 'REST and GraphQL', lines: ['the run’s `reason`'] },
       { id: 'n', x: 236, y: 200, w: 508, h: 48, title: 'Its job’s annotation, set as it is queued', lines: ['Pending · Waits its turn in queue terraform'], tone: 'muted' },
