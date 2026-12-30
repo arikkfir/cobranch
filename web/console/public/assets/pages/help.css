@@ -57,6 +57,8 @@
 .specimens-board { box-sizing: border-box; width: 204px; padding-block: var(--space-6); }
 /* A dialog that is drawn on the page rather than opened over it, and a menu under the button that opened it. */
 .specimens-dialog { position: static; margin: 0; }
+.specimens-agent { max-width: 289px; }
+.specimens-agent-small { max-width: 399px; }
 .specimens-long { max-height: calc(11 * var(--size-control-md)); }
 .specimens-opened { display: grid; gap: var(--space-4); justify-items: start; }
 .specimens-drawing { margin: 0; }

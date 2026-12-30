@@ -7,7 +7,7 @@
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
 import { closeMenu, opens, toggleOver } from "../menu.js";
-import { destructiveButton, iconButton, primaryButton, secondaryButton, valueButton } from "./actions.js";
+import { aiButton, destructiveButton, iconButton, primaryButton, secondaryButton, valueButton } from "./actions.js";
 import { cutWords, failure } from "./containers.js";
 import { key } from "./status.js";
 
@@ -162,15 +162,16 @@ function scrimClose() {
 }
 
 // dialog is a Dialog named title, over its body, an answer or a form's fields, and its actions: Cancel, then action, in
-// danger where it can't be undone, which sends the form; without an action, Close alone. lead stands at the actions'
-// start, away from them. With wide, it is 720 wide, for a table or many fields. The x, Cancel and a press on the scrim close it,
-// unless done names the one button that does, for what is lost once it closes. It answers its element, its form and its
-// action's button, and refusal, the failure at its body's head.
-export function dialog({ title, body, action, danger = false, lead, wide = false, done }) {
+// danger where it can't be undone, or in an agent's violet with ai, where it puts one to work, which sends the form;
+// without an action, Close alone. lead stands at the actions' start, away from them. With wide, it is 720 wide, for a
+// table or many fields. The x, Cancel and a press on the scrim close it, unless done names the one button that does, for
+// what is lost once it closes. It answers its element, its form and its action's button, and refusal, the failure at its
+// body's head.
+export function dialog({ title, body, action, danger = false, ai = false, lead, wide = false, done }) {
   const id = "dialog-" + ++dialogCount;
   const refusal = failure();
   const close = () => el.close();
-  const button = action ? (danger ? destructiveButton : primaryButton)(action, { size: "l", type: "submit", form: id + "-form" }) : null;
+  const button = action ? (danger ? destructiveButton : ai ? aiButton : primaryButton)(action, { size: "l", type: "submit", form: id + "-form" }) : null;
   const form = h("form", { class: "dialog-body", id: id + "-form" }, refusal.el, body);
   // A browser that doesn't know closedby has Escape cancel the dialog, which oncancel stops.
   const closing = done ? { closedby: "none", oncancel: (e) => e.preventDefault() } : scrimClose();

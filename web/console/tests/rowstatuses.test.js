@@ -69,18 +69,18 @@ test("a task says how it stands, in violet while it works, on its agent's page a
 
 test("an agent's page draws it at work while a task of its works", async (t) => {
   const cases = [
-    { name: "at work", tasks: [{ number: 7, state: "running", startedAt: moment, inputTokens: 1 }], avatar: "avatar-agent-working", standing: ["ai", "Working"] },
-    { name: "with a task that waits for a person", tasks: [{ number: 7, state: "waiting", startedAt: moment }], avatar: "avatar-agent-working", standing: ["ai", "Working"] },
-    { name: "free", tasks: [{ number: 7, state: "succeeded", startedAt: moment, endedAt: moment }], avatar: "avatar-agent-free", standing: ["neutral", "Idle"] },
+    { name: "at work", tasks: [{ number: 7, state: "running", startedAt: moment, inputTokens: 1 }], avatar: "avatar-agent-working", says: "Builder is working." },
+    { name: "with a task that waits for a person", tasks: [{ number: 7, state: "waiting", startedAt: moment }], avatar: "avatar-agent-free", says: "Builder asked a question, and waits for the answer." },
+    { name: "free", tasks: [{ number: 7, state: "succeeded", startedAt: moment, endedAt: moment }], avatar: "avatar-agent-free", says: "Builder is free." },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
-      Object.assign(answers, { "/agents/a1": { id: "a1", name: "Builder", username: "builder", builtIn: true, model: "m", secrets: {}, roles: [] }, "/tasks": { tasks: c.tasks.map((task) => ({ title: "Plan", createdAt: moment, ...task })) } });
+      Object.assign(answers, { "/agents/a1": { id: "a1", name: "Builder", username: "builder", builtIn: true, model: "m", secrets: {}, roles: [] }, "/tasks": { tasks: c.tasks.map((task) => ({ title: "Plan", agent: { id: "a1" }, createdAt: moment, ...task })) } });
       const main = h("main");
-      await showAgent(org, main, () => false, "a1");
-      const header = main.querySelector(".page-header");
-      assert.ok(header.querySelector(".avatar").className.split(" ").includes(c.avatar), header.querySelector(".avatar").className);
-      assert.deepEqual(standingOf(header.querySelector(".status-word")), c.standing);
+      await showAgent(org, main, () => false, "a1", "tasks");
+      const hero = main.querySelector(".hero");
+      assert.ok(hero.querySelector(".avatar").className.split(" ").includes(c.avatar), hero.querySelector(".avatar").className);
+      assert.equal(hero.querySelector("h1").textContent, c.says);
     });
   }
 });
