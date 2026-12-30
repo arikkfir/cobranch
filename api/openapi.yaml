@@ -14406,7 +14406,7 @@ components:
           type: boolean
           description: >-
             Whether Cobranch may write an overview of each repository without a README, for which it sends parts of the
-            repository's code to the organization's default model. A new organization starts with it on.
+            repository's code to the organization's default model; left out or null, as before.
     Role:
       type: object
       description: A role granted at the organization, built in or its own.

@@ -8152,7 +8152,7 @@ type OrganizationSettings struct {
 	// Slug Its new slug, 2 to 39 lowercase letters, digits and single hyphens; the old one keeps leading to it.
 	Slug *string `json:"slug,omitempty"`
 
-	// WritesOverviews Whether Cobranch may write an overview of each repository without a README, for which it sends parts of the repository's code to the organization's default model. A new organization starts with it on.
+	// WritesOverviews Whether Cobranch may write an overview of each repository without a README, for which it sends parts of the repository's code to the organization's default model; left out or null, as before.
 	WritesOverviews *bool `json:"writesOverviews,omitempty"`
 }
 
