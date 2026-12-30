@@ -76,7 +76,7 @@ export function change(path) {
 
 globalThis.fetch = async (url, { method = "GET", headers = {}, body: change, signal } = {}) => {
   const path = new URL(url, location.href).pathname.replace(/^\/v1/, "");
-  if (headers["If-None-Match"]) {
+  if (method === "GET" && headers["If-None-Match"]) {
     await new Promise((resolve, reject) => {
       waits.set(path, resolve);
       signal.addEventListener("abort", () => { if (waits.get(path) === resolve) waits.delete(path); reject(signal.reason); });

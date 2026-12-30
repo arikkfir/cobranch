@@ -1,56 +1,11 @@
-// What the Console makes of webhooks' data, apart from the page that draws them (lib/webhooks.js): the events a
-// webhook may want, what it watches, the webhooks a header may copy from, the body its form sends, and how its
-// deliveries read.
-import { capitalized } from "./format.js";
-import { pill } from "./ui/status.js";
-
-// eventKinds are the events a webhook may want, by the API's name and as the Console labels them, in the order its
-// Events field lists them: down the first column, then the second.
-export const eventKinds = [
-  ["push", "Push"], ["branch.merged", "Branch merged"], ["branch.status_changed", "Branch status changed"], ["auto_merge.changed", "Auto-merge changed"],
-  ["review.submitted", "Review submitted"], ["message.posted", "Message posted"], ["issue.changed", "Issue changed"], ["run.ended", "Run ended"],
-  ["delivery.ended", "Delivery ended"], ["run.stalled", "Run can't start"], ["delivery.stalled", "Delivery can't start"], ["task.stalled", "Task can't start"],
-];
-export const kindLabels = new Map(eventKinds);
-
-// clock is the time of day of at, as a retry's next try names it.
-export const clock = (at) => new Date(at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-
-// answered is what the receiver answered a delivery's last try: its status line, which the delivery's reason holds
-// when the post failed, or its code alone, or what went wrong when nothing answered.
-export const answered = (d) => {
-  const said = (d.reason || "").replace(/^the receiver answered /, "");
-  if (d.statusCode && said.startsWith(String(d.statusCode))) return said;
-  if (d.statusCode) return String(d.statusCode) + ({ 200: " OK", 201: " Created", 202: " Accepted", 204: " No Content" }[d.statusCode] || "");
-  return said ? "no answer (" + said + ")" : "no answer";
-};
-
-// standingOf is how a delivery's state reads as a Status word; a pending one tried already is retrying.
-export const standingOf = (d) => d.state === "delivered" ? ["success", "circle-check", "Delivered"] : d.state === "failed" ? ["danger", "circle-x", "Failed"]
-  : d.attemptCount ? ["warning", "refresh-cw", "Retrying"] : ["info", "clock", "Pending"];
-
-// eventPills are the events a webhook wants as Pills, in the order of eventKinds, or one that says it wants every event;
-// a kind the Console doesn't list yet follows by its API name.
-export const eventPills = (events) => {
-  const unlisted = events.filter((kind) => !kindLabels.has(kind)).map((kind) => pill(kind));
-  if (eventKinds.every(([kind]) => events.includes(kind))) return [pill("Every event", { tone: "info" }), ...unlisted];
-  return [...eventKinds.filter(([kind]) => events.includes(kind)).map(([, label]) => pill(label)), ...unlisted];
-};
+// What the form of a webhook (lib/webhooks.js) makes of what it holds, apart from the page that draws it: the branches and
+// issues it watches as its fields write them, the webhooks that a header may copy from, and the body it sends. What the
+// settings say of a webhook is in lib/sentences/webhooks.js.
+import { isKnown } from "./sentences/webhooks.js";
 
 // wantedEvents are the events a webhook's form sends: the kinds checked, and those of the webhook's own the Console
 // doesn't list yet, which it has no box for and so keeps.
-export const wantedEvents = (checked, current = []) => [...checked, ...current.filter((kind) => !kindLabels.has(kind))];
-
-// tryWord is how a delivery's tries count, as its line says it.
-const tryWord = (n) => n === 1 ? "the first try" : "try " + n;
-
-// deliveryLine is what a delivery's second line says of its tries: what answered the last, and when the next comes.
-export function deliveryLine(d) {
-  if (d.state === "delivered") return answered(d) + " on " + tryWord(d.attemptCount) + ".";
-  if (d.state === "failed") return (d.statusCode ? "Gave up after a day: " + tryWord(d.attemptCount) + " got " + answered(d) : capitalized(d.reason || "Gave up")) + ".";
-  if (!d.attemptCount) return "Waiting for its first try.";
-  return capitalized(tryWord(d.attemptCount)) + " got " + answered(d) + ". Trying again at " + clock(d.dueAt) + ".";
-}
+export const wantedEvents = (checked, current = []) => [...checked, ...current.filter((kind) => !isKnown(kind))];
 
 // listed are the words of a comma-separated field, each trimmed, without the empty ones. A word in double quotes may
 // hold commas, as a branch's name may, and doubles each quote of its own.
@@ -78,15 +33,6 @@ function listed(text) {
 // names.
 export const branchField = (branches) => branches.map((name) => (/[,"]/.test(name) ? '"' + name.replaceAll('"', '""') + '"' : name)).join(", ");
 
-// isRepositoryPath says a webhooks path, such as /orgs/acme/repos/website/webhooks, is a repository's. It reads the
-// route's third segment, so an organization whose slug is repos still reads as an organization.
-export const isRepositoryPath = (path) => path.split("/")[3] === "repos";
-
-// watchHelp is the help under a webhook's Branches and Issues fields. An organization's webhook matches a branch's name
-// in every repository, and a repository's webhook in its own alone, which needs no saying.
-export const watchHelp = (inRepository) => "Comma-separated. With either set, the webhook gets only the events about those branches or issues, and main’s run and delivery of a watched branch’s merge." +
-  (inRepository ? "" : " A branch name matches in every repository.");
-
 // watchedIssues are the issue numbers a webhook's Issues field lists, comma-separated, each with or without its #. A
 // word that is not a number is refused unsent.
 export function watchedIssues(text) {
@@ -96,13 +42,6 @@ export function watchedIssues(text) {
     return Number(digits);
   });
 }
-
-// watchPills are the branches and issues a webhook watches, as Pills, branches first. A webhook that watches neither has
-// none, and gets every event it wants.
-export const watchPills = (w) => [
-  ...w.branches.map((name) => pill(name, { glyph: "git-branch" })),
-  ...w.issues.map((n) => pill("#" + n, { glyph: "circle-dot" })),
-];
 
 // copyLabel is how a webhook reads where a header copies from it: its receiver's host and the last two parts of its
 // path, which tell two Claude routines' API triggers apart.

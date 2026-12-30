@@ -1,24 +1,14 @@
-/* Settings · Webhooks, an organization's and a repository's: the table's columns at the widths the screen draws them,
-   Receiver taking the rest, the line of what a webhook watches, the Add and Change
-   dialog's fields, and the lines of the Deliveries dialog. Layout only: the components are ui/'s. */
-.webhooks-table th:nth-child(2) { width: 296px; }
-.webhooks-table th:nth-child(3) { width: 176px; }
-.webhooks-table th:nth-child(4) { width: 244px; }
-.webhook-events { display: flex; flex-wrap: wrap; gap: var(--space-4); }
-.webhook-watch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin-top: var(--space-6); color: var(--color-fg-muted); }
-
-/* Two columns, however many events there are, and one where the dialog is too narrow for their words. */
-.webhook-kinds { columns: 2 160px; column-gap: var(--space-24); }
+/* The Webhooks card of an organization's settings and of a repository's (lib/webhooks.js): layout alone, as the components
+   are ui/'s. What a webhook may hear stands in two columns, and in one where the dialog is too narrow for their words. */
+.webhook-kinds { columns: 2 160px; column-gap: var(--space-12); }
 .webhook-kinds > * { break-inside: avoid; }
-.webhook-kinds > * + * { margin-top: var(--space-12); }
-.webhook-watches { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-6) var(--space-16); }
-.webhook-watches > .caption { grid-column: 1 / -1; }
+.webhook-kinds > * + * { margin-top: var(--space-10); }
 .webhook-headers { display: grid; gap: var(--space-8); }
 .webhook-headers:empty { display: none; }
-.webhook-header { display: grid; grid-template-columns: 180px minmax(0, 1fr) auto; align-items: center; gap: var(--space-8); }
-.webhook-header-buttons { display: flex; gap: var(--space-8); }
-
-.webhook-deliveries { display: grid; gap: var(--space-12); color: var(--color-fg-muted); font: var(--text-small-regular); }
-.webhook-deliveries p { margin: 0; }
-.webhook-delivery { display: grid; gap: var(--space-4); }
-.webhook-delivery-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); }
+.webhook-header { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: center; gap: var(--space-8); }
+.webhook-header-buttons { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+@media screen and (max-width: 767px) {
+  .webhook-scheme { display: none; }
+  .webhook-header { grid-template-columns: minmax(0, 1fr) auto; }
+  .webhook-header > :last-child { grid-area: 1 / 2; }
+}

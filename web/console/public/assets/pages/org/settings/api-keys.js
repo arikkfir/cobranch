@@ -3,7 +3,7 @@
 // roles from its row if they manage roles too.
 
 import { api } from "../../../lib/api.js";
-import { openDialog, showOnce } from "../../../lib/dialog.js";
+import { giveSecret, openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
 import { expiryField } from "../../../lib/expiry.js";
 import { andList, when } from "../../../lib/format.js";
@@ -70,39 +70,29 @@ function keyRow(k, { path, grants, saveRoles, refresh }) {
     standing ? statusWord(...standing) : null, held, next, moreButton("More for " + k.name, items));
 }
 
-// showSecret shows the secret of a key just made or rotated, with what the key may do and when the secret ends.
-function showSecret({ apiKey, secret }, title) {
+// secretShown is how showOnce draws the secret of a key just made or rotated, under what titleOf makes of the key: with what
+// the key may do and when the secret ends.
+const secretShown = (titleOf) => ({ apiKey, secret }) => {
   const names = apiKey.roles.map((r) => r.name), endsAt = apiKey.secrets.at(-1)?.expiresAt;
-  showOnce({ title, text: "Copy its secret now. Cobranch keeps only a hash of it, so nobody sees it again.", value: secret, name: "Secret",
-    note: (names.length ? (names.length > 1 ? "Roles: " : "Role: ") + andList(names) + ". " : "") + (endsAt ? "Ends " + when(endsAt) + ". " : "It never ends. ") + "Scripts send it as a Bearer token." });
-}
-
-// giveSecret opens a dialog, drawn as openDialog takes it, whose action has give ask the API for a key with a new secret.
-// Then it shows that secret, over the page drawn again, under what titleOf makes of the key: also when the dialog was closed
-// before the API answered, since nobody else ever sees it.
-function giveSecret(drawn, give, titleOf, refresh) {
-  const asking = openDialog({ ...drawn, submit: async () => {
-    const given = await give();
-    asking.close();
-    showSecret(given, titleOf(given.apiKey));
-    refresh().catch(() => {}); // the page follows its keys, so a draw that fails here comes once the secret is copied
-  } });
-}
+  return { title: titleOf(apiKey), text: "Copy its secret now. Cobranch keeps only a hash of it, so nobody sees it again.", value: secret, name: "Secret",
+    note: (names.length ? (names.length > 1 ? "Roles: " : "Role: ") + andList(names) + ". " : "") + (endsAt ? "Ends " + when(endsAt) + ". " : "It never ends. ") + "Scripts send it as a Bearer token." };
+};
 
 // makeKey asks for a key's name, its roles and when its first secret ends, and makes it.
 function makeKey(path, refresh) {
   const name = textField({ name: "name", size: "l", code: true, required: true, maxlength: 100, placeholder: "deploy-bot" });
   const boxes = roles.map((r) => checkbox({ value: r.id })), expiry = expiryField("Its secret ends", expiryChoices, 365);
-  giveSecret({ title: "New API key", action: "Make the key",
-    body: [formField("Name", name), optionsField("Roles", boxes.map((box, i) => option(box, roles[i].name, roles[i].description)), "Only roles whose every permission you hold here yourself."), expiry.el] },
-  () => api("POST", path, { name: name.value, roleIDs: boxes.filter((box) => box.checked).map((box) => box.value), ...expiry.value() }), (key) => key.name + " is ready", refresh);
+  giveSecret({ title: "New API key", action: "Make the key", refresh, shownOf: secretShown((key) => key.name + " is ready"),
+    body: [formField("Name", name), optionsField("Roles", boxes.map((box, i) => option(box, roles[i].name, roles[i].description)), "Only roles whose every permission you hold here yourself."), expiry.el],
+    give: () => api("POST", path, { name: name.value, roleIDs: boxes.filter((box) => box.checked).map((box) => box.value), ...expiry.value() }) });
 }
 
 // rotate asks when a key's new secret ends, and adds it beside the one that works.
 function rotate(keyPath, k, refresh) {
   const expiry = expiryField("The new secret ends", expiryChoices, 365);
-  giveSecret({ title: "Rotate " + k.name, action: "Rotate", body: [h("p", {}, "A second secret works beside the first until you revoke the old one, so nothing signs out."), expiry.el] },
-    () => api("POST", keyPath + "/secrets", expiry.value()), (key) => key.name + " has a new secret", refresh);
+  giveSecret({ title: "Rotate " + k.name, action: "Rotate", refresh, shownOf: secretShown((key) => key.name + " has a new secret"),
+    body: [h("p", {}, "A second secret works beside the first until you revoke the old one, so nothing signs out."), expiry.el],
+    give: () => api("POST", keyPath + "/secrets", expiry.value()) });
 }
 
 // revoke asks before it revokes one of a key's secrets that work.
