@@ -115,6 +115,16 @@ test("a day shows without the reviewers where they can't be read", async () => {
   assert.deepEqual(textsOf(".agent-chip-words"), ["free"]);
 });
 
+test("a branch that the queue took out says why, and leads to its page rather than merging again", async () => {
+  const takenOut = moving(423, "merge");
+  Object.assign(takenOut.branch, { autoMergeEnded: { reason: "ejected", annotation: "test" }, stops: stopsAt("queue", { state: "failed", message: "test failed on candidate #17" }) });
+  answers["/orgs/acme/today"] = today({ branches: [takenOut] });
+  await drawToday();
+  assert.deepEqual(cards(), [["feature/423", ["See why"]]]);
+  assert.equal(textOf(".waiting-card-more"), "Its check test failed with main merged in.");
+  assert.deepEqual(linksIn(".waiting-card-actions"), [["See why", "/acme/web/branches/feature/423"]]);
+});
+
 test("a press settles what waits: Cobranch does it, and the day draws again without it", async (t) => {
   const drives = "/orgs/acme/issues/61/drive", cases = [
     { name: "a merge", words: "Merge", day: { branches: [moving(423, "merge")] }, want: ["PUT", queue, {}] },
