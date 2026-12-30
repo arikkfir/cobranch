@@ -69,5 +69,5 @@ test("a secret says who reads it, those of a repository together", async (t) => 
 
 test("a reader stands under what they are", () => {
   const headings = [["job", "website"], ["job"], ["target", "website"], ["mirror", "website"], ["agent"], ["user"], ["api_key"]].map(([kind, repository]) => readerHeading({ kind, repository }));
-  assert.deepEqual(headings, ["Jobs of website", "Jobs", "Deliveries", "Mirrors", "Agents", "Members", "API keys"]);
+  assert.deepEqual(headings, ["Jobs of website", "Jobs", "Deliveries of website", "Mirrors of website", "Agents", "Members", "API keys"]);
 });

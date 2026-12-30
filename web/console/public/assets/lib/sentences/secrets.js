@@ -31,5 +31,8 @@ export function readerWords(readers, pageRepository = null) {
   }).join(" · ");
 }
 
-// readerHeading is what a reader stands under among all those who may be picked.
-export const readerHeading = ({ kind, repository }) => ({ job: repository ? "Jobs of " + repository : "Jobs", target: "Deliveries", mirror: "Mirrors", agent: "Agents", user: "Members", api_key: "API keys" })[kind];
+const kindHeadings = { job: "Jobs", target: "Deliveries", mirror: "Mirrors", agent: "Agents", user: "Members", api_key: "API keys" };
+
+// readerHeading is what a reader stands under among all those who may be picked: its kind and, since two repositories may
+// name a job or a delivery target alike, its repository.
+export const readerHeading = ({ kind, repository }) => kindHeadings[kind] + (repository ? " of " + repository : "");

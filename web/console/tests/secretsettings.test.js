@@ -153,8 +153,16 @@ test("a reader who can't be picked anew stands among the others, to be taken awa
   answers[path + "/signing-key/access/target-production"] = {};
   const page = await secretsOfWebsite();
   await open(page, "More for signing-key", "Change it");
-  assert.deepEqual(readers("production"), [["Jobs of website", "build", "✓ release"], ["Deliveries", "✓ production"], ["Agents", "Pip"], ["Members", "Rosa"], ["API keys", "export"]]);
+  assert.deepEqual(readers("production"), [["Jobs of website", "build", "✓ release"], ["Deliveries of website", "✓ production"], ["Agents", "Pip"], ["Members", "Rosa"], ["API keys", "export"]]);
   assert.equal(field().textContent, "Job release");
+  opened().close();
+});
+
+test("delivery targets of the same name are told apart by their repositories", async () => {
+  const other = { ...reader("target", "production", "api"), principalID: "target-api" };
+  answers[path] = { secrets: [secret("npm-token", [production, other])] };
+  await open(await secrets(), "More for npm-token", "Change it");
+  assert.deepEqual(readers().slice(1, 3), [["Deliveries of website", "✓ production"], ["Deliveries of api", "✓ production"]]);
   opened().close();
 });
 

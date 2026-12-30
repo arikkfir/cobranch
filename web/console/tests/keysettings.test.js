@@ -22,11 +22,11 @@ const secret = (hint, more) => ({ id: "s-" + hint, hint, createdAt, lastUsedAt, 
 const key = (name, roles, ...secrets) => ({ id: name, name, createdAt, roles, secrets });
 const exporter = key("export", [member], secret("4f2c")), rotated = key("sync", [member, merger], secret("81d0"), secret("c7e5"));
 const ended = key("sale", [member], secret("22c8", { expiresAt: past })), revoked = key("till", [member], secret("9d34", { revokedAt: past }));
-// given is the secret of a key just made or rotated, as the API answers it that once.
-const given = { apiKey: key("export", [member, merger], secret("4f2c"), secret("77aa", { expiresAt: "2027-12-29T12:00:00Z" })), secret: "cbk_new" };
+// givenUntil is the secret of a key just made or rotated, which ends at expiresAt, as the API answers it that once.
+const givenUntil = (expiresAt) => ({ apiKey: key("export", [member, merger], secret("4f2c"), secret("77aa", { expiresAt })), secret: "cbk_new" });
 beforeEach(() => {
   sent.length = 0;
-  answers[path] = { apiKeys: [ended, exporter, revoked, rotated], ...given };
+  answers[path] = { apiKeys: [ended, exporter, revoked, rotated], ...givenUntil("2027-12-29T12:00:00Z") };
 });
 
 // keys draws the page for a viewer who manages keys and, unless grants is false, roles too.
@@ -71,13 +71,13 @@ test("without a key, the page says what one is for", async () => {
 
 test("a new secret is shown until its reader says they copied it, over the page drawn again", async (t) => {
   const cases = [
-    { name: "a new key's", open: ({ button }) => button("New key").click(), title: "New API key", want: ["POST", "", { name: "export", roleIDs: ["r3"] }], shown: "export is ready",
+    { name: "a new key's", open: ({ button }) => button("New key").click(), title: "New API key", want: ["POST", "", { name: "export", roleIDs: ["r3"] }], shown: "export is ready", ends: "Ends Dec 29, 2027.",
       fill(dialog) { dialog.querySelector("input[name=name]").value = "export"; dialog.querySelectorAll("input[type=checkbox]").at(-1).checked = true; } },
-    { name: "a rotated key's, which never ends", open: ({ button }) => button("Rotate").click(), title: "Rotate export", want: ["POST", "/export/secrets", { neverExpires: true }], shown: "export has a new secret",
+    { name: "a rotated key's, which never ends", open: ({ button }) => button("Rotate").click(), title: "Rotate export", want: ["POST", "/export/secrets", { neverExpires: true }], shown: "export has a new secret", ends: "It never ends.",
       fill(dialog) { dialog.querySelector("select").value = "never"; } },
   ];
-  answers[path + "/export/secrets"] = given;
-  for (const { name, open, title, fill, want, shown } of cases) {
+  answers[path + "/export/secrets"] = givenUntil(undefined);
+  for (const { name, open, title, fill, want, shown, ends } of cases) {
     await t.test(name, async () => {
       sent.length = 0;
       const drawn = await keys(), card = drawn.main.querySelector(".card");
@@ -86,7 +86,7 @@ test("a new secret is shown until its reader says they copied it, over the page 
       fill(opened());
       await confirm();
       assert.deepEqual(changes(), [want]);
-      assert.deepEqual(wordsOf(opened()), [shown, "Copy its secret now. Cobranch keeps only a hash of it, so nobody sees it again.", "Roles: Member and Release manager. Ends Dec 29, 2027. Scripts send it as a Bearer token."]);
+      assert.deepEqual(wordsOf(opened()), [shown, "Copy its secret now. Cobranch keeps only a hash of it, so nobody sees it again.", "Roles: Member and Release manager. " + ends + " Scripts send it as a Bearer token."]);
       assert.ok(opened().textContent.includes("cbk_new"));
       assert.notEqual(drawn.main.querySelector(".card"), card);
       opened().querySelectorAll("button").at(-1).click();
