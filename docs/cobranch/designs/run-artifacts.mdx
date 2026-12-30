@@ -36,7 +36,7 @@ flowchart LR
 | 5      | A delivery's image root takes an artifact, and holds it while an environment publishes from it                                                   | Built |
 | 6      | Maintenance's expiry                                                                                                                             | Built |
 |        | List and download: REST, GraphQL, MCP                                                                                                            | Built |
-|        | The Console's Artifacts card on the run page, each artifact a link to its archive (Figma screens `Run · Artifacts` and `Run · Artifacts · Dark`) | Built |
+|        | The Console lists them on the run's page, under What it left, each a link to its archive                                                         | Built |
 
 ## In `cobranch.yaml`
 
@@ -89,7 +89,7 @@ flowchart LR
 - **The file decides, not the caller.** The server reads an artifact's `retention` and `saveOnFailures` from the run's job as its commit declared it, when the run registers the artifact, and refuses a name the job doesn't keep. A script that calls the API with its run's token gets what its file says. A longest that was shortened since the file was pushed applies then.
 - **The installation's stays the installation's.** An artifact whose job names none records none, and expires by `jobs.artifacts.retention` as it stands at each sweep, so a changed setting reaches the artifacts already kept. With `0s` those are kept for ever, and only the artifacts that name a retention expire.
 - **A delivery's hold comes on top.** An artifact [a delivery uses](#taking-a-delivery) is kept while it does, whatever its retention, and expires by it once the environment lets go.
-- **Shown.** REST's and GraphQL's artifact answers `expiresAt`, absent or null while a delivery holds it and where nothing expires it, and `held`. The MCP tools answer the same, and the run's Artifacts card says "expires in 23 h" or "kept while delivered" on each row.
+- **Shown.** REST's and GraphQL's artifact answers `expiresAt`, absent or null while a delivery holds it and where nothing expires it, and `held`. The MCP tools answer the same, and the run's page says "expires in 23 h" or "kept while delivered" on each row.
 
 ## Limits
 
@@ -219,16 +219,12 @@ sequenceDiagram
 - **Unpacking stays inside `target`.** Every entry is written through an `os.Root` of the directory, which refuses an absolute name, a name that climbs out with `..`, and a name that passes through a link that leaves the directory. A link is restored as a link, pointing wherever it pointed. An entry that is no file, directory or symlink (a hard link, a device) is refused.
 - **Owners and modes are restored.** The restoring container runs as root, with every capability dropped but `CHOWN`, `DAC_OVERRIDE` and `FOWNER`, and gives each entry, and `target` itself, the owner and mode its keeper wrote: a taker finds what the keeper left. Under `restricted` it runs as the pod's user, and the files are that user's, with their modes. A delivery's pod, which is never root, unpacks the same way.
 - **A failed restore fails the run before its containers start,** when the artifact is required, with the reason as the step's last log line. For `required: false` the step says so and goes on.
-- **A job's definition names what it takes:** `takes` in REST and GraphQL, each with the job that keeps it, and the Console's Definition card shows it as the file writes it.
+- **A job's definition names what it takes:** `takes` in REST and GraphQL, each with the job that keeps it, and the job's definition on the run's page shows it as the file writes it.
 - **Reading needs no new rule.** The read route answers whoever holds `repo.read` on the repository, and a job's token holds it by default. The file check refuses a taker whose `permissions` leave it out, so the token reads the keeper's run with the permission the job declared and nothing wider.
 
 ## The Console
 
-A run's page shows an Artifacts card under its Steps card when the run kept any: a row per artifact, a link that downloads its archive, its size in the link's title, with [when it expires](#retention) at its end: "expires in 23 h", or "kept while delivered" while a delivery holds it, and nothing where the installation keeps it. The card is a Card of List rows (`listRow()`), each with the archive icon, the artifact's name, which is cut where the row has no more room, and the expiry at its end: no new component. Figma's screens are `Run · Artifacts` and `Run · Artifacts · Dark`; each pair below is Figma, then the Console's stylesheets drawing the card's markup, at 1440 wide, as they were before [Flow](./flow.mdx).
-
-[![The run page's Artifacts card, light: Figma, then the Console](./run-artifacts/run-artifacts-light.png)](./run-artifacts/run-artifacts-light.png)
-
-[![The run page's Artifacts card, dark: Figma, then the Console](./run-artifacts/run-artifacts-dark.png)](./run-artifacts/run-artifacts-dark.png)
+A run's page lists the artifacts that the run kept under What it left, beside the log: a List row each, a link that downloads its archive, with its size and [when it expires](#retention) under its name: "expires in 23 h", or "kept while delivered" while a delivery holds it, and nothing where the installation keeps it. Its Figma screens are among [a run's](./design-system.mdx#screens).
 
 ## Taking: a delivery
 

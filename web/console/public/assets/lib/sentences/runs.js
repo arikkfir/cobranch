@@ -39,7 +39,7 @@ const reviewed = { approved: "approved it", changes_requested: "asked for change
 
 // causeWords says what queued run r, and who: "Dan Cohen pushed", "After ci/build passed". Whoever started a run, or ran
 // it again, is its cause in place of what triggered it.
-function causeWords(r) {
+export function causeWords(r) {
   const { kind, name, state } = r.trigger;
   const by = (did) => (r.causedBy ? r.causedBy.displayName : "Someone since gone") + " " + did;
   if (r.attempt > 1) return by("ran it again");
@@ -55,12 +55,16 @@ function causeWords(r) {
   }
 }
 
+// reasonOf is why run r is in its state, as the server says it, but for Error after how a container exited, which is all
+// that Kubernetes says of any exit code.
+export const reasonOf = (r) => plainText(r.reason || "").replace(/(?<=exited \d+): Error$/, "");
+
 // runWords is what run r says of itself in a line: why it can't start or what it waits for, what its job said it did, why
 // it failed or who cancelled it; and for one that says nothing, what caused it.
 export function runWords(r) {
   if (cantStart(r)) return capitalized(plainText(r.startProblem.reason));
   if (r.state === "waiting") return "Waits for a member to start it";
-  const reason = capitalized(plainText(r.reason || ""));
+  const reason = capitalized(reasonOf(r));
   if (r.state === "cancelled") return !reason ? "Cancelled" : reason.startsWith("Cancelled") ? reason : "Cancelled: " + reason.charAt(0).toLowerCase() + reason.slice(1);
   return reason && reason !== "Succeeded" ? reason : causeWords(r);
 }

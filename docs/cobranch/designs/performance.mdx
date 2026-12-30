@@ -87,7 +87,7 @@ A run or a delivery that hasn't ended says how long it likely has left, from how
 
 ## Success rates
 
-A run's page says how its job did, and a delivery's page how its target did, in a line under the page's first line:
+A run's page says how its job did, under the strip of that job's last 14 runs, and a delivery's page how its target did, in a line under the page's first line:
 
 > Success rate: 96% of 50 runs in 7 days · 94% of 191 in 30 days · 91% of 563 in 90 days
 
@@ -103,11 +103,7 @@ A run's page says how its job did, and a delivery's page how its target did, in 
 
 ## Console and Figma
 
-Each picture shows Figma first, then the Console, at 1440 wide. Click one to open it at full size. The Jobs and Delivery tabs have since moved to [the new look](./design-system.mdx#screens), where a row ends with how long its run or delivery ran and has left.
-
-[![A run's page, light: Figma, then the Console](./performance/run-light.webp)](./performance/run-light.webp)
-
-[![A run's page, dark: Figma, then the Console](./performance/run-dark.webp)](./performance/run-dark.webp)
+Each picture shows Figma first, then the Console, at 1440 wide. Click one to open it at full size. The Jobs and Delivery tabs and a run's page have since moved to [the new look](./design-system.mdx#screens). There a row ends with how long its run or delivery ran and has left, and the sentence that a run's page opens with says how long the run has left.
 
 [![A delivery's page, light: Figma, then the Console](./performance/delivery-light.webp)](./performance/delivery-light.webp)
 
@@ -117,11 +113,7 @@ Each picture shows Figma first, then the Console, at 1440 wide. Click one to ope
 
 [![A branch's merge card, dark: Figma, then the Console](./performance/merge-card-dark.webp)](./performance/merge-card-dark.webp)
 
-Figma has no screen of a running run's page or a running delivery's page. The Console's own, light and dark:
-
-[![A running run's page, light, the Console](./performance/running-run-light.webp)](./performance/running-run-light.webp)
-
-[![A running run's page, dark, the Console](./performance/running-run-dark.webp)](./performance/running-run-dark.webp)
+Figma has no screen of a running delivery's page. The Console's own, light and dark:
 
 [![A running delivery's page, light, the Console](./performance/running-delivery-light.webp)](./performance/running-delivery-light.webp)
 
@@ -139,7 +131,7 @@ Figma has no screen of a running run's page or a running delivery's page. The Co
 | P6  | Success rates on a run's page and a delivery's page                                   | Agreed 2026-12-25 | In every list: three rates a row is noise                                                                                                                                                                                |
 | P7  | Averages of the successes alone                                                       | Proposed          | Counting failures' times too: a failure often ends early                                                                                                                                                                 |
 | P8  | A resync, a teardown and a dry delivery are not counted, and get no estimate          | Proposed          | Counting them: they do other work than a delivery of a commit, and take other times                                                                                                                                      |
-| P9  | The rates are a line under the page's first line                                      | Proposed          | A card of their own: a run's page has several shapes, and a line fits each                                                                                                                                               |
+| P9  | The rates are a line, not a card of their own                                         | Proposed          | A card of their own: a run's page has several shapes, and a line fits each                                                                                                                                               |
 | P10 | Days are never pruned                                                                 | Proposed          | Deleting days older than 90: a row a day per job is small, and pruning needs a scheduled task                                                                                                                            |
 
 ## Security and failure modes
