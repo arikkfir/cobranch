@@ -110,12 +110,14 @@ Cobranch is a product of its own, not part of the Kfirs hub ([the product](./pro
 
 ## Continuous integration
 
-`/cobranch.yaml` declares the jobs, and `ci/` holds the scripts they run ([jobs](./jobs.mdx)). A push to any branch but `main` runs ten jobs, each in a pod of its own, whose steps are its init containers, in order: nine side by side, and `test-console` once `images` ends. `main` requires nine of them, one approval and a linked issue, and a branch reaches it only through the [merge queue](./merge-queue.mdx), which runs them again on its candidate.
+`/cobranch.yaml` declares the jobs, and `ci/` holds the scripts they run ([jobs](./jobs.mdx)). A push to any branch but `main` runs eleven jobs, each in a pod of its own, whose steps are its init containers, in order: ten side by side, and `test-console` once `images` ends. `main` requires eight of them, one approval and a linked issue, and a branch reaches it only through the [merge queue](./merge-queue.mdx), which runs them again on its candidate.
 
 | Job | What it does |
 | --- | --- |
 | `build` | Fails when `go generate` changes the checkout, builds the binaries and runs one. Beside that, step `api-contract` fails when `api/openapi.yaml` breaks a client of `main`'s ([below](#the-rest-contract)) |
-| `lint` | golangci-lint with the house rules' linters, `go vet`, and Node's tests of the Console's scripts and the Claude Code plugin's mod |
+| `go-lint` | golangci-lint with the house rules' linters, then `go vet` |
+| `node-lint` | Node's tests of the Console's scripts and the Claude Code plugin's mod |
+| `lint` | Nothing, for as long as `main` requires a job of this name: `go-lint` and `node-lint` do its work, and `main` requires them once every open branch has them ([KFIRS-1038](https://cobranch.app/kfirs/issues/KFIRS-1038)) |
 | `test-database`, `test-servers`, `test-others` | One group of the packages each (`ci/test.sh`), with the race detector, against a PostgreSQL sidecar that keeps its data in memory. `test-others` fetches OpenCode first, which its adapter's tests run against a scripted model |
 | `chart-lint` | `helm lint`, and kubeconform on what the chart renders two ways (`ci/chart-lint.sh`) |
 | `images` | Builds the four images with kaniko, side by side, and keeps each as an artifact, an OCI image layout: `cobranch`, `cobranch-console`, `cobranch-back-office` and `cobranch-opencode`, which holds [OpenCode](./agents.mdx#opencode) as `opencode/fetch.sh` fetches and checks it. Pushes nothing |
@@ -218,7 +220,7 @@ Beside the jobs, organization `kfirs`'s review agent reviews every push, and its
 | An archive per kind of compile, each task restoring its own                                                   | One archive of every cache took each task 70 to 150 seconds to unpack, 7.6GB through one core, longer than its compiles; each kind of compile reuses only its own entries, so a task needs about a third of them, and unpacks them side by side                                                                                                                                                                                                                                                                                                                                                                                         | One archive, sharded for parallel unpacking, which still writes all 7.6GB to every task's node; uncompressed archives, which trade unpacking for downloading the same 7.6GB                                                                                                                                                                          |
 | The local stack in Docker Compose, rather than a script that starts processes | Readiness, order, ports and data directories are Compose's: a script kept process IDs, polled each server and took a dozen ports for each stack |
 | Moved to cobranch.app in one sitting, with shortcuts | Nobody used Cobranch yet (owner, 2026-12-23), so downtime cost nothing and a rehearsal bought nothing; each shortcut has an issue |
-| Ten jobs, each a pod, nine side by side and `test-console` after `images` | The branch waits for its slowest job, or for `images` and `test-console`, not the sum of all; a job's steps are its pod's init containers, in order |
+| Eleven jobs, each a pod, ten side by side and `test-console` after `images` | The branch waits for its slowest job, or for `images` and `test-console`, not the sum of all; a job's steps are its pod's init containers, in order |
 | The images built once, by job `images`, and copied by the delivery | The merge queue's candidate is the commit `main` moves to, so its images are `main`'s: nothing builds twice, and the build holds no registry credential |
 | The Console's pages opened on the images job `images` kept | They are the files the delivery ships, and the job builds nothing: it waits for `images`, then takes minutes | A build of its own, as `dev/stack.sh` does, which compiles for minutes what is already there; the Console's files from the checkout, which misses what its image leaves out |
 | The stack as processes of the browser's container | A job has no Docker, and one script starts them, where a container each would need an image, a probe and resources | The images run as sidecars, which takes them pushed to a registry first |
@@ -253,7 +255,7 @@ Job `test-console` becomes required in three steps, each a branch of its own. By
 
 | Step | What `cobranch.yaml` says | It moves on once |
 | --- | --- | --- |
-| 1. By hand, until 2026-12-28 | `on: {manual: {}}` | It passed on branches that touch the Console, each run within `lint`'s time, and every step's requests and limits match what it took there |
+| 1. By hand, until 2026-12-28 | `on: {manual: {}}` | It passed on branches that touch the Console, each run within the time of `lint`, the slowest job then, and every step's requests and limits match what it took there |
 | 2. On every push, today | `on: {push: …}`, as the other jobs | A week of pushes shows no failure that isn't the Console's |
 | 3. Required | Its name among `main`'s `annotations` | |
 
@@ -262,6 +264,6 @@ Job `test-console` becomes required in three steps, each a branch of its own. By
 | Question        | Status  | Where it stands                                                                                                                                                                                                                                                                                            |
 | --------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Module path     | Decided | `cobranch.dev`, decided on 2026-10-30 with the rename from DevHub ([ENG-221](https://linear.app/arikkfir/issue/ENG-221)); the hub's `go-import` serves it, as it serves Octomaton's `octomaton.dev`. The GitHub path held until then, so 0.0.1 keeps it                                                    |
-| CI for the rest | Decided | The web apps, the chart and the SDKs add steps to `ci`'s tasks or join their steps, decided on 2026-10-27: `lint` runs golangci-lint and the web linters, `test` both suites. Installing the [chart](./helm-chart.mdx) on a throwaway cluster waits for a job that can ([ENG-620](https://linear.app/arikkfir/issue/ENG-620)) |
+| CI for the rest | Decided | The web apps, the chart and the SDKs add steps to `ci`'s tasks or join their steps, decided on 2026-10-27: `lint` runs golangci-lint and the web linters, `test` both suites. On 2026-12-30 `lint` became `go-lint` and `node-lint`, which run side by side. Installing the [chart](./helm-chart.mdx) on a throwaway cluster waits for a job that can ([ENG-620](https://linear.app/arikkfir/issue/ENG-620)) |
 
 Cobranch is a Kfirs project, created by Arik Kfir.
