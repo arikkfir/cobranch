@@ -28,7 +28,7 @@ const filteredFrom = 9, shownEventCount = 8;
 // line each, then what they did today and what the month came to. It follows the agents and their newest tasks while it
 // shows. picked is what the viewer picked in it, which outlives a draw.
 export default async function show({ org, main, can }, picked = { did: "", spent: "day" }) {
-  const [{ agents, follow }, recent, issues, spend] = await Promise.all([readAgents(org, true), recentTasks(org), heldIssues(org, can), spendReport(org).catch(() => null), readMonth(org)]);
+  const [{ agents, follow }, recent, issues, spend] = await Promise.all([readAgents(org, true), recentTasks(org), heldIssues(org, can), spendReport(org).catch(() => null), readMonth(org, true)]);
   const viewer = { directs: directsAgents(can), gives: can("agents.assign"), makes: can("agents.create") };
   const again = () => show({ org, main, can }, picked), dayStart = startOfDay();
   const standings = agents.map((agent) => standingOf(agent, { tasks: recent.tasks, issues, spend }, dayStart));

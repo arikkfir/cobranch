@@ -82,6 +82,12 @@ test("a spend that was picked by agent shows by day once the agents' own can't b
   assert.deepEqual([textsOf(main, ".figure"), main.querySelectorAll(".agents-shares, .agents .card .segmented-control").length, main.querySelectorAll(".bars").length], [["$5.42 this month, over 3 tasks"], 0, 1]);
 });
 
+test("the spend is the month's as it is now, on each draw", async () => {
+  await drawn(showAgents);
+  answers[prefix + "/overview"] = { ...answers[prefix + "/overview"], totals: { tasks: 4, spentUSD: "6.00", jobs: 0, jobMinutes: 0 } };
+  assert.deepEqual(textsOf(await drawn(showAgents), ".figure"), ["$6.00 this month, over 4 tasks"]);
+});
+
 test("an issue that waits since a task that the page didn't read shows among what needs the viewer", async () => {
   answers[prefix + "/tasks"] = { tasks: tasks.slice(0, 1) };
   const main = await drawn(showAgents);
@@ -154,6 +160,21 @@ test("the last 24 hours: each thing that happened, with what the agent said of i
   assert.deepEqual(shownNow(), ["Reader failed on Compare <queues>It reached its cap.", "Reader started Compare <queues>", "Noa gave Reader Compare <queues>"]);
   type(main, "KF-61");
   assert.deepEqual([shownNow(), main.querySelector(".agents-nothing").hidden], [[], false]);
+});
+
+test("the last 24 hours: what needs the viewer holds each issue that waits, its question still asked or its plan written before", async () => {
+  const asks = { ...held, number: 62, identifier: "KF-62", title: "Say why", drive: { paused: false, state: "needs_you", needs: "answer" } }, since = { ...held, number: 63, identifier: "KF-63", title: "Cut the cost" };
+  answers[prefix + "/tasks"] = { tasks: [task(builder, 4, "waiting", "KF-62 Say why", 30, null, { issue: { number: 62, identifier: "KF-62", title: "Say why" } }), ...tasks] };
+  answers[prefix + "/issues"] = { issues: [asks, since, held] };
+  const main = await drawn(showLastDay), count = () => wordsOf(main.querySelector(".filters-count"));
+  const shownNow = () => main.querySelectorAll("section").filter((section) => !section.hidden).flatMap((section) => section.querySelectorAll(".event").filter((row) => !row.hidden).map((row) => wordsOf(row.querySelector(".event-words"))));
+  assert.deepEqual([shownNow().length, count()], [10, "10 events"]);
+  press(main, "Need you");
+  assert.deepEqual([shownNow(), count()], [["Builder asked a question on KF-62 Say why", "Builder wrote its plan for KF-63 Cut the cost", "Builder wrote its plan for KF-61 Rotate keysTwo parts."], "3 issues waiting"]);
+  type(main, "kf-62");
+  assert.deepEqual([shownNow(), count()], [["Builder asked a question on KF-62 Say why"], "1 issue waiting"]);
+  press(main, "Builder");
+  assert.deepEqual([shownNow(), count()], [["Builder started KF-62 Say why", "Builder was given KF-62 Say why"], "2 of 10 events"]);
 });
 
 test("the last 24 hours, with nothing in them", async () => {

@@ -83,10 +83,13 @@ export function taskEvent(org, event, { directs, whole = false } = {}) {
   return row;
 }
 
-// waitingEvent is an Event on a line for an issue that waits for the viewer since a task that its page didn't read.
+// waitingEvent is an Event on a line for an issue that waits for the viewer since none of the events of its page. Its
+// data-filter holds its words, to search.
 export function waitingEvent(org, issue) {
   const { verb, glyph } = waitingWords(issue);
-  return eventRow({ face: facedBy(issue.assignee, glyph), name: nameOf(org, issue.assignee, true), aside: waitsPill() }, " " + verb + " ", eventSubject(issueWords(issue), { href: issueHref(org, issue), "data-nav": "" }));
+  const row = eventRow({ face: facedBy(issue.assignee, glyph), name: nameOf(org, issue.assignee, true), aside: waitsPill() }, " " + verb + " ", eventSubject(issueWords(issue), { href: issueHref(org, issue), "data-nav": "" }));
+  row.dataset.filter = [issue.assignee.displayName, verb, issue.identifier, plainSubject(issue.title)].join(" ").toLowerCase();
+  return row;
 }
 
 // whosePicker picks whose of the events a page lists: everybody's, for a viewer who directs agents those that wait for them,
