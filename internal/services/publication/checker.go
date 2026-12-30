@@ -101,8 +101,9 @@ func NewChecker(store ScanStore, readers Readers, settings CheckerSettings) *Che
 	return &Checker{store: store, readers: readers, settings: settings, now: time.Now}
 }
 
-// recordTimeout bounds how long a worker that shuts down takes to record what became of its check.
-const recordTimeout = 5 * time.Second
+// recordTimeout bounds how long a worker takes to record what became of its check, even one that is shutting down, which
+// its pod's grace period may cut shorter: long enough for a check with the most findings on a busy database.
+const recordTimeout = time.Minute
 
 // Process scans the check that has been due longest, and reports whether one was due. A scan that fails is the
 // check's own, recorded on it; Process fails only when the database does. When ctx ends during the scan, as when a
