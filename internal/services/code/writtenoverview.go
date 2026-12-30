@@ -97,11 +97,12 @@ type OverviewFailure struct {
 
 // OverviewStore keeps the overviews that Cobranch writes, and what it knows of the repositories they are of.
 type OverviewStore interface {
-	// ClaimOverview finds a repository whose overview is to be looked at again, one that has an overview first, and
-	// holds it for lease, so that nobody else does: one whose main moved, whose organization's default model is another,
-	// whose overview is of another version, or that is to be asked about by now. An organization that writes none, or
-	// has no default model that counts, has only its repositories with an overview due, once main moved. It answers false
-	// when none is due. It reads across organizations.
+	// ClaimOverview finds a repository whose overview is to be looked at again, and holds it for lease, so that nobody
+	// else does: one whose main moved, whose organization's default model is another, whose overview is of another
+	// version, or that is to be asked about by now. One with an overview whose main moved comes first, since that
+	// overview may have to go. An organization that writes none, or has no default model that counts, has only its
+	// repositories with an overview due, once main moved. It answers false when none is due. It reads across
+	// organizations.
 	ClaimOverview(ctx context.Context, version int, lease time.Duration) (OverviewDue, bool, error)
 	// SetOverview records what a look at due left, and lets it go; nothing once its organization turned overviews off.
 	SetOverview(ctx context.Context, due OverviewDue, version int, look OverviewLook) error
@@ -254,8 +255,9 @@ func (s *Service) WithOverviews(readers ObjectReaders, values SecretValues, keys
 }
 
 // RefreshOverviews looks at the repositories whose overviews are due, at most OverviewsPerPass of them, and writes those
-// that are to be written: the Git servers call it after pushes and every few minutes. It acts for nobody and checks no
-// permission. It goes on past a repository that fails, which waits an hour, and returns the failures joined.
+// that are to be written: the Git servers call it after pushes and every few minutes. It claims them one by one, so a
+// push during a pass is looked at as soon as the model answers about the repository before it. It acts for nobody and
+// checks no permission. It goes on past a repository that fails, which waits an hour, and returns the failures joined.
 func (s *Service) RefreshOverviews(ctx context.Context) error {
 	if s.objectReaders == nil || s.secretValues == nil || s.modelKeys == nil || s.models == nil || s.overviewCleaner == nil {
 		return nil

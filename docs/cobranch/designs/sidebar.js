@@ -84,6 +84,7 @@ export default [
     ['Flow', 'flow'],
     ['Homepage', 'homepage'],
     ["A repository's home", 'repository-home'],
+    ['Written overviews', 'written-overviews'],
     ['What moves and what waits', 'today'],
     ['Back-office', 'back-office'],
     ['Monitoring', 'monitoring'],

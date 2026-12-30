@@ -28,7 +28,7 @@ WITH defaults AS (
     WHERE r.deleting_at IS NULL AND (w.claimed_until IS NULL OR w.claimed_until < now())
       AND CASE WHEN d.model IS NULL THEN w.body <> '' AND w.sha <> m.sha
           ELSE w.repo_id IS NULL OR w.sha <> m.sha OR w.model <> d.model OR w.version <> $1 OR (w.pending AND w.ask_after < now()) END
-    ORDER BY coalesce(w.body <> '', false) DESC, r.id
+    ORDER BY coalesce(w.body <> '' AND w.sha <> m.sha, false) DESC, r.id
     LIMIT 1
 ), claimed AS (
     INSERT INTO written_overviews AS w (repo_id, org_id, claimed_until)
@@ -50,8 +50,9 @@ type ClaimWrittenOverviewRow struct {
 // other Git server works on it. It answers main's head, the organization's default model now, ” for none that counts or
 // while the organization writes no overviews, and what the last look left. A repository is due when main, the model or
 // the version is another than at that look, or when it is time to ask the model again. Without a model, only one with an
-// overview is, once main moved: its commit may have left main. Those with an overview come first. No row when none is
-// due, or when another Git server took it just now. It reads across organizations, for the Git servers.
+// overview is, once main moved: its commit may have left main. For the same reason, those with an overview whose main
+// moved come before the rest, which may wait for the model for long. No row when none is due, or when another Git server
+// took it just now. It reads across organizations, for the Git servers.
 func (q *Queries) ClaimWrittenOverview(ctx context.Context, version int32, claimedUntil *time.Time) (ClaimWrittenOverviewRow, error) {
 	row := q.db.QueryRow(ctx, claimWrittenOverview, version, claimedUntil)
 	var i ClaimWrittenOverviewRow

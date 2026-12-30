@@ -1,8 +1,10 @@
 package postgres
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -92,6 +94,27 @@ func TestCodeStoreOverviews(t *testing.T) {
 			}
 			wantOverviewDue(t.Context(), t, f, max(tt.version, overviewVersion), tt.want)
 		})
+	}
+}
+
+// TestCodeStoreOverviewsOrder checks that a repository whose main moved, so that its overview may have to go, is claimed
+// before one whose overview only waits for the model.
+func TestCodeStoreOverviewsOrder(t *testing.T) {
+	t.Parallel()
+	f := newOverviewsFixture(t)
+	ctx := t.Context()
+	exec(ctx, t, f.pool, "INSERT INTO refs (repo_id, name, org_id, sha) VALUES ($1, 'refs/heads/main', $2, $3)", f.secret.ID, f.acme.ID, f.shaD)
+	ids := []uuid.UUID{f.website.ID, f.secret.ID}
+	slices.SortFunc(ids, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+	waiting, moved := ids[0], ids[1] // so that the order of the IDs alone would answer the other
+	const written = `INSERT INTO written_overviews (repo_id, org_id, sha, model, version, body, written_at, pending, ask_after)
+		VALUES ($1, $2, $3, 'deepseek/flash', $4, 'It launches rockets.', now(), true, now() - interval '1 minute')`
+	exec(ctx, t, f.pool, written, waiting, f.acme.ID, f.shaD, overviewVersion)
+	exec(ctx, t, f.pool, written, moved, f.acme.ID, shaC, overviewVersion)
+	for _, want := range []uuid.UUID{moved, waiting} {
+		if got, ok, err := f.c.ClaimOverview(ctx, overviewVersion, time.Minute); err != nil || !ok || got.RepoID != want {
+			t.Errorf("ClaimOverview() = %+v, %v, %v; want repository %s", got, ok, err, want)
+		}
 	}
 }
 

@@ -34,10 +34,10 @@ flowchart TD
 
 There are two gates, because looking is cheap and asking isn't:
 
-- **Each push is looked at.** So a README takes the text's place at once, and a text whose commit left `main` goes at once, as when history is written again to take a secret out.
+- **Each push is looked at.** So a README soon takes the text's place, and a text whose commit left `main` soon goes, as when history is written again to take a secret out.
 - **The model is asked at most every six hours** for one repository, however often its code changes, or a README comes and goes. A call that cost nothing, such as one with a refused key, is tried again after an hour. Another default model is a choice, so it waits for nothing.
 
-A repository is due when `main`, the organization's default model or the version of how overviews are written isn't what the last look recorded, or when it waited long enough. So a missed notification, a crash and a new repository are all the same case: a row that differs. Repositories that have a text come first, since theirs may have to go.
+A repository is due when `main`, the organization's default model or the version of how overviews are written isn't what the last look recorded, or when it waited long enough. So a missed notification, a crash and a new repository are all the same case: a row that differs. A repository with a text whose `main` moved comes before all others, since that text may have to go. A Git server asks one model at a time, so it waits for the answer on its way: seconds as a rule, and at most about five minutes.
 
 The Git servers do this, as they work out icons and a repository's facts: they hold the code, and they already open the providers' keys. A claim holds a repository for 15 minutes, longer than reading its code and asking the model take together, so two servers never pay for one text.
 
@@ -46,7 +46,7 @@ The Git servers do this, as they work out icons and a repository's facts: they h
 The code is boiled down to a digest of at most 64 KiB:
 
 1. The paths of the files, those nearest to the root first, up to 12 KiB.
-2. The start of the files that say most, up to 4 KiB of each: first those that name what a project is and how it is built (`go.mod`, `package.json`, `Dockerfile`, `Makefile`, `CLAUDE.md` and the like), then the programs' entry points, then other source files, the largest first.
+2. The start of the files that say most, up to 4 KiB of each: first those that name what a project is and how it is built (`go.mod`, `package.json`, `Dockerfile`, `Makefile`, `CLAUDE.md` and the like), then the programs' entry points, then other source files, then every other file that holds text, such as data and prose. Within each of these, those nearest to the root come first, and the larger of two as near.
 
 What is left out:
 
