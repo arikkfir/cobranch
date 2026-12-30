@@ -393,7 +393,8 @@ func TestRunStoreEndsNoPodRunItsAnnotationReports(t *testing.T) {
 }
 
 // TestRunStoreKeepsWhatAJobSaid ends a run whose job set its annotation's summary and link while it ran, or didn't: what
-// it said stays on the annotation and on the run, ahead of why a run failed.
+// it said stays on the annotation and on the run, ahead of why a run failed, whole on the run and, on the annotation, as
+// far as it fits.
 func TestRunStoreKeepsWhatAJobSaid(t *testing.T) {
 	t.Parallel()
 	const report = "https://example.com/report"
@@ -409,7 +410,10 @@ func TestRunStoreKeepsWhatAJobSaid(t *testing.T) {
 			want: "2 of 309 tests failed. Container main exited 1: Error"},
 		{name: "a full stop of its own", summary: "2 of 309 tests failed.", state: jobs.StateFailed, reason: "its pod vanished",
 			want: "2 of 309 tests failed. Its pod vanished"},
-		{name: "more than fits beside the reason", summary: long, state: jobs.StateFailed, reason: "its pod vanished", want: cut + " Its pod vanished"},
+		{name: "more than an annotation holds beside the reason", summary: long, state: jobs.StateFailed, reason: "its pod vanished",
+			want: long + ". Its pod vanished", wanted: cut + " Its pod vanished"},
+		{name: "a reason that fills an annotation", summary: "2 of 309 tests failed", link: report, state: jobs.StateFailed, reason: "its pod: " + long,
+			want: "2 of 309 tests failed. Its pod: " + long, wanted: "Its pod: " + long},
 		{name: "a link alone", link: report, state: jobs.StateSucceeded, reason: "succeeded", want: "succeeded", wanted: "Succeeded"},
 		{name: "nothing", summary: summaryRunning, state: jobs.StateFailed, reason: "its pod vanished", want: "its pod vanished", wanted: "Its pod vanished"},
 		{name: "nothing, and a reason that starts outside ASCII", summary: summaryRunning, state: jobs.StateFailed, reason: "échec", want: "échec", wanted: "Échec"},

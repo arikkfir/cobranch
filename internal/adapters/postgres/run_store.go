@@ -167,8 +167,8 @@ func (s *RunStore) Finish(ctx context.Context, runID uuid.UUID, state jobs.State
 		if err != nil {
 			return err
 		}
-		reason := endReason(said, state, reason)
-		row, err := q.FinishRun(ctx, string(state), reason, runID)
+		runReason, summary := endReason(said, state, reason)
+		row, err := q.FinishRun(ctx, string(state), runReason, runID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -177,10 +177,7 @@ func (s *RunStore) Finish(ctx context.Context, runID uuid.UUID, state jobs.State
 		}
 		finished = true
 		in := annotationOfState(state, reason)
-		in.Link = link
-		if said != "" {
-			in.Summary = reason // as the job wrote it, which may start with a name in lower case
-		}
+		in.Summary, in.Link = summary, link
 		return annotateRun(ctx, q, runRef(row), in, true)
 	})
 	return finished, err
@@ -202,27 +199,29 @@ func saidByJob(ctx context.Context, q *queries.Queries, runID uuid.UUID) (said, 
 	return strings.TrimSpace(a.Summary), a.Link, nil
 }
 
-// endReason is the reason of a run that ends in state for reason, once its job said said: its words alone when it
-// succeeded, and otherwise its words, cut to what an annotation's summary holds, then reason.
-func endReason(said string, state jobs.State, reason string) string {
+// endReason is the reason of a run that ends in state for reason, once its job said said, and its annotation's summary:
+// its words alone when it succeeded, as the job wrote them, and otherwise its words, then reason. A summary holds only
+// code.MaxAnnotationSummary characters, so there the words are cut to the room that reason leaves, or left out.
+func endReason(said string, state jobs.State, reason string) (runReason, summary string) {
+	why := capitalize(reason)
 	if said == "" {
-		return reason
+		return reason, why
 	}
 	if state == jobs.StateSucceeded {
-		return said
+		return said, said
 	}
-	why := capitalize(reason)
+	runReason = said + ". " + why
+	if strings.HasSuffix(said, "…") || strings.ContainsAny(said[len(said)-1:], ".!?") {
+		runReason = said + " " + why
+	}
 	words, room := []rune(said), code.MaxAnnotationSummary-utf8.RuneCountInString(why)-len(". ")
 	switch {
 	case room < 1:
-		return reason
+		return runReason, why
 	case len(words) > room:
-		said = string(words[:room-1]) + "…"
+		return runReason, string(words[:room-1]) + "… " + why
 	}
-	if !strings.ContainsAny(said[len(said)-1:], ".!?") && !strings.HasSuffix(said, "…") {
-		said += "."
-	}
-	return said + " " + why
+	return runReason, runReason
 }
 
 // annotateRun sets the run's job's annotation on its commit to in, as the job, and when moved says the run started or
