@@ -36,9 +36,8 @@ export function runLead(r, steps = [], { mayStart = false, pass } = {}) {
   const named = r.state === "queued" || r.state === "cancelled" ? Number(/#(\d+)/.exec(reason)?.[1]) || undefined : undefined;
   return { runNumber: named, ...{
     waiting: () => ({ now: job + " waits for " + (mayStart ? "you" : "a member") + " to start it.", rest: "It was pushed from outside the organization, so a member looks at it first.", tone: "warning" }),
-    queued: () => ({ now: job + " waits its turn.", rest: sentences(reason && "It " + unstopped(reason) + ".", left), tone: "info" }),
-    running: () => (began(r, steps) ? { now: job + " has run for " + ran(r, steps, spelledUnits) + ".", rest: left, tone: "info" }
-      : { now: job + " is starting.", rest: sentences(sentence(r.startProblem?.reason), left), tone: "info" }),
+    queued: () => ({ now: job + " waits its turn.", rest: sentences(sentence((/^waits /.test(reason) ? "It " : "") + reason), left), tone: "info" }),
+    running: () => ({ now: job + (began(r, steps) ? " has run for " + ran(r, steps, spelledUnits) : " is starting") + ".", rest: sentences(sentence(r.startProblem?.reason), left), tone: "info" }),
     succeeded: () => ({ now: after("passed", "in"), rest: sentence(reason), tone: "success" }),
     failed: () => ({ now: after("failed", "after"), rest: sentences(sentence(reason), lastPass(r, pass)), tone: "danger" }),
     cancelled: () => ({ now: after("was cancelled", "after"), rest: cancelledBy ? sentence(cancelledBy[1] + " cancelled it") : sentence(reason) }),

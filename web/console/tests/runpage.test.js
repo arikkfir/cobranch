@@ -7,7 +7,7 @@ import { answers, asked, settled, statuses } from "./support/shell.js";
 
 const { default: page, heading, hint } = await import("../public/assets/pages/repo/runs.js");
 const { expiry } = await import("../public/assets/lib/runside.js");
-const { setConfig } = await import("../public/assets/lib/state.js");
+const { setConfig, unfollow } = await import("../public/assets/lib/state.js");
 setConfig({ restURL: "https://api.test" });
 
 const path = "/orgs/acme/repos/web", root = "/acme/web", sha = "e41b6a2".padEnd(40, "0");
@@ -49,12 +49,13 @@ function answer(r, { steps = [], logs = [], artifacts = [], runs = [r], branch =
     [path + "/commits/" + sha]: { sha, message: "Rotate the keys\n\nThey are old." }, ...(branch ? { [path + "/branches/" + encodeURIComponent("feature/a")]: branch } : {}) });
 }
 
-// shown is the page of a run, for someone who holds permissions, with what its breadcrumbs say.
+// shown is the page of a run, for someone who holds permissions, with what its breadcrumbs say, and the lists that it follows:
+// each its path, and same, which hears what the list holds now (ctx.follow).
 async function shown(permissions = ["org.read", "repo.read", "jobs.run", "agents.assign"], number = 40) {
-  const crumbs = [], may = (permission) => permissions.includes(permission);
-  const [el] = await page({ org: { slug: "acme" }, repo: { slug: "web", visibility: "private" }, path, root, at, rest: [String(number)], orgCan: may, can: may, fail: assert.fail, recrumb: (now) => crumbs.push(...now.map(({ label, href }) => label + (href ? " \u2192 " + href : ""))), follow() {}, nameCrumb() {} });
+  const crumbs = [], followed = [], may = (permission) => permissions.includes(permission);
+  const [el] = await page({ org: { slug: "acme" }, repo: { slug: "web", visibility: "private" }, path, root, at, rest: [String(number)], orgCan: may, can: may, fail: assert.fail, recrumb: (now) => crumbs.push(...now.map(({ label, href }) => label + (href ? " \u2192 " + href : ""))), follow: (list, _tag, same) => followed.push({ list, same }), nameCrumb() {} });
   document.body.replaceChildren(el);
-  return { el, crumbs };
+  return { el, crumbs, followed };
 }
 const words = (el, selector) => [...el.querySelectorAll(selector)].map((one) => one.textContent);
 const buttons = (el, selector) => words(el, selector + " .button");
@@ -190,6 +191,53 @@ test("a step without output of a run that is followed says so", async () => {
     await settled();
     assert.deepEqual(words(el, ".log-card-name"), ["clone"]);
     assert.ok(el.querySelector(".run-main").textContent.includes(want), el.querySelector(".run-main").textContent);
+  }
+});
+
+test("the job's other runs show beside the log as they come, and the log stays", async (t) => {
+  const steps = [step("test", "failed", { exitCode: 1 })], logs = [{ container: "test", text: "a line\n", times: [] }], r = run("failed");
+  const cases = [
+    { name: "it runs again on the branch", newer: run("running", { number: 41 }), offered: false, says: "This job\u2019s last 2 runs" },
+    { name: "it runs on another branch", newer: run("failed", { number: 41, ref: "refs/heads/feature/b" }), offered: true, says: "This job\u2019s last 2 runs" },
+  ];
+  for (const { name, newer, offered, says } of cases) {
+    await t.test(name, async () => {
+      answer(r, { steps, logs });
+      const { el, followed: [{ list, same }] } = await shown(), log = el.querySelector(".log-card");
+      const isOffered = () => el.querySelector(".run-main").textContent.includes("An agent can fix it");
+      assert.deepEqual([list, isOffered()], [path + "/runs?job=ci%2Ftest&limit=14", true]);
+      assert.equal(same({ runs: [newer, r] }), true, "the page isn't drawn again");
+      assert.deepEqual([words(el, ".run-side h2").includes(says), el.querySelectorAll(".outcome").length, isOffered()], [true, 2, offered]);
+      assert.equal(el.querySelector(".log-card"), log, "the log stays, and so does its reader's place in it");
+    });
+  }
+});
+
+test("the page of a run that was cancelled looks for its steps until they are kept, then draws again", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const after = async (secondCount) => {
+    asked.length = 0;
+    t.mock.timers.tick(secondCount * 1000);
+    await new Promise((resolve) => setImmediate(resolve));
+    return [...asked];
+  };
+  const stepsPath = path + "/runs/40/steps";
+  const cases = [
+    // The page that draws again reads its organization first.
+    { name: "one that just ended", r: run("cancelled"), asks: [[stepsPath], [stepsPath]], once: [[stepsPath, "/orgs/acme"], []] },
+    { name: "one that ended long ago", r: run("cancelled", { endedAt: ago(7200) }), asks: [[], []], once: [[], []] },
+    { name: "one that never started", r: run("cancelled", { startedAt: undefined, stepsStartedAt: undefined }), asks: [[], []], once: [[], []] },
+    { name: "a webhook's", r: run("cancelled", { definition: { name: "ci/deploy", kind: "webhook", on: { push: {} }, permissions: [], webhook: { url: "https://ci.example.com/hook" } } }), asks: [[], []], once: [[], []] },
+  ];
+  for (const { name, r, asks, once } of cases) {
+    await t.test(name, async () => {
+      answer(r);
+      await shown();
+      assert.deepEqual([await after(5), await after(10)], asks);
+      answers[stepsPath] = { steps: [step("test", "failed")] };
+      assert.deepEqual([await after(20), await after(40)], once);
+      unfollow();
+    });
   }
 });
 

@@ -4,11 +4,12 @@
 // (lib/runside.js).
 
 import { activeTask } from "./agent.js";
-import { api } from "./api.js";
+import { api, apiPage } from "./api.js";
 import { compose } from "./conversationhost.js";
 import { h } from "./dom.js";
 import { definedContainers, jobYAML } from "./jobdefinition.js";
 import { replaceKeeping } from "./keepstate.js";
+import { pause, untilShown } from "./live.js";
 import { logReader, showsTimes } from "./logreader.js";
 import { addLogLines, streamedLog, wholeLog } from "./logview.js";
 import { candidateFor } from "./mergequeue.js";
@@ -26,6 +27,9 @@ import { codeLines } from "./ui/code.js";
 import { card, emptyCard, hero, notice } from "./ui/containers.js";
 import { lineOfStops } from "./ui/data.js";
 
+// keptTimeout is how long after a run ended, in milliseconds, its page looks for what its pod left: the sweep, which keeps that of a
+// cancelled run, comes within minutes.
+const keptTimeout = 30 * 60 * 1000;
 // failedLineCount is how many lines of a failed step's log show at first, its last: what failed it stands there.
 const failedLineCount = 40;
 // followedPath is the path of the run whose stream a page followed last: whoever watched its log grow keeps all of it.
@@ -33,7 +37,8 @@ let followedPath = null;
 
 // repositoryRun is the page of a run. While the run hasn't ended, the page follows its stream: its steps, and its logs'
 // lines as they are written (followRun); an agent's follows its task's transcript (followAgentRun). It draws again once the
-// run's state changes.
+// run's state changes. How the job's last runs went is said again in place as they change, and a run that ended before what it
+// left was kept draws again once it is (awaitKept).
 export async function repositoryRun(ctx) {
   const { path, at, rest, can, fail, recrumb, root, repo } = ctx, runPath = path + "/runs/" + encodeURIComponent(rest[0]);
   let r;
@@ -82,10 +87,20 @@ export async function repositoryRun(ctx) {
     if (step === null && main.getBoundingClientRect().top < viewport().top) reveal(main, "start");
     if (document.activeElement === document.body) side.querySelector('[href="?definition"]').focus({ preventScroll: step === null });
   };
+  // sayRuns says how the job's last runs, now runs, went, beside the log, which stays as it is, and so does its reader's place in it.
+  // Once the job ran again, no agent is offered for r.
+  const sayRuns = ({ runs }) => {
+    view.runs = runs;
+    replaceKeeping(side, sidePart(ctx, view, select));
+    if (view.offer && !isFixable(ctx, view)) view.offer.remove();
+    return true;
+  };
   draw();
+  ctx.follow(view.runsPath, view.runsTag, sayRuns);
   requestAnimationFrame(() => showPicked(line));
   if (streamed) await followRun(runPath, view, refresh);
   else if (active.includes(r.state)) followAgentRun(runPath, view, refresh);
+  else if (view.hasPod && r.startedAt && !stepsOf(view).length) awaitKept(runPath, r.endedAt);
   return [h("div", { class: "run-page" }, title, line, h("div", { class: "run-parts" }, main, side))];
 }
 
@@ -98,20 +113,20 @@ async function readOf({ org, repo, path, can }, r, runPath, streamed) {
   const findings = kept && !active.includes(r.state) && repo.visibility === "public" && can("repo.manage");
   const branch = r.ref.startsWith("refs/heads/") ? r.ref.slice("refs/heads/".length) : null, isCandidate = Boolean(candidateFor(r.candidate, branch));
   const read = (address, of, otherwise) => api("GET", address).then(of, () => otherwise);
-  const job = new URLSearchParams({ job: r.job.displayName });
-  const [commit, steps, logs, found, artifacts, runs, pass, newest, live, task] = await Promise.all([
+  const job = new URLSearchParams({ job: r.job.displayName }), runsPath = path + "/runs?" + job + "&limit=" + lastRunCount;
+  const [commit, steps, logs, found, artifacts, last, pass, newest, live, task] = await Promise.all([
     read(path + "/commits/" + r.sha, (c) => c, null),
     kept ? read(runPath + "/steps", (d) => d.steps, []) : [],
     kept ? api("GET", runPath + "/logs").then((d) => d.logs, (err) => err) : [],
     findings ? read(logFindingsPath(org, repo) + "?run=" + r.number, (d) => d.findings.filter((f) => !f.decision), []) : [],
     kept ? read(runPath + "/artifacts", (d) => d.artifacts, []) : [],
-    read(path + "/runs?" + job + "&limit=" + lastRunCount, (d) => d.runs, []),
+    apiPage(runsPath).catch(() => ({ data: { runs: [] }, tag: null })),
     r.state === "failed" ? read(path + "/runs?" + job + "&branch=main&state=succeeded&limit=1", (d) => d.runs[0] || null, null) : null,
     r.state === "failed" && branch && !isCandidate ? read(path + "/runs?" + job + "&" + new URLSearchParams({ branch, limit: "1" }), (d) => d.runs[0] || null, null) : null,
     branch && !isCandidate ? read(path + "/branches/" + encodeURIComponent(branch), (b) => b, null) : null,
     runTask(org, r),
   ]);
-  return { commit, steps, logs, found, artifacts, runs, pass, newest, branch: live, task, isWhole: followedPath === runPath };
+  return { hasPod, commit, steps, logs, found, artifacts, runs: last.data.runs, runsPath, runsTag: last.tag, pass, newest, branch: live, task, isWhole: followedPath === runPath };
 }
 
 // refCrumb is the crumb between the repository and r: the branch it ran for, by its number too while b, that branch, lives,
@@ -191,7 +206,7 @@ function showPicked(line) {
 // the log of the step that is picked, the transcript of its agent's task, its job's definition, or why there is none of them.
 function mainPart(ctx, view, select) {
   const { org, path, root } = ctx, { r, picked, task, found } = view;
-  view.card = null;
+  view.card = view.offer = null;
   if (showsDefinition()) return [definitionCard(r, select)];
   if (task) return [taskTranscript(org, task)];
   if (!picked) {
@@ -201,7 +216,8 @@ function mainPart(ctx, view, select) {
   const url = config.restURL + "/v1" + path + "/runs/" + r.number + "/logs/" + encodeURIComponent(picked.name);
   view.card = logReader({ name: picked.name, log: logOf(view), rawURL: url });
   view.card.say(cardWords(view));
-  return [logFindingsNotice(found, root + "/settings/publication"), fixNotice(ctx, view), view.card.el].filter(Boolean);
+  view.offer = isFixable(ctx, view) ? fixNotice(view) : null;
+  return [logFindingsNotice(found, root + "/settings/publication"), view.offer, view.card.el].filter(Boolean);
 }
 
 // logOf is the log of the step that is picked, or null for one without: the one that the stream fills, or the one that was
@@ -219,10 +235,12 @@ function cardWords({ r, picked, logs, live }) {
   return { meta: stepWords(picked), live: isRunning && Boolean(log?.live), note: noLog(r, picked, logs, log) };
 }
 
-// fixNotice offers an agent for what failed, to someone who may ask one: a run of a job of its own on a branch that lives, which
-// the job hasn't run for again.
-function fixNotice({ orgCan }, { r, branch, newest }) {
-  if (r.state !== "failed" || !branch || !orgCan("agents.assign") || newest?.number > r.number) return null;
+// isFixable is whether an agent is offered for what failed, to someone who may ask one: a run of a job of its own on a branch that
+// lives, which the job hasn't run for again.
+const isFixable = ({ orgCan }, { r, branch, newest, runs }) => r.state === "failed" && Boolean(branch) && orgCan("agents.assign") && ![newest, ...runs].some((o) => o?.ref === r.ref && o.number > r.number);
+
+// fixNotice offers an agent for what failed.
+function fixNotice({ r, branch }) {
   const job = r.job.displayName, isMain = branch.name === "main";
   return notice("ai", "An agent can fix it", "It reads this log, and works on " + (isMain ? "a branch of its own" : branch.name) + " until " + job + " passes.",
     secondaryButton("Have an agent fix it", { size: "s", onclick: () => compose("Read why " + job + " failed in run #" + r.number + ", and fix it on " + (isMain ? "a branch of its own." : branch.name + "."), true) }));
@@ -310,6 +328,22 @@ function followRun(runPath, view, refresh) {
   // A webhook's run has no pod, so no steps come.
   if (view.r.state !== "running" || view.r.definition.kind === "webhook") ready();
   return Promise.race([drawable, new Promise((resolve) => setTimeout(resolve, 1500))]);
+}
+
+// awaitKept draws the page again once what its run, which ended at endedAt, left is kept, the steps last. Nothing announces that, so
+// it reads them again and again, less often each time, while the page shows and they may still come.
+async function awaitKept(runPath, endedAt) {
+  const stop = new AbortController();
+  follows(stop, "own");
+  let delay = 5000;
+  while (Date.now() - Date.parse(endedAt) < keptTimeout) {
+    delay = await pause(delay, stop.signal);
+    await untilShown(stop.signal);
+    if (stop.signal.aborted) return;
+    const steps = await api("GET", runPath + "/steps").then((d) => d.steps, () => []);
+    if (stop.signal.aborted) return;
+    if (steps.length) return render();
+  }
 }
 
 // followAgentRun follows an agent's run that hasn't ended while its page shows. While the run's task works, it follows
