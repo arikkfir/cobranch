@@ -19,7 +19,7 @@ import { icon } from "./icons.js";
 import { assigneeItems, choiceItems, labelChoices, propertyValue } from "./issue.js";
 import { handOrdered, placeIn, placeItem, takeDrags } from "./issuedrag.js";
 import { changeIssue, clickedIssue, createGroups, drawItems, issueAPIPath, issueOf, keyedIssue, leafOf, loadAgain, markSelection, noteWords, placeLeaves, selectIssue, selectNone, showGroups,
-  shownNumbers, stopGroups } from "./issuegroups.js";
+  shownNumbers, showSaved, stopGroups } from "./issuegroups.js";
 import { agentMark, blockedByMark, branchHref, closedStatuses, epicIcon, epicItems, epicLink, issueKeyLink, issuePath, labelPill, progressMeter, propertyIcon, statusItems } from "./issues.js";
 import { agentStateOf, agentStates, alikeProperties, columnsOf, columnWidths, groupWord, issueEstimates, issuePriorities, movedProperty, movedSelection, propertyWords, shownGroups } from "./issueviews.js";
 import { principal, principalAvatar } from "./principal.js";
@@ -283,9 +283,9 @@ function shownColumns(t) {
 // columnCount is how many columns the table has, with the boxes' and the Issue column.
 const columnCount = (t) => (phoneWidth.matches ? 1 : 2 + shownColumns(t).length);
 
-// save changes issue i as patch, from the version its row shows: the table follows its groups, so the row moves once
-// the change saved.
-const save = (t, i, patch) => changeIssue(t, i, patch).catch((err) => t.fail(err));
+// save changes issue i as patch, from the version its row shows, and shows it as it then is: the table follows its groups,
+// so the row moves once its group is read again.
+const save = (t, i, patch) => changeIssue(t, i, patch).then((saved) => showSaved(t, saved), (err) => t.fail(err));
 
 // issueRow is an issue's row: the box that picks it, the Issue cell, whose identifier opens the issue, then a cell for each
 // column of the definition, or on a phone its two lines. It drags where the viewer may order the issues.

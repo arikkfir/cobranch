@@ -1,6 +1,6 @@
 // Tests of the issues table (lib/issuetable.js): the one table that its groups share, which of them start closed, what
-// stands in the place of a group's issues while they load or once they didn't, the columns it leaves out beside the side panel, the boxes that pick its issues, and the two
-// lines a phone shows of each. Its cells are in issuefacts.test.js, its drags in issueboard.test.js and how it reads its
+// stands in the place of a group's issues while they load or once they didn't, the columns it leaves out beside the side panel, a value changed in a cell, the boxes that pick
+// its issues, and the two lines a phone shows of each. Its cells are in issuefacts.test.js, its drags in issueboard.test.js and how it reads its
 // groups in issuegroups.test.js. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
@@ -34,10 +34,15 @@ const issue = (number, status, more) => ({ id: "i" + number, number, identifier:
   createdAt: "2026-12-01T10:00:00Z", updatedAt: new Date(Date.now() - 12 * 60000).toISOString(), version: 1, ...more });
 const builder = { id: "a1", displayName: "Builder", type: "agent" };
 
-// issues are those the API holds, and failing the values of the groups whose issues it doesn't answer.
-let issues, failing;
-globalThis.fetch = async (address, { signal }) => {
+// issues are those the API holds, failing the values of the groups whose issues it doesn't answer, and refusal what it
+// answers a change with in place of the issue.
+let issues, failing, refusal;
+globalThis.fetch = async (address, { signal, method, body: patch }) => {
   const { pathname, searchParams } = new URL(address, location.href);
+  if (method === "PATCH") {
+    const changed = issues.find((i) => pathname.endsWith("/" + i.number));
+    return refusal ? Response.json({ detail: refusal }, { status: 412 }) : Response.json({ ...changed, ...JSON.parse(patch), version: changed.version + 1 });
+  }
   if (searchParams.get("waitSeconds")) return new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error("abandoned")), { once: true }));
   const by = searchParams.get("groupBy")?.split(",").filter(Boolean) ?? [], values = searchParams.get("group")?.split(",") ?? [];
   const valueOf = { status: (i) => i.status, assignee: (i) => i.assignee?.id ?? "none" };
@@ -73,6 +78,7 @@ beforeEach(() => {
   table?.stop();
   phone.matches = beside.matches = isPanelShown = false;
   failing = [];
+  refusal = null;
   issues = [issue(1, "in_progress"), issue(2, "in_progress", { assignee: builder }), issue(3, "delivered")];
 });
 
@@ -196,6 +202,27 @@ test("what is said in the place of a group's issues lies across the table on a p
     phone.matches = matches;
     phone.heard();
     assert.equal(across(), want);
+  }
+});
+
+test("a value changed in a cell stays from the press on, before the group is read again, and goes back once refused", async (t) => {
+  const size = () => body.querySelector('[aria-label="Size of ACME-1: change it"]');
+  const cases = [{ name: "saved", want: "M" }, { name: "refused", refusal: "Someone changed it.", want: "" }];
+  for (const { name, refusal: said, want } of cases) {
+    await t.test(name, async () => {
+      refusal = said ?? null;
+      await show({ properties: ["identifier", "status", "estimate"] });
+      await until(() => size(), "the issue shows");
+      const says = [size().textContent];
+      size().click();
+      body.querySelectorAll('[role^="menuitem"]').find((item) => item.textContent === "M").click();
+      says.push(size().textContent, size().getAttribute("aria-busy"));
+      await until(() => !size().hasAttribute("aria-busy"), "the change ends");
+      says.push(size().textContent);
+      assert.deepEqual(says, [says[0], "M", "true", want || says[0]]);
+      assert.notEqual(says[0], "M");
+      table.stop();
+    });
   }
 });
 

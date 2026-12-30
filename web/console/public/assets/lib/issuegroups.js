@@ -353,6 +353,16 @@ export function drawItems(t) {
   markSelection(t);
 }
 
+// showSaved shows an issue that the viewer changed as the API answered it, in each group that holds it as it was, and the
+// group's own read then says where it goes. Until then a menu or a dialog that the viewer opened meanwhile stays open.
+export async function showSaved(t, saved) {
+  await idle(t, t.stop.signal);
+  for (const leaf of t.leaves.values()) {
+    const old = leaf.items.get(saved.number)?.issue;
+    if (old && old.version < saved.version) placeItems(t, leaf, [...leaf.items.values()].map(({ issue }) => (issue === old ? saved : issue)));
+  }
+}
+
 // issueAPIPath is an issue's path in the API.
 export const issueAPIPath = (t, i) => "/orgs/" + t.org.slug + "/issues/" + i.number;
 
