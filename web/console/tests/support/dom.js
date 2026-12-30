@@ -209,7 +209,12 @@ class Element extends Listening {
     this.querySelector("[autofocus]")?.focus();
   }
   showPopover() {}
-  close() { this.open = false; this.dispatchEvent({ type: "close" }); }
+  // close says nothing of a dialog that is closed already, as a browser's doesn't.
+  close() {
+    if (!this.open) return;
+    this.open = false;
+    this.dispatchEvent({ type: "close" });
+  }
 }
 
 globalThis.document = Object.assign(new Listening(), { head: new Element("head"), body: new Element("body"), documentElement: new Element("html"), styleSheets: [], createElement: (tagName) => new Element(tagName),
