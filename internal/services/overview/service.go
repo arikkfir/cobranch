@@ -14,6 +14,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/live"
 	"cobranch.dev/internal/services/orgs"
@@ -42,8 +43,11 @@ type Store interface {
 	RepositoryIssues(ctx context.Context, repoID uuid.UUID) (*RepositoryIssues, error)
 	// QueuedBranchCount counts the branches the repository's merge queue holds, which no visitor may read.
 	QueuedBranchCount(ctx context.Context, repoID uuid.UUID) (*int64, error)
-	// RepositoryStatistics sums up what the repository did over p. It leaves Period, Days, People and Agents unset.
+	// RepositoryStatistics sums up what the repository did over p. It leaves Period, Days, People, Agents and
+	// Facts unset.
 	RepositoryStatistics(ctx context.Context, repoID uuid.UUID, p Period) (RepositoryStatistics, error)
+	// RepositoryFacts finds what the repository's code says of itself; nil before the Git servers worked it out.
+	RepositoryFacts(ctx context.Context, repoID uuid.UUID) (*code.RepositoryFacts, error)
 	// AuthorDays lists, by day of p in its zone, who wrote the commits the repository got then, and how many.
 	AuthorDays(ctx context.Context, repoID uuid.UUID, p Period) ([]AuthorDay, error)
 }

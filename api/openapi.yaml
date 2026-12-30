@@ -14774,6 +14774,72 @@ components:
           type: integer
           format: int64
           description: The size of the repository's Git data now, in bytes.
+        facts:
+          $ref: "#/components/schemas/RepositoryFacts"
+    RepositoryFacts:
+      type: object
+      description: >-
+        What the code of the repository's main says of itself now, whatever the period. Cobranch works it out soon after
+        each push; absent before it first did, as for a repository without commits.
+      required: [commit, languages, licenses, commitCount, firstCommitAt]
+      properties:
+        commit:
+          type: string
+          description: The commit of main it was worked out at.
+        languages:
+          type: array
+          description: The programming languages main is written in, the one with the most bytes first, without prose, data and generated files.
+          items:
+            $ref: "#/components/schemas/Language"
+        licenses:
+          type: array
+          description: What the license files at main's root hold, by path; empty without such a file.
+          items:
+            $ref: "#/components/schemas/License"
+        commitCount:
+          type: integer
+          format: int64
+          description: The commits main's history holds, merges included.
+        firstCommitAt:
+          type: string
+          format: date-time
+          description: When the first of them was written, as it says itself.
+        latestTag:
+          $ref: "#/components/schemas/LatestTag"
+    Language:
+      type: object
+      description: A programming language, and how much is written in it.
+      required: [name, bytes]
+      properties:
+        name:
+          type: string
+          description: Its name, such as Go or JavaScript.
+        bytes:
+          type: integer
+          format: int64
+          description: The bytes of the files written in it.
+    License:
+      type: object
+      description: A license that a file at the repository's root holds.
+      required: [path]
+      properties:
+        path:
+          type: string
+          description: The file, such as LICENSE.
+        spdxID:
+          type: string
+          description: The license's SPDX identifier, such as MIT; absent when Cobranch doesn't recognize the file's text.
+    LatestTag:
+      type: object
+      description: The repository's newest tag; absent without tags.
+      required: [name, createdAt]
+      properties:
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+          description: The date of an annotated tag, else its commit's.
     Outcomes:
       type: object
       description: How job runs or deliveries ended over the period's days in UTC. One that was cancelled counts in neither.

@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/overview"
 )
 
@@ -97,7 +98,16 @@ func (s *Store) RepositoryStatistics(_ context.Context, repoID uuid.UUID, p over
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.Asked = p
-	return s.Statistics[repoID], s.Fail
+	st := s.Statistics[repoID]
+	st.Facts = nil
+	return st, s.Fail
+}
+
+// RepositoryFacts answers the facts of the repository's statistics.
+func (s *Store) RepositoryFacts(_ context.Context, repoID uuid.UUID) (*code.RepositoryFacts, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.Statistics[repoID].Facts, s.Fail
 }
 
 // AuthorDays answers who wrote the repository's commits, whatever the period.

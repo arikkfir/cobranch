@@ -1201,6 +1201,21 @@ type ComplexityRoot struct {
 		Version     func(childComplexity int) int
 	}
 
+	Language struct {
+		Bytes func(childComplexity int) int
+		Name  func(childComplexity int) int
+	}
+
+	LatestTag struct {
+		CreatedAt func(childComplexity int) int
+		Name      func(childComplexity int) int
+	}
+
+	License struct {
+		Path   func(childComplexity int) int
+		SpdxID func(childComplexity int) int
+	}
+
 	LogFinding struct {
 		Container   func(childComplexity int) int
 		CreatedAt   func(childComplexity int) int
@@ -2045,6 +2060,15 @@ type ComplexityRoot struct {
 		Username    func(childComplexity int) int
 	}
 
+	RepositoryFacts struct {
+		Commit        func(childComplexity int) int
+		CommitCount   func(childComplexity int) int
+		FirstCommitAt func(childComplexity int) int
+		Languages     func(childComplexity int) int
+		LatestTag     func(childComplexity int) int
+		Licenses      func(childComplexity int) int
+	}
+
 	RepositoryGrant struct {
 		Role    func(childComplexity int) int
 		Since   func(childComplexity int) int
@@ -2082,6 +2106,7 @@ type ComplexityRoot struct {
 		Agents            func(childComplexity int) int
 		Days              func(childComplexity int) int
 		Deliveries        func(childComplexity int) int
+		Facts             func(childComplexity int) int
 		From              func(childComplexity int) int
 		GitDataBytes      func(childComplexity int) int
 		MergedBranchCount func(childComplexity int) int
@@ -7726,6 +7751,45 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.Label.Version(childComplexity), true
 
+	case "Language.bytes":
+		if e.ComplexityRoot.Language.Bytes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Language.Bytes(childComplexity), true
+	case "Language.name":
+		if e.ComplexityRoot.Language.Name == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Language.Name(childComplexity), true
+
+	case "LatestTag.createdAt":
+		if e.ComplexityRoot.LatestTag.CreatedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.LatestTag.CreatedAt(childComplexity), true
+	case "LatestTag.name":
+		if e.ComplexityRoot.LatestTag.Name == nil {
+			break
+		}
+
+		return e.ComplexityRoot.LatestTag.Name(childComplexity), true
+
+	case "License.path":
+		if e.ComplexityRoot.License.Path == nil {
+			break
+		}
+
+		return e.ComplexityRoot.License.Path(childComplexity), true
+	case "License.spdxID":
+		if e.ComplexityRoot.License.SpdxID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.License.SpdxID(childComplexity), true
+
 	case "LogFinding.container":
 		if e.ComplexityRoot.LogFinding.Container == nil {
 			break
@@ -12650,6 +12714,43 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.RepositoryAccess.Username(childComplexity), true
 
+	case "RepositoryFacts.commit":
+		if e.ComplexityRoot.RepositoryFacts.Commit == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepositoryFacts.Commit(childComplexity), true
+	case "RepositoryFacts.commitCount":
+		if e.ComplexityRoot.RepositoryFacts.CommitCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepositoryFacts.CommitCount(childComplexity), true
+	case "RepositoryFacts.firstCommitAt":
+		if e.ComplexityRoot.RepositoryFacts.FirstCommitAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepositoryFacts.FirstCommitAt(childComplexity), true
+	case "RepositoryFacts.languages":
+		if e.ComplexityRoot.RepositoryFacts.Languages == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepositoryFacts.Languages(childComplexity), true
+	case "RepositoryFacts.latestTag":
+		if e.ComplexityRoot.RepositoryFacts.LatestTag == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepositoryFacts.LatestTag(childComplexity), true
+	case "RepositoryFacts.licenses":
+		if e.ComplexityRoot.RepositoryFacts.Licenses == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepositoryFacts.Licenses(childComplexity), true
+
 	case "RepositoryGrant.role":
 		if e.ComplexityRoot.RepositoryGrant.Role == nil {
 			break
@@ -12798,6 +12899,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.RepositoryStatistics.Deliveries(childComplexity), true
+	case "RepositoryStatistics.facts":
+		if e.ComplexityRoot.RepositoryStatistics.Facts == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepositoryStatistics.Facts(childComplexity), true
 	case "RepositoryStatistics.from":
 		if e.ComplexityRoot.RepositoryStatistics.From == nil {
 			break
@@ -20693,6 +20800,47 @@ type RepositoryStatistics {
   agents: CommitAuthors!
   "The size of its Git data now, in bytes."
   gitDataBytes: Int64!
+  "What its code says of itself now, whatever the period; null before Cobranch first worked it out, as for a repository without commits."
+  facts: RepositoryFacts
+}
+
+"What the code of a repository's main says of itself. Cobranch works it out soon after each push."
+type RepositoryFacts {
+  "The commit of main it was worked out at."
+  commit: String!
+  "The programming languages main is written in, the one with the most bytes first, without prose, data and generated files."
+  languages: [Language!]!
+  "What the license files at main's root hold, by path; empty without such a file."
+  licenses: [License!]!
+  "The commits main's history holds, merges included."
+  commitCount: Int64!
+  "When the first of them was written, as it says itself."
+  firstCommitAt: Time!
+  "The repository's newest tag; null without tags."
+  latestTag: LatestTag
+}
+
+"A programming language, and how much is written in it."
+type Language {
+  "Its name, such as Go or JavaScript."
+  name: String!
+  "The bytes of the files written in it."
+  bytes: Int64!
+}
+
+"A license that a file at a repository's root holds."
+type License {
+  "The file, such as LICENSE."
+  path: String!
+  "The license's SPDX identifier, such as MIT; null when Cobranch doesn't recognize the file's text."
+  spdxID: String
+}
+
+"A repository's newest tag."
+type LatestTag {
+  name: String!
+  "The date of an annotated tag, else its commit's."
+  createdAt: Time!
 }
 
 "How job runs or deliveries ended over a period's days in UTC. One that was cancelled counts in neither."
@@ -23200,6 +23348,36 @@ func (ec *executionContext) childFields_Label(ctx context.Context, field graphql
 	return nil, fmt.Errorf("no field named %q was found under type Label", field.Name)
 }
 
+func (ec *executionContext) childFields_Language(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "name":
+		return ec.fieldContext_Language_name(ctx, field)
+	case "bytes":
+		return ec.fieldContext_Language_bytes(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type Language", field.Name)
+}
+
+func (ec *executionContext) childFields_LatestTag(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "name":
+		return ec.fieldContext_LatestTag_name(ctx, field)
+	case "createdAt":
+		return ec.fieldContext_LatestTag_createdAt(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type LatestTag", field.Name)
+}
+
+func (ec *executionContext) childFields_License(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "path":
+		return ec.fieldContext_License_path(ctx, field)
+	case "spdxID":
+		return ec.fieldContext_License_spdxID(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type License", field.Name)
+}
+
 func (ec *executionContext) childFields_LogFinding(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "id":
@@ -24572,6 +24750,24 @@ func (ec *executionContext) childFields_RepositoryAccess(ctx context.Context, fi
 	return nil, fmt.Errorf("no field named %q was found under type RepositoryAccess", field.Name)
 }
 
+func (ec *executionContext) childFields_RepositoryFacts(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "commit":
+		return ec.fieldContext_RepositoryFacts_commit(ctx, field)
+	case "languages":
+		return ec.fieldContext_RepositoryFacts_languages(ctx, field)
+	case "licenses":
+		return ec.fieldContext_RepositoryFacts_licenses(ctx, field)
+	case "commitCount":
+		return ec.fieldContext_RepositoryFacts_commitCount(ctx, field)
+	case "firstCommitAt":
+		return ec.fieldContext_RepositoryFacts_firstCommitAt(ctx, field)
+	case "latestTag":
+		return ec.fieldContext_RepositoryFacts_latestTag(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type RepositoryFacts", field.Name)
+}
+
 func (ec *executionContext) childFields_RepositoryGrant(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "role":
@@ -24662,6 +24858,8 @@ func (ec *executionContext) childFields_RepositoryStatistics(ctx context.Context
 		return ec.fieldContext_RepositoryStatistics_agents(ctx, field)
 	case "gitDataBytes":
 		return ec.fieldContext_RepositoryStatistics_gitDataBytes(ctx, field)
+	case "facts":
+		return ec.fieldContext_RepositoryStatistics_facts(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type RepositoryStatistics", field.Name)
 }
@@ -51350,6 +51548,144 @@ func (ec *executionContext) fieldContext_Label_version(_ context.Context, field 
 	return graphql.NewScalarFieldContext("Label", field, false, false, "Int")
 }
 
+func (ec *executionContext) _Language_name(ctx context.Context, field graphql.CollectedField, obj *Language) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Language_name(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Name, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Language_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Language", field, false, false, "String")
+}
+
+func (ec *executionContext) _Language_bytes(ctx context.Context, field graphql.CollectedField, obj *Language) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Language_bytes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Bytes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Language_bytes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Language", field, false, false, "Int64")
+}
+
+func (ec *executionContext) _LatestTag_name(ctx context.Context, field graphql.CollectedField, obj *LatestTag) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_LatestTag_name(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Name, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_LatestTag_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("LatestTag", field, false, false, "String")
+}
+
+func (ec *executionContext) _LatestTag_createdAt(ctx context.Context, field graphql.CollectedField, obj *LatestTag) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_LatestTag_createdAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CreatedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_LatestTag_createdAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("LatestTag", field, false, false, "Time")
+}
+
+func (ec *executionContext) _License_path(ctx context.Context, field graphql.CollectedField, obj *License) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_License_path(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Path, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_License_path(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("License", field, false, false, "String")
+}
+
+func (ec *executionContext) _License_spdxID(ctx context.Context, field graphql.CollectedField, obj *License) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_License_spdxID(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SpdxID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_License_spdxID(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("License", field, false, false, "String")
+}
+
 func (ec *executionContext) _LogFinding_id(ctx context.Context, field graphql.CollectedField, obj *LogFinding) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -71261,6 +71597,171 @@ func (ec *executionContext) fieldContext_RepositoryAccess_grants(_ context.Conte
 	return fc, nil
 }
 
+func (ec *executionContext) _RepositoryFacts_commit(ctx context.Context, field graphql.CollectedField, obj *RepositoryFacts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepositoryFacts_commit(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Commit, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RepositoryFacts_commit(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RepositoryFacts", field, false, false, "String")
+}
+
+func (ec *executionContext) _RepositoryFacts_languages(ctx context.Context, field graphql.CollectedField, obj *RepositoryFacts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepositoryFacts_languages(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Languages, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*Language) graphql.Marshaler {
+			return ec.marshalNLanguage2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐLanguageᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RepositoryFacts_languages(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RepositoryFacts",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Language(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RepositoryFacts_licenses(ctx context.Context, field graphql.CollectedField, obj *RepositoryFacts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepositoryFacts_licenses(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Licenses, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*License) graphql.Marshaler {
+			return ec.marshalNLicense2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐLicenseᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RepositoryFacts_licenses(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RepositoryFacts",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_License(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RepositoryFacts_commitCount(ctx context.Context, field graphql.CollectedField, obj *RepositoryFacts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepositoryFacts_commitCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CommitCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RepositoryFacts_commitCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RepositoryFacts", field, false, false, "Int64")
+}
+
+func (ec *executionContext) _RepositoryFacts_firstCommitAt(ctx context.Context, field graphql.CollectedField, obj *RepositoryFacts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepositoryFacts_firstCommitAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.FirstCommitAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RepositoryFacts_firstCommitAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RepositoryFacts", field, false, false, "Time")
+}
+
+func (ec *executionContext) _RepositoryFacts_latestTag(ctx context.Context, field graphql.CollectedField, obj *RepositoryFacts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepositoryFacts_latestTag(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.LatestTag, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *LatestTag) graphql.Marshaler {
+			return ec.marshalOLatestTag2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐLatestTag(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_RepositoryFacts_latestTag(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RepositoryFacts",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_LatestTag(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _RepositoryGrant_role(ctx context.Context, field graphql.CollectedField, obj *RepositoryGrant) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -72085,6 +72586,38 @@ func (ec *executionContext) _RepositoryStatistics_gitDataBytes(ctx context.Conte
 }
 func (ec *executionContext) fieldContext_RepositoryStatistics_gitDataBytes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("RepositoryStatistics", field, false, false, "Int64")
+}
+
+func (ec *executionContext) _RepositoryStatistics_facts(ctx context.Context, field graphql.CollectedField, obj *RepositoryStatistics) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepositoryStatistics_facts(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Facts, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *RepositoryFacts) graphql.Marshaler {
+			return ec.marshalORepositoryFacts2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐRepositoryFacts(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_RepositoryStatistics_facts(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RepositoryStatistics",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_RepositoryFacts(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _RepositorySummary_openBranches(ctx context.Context, field graphql.CollectedField, obj *RepositorySummary) (ret graphql.Marshaler) {
@@ -91556,6 +92089,120 @@ func (ec *executionContext) _Label(ctx context.Context, sel ast.SelectionSet, ob
 	return out
 }
 
+var languageImplementors = []string{"Language"}
+
+func (ec *executionContext) _Language(ctx context.Context, sel ast.SelectionSet, obj *Language) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, languageImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("Language")
+		case "name":
+			out.Values[i] = ec._Language_name(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "bytes":
+			out.Values[i] = ec._Language_bytes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var latestTagImplementors = []string{"LatestTag"}
+
+func (ec *executionContext) _LatestTag(ctx context.Context, sel ast.SelectionSet, obj *LatestTag) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, latestTagImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("LatestTag")
+		case "name":
+			out.Values[i] = ec._LatestTag_name(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "createdAt":
+			out.Values[i] = ec._LatestTag_createdAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var licenseImplementors = []string{"License"}
+
+func (ec *executionContext) _License(ctx context.Context, sel ast.SelectionSet, obj *License) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, licenseImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("License")
+		case "path":
+			out.Values[i] = ec._License_path(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "spdxID":
+			out.Values[i] = ec._License_spdxID(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var logFindingImplementors = []string{"LogFinding"}
 
 func (ec *executionContext) _LogFinding(ctx context.Context, sel ast.SelectionSet, obj *LogFinding) graphql.Marshaler {
@@ -97076,6 +97723,64 @@ func (ec *executionContext) _RepositoryAccess(ctx context.Context, sel ast.Selec
 	return out
 }
 
+var repositoryFactsImplementors = []string{"RepositoryFacts"}
+
+func (ec *executionContext) _RepositoryFacts(ctx context.Context, sel ast.SelectionSet, obj *RepositoryFacts) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, repositoryFactsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("RepositoryFacts")
+		case "commit":
+			out.Values[i] = ec._RepositoryFacts_commit(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "languages":
+			out.Values[i] = ec._RepositoryFacts_languages(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "licenses":
+			out.Values[i] = ec._RepositoryFacts_licenses(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "commitCount":
+			out.Values[i] = ec._RepositoryFacts_commitCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "firstCommitAt":
+			out.Values[i] = ec._RepositoryFacts_firstCommitAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "latestTag":
+			out.Values[i] = ec._RepositoryFacts_latestTag(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var repositoryGrantImplementors = []string{"RepositoryGrant"}
 
 func (ec *executionContext) _RepositoryGrant(ctx context.Context, sel ast.SelectionSet, obj *RepositoryGrant) graphql.Marshaler {
@@ -97357,6 +98062,11 @@ func (ec *executionContext) _RepositoryStatistics(ctx context.Context, sel ast.S
 		case "gitDataBytes":
 			out.Values[i] = ec._RepositoryStatistics_gitDataBytes(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "facts":
+			out.Values[i] = ec._RepositoryStatistics_facts(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
 		default:
@@ -102848,6 +103558,54 @@ func (ec *executionContext) unmarshalNLabelPatch2cobranchᚗdevᚋinternalᚋada
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
+func (ec *executionContext) marshalNLanguage2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐLanguageᚄ(ctx context.Context, sel ast.SelectionSet, v []*Language) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNLanguage2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐLanguage(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNLanguage2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐLanguage(ctx context.Context, sel ast.SelectionSet, v *Language) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "Language!")
+		return graphql.Null
+	}
+	return ec._Language(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNLicense2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐLicenseᚄ(ctx context.Context, sel ast.SelectionSet, v []*License) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNLicense2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐLicense(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNLicense2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐLicense(ctx context.Context, sel ast.SelectionSet, v *License) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "License!")
+		return graphql.Null
+	}
+	return ec._License(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalNLimitedResource2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐLimitedResource(ctx context.Context, v any) (LimitedResource, error) {
 	var res LimitedResource
 	err := res.UnmarshalGQL(v)
@@ -106396,6 +107154,13 @@ func (ec *executionContext) marshalOLabelColor2ᚖcobranchᚗdevᚋinternalᚋad
 	return v
 }
 
+func (ec *executionContext) marshalOLatestTag2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐLatestTag(ctx context.Context, sel ast.SelectionSet, v *LatestTag) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._LatestTag(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalOLinkVerb2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐLinkVerb(ctx context.Context, v any) (*LinkVerb, error) {
 	if v == nil {
 		return nil, nil
@@ -106771,6 +107536,13 @@ func (ec *executionContext) marshalORepository2ᚖcobranchᚗdevᚋinternalᚋad
 		return graphql.Null
 	}
 	return ec._Repository(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalORepositoryFacts2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐRepositoryFacts(ctx context.Context, sel ast.SelectionSet, v *RepositoryFacts) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._RepositoryFacts(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalORepositoryIssueCounts2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐRepositoryIssueCounts(ctx context.Context, sel ast.SelectionSet, v *RepositoryIssueCounts) graphql.Marshaler {
