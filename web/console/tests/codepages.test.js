@@ -40,7 +40,7 @@ const at = { blob: (ref, path) => `/acme/web/blob/${ref}/${path}`, tree: (ref, p
 
 test("a log's times all read as hours once a line comes an hour after its step started", () => {
   showsTimes.set(true);
-  const view = { live: new Map(), steps: [{ name: "main", startedAt: "2026-12-28T10:00:00Z" }] };
+  const view = { r: { state: "running", definition: { kind: "script" } }, live: new Map(), steps: [{ name: "main", startedAt: "2026-12-28T10:00:00Z" }] };
   const labels = () => view.live.get("main").el.querySelectorAll(".log-label").map((label) => label.textContent);
   addLines(view, { container: "main", fromLine: 1, lines: ["a", "b"], times: ["2026-12-28T10:00:05Z", "2026-12-28T10:59:59Z"] });
   assert.deepEqual(labels(), ["0:05", "59:59"]);

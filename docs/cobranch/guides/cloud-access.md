@@ -76,7 +76,7 @@ Nothing is set up in Cobranch.
 
 A variable you set yourself, in the pod's `env` or through `secrets`, wins.
 
-The run has two steps of Cobranch's before your own: `cobranch-cloud-sign-in`, which writes the files, and `cobranch-cloud`, the sidecar, whose log has a line for each token.
+Cobranch adds two containers to the run: `cobranch-cloud-sign-in`, which writes the files before your own containers start, and `cobranch-cloud`, the sidecar, whose log has a line for each token. The run's page shows your own steps, and the sign-in only when it fails the run. The logs of both are in the file of every step's log, under **What it left**.
 
 ## When it doesn't work
 

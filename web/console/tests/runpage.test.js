@@ -79,8 +79,8 @@ test("a run that isn't there says so", async () => {
 test("a run that failed says why, opens the log that says so, and offers what helps", async () => {
   const lines = Array.from({ length: 100 }, (_, i) => "line " + (i + 1)).join("\n") + "\n";
   answer(run("failed", { reason: "container test exited 1: Error" }), {
-    steps: [step("clone", "succeeded"), step("test", "failed", { exitCode: 1, reason: "Error" }), step("artifacts", "waiting")],
-    logs: [{ container: "clone", text: "cloned\n", times: [] }, { container: "test", text: lines, times: [] }], artifacts: [{ name: "report", sizeBytes: 3 << 20, held: true }],
+    steps: [step("cobranch-checkout", "succeeded"), step("cobranch-artifacts", "waiting"), step("test", "failed", { exitCode: 1, reason: "Error" })],
+    logs: [{ container: "cobranch-checkout", text: "cloned\n", times: [] }, { container: "test", text: lines, times: [] }], artifacts: [{ name: "report", sizeBytes: 3 << 20, held: true }],
     runs: [run("failed"), run("succeeded", { number: 39, ref: "refs/heads/main" })],
   });
   passes = [run("succeeded", { number: 39, ref: "refs/heads/main", endedAt: ago(7200) })];
@@ -90,7 +90,7 @@ test("a run that failed says why, opens the log that says so, and offers what he
   assert.deepEqual(words(el, ".hero-lead-toned.tone-danger"), ["ci/test failed after 1 min 05 s."]);
   assert.deepEqual(buttons(el, ".run-actions"), ["Run it again"]);
   assert.ok(el.querySelector(".run-actions .button").className.includes("button-primary"), "what helps leads");
-  assert.deepEqual(words(el, ".line-stop-word"), ["Queued", "clone", "test", "artifacts"]);
+  assert.deepEqual(words(el, ".line-stop-word"), ["Queued", "test", "cobranch-artifacts"]);
   assert.deepEqual(words(el, "[aria-current=true] .line-stop-word"), ["test"]);
   assert.equal(el.querySelector(".log-card-name").textContent + ": " + el.querySelector(".log-card-words").textContent, "test: Failed after 1 min 05 s \u00b7 exited 1");
   assert.deepEqual([words(el, ".log-fold"), words(el, ".log-text").length, words(el, ".log-text").at(-1)], [["Show the 60 lines before these"], 40, "line 100"]);
@@ -126,13 +126,14 @@ test("who is offered an agent, and to run it again", async (t) => {
 });
 
 test("the log that shows is that of the step that matters, or of the one its address names", async (t) => {
-  const steps = [step("clone", "succeeded"), step("test", "succeeded"), step("artifacts", "succeeded")];
+  const restore = "cobranch-artifacts-restore", steps = [step(restore, "succeeded"), step("cobranch-artifacts", "succeeded"), step("test", "succeeded")];
   const cases = [
     { name: "one that passed opens at its job's own last step", state: "succeeded", steps, want: "test" },
-    { name: "one that failed opens at what failed", state: "failed", steps: [step("clone", "failed"), step("test", "waiting")], want: "clone" },
-    { name: "its address names a step", state: "succeeded", steps, search: "?step=clone", want: "clone" },
+    { name: "one that failed opens at what failed", state: "failed", steps: [step("cobranch-checkout", "failed"), step("test", "waiting")], want: "cobranch-checkout" },
+    { name: "its address names a step", state: "succeeded", steps, search: "?step=" + restore, want: restore },
     { name: "its address names none of its steps", state: "succeeded", steps, search: "?step=lint", want: "test" },
-    { name: "one older than steps shows its logs' containers", state: "succeeded", steps: [], logs: [{ container: "clone", text: "a" }, { container: "test", text: "b" }], want: "clone" },
+    { name: "its address names a step of Cobranch's that isn't shown", state: "succeeded", steps: [step("cobranch-checkout", "succeeded"), ...steps], search: "?step=cobranch-checkout", want: "test" },
+    { name: "one older than steps shows its logs' containers", state: "succeeded", steps: [], logs: [{ container: "cobranch-checkout", text: "a" }, { container: "test", text: "b" }], want: "test" },
   ];
   for (const { name, state, search = "", want, ...read } of cases) {
     await t.test(name, async () => {
@@ -146,11 +147,42 @@ test("the log that shows is that of the step that matters, or of the one its add
     answer(run("succeeded"), { steps });
     const { el } = await shown();
     globalThis.history.replaceState = (_state, _title, address) => go(new URL(address, "https://cobranch.test").search);
-    [...el.querySelectorAll(".line-stop")].find((stop) => stop.textContent.includes("clone")).dispatchEvent({ type: "click", preventDefault() {} });
-    assert.deepEqual(words(el, ".log-card-name"), ["clone"]);
+    [...el.querySelectorAll(".line-stop")].find((stop) => stop.textContent.includes(restore)).dispatchEvent({ type: "click", preventDefault() {} });
+    assert.deepEqual(words(el, ".log-card-name"), [restore]);
     [...el.querySelectorAll(".run-side a")].find((link) => link.textContent.includes("declares it")).dispatchEvent({ type: "click", preventDefault() {} });
     assert.match(el.querySelector(".run-main").textContent, /ci\/test.*As cobranch\.yaml declared it for this run/);
   });
+});
+
+test("a run shows its job's own steps, those for its artifacts, and one of Cobranch's others only when it failed the run", async (t) => {
+  const kept = (name, state, from, to) => step(name, state, { startedAt: state === "waiting" ? undefined : ago(from), endedAt: to === undefined ? undefined : ago(to) });
+  const checkout = kept("cobranch-checkout", "succeeded", 290, 281), signIn = kept("cobranch-cloud-sign-in", "succeeded", 280, 280), check = kept("cobranch-artifacts-check", "succeeded", 279, 278), restore = kept("cobranch-artifacts-restore", "succeeded", 277, 247);
+  const cases = [
+    { name: "one that runs, whose artifacts wait for its job's own steps", state: "running", steps: [checkout, signIn, kept("cobranch-cloud", "running", 279), check, restore, kept("cobranch-artifacts", "running", 246), kept("test", "running", 245)],
+      want: ["cobranch-artifacts-restore: 30 s", "test: 4 min 05 s", "cobranch-artifacts: Not started"], picked: "test" },
+    { name: "one that saves its artifacts, timed from its job's own steps' end", state: "running", steps: [checkout, kept("cobranch-artifacts", "running", 280), kept("test", "succeeded", 279, 20)],
+      want: ["test: 4 min 19 s", "cobranch-artifacts: 20 s"], picked: "cobranch-artifacts" },
+    { name: "one that saves its artifacts while its job's own sidecar still runs", state: "running", definition: { ...pod, pod: { initContainers: [{ name: "postgres", restartPolicy: "Always" }], ...pod.pod } },
+      steps: [kept("postgres", "running", 285), kept("cobranch-artifacts", "running", 280), kept("test", "succeeded", 279, 20)], search: "?step=cobranch-artifacts",
+      want: ["postgres: 4 min 45 s", "test: 4 min 19 s", "cobranch-artifacts: 20 s"], picked: "cobranch-artifacts" },
+    { name: "one whose sign-in failed", state: "failed", steps: [checkout, kept("cobranch-cloud-sign-in", "failed", 280, 250), kept("cobranch-cloud", "waiting"), kept("test", "waiting")],
+      want: ["cobranch-cloud-sign-in: 30 s", "test: Skipped"], picked: "cobranch-cloud-sign-in" },
+    { name: "one that ran out of time, which stops all that runs", state: "failed", steps: [checkout, signIn, kept("cobranch-cloud", "failed", 279, 225), kept("test", "failed", 278, 225)], want: ["test: 53 s"], picked: "test" },
+    { name: "one that was cancelled in its checkout", state: "cancelled", steps: [kept("cobranch-checkout", "failed", 290, 225), kept("test", "waiting")], want: ["test: Skipped"], picked: "test" },
+    { name: "one whose artifacts' container failed before its job's own steps", state: "failed", steps: [checkout, kept("cobranch-artifacts", "failed", 280, 279), kept("test", "waiting")], want: ["test: Skipped", "cobranch-artifacts: 1 s"], picked: "cobranch-artifacts" },
+  ];
+  for (const { name, state, definition = pod, steps, search = "", want, picked } of cases) {
+    await t.test(name, async () => {
+      const r = run(state, { definition });
+      answer(r, { steps });
+      go(search);
+      streams["log-stream"] = event("state", r) + event("steps", { steps });
+      const { el } = await shown();
+      await settled();
+      assert.deepEqual([...el.querySelectorAll(".line-stop")].slice(1).map((stop) => stop.querySelector(".line-stop-word").textContent + ": " + stop.querySelector(".line-stop-note").textContent), want);
+      assert.deepEqual(words(el, "[aria-current=true] .line-stop-word"), [picked]);
+    });
+  }
 });
 
 test("a run that has no log here says where it is", async (t) => {
@@ -172,7 +204,7 @@ test("a run that has no log here says where it is", async (t) => {
 test("a run that hasn't ended is followed in place", async () => {
   const r = run("running");
   answer(r);
-  streams["log-stream"] = event("state", r) + event("steps", { steps: [step("clone", "succeeded"), step("test", "running")] }) + event("lines", { container: "test", fromLine: 1, lines: ["ok a", "ok b"], times: [ago(200), ago(100)] });
+  streams["log-stream"] = event("state", r) + event("steps", { steps: [step("cobranch-checkout", "succeeded"), step("test", "running")] }) + event("lines", { container: "test", fromLine: 1, lines: ["ok a", "ok b"], times: [ago(200), ago(100)] });
   const { el } = await shown();
   await settled();
   assert.match(el.querySelector("h1").textContent, /^ci\/test has run for 4 min 50 s\./);
@@ -187,7 +219,7 @@ test("the step that shows of a run that is followed is in view, the next one too
   const { requestAnimationFrame } = globalThis, frames = [];
   t.after(() => { globalThis.requestAnimationFrame = requestAnimationFrame; });
   globalThis.requestAnimationFrame = (frame) => frames.push(frame);
-  const r = run("running"), names = ["clone", "lint", "vet", "unit", "race"];
+  const names = ["modules", "lint", "vet", "unit", "race"], r = run("running", { definition: { ...pod, pod: { containers: names.map((name) => ({ name, image: "golang:1.27" })) } } });
   let sender;
   const send = (runningIndex) => sender.enqueue(new TextEncoder().encode(event("steps", { steps: names.map((name, i) => step(name, i < runningIndex ? "succeeded" : i === runningIndex ? "running" : "waiting")) })));
   answer(r);
@@ -213,14 +245,14 @@ test("the step that shows of a run that is followed is in view, the next one too
 });
 
 test("a step without output of a run that is followed says so", async () => {
-  const cases = [{ picked: step("clone", "succeeded"), want: "It logged nothing." }, { picked: step("clone", "running"), want: "Nothing logged yet." }];
+  const restore = "cobranch-artifacts-restore", cases = [{ picked: step(restore, "succeeded"), want: "It logged nothing." }, { picked: step(restore, "running"), want: "Nothing logged yet." }];
   for (const { picked, want } of cases) {
     const r = run("running");
     answer(r);
     streams["log-stream"] = event("state", r) + event("steps", { steps: [picked, step("test", "waiting")] });
     const { el } = await shown();
     await settled();
-    assert.deepEqual(words(el, ".log-card-name"), ["clone"]);
+    assert.deepEqual(words(el, ".log-card-name"), [restore]);
     assert.ok(el.querySelector(".run-main").textContent.includes(want), el.querySelector(".run-main").textContent);
   }
 });
