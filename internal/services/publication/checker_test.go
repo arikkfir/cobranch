@@ -592,7 +592,7 @@ type stoppedHistory struct {
 
 func (h stoppedHistory) Walk(ctx context.Context, _ uuid.UUID, _ git.Snapshot, _ int64, _ func(publication.Object) error) error {
 	h.stop()
-	return ctx.Err()
+	return fmt.Errorf("reading the history: %w", ctx.Err())
 }
 
 func TestProcessLosesItsLease(t *testing.T) {

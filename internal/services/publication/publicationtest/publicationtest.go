@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"time"
@@ -258,7 +259,7 @@ func (s *Store) Finish(ctx context.Context, claimed publication.Claimed, r publi
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := ctx.Err(); err != nil {
-		return false, err
+		return false, fmt.Errorf("recording the scan: %w", err)
 	}
 	if s.Fail != nil {
 		return false, s.Fail
