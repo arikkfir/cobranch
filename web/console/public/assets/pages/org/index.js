@@ -2,12 +2,11 @@ import { chipsOf } from "../../lib/agentchips.js";
 import { heldIssues, recentTasks } from "../../lib/agentfeed.js";
 import { readAgents } from "../../lib/agents.js";
 import { directing, standingOf, startOfDay } from "../../lib/agentstanding.js";
-import { api } from "../../lib/api.js";
 import { h } from "../../lib/dom.js";
 import { ago, capitalized } from "../../lib/format.js";
 import { branchHref } from "../../lib/issues.js";
 import { replaceKeeping } from "../../lib/keepstate.js";
-import { drawAgain, followLists, readPages } from "../../lib/live.js";
+import { drawAgain, followLists, readPages, readTagged } from "../../lib/live.js";
 import { authorFace, principalFace } from "../../lib/principal.js";
 import { reviewsWhat } from "../../lib/reviewerdata.js";
 import { redirect } from "../../lib/router.js";
@@ -53,12 +52,12 @@ export default async function show({ org, main, can }, shown = { pageCount: 1 })
 // more pages meanwhile, so that a draw which a change began before doesn't take away what Show more brought.
 async function readToday(org, can, shown) {
   const { pageCount } = shown, path = "/orgs/" + org.slug, zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const [{ pages, hasMore, follow }, { agents, follow: agentsFollow }, recent, held, { reviewers }] = await Promise.all([readPages(path + "/today?" + new URLSearchParams({ zone }), pageCount),
-    readAgents(org, true), recentTasks(org), heldIssues(org), api("GET", path + "/reviewers").catch(() => ({ reviewers: [] }))]);
+  const [{ pages, hasMore, follow }, { agents, follow: agentsFollow }, recent, held, reviewers] = await Promise.all([readPages(path + "/today?" + new URLSearchParams({ zone }), pageCount),
+    readAgents(org, true), recentTasks(org), heldIssues(org), readTagged(path + "/reviewers").catch(() => null)]);
   if (pageCount < shown.pageCount) return readToday(org, can, shown);
   const dayStart = startOfDay(), directs = directing(org, can), [first] = pages;
-  return { today: { ...first, branches: pages.flatMap((page) => page.moving.branches), waiting: first.issues?.issues ?? [], hasMore }, follow: [...follow, agentsFollow, recent.follow],
-    standings: agents.map((agent) => standingOf(agent, { tasks: recent.tasks, issues: held }, dayStart, directs)), readsPushes: (agentID) => Boolean(reviewsWhat(reviewers, agentID)) };
+  return { today: { ...first, branches: pages.flatMap((page) => page.moving.branches), waiting: first.issues?.issues ?? [], hasMore }, follow: [...follow, agentsFollow, recent.follow, ...(reviewers ? [[path + "/reviewers", reviewers.tag]] : [])],
+    standings: agents.map((agent) => standingOf(agent, { tasks: recent.tasks, issues: held }, dayStart, directs)), readsPushes: (agentID) => Boolean(reviewsWhat(reviewers?.data.reviewers ?? [], agentID)) };
 }
 
 // partsOf are the parts of Today once there is anything to follow.
