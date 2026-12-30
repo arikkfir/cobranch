@@ -113,13 +113,17 @@ var genAIProviders = map[string]attribute.KeyValue{
 }
 
 // Asker asks an organization's model one question, for Cobranch's own use, such as picking a repository's icon
-// (code.ModelAsker). It speaks to each provider's own API.
-type Asker struct{}
+// (code.ModelAsker).
+type Asker struct {
+	// ProviderURLs are where a provider's requests go, by provider, when not to its own address: a gateway of the
+	// operator's that speaks its protocol.
+	ProviderURLs map[string]string
+}
 
 // Ask asks the model of provider, with key, for its answer to prompt under system: its text, and what the call read
 // and wrote, which the caller prices and records (code.ModelAsker).
-func (Asker) Ask(ctx context.Context, provider, name string, key []byte, system, prompt string) (string, agents.Usage, error) {
-	return ask(ctx, Settings{Provider: provider, Model: name, Key: strings.TrimSpace(string(key))}, question{system: system, prompt: prompt})
+func (a Asker) Ask(ctx context.Context, provider, name string, key []byte, system, prompt string) (string, agents.Usage, error) {
+	return ask(ctx, Settings{Provider: provider, Model: name, Key: strings.TrimSpace(string(key)), URL: a.ProviderURLs[provider]}, question{system: system, prompt: prompt})
 }
 
 // question is a prompt for a model, under a system prompt.
