@@ -105,7 +105,8 @@ export const numberedSteps = (steps, { class: layoutClass, ...attrs } = {}) => h
 // rail is a Rail, which label names: a repository's open branches on their way to main. Each of stages has a name and its
 // branches, a link each: its name, why it stands there, that in a tone, and whether an agent holds it. more, { words, says,
 // href }, is a link to those of a stage that the rail has no room for. main is how main stands, a tone, an icon and words, at
-// the end of the line, or null where its row says it. size is large, or small.
+// the end of the line, or null where its row says it: main keeps its place there, the last column, and the line runs on to it.
+// size is large, or small.
 export const rail = (label, stages, main, { size = "large", class: layoutClass } = {}) =>
   h("div", { class: classes("rail", size === "small" && "rail-small", layoutClass), role: "group", "aria-label": label, style: "--rail-column-count: " + (stages.length + 1) },
     stages.map(({ name, branches, more }) => h("ul", { class: "rail-stage", "aria-label": name }, branches.map(({ name: branchName, reason, tone, agent = false, ...attrs }) => h("li", {},

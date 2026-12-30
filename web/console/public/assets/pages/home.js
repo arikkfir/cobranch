@@ -33,7 +33,7 @@ export async function showHome() {
   const { yours, public: open } = home, isMember = orgs.length > 0;
   const { now, rest, waits } = welcome(me, { isMember, isOpen: me ? publicAccess : open.repositories.length > 0, isWhole: !yours.next, needCount: yours.repositories.reduce((sum, r) => sum + (r.standing.branches.needsViewerCount ?? 0), 0) });
   main.replaceChildren(h("div", { class: "home" }, hero(now, rest, { waits }), failed, me && !isMember ? waysIntoOne() : null,
-    isMember || yours.repositories.length ? group("Yours", "yoursAfter", yours, "yours", () => noneOfYours(org, can), fail, true) : null,
+    isMember || yours.repositories.length ? group("Yours", "yoursAfter", yours, "yours", () => noneOfYours(org), fail, true) : null,
     publicAccess ? group("Built in the open", "publicAfter", open, "public", nothingPublic, fail, false) : null,
     publicAccess && !isMember && open.repositories.length ? hint("globe", visitorNote(me)) : null));
 }
@@ -45,11 +45,13 @@ const signInPath = () => "/sign-in?" + new URLSearchParams({ return: shownAddres
 const waysIntoOne = () => linkCards("Join an organization", [{ glyph: "plus", title: "Start an organization", text: "For your own repositories, issues and agents", href: base + "new" },
   { glyph: "users", title: "Ask to join one", text: "Its owners get your request, and say yes or no", href: base + "new" }]);
 
-// noneOfYours is the card of a member who reads no repository of their organizations yet: the way to the first one of org,
-// for one who may make it there.
-const noneOfYours = (org, can) => (can("repos.create")
-  ? emptyCard("folder-git-2", "No repository yet", "Make the first one of " + org.name + " and push to it. Your branches then show here on their way to main.", primaryButton("New repository", { size: "m", glyph: "plus", href: base + org.slug + "/new", "data-nav": "" }))
-  : emptyCard("folder-git-2", "No repository yet", "None of your organizations shares one with you. An owner of yours gives you a role on theirs."));
+// noneOfYours is the card of a member who reads no repository of their organizations yet: the way to the first one of an
+// organization where they may make it, lastOrg, which they opened last, before the others.
+function noneOfYours(lastOrg) {
+  const org = [lastOrg, ...orgs].find((o) => o?.viewerPermissions.includes("repos.create"));
+  return org ? emptyCard("folder-git-2", "No repository yet", "Make the first one of " + org.name + " and push to it. Your branches then show here on their way to main.", primaryButton("New repository", { size: "m", glyph: "plus", href: base + org.slug + "/new", "data-nav": "" }))
+    : emptyCard("folder-git-2", "No repository yet", "None of your organizations shares one with you. An owner of yours gives you a role on theirs.");
+}
 
 // nothingPublic is the card of an installation where no organization makes a repository public, or none besides the
 // viewer's own; signed out, it leads to what signing in shows.

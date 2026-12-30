@@ -32,7 +32,7 @@ beforeEach(() => {
   for (const kept of [answers, statuses, cursorPages]) for (const path of Object.keys(kept)) delete kept[path];
   Object.assign(answers, { "/installation": { publicAccess: "allowed" }, "/orgs/acme": acme, "/orgs/acme/roles": { roles: [] }, "/orgs/acme/agents": { agents: [] }, "/home": { yours: { repositories: [] }, public: { repositories: [] } } });
   state.setMe(noa);
-  state.setOrgs([{ slug: "acme", name: "Acme" }]);
+  state.setOrgs([acme]);
 });
 
 test("a member's home says what waits for them, and shows theirs before what is public", async () => {
@@ -48,6 +48,10 @@ test("a member who reads no repository yet makes the first one, where their role
   assert.deepEqual(groups(), [["Yours", [], "No repository yet"], ["Built in the open", [], "Nothing public yet"]]);
   assert.equal(main().querySelector(".home-group a").getAttribute("href"), "/acme/new");
   answers["/orgs/acme"] = { ...acme, viewerPermissions: ["org.read"] };
+  state.setOrgs([answers["/orgs/acme"], { slug: "orchard", name: "Orchard", viewerPermissions: ["org.read", "repos.create"] }]);
+  await showHome();
+  assert.equal(main().querySelector(".home-group a").getAttribute("href"), "/orchard/new", "it is another's, where the one opened last doesn't let them");
+  state.setOrgs([answers["/orgs/acme"]]);
   await showHome();
   assert.equal(main().querySelector(".home-group a"), null);
 });
