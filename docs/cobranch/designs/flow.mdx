@@ -663,14 +663,14 @@ A repository is **due** when all of this holds: `main` has a commit and no READM
 | `failed`      | The last try got no usable answer     | The last text if there is one, and that a newer one failed |
 | `unavailable` | The installation has no Git server    | No overview                                                |
 
-- **A switch for the organization,** in Settings, Models, with the same in the REST API, GraphQL and MCP. It is audited and needs `org.manage`. Its text names the provider and says that source code is sent to it. Turned off, nothing more is sent, and the texts it wrote are deleted.
+- **A switch for the organization,** in Settings, Models, with the same in the REST API, GraphQL and MCP: the organization's setting `writesOverviews`. It is audited and needs `org.manage`. Its text names the provider and says that source code is sent to it. Turned off, nothing more is sent, and the texts it wrote are deleted.
 - **It starts on.** Wherever a default model is set, the code of a repository without a README goes to that model's provider from the day Overview generator is installed, until someone turns the switch off.
 - **One writer.** A row is claimed with `INSERT … ON CONFLICT` and a lease. The call's deadline is shorter than the lease, so a slow answer never finds another writer at work.
 - **It doesn't write at every push.** The files are boiled down to a digest: the tree, the manifests, the entry points, the largest files up to a limit. An unchanged digest is an unchanged text.
 - **What it spends is counted** whenever the provider reports it, the failed calls too, beside the icons' spend with its purpose named. It shows as the organization's.
 - **It says what it is:** written by a model, at which commit, and how to add a README, which replaces it.
 
-Four of these states are drawn first, because the file lacks them: `failed`; `off`, for someone who may turn it on and for someone who may not; `unavailable`; and what a visitor sees without an overview.
+Figma draws [each state on the page](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo/?node-id=422-19170) and [the switch](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo/?node-id=423-10588). Whoever can't change why there is no overview, a visitor among them, reads that there is no README, and nothing more. So does everyone where it is `unavailable`.
 
 **What could go wrong with it** is the reason it ships in three slices, closed to visitors until the last.
 

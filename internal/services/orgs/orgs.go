@@ -38,15 +38,18 @@ type Organization struct {
 	// an empty list is nil too.
 	Providers []string
 	// IssueKey starts its issues' identifiers, such as ACME in ACME-42.
-	IssueKey  string
-	CreatedAt time.Time
+	IssueKey string
+	// WritesOverviews lets Cobranch write an overview of each repository without a README, for which it sends parts of
+	// the repository's code to the organization's default model.
+	WritesOverviews bool
+	CreatedAt       time.Time
 	// Visibility is whether anyone sees it, as Anonymous's grants say: VisibilityPublic while Anonymous holds Visitor
 	// there, whatever the installation allows.
 	Visibility Visibility
 	// Version counts its changes, its visibility's among them: its ETag, which a deletion names.
 	Version int64
 	// SettingsWithheld says the viewer holds org.view there but not org.read, so Get left out the settings that only
-	// org.read shows: MembershipRoleID, AcceptsJoinRequests, Providers and IssueKey.
+	// org.read shows: MembershipRoleID, AcceptsJoinRequests, Providers, IssueKey and WritesOverviews.
 	SettingsWithheld bool
 }
 
@@ -65,6 +68,8 @@ type Settings struct {
 	Providers           []string
 	// IssueKey is the key its issues' identifiers start with; "" keeps it.
 	IssueKey string
+	// WritesOverviews is whether Cobranch writes overviews of its repositories; nil keeps it as it is.
+	WritesOverviews *bool
 }
 
 // Role is a role granted at an organization: one of the built-in ones, or a custom role the organization defined.
@@ -408,7 +413,7 @@ func ValidateName(name string) error {
 }
 
 // NewOrganization makes a new organization with slug and name, created at `at`, with the defaults every new one
-// starts from: Member for everyone who joins, and join requests accepted. It refuses a slug or name the rules refuse.
+// starts from: Member for everyone who joins, join requests accepted, and overviews written. It refuses a slug or name the rules refuse.
 func NewOrganization(slug, name string, at time.Time) (Organization, error) {
 	name = strings.TrimSpace(name)
 	if err := errors.Join(ValidateSlug(slug), ValidateName(name)); err != nil {
@@ -419,7 +424,7 @@ func NewOrganization(slug, name string, at time.Time) (Organization, error) {
 		return Organization{}, fmt.Errorf("making an ID: %w", err)
 	}
 	return Organization{ID: id, Slug: slug, Name: name, MembershipRoleID: auth.RoleMember, AcceptsJoinRequests: true,
-		IssueKey: DefaultIssueKey(slug), CreatedAt: at, Version: 1}, nil
+		IssueKey: DefaultIssueKey(slug), WritesOverviews: true, CreatedAt: at, Version: 1}, nil
 }
 
 // issueKeyPattern is 1 to 10 uppercase letters and digits, starting with a letter.

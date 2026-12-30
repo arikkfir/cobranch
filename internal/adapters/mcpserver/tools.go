@@ -281,7 +281,7 @@ var organizationTools = []Tool{
 	{Name: "get_organization", Operation: "getOrganization",
 		Description: "An organization by its slug or an old slug of its: its name, settings, visibility, issue key and what the caller may do there."},
 	{Name: "update_organization", Operation: "updateOrganization",
-		Description: "Changes an organization's name, slug, membership role, sign-in providers, issue key or whether it takes join requests; takes org.manage. ifMatch is the etag get_organization answered."},
+		Description: "Changes an organization's name, slug, membership role, sign-in providers, issue key, whether it takes join requests or whether Cobranch may write overviews of its repositories; takes org.manage. ifMatch is the etag get_organization answered."},
 	{Name: "delete_organization", Operation: "deleteOrganization",
 		Description: "Deletes an organization with everything it holds, for everyone, at once; nothing brings it back. Takes org.manage; ifMatch is the etag get_organization answered."},
 	{Name: "set_organization_visibility", Operation: "setOrganizationVisibility",

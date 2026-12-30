@@ -614,6 +614,7 @@ type Organization struct {
 	Public              bool
 	DefaultProvider     *string
 	DefaultModel        *string
+	WritesOverviews     bool
 }
 
 type OrganizationLimit struct {

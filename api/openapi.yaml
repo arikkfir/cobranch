@@ -14283,7 +14283,7 @@ components:
           description: Whether this is the session the request itself came with.
     Organization:
       type: object
-      description: An organization, with what the viewer may do there. Its settings (membershipRoleID, acceptsJoinRequests, providers and issueKey) are left out for a viewer without org.read there.
+      description: An organization, with what the viewer may do there. Its settings (membershipRoleID, acceptsJoinRequests, providers, issueKey and writesOverviews) are left out for a viewer without org.read there.
       required: [id, slug, name, createdAt, visibility, version, viewerPermissions]
       properties:
         id:
@@ -14309,6 +14309,11 @@ components:
         issueKey:
           type: string
           description: The key its issues' identifiers start with, such as ACME in ACME-42; left out for a viewer without org.read.
+        writesOverviews:
+          type: boolean
+          description: >-
+            Whether Cobranch may write an overview of each repository without a README, for which it sends parts of the
+            repository's code to the organization's default model; left out for a viewer without org.read.
         createdAt:
           type: string
           format: date-time
@@ -14361,6 +14366,11 @@ components:
         issueKey:
           type: string
           description: 1 to 10 uppercase letters and digits, starting with a letter; changing it renames every issue's identifier.
+        writesOverviews:
+          type: boolean
+          description: >-
+            Whether Cobranch may write an overview of each repository without a README, for which it sends parts of the
+            repository's code to the organization's default model. A new organization starts with it on.
     Role:
       type: object
       description: A role granted at the organization, built in or its own.
