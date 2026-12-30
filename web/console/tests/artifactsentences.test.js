@@ -1,11 +1,11 @@
-// Tests of what the pages that list artifacts open with (lib/sentences/artifacts.js), and of the counts every page's
-// sentences say (lib/sentences/words.js). A list that can't be read says nothing: its page fails (lib/pagefailure.js).
-// Run with `node --test web/console/tests/`.
+// Tests of what the pages that list artifacts open with, and what one's own page says (lib/sentences/artifacts.js), and of
+// the counts every page's sentences say (lib/sentences/words.js). A list that can't be read says nothing: its page fails
+// (lib/pagefailure.js). Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
-import { when } from "../public/assets/lib/format.js";
-import { noMatch, organizationArtifacts, repositoryArtifacts } from "../public/assets/lib/sentences/artifacts.js";
+import { when, whenExactly } from "../public/assets/lib/format.js";
+import { deletion, noMatch, olderVersion, organizationArtifacts, repositoryArtifacts, versionName } from "../public/assets/lib/sentences/artifacts.js";
 import { countOf, opening } from "../public/assets/lib/sentences/words.js";
 
 const day = 24 * 60 * 60 * 1000;
@@ -65,6 +65,19 @@ test("noMatch", async (t) => {
     { name: "words, under every filter", sought: { kind: "report", mine: true, byAgents: true, repositoryName: "web", words: "queue" }, want: "No report of yours by an agent in web says \u201cqueue\u201d." },
   ];
   for (const { name, sought, want } of cases) await t.test(name, () => assert.equal(noMatch(sought), want));
+});
+
+test("what an artifact's page says of its versions", async (t) => {
+  const createdAt = "2026-12-18T09:00:00Z", author = { displayName: "Noa Levi" };
+  const cases = [
+    { name: "one written for a reason", said: versionName({ number: 2, note: "After the review" }), want: "After the review" },
+    { name: "one that doesn't say why", said: versionName({ number: 2, note: "" }), want: "Version 2" },
+    { name: "an older one", said: olderVersion({ number: 2, author, createdAt }, 3), want: "This is version 2, written by Noa Levi on " + whenExactly(createdAt) + ". The artifact shows version 3." },
+    { name: "an older one, whose writer is gone", said: olderVersion({ number: 2, createdAt }, 3), want: "This is version 2, written on " + whenExactly(createdAt) + ". The artifact shows version 3." },
+    { name: "deleting one", said: deletion(1), want: "It goes for everyone it is shared with, and links to it stop working. This can\u2019t be undone." },
+    { name: "deleting three", said: deletion(3), want: "Its three versions go for everyone it is shared with, and links to it stop working. This can\u2019t be undone." },
+  ];
+  for (const { name, said, want } of cases) await t.test(name, () => assert.equal(said, want));
 });
 
 test("countOf and opening", async (t) => {

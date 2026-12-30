@@ -7,7 +7,7 @@ import { icon } from "./icons.js";
 import { agentMark, blockedByMark, epicIcon, labelPill, progressMeter } from "./issues.js";
 import { agentStates } from "./issueviews.js";
 import { branchStatusIcon, issueStatuses, issueStatusIcon } from "./statusicons.js";
-import { states } from "./specimens.js";
+import { section, states } from "./specimens.js";
 import { ghostButton, iconButton, secondaryButton, valueButton } from "./ui/actions.js";
 import { card } from "./ui/containers.js";
 import { actionsCell, actionsColumn, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell, draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, issueCard, limitTone, lineOfStops, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps, pickedCardClass, rail, shareMeter,
@@ -24,6 +24,8 @@ const pushes = [{ state: "done", word: "Push", note: "4 commits" }, { state: "fa
 const steps = [{ state: "done", word: "clone", note: "6 s" }, { state: "live", word: "images", note: "Image · 2 min 40 s" }, { state: "failed", word: "go test", note: "1 min 05 s" }, { state: "now", word: "go build", note: "38 s" },
   { state: "agent", word: "Builder #7", note: "12 min" }, { state: "needs-you", word: "approve", note: "Waits for you" }, { state: "next", word: "upload" }];
 const skipped = { state: "next", says: "Skipped", glyph: "minus", word: "publish" };
+// versions are the stops of an artifact's versions, each told by its number.
+const versions = [["done", "First draft", "Builder, 2 days ago"], ["done", "After the review", "Builder, yesterday"], ["live", "A line for the grace", "Noa Levi, 40 minutes ago"]].map(([state, word, note], i) => ({ state, word, note, number: i + 1, says: "Version " + (i + 1) }));
 // linked are stops that open what they stand for, the one at index selected, or held in a state that a pointer or the
 // keyboard gives.
 const linked = (stops, index, more = { selected: true }) => stops.map((stop, i) => ({ ...stop, href: "#", ...(i === index ? more : {}) }));
@@ -126,49 +128,52 @@ const cards = [["Card", {}], ["Pointed at", { "data-held": "hover" }], ["Picked"
   ["Unassigned", {}, { marks: [], branches: [], person: unclaimedAvatar(null, { alone: true }) }], ["Epic", {}, { head: [epicIcon({ kind: "epic" }), issueKey("KF-64")], subject: "What agents cost", marks: [], branches: [], progress: progressMeter({ deliveredCount: 3, issueCount: 8 }) }],
   ["Every property", {}, everyProperty]];
 
-// dataSpecimens are the family's sections on the page, each as section(title, says, names, ...specimens) lays one out.
-export const dataSpecimens = (section) => [
+// dataSpecimens are the family's sections on the page.
+export const dataSpecimens = () => [
   section("Lines", "Steps in their order, and how far they are. A stop's disc says its state, by its colour, its icon and a word for assistive technology, and a stop that has a page of its own is a link to it. In a row of a list the line is one picture of dots, which says all of its stops.",
-    [["Line of stops, Line stop", "lineOfStops()"], ["Rail, Rail branch", "rail()"]],
-    states(["Large", ground(lineOfStops("The line of #412", linked(pushes, 1)))], ["Large, pointed at", ground(lineOfStops("The line of #412", linked(pushes, 1, { "data-held": "hover" })))], ["Large, focused", ground(lineOfStops("The line of #412", linked(pushes, 1, { "data-held": "focus" })))],
+    [["Line of stops", "lineOfStops()"], ["Rail", "rail()"]],
+    () => [states(["Large", ground(lineOfStops("The line of #412", linked(pushes, 1)))], ["Large, pointed at", ground(lineOfStops("The line of #412", linked(pushes, 1, { "data-held": "hover" })))], ["Large, focused", ground(lineOfStops("The line of #412", linked(pushes, 1, { "data-held": "focus" })))],
       ["Medium", ground(lineOfStops("Steps", linked(steps, 2), { size: "medium" }))], ["Medium, pointed at", ground(lineOfStops("Steps", linked(steps, 2, { "data-held": "hover" }), { size: "medium" }))], ["Medium, focused", ground(lineOfStops("Steps", linked(steps, 2, { "data-held": "focus" }), { size: "medium" }))],
+      ["Numbered", ground(lineOfStops("Versions", linked(versions, 1), { size: "numbered" }))], ["Numbered, pointed at", ground(lineOfStops("Versions", linked(versions, 1, { "data-held": "hover" }), { size: "numbered" }))],
+      ["Numbered, focused", ground(lineOfStops("Versions", linked(versions, 1, { "data-held": "focus" }), { size: "numbered" }))],
       ["Vertical", ground(lineOfStops("Steps", linked([...steps, skipped], 2), { size: "vertical" }))], ["Vertical, pointed at", ground(lineOfStops("Steps", linked(steps.slice(0, 2), 0, { "data-held": "hover" }), { size: "vertical" }))],
       ["Vertical, focused", ground(lineOfStops("Steps", linked(steps.slice(0, 2), 0, { "data-held": "focus" }), { size: "vertical" }))],
+      ["Small", ground(lineOfStops("#412", upTo(3, "now"), { size: "small" }))],
       ["Mini", ground(h("div", { class: "specimens-stack" }, [[1, "failed"], [4, "now"], [2, "agent"], [3, "needs-you"], [5, "live"]].map(([index, state]) => lineOfStops("#412", upTo(index, state), { size: "mini" }))))]),
     states(["Live", rail("Open branches of cobranch", moving(), { state: "live", words: "Live 1 h ago" })], ["Delivering", rail("Open branches of docs", stages([], [], [], [], [branch("#87 noa/typos", "now", "First in line")]), { state: "delivering", words: "Delivering" })],
       ["Failed", rail("Open branches of cli", stages([], [branch("#12 agent/login", "now", "Checks run", agent)]), { state: "failed", words: "Delivery failed" })], ["Pointed at", h("div", { class: "specimens-tipped" }, rail("Open branches of cobranch", moving({ "data-held": "hover" }), { state: "live", words: "Live 1 h ago" }))],
-      ["Focused", h("div", { class: "specimens-tipped" }, rail("Open branches of cobranch", moving({ "data-held": "focus" }), { state: "live", words: "Live 1 h ago" }))])),
+      ["Focused", h("div", { class: "specimens-tipped" }, rail("Open branches of cobranch", moving({ "data-held": "focus" }), { state: "live", words: "Live 1 h ago" }))])]),
   section("Steps", "What to do in order, in an MDX page or an issue's description. Each step's number sits in a disc, with a line down to the next.", [["Step", "numberedSteps()"]],
-    ground(numberedSteps([["Read the plan", "It lists every object that the delivery will change."], ["Apply the plan", "The delivery starts by itself once it is approved."]]
+    () => ground(numberedSteps([["Read the plan", "It lists every object that the delivery will change."], ["Apply the plan", "The delivery starts by itself once it is approved."]]
       .map(([title, says]) => [h("p", { class: "specimens-title" }, title), h("p", { class: "muted-paragraph" }, says)])))),
   section("Meters", "How much of a limit is used, or how much of a set is done. Ink measures machines and storage, violet what agents spend, and green what is done. From 80% of a limit the track is amber, and from 100% red. An amount without a limit has no track, and one that measures a thing with a page of its own, such as a task, is a link to it.",
-    [["Meter Kind=Labelled", "meter()"], ["Meter Kind=Share", "shareMeter()"]],
-    states(["Labelled", ground(h("div", { class: "specimens-fields" }, meters.map(([tone, label, amount, rest, share]) => meter(label, amount, rest, share, { tone })), meter("Preview hours", "310", ", without a limit")))],
+    [["Meter", "meter() shareMeter()"]],
+    () => states(["Labelled", ground(h("div", { class: "specimens-fields" }, meters.map(([tone, label, amount, rest, share]) => meter(label, amount, rest, share, { tone })), meter("Preview hours", "310", ", without a limit")))],
       ["Link, pointed at", ground(h("div", { class: "specimens-fields" }, linkedMeter("hover")))], ["Link, focused", ground(h("div", { class: "specimens-fields" }, linkedMeter("focus")))],
       ["Share", ground(h("div", { class: "specimens-fields" }, meters.map(([tone, label, , , share]) => shareMeter(label, share, Math.round(100 * share) + "%", { tone }))))],
       ["Share, as wide as its cell", ground(shareMeter("Issues delivered", 7 / 12, "7 of 12", { tone: "success", fill: true }), shareMeter("Files viewed", 7 / 12, null, { tone: "success", fill: true }))])),
   section("Figures", "One number of a page, under the words that say what it counts. A note beside it says what it is out of or, in a tone, what is wrong.", [["Figure", "figure()"]],
-    states(["No note", ground(figure("Open issues", "9"))], ["Plain note", ground(figure("What agents spent", "$41.20", "of $120.00"))], ["Toned note", ground(figure("Agents at their limit", "2", "Builder and Reviewer wait", { tone: "danger" }))])),
+    () => states(["No note", ground(figure("Open issues", "9"))], ["Plain note", ground(figure("What agents spent", "$41.20", "of $120.00"))], ["Toned note", ground(figure("Agents at their limit", "2", "Builder and Reviewer wait", { tone: "danger" }))])),
   section("Bars", "A value by day, under the figure of its total. Violet is agents' work and money, ink is machines'. A single series fades every day but the last; a day that is pointed at or focused is solid, under a tooltip of its day and value, and the arrow keys move between the days. While at most one day has a value, that value and its day stand in the bars' place.",
-    [["Bars", "bars()"]], h("div", { class: "specimens-row" }, [["AI", bars("Tasks per day", "42", "in 30 days", tasks, { tone: "ai" })], ["Ink", bars("Job minutes per day", "1,220", "in 30 days", minutes)],
+    [["Bars", "bars()"]], () => h("div", { class: "specimens-row" }, [["AI", bars("Tasks per day", "42", "in 30 days", tasks, { tone: "ai" })], ["Ink", bars("Job minutes per day", "1,220", "in 30 days", minutes)],
       ["Pointed at", bars("Tasks per day", "42", "in 30 days", pointedAt(tasks, 10, "hover"), { tone: "ai" })], ["Focused", bars("Tasks per day", "42", "in 30 days", pointedAt(tasks, 1, "focus"), { tone: "ai" })],
       ["One day", bars("Tasks per day", "3", "in 30 days", lone(3), { tone: "ai" })], ["No day", bars("Tasks per day", "0", "in 30 days", lone(0), { tone: "ai" })],
       ["Stacked", bars("Commits per day", "181", "in 30 days", commits, { stack: [{ tone: "inverse", words: "108 by people" }, { tone: "ai", words: "73 by agents", agent: true }] })]]
       .map(([words, drawn]) => h("div", { class: "specimens-stack" }, h("span", { class: "specimens-head" }, words), card({ class: "specimens-ground specimens-card" }, drawn))))),
   section("Tables", "Objects of one kind, a row each: branches, runs, members. The whole row answers the pointer, and a row that leads somewhere names it in its first cell. Names in code, such as a branch, are mono; figures align right, under a head that does. Narrower than its columns, a table scrolls sideways inside its ground, which the keyboard reaches when nothing in it takes the focus.",
-    [["Table", "table(), tableBody()"], ["Table header cell", "a column"], ["Table row", "tableRow()"], ["Table cell", "cell(), mutedCell(), codeCell(), numberCell(), timeCell(), menuCell(), tickCell(), actionsCell()"]],
-    repositories("Repositories"), repositories("Repositories, focused", { tabindex: "0", "data-held": "focus" }),
+    [["Table", "table() tableBody()"], ["Table header cell", "table()"], ["Table row", "tableRow()"], ["Table cell", "cell() mutedCell() codeCell() numberCell() timeCell() menuCell() tickCell() actionsCell()"]],
+    () => [repositories("Repositories"), repositories("Repositories, focused", { tabindex: "0", "data-held": "focus" }),
     card({ title: "By repository", meta: "this month", class: "specimens-wide" }, repositories("By repository")),
     heads(), table("Rows", ["State", "Issue", "Assignee", "Updated", { name: "Tasks", number: true }], tableBody(rows), { cut: true, class: "specimens-wide" }),
-    table("Cells", [{ name: "Kind", width: "200px" }, "Cell"], tableBody(cells.map(([kind, drawn]) => tableRow([mutedCell(kind), drawn]))), { fixed: true, class: "specimens-wide" })),
+    table("Cells", [{ name: "Kind", width: "200px" }, "Cell"], tableBody(cells.map(([kind, drawn]) => tableRow([mutedCell(kind), drawn]))), { fixed: true, class: "specimens-wide" })]),
   section("Tables on their page", "A table that is what its page is for, such as a view's issues, lies on the page itself: no ground, and no line between rows. The row pointed at gets a ground, and shows what it offers: a box that picks it, and Copy beside its branch. A picked one keeps an outline. A column's name is dragged to move it, and its edge to size it. A group's name opens and closes its rows, and in a tree an arrow says which. In the place of rows that load, or that didn't, a line says so. On a phone it is a list of two lines a row.",
-    [["Table names on its page", "table(…, { onPage: true })"], ["Table row on its page", "tableRow(), noteRow()"], ["Table group on its page", "groupRow()"]],
-    namesOnPage(), onPage("Rows on its page", tableBody(rowsOnPage())), onPage("Groups apart", groupsOnPage(false)), onPage("Groups in a tree", groupsOnPage(true))),
+    [["Table names on its page", "table()"], ["Table row on its page", "tableRow() noteRow()"], ["Table group on its page", "groupRow()"]],
+    () => [namesOnPage(), onPage("Rows on its page", tableBody(rowsOnPage())), onPage("Groups apart", groupsOnPage(false)), onPage("Groups in a tree", groupsOnPage(true))]),
   section("Boards", "Issues as cards, in a column for each value that they share, and in lanes across them. A column's name is under a stop, with a line to the next one where its cards go there. A card says what holds its issue and who has it, and shows only the properties that the view picked. While a card is dragged, the cell that takes it gets a ground, and a line says where the card would land. A cell says in its place that its cards load, or that they didn't.",
-    [["Board column", "boardColumn()"], ["Board lane", "boardLane()"], ["Board cell", "boardCell(), boardNote()"], ["Issue card", "issueCard()"]],
-    states(["Column", onBoard(boardColumn(groupIcon(issueStatuses.in_review), "In review", 2, { onward: true }))], ["Column, the last on its way", onBoard(boardColumn(groupIcon(issueStatuses.delivered), "Delivered", 14))],
+    [["Board column", "boardColumn()"], ["Board lane", "boardLane()"], ["Board cell", "boardCell() boardNote()"], ["Issue card", "issueCard()"]],
+    () => [states(["Column", onBoard(boardColumn(groupIcon(issueStatuses.in_review), "In review", 2, { onward: true }))], ["Column, the last on its way", onBoard(boardColumn(groupIcon(issueStatuses.delivered), "Delivered", 14))],
       ["Column of a person", onBoard(boardColumn(personAvatar("Noa Levi", { size: 24 }), "Noa Levi", 3))], ["Lane", onBoard(boardLane(groupIcon(agentStates.needs_you), "Needs you", 2))], ["Lane of a person", onBoard(boardLane(personAvatar("Noa Levi"), "Noa Levi", 3))]),
     h("div", { class: "specimens-row" }, cards.map(([name, attrs, parts]) => h("div", { class: "specimens-stack" }, h("span", { class: "specimens-head" }, name), onBoard(boardCell([pushesCard(parts, attrs)]))))),
     states(["Cell that takes the card", onBoard(boardCell([pushesCard(), pushesCard({}, { class: dropLineClasses.before })], { class: takingCellClass }))], ["Cell that loads", onBoard(boardCell(boardNote("loader-circle", "Loading 12 issues")))],
-      ["Cell that failed", onBoard(boardCell(boardNote("circle-x", "These issues didn’t load. Cobranch doesn’t answer.", { failed: true, action: secondaryButton("Try again", { size: "xs" }) })))])),
+      ["Cell that failed", onBoard(boardCell(boardNote("circle-x", "These issues didn’t load. Cobranch doesn’t answer.", { failed: true, action: secondaryButton("Try again", { size: "xs" }) })))])]),
 ];

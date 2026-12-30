@@ -102,7 +102,7 @@ Choices beyond the principals design are collected under [Decisions](#decisions)
     ]}
   steps={[
       { from: 'b', to: 'c', text: 'a page, with no session' },
-      { from: 'c', to: 'b', text: 'the sign-in page: a button per provider', reply: true },
+      { from: 'c', to: 'b', text: 'the sign-in page: a way in per provider', reply: true },
       { from: 'b', to: 'auth', text: 'sign in: the provider, the page to return to' },
       { from: 'auth', to: 'pg', text: 'a flow: state, nonce, PKCE verifier, return path; 10 minutes', wrap: 250 },
       { from: 'auth', to: 'b', text: 'a flow cookie; redirect to the provider with the state, nonce and PKCE challenge', reply: true, wrap: 300 },
@@ -295,7 +295,7 @@ Choices beyond the principals design are collected under [Decisions](#decisions)
       { x: 544, y: 44, text: 'from now on, at least one membership' },
     ]}
 >
-  The welcome page offers all three at once: create, join by slug, and the invitations waiting for the user’s verified emails. Without `orgs.create`, it offers only the other two.
+  The welcome page offers all three once the user has a username: the invitations waiting for their verified emails first, the one that the address names at their head, then creating an organization, with a button that asks to join one by its slug instead. Without `orgs.create`, or once they created as many as they may, asking to join stands in its place.
 </Flow>
 
 ### Creating one
@@ -616,8 +616,8 @@ Every change is an event in the [architecture](./architecture.mdx#events-and-bac
   title="The Console’s first pages"
   label="Sign in leads to Welcome the first time, or to the organization; Welcome leads to the organization once the user creates or joins one; the organization has Members, Roles, API keys and Settings; the user menu leads to the Profile. Sign in, Welcome, the organization and Members are drawn in the design system; Roles, API keys, Settings and the Profile are not yet"
   nodes={[
-      { id: 'signin', x: 16, y: 48, w: 140, h: 52, title: 'Sign in', lines: ['a button per provider'] },
-      { id: 'welcome', x: 230, y: 48, w: 160, h: 52, title: 'Welcome', lines: ['create, join, invitations'] },
+      { id: 'signin', x: 16, y: 48, w: 140, h: 52, title: 'Sign in', lines: ['a way in per provider'] },
+      { id: 'welcome', x: 230, y: 48, w: 160, h: 52, title: 'Welcome', lines: ['username; join or create'] },
       { id: 'home', x: 440, y: 48, w: 140, h: 52, title: 'Organization', lines: ['and its switcher'], tone: 'accent' },
       { id: 'profile', x: 620, y: 48, w: 124, h: 52, title: 'Profile', lines: ['identities, sessions'], dashed: true },
       { id: 'members', x: 16, y: 176, w: 170, h: 52, title: 'Members', lines: ['invitations, requests'] },
@@ -644,7 +644,7 @@ Every change is an event in the [architecture](./architecture.mdx#events-and-bac
   Organization pages live under the organization’s slug, such as `/acme/settings/members`, which is why the Console’s own paths are reserved slugs.
 </Flow>
 
-The [design system](./design-system.mdx#screens) has drawn Sign in, the organization step of sign-up, the organization's home and its members. Settings is one page whose tabs are General, Members, Roles, API keys, Secrets, Models and Usage, and the old addresses (`/acme/members`) open their tab. The API keys tab lists each key's roles and secrets with their state, makes a key, rotates and revokes, and shows a new secret once with a copy button. The profile page is drawn there before the Console builds it.
+The [design system](./design-system.mdx#screens) has drawn Sign in, the username and the first organization, the organization's home and its members. This browser remembers the provider it last signed in through and offers it first, until a sign-in through it fails. Settings is one page whose tabs are General, Members, Roles, API keys, Secrets, Models and Usage, and the old addresses (`/acme/members`) open their tab. The API keys tab lists each key's roles and secrets with their state, makes a key, rotates and revokes, and shows a new secret once with a copy button. The profile page is drawn there before the Console builds it.
 
 ## Configuration
 
