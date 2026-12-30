@@ -512,6 +512,61 @@ func (q *Queries) WebhookForUpdate(ctx context.Context, id uuid.UUID) (WebhookFo
 	return i, err
 }
 
+const webhookLastDeliveries = `-- name: WebhookLastDeliveries :many
+SELECT last.webhook_id, last.state, last.due_at, last.attempted_at, last.status_code, last.reason, failing.queued_at AS failing_since
+FROM unnest($1::uuid[]) AS w (id)
+JOIN webhook_deliveries last ON last.id = (
+    SELECT d.id FROM webhook_deliveries d
+    WHERE d.webhook_id = w.id AND (d.state <> 'pending' OR d.attempt_count > 0)
+    ORDER BY d.queued_at DESC, d.id DESC LIMIT 1)
+LEFT JOIN webhook_deliveries failing ON last.state <> 'delivered' AND failing.id = (
+    SELECT d.id FROM webhook_deliveries d
+    WHERE d.webhook_id = w.id AND (d.state = 'failed' OR d.state = 'pending' AND d.attempt_count > 0)
+      AND d.queued_at > coalesce((SELECT max(e.queued_at) FROM webhook_deliveries e WHERE e.webhook_id = w.id AND e.state = 'delivered'), '-infinity')
+    ORDER BY d.queued_at, d.id LIMIT 1)
+`
+
+type WebhookLastDeliveriesRow struct {
+	WebhookID    uuid.UUID
+	State        string
+	DueAt        time.Time
+	AttemptedAt  *time.Time
+	StatusCode   *int32
+	Reason       string
+	FailingSince *time.Time
+}
+
+// WebhookLastDeliveries reads how the last call went of each of the webhooks that was called: the delivery of its newest
+// event that was tried, and when the oldest event tried since the newest delivered one was queued, NULL unless that last
+// call failed.
+func (q *Queries) WebhookLastDeliveries(ctx context.Context, webhookIds []uuid.UUID) ([]WebhookLastDeliveriesRow, error) {
+	rows, err := q.db.Query(ctx, webhookLastDeliveries, webhookIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WebhookLastDeliveriesRow
+	for rows.Next() {
+		var i WebhookLastDeliveriesRow
+		if err := rows.Scan(
+			&i.WebhookID,
+			&i.State,
+			&i.DueAt,
+			&i.AttemptedAt,
+			&i.StatusCode,
+			&i.Reason,
+			&i.FailingSince,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const webhookSealedHeaders = `-- name: WebhookSealedHeaders :one
 SELECT header_names, sealed_headers FROM webhooks WHERE id = $1
 `

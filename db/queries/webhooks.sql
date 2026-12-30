@@ -59,6 +59,22 @@ WHERE d.webhook_id = @webhook_id
 ORDER BY d.queued_at DESC, d.id DESC
 LIMIT @limit_count;
 
+-- WebhookLastDeliveries reads how the last call went of each of the webhooks that was called: the delivery of its newest
+-- event that was tried, and when the oldest event tried since the newest delivered one was queued, NULL unless that last
+-- call failed.
+-- name: WebhookLastDeliveries :many
+SELECT last.webhook_id, last.state, last.due_at, last.attempted_at, last.status_code, last.reason, failing.queued_at AS failing_since
+FROM unnest(@webhook_ids::uuid[]) AS w (id)
+JOIN webhook_deliveries last ON last.id = (
+    SELECT d.id FROM webhook_deliveries d
+    WHERE d.webhook_id = w.id AND (d.state <> 'pending' OR d.attempt_count > 0)
+    ORDER BY d.queued_at DESC, d.id DESC LIMIT 1)
+LEFT JOIN webhook_deliveries failing ON last.state <> 'delivered' AND failing.id = (
+    SELECT d.id FROM webhook_deliveries d
+    WHERE d.webhook_id = w.id AND (d.state = 'failed' OR d.state = 'pending' AND d.attempt_count > 0)
+      AND d.queued_at > coalesce((SELECT max(e.queued_at) FROM webhook_deliveries e WHERE e.webhook_id = w.id AND e.state = 'delivered'), '-infinity')
+    ORDER BY d.queued_at, d.id LIMIT 1);
+
 -- ClaimWebhookDelivery claims the pending delivery due first, whichever webhook's, that no replica holds: it holds it
 -- until lease_until, and answers it with its webhook's receiver, body format and sealed headers and signing secret.
 -- name: ClaimWebhookDelivery :one

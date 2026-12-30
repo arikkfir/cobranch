@@ -9662,13 +9662,19 @@ type Webhook struct {
 	CreatedByID *openapi_types.UUID `json:"createdByID,omitempty"`
 	Events      []WebhookEventKind  `json:"events"`
 
+	// FailingSince When the oldest event that failed since the last one delivered was queued, in a list of webhooks; absent unless its last call failed.
+	FailingSince *time.Time `json:"failingSince,omitempty"`
+
 	// HeaderNames The headers each post carries, by name; their values are sealed and never shown.
 	HeaderNames []string           `json:"headerNames"`
 	Id          openapi_types.UUID `json:"id"`
 
 	// Issues The issues it watches, by number. When branches or issues names any, the webhook gets only the events about one of them. An event is about an issue when it is a change of the issue or a message on it.
-	Issues []int              `json:"issues"`
-	OrgID  openapi_types.UUID `json:"orgID"`
+	Issues []int `json:"issues"`
+
+	// LastDelivery How a webhook's last call went, in a list of webhooks: the delivery of its newest event that was tried; absent when it was never called, and from a webhook read alone, whose listWebhookDeliveries says it.
+	LastDelivery *WebhookLastDelivery `json:"lastDelivery,omitempty"`
+	OrgID        openapi_types.UUID   `json:"orgID"`
 
 	// RepositoryID The repository it belongs to, whose events alone it gets; absent for the organization's own, which gets every repository's.
 	RepositoryID *openapi_types.UUID `json:"repositoryID,omitempty"`
@@ -9811,6 +9817,24 @@ type WebhookHeaderChange struct {
 	FromWebhookID *openapi_types.UUID `json:"fromWebhookID,omitempty"`
 	Name          string              `json:"name"`
 	Value         *string             `json:"value,omitempty"`
+}
+
+// WebhookLastDelivery How a webhook's last call went, in a list of webhooks: the delivery of its newest event that was tried; absent when it was never called, and from a webhook read alone, whose listWebhookDeliveries says it.
+type WebhookLastDelivery struct {
+	// AttemptedAt When the receiver was called.
+	AttemptedAt time.Time `json:"attemptedAt"`
+
+	// DueAt When a pending delivery is tried next.
+	DueAt *time.Time `json:"dueAt,omitempty"`
+
+	// Reason Why the call failed; absent when it didn't.
+	Reason *string `json:"reason,omitempty"`
+
+	// State Where a delivery stands; pending, not yet posted, or posted and refused and due again; delivered, its receiver answered 2xx; failed, its receiver's address is one webhooks may not reach, or a day of tries passed.
+	State WebhookDeliveryState `json:"state"`
+
+	// StatusCode What the receiver answered; absent when no answer came.
+	StatusCode *int `json:"statusCode,omitempty"`
 }
 
 // WebhookList defines model for WebhookList.
@@ -13310,7 +13334,7 @@ type ServerInterface interface {
 	// ListRepositoryWebhookEvents The repository's events of the kinds asked for, or only those of one of its branches, that happened after a cursor or since a time, oldest first, each as a webhook's post carries it, and with listOrganizationWebhookEvents' cursors. Takes what a repository's webhook of those kinds takes, repo.read on the repository and issues.read there for issue.changed and message.posted, checked on every read; 403 event.forbidden otherwise. No ETag, and waitSeconds waits for an event, as listOrganizationWebhookEvents.
 	// (GET /orgs/{org}/repos/{repo}/webhook-events)
 	ListRepositoryWebhookEvents(w http.ResponseWriter, r *http.Request, org Org, repo Repo, params ListRepositoryWebhookEventsParams)
-	// ListRepositoryWebhooks The repository's own webhooks, oldest first, never with their headers' values or their signing secrets; takes webhooks.manage on the repository. Each is read, changed and deleted under /orgs/{org}/webhooks/{webhookID}. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
+	// ListRepositoryWebhooks The repository's own webhooks, oldest first, each with how its last call went and since when it fails, never with their headers' values or their signing secrets; takes webhooks.manage on the repository. Each is read, changed and deleted under /orgs/{org}/webhooks/{webhookID}. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
 	// (GET /orgs/{org}/repos/{repo}/webhooks)
 	ListRepositoryWebhooks(w http.ResponseWriter, r *http.Request, org Org, repo Repo, params ListRepositoryWebhooksParams)
 	// CreateRepositoryWebhook Adds a webhook to the repository's settings, which Cobranch posts each event of the repository it names to, with a signing secret Cobranch generates, which the answer holds this once; takes webhooks.manage on the repository. It also takes reading what the webhook's events carry, repo.read where it lives and issues.read there for issue.changed and message.posted; 403 webhook.events_forbidden otherwise. Its posts are those of an organization's webhook (createWebhook), and so are its branches, issues and copied headers. A repository keeps at most 20 webhooks (409 webhook.too_many), and without a secrets key to seal with, the answer is 409 secrets_key.missing.
@@ -13406,7 +13430,7 @@ type ServerInterface interface {
 	// ListOrganizationWebhookEvents The organization's events of the kinds asked for, its repositories' among them, that happened after a cursor, oldest first, each as a webhook's post carries it: thin, with the IDs, names and URLs of what it happened to, which the caller reads through the API. Without a cursor it answers none and a cursor at now, from which the next read answers what happened since; with since in its place, it answers the events recorded since a minute before that time. Events are kept for a day: a cursor or a time older than that answers truncated, with no events and a cursor at now. Takes what an organization's webhook of those kinds takes, repo.read at the organization and issues.read there for issue.changed and message.posted, checked on every read; 403 event.forbidden otherwise. A read answers no ETag and takes no If-None-Match: its cursor moves on with every read, one that finds no events too, so no answer is ever the one the caller already holds. With a cursor or a time, and waitSeconds, a read that finds no events yet waits up to waitSeconds for one and answers it as soon as it is recorded, so a client follows the events by asking again with each answer's cursor.
 	// (GET /orgs/{org}/webhook-events)
 	ListOrganizationWebhookEvents(w http.ResponseWriter, r *http.Request, org Org, params ListOrganizationWebhookEventsParams)
-	// ListWebhooks The organization's own webhooks, which get its repositories' events too, oldest first, never with their headers' values or their signing secrets; takes webhooks.manage at the organization. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
+	// ListWebhooks The organization's own webhooks, which get its repositories' events too, oldest first, each with how its last call went and since when it fails, never with their headers' values or their signing secrets; takes webhooks.manage at the organization. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
 	// (GET /orgs/{org}/webhooks)
 	ListWebhooks(w http.ResponseWriter, r *http.Request, org Org, params ListWebhooksParams)
 	// CreateWebhook Adds a webhook to the organization's settings, which Cobranch posts each event it names to, of the organization and of every repository of it, with a signing secret Cobranch generates, which the answer holds this once; takes webhooks.manage at the organization. It also takes reading what the webhook's events carry, repo.read where it lives and issues.read there for issue.changed and message.posted; 403 webhook.events_forbidden otherwise. Each post is signed in X-Cobranch-Signature, sha256= and the hex HMAC-SHA256 of its body keyed with the signing secret, and names the event's kind in X-Cobranch-Event and the delivery in X-Cobranch-Delivery; the event's own id tells a repeat. The headers' values are sealed and never shown again. The receiver is an https URL, which Cobranch never posts to inside the cluster it runs in; a delivery whose receiver doesn't answer 2xx is tried again, after waits that double, for a day. An organization keeps at most 20 webhooks of its own (409 webhook.too_many), and without a secrets key to seal with, the answer is 409 secrets_key.missing. A webhook may watch only some branches and issues; it then gets only the events about one of them. A header may copy its value from another webhook's header of the same name, in any organization; that takes webhooks.manage where the other webhook lives.
@@ -74101,7 +74125,7 @@ type StrictServerInterface interface {
 	// ListRepositoryWebhookEvents The repository's events of the kinds asked for, or only those of one of its branches, that happened after a cursor or since a time, oldest first, each as a webhook's post carries it, and with listOrganizationWebhookEvents' cursors. Takes what a repository's webhook of those kinds takes, repo.read on the repository and issues.read there for issue.changed and message.posted, checked on every read; 403 event.forbidden otherwise. No ETag, and waitSeconds waits for an event, as listOrganizationWebhookEvents.
 	// (GET /orgs/{org}/repos/{repo}/webhook-events)
 	ListRepositoryWebhookEvents(ctx context.Context, request ListRepositoryWebhookEventsRequestObject) (ListRepositoryWebhookEventsResponseObject, error)
-	// ListRepositoryWebhooks The repository's own webhooks, oldest first, never with their headers' values or their signing secrets; takes webhooks.manage on the repository. Each is read, changed and deleted under /orgs/{org}/webhooks/{webhookID}. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
+	// ListRepositoryWebhooks The repository's own webhooks, oldest first, each with how its last call went and since when it fails, never with their headers' values or their signing secrets; takes webhooks.manage on the repository. Each is read, changed and deleted under /orgs/{org}/webhooks/{webhookID}. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
 	// (GET /orgs/{org}/repos/{repo}/webhooks)
 	ListRepositoryWebhooks(ctx context.Context, request ListRepositoryWebhooksRequestObject) (ListRepositoryWebhooksResponseObject, error)
 	// CreateRepositoryWebhook Adds a webhook to the repository's settings, which Cobranch posts each event of the repository it names to, with a signing secret Cobranch generates, which the answer holds this once; takes webhooks.manage on the repository. It also takes reading what the webhook's events carry, repo.read where it lives and issues.read there for issue.changed and message.posted; 403 webhook.events_forbidden otherwise. Its posts are those of an organization's webhook (createWebhook), and so are its branches, issues and copied headers. A repository keeps at most 20 webhooks (409 webhook.too_many), and without a secrets key to seal with, the answer is 409 secrets_key.missing.
@@ -74197,7 +74221,7 @@ type StrictServerInterface interface {
 	// ListOrganizationWebhookEvents The organization's events of the kinds asked for, its repositories' among them, that happened after a cursor, oldest first, each as a webhook's post carries it: thin, with the IDs, names and URLs of what it happened to, which the caller reads through the API. Without a cursor it answers none and a cursor at now, from which the next read answers what happened since; with since in its place, it answers the events recorded since a minute before that time. Events are kept for a day: a cursor or a time older than that answers truncated, with no events and a cursor at now. Takes what an organization's webhook of those kinds takes, repo.read at the organization and issues.read there for issue.changed and message.posted, checked on every read; 403 event.forbidden otherwise. A read answers no ETag and takes no If-None-Match: its cursor moves on with every read, one that finds no events too, so no answer is ever the one the caller already holds. With a cursor or a time, and waitSeconds, a read that finds no events yet waits up to waitSeconds for one and answers it as soon as it is recorded, so a client follows the events by asking again with each answer's cursor.
 	// (GET /orgs/{org}/webhook-events)
 	ListOrganizationWebhookEvents(ctx context.Context, request ListOrganizationWebhookEventsRequestObject) (ListOrganizationWebhookEventsResponseObject, error)
-	// ListWebhooks The organization's own webhooks, which get its repositories' events too, oldest first, never with their headers' values or their signing secrets; takes webhooks.manage at the organization. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
+	// ListWebhooks The organization's own webhooks, which get its repositories' events too, oldest first, each with how its last call went and since when it fails, never with their headers' values or their signing secrets; takes webhooks.manage at the organization. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
 	// (GET /orgs/{org}/webhooks)
 	ListWebhooks(ctx context.Context, request ListWebhooksRequestObject) (ListWebhooksResponseObject, error)
 	// CreateWebhook Adds a webhook to the organization's settings, which Cobranch posts each event it names to, of the organization and of every repository of it, with a signing secret Cobranch generates, which the answer holds this once; takes webhooks.manage at the organization. It also takes reading what the webhook's events carry, repo.read where it lives and issues.read there for issue.changed and message.posted; 403 webhook.events_forbidden otherwise. Each post is signed in X-Cobranch-Signature, sha256= and the hex HMAC-SHA256 of its body keyed with the signing secret, and names the event's kind in X-Cobranch-Event and the delivery in X-Cobranch-Delivery; the event's own id tells a repeat. The headers' values are sealed and never shown again. The receiver is an https URL, which Cobranch never posts to inside the cluster it runs in; a delivery whose receiver doesn't answer 2xx is tried again, after waits that double, for a day. An organization keeps at most 20 webhooks of its own (409 webhook.too_many), and without a secrets key to seal with, the answer is 409 secrets_key.missing. A webhook may watch only some branches and issues; it then gets only the events about one of them. A header may copy its value from another webhook's header of the same name, in any organization; that takes webhooks.manage where the other webhook lives.

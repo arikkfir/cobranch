@@ -2261,7 +2261,7 @@ paths:
   /orgs/{org}/webhooks:
     get:
       operationId: listWebhooks
-      summary: The organization's own webhooks, which get its repositories' events too, oldest first, never with their headers' values or their signing secrets; takes webhooks.manage at the organization. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
+      summary: The organization's own webhooks, which get its repositories' events too, oldest first, each with how its last call went and since when it fails, never with their headers' values or their signing secrets; takes webhooks.manage at the organization. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/ifNoneMatch"
@@ -7541,7 +7541,7 @@ paths:
   /orgs/{org}/repos/{repo}/webhooks:
     get:
       operationId: listRepositoryWebhooks
-      summary: The repository's own webhooks, oldest first, never with their headers' values or their signing secrets; takes webhooks.manage on the repository. Each is read, changed and deleted under /orgs/{org}/webhooks/{webhookID}. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
+      summary: The repository's own webhooks, oldest first, each with how its last call went and since when it fails, never with their headers' values or their signing secrets; takes webhooks.manage on the repository. Each is read, changed and deleted under /orgs/{org}/webhooks/{webhookID}. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/repo"
@@ -20521,6 +20521,37 @@ components:
         updatedAt:
           type: string
           format: date-time
+        lastDelivery:
+          $ref: "#/components/schemas/WebhookLastDelivery"
+        failingSince:
+          type: string
+          format: date-time
+          description: >-
+            When the oldest event that failed since the last one delivered was queued, in a list of webhooks; absent
+            unless its last call failed.
+    WebhookLastDelivery:
+      type: object
+      description: >-
+        How a webhook's last call went, in a list of webhooks: the delivery of its newest event that was tried; absent
+        when it was never called, and from a webhook read alone, whose listWebhookDeliveries says it.
+      required: [state, attemptedAt]
+      properties:
+        state:
+          $ref: "#/components/schemas/WebhookDeliveryState"
+        dueAt:
+          type: string
+          format: date-time
+          description: When a pending delivery is tried next.
+        attemptedAt:
+          type: string
+          format: date-time
+          description: When the receiver was called.
+        statusCode:
+          type: integer
+          description: What the receiver answered; absent when no answer came.
+        reason:
+          type: string
+          description: Why the call failed; absent when it didn't.
     WebhookList:
       type: object
       required: [webhooks]

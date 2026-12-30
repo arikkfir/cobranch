@@ -377,9 +377,9 @@ var organizationTools = []Tool{
 // routine's API trigger, and read how each post went.
 var webhookTools = []Tool{
 	{Name: "list_webhooks", Operation: "listWebhooks",
-		Description: "An organization's own webhooks, which get its repositories' events too; never their headers' values or signing secrets. Takes webhooks.manage."},
+		Description: "An organization's own webhooks, which get its repositories' events too, each with how its last call went and since when it fails; never their headers' values or signing secrets. Takes webhooks.manage."},
 	{Name: "list_repository_webhooks", Operation: "listRepositoryWebhooks",
-		Description: "A repository's own webhooks; never their headers' values or signing secrets. Takes webhooks.manage on the repository."},
+		Description: "A repository's own webhooks, each with how its last call went and since when it fails; never their headers' values or signing secrets. Takes webhooks.manage on the repository."},
 	{Name: "create_webhook", Operation: "createWebhook",
 		Description: "Adds a webhook to an organization: Cobranch posts each event of the kinds it names, its repositories' included, to its URL, signed, and tries a refused post again for a day. Answers its signing secret, this once. With bodyFormat text the post is {\"text\": <the event's JSON>}, as a Claude routine's API trigger reads it; put the trigger's token in headers as Authorization, and its anthropic-version and anthropic-beta too. branches and issues make it watch only those: it then gets only the events about one of them, including main's run and delivery of the commit a watched branch's merge made. An organization's webhook matches a branch name in every repository. A header with fromWebhookID instead of a value copies the value of that webhook's header of the same name, from any organization where the caller holds webhooks.manage; no answer shows it. Takes webhooks.manage, and reading what its events carry: repo.read, and issues.read for issue.changed and message.posted."},
 	{Name: "create_repository_webhook", Operation: "createRepositoryWebhook",

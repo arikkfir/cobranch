@@ -233,7 +233,7 @@ Making an agent takes `agents.create`, and changing one `org.principals.manage`;
 
 | Tool | What it does |
 | --- | --- |
-| `list_webhooks`, `list_repository_webhooks`, `get_webhook` | An organization's or a repository's webhooks; one of them. Never a signing secret or a header's value |
+| `list_webhooks`, `list_repository_webhooks`, `get_webhook` | An organization's or a repository's webhooks, each with how its last call went and since when it fails; one of them. Never a signing secret or a header's value |
 | `create_webhook`, `create_repository_webhook` | Adds a webhook, and answers its signing secret, this once |
 | `replace_webhook`, `delete_webhook` | Changes a webhook, keeping a header's value where the header is given without one; deletes it |
 | `replace_webhook_signing_secret` | Replaces a webhook's signing secret, and answers the new one, this once |
