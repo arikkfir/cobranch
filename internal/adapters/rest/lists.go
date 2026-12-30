@@ -27,8 +27,9 @@ func listWait(wait *WaitForChange, tag *IfNoneMatch) (time.Duration, error) {
 // readList answers a list that a client may follow: read now when waits is zero, and otherwise followed until it
 // differs from the one the caller holds, or until waits passes, when it answers the list unchanged. A follower that
 // stops before then (its read failed, or found the list gone) answers what a read answers now, an issue deleted
-// meanwhile its 404. answer makes a list the response and says whether it is the one the caller holds (304). The
-// Console follows its live lists this way, asking again with each answer's ETag.
+// meanwhile its 404, and so does one too slow to send a list before waits passes. answer makes a list the response and
+// says whether it is the one the caller holds (304). The Console follows its live lists this way, asking again with
+// each answer's ETag.
 func readList[T, R any](ctx context.Context, waits time.Duration, read func(context.Context) (T, error),
 	follow func(context.Context) (<-chan T, error), answer func(T) (R, bool, error)) (R, error) {
 	var none R
@@ -46,18 +47,21 @@ func readList[T, R any](ctx context.Context, waits time.Duration, read func(cont
 	following, cancel := context.WithTimeout(ctx, waits)
 	defer cancel()
 	lists, err := follow(following)
-	if err != nil {
+	switch {
+	case err != nil && following.Err() != nil:
+		return now()
+	case err != nil:
 		return none, err
 	}
-	last := none
+	last, sent := none, false
 	for list := range lists {
 		out, same, err := answer(list)
 		if err != nil || !same {
 			return out, err
 		}
-		last = out
+		last, sent = out, true
 	}
-	if following.Err() == nil {
+	if following.Err() == nil || !sent {
 		return now()
 	}
 	if err := ctx.Err(); err != nil {
