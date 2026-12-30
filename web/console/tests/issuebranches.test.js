@@ -14,9 +14,9 @@ const { body } = document, website = { id: "r1", slug: "website" }, infra = { id
 const issue = { id: "i2", identifier: "ACME-2", number: 2, title: "Fix the footer", status: "todo", repository: website };
 const writer = ["issues.read", "issues.write"], reader = ["issues.read"];
 // page is what the issue's page hands its branches, for a viewer who holds permissions, a member unless isMember is false.
-function page(permissions, { isMember = true, ...changes } = {}) {
+function page(permissions, { isMember = true, repositories = [infra, website], ...changes } = {}) {
   const heard = { refreshedCount: 0, failures: [] };
-  return { heard, org: { id: "o1", slug: "acme", name: "Acme", viewerPermissions: isMember ? ["org.read"] : [] }, issue: { ...issue, ...changes }, can: (p) => permissions.includes(p), choices: { repositories: [infra, website] },
+  return { heard, org: { id: "o1", slug: "acme", name: "Acme", viewerPermissions: isMember ? ["org.read"] : [] }, issue: { ...issue, ...changes }, can: (p) => permissions.includes(p), choices: { repositories },
     path: "/orgs/acme/issues/2", refresh: () => { heard.refreshedCount++; }, fail: (err) => heard.failures.push(err.message) };
 }
 const stops = (review) => ({ at: "review", push: { state: "done" }, checks: { state: "done", passedCount: 1, requiredCount: 1, requiredPassedCount: 1, failedNames: [] }, preview: { state: "skipped" }, review: { approvalCount: 0, requiredCount: 1, openThreadCount: 0, ...review },
@@ -57,10 +57,17 @@ test("without a branch, the page says how one is linked", async (t) => {
   const cases = [
     { name: "a writer", page: page(writer), says: "No branch yet. Push one whose name holds acme-2, write “Part of ACME-2” in a branch’s description, or link one here." },
     { name: "a reader", page: page(reader), says: "No branch yet. Push one whose name holds acme-2, or write “Part of ACME-2” in a branch’s description." },
+    { name: "a writer of the issue alone, who reads no repository", page: page(writer, { repositories: [], repository: null }), says: "No branch yet. Push one whose name holds acme-2, or write “Part of ACME-2” in a branch’s description." },
     { name: "a visitor", page: page(reader, { isMember: false }), says: "No branch yet." },
     { name: "one that closed", page: page(writer, { status: "canceled" }), says: "No branch." },
   ];
-  for (const c of cases) await t.test(c.name, () => assert.deepEqual(textsOf(branchesOnPage(c.page, []), ".issue-branches-none"), [c.says]));
+  for (const c of cases) {
+    await t.test(c.name, () => {
+      const el = branchesOnPage(c.page, []);
+      assert.deepEqual(textsOf(el, ".issue-branches-none"), [c.says]);
+      assert.equal(!!buttonNamed(el, "Link a branch"), c.page.can("issues.write") && c.page.choices.repositories.length > 0);
+    });
+  }
 });
 
 test("a writer takes a branch off, and hears why it stays", async () => {

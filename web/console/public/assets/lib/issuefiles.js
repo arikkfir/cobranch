@@ -147,13 +147,14 @@ export async function addFiles(org, number, files) {
   const { issue, repositories } = await readForQuestion(org, number);
   const waiting = [...files], added = [], closed = new AbortController(), list = h("div", {});
   const { el, open } = question(issue, repositories, files.length, "Only me, until I share " + (files.length > 1 ? "them" : "it"));
+  let sending = null; // the one that is on its way: none is left out until it is there or was refused
   const leaveOut = (file) => {
     waiting.splice(waiting.indexOf(file), 1);
     if (waiting.length) return showWaiting();
     dialog.close();
   };
-  // showWaiting lists the files that wait, sending the one that is on its way, if any.
-  const showWaiting = (sending = null) => list.replaceChildren(well(listOf(waiting.map((file) => listRow({ lead: icon("file"), title: file.name, code: true, meta: file === sending ? "Adding it\u2026" : size(file.size) },
+  // showWaiting lists the files that wait.
+  const showWaiting = () => list.replaceChildren(well(listOf(waiting.map((file) => listRow({ lead: icon("file"), title: file.name, code: true, meta: file === sending ? "Adding it\u2026" : size(file.size) },
     sending ? null : iconButton("x", "Leave out " + file.name, { title: "Leave it out", onclick: () => leaveOut(file) }))), { flush: true })));
   showWaiting();
   const send = (file) => api("POST", "/orgs/" + org.slug + "/issues/" + number + "/files?" + new URLSearchParams({ name: file.name, openToReaders: open() }), file,
@@ -161,13 +162,16 @@ export async function addFiles(org, number, files) {
   const submit = async () => {
     try {
       while (waiting.length) {
-        showWaiting(waiting[0]);
-        added.push(await send(waiting[0]));
+        [sending] = waiting;
+        showWaiting();
+        added.push(await send(sending));
         waiting.shift();
       }
     } catch (err) {
+      const refused = sending;
+      sending = null;
       showWaiting();
-      throw Object.assign(err, { title: waiting[0].name + " wasn\u2019t added", message: sentences(sentence(err.message),
+      throw Object.assign(err, { title: refused.name + " wasn\u2019t added", message: sentences(sentence(err.message),
         added.length ? andList(added.map((a) => a.title)) + (added.length > 1 ? " are" : " is") + " on " + issue.identifier + "." : null) });
     }
   };

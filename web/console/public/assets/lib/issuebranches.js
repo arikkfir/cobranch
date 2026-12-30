@@ -22,20 +22,20 @@ const countOfBranches = ({ length }) => length + (length === 1 ? " branch" : " b
 const branchesDo = (branches) => (branches.length && branches.every((b) => b.verb !== "fixes") ? "Worked on by" : "Fixed by");
 
 // branchesOnPage are the branches linked to page's issue, under how many there are, or how to link one. Whoever has
-// issues.write links another here.
+// issues.write links another here, where they read a repository to link one of.
 export function branchesOnPage(page, branches) {
-  const isWriter = page.can("issues.write");
+  const isLinker = page.can("issues.write") && page.choices.repositories.length > 0;
   return h("section", { class: "issue-branches" },
     h("header", { class: "issue-branches-head" }, h("h2", { class: "issue-branches-title" }, branchesDo(branches) + (branches.length ? " " + countOfBranches(branches) : "")),
-      isWriter ? ghostButton("Link a branch", { size: "xs", glyph: "plus", onclick: () => linkBranch(page, branches) }) : null),
-    branches.length ? h("ul", { class: "issue-branch-rows" }, branches.map((b) => branchRow(page, b))) : h("p", { class: "issue-branches-none" }, noBranch(page, isWriter)));
+      isLinker ? ghostButton("Link a branch", { size: "xs", glyph: "plus", onclick: () => linkBranch(page, branches) }) : null),
+    branches.length ? h("ul", { class: "issue-branch-rows" }, branches.map((b) => branchRow(page, b))) : h("p", { class: "issue-branches-none" }, noBranch(page, isLinker)));
 }
 
 // noBranch says that no branch works on page's issue, and, while it is open and to a member, how one is linked to it.
-function noBranch({ org, issue }, isWriter) {
+function noBranch({ org, issue }, isLinker) {
   if (closedStatuses.includes(issue.status)) return "No branch.";
   const key = issue.identifier, named = "Push one whose name holds " + key.toLowerCase(), written = "write \u201cPart of " + key + "\u201d in a branch\u2019s description";
-  return "No branch yet." + (visiting(org) ? "" : " " + named + (isWriter ? ", " + written + ", or link one here." : ", or " + written + "."));
+  return "No branch yet." + (visiting(org) ? "" : " " + named + (isLinker ? ", " + written + ", or link one here." : ", or " + written + "."));
 }
 
 const branchPath = (org, repository, name) => "/orgs/" + org.slug + "/repos/" + repository.slug + "/branches/" + encodeURIComponent(name) + "/issues/";

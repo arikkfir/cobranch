@@ -21,11 +21,11 @@ globalThis.addEventListener = globalThis.removeEventListener = () => {};
 globalThis.setInterval = () => 0;
 
 let calls = []; // the REST API's calls that change something: their methods, paths, bodies and If-Match
-let answers = {}; // what the API answers a call, by its method and path: a value, or a problem with its status
+let answers = {}; // what the API answers a call, by its method and path: a value, or a promise of one, or a problem with its status
 globalThis.fetch = async (url, { method = "GET", body: sent, headers = {} } = {}) => {
   const { pathname, search } = new URL(url, "http://console.test");
   if (method !== "GET") calls.push([method, pathname + search, sent instanceof Blob ? await sent.text() : sent && JSON.parse(sent), headers["If-Match"]].filter((x) => x !== undefined));
-  const answer = answers[method + " " + pathname + search] ?? answers[method + " " + pathname];
+  const answer = await (answers[method + " " + pathname + search] ?? answers[method + " " + pathname]);
   const status = answer?.status || (answer === undefined ? 404 : 200);
   return { status, ok: status < 400, statusText: "Not Found", headers: { get: () => null }, json: async () => answer };
 };
@@ -223,6 +223,27 @@ test("files are added once the viewer says who may open them", async (t) => {
     await submit(dialog);
     assert.deepEqual((await adding).map((a) => a.title), ["a.png", "b.log"]);
     assert.equal(calls.length, 3);
+  });
+  await t.test("one left out isn't sent, and none is left out while one is on its way", async () => {
+    calls = [];
+    let answerFirst;
+    const sentTo = (name) => "POST " + api + "/files?name=" + name + "&openToReaders=true";
+    answers = { ...readable("private"), [sentTo("a.png")]: new Promise((resolve) => { answerFirst = resolve; }), [sentTo("c.log")]: added("c.log", "a3") };
+    const adding = addFiles(org, 2, [png, log, new File(["3 B"], "c.log")]);
+    await settled();
+    const dialog = body.children.at(-1), leaves = () => all(dialog).filter((x) => x.getAttribute("aria-label")?.startsWith("Leave out")).map((x) => x.getAttribute("aria-label"));
+    buttonNamed(dialog, "Leave out b.log").click();
+    assert.deepEqual(leaves(), ["Leave out a.png", "Leave out c.log"]);
+    pick(dialog, "true");
+    await submit(dialog);
+    assert.deepEqual(leaves(), []);
+    answerFirst({ status: 413, detail: "it is too large" });
+    await settled();
+    assert.ok(dialog.textContent.includes("a.png wasn\u2019t added"), dialog.textContent);
+    buttonNamed(dialog, "Leave out a.png").click();
+    await submit(dialog);
+    assert.deepEqual((await adding).map((a) => a.title), ["c.log"]);
+    assert.deepEqual(calls.map(([, path]) => path.match(/name=([^&]*)/)[1]), ["a.png", "c.log"]);
   });
   await t.test("cancel adds nothing", async () => {
     calls = [];

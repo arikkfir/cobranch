@@ -78,6 +78,8 @@ test("issueSentence", async (t) => {
     { name: "after a dropped try", status: "in_progress", events: [started], branches: [branchOf("active", second), branchOf("abandoned")], want: "info: *In progress.* [cli#88] has no review yet." },
     { name: "back, because of its branch", status: "in_progress", events: [started, reviewed, merged, moved("merged", "in_progress", 6, "pushed")], branches: [branchOf("active")],
       want: "info: *Back in progress since yesterday,* because [#412] got new commits after its merge. They need a review of their own." },
+    { name: "back, because of a push during its review", status: "in_progress", events: [started, reviewed, moved("in_review", "in_progress", 6, "pushed")], branches: [branchOf("active")],
+      want: "info: *Back in progress since yesterday,* because [#412] got new commits. They need a review of their own." },
     { name: "back, because of a branch linked since", status: "in_progress", events: [started, reviewed, moved("in_review", "in_progress", 5, "linked")], branches: [branchOf("active"), branchOf("reviewed", second)],
       want: "info: *Back in progress since Nov 5,* because [#412] was linked to it. One of its two branches has no review yet. An issue is as far as its slowest branch." },
     { name: "back, because of a branch it lost, and blocked", status: "in_progress", more: blocked, events: [reviewed, { ...moved("in_review", "in_progress", 5, "unlinked"), cause: { event: "unlinked" } }], branches: [branchOf("active")],

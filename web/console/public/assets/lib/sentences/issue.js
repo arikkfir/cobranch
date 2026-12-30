@@ -121,15 +121,15 @@ function putThere(issue, branches, { move }) {
 
 // causes say what a branch did that moved its issue back, after its number, and followUps what follows from that, where the
 // branches don't say it themselves.
-const causes = { linked: " was linked to it", unlinked: " was unlinked from it", verb_changed: " does something else for it now", pushed: " got new commits after its merge", reviewed: " got a review",
+const causes = { linked: " was linked to it", unlinked: " was unlinked from it", verb_changed: " does something else for it now", pushed: " got new commits", reviewed: " got a review",
   merged: " merged", delivered: " was delivered", archived: " was archived", restored: " was restored" };
 const followUps = { pushed: ["they need a review of their own."] };
 
 // movedBack says which branch moved an issue back and how, none where a person did.
-function movedBack(issue, branches, { cause }) {
+function movedBack(issue, branches, { from, move: { cause } }) {
   if (!cause) return null;
   const b = branches.find((one) => one.name === cause.branch && one.repository.slug === cause.repository);
-  return [b ? numberOf(issue, b) : cause.branch ? cause.repository + "/" + cause.branch : "a branch of a repository you don’t read", causes[cause.event] ?? " changed"];
+  return [b ? numberOf(issue, b) : cause.branch ? cause.repository + "/" + cause.branch : "a branch of a repository you don’t read", (causes[cause.event] ?? " changed") + (cause.event === "pushed" && ["merged", "delivered"].includes(from) ? " after its merge" : "")];
 }
 
 // sentenceOf is parts, each words or { words } with what they open, as a sentence of its own: it starts with a capital.
@@ -162,7 +162,7 @@ export function issueSentence(issue, { history, branches, relations }, now = new
         rest: [other ? "which is " + standsAs[other.status] + ". " : "", "Without that relation, it goes back to the backlog."] };
     }
     case "canceled": {
-      const furthest = Math.max(...history.map((h) => placeOf(h.status))), cause = current.move && movedBack(issue, branches, current.move);
+      const furthest = Math.max(...history.map((h) => placeOf(h.status))), cause = current.move && movedBack(issue, branches, current);
       return { tone, lead: ["Canceled " + atWhen(current.at, now) + (cause ? "," : current.move && by ? "" : ".")], rest: [...(cause ? ["because ", ...cause, ". "] : current.move && by ? ["by " + by + ". "] : []),
         furthest > 0 ? "It got as far as " + issueStatuses[way[furthest]].word + "." : furthest === 0 ? "It never left the backlog." : ""] };
     }
@@ -173,7 +173,7 @@ export function issueSentence(issue, { history, branches, relations }, now = new
         + (working.length ? " " + nextStepOf(working) : "")] };
     }
   }
-  const isBack = placeOf(current.from) > placeOf(status) && status in backLeads, back = isBack && movedBack(issue, branches, current.move);
+  const isBack = placeOf(current.from) > placeOf(status) && status in backLeads, back = isBack && movedBack(issue, branches, current);
   const blockers = status === "merged" ? [] : blockersOf(issue), working = atWork(branches);
   const lead = isBack ? backLeads[status] + " since " + sinceDay(current.at, now) : leads[status];
   const isByHand = issue.statusOrigin === "hand" && (working.length ? stageStatus(working) !== status : ["in_review", "merged"].includes(status));
