@@ -41,7 +41,7 @@ const newOrganization = () => menuItem("Create or join an organization", { glyph
 const organizationRows = (isPhone) => [organizationChoice("Acme", { current: true }), organizationChoice("Globex Labs"), menuDivider(), isPhone === true ? menuItem("Artifacts", { glyph: "file" }) : null, menuItem("The month in numbers", { glyph: "activity" }),
   menuItem("Activity", { glyph: "history" }), menuItem("Conversation", { glyph: "message-square" }), menuItem("Settings", { glyph: "settings" }), menuItem("Members", { glyph: "users", tail: "6" }), menuDivider(), newOrganization()];
 const themes = [["light", "sun", "Light"], ["dark", "moon", "Dark"], ["system", "monitor", "System"]].map(([value, glyph, name]) => ({ value, glyph, title: name, "aria-label": name }));
-const accountRows = () => [menuHeading("Olivia Owner · olivia@example.com"), menuItem("Account", { glyph: "user" }), menuItem("Connected apps", { glyph: "plug" }), menuItem("SSH keys and tokens", { glyph: "key-round" }), menuItem("Preferences", { glyph: "settings" }),
+const accountRows = () => [menuHeading("Olivia Owner · olivia@example.com"), menuItem("Account", { glyph: "user" }), menuItem("Connected apps", { glyph: "plug" }), menuItem("SSH keys", { glyph: "key-round" }), menuItem("Preferences", { glyph: "settings" }),
   menuDivider(), menuSetting("Theme", segmentedControl("Theme, a specimen", themes, "system", () => {}, { size: "s" })), menuDivider(), menuItem("Your page", { glyph: "user", tail: "@olivia" }), menuItem("Sign out", { glyph: "log-out" }), menuDivider(), menuNote("Cobranch is a Kfirs project")];
 
 // The island's parts: who sees it, and its places, whose menus hold what they do when filled.

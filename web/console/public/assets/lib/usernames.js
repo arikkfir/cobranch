@@ -32,7 +32,7 @@ export function usernameField({ label = "Username", value = "", own = null, ownH
       return verdict.ok;
     }, (err) => {
       if (box.value.trim() !== typed) return ask();
-      say({ ok: false, help: "Couldn't check " + typed + ": " + err.message });
+      say({ ok: false, help: "Couldn’t check " + typed + ": " + err.message });
       return false;
     });
   };

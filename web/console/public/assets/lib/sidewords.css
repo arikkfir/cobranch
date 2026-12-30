@@ -1,0 +1,6 @@
+/* Words that stand at a row's end, or on a phone after its meta (lib/sidewords.js). Layout only. */
+.side-words-phone { display: none; }
+@media screen and (max-width: 767px) {
+  .side-words { display: none; }
+  .side-words-phone { display: inline; }
+}

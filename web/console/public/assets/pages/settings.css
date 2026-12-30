@@ -1,7 +1,0 @@
-/* Account and Preferences (pages/settings.js): their frames laid out as the Figma file's Account and Preferences
-   screens lay them out. Layout only; every component on them is drawn by components.css or ui/. */
-/* The switch from the organization's settings stands over the page's header. */
-.settings-own { display: grid; gap: var(--space-24); }
-/* A token's notice gives half of its line to the token, for the whole of it to show. */
-.account-token { flex: 1; }
-@media screen and (max-width: 767px) { .account-token { flex-basis: 100%; } }

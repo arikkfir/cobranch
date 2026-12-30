@@ -9080,7 +9080,7 @@ type RepositorySettingsSummary struct {
 	// Access The people, agents and API keys that hold a role which reaches a repository, there or at its organization. Its jobs, delivery targets and mirrors, which may hold Secret reader there, aren't counted.
 	Access AccessSummary `json:"access"`
 
-	// ArchivePolicy When Cobranch archives its branches by itself; absent while main's /cobranch.yaml doesn't parse.
+	// ArchivePolicy When Cobranch archives its branches by itself; absent before the first push to main, and while main's /cobranch.yaml doesn't parse.
 	ArchivePolicy *ArchivePolicy `json:"archivePolicy,omitempty"`
 
 	// Mirrors A repository's mirrors, but those being deleted.
