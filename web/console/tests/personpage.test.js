@@ -3,7 +3,7 @@
 // is redirects.test.js's. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, mock, test } from "node:test";
-import { answers, app, change, settled, statuses } from "./support/shell.js";
+import { answers, app, change, hold, settled, statuses } from "./support/shell.js";
 
 const { h } = await import("../public/assets/lib/dom.js");
 const { setConfig, setMe } = await import("../public/assets/lib/state.js");
@@ -133,6 +133,31 @@ test("it draws again once what it shows changed, and asks about three lists at a
     mock.timers.tick(250);
     await done();
     assert.deepEqual(rows().map(([name]) => name), ["feature/421 #421"]);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("a change that arrived before Show more doesn't take away what it brought", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    Object.assign(answers, { "/orgs/acme/today": today(moving(9, 40)), "/orgs/acme/today/2": today(moving(8, 30)) });
+    links["/orgs/acme/today"] = "2";
+    const done = async (millis = 0) => { mock.timers.tick(millis); for (let i = 0; i < 40; i++) await Promise.resolve(); };
+    const drawn = drawNoa();
+    await done();
+    await drawn;
+    await done();
+    assert.ok(change("/orgs/acme/today"));
+    await done();
+    const release = hold("/orgs/acme/today", 1);
+    await done(250);
+    main.querySelector(".person-moving > div > button").click();
+    await done();
+    assert.equal(rows().length, 2, "what Show more brought");
+    release();
+    await done();
+    assert.deepEqual(rows().map(([name]) => name), ["feature/9 #9", "feature/8 #8"]);
   } finally {
     mock.timers.reset();
   }

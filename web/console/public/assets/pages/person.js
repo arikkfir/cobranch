@@ -43,19 +43,26 @@ function nobody(username) {
 }
 
 // showPerson draws the page of person p: who they are, over what they have moving in each organization of theirs that the
-// viewer reads, beside those. It follows what it read while it shows. pageCount is how many pages of each list the viewer
-// asked for.
-async function showPerson(main, p, pageCount = 1) {
-  const isViewer = p.id === me.id, works = await Promise.all(p.organizations.map((org) => workOf(org, p, pageCount)));
-  const drawn = h("div", { class: "person" }, topOf(p, works, isViewer), h("div", { class: "person-columns" }, movingPart(main, p, works, { isViewer, pageCount }), organizationsPart(p, isViewer)));
+// viewer reads, beside those. It follows what it read while it shows. shown is what every draw of the page shares: pageCount,
+// how many pages of each list the viewer asked for.
+async function showPerson(main, p, shown = { pageCount: 1 }) {
+  const isViewer = p.id === me.id, works = await worksOf(p, shown);
+  const drawn = h("div", { class: "person" }, topOf(p, works, isViewer), h("div", { class: "person-columns" }, movingPart(main, p, works, { isViewer, shown }), organizationsPart(p, isViewer)));
   replaceKeeping(main, [drawn]);
   const still = () => drawn.isConnected;
-  followLists(works.flatMap((work) => work.follow), still, () => drawAgain(() => showPerson(main, p, pageCount), still), { heldCount: followedCount });
+  followLists(works.flatMap((work) => work.follow), still, () => drawAgain(() => showPerson(main, p, shown), still), { heldCount: followedCount });
 }
 
 // followedCount is how many lists the page asks about at a time, however many organizations it is of: a page may hold three
 // requests open.
 const followedCount = 3;
+
+// worksOf reads what p has moving in each organization, and once more where the viewer asked for more pages meanwhile, so
+// that a draw which a change began before doesn't take away what Show more brought.
+async function worksOf(p, shown) {
+  const { pageCount } = shown, works = await Promise.all(p.organizations.map((org) => workOf(org, p, pageCount)));
+  return pageCount < shown.pageCount ? worksOf(p, shown) : works;
+}
 
 // workOf reads what p has moving in org: their branches, and their open issues, those furthest on first, or null for a viewer
 // who reads none; needCount is how many of their branches wait for the viewer.
@@ -95,12 +102,13 @@ const byNeed = (a, b) => needOrder.indexOf(a.need) - needOrder.indexOf(b.need) |
 
 // movingPart is what p has moving: their branches, those that wait for the viewer first, as the API orders them in one
 // organization, then their open issues, or that there is nothing, over a note on who reads it.
-function movingPart(main, p, works, { isViewer, pageCount }) {
+function movingPart(main, p, works, { isViewer, shown }) {
   const branches = works.flatMap(({ org, branches }) => branches.map((moved) => ({ ...moved, org }))).sort(byNeed), issues = works.flatMap(({ org, issues }) => (issues ?? []).map((issue) => ({ issue, org })));
   const { el: failed, fail } = failure();
   const more = works.some((work) => work.hasMore) ? secondaryButton("Show more", { size: "m", "data-key": "more", onclick: () => {
     showBusy(more);
-    showPerson(main, p, pageCount + 1).catch((err) => { showReady(more); fail(err); });
+    shown.pageCount++;
+    showPerson(main, p, shown).catch((err) => { shown.pageCount--; showReady(more); fail(err); });
   } }) : null;
   const rows = [...branches.map((moved) => branchRow(moved, works.length > 1)), ...issues.map(({ issue, org }) => issueRow(org, issue, p, isViewer))];
   const [title, text] = nothingMoving(p.displayName, isViewer, works.every(({ issues }) => issues));
