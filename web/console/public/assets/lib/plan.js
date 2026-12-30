@@ -23,11 +23,11 @@ export async function answerPlan(drivePath, plan, answer, body) {
   return send().catch((err) => (err.code === "drive.changed" ? send() : Promise.reject(err)));
 }
 
-// answerWords are the words on the button that opens the form of an answer to a plan, open, and on those that send it: approve, with
-// a yes, and ask, as what should change. Once the plan's message was deleted, isGone, nobody can read what they would approve, so
-// there is only another plan to ask for.
-export const answerWords = (isGone) => (isGone ? { open: "Ask for another plan", ask: "Ask for another plan" }
-  : { open: "Answer or ask for changes", approve: "Approve with answers", ask: "Ask for changes" });
+// answerWords are the words on the button that opens the form of an answer to a plan, open, or openShort at a phone's foot, and on
+// those that send it: approve, with a yes, and ask, as what should change. Once the plan's message was deleted, isGone, nobody can
+// read what they would approve, so there is only another plan to ask for.
+export const answerWords = (isGone) => (isGone ? { open: "Ask for another plan", openShort: "Ask for another plan", ask: "Ask for another plan" }
+  : { open: "Answer or ask for changes", openShort: "Answer or change", approve: "Approve with answers", ask: "Ask for changes" });
 
 // answerField is what the form's words are written in. answerSenders are the buttons that send it, of size, and answerOf is what
 // the one that did, by the form's submit event e, sends.
@@ -95,11 +95,10 @@ export function planAnswers(path, { answers, takeFiles, signal, changed = () => 
   const waiting = (slot, plan) => {
     const isGone = Boolean(slot.message.deletedAt);
     slot.open = () => {
-      const written = slot.el.querySelector("textarea");
-      if (written) return written.focus();
-      const form = answering(slot, plan, isGone, () => form.replaceWith(actions));
-      actions.replaceWith(form);
+      const written = slot.el.querySelector("form"), form = written ?? answering(slot, plan, isGone, () => form.replaceWith(actions));
+      if (!written) actions.replaceWith(form);
       form.querySelector("textarea").focus();
+      form.scrollIntoView({ block: "nearest" }); // what sends it too
     };
     const actions = h("div", { class: "plan-answer-actions" },
       isGone ? null : primaryButton("Approve", { size: "xs", onclick: (e) => send(slot, plan, e.currentTarget, "approve") }),

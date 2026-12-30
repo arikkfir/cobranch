@@ -30,7 +30,7 @@ Object.assign(globalThis, { window: globalThis, location: new URL("https://cobra
   ResizeObserver: class { observe() {} disconnect() {} },
   // HTMLTextAreaElement keeps what is written, as lib/codemarks.js reads it.
   HTMLTextAreaElement: class { get value() { return this.text ?? this.defaultValue; } set value(text) { this.text = text; } }, requestAnimationFrame: () => 0, getComputedStyle: () => ({}) });
-Object.assign(document.body.constructor.prototype, { setSelectionRange() {}, scrollIntoView() {}, requestSubmit(submitter = null) { this.dispatchEvent({ type: "submit", submitter, preventDefault() {} }); } });
+Object.assign(document.body.constructor.prototype, { setSelectionRange() {}, requestSubmit(submitter = null) { this.dispatchEvent({ type: "submit", submitter, preventDefault() {} }); } });
 
 // tellWindow has the window's listeners hear event.
 export const tellWindow = (event) => windowListeners.filter(({ type, signal }) => type === event.type && !signal?.aborted).forEach(({ listener }) => listener(event));

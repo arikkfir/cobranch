@@ -24,6 +24,7 @@ class Element {
   querySelector(tag) { return this.querySelectorAll(tag)[0] || null; }
   querySelectorAll(tag) { return all(this).filter((el) => el !== this && el.tagName === tag); }
   focus() { focused = this; }
+  scrollIntoView() {}
 }
 const all = (el) => (el instanceof Element ? [el, ...el.children.flatMap(all)] : []);
 const textOf = (el) => (el instanceof Element ? el.textContent + el.children.map(textOf).join("") : String(el));

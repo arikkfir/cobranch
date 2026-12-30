@@ -43,11 +43,11 @@ beforeEach(() => {
 test("a plan that waits shows what it says and what the viewer may do with it", async (t) => {
   const before = { ...waiting, state: "changes_asked", answeredBy: noa, answeredAt: at, request: "Leave the button." }, second = { ...waiting, number: 2, messageID: "m2" };
   const cases = [
-    { name: "for whoever may answer it", title: "Plan 1 waits for a yes", buttons: ["Approve", "Answer or ask for changes"], says: /What I will do.*The plan binds it/, phone: ["Approve", "Answer or ask for changes"] },
+    { name: "for whoever may answer it", title: "Plan 1 waits for a yes", buttons: ["Approve", "Answer or ask for changes"], says: /What I will do.*The plan binds it/, phone: ["Approve", "Answer or change"] },
     { name: "for a reader", permissions: [], title: "Plan 1 waits for a yes", buttons: [], says: /Whoever may give agents work here can say yes/, phone: null },
-    { name: "while its agent is paused", drive: driveOf({ pausedAt: at, pausedBy: dana }), title: "Plan 1 waits for a yes", buttons: ["Approve", "Answer or ask for changes"], says: /Builder starts on it once someone resumes it/, phone: ["Approve", "Answer or ask for changes"] },
+    { name: "while its agent is paused", drive: driveOf({ pausedAt: at, pausedBy: dana }), title: "Plan 1 waits for a yes", buttons: ["Approve", "Answer or ask for changes"], says: /Builder starts on it once someone resumes it/, phone: ["Approve", "Answer or change"] },
     { name: "whose message was deleted", drive: driveOf({ plans: [{ ...waiting, body: "" }] }), message: null, title: "Plan 1 waits, and nobody can read it", buttons: ["Ask for another plan"], says: /there is nothing to say yes to/, phone: ["Ask for another plan"] },
-    { name: "the second, over what was asked of the first", drive: driveOf({ plans: [before, second] }), title: "Plan 2 waits for a yes", buttons: ["Approve", "Answer or ask for changes"], says: /Noa asked for changes to plan 1 .*Leave the button\..*What I will do/, phone: ["Approve", "Answer or ask for changes"] },
+    { name: "the second, over what was asked of the first", drive: driveOf({ plans: [before, second] }), title: "Plan 2 waits for a yes", buttons: ["Approve", "Answer or ask for changes"], says: /Noa asked for changes to plan 1 .*Leave the button\..*What I will do/, phone: ["Approve", "Answer or change"] },
   ];
   for (const c of cases) {
     await t.test(c.name, () => {
@@ -175,7 +175,7 @@ test("the viewer's own answer is never somebody else's", async () => {
 async function writesOnPhone(actions, words, how = "Ask for changes") {
   const foot = document.createElement("div");
   foot.append(...actions);
-  press(foot, "Answer or ask for changes");
+  press(foot, "Answer or change");
   const sheet = document.querySelectorAll("dialog").at(-1);
   sheet.querySelector("textarea").value = words;
   if (how === "Ask for changes") press(sheet, how);

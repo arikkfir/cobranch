@@ -107,8 +107,8 @@ export function planCard(page, drive, message, kept, { onClose = null } = {}) {
         });
       } });
   };
-  const waysOf = (size, ask) => [isGone ? null : primaryButton("Approve", { size, glyph: "check", onclick: (e) => answerWith(e.currentTarget, "approve") }),
-    (isGone ? primaryButton : secondaryButton)(words.open, { size, onclick: ask })].filter(Boolean);
+  const waysOf = (size, ask, open = words.open) => [isGone ? null : primaryButton("Approve", { size, glyph: "check", onclick: (e) => answerWith(e.currentTarget, "approve") }),
+    (isGone ? primaryButton : secondaryButton)(open, { size, onclick: ask })].filter(Boolean);
   const ways = () => show(!directs ? [closes].filter(Boolean) : [h("div", { class: "issue-journey-actions" }, waysOf(onClose ? "l" : "m", onClose ? askInSheet : askHere), onClose || isGone ? null : h("span", { class: "plan-card-stuck" }, "Plan " + plan.number + " waits for a yes"), closes)],
     onClose ? "" : !directs ? "Whoever may give agents work here can say yes, or ask for changes." : drive.pausedAt ? name + " starts on it once someone resumes it." : isGone ? name + " pushes nothing before a yes." : "The plan binds it. For anything else it posts a new version, and waits again.");
 
@@ -143,7 +143,7 @@ export function planCard(page, drive, message, kept, { onClose = null } = {}) {
       }
     }
   };
-  phoneWays = directs ? waysOf("l", askInSheet) : null;
+  phoneWays = directs ? waysOf("l", askInSheet, words.openShort) : null;
   return { els: [el], actions: phoneWays && [...phoneWays] };
 }
 

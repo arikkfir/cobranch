@@ -140,6 +140,7 @@ class Element extends Listening {
     if (this.isConnected) around.push(document, ...(window instanceof Listening ? [window] : []));
     tell(event, this, around);
   }
+  scrollIntoView() {}
   // reportValidity says whether a form's fields hold what they must, which a test that has one refuse writes over.
   reportValidity() { return true; }
   // click presses the element, which does nothing while it is disabled.
