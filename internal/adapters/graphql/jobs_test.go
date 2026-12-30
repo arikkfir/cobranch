@@ -29,9 +29,9 @@ func withRuns(next func(*orgFixture) *auth.Authentication) func(*orgFixture) *au
 			Cloud:     &jobs.Cloud{Google: &jobs.GoogleCloud{Provider: "projects/1/locations/global/workloadIdentityPools/pool/providers/cobranch"}}}
 		deploy := jobs.Job{Name: "deploy", Pod: json.RawMessage(`{"containers":[{"name":"main","image":"alpine"}]}`),
 			Permissions: jobs.DefaultPermissions, Secrets: map[string]uuid.UUID{"TOKEN": uuid.MustParse("6f1d5c1e-8a8b-4f6e-9a57-1d6e0b9c2f10")}, Queue: "deploy"}
-		actor := f.max.User.ID
+		actor, ended := f.max.User.ID, time.Now().Add(-time.Hour)
 		for _, r := range []code.Run{
-			{SHA: shaOf("b"), Definition: build, State: jobs.StateSucceeded},
+			{SHA: shaOf("b"), Definition: build, State: jobs.StateSucceeded, EndedAt: &ended},
 			{SHA: shaOf("c"), Definition: build, State: jobs.StateWaiting, Reason: "waits for a member to start it"},
 			{SHA: shaOf("c"), Definition: deploy, State: jobs.StateQueued, Reason: jobs.CouldNotPrepareNamespace,
 				StartProblem: &jobs.StartProblem{Reason: jobs.CouldNotPrepareNamespace, Since: time.Date(2026, 11, 1, 6, 50, 0, 0, time.UTC), AttemptCount: 7,
@@ -150,8 +150,11 @@ func TestRunQueries(t *testing.T) {
 		{name: "a query a job's name holds, ignoring case", viewer: withRuns(maxHolding(auth.RoleReader)),
 			document: repo(`runs(query: "DEP") { total runs { number } }`), want: []string{`"runs":{"total":1,"runs":[{"number":3}]}`}},
 		{name: "a query's later page, uncounted", viewer: withRuns(maxHolding(auth.RoleReader)),
-			document: repo(`runs(query: "ci", first: 1, after: "2") { total runs { number } nextCursor }`),
-			want:     []string{`"runs":{"total":null,"runs":[{"number":1}],"nextCursor":null}`}},
+			document: repo(`runs(query: "ci", first: 1, after: "2") { total counts { queuedCount } runs { number } nextCursor }`),
+			want:     []string{`"runs":{"total":null,"counts":null,"runs":[{"number":1}],"nextCursor":null}`}},
+		{name: "how the repository's stand, whatever the query", viewer: withRuns(maxHolding(auth.RoleReader)),
+			document: repo(`runs(query: "ci") { counts { waitingCount queuedCount runningCount succeededCount failedCount cancelledCount } }`),
+			want:     []string{`"counts":{"waitingCount":1,"queuedCount":1,"runningCount":0,"succeededCount":1,"failedCount":0,"cancelledCount":0}`}},
 		{name: "a branch nothing ran on", viewer: withRuns(maxHolding(auth.RoleReader)),
 			document: repo(`runs(branch: "feature") { total runs { number } }`), want: []string{`"runs":{"total":0,"runs":[]}`}},
 		{name: "a branch over two lines", viewer: withRuns(maxHolding(auth.RoleReader)), document: repo(`runs(branch: "a\\nb") { total }`),

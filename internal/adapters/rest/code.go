@@ -75,6 +75,8 @@ type Code interface {
 	ArchivedBranchDiffCounts(ctx context.Context, v code.Viewer, repoID, id uuid.UUID) (code.DiffCounts, error)
 	ArchivedBranchDeliveries(ctx context.Context, v code.Viewer, repoID, id uuid.UUID, kinds []code.DeliveryKind, before int64,
 		limit int) (code.DeliveryPage, error)
+	FollowArchivedBranchDeliveries(ctx context.Context, v code.Viewer, repoID, id uuid.UUID, kinds []code.DeliveryKind, before int64,
+		limit int) (<-chan code.DeliveryPage, error)
 	ArchivedBranches(ctx context.Context, v code.Viewer, repoID uuid.UUID, filter code.ArchivedFilter, before code.ArchivedCursor, limit int) (code.ArchivedPage, error)
 	FollowArchivedBranches(ctx context.Context, v code.Viewer, repoID uuid.UUID, filter code.ArchivedFilter, before code.ArchivedCursor, limit int) (<-chan code.ArchivedPage, error)
 	Runs(ctx context.Context, v code.Viewer, repoID uuid.UUID, q code.RunsQuery) (code.RunPage, error)

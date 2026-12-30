@@ -692,6 +692,7 @@ type ComplexityRoot struct {
 
 	Environment struct {
 		Branch          func(childComplexity int) int
+		BranchNumber    func(childComplexity int) int
 		Candidate       func(childComplexity int) int
 		ClusterName     func(childComplexity int) int
 		ClusterSecretID func(childComplexity int) int
@@ -2037,6 +2038,15 @@ type ComplexityRoot struct {
 		SizeBytes func(childComplexity int) int
 	}
 
+	RunCounts struct {
+		CancelledCount func(childComplexity int) int
+		FailedCount    func(childComplexity int) int
+		QueuedCount    func(childComplexity int) int
+		RunningCount   func(childComplexity int) int
+		SucceededCount func(childComplexity int) int
+		WaitingCount   func(childComplexity int) int
+	}
+
 	RunLog struct {
 		Container func(childComplexity int) int
 		Live      func(childComplexity int) int
@@ -2060,6 +2070,7 @@ type ComplexityRoot struct {
 	}
 
 	RunPage struct {
+		Counts     func(childComplexity int) int
 		NextCursor func(childComplexity int) int
 		Runs       func(childComplexity int) int
 		Total      func(childComplexity int) int
@@ -5410,6 +5421,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Environment.Branch(childComplexity), true
+	case "Environment.branchNumber":
+		if e.ComplexityRoot.Environment.BranchNumber == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Environment.BranchNumber(childComplexity), true
 	case "Environment.candidate":
 		if e.ComplexityRoot.Environment.Candidate == nil {
 			break
@@ -12506,6 +12523,43 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.RunArtifact.SizeBytes(childComplexity), true
 
+	case "RunCounts.cancelledCount":
+		if e.ComplexityRoot.RunCounts.CancelledCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RunCounts.CancelledCount(childComplexity), true
+	case "RunCounts.failedCount":
+		if e.ComplexityRoot.RunCounts.FailedCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RunCounts.FailedCount(childComplexity), true
+	case "RunCounts.queuedCount":
+		if e.ComplexityRoot.RunCounts.QueuedCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RunCounts.QueuedCount(childComplexity), true
+	case "RunCounts.runningCount":
+		if e.ComplexityRoot.RunCounts.RunningCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RunCounts.RunningCount(childComplexity), true
+	case "RunCounts.succeededCount":
+		if e.ComplexityRoot.RunCounts.SucceededCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RunCounts.SucceededCount(childComplexity), true
+	case "RunCounts.waitingCount":
+		if e.ComplexityRoot.RunCounts.WaitingCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RunCounts.WaitingCount(childComplexity), true
+
 	case "RunLog.container":
 		if e.ComplexityRoot.RunLog.Container == nil {
 			break
@@ -12587,6 +12641,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.RunLogLines.Times(childComplexity), true
 
+	case "RunPage.counts":
+		if e.ComplexityRoot.RunPage.Counts == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RunPage.Counts(childComplexity), true
 	case "RunPage.nextCursor":
 		if e.ComplexityRoot.RunPage.NextCursor == nil {
 			break
@@ -16250,6 +16310,8 @@ type Environment {
   target: PrincipalRef!
   "The branch's short name; null for an environment that delivers tags, which has no branch."
   branch: String
+  "The running number in the repository, such as 412 for kfirs/website#412, of the live branch of its name, or, while the environment is torn down, of the one archived last; null for an environment that delivers tags, and for a candidate of the merge queue."
+  branchNumber: Int
   "The tag an environment that delivers tags was last given, which its next delivery runs; null for a branch's environment. An environment has exactly one of branch and tag."
   tag: String
   "The ID of the secret that holds its cluster's kubeconfig; null for the installation's own cluster, and to a visitor, from whom the cluster stays private."
@@ -17549,7 +17611,7 @@ scalar Map
 scalar Any
 
 extend type Repository {
-  "A page of the repository's runs, newest first, those the filters given keep: at commit sha (none for a visitor while no live branch or tag reaches it), of the job named job, on the branch named branch, on the branch of ID branchID, live or archived, which tells it from another of its name archived before it (those on its name queued since its creation and before another branch took the name), in one of states, and those whose job's name or branch or tag holds query, ignoring case, or whose commit's name starts with it (up to 200 characters, on one line); from the newest, or from after, where the previous page's nextCursor says the next one starts. The first page counts them all. Takes repo.read. first is 1 to 100."
+  "A page of the repository's runs, newest first, those the filters given keep: at commit sha (none for a visitor while no live branch or tag reaches it), of the job named job, on the branch named branch, on the branch of ID branchID, live or archived, which tells it from another of its name archived before it (those on its name queued since its creation and before another branch took the name), in one of states, and those whose job's name or branch or tag holds query, ignoring case, or whose commit's name starts with it (up to 200 characters, on one line); from the newest, or from after, where the previous page's nextCursor says the next one starts. The first page counts them all, and says how the repository's runs stand. Takes repo.read. first is 1 to 100."
   runs(sha: String, job: String, branch: String, branchID: ID, states: [RunState!], query: String, first: Int! = 30, after: String): RunPage! @visitor
   "One of the repository's runs by number: null unless it is there; takes repo.read."
   run(number: Int!): Run @visitor
@@ -17575,6 +17637,24 @@ type RunPage {
   nextCursor: String
   "How many runs the filters keep, on every page; on the first page alone, null on the rest."
   total: Int
+  "How the repository's runs stand, whatever the filters keep; on the first page alone, null on the rest."
+  counts: RunCounts
+}
+
+"How a repository's runs stand."
+type RunCounts {
+  "How many wait for a member to start them."
+  waitingCount: Int!
+  "How many are queued."
+  queuedCount: Int!
+  "How many run now."
+  runningCount: Int!
+  "How many ended in the last 24 hours and succeeded."
+  succeededCount: Int!
+  "How many ended in the last 24 hours and failed."
+  failedCount: Int!
+  "How many were cancelled in the last 24 hours."
+  cancelledCount: Int!
 }
 
 "How a job's runs, or a target's deliveries, that ended in their last days did, by days in UTC. One that was cancelled counts as neither a success nor a failure. A target's deliveries are those that render a commit and apply it: a resync, a teardown and a dry delivery aren't counted."
@@ -17618,7 +17698,7 @@ type Run {
   "The audiences it was issued ID tokens for, in order; null in a list of runs, for a run issued none, and to a visitor."
   idTokenAudiences: [String!]
   state: RunState!
-  "Why it waits, failed or was cancelled; empty otherwise. A visitor reads it without the secrets it names, nor the repository a grant on one may be made on."
+  "Why it waits, failed or was cancelled, or how it succeeded; what its job said of itself stands in place of how it succeeded, and before why it failed. Empty while it runs, unless its pod waits. A visitor reads it without the secrets it names, nor the repository a grant on one may be made on."
   reason: String!
   "Its start, which the controller tried and failed, and tries again, while the run is queued, or its pod, which the cluster hasn't started, while it runs; null without one."
   startProblem: StartProblem
@@ -20829,6 +20909,8 @@ func (ec *executionContext) childFields_Environment(ctx context.Context, field g
 		return ec.fieldContext_Environment_target(ctx, field)
 	case "branch":
 		return ec.fieldContext_Environment_branch(ctx, field)
+	case "branchNumber":
+		return ec.fieldContext_Environment_branchNumber(ctx, field)
 	case "tag":
 		return ec.fieldContext_Environment_tag(ctx, field)
 	case "clusterSecretID":
@@ -23199,6 +23281,24 @@ func (ec *executionContext) childFields_RunArtifact(ctx context.Context, field g
 	return nil, fmt.Errorf("no field named %q was found under type RunArtifact", field.Name)
 }
 
+func (ec *executionContext) childFields_RunCounts(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "waitingCount":
+		return ec.fieldContext_RunCounts_waitingCount(ctx, field)
+	case "queuedCount":
+		return ec.fieldContext_RunCounts_queuedCount(ctx, field)
+	case "runningCount":
+		return ec.fieldContext_RunCounts_runningCount(ctx, field)
+	case "succeededCount":
+		return ec.fieldContext_RunCounts_succeededCount(ctx, field)
+	case "failedCount":
+		return ec.fieldContext_RunCounts_failedCount(ctx, field)
+	case "cancelledCount":
+		return ec.fieldContext_RunCounts_cancelledCount(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type RunCounts", field.Name)
+}
+
 func (ec *executionContext) childFields_RunLog(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "container":
@@ -23251,6 +23351,8 @@ func (ec *executionContext) childFields_RunPage(ctx context.Context, field graph
 		return ec.fieldContext_RunPage_nextCursor(ctx, field)
 	case "total":
 		return ec.fieldContext_RunPage_total(ctx, field)
+	case "counts":
+		return ec.fieldContext_RunPage_counts(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type RunPage", field.Name)
 }
@@ -41205,6 +41307,29 @@ func (ec *executionContext) _Environment_branch(ctx context.Context, field graph
 }
 func (ec *executionContext) fieldContext_Environment_branch(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Environment", field, false, false, "String")
+}
+
+func (ec *executionContext) _Environment_branchNumber(ctx context.Context, field graphql.CollectedField, obj *Environment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Environment_branchNumber(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.BranchNumber, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Environment_branchNumber(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Environment", field, false, false, "Int")
 }
 
 func (ec *executionContext) _Environment_tag(ctx context.Context, field graphql.CollectedField, obj *Environment) (ret graphql.Marshaler) {
@@ -69660,6 +69785,144 @@ func (ec *executionContext) fieldContext_RunArtifact_held(_ context.Context, fie
 	return graphql.NewScalarFieldContext("RunArtifact", field, false, false, "Boolean")
 }
 
+func (ec *executionContext) _RunCounts_waitingCount(ctx context.Context, field graphql.CollectedField, obj *RunCounts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RunCounts_waitingCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.WaitingCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RunCounts_waitingCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RunCounts", field, false, false, "Int")
+}
+
+func (ec *executionContext) _RunCounts_queuedCount(ctx context.Context, field graphql.CollectedField, obj *RunCounts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RunCounts_queuedCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.QueuedCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RunCounts_queuedCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RunCounts", field, false, false, "Int")
+}
+
+func (ec *executionContext) _RunCounts_runningCount(ctx context.Context, field graphql.CollectedField, obj *RunCounts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RunCounts_runningCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RunningCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RunCounts_runningCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RunCounts", field, false, false, "Int")
+}
+
+func (ec *executionContext) _RunCounts_succeededCount(ctx context.Context, field graphql.CollectedField, obj *RunCounts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RunCounts_succeededCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SucceededCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RunCounts_succeededCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RunCounts", field, false, false, "Int")
+}
+
+func (ec *executionContext) _RunCounts_failedCount(ctx context.Context, field graphql.CollectedField, obj *RunCounts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RunCounts_failedCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.FailedCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RunCounts_failedCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RunCounts", field, false, false, "Int")
+}
+
+func (ec *executionContext) _RunCounts_cancelledCount(ctx context.Context, field graphql.CollectedField, obj *RunCounts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RunCounts_cancelledCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CancelledCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RunCounts_cancelledCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RunCounts", field, false, false, "Int")
+}
+
 func (ec *executionContext) _RunLog_container(ctx context.Context, field graphql.CollectedField, obj *RunLog) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -70062,6 +70325,38 @@ func (ec *executionContext) _RunPage_total(ctx context.Context, field graphql.Co
 }
 func (ec *executionContext) fieldContext_RunPage_total(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("RunPage", field, false, false, "Int")
+}
+
+func (ec *executionContext) _RunPage_counts(ctx context.Context, field graphql.CollectedField, obj *RunPage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RunPage_counts(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Counts, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *RunCounts) graphql.Marshaler {
+			return ec.marshalORunCounts2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐRunCounts(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_RunPage_counts(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RunPage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_RunCounts(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _RunStep_name(ctx context.Context, field graphql.CollectedField, obj *RunStep) (ret graphql.Marshaler) {
@@ -83229,6 +83524,11 @@ func (ec *executionContext) _Environment(ctx context.Context, sel ast.SelectionS
 			if out.Values[i] == graphql.RequiredNull {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
+		case "branchNumber":
+			out.Values[i] = ec._Environment_branchNumber(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
 		case "tag":
 			out.Values[i] = ec._Environment_tag(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
@@ -91897,6 +92197,64 @@ func (ec *executionContext) _RunArtifact(ctx context.Context, sel ast.SelectionS
 	return out
 }
 
+var runCountsImplementors = []string{"RunCounts"}
+
+func (ec *executionContext) _RunCounts(ctx context.Context, sel ast.SelectionSet, obj *RunCounts) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, runCountsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("RunCounts")
+		case "waitingCount":
+			out.Values[i] = ec._RunCounts_waitingCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "queuedCount":
+			out.Values[i] = ec._RunCounts_queuedCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "runningCount":
+			out.Values[i] = ec._RunCounts_runningCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "succeededCount":
+			out.Values[i] = ec._RunCounts_succeededCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "failedCount":
+			out.Values[i] = ec._RunCounts_failedCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "cancelledCount":
+			out.Values[i] = ec._RunCounts_cancelledCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var runLogImplementors = []string{"RunLog"}
 
 func (ec *executionContext) _RunLog(ctx context.Context, sel ast.SelectionSet, obj *RunLog) graphql.Marshaler {
@@ -92069,6 +92427,11 @@ func (ec *executionContext) _RunPage(ctx context.Context, sel ast.SelectionSet, 
 			}
 		case "total":
 			out.Values[i] = ec._RunPage_total(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "counts":
+			out.Values[i] = ec._RunPage_counts(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
@@ -100053,6 +100416,13 @@ func (ec *executionContext) marshalORun2ᚖcobranchᚗdevᚋinternalᚋadapters�
 		return graphql.Null
 	}
 	return ec._Run(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalORunCounts2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐRunCounts(ctx context.Context, sel ast.SelectionSet, v *RunCounts) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._RunCounts(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalORunLogLines2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐRunLogLines(ctx context.Context, sel ast.SelectionSet, v *RunLogLines) graphql.Marshaler {

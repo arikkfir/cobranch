@@ -1,9 +1,10 @@
 // Tests of what holds a page's words (lib/ui/containers.js): the markup of a notice in each tone, with and without a
 // title, a text, actions and what lies beneath, and what assistive technology hears of it, and that of a Card and its
-// parts, a List's rows, an Event, Facts, a Hint, a Well, an Empty state, the headers of a page and of a section, a Hero, a Status
-// sentence, a Settings card, a Lead sentence, which says something else in place, and a Panel; that a line which is cut says the whole of it in its tooltip, and shows a link in it that the
-// keyboard reaches; and what a form's failure shows of an error, in which tone, and that the element its page placed
-// stays the one it shows. Run with `node --test web/console/tests/`.
+// parts, a List's rows, an Event, Facts, a Hint, a Well, an Empty state, the headers of a page and of a section, a Hero, a
+// Status sentence, a Lead sentence, which says something else in place, a Cover card, a Settings card and a Panel; that
+// a line which is cut says the whole of it in its tooltip, and shows a link in it that the keyboard reaches; and what a
+// form's failure shows of an error, in which tone, and that the element its page placed stays the one it shows. Run
+// with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
@@ -11,8 +12,8 @@ import { logo } from "../public/assets/lib/brand.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { ghostButton } from "../public/assets/lib/ui/actions.js";
-import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, failure, hero, hint, leadSentence, listOf, listRow, mixedValue, notice,
-  noticeWith, pageHeader, pageTitle, panel, panelButtons, panelSection, rowAside, sectionHeader, sectionTitle, settingsCard, showLead, statusSentence, waysForward, well } from "../public/assets/lib/ui/containers.js";
+import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, cover, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, failure, hero, hint, leadSentence, listOf, listRow, mixedValue,
+  notice, noticeWith, pageHeader, pageTitle, panel, panelButtons, panelSection, rowAside, sectionHeader, sectionTitle, settingsCard, showLead, statusSentence, waysForward, well } from "../public/assets/lib/ui/containers.js";
 import { statusDisc } from "../public/assets/lib/ui/status.js";
 
 const glyph = (name) => icon(name).outerHTML;
@@ -68,6 +69,9 @@ for (const { name, drawn, markup } of [
     markup: `<footer class="card-footer"><p class="card-footnote">Declared in <code>/cobranch.yaml</code></p>${retry().outerHTML}</footer>` },
   { name: "a List", drawn: listOf([h("li"), null]), markup: `<ul class="list"><li></li></ul>` },
   { name: "a List outside a card", drawn: listOf(h("li"), { flush: true }), markup: `<ul class="list list-flush"><li></li></ul>` },
+  { name: "a List that its page holds", drawn: listOf(h("li"), { onPage: true }), markup: `<ul class="list list-on-page"><li></li></ul>` },
+  { name: "a List row on its page, with words between its title and its end", drawn: listRow({ title: "Load test", href: "/a", words: "By the hour" }, rowAside("now", { width: "time" })),
+    markup: `<li class="list-row"><div class="list-row-text"><div class="list-row-title"><a class="list-row-name" href="/a" data-nav="">Load test</a></div></div><div class="list-row-words">By the hour</div><div class="list-row-ends"><span class="list-row-aside list-row-aside-time">now</span></div></li>` },
   { name: "a List row of a title", drawn: listRow({ title: "Theme" }), markup: `<li class="list-row"><div class="list-row-text"><div class="list-row-title"><span class="list-row-name">Theme</span></div></div></li>` },
   { name: "a List row of all it may hold", drawn: listRow({ glyph: "git-branch", title: "main", href: "/main", mark: h("s"), code: true, meta: "3 commits", class: "commits-row", "data-filter": "main" }, null, rowAside("now"), [retry()]),
     markup: `<li class="list-row commits-row" data-filter="main"><span class="list-row-icon">${glyph("git-branch")}</span><div class="list-row-text"><div class="list-row-title list-row-code"><a class="list-row-name" href="/main" data-nav="">main</a><s></s></div><div class="list-row-meta">3 commits</div></div><div class="list-row-ends"><span class="list-row-aside">now</span>${retry().outerHTML}</div></li>` },
@@ -104,6 +108,13 @@ for (const { name, drawn, markup } of [
     markup: `<header class="hero"><h1 class="hero-title">Two branches wait. <span class="hero-rest">Everything else moves.</span></h1></header>` },
   { name: "a Hero whose rest waits for the viewer, under a line, with actions", drawn: hero("Production runs.", "Its next delivery waits.", { over: "storefront", waits: true, actions: [retry(), null] }),
     markup: `<header class="hero"><p class="hero-over">storefront</p><h1 class="hero-title">Production runs. <span class="hero-rest hero-rest-waits">Its next delivery waits.</span></h1><div class="hero-actions">${retry().outerHTML}</div></header>` },
+  { name: "a Cover of what its viewer can't open", drawn: cover("listed"), markup: `<div class="cover cover-listed" aria-hidden="true"><span class="cover-lock">${glyph("lock")}</span></div>` },
+  { name: "a Cover card of all it may hold", drawn: coverCard({ kind: "report", marks: [h("i"), null], end: "Public", title: "Load test", href: "/a", text: "By the hour", foot: ["Noa", h("s")], when: "now" }),
+    markup: `<li class="cover-card">${cover("report").outerHTML}<div class="cover-card-body"><div class="cover-card-marks"><i></i><span class="cover-card-end">Public</span></div>` +
+      `<div><h2 class="cover-card-title"><a class="cover-card-name" href="/a" data-nav="">Load test</a></h2><p class="cover-card-text">By the hour</p></div><div class="cover-card-foot">Noa<s></s><span class="cover-card-end">now</span></div></div></li>` },
+  { name: "a Cover card that opens nothing", drawn: coverCards(coverCard({ kind: "listed", title: "Salaries", foot: "Noa" })),
+    markup: `<ul class="cover-cards"><li class="cover-card">${cover("listed").outerHTML}<div class="cover-card-body"><div class="cover-card-marks"><span class="cover-card-end"></span></div>` +
+      `<div><h2 class="cover-card-title">Salaries</h2></div><div class="cover-card-foot">Noa<span class="cover-card-end"></span></div></div></li></ul>` },
   ...["neutral", "info", "success", "warning", "danger", "ai"].map((tone) => ({ name: `a Status sentence in ${tone}`, drawn: statusSentence(tone, "circle-check", "Ready.", "Every check passed."),
     markup: `<div class="status-sentence status-sentence-${tone}">${statusDisc(tone, "circle-check").outerHTML}<p class="status-sentence-words"><strong class="status-sentence-standing">Ready.</strong> Every check passed.</p></div>` })),
   { name: "a Status sentence without a why, and an action", drawn: statusSentence("success", "circle-check", "Ready.", null, null, retry()),
@@ -155,6 +166,7 @@ test("a line that is cut says the whole of it in its tooltip, and one that isn't
     { name: "a row's meta", line: meta(row()), want: "3 commits" },
     { name: "the title of a row that wraps", line: title(row({ wrapped: true })), want: null },
     { name: "the meta of a row that wraps", line: meta(row({ wrapped: true })), want: null },
+    { name: "a row's title on its page, over words", line: title(row({ href: "/7", words: "Every push of a day" })), want: "ACME-7 main" },
     { name: "a page's line that its header cuts", line: pageHeader({ title: "Builder", description: ["Anthropic", " · no tasks"], cut: true }).querySelector(".page-header-cut"), want: "Anthropic · no tasks" },
     { name: "a page's line that wraps", line: pageHeader({ title: "Builder", description: "No tasks" }).querySelector(".page-header-description"), want: null },
   ];

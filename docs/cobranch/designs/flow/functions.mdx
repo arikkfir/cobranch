@@ -25,12 +25,12 @@ What the design plainly draws has no row, except where a behaviour could get los
 | Code                     | 43      | 21      | 22         | 0     | 0       |
 | Branch and review        | 76      | 23      | 53         | 0     | 0       |
 | Runs and delivery        | 71      | 23      | 48         | 0     | 0       |
-| Issues                   | 83      | 44      | 39         | 0     | 0       |
+| Issues                   | 83      | 28      | 55         | 0     | 0       |
 | Agents and conversations | 59      | 30      | 29         | 0     | 0       |
-| Artifacts                | 23      | 9       | 14         | 0     | 0       |
+| Artifacts                | 23      | 15      | 8          | 0     | 0       |
 | Settings                 | 66      | 35      | 31         | 0     | 0       |
 | Sign-in and public       | 38      | 22      | 16         | 0     | 0       |
-| **All**                  | **601** | **296** | **298**    | **3** | **4**   |
+| **All**                  | **601** | **286** | **308**    | **3** | **4**   |
 
 ## Waiting for the owner's yes
 
@@ -778,18 +778,18 @@ Until a row here has a dated yes its function stays, and the slice that would re
 
 ### Lists
 
-| #   | Function                                                                   | Fate       | In the new design                                                                         | Slice              | Where today                                         |
-| --- | -------------------------------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------- | ------------------ | --------------------------------------------------- |
-| F1  | The organization's artifacts, newest change first                          | Keep       | Artifacts, a card each                                                                    | Artifacts          | `pages/org/artifacts.js`, `lib/artifacts.js`        |
-| F2  | A repository's artifacts, on its tab                                       | Draw first | Not drawn                                                                                 | Artifacts          | `pages/repo/artifacts.js`                           |
-| F3  | Kinds: document, diagram, report, page, file                               | Keep       | The kind's pill; the artboard's other kinds don't exist. A cover for each kind is to draw | Artifacts          | `lib/artifacts.js`                                  |
-| F4  | Filters: text, whose (all, mine), repository, kind, access, in the address | Draw first | Kind alone is drawn                                                                       | Artifacts          | `pages/org/artifacts.js`, `pages/repo/artifacts.js` |
-| F5  | Who reads it: Organization, Repository, Shared with you, Only you, Public  | Draw first | An icon is drawn; Public is not                                                           | Artifacts          | `lib/artifacts.js`                                  |
-| F6  | One you may list but not open                                              | Draw first | Not drawn                                                                                 | Artifacts          | `lib/artifacts.js`                                  |
-| F7  | Who wrote it and when                                                      | Keep       | The card's foot                                                                           | Artifacts          | `lib/artifacts.js`                                  |
-| F8  | Its summary; from which task and branch                                    | Draw first | Not drawn                                                                                 | Artifacts          | `lib/artifacts.js`                                  |
-| F9  | Ask an agent for one                                                       | Keep       | The ask bar, filled in                                                                    | Ask bar, Artifacts | `pages/repo/artifacts.js`                           |
-| F10 | No artifacts yet; for a visitor, no public ones; none matches              | Draw first | The first alone is drawn                                                                  | Artifacts          | `pages/org/artifacts.js`, `pages/repo/artifacts.js` |
+| #   | Function                                                                   | Fate | In the new design                                                                                                                                                                       | Slice              | Where today                                                                |
+| --- | -------------------------------------------------------------------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | -------------------------------------------------------------------------- |
+| F1  | The organization's artifacts, newest change first                          | Keep | Artifacts, a card each                                                                                                                                                                  | Artifacts          | `pages/org/artifacts.js`, `lib/artifacts.js`                               |
+| F2  | A repository's artifacts, on its tab                                       | Keep | Under the repository's facets: a Lead sentence, then a row each on the page's own ground                                                                                                | Artifacts          | `pages/repo/artifacts.js`                                                  |
+| F3  | Kinds: document, diagram, report, page, file                               | Keep | The kind's pill on a card, whose cover is of that kind, and the disc of a row; the artboard's other kinds don't exist                                                                   | Artifacts          | `lib/artifacts.js`                                                         |
+| F4  | Filters: text, whose (all, mine), repository, kind, access, in the address | Keep | Each kind and By agents with their counts, then a menu of repositories and one of whose, or in a repository one of who reads them, and the search; Clear the filters where none matches | Artifacts          | `lib/artifactlist.js`                                                      |
+| F5  | Who reads it: Organization, Repository, Shared with you, Only you, Public  | Keep | A Status word at the end of a card's marks, or of a row; Public wins over the organization's readers                                                                                    | Artifacts          | `lib/artifactlist.js`                                                      |
+| F6  | One you may list but not open                                              | Keep | A lock for its cover, and Listed; it says that you may see that it exists, not open it, and leads nowhere                                                                               | Artifacts          | `lib/artifactlist.js`, `pages/org/artifacts.js`, `pages/repo/artifacts.js` |
+| F7  | Who wrote it and when                                                      | Keep | The card's foot; the line under a row's title, and its end                                                                                                                              | Artifacts          | `lib/artifactlist.js`                                                      |
+| F8  | Its summary; from which task and branch                                    | Keep | The summary under a card's title, or in a row's middle; the task's number beside its writer, whose tooltip names the branch                                                             | Artifacts          | `lib/artifactlist.js`                                                      |
+| F9  | Ask an agent for one                                                       | Keep | The ask bar, filled in                                                                                                                                                                  | Ask bar, Artifacts | `pages/repo/artifacts.js`                                                  |
+| F10 | No artifacts yet; for a visitor, no public ones; none matches              | Keep | A sentence, and for who may ask an agent three ways forward; for a visitor, that none is public; for filters that leave none, what they look for                                        | Artifacts          | `lib/artifactlist.js`, `pages/org/artifacts.js`, `pages/repo/artifacts.js` |
 
 ### An artifact
 

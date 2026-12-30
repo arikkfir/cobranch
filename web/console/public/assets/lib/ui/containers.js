@@ -12,9 +12,10 @@ import { statusDisc } from "./status.js";
 // classed is a component's class with layoutClass, which a page sets its layout by.
 const classed = (component, layoutClass) => component + (layoutClass ? " " + layoutClass : "");
 
-// sayWhole gives el the whole of line's words as its title while something of them is cut, and none while nothing is.
-function sayWhole(el, line) {
-  if (line.scrollWidth > line.clientWidth) el.setAttribute("title", line.textContent);
+// sayWhole gives el the whole of each of lines whose words are cut as its title, and none while nothing is.
+function sayWhole(el, ...lines) {
+  const cut = lines.filter((line) => line.scrollWidth > line.clientWidth);
+  if (cut.length) el.setAttribute("title", cut.map((line) => line.textContent).join(" \u00b7 "));
   else el.removeAttribute("title");
 }
 
@@ -135,8 +136,10 @@ export const well = (content, { code = false } = {}) => h(code ? "pre" : "div", 
 export const hint = (glyph, ...words) => h("p", { class: "hint" }, icon(glyph), h("span", {}, words));
 
 // listOf is a card's list of rows (listRow). flush is for one that stands in no card, such as a dialog's, whose rows'
-// words line up with what is around it.
-export const listOf = (rows, { flush = false } = {}) => h("ul", { class: "list" + (flush ? " list-flush" : "") }, rows);
+// words line up with what is around it. onPage is for one that is what its page holds, such as a repository's artifacts:
+// its rows stand on the page's own ground, the one pointed at rises off it, and a press anywhere on it follows its title's
+// link, but for another link that it holds.
+export const listOf = (rows, { flush = false, onPage = false } = {}) => h("ul", { class: "list" + (flush ? " list-flush" : "") + (onPage ? " list-on-page" : "") }, rows);
 
 // rowLink is how a row's link goes to href: within the Console for one of its paths, apart from it for an external
 // one, and as the browser does for a download and for an address of the page's own, such as ?definition.
@@ -147,21 +150,25 @@ const rowLink = (href, external, download) => external ? { target: "_blank", rel
 // title, as do glyph, an icon in a square, and picture, the address of a small picture. What is longer than its line is
 // cut, unless wrapped, as a setting's words are, and those a page says nowhere else. line sets the meta beside the title,
 // for a row of one line. code is for a name in code type, selected for the row that a pane or a form shows, and with whole
-// the link is the whole row. An external href is out of the Console, so it opens apart from it.
-export function listRow({ lead, glyph, picture, title, mark, href, external = false, whole = false, code = false, meta, wrapped = false, line = false, selected, class: layoutClass, ...attrs }, ...ends) {
+// the link is the whole row. An external href is out of the Console, so it opens apart from it. words are what a row on
+// its page (listOf's onPage) says between its title and its end, words on one line or a picture of how the thing stands,
+// which a phone has no room for: its title's tooltip says cut words whole, since its link lies over them.
+export function listRow({ lead, glyph, picture, title, mark, href, external = false, whole = false, code = false, meta, words, wrapped = false, line = false, selected, class: layoutClass, ...attrs }, ...ends) {
   const classes = classed("list-row", [line ? "list-row-line" : null, wrapped ? "list-row-wrapped" : null, layoutClass].filter(Boolean).join(" "));
   const ofLine = wrapped ? {} : cutLine;
-  const name = { class: "list-row-name", ...ofLine };
+  const between = words ? h("div", { class: "list-row-words" }, words) : null;
+  const name = { class: "list-row-name", ...ofLine, ...(between ? { onpointerenter: ({ currentTarget: line }) => sayWhole(line, line, between) } : {}) };
   const parts = [lead, glyph ? h("span", { class: "list-row-icon" }, icon(glyph)) : null, picture ? h("img", { class: "list-row-picture", src: picture, alt: "", loading: "lazy" }) : null,
     h("div", { class: "list-row-text" }, h("div", { class: "list-row-title" + (code ? " list-row-code" : "") }, href && !whole ? h("a", { ...name, href, ...rowLink(href, external) }, title) : h("span", name, title), mark),
-      meta ? h("div", { class: "list-row-meta", ...ofLine }, meta) : null), ends.flat(3).some(Boolean) ? h("div", { class: "list-row-ends" }, ends) : null];
+      meta ? h("div", { class: "list-row-meta", ...ofLine }, meta) : null), between, ends.flat(3).some(Boolean) ? h("div", { class: "list-row-ends" }, ends) : null];
   const row = { class: classes, "aria-current": selected ? "true" : null, ...attrs };
   return whole ? h("li", {}, h("a", { ...row, href, ...rowLink(href, external, attrs.download) }, parts)) : h("li", row, parts);
 }
 
 // rowAside is a few words at a row's end, such as who may read it or when it ran; code sets a SHA or an amount in code
-// type.
-export const rowAside = (content, { code = false, class: layoutClass, ...attrs } = {}) => h("span", { class: classed("list-row-aside" + (code ? " list-row-aside-code" : ""), layoutClass), ...attrs }, content);
+// type. width lines the ends of a list's rows up, by what they hold: a word, such as a Status word, or a time.
+export const rowAside = (content, { code = false, width, class: layoutClass, ...attrs } = {}) =>
+  h("span", { class: classed(["list-row-aside", code ? "list-row-aside-code" : null, width ? "list-row-aside-" + width : null].filter(Boolean).join(" "), layoutClass), ...attrs }, content);
 
 // eventsOf is what happened to something, or around it, each an Event (eventRow), in the order given.
 export const eventsOf = (rows) => h("ol", { class: "events" }, rows);
@@ -227,3 +234,38 @@ export const waysForward = (...states) => h("div", { class: "ways-forward" }, st
 // cardNote is the muted line a card shows in place of what it would list, or under it; layoutClass sets it apart where
 // a card spaces it otherwise.
 export const cardNote = (content, layoutClass) => h("p", { class: classed("card-note", layoutClass) }, content);
+
+// coverShapes are what the sheet of each kind's Cover holds: how each shape looks, its left and its top, and its width and
+// its height. Those across are in hundredths of the sheet's width, and those down in pixels.
+const lineShape = (left, top, width) => ["line", left, top, width, 5];
+const coverShapes = {
+  document: [["title", 8, 16, 46, 10], lineShape(8, 38, 84), lineShape(8, 50, 78), lineShape(8, 62, 60), ["part", 8, 82, 26, 26], ["part", 38, 82, 26, 26], ["blank", 68, 82, 24, 26], lineShape(8, 122, 80)],
+  diagram: [["title", 8, 16, 38, 10], ["blank", 8, 52, 22, 32], ["part", 39, 52, 22, 32], ["blank", 70, 52, 22, 32], ["blank", 39, 104, 22, 32], ["line", 30, 67, 9, 2], ["line", 61, 67, 9, 2], ["line", 50, 84, 0.5, 20]],
+  report: [["title", 8, 16, 34, 10], lineShape(8, 36, 50), ["bar", 10, 96, 9, 30], ["bar", 23, 76, 9, 50], ["bar", 36, 86, 9, 40], ["bar", 49, 56, 9, 70], ["bar", 62, 66, 9, 60], ["bar-last", 75, 46, 9, 80]],
+  page: [["blank", 30, 12, 40, 12], ["part", 8, 38, 84, 34], ["title", 12, 46, 30, 7], ["line", 12, 58, 54, 4], ["part", 8, 80, 26, 56], ["part", 37, 80, 26, 56], ["part", 66, 80, 26, 56]],
+  file: [lineShape(8, 16, 3), lineShape(14, 16, 40), lineShape(8, 32, 3), lineShape(14, 32, 62), lineShape(8, 48, 3), lineShape(20, 48, 48), lineShape(8, 64, 3), lineShape(20, 64, 56), lineShape(8, 80, 3),
+    lineShape(20, 80, 34), lineShape(8, 96, 3), lineShape(14, 96, 52), lineShape(8, 112, 3), lineShape(14, 112, 24)],
+};
+
+// cover is a Cover: what kind of thing it is over, a document, a diagram, a report, a page or a file, by a sheet drawn as
+// one looks at a glance. Over a thing that its viewer can't open, listed, it is a lock.
+export function cover(kind) {
+  const el = h("div", { class: "cover cover-" + kind, "aria-hidden": "true" });
+  if (kind === "listed") el.append(h("span", { class: "cover-lock" }, icon("lock")));
+  else el.innerHTML = '<svg class="cover-sheet">' + coverShapes[kind].map(([look, left, top, width, height]) => `<rect class="cover-${look}" x="${left}%" y="${top}" width="${width}%" height="${height}"/>`).join("") + "</svg>";
+  return el;
+}
+
+// coverCards is a grid of Cover cards (coverCard), as many to a line as it has the room for.
+export const coverCards = (cards) => h("ul", { class: "cover-cards" }, cards);
+
+// coverCard is a Cover card: a thing under its Cover, of kind. marks say what it is and where it belongs, with end, such
+// as who may read it, across from them; then come its title, which href makes a link that takes a press anywhere on the card, but
+// for another link it holds, and text, a line on what is in it, which the link's tooltip gives whole while it is cut. foot
+// says who made it, with when across from it.
+export function coverCard({ kind, marks, end, title, href, text, foot, when, ...attrs }) {
+  const line = text ? h("p", { class: "cover-card-text" }, text) : null;
+  return h("li", { class: "cover-card", ...attrs }, cover(kind), h("div", { class: "cover-card-body" }, h("div", { class: "cover-card-marks" }, marks, h("span", { class: "cover-card-end" }, end)),
+    h("div", {}, h("h2", { class: "cover-card-title" }, href ? h("a", { class: "cover-card-name", href, "data-nav": "", ...(line ? cutWords(line) : {}) }, title) : title), line),
+    h("div", { class: "cover-card-foot" }, foot, h("span", { class: "cover-card-end" }, when))));
+}

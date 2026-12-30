@@ -647,6 +647,27 @@ func (q *Queries) RunTokenByHash(ctx context.Context, tokenHash []byte) (RunToke
 	return i, err
 }
 
+const runningRunAnnotation = `-- name: RunningRunAnnotation :one
+SELECT a.summary, a.link
+FROM job_runs r JOIN jobs j ON j.principal_id = r.job_id
+  JOIN annotations a ON a.repo_id = r.repo_id AND a.sha = r.sha AND a.name = j.name AND a.created_by = r.job_id
+WHERE r.id = $1 AND r.state = 'running'
+`
+
+type RunningRunAnnotationRow struct {
+	Summary string
+	Link    string
+}
+
+// RunningRunAnnotation finds what the job's own annotation of a run that runs says, on the run's commit; no row when the
+// run doesn't run, or another principal holds the annotation.
+func (q *Queries) RunningRunAnnotation(ctx context.Context, id uuid.UUID) (RunningRunAnnotationRow, error) {
+	row := q.db.QueryRow(ctx, runningRunAnnotation, id)
+	var i RunningRunAnnotationRow
+	err := row.Scan(&i.Summary, &i.Link)
+	return i, err
+}
+
 const runningRuns = `-- name: RunningRuns :many
 SELECT id, org_id, repo_id, number, started_at, definition, reason, start_failed_at, start_stalled_at, steps_started_at FROM job_runs
 WHERE state = 'running' AND definition -> 'webhook' IS NULL AND definition -> 'agent' IS NULL
