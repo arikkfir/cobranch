@@ -45,21 +45,21 @@ They are two because they differ in four ways:
 
 ## How it stands
 
-| It says                                    | Counted from                                                                                                                                                                      |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `main`: its commit, and how far that got   | The environments that follow `main`. One in dry mode delivers nothing, so it is left out                                                                                          |
-| Since when an environment holds its commit | The first delivery that brought the commit there after the last one that brought another. A resync brings nothing, so it moves no time                                            |
-| Open branches, and those moving            | Live branches but `main` that aren't merged. One moves for 7 days after its last push, and is quiet after                                                                         |
-| Branches that need the viewer              | Those that are the viewer's to fix, to review or to merge, as the organization's page lists them. One whose jobs still run isn't counted, and neither is one that the queue holds |
-| Branches in the queue                      | [The merge queue](./merge-queue.mdx)                                                                                                                                              |
-| Running runs                               | Runs that run now. Those that wait or are queued aren't counted                                                                                                                   |
-| Open issues, and those Blocked             | The repository's issues, without its epics                                                                                                                                        |
+| It says                                    | Counted from                                                                                                                                                                                                      |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main`: its commit, and how far that got   | The environments that follow `main`. One in dry mode delivers nothing, so it is left out                                                                                                                          |
+| Since when an environment holds its commit | The first delivery that brought the commit there after the last one that brought another. A resync brings nothing, so it moves no time                                                                            |
+| Open branches, and those moving            | Live branches but `main` that aren't merged. One moves for 7 days after its last push, and is quiet after                                                                                                         |
+| Branches that need the viewer              | Those that are the viewer's to fix, to review or to merge, as the organization's page lists them, over the 1,000 that moved last. One whose jobs still run isn't counted, and neither is one that the queue holds |
+| Branches in the queue                      | [The merge queue](./merge-queue.mdx)                                                                                                                                                                              |
+| Running runs                               | Runs that run now. Those that wait or are queued aren't counted                                                                                                                                                   |
+| Open issues, and those Blocked             | The repository's issues, without its epics                                                                                                                                                                        |
 
 **`main` stands as the worst of its environments.** From the worst:
 
 | State         | An environment                                                   | The page may say                   |
 | ------------- | ---------------------------------------------------------------- | ---------------------------------- |
-| `failed`      | Its newest delivery failed                                       | "The delivery of 8d10c4e failed"   |
+| `failed`      | Its newest delivery failed, dry ones left out                    | "The delivery of 8d10c4e failed"   |
 | `unhealthy`   | It holds the commit, but its objects aren't all well             | "main is unhealthy in production"  |
 | `delivering`  | A delivery, or the rollout after it, is on its way               | "main is on its way to production" |
 | `undelivered` | It got no commit yet. `main` says so too when nothing follows it | "Nothing is delivered yet"         |
@@ -78,7 +78,7 @@ The period is 30 days, or any span up to 92 days, in the viewer's time zone.
 | Who wrote them                               | The author of each commit, as Cobranch matched them to an account                                                                         |
 | The size of its Git data                     | The packs it holds now                                                                                                                    |
 
-- **Push to live is absent when it can't be known:** when nothing follows `main`, when no merge went live in the period, and for merges from before Cobranch kept the time (migration `00165`) or from while nothing followed `main`.
+- **Push to live is absent when it can't be known:** when nothing follows `main`, when no merge went live in the period, and for merges from before Cobranch kept the time (migration `00165`) or from while nothing followed `main`, [a few older ones apart](#rollout).
 - **Commits fall into three groups:** people, agents, and automation, which is every other account, such as a job. An author Cobranch doesn't know counts as a person.
 - **What no live branch or tag holds isn't counted:** what a rewrite left behind, and work whose branch went without a merge. Everyone sees the same numbers, and a visitor learns nothing of [commits closed to them](./public-access.mdx).
 - **A commit counts once.** A rebase or a cherry-pick leaves copies with the same author, time and message, and they count as one. A merge commit isn't counted.
@@ -104,17 +104,19 @@ Every change to a followed table already names its organization and, for most, i
 
 ## Security and failure modes
 
-| What could go wrong                                       | What holds it                                                                                                                                                                                                                                                                  |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Someone reads the figures of a repository they can't read | Both reads take `repo.read` and answer that the repository isn't there without it. Every table is behind [tenant isolation](./tenant-isolation.mdx) too                                                                                                                        |
-| A visitor learns what is closed to them                   | The queue and what needs the viewer are absent for them, never zero. The issues are absent for anyone who doesn't read them                                                                                                                                                    |
-| A visitor learns who works in a private organization      | They see the names that the repository's commits already show them. The counts say how many there are, without naming the rest                                                                                                                                                 |
-| A large repository makes the home slow                    | Measured on a repository of 60,000 commits, 120,000 runs and 20,000 pushes in a year, beside nine smaller ones. The standing takes 30 ms with 150 branches open and 80 ms with 1,000. The statistics take 90 ms for 30 days and 250 ms for 92, and no more as the years add up |
-| The Git server is down                                    | Neither read asks it: everything is in the database                                                                                                                                                                                                                            |
+| What could go wrong                                       | What holds it                                                                                                                                                                                                                                                                   |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Someone reads the figures of a repository they can't read | Both reads take `repo.read` and answer that the repository isn't there without it. Every table is behind [tenant isolation](./tenant-isolation.mdx) too                                                                                                                         |
+| A visitor learns what is closed to them                   | The queue and what needs the viewer are absent for them, never zero. The issues are absent for anyone who doesn't read them                                                                                                                                                     |
+| A visitor learns who works in a private organization      | They see the names that the repository's commits already show them. The counts say how many there are, without naming the rest                                                                                                                                                  |
+| A large repository makes the home slow                    | Measured on a repository of 60,000 commits, 120,000 runs and 20,000 pushes in a year, beside nine smaller ones. The standing takes 30 ms with 150 branches open and 80 ms with 1,000. The statistics take 170 ms for 30 days and 350 ms for 92, and no more as the years add up |
+| The Git server is down                                    | Neither read asks it: everything is in the database                                                                                                                                                                                                                             |
 
 ## Rollout
 
 One migration replaces the triggers that notify of a change to `issues` and to `agent_tasks`. It adds no table and changes no row. Replacing a trigger waits for the transactions that write to its table, so the migration gives up after 10 seconds and the migrate Job tries again. To roll back, revert the change: its down migration puts the old triggers back, and the pages follow as before.
+
+Merges that were recorded while nothing followed `main`, between migration `00165` and this change, keep the time at which their push was processed. In a repository whose first environment of `main` came since, they count in push to live until their period is over.
 
 ## Open questions
 

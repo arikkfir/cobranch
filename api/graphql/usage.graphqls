@@ -199,7 +199,7 @@ type OpenBranchCounts {
   openCount: Int64!
   "Those whose head moved in the last 7 days; the others are quiet."
   movingCount: Int64!
-  "Those that wait for the viewer to fix, review or merge them; null to a visitor."
+  "Those that wait for the viewer to fix, review or merge them, over the 1,000 that moved last; null to a visitor."
   needsViewerCount: Int64
   "Those the merge queue holds; null to a visitor."
   queuedCount: Int64

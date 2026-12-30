@@ -72,6 +72,23 @@ func (f *figuresFixture) pushRef(t *testing.T, when time.Time, update git.RefUpd
 	exec(context.Background(), t, f.pool, "UPDATE pushes SET committed_at = $2 WHERE id = $1", p.ID, when)
 }
 
+// tag records a push that reached secret at when, which moves a tag to object, an annotated tag that names commit, and
+// leaves it for the push worker.
+func (f *figuresFixture) tag(t *testing.T, when time.Time, name, object, commit string) {
+	t.Helper()
+	ctx, ref := context.Background(), "refs/tags/"+name
+	old := git.ZeroSHA
+	if err := f.pool.QueryRow(ctx, "SELECT coalesce((SELECT sha FROM refs WHERE repo_id = $1 AND name = $2), $3)", f.secret.ID, ref, old).Scan(&old); err != nil {
+		t.Fatal(err)
+	}
+	p := pushOf(f.secret.ID, f.olivia, "", []git.RefUpdate{{Name: ref, Old: old, New: object}})
+	p.Peeled = map[string]string{ref: commit}
+	if err := f.g.Record(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	exec(ctx, t, f.pool, "UPDATE pushes SET committed_at = $2 WHERE id = $1", p.ID, when)
+}
+
 // environment makes an environment of secret that follows branch, on a target of its own called name, at revision.
 func (f *figuresFixture) environment(t *testing.T, name, branch, revision string) uuid.UUID {
 	t.Helper()
@@ -120,7 +137,8 @@ func TestMainStandingStore(t *testing.T) {
 	f.push(t, at(1, 8, 0), false, written(sha("1"), "ada@example.com", "One\n", at(1, 7, 0), at(1, 7, 0)))
 	f.push(t, at(2, 8, 0), false, written(sha("2"), "ada@example.com", "Two\n", at(2, 7, 0), at(2, 7, 0), sha("1")))
 
-	// It held 1, then 2, then 1 again, which a retry and a resync brought there twice more; the newest was superseded.
+	// It held 1, then 2, then 1 again, which a retry and a resync brought there twice more; the next was superseded, and
+	// the newest only rehearsed.
 	production := f.environment(t, "production", "main", sha("1"))
 	f.delivery(t, production, "deliver", sha("1"), "succeeded", false, at(1, 9, 0))
 	f.delivery(t, production, "deliver", sha("2"), "succeeded", false, at(2, 9, 0))
@@ -129,6 +147,7 @@ func TestMainStandingStore(t *testing.T) {
 	f.delivery(t, production, "deliver", sha("1"), "succeeded", false, at(3, 10, 0))
 	f.delivery(t, production, "resync", sha("1"), "succeeded", false, at(3, 11, 0))
 	f.delivery(t, production, "deliver", sha("2"), "cancelled", false, at(3, 12, 0))
+	f.delivery(t, production, "resync", sha("1"), "failed", true, at(3, 13, 0))
 	demo := f.environment(t, "demo", "main", "")
 	exec(ctx, t, f.pool, "UPDATE environments SET paused = true WHERE id = $1", demo)
 	f.delivery(t, demo, "deliver", sha("2"), "applying", false, time.Time{})
@@ -145,7 +164,7 @@ func TestMainStandingStore(t *testing.T) {
 	for _, e := range got.Main.Environments {
 		environments = append(environments, environmentLine(e))
 	}
-	want := []string{"demo at , paused, #8 deliver 2 applying", "production at 1 since 3 09:00, #6 resync 1 succeeded", "staging at 2"}
+	want := []string{"demo at , paused, #9 deliver 2 applying", "production at 1 since 3 09:00, #6 resync 1 succeeded", "staging at 2"}
 	if got.Main.Commit != sha("2") || !slices.Equal(environments, want) {
 		t.Errorf("main = %.1s, %q; want 2, %q", got.Main.Commit, environments, want)
 	}
@@ -234,6 +253,12 @@ func TestAuthorDaysStore(t *testing.T) {
 	f.pushRef(t, at(7, 10, 0), created("gone", sha("d")), written(sha("d"), "new@example.com", "Gone\n", at(7, 9, 0), at(7, 9, 0), sha("9")))
 	f.pushRef(t, at(7, 11, 0), git.RefUpdate{Name: "refs/heads/gone", Old: sha("d"), New: git.ZeroSHA})
 	f.pushRef(t, at(7, 12, 0), created("cobranch/queue", sha("e")), written(sha("e"), "new@example.com", "Tried\n", at(7, 9, 0), at(7, 9, 0), sha("9")))
+	// An annotated tag, whose ref names the tag itself, holds a commit whose branch is gone. One moved off it doesn't.
+	f.pushRef(t, at(8, 10, 0), created("tagged", sha("f")), written(sha("f"), "new@example.com", "Tagged\n", at(8, 9, 0), at(8, 9, 0), sha("9")))
+	f.tag(t, at(8, 11, 0), "v1", strings.Repeat("01", 20), sha("f"))
+	f.tag(t, at(8, 11, 0), "latest", strings.Repeat("02", 20), sha("d"))
+	f.tag(t, at(8, 12, 0), "latest", strings.Repeat("03", 20), sha("9"))
+	f.pushRef(t, at(8, 13, 0), git.RefUpdate{Name: "refs/heads/tagged", Old: sha("f"), New: git.ZeroSHA})
 
 	got, err := f.store.AuthorDays(ctx, f.secret.ID, juneDays(t))
 	if err != nil {
@@ -248,7 +273,7 @@ func TestAuthorDaysStore(t *testing.T) {
 		lines = append(lines, fmt.Sprintf("%s %s(%s) %d, last %s", d.Date.Format("2 MST"), name, d.Kind, d.CommitCount, d.LatestAt.UTC().Format("2 15:04")))
 	}
 	want := []string{"3 IDT Ada Author(user) 1, last 3 09:00", "3 IDT Scout(agent) 1, last 3 09:30", "4 IDT Ada Author(user) 2, last 3 21:30", "5 IDT new@example.com() 2, last 5 09:00",
-		"6 IDT new@example.com() 1, last 6 09:00"}
+		"6 IDT new@example.com() 1, last 6 09:00", "8 IDT new@example.com() 1, last 8 09:00"}
 	if !slices.Equal(lines, want) {
 		t.Errorf("AuthorDays() = %q, want %q", lines, want)
 	}

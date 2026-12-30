@@ -2449,7 +2449,7 @@ type OpenBranchCounts struct {
 	OpenCount int64 `json:"openCount"`
 	// Those whose head moved in the last 7 days; the others are quiet.
 	MovingCount int64 `json:"movingCount"`
-	// Those that wait for the viewer to fix, review or merge them; null to a visitor.
+	// Those that wait for the viewer to fix, review or merge them, over the 1,000 that moved last; null to a visitor.
 	NeedsViewerCount *int64 `json:"needsViewerCount,omitempty"`
 	// Those the merge queue holds; null to a visitor.
 	QueuedCount *int64 `json:"queuedCount,omitempty"`

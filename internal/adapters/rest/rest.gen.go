@@ -7501,7 +7501,7 @@ type OpenBranchCounts struct {
 	// MovingCount Those whose head moved in the last 7 days; the others are quiet.
 	MovingCount int64 `json:"movingCount"`
 
-	// NeedsViewerCount Those that wait for the viewer to fix, review or merge them, as listOrganizationAttention says why; absent to a visitor.
+	// NeedsViewerCount Those that wait for the viewer to fix, review or merge them, as listOrganizationAttention says why, over the 1,000 that moved last; absent to a visitor.
 	NeedsViewerCount *int64 `json:"needsViewerCount,omitempty"`
 
 	// OpenCount All of them.

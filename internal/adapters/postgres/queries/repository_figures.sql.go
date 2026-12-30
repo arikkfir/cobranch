@@ -14,9 +14,14 @@ import (
 )
 
 const authorDays = `-- name: AuthorDays :many
-WITH RECURSIVE held (sha, parents, pushed_at) AS (
-    SELECT c.sha, c.parents, p.committed_at FROM refs f JOIN commits c ON c.repo_id = f.repo_id AND c.sha = f.sha JOIN pushes p ON p.id = c.first_push_id
-    WHERE f.repo_id = $2 AND NOT starts_with(f.name, 'refs/heads/cobranch/') AND p.committed_at >= $3::timestamptz
+WITH RECURSIVE tips (sha) AS (
+    SELECT f.sha FROM refs f WHERE f.repo_id = $2 AND NOT starts_with(f.name, 'refs/heads/cobranch/')
+    UNION
+    (SELECT DISTINCT ON (t.key) t.value FROM pushes p CROSS JOIN LATERAL jsonb_each_text(p.peeled) t JOIN refs f ON f.repo_id = p.repo_id AND f.name = t.key
+     WHERE p.repo_id = $2 AND p.committed_at >= $3::timestamptz AND p.peeled <> '{}' ORDER BY t.key, p.committed_at DESC)
+), held (sha, parents, pushed_at) AS (
+    SELECT c.sha, c.parents, p.committed_at FROM tips JOIN commits c ON c.repo_id = $2 AND c.sha = tips.sha JOIN pushes p ON p.id = c.first_push_id
+    WHERE p.committed_at >= $3::timestamptz
     UNION
     SELECT c.sha, c.parents, p.committed_at FROM held JOIN commits c ON c.repo_id = $2 AND c.sha = ANY (held.parents) JOIN pushes p ON p.id = c.first_push_id
     WHERE p.committed_at >= $3::timestamptz
@@ -55,11 +60,12 @@ type AuthorDaysRow struct {
 
 // AuthorDays counts the commits a repository got from since until until, by day in the IANA time zone zone and by who
 // wrote them, each day's latest last. It counts those that a live branch or tag holds, which are all a visitor reads,
-// so what a rewrite left behind and what was never merged before its branch went aren't. The walk from the refs stops
-// at a commit pushed before since, whose ancestors were too. A commit is of the day it was made, or pushed when its own
-// clock says later, so an import's history stays in its past. A merge isn't counted, and copies of one commit, which a
-// rebase leaves, count once. An author the push worker hasn't matched yet, or whom the reader may not see, has no
-// principal.
+// so what a rewrite left behind and what was never merged before its branch went aren't. An annotated tag's
+// ref is at the tag itself, so the last push that moved it says which commit it holds; a tag last moved before since
+// holds nothing pushed later. The walk from the refs stops at a commit pushed before since, whose ancestors were too. A commit is of
+// the day it was made, or pushed when its own clock says later, so an import's history stays in its past. A merge isn't
+// counted, and copies of one commit, which a rebase leaves, count once. An author the push worker hasn't matched yet, or
+// whom the reader may not see, has no principal.
 func (q *Queries) AuthorDays(ctx context.Context, arg AuthorDaysParams) ([]AuthorDaysRow, error) {
 	rows, err := q.db.Query(ctx, authorDays,
 		arg.Zone,
@@ -101,7 +107,7 @@ SELECT e.id, t.principal_id AS target_id, t.name AS target_name, coalesce(e.revi
 FROM environments e JOIN delivery_targets t ON t.principal_id = e.target_id
 LEFT JOIN LATERAL (
     SELECT d.number, d.kind, d.state, d.sha, d.ended_at FROM deliveries d
-    WHERE d.environment_id = e.id AND d.state <> 'cancelled'
+    WHERE d.environment_id = e.id AND d.state <> 'cancelled' AND NOT d.dry_run
     ORDER BY d.number DESC LIMIT 1
 ) newest ON true
 LEFT JOIN LATERAL (
@@ -131,8 +137,10 @@ type EnvironmentsOfMainRow struct {
 }
 
 // EnvironmentsOfMain lists a repository's live environments that follow main and don't run dry, by target, each with
-// its newest delivery that wasn't cancelled, and since when it holds its commit: the end of the first delivery that
-// brought it there after the last one that brought another. A resync brings nothing, so it moves no time.
+// its newest delivery that wasn't cancelled and applied what it found, and since when it holds its commit: the end of
+// the first delivery that brought it there after the last one that brought another. A resync brings nothing, so it
+// moves no time. A resync is dry once its target is in /cobranch.yaml, though the environment isn't before its next
+// delivery.
 func (q *Queries) EnvironmentsOfMain(ctx context.Context, repoID uuid.UUID) ([]EnvironmentsOfMainRow, error) {
 	rows, err := q.db.Query(ctx, environmentsOfMain, repoID)
 	if err != nil {
