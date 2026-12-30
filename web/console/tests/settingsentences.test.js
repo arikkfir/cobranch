@@ -1,10 +1,11 @@
-// Tests of what the rows of an organization's settings say: an API key's (lib/sentences/keys.js) and a connected app's
-// (lib/sentences/apps.js). Run with `node --test web/console/tests/`.
+// Tests of what the rows of an organization's settings say: an API key's (lib/sentences/keys.js), a connected app's
+// (lib/sentences/apps.js) and a secret's (lib/sentences/secrets.js). Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import "./support/dom.js";
 import { appDeeds, peopleOf } from "../public/assets/lib/sentences/apps.js";
 import { keyStanding, keyWords } from "../public/assets/lib/sentences/keys.js";
+import { readerHeading, readerWords } from "../public/assets/lib/sentences/secrets.js";
 
 mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-29T12:00:00Z") });
 const day = 24 * 60 * 60 * 1000;
@@ -48,4 +49,25 @@ test("a connected app says what it does, and as whom", async (t) => {
     { name: "two who are gone", connections: [by("read"), by("read")], want: "reads as each of them" },
   ];
   for (const { name, connections, want } of cases) await t.test(name, () => assert.equal(appDeeds(peopleOf(connections)), want));
+});
+
+test("a secret says who reads it, those of a repository together", async (t) => {
+  const reader = (kind, displayName, repository) => ({ kind, displayName, repository });
+  const build = reader("job", "build", "website"), release = reader("job", "release", "website"), pip = reader("agent", "Pip");
+  const cases = [
+    { name: "nobody", readers: [], words: "" },
+    { name: "a job", readers: [build], words: "Job build of website", there: "Job build" },
+    { name: "jobs of two repositories, and an agent", readers: [pip, build, reader("job", "build", "api"), release], words: "Jobs build and release of website · Job build of api · Pip", there: "Jobs build and release · Job build of api · Pip" },
+    { name: "more jobs than are named", readers: ["a", "b", "c", "d"].map((job) => reader("job", job, "website")), words: "4 jobs of website", there: "4 jobs" },
+    { name: "a job of a repository its reader can't see", readers: [reader("job", "build")], words: "Job build" },
+    { name: "deliveries", readers: [reader("target", "previews", "website"), reader("target", "production", "website")], words: "Deliveries of website to previews and production", there: "Deliveries to previews and production" },
+    { name: "a mirror", readers: [reader("mirror", "git.example.com/acme/site.git", "website")], words: "Mirror of website to git.example.com/acme/site.git", there: "Mirror to git.example.com/acme/site.git" },
+    { name: "each kind, in order", readers: [reader("api_key", "export"), reader("user", "Rosa"), pip, reader("target", "production", "website"), build], words: "Job build of website · Deliveries of website to production · Pip · Rosa · export" },
+  ];
+  for (const { name, readers, words, there } of cases) await t.test(name, () => assert.deepEqual([readerWords(readers), there && readerWords(readers, "website")], [words, there]));
+});
+
+test("a reader stands under what they are", () => {
+  const headings = [["job", "website"], ["job"], ["target", "website"], ["mirror", "website"], ["agent"], ["user"], ["api_key"]].map(([kind, repository]) => readerHeading({ kind, repository }));
+  assert.deepEqual(headings, ["Jobs of website", "Jobs", "Deliveries", "Mirrors", "Agents", "Members", "API keys"]);
 });

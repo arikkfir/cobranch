@@ -6,7 +6,7 @@ import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { closeMenu } from "../public/assets/lib/menu.js";
-import { checkbox, clearSearch, copyButton, copyField, dateField, editableWord, fieldRow, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, sentences, showChoices, showError, showHelp, showRefusal, showValue, switchControl, textArea,
+import { checkbox, clearSearch, copyButton, copyField, dateField, editableWord, fieldRow, formField, groupField, option, optionsField, pickField, radio, searchField, select, selectBox, sentence, sentences, showChoices, showError, showHelp, showPicked, showRefusal, showValue, switchControl, textArea,
   textField, wordPanel } from "../public/assets/lib/ui/forms.js";
 import { rulesOf, sourceOf } from "./support/stylesheet.js";
 
@@ -351,6 +351,19 @@ test("a select picks its value among its choices, and those that take their plac
   assert.deepEqual(picked(), ["b"]);
   showChoices(el, [["b", "B"], ["c", "C"]], "c");
   assert.deepEqual([el.textContent, picked()], ["BC", ["c"]]);
+});
+
+test("a Field for several choices says those picked, and opens them", () => {
+  const field = pickField(() => [h("p", {}, "The choices")], { name: "Who reads it", size: "l" });
+  showPicked(field, "", "Nobody yet");
+  assert.equal(markupOf(field), `<div class="field-select"><button class="field field-l" type="button" aria-haspopup="dialog" aria-expanded="false" data-empty="true">Nobody yet</button><span class="icon" aria-hidden="true">…</span></div>`);
+  document.body.replaceChildren(field);
+  field.querySelector("button").click();
+  assert.equal(document.querySelector(".popover").textContent.includes("The choices"), true);
+  closeMenu();
+  showPicked(field, "Job build of website", "Nobody yet");
+  const { textContent, dataset } = field.querySelector("button");
+  assert.deepEqual([textContent, dataset.empty], ["Job build of website", "false"]);
 });
 
 test("a Search field searches for its words, trimmed, each time they change, and for nothing once it is cleared", () => {
