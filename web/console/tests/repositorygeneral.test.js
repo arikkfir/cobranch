@@ -105,6 +105,8 @@ test("General has its words change, and its foot delete it, only for who manages
   assert.deepEqual((await openGeneral({}, { org: { ...acme, visibility: "private" } })).names.filter((name) => name.startsWith("Visibility")), [], "nobody makes it public in a private organization");
 });
 
+const drawnAgain = async () => { for (let i = 0; i < 40; i++) await new Promise(setImmediate); };
+
 // opened draws the Settings at from through the router, as a browser does, over an API that takes changes of the repository,
 // and answers what changes it: word is the word name there, and type types text into its panel and saves it.
 const { fetch } = globalThis, { replaceState } = history;
@@ -119,7 +121,8 @@ async function opened(t, name, from = "/acme/web/settings/general") {
         Object.assign(answers, { [at]: now, [at + "/settings-summary"]: summary, [at + "/branches/main"]: { name: "main", requirements }, [at + "/standing"]: answers[path + "/standing"], [at + "/mirrors"]: { mirrors: [] } });
       }
     }
-    return fetch(url, options);
+    const answer = await fetch(url, options);
+    return { ...answer, json: async () => structuredClone(await answer.json()) };
   };
   t.after(() => {
     globalThis.fetch = fetch;
@@ -135,9 +138,9 @@ async function opened(t, name, from = "/acme/web/settings/general") {
     for (let i = 0; i < 24; i++) { await new Promise(setImmediate); t.mock.timers.tick(250); }
     await new Promise(setImmediate);
   };
-  return { word, passes, async type(text) {
-    word.focus();
-    word.click();
+  return { word, passes, async type(text, typedIn = word) {
+    typedIn.focus();
+    typedIn.click();
     document.body.querySelector(".word-panel :is(input, textarea)").value = text;
     document.body.querySelector(".word-panel").dispatchEvent({ type: "submit" });
     for (let i = 0; i < 12; i++) await new Promise(setImmediate);
@@ -165,11 +168,23 @@ test("a change sends its field alone, and once the repository changes, the page 
   }
 });
 
-test("a change before the page draws again goes to the address that the one before it gave the repository", async (t) => {
-  const { type } = await opened(t, "Address");
+test("a new address is what everything on the page names at once, and draws it again without waiting to be told of the change", async (t) => {
+  const { word, type } = await opened(t, "Address"), release = hold("/orgs/acme/repos/shop/settings-summary");
+  const deletes = () => app.querySelectorAll("button").find((el) => el.textContent === "Delete repository").click();
   await type("shop");
-  await type("store");
-  assert.deepEqual([sent, location.pathname], [[["PATCH", path, { slug: "shop" }], ["PATCH", "/orgs/acme/repos/shop", { slug: "store" }]], "/acme/store/settings/general"]);
+  assert.ok(word.isConnected, "the page it draws is still being read");
+  deletes();
+  for (let i = 0; i < 12; i++) await new Promise(setImmediate);
+  assert.equal(document.querySelector("dialog .dialog-title").textContent, "Delete shop?");
+  document.querySelector("dialog").close();
+  await type("Shop", app.querySelectorAll("button.editable-word").find((el) => el.getAttribute("aria-label").startsWith("Name: ")));
+  assert.deepEqual([sent, location.pathname], [[["PATCH", path, { slug: "shop" }], ["PATCH", "/orgs/acme/repos/shop", { name: "Shop" }]], "/acme/shop/settings/general"]);
+  release();
+  await drawnAgain();
+  assert.equal(word.isConnected, false);
+  assert.ok(document.activeElement?.getAttribute("aria-label")?.startsWith("Name: "), "the focus stays in the word changed last");
+  const links = app.querySelectorAll("a").map((a) => a.getAttribute("href")).filter((href) => /settings/.test(href) && href.startsWith("/acme/") && !href.startsWith("/acme/settings"));
+  assert.deepEqual([links.length > 0, links.filter((href) => !href.startsWith("/acme/shop/"))], [true, []]);
 });
 
 test("the sentence follows a description as it is saved, and a refused one takes its words back", async (t) => {
@@ -182,6 +197,9 @@ test("the sentence follows a description as it is saved, and a refused one takes
   await type("Where people buy.");
   assert.equal(says(), "It is described as Where people buy.");
   await type("");
+  assert.equal(says(), "It has no description.");
+  statuses[path] = 403;
+  await type("The till.");
   assert.equal(says(), "It has no description.");
 });
 

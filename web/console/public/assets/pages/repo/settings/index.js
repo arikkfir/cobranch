@@ -20,28 +20,32 @@ import { changeVisibility, copiedText, makePrivate, makePublic, pausedPill } fro
 export const tab = { label: "General", order: 0, glyph: "settings" };
 
 // The repository as it reads now, rather than as the route read it, which it follows: once it changes, here or elsewhere,
-// the whole route draws again, unless the viewer is changing it. read is what it was read as last, with its ETag, which a
-// change that takes one names.
+// the whole route draws again, unless the viewer is changing it. A change here is in repo at once, so what is said or done
+// before that is of the repository as it is. read holds the ETag it was read with last, which a change that takes one names.
 export default async ({ org, path, at, root, can, follow, rules }) => {
   const [read, allowed, { summary, requirements }] = await Promise.all([readTagged(path), publicAccessAllowed(), rules.catch(() => ({}))]);
   follow(path, read.tag);
   const { data: repo } = read, here = arrival, manages = can("repo.manage");
   // pathNow is the API's path of the repository by the address it has now: another repository may take one it had before.
-  const pathNow = () => path.replace(/[^/]*$/, read.data.slug);
-  // The API takes a change of one of these from whoever sends it last. The page takes a new address by itself: the old one
-  // leads there too, but by a move, which puts the focus on its heading.
+  const pathNow = () => path.replace(/[^/]*$/, repo.slug);
+  // The API takes a change of one of these from whoever sends it last. The page takes a new address by itself, since the old
+  // one leads there too, but by a move, which puts the focus on its heading; and it draws again at once, for its links to
+  // lead there.
   const save = (field) => (manages ? async (value) => {
     await api("PATCH", pathNow(), { [field]: value });
-    read.data = { ...read.data, [field]: value };
-    Object.assign(read, await readTagged(pathNow()));
+    Object.assign(repo, { [field]: value });
+    const { data, tag } = await readTagged(pathNow());
+    Object.assign(repo, data);
+    read.tag = tag;
     if (field !== "slug" || arrival !== here) return;
     const under = location.pathname.slice(base.length).replace(/^[^/]*\/[^/]*/, "") + location.search + location.hash;
-    history.replaceState(history.state, "", base + org.slug + "/" + read.data.slug + under);
+    history.replaceState(history.state, "", base + org.slug + "/" + repo.slug + under);
+    render(); // not waited for: the panel closes first, and gives the word the focus that the page drawn again keeps
   } : null);
   const file = link(h("code", {}, "cobranch.yaml"), at.blob("main", "cobranch.yaml"), { inSentence: true, "data-nav": "" });
   return [settingsCard({ title: "General", about: "What the repository is called, who reads it, and what a merge into main needs.",
     ...(manages ? { foot: "Deleting the repository removes its code, branches, jobs, environments and issues for everyone. It asks for its name first.",
-      footAction: destructiveButton("Delete repository", { onclick: (e) => askToDelete(org, repo, pathNow(), read, can("issues.read"), e.currentTarget) }) } : {}) },
+      footAction: destructiveButton("Delete repository", { onclick: (e) => askToDelete(org, repo, pathNow, read, can("issues.read"), e.currentTarget) }) } : {}) },
   sentences(nameSentence(org, repo, save), descriptionSentence(repo, save("description")), visibilitySentence({ org, repo, pathNow, root, read, allowed, manages }),
     ...(requirements ? [mergeWords(requirements, summary.archivePolicy), archiveWords(requirements, summary.archivePolicy, file)].filter(Boolean).map((words) => sentence(words)) : [])))];
 };
@@ -108,7 +112,7 @@ async function issuesText(org, repo, readsIssues) {
 // askToDelete deletes the repository, once the viewer typed its address, at the version they read, and then opens the
 // organization's page in its place. One that changed meanwhile, or whose environments hold Terraform roots, shows why in the
 // dialog and keeps it open. button shows that its issues are being counted.
-async function askToDelete(org, repo, path, read, readsIssues, button) {
+async function askToDelete(org, repo, pathNow, read, readsIssues, button) {
   showBusy(button);
   const issues = await issuesText(org, repo, readsIssues);
   showReady(button);
@@ -116,7 +120,7 @@ async function askToDelete(org, repo, path, read, readsIssues, button) {
     text: repo.slug + " goes for everyone at once, with its code and history, branches and their chats, jobs, deliveries, artifacts, agents, secrets and webhooks. " + issues +
       "Its environments are torn down, and its mirrors on GitHub archived there; other mirrors keep what they hold. This can’t be undone.",
     submit: async () => {
-      await api("DELETE", path, undefined, { "If-Match": read.tag });
+      await api("DELETE", pathNow(), undefined, { "If-Match": read.tag });
       go("/" + org.slug, true);
     } });
 }
