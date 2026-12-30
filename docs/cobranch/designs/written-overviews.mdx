@@ -157,7 +157,7 @@ A text costs at most one call of 64 KiB, about 16,000 tokens, every six hours. W
 
 ## Rollout
 
-- The migration renames `icon_spend` to `repository_spend`. The release before still writes the old name, so it stays as a view. `KFIRS-997` drops the view in a later release.
+- The migration renames `icon_spend` to `repository_spend`. The release before still wrote the old name, so it stayed as a view until the release after dropped it ([KFIRS-997](https://cobranch.app/kfirs/issues/KFIRS-997)).
 - The first pass after the upgrade writes the overview of every repository without a README whose organization has a default model, up to 100 a pass and server. An organization that wants none turns the switch off before.
 - Visitors read the overviews of public repositories from the release that searches them on. The upgrade makes every publication check stale, so a repository about to turn public is checked again.
 - To stop them all, turn the organizations' switches off. Rolling back the release leaves the table unread.

@@ -137,8 +137,7 @@ func setWebsiteIcon(ctx context.Context, t *testing.T, f *codeFixture, found cod
 }
 
 // TestRepositorySpend checks that what Cobranch's own calls about website cost, for its icon and its overview, counts in
-// Acme's spend: under their model, with no task. A pick that a pod of the release before recorded in icon_spend, which
-// had no purpose, counts too, as an icon's.
+// Acme's spend: under their model, with no task, each with its purpose.
 func TestRepositorySpend(t *testing.T) {
 	t.Parallel()
 	f := newCodeFixture(t)
@@ -151,20 +150,18 @@ func TestRepositorySpend(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	exec(ctx, t, f.pool, `INSERT INTO icon_spend (id, org_id, repo_id, provider, model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost)
-		VALUES ($1, $2, $3, 'deepseek', 'flash', 500, 5, 0, 0, 100)`, uuid.New(), f.acme.ID, f.website.ID)
 	report, err := NewAgentStore(f.pool).Spend(ctx, f.acme.ID, time.Now().Add(-time.Hour), time.Now().Add(time.Hour), agents.SpendVisibility{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := agents.ModelSpend{Provider: "deepseek", Model: "flash", InputTokens: 2500, OutputTokens: 25, CacheReadTokens: 200, Spent: 6400}
+	want := agents.ModelSpend{Provider: "deepseek", Model: "flash", InputTokens: 2000, OutputTokens: 20, CacheReadTokens: 200, Spent: 6300}
 	if !slices.Contains(report.Models, want) {
 		t.Errorf("Spend().Models = %+v, want %+v among them", report.Models, want)
 	}
 	var purposes []string
 	if err := f.pool.QueryRow(ctx, "SELECT array_agg(purpose ORDER BY cost, purpose) FROM repository_spend WHERE repo_id = $1", f.website.ID).Scan(&purposes); err != nil ||
-		!slices.Equal(purposes, []string{"icon", "icon", "overview"}) {
-		t.Errorf("repository_spend holds %q, %v; want the two icons and the overview", purposes, err)
+		!slices.Equal(purposes, []string{"icon", "overview"}) {
+		t.Errorf("repository_spend holds %q, %v; want the icon and the overview", purposes, err)
 	}
 }
 
