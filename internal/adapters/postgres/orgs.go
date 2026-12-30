@@ -495,6 +495,19 @@ func (s *OrgStore) rolesHeld(ctx context.Context, orgID uuid.UUID) (map[uuid.UUI
 	return rolesByPrincipal, nil
 }
 
+// RolesOf lists the roles the principal holds at the organization, by name.
+func (s *OrgStore) RolesOf(ctx context.Context, orgID, principalID uuid.UUID) ([]orgs.Role, error) {
+	rows, err := s.db.In(orgID).OrganizationRolesOf(ctx, orgID, principalID)
+	if err != nil {
+		return nil, fmt.Errorf("listing the roles of %s at the organization: %w", principalID, err)
+	}
+	out := make([]orgs.Role, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, role(r.Role))
+	}
+	return out, nil
+}
+
 // Members lists the organization's members with the roles they hold there, by display name.
 func (s *OrgStore) Members(ctx context.Context, orgID uuid.UUID) ([]orgs.Member, error) {
 	rows, err := s.db.In(orgID).Members(ctx, orgID)
@@ -606,10 +619,12 @@ func notLastOwner(ctx context.Context, q *queries.Queries, orgID, userID uuid.UU
 	return nil
 }
 
-// invitation is the domain's view of an invitations row with its organization's slug and name and its role's name.
-func invitation(i queries.Invitation, slug, name, roleName string) orgs.Invitation {
-	out := orgs.Invitation{ID: i.ID, OrgID: i.OrgID, OrgSlug: slug, OrgName: name, Email: i.Email, RoleID: i.RoleID, RoleName: roleName,
-		State: orgs.State(i.State), CreatedAt: i.CreatedAt, ExpiresAt: i.ExpiresAt}
+// invitation is the domain's view of an invitations row with its organization's slug and name, its role's name and its
+// inviter's names, which every query reading one answers in the same columns.
+func invitation(r queries.InvitationRow) orgs.Invitation {
+	i := r.Invitation
+	out := orgs.Invitation{ID: i.ID, OrgID: i.OrgID, OrgSlug: r.Slug, OrgName: r.Name, Email: i.Email, RoleID: i.RoleID, RoleName: r.RoleName,
+		InviterName: orEmpty(r.InviterName), InviterUsername: orEmpty(r.InviterUsername), State: orgs.State(i.State), CreatedAt: i.CreatedAt, ExpiresAt: i.ExpiresAt}
 	if i.InvitedBy != nil { // gone with the API key that invited
 		out.InvitedBy = *i.InvitedBy
 	}
@@ -645,7 +660,7 @@ func (s *OrgStore) Invitation(ctx context.Context, id uuid.UUID) (orgs.Invitatio
 	if err != nil {
 		return orgs.Invitation{}, wrapOrg("reading the invitation", err)
 	}
-	return invitation(row.Invitation, row.Slug, row.Name, row.RoleName), nil
+	return invitation(row), nil
 }
 
 // Invitations lists the organization's pending invitations at now, oldest first.
@@ -656,7 +671,7 @@ func (s *OrgStore) Invitations(ctx context.Context, orgID uuid.UUID, now time.Ti
 	}
 	out := make([]orgs.Invitation, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, invitation(r.Invitation, r.Slug, r.Name, r.RoleName))
+		out = append(out, invitation(queries.InvitationRow(r)))
 	}
 	return out, nil
 }
@@ -669,7 +684,7 @@ func (s *OrgStore) InvitationsFor(ctx context.Context, emails []string, now time
 	}
 	out := make([]orgs.Invitation, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, invitation(r.Invitation, r.Slug, r.Name, r.RoleName))
+		out = append(out, invitation(queries.InvitationRow(r)))
 	}
 	return out, nil
 }

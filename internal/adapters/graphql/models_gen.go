@@ -331,6 +331,12 @@ type Artifact struct {
 	TaskNumber *int64 `json:"taskNumber,omitempty"`
 	// The branch it came from; empty for none.
 	Branch *string `json:"branch,omitempty"`
+	// The number of that branch in its repository, null for none and for a name no branch had; Organization.artifact and updateArtifact alone answer it.
+	BranchNumber *int `json:"branchNumber,omitempty"`
+	// The issues it is on that the viewer reads, the first it was added to first; Organization.artifact and updateArtifact alone answer them.
+	Issues []*ArtifactIssue `json:"issues,omitempty"`
+	// How many principals hold a role on it itself, its owner and the agent that wrote it among them, as access lists them; null for a viewer who doesn't read its organization, or who may only list it.
+	GrantCount *int `json:"grantCount,omitempty"`
 	// Its newest version's number, the one it shows.
 	Head *int `json:"head,omitempty"`
 	// The format of its newest version: text/markdown, image/svg+xml or text/html, or a file's media type.
@@ -359,6 +365,10 @@ type ArtifactAccess struct {
 	OrganizationAccess ArtifactReach        `json:"organizationAccess"`
 	PublicAccess       ArtifactPublicAccess `json:"publicAccess"`
 	Grants             []*ArtifactGrant     `json:"grants"`
+	// How many of the organization's members read it, whichever way it reaches them: a role on it, on its owner, on its repository or at its organization, an audience, or an issue it is open on. Its public audience counts nobody.
+	MemberCount int `json:"memberCount"`
+	// How many of the organization's agents read it, counted the same way.
+	AgentCount int `json:"agentCount"`
 }
 
 // A role a principal holds on an artifact itself, or on a person.
@@ -370,6 +380,16 @@ type ArtifactGrant struct {
 	// The username that names them installation-wide, a person's or an agent's; null for any other principal and for one that holds none.
 	Username *string      `json:"username,omitempty"`
 	Role     ArtifactRole `json:"role"`
+}
+
+// An issue an artifact is on.
+type ArtifactIssue struct {
+	Number int `json:"number"`
+	// Its organization's issue key and its number, such as ACME-42.
+	Identifier string `json:"identifier"`
+	// Its subject line, one line of Markdown.
+	Title  string      `json:"title"`
+	Status IssueStatus `json:"status"`
 }
 
 // The fields of an artifact a change sets; those it leaves out stay as they are.
@@ -1307,9 +1327,11 @@ type Invitation struct {
 	Email            string `json:"email"`
 	RoleID           string `json:"roleID"`
 	// The role's name; empty once a custom role it offered is gone.
-	RoleName  string    `json:"roleName"`
-	CreatedAt time.Time `json:"createdAt"`
-	ExpiresAt time.Time `json:"expiresAt"`
+	RoleName string `json:"roleName"`
+	// Who made the invitation; null once they are gone.
+	InvitedBy *PrincipalRef `json:"invitedBy,omitempty"`
+	CreatedAt time.Time     `json:"createdAt"`
+	ExpiresAt time.Time     `json:"expiresAt"`
 }
 
 // A piece of an organization's work, named by its organization's issue key and its number.
@@ -2724,6 +2746,8 @@ type ProfileOrganization struct {
 	ID   string `json:"id"`
 	Slug string `json:"slug"`
 	Name string `json:"name"`
+	// The roles they hold at the organization, by name.
+	Roles []*Role `json:"roles"`
 }
 
 // A check of what a repository would publish, its whole history and every row a visitor would read, or of what an organization would of its own content, scanned for what looks like a secret.

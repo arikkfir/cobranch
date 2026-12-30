@@ -86,7 +86,18 @@ func artifact(a artifacts.Artifact) Artifact {
 	if a.RepoID != uuid.Nil {
 		out.Repository = &ArtifactRepository{Id: a.RepoID, Slug: a.RepoSlug}
 	}
+	if a.BranchNumber != 0 {
+		out.BranchNumber = &a.BranchNumber
+	}
+	if a.Issues != nil {
+		out.Issues = new(mapAll(a.Issues, artifactIssue))
+	}
+	out.GrantCount = a.GrantCount
 	return out
+}
+
+func artifactIssue(i artifacts.Issue) ArtifactIssue {
+	return ArtifactIssue{Number: i.Number, Identifier: i.Identifier, Title: i.Title, Status: IssueStatus(i.Status)}
 }
 
 // artifactVersion is ver as the API shows it, with its body and HTML only when it has them.
@@ -107,9 +118,14 @@ func artifactGrant(g artifacts.Grant) ArtifactGrant {
 		Username: optional(g.Principal.Username), Role: ArtifactRole(g.Role)}
 }
 
-// artifactTag is a's ETag: its version, quoted.
-func artifactTag(a artifacts.Artifact) string {
-	return `"` + strconv.FormatInt(a.Version, 10) + `"`
+// artifactTag is a's ETag: its version, which a change made from it names, and a digest of all that a shows, since the
+// issues it is on, who holds a role on it and what the caller may do change without its version.
+func artifactTag(a artifacts.Artifact) (string, error) {
+	digest, err := bodyTag("artifact", artifact(a), nil)
+	if err != nil {
+		return "", err
+	}
+	return `"` + strconv.FormatInt(a.Version, 10) + "-" + opaque(digest) + `"`, nil
 }
 
 // artifactVersionTag is ver's ETag: its ID, quoted, since a version never changes.
@@ -140,9 +156,13 @@ func artifactFail(err error, kind string) error {
 	return fail(err, kind)
 }
 
-// artifactMatch is the version of an artifact that If-Match names, artifacts.AnyVersion for *, refusing with 428 a
-// change that names none.
+// artifactMatch is the version of an artifact that If-Match names, by the version its ETag starts with
+// (artifactTag), artifacts.AnyVersion for *, refusing with 428 a change that names none.
 func artifactMatch(header *IfMatchArtifact) (int64, error) {
+	if header != nil {
+		version, _, _ := strings.Cut(*header, "-")
+		header = &version
+	}
 	match, err := ifMatch(header)
 	switch {
 	case err != nil:
@@ -249,7 +269,11 @@ func (a api) CreateOrganizationArtifact(ctx context.Context, req CreateOrganizat
 	if err != nil {
 		return nil, artifactFail(err, "organization")
 	}
-	tag, location := artifactTag(newArtifact), artifactLocation(req.Org, newArtifact.ID)
+	tag, err := artifactTag(newArtifact)
+	if err != nil {
+		return nil, err
+	}
+	location := artifactLocation(req.Org, newArtifact.ID)
 	if !created {
 		return CreateOrganizationArtifact200JSONResponse{Body: artifact(newArtifact), Headers: CreateOrganizationArtifact200ResponseHeaders{ETag: tag, Location: location}}, nil
 	}
@@ -271,14 +295,18 @@ func (a api) CreateArtifact(ctx context.Context, req CreateArtifactRequestObject
 	if err != nil {
 		return nil, artifactFail(err, "repository")
 	}
-	tag, location := artifactTag(newArtifact), artifactLocation(req.Org, newArtifact.ID)
+	tag, err := artifactTag(newArtifact)
+	if err != nil {
+		return nil, err
+	}
+	location := artifactLocation(req.Org, newArtifact.ID)
 	if !created {
 		return CreateArtifact200JSONResponse{Body: artifact(newArtifact), Headers: CreateArtifact200ResponseHeaders{ETag: tag, Location: location}}, nil
 	}
 	return CreateArtifact201JSONResponse{Body: artifact(newArtifact), Headers: CreateArtifact201ResponseHeaders{ETag: tag, Location: location}}, nil
 }
 
-// GetArtifact answers one of the organization's artifacts, or 304 while the caller holds its version.
+// GetArtifact answers one of the organization's artifacts, or 304 while the caller holds its ETag.
 func (a api) GetArtifact(ctx context.Context, req GetArtifactRequestObject) (GetArtifactResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
@@ -292,7 +320,10 @@ func (a api) GetArtifact(ctx context.Context, req GetArtifactRequestObject) (Get
 	if err != nil {
 		return nil, artifactFail(err, "artifact")
 	}
-	tag := artifactTag(foundArtifact)
+	tag, err := artifactTag(foundArtifact)
+	if err != nil {
+		return nil, err
+	}
 	if matches(req.Params.IfNoneMatch, tag) {
 		return GetArtifact304Response{Headers: GetArtifact304ResponseHeaders{ETag: tag}}, nil
 	}
@@ -331,7 +362,11 @@ func (a api) UpdateArtifact(ctx context.Context, req UpdateArtifactRequestObject
 	if err != nil {
 		return nil, artifactFail(err, "artifact")
 	}
-	return UpdateArtifact200JSONResponse{Body: artifact(updatedArtifact), Headers: UpdateArtifact200ResponseHeaders{ETag: artifactTag(updatedArtifact)}}, nil
+	tag, err := artifactTag(updatedArtifact)
+	if err != nil {
+		return nil, err
+	}
+	return UpdateArtifact200JSONResponse{Body: artifact(updatedArtifact), Headers: UpdateArtifact200ResponseHeaders{ETag: tag}}, nil
 }
 
 // DeleteArtifact deletes an artifact, its versions and every grant on it.
@@ -393,7 +428,11 @@ func (a api) AddArtifactVersion(ctx context.Context, req AddArtifactVersionReque
 	if err != nil {
 		return nil, artifactFail(err, "artifact")
 	}
-	tag, location := artifactTag(updatedArtifact), versionLocation(req.Org, req.ArtifactID, ver.Number)
+	tag, err := artifactTag(updatedArtifact)
+	if err != nil {
+		return nil, err
+	}
+	location := versionLocation(req.Org, req.ArtifactID, ver.Number)
 	if !added {
 		return AddArtifactVersion200JSONResponse{Body: artifactVersion(ver), Headers: AddArtifactVersion200ResponseHeaders{ETag: tag, Location: location}}, nil
 	}
@@ -485,7 +524,7 @@ func (a api) GetArtifactAccess(ctx context.Context, req GetArtifactAccessRequest
 	}
 	return GetArtifactAccess200JSONResponse{RepositoryAccess: ArtifactReach(access.RepositoryAccess),
 		OrganizationAccess: ArtifactReach(access.OrganizationAccess), PublicAccess: ArtifactPublicAccess(access.PublicAccess),
-		Grants: nonNil(mapAll(access.Grants, artifactGrant))}, nil
+		Grants: nonNil(mapAll(access.Grants, artifactGrant)), MemberCount: access.MemberCount, AgentCount: access.AgentCount}, nil
 }
 
 // ShareArtifact gives a principal a role on an artifact.

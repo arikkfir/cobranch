@@ -40,6 +40,8 @@ type Store interface {
 	OrganizationsOf(ctx context.Context, principalID uuid.UUID) ([]Organization, error)
 	// PrincipalNamed finds the person or the agent that holds username, wherever it belongs, or ErrNotFound.
 	PrincipalNamed(ctx context.Context, username string) (auth.Principal, error)
+	// RolesOf lists the roles the principal holds at the organization, by name.
+	RolesOf(ctx context.Context, orgID, principalID uuid.UUID) ([]Role, error)
 	// CreatedCount counts the organizations the user created for themselves, those that still exist.
 	CreatedCount(ctx context.Context, userID uuid.UUID) (int64, error)
 	// Members lists the organization's members with the roles they hold there, by display name.
@@ -611,7 +613,7 @@ func (s *Service) Invite(ctx context.Context, v Viewer, orgID uuid.UUID, email s
 	}
 	now := s.now()
 	inv := Invitation{ID: id, OrgID: orgID, OrgSlug: org.Slug, OrgName: org.Name, Email: email, RoleID: role.ID, RoleName: role.Name, InvitedBy: v.ID,
-		State: StatePending, CreatedAt: now, ExpiresAt: now.Add(InvitationLifetime)}
+		InviterName: v.DisplayName, InviterUsername: v.Username, State: StatePending, CreatedAt: now, ExpiresAt: now.Add(InvitationLifetime)}
 	if err := s.store.Invite(ctx, v.ID, inv); err != nil {
 		return Invitation{}, wrap("recording the invitation", err)
 	}

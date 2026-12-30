@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -121,7 +122,7 @@ func newOrgFixture(t *testing.T) *orgFixture {
 	store.AddMember(f.acme.ID, f.olivia.User.ID, auth.RoleOwner)
 	store.AddMember(f.acme.ID, f.max.User.ID, auth.RoleMember)
 	f.invitation = orgs.Invitation{ID: uuid.New(), OrgID: f.acme.ID, OrgSlug: "acme", OrgName: "Acme", Email: "nia@example.com", RoleID: auth.RoleMember,
-		InvitedBy: f.olivia.User.ID, State: orgs.StatePending, CreatedAt: now, ExpiresAt: now.Add(time.Hour)}
+		InvitedBy: f.olivia.User.ID, InviterName: "Olivia", InviterUsername: "olivia", State: orgs.StatePending, CreatedAt: now, ExpiresAt: now.Add(time.Hour)}
 	store.Invites[f.invitation.ID] = f.invitation
 	f.repoStore = repostest.NewStore(store)
 	f.repos = repos.NewService(f.repoStore, auth.NewAuthorizer(store))
@@ -556,7 +557,8 @@ func TestInvitationsAPI(t *testing.T) {
 		{name: "cancel nothing", viewer: olivia, method: "DELETE", path: func(*orgFixture) string { return "/v1/orgs/acme/invitations/" + uuid.New().String() }, wantStatus: 404, wantCode: "invitation.not_found"},
 		{name: "mine", viewer: nia, method: "GET", path: fixed("/v1/me/invitations"), wantStatus: 200,
 			check: func(t *testing.T, f *orgFixture, body []byte) {
-				if got := decode[struct{ Invitations []Invitation }](t, body); len(got.Invitations) != 1 || got.Invitations[0].Id != f.invitation.ID {
+				if got := decode[struct{ Invitations []Invitation }](t, body); len(got.Invitations) != 1 || got.Invitations[0].Id != f.invitation.ID ||
+					!reflect.DeepEqual(got.Invitations[0].InvitedBy, &Principal{Id: f.olivia.User.ID, DisplayName: "Olivia", Username: new("olivia")}) {
 					t.Errorf("invitations = %s", body)
 				}
 			}},

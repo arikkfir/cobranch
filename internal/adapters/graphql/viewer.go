@@ -92,7 +92,7 @@ func (r *Resolver) principal(ctx context.Context, username string) (*Profile, er
 	out := &Profile{ID: found.ID.String(), Kind: ProfileKind(upper(found.Kind)), Username: found.Username, DisplayName: found.DisplayName,
 		Organizations: make([]*ProfileOrganization, 0, len(found.Organizations))}
 	for _, org := range found.Organizations {
-		out.Organizations = append(out.Organizations, &ProfileOrganization{ID: org.ID.String(), Slug: org.Slug, Name: org.Name})
+		out.Organizations = append(out.Organizations, &ProfileOrganization{ID: org.ID.String(), Slug: org.Slug, Name: org.Name, Roles: mapAll(org.Roles, role)})
 	}
 	return out, nil
 }

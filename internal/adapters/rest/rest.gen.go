@@ -3860,15 +3860,24 @@ type Artifact struct {
 	Audience *ArtifactAudience `json:"audience,omitempty"`
 
 	// Branch The branch it came from; empty for none.
-	Branch    *string    `json:"branch,omitempty"`
-	CreatedAt *time.Time `json:"createdAt,omitempty"`
+	Branch *string `json:"branch,omitempty"`
+
+	// BranchNumber The number of that branch in its repository, absent for none and for a name no branch had; getArtifact and updateArtifact alone answer it.
+	BranchNumber *int       `json:"branchNumber,omitempty"`
+	CreatedAt    *time.Time `json:"createdAt,omitempty"`
 
 	// CreatedBy Who is behind a commit's author or committer, a push, an annotation, a review, a merge or a deletion, who an issue is assigned to, created it or changed it, and the agent of a review task; absent from a person until the push worker maps their email, and from the rest once its principal is gone.
 	CreatedBy *Principal `json:"createdBy,omitempty"`
 
+	// GrantCount How many principals hold a role on it itself, its owner and the agent that wrote it among them, as getArtifactAccess lists them; absent for a caller without org.read, such as a visitor, or who may only list it.
+	GrantCount *int `json:"grantCount,omitempty"`
+
 	// Head Its newest version's number, the one it shows.
 	Head *int32             `json:"head,omitempty"`
 	Id   openapi_types.UUID `json:"id"`
+
+	// Issues The issues it is on that the caller reads, the first it was added to first; getArtifact and updateArtifact alone answer them.
+	Issues *[]ArtifactIssue `json:"issues,omitempty"`
 
 	// Kind What an artifact is for, which picks its icon and its filter, never its format; file is a file of any kind, which addIssueFile alone makes, and which has one version.
 	Kind ArtifactKind `json:"kind"`
@@ -3913,7 +3922,12 @@ type ArtifactAudience string
 
 // ArtifactAccess Who reaches an artifact; grants on its repository and at its organization reach it too.
 type ArtifactAccess struct {
-	Grants []ArtifactGrant `json:"grants"`
+	// AgentCount How many of the organization's agents read it, counted the same way.
+	AgentCount int             `json:"agentCount"`
+	Grants     []ArtifactGrant `json:"grants"`
+
+	// MemberCount How many of the organization's members read it, whichever way it reaches them: a role on it, on its owner, on its repository or at its organization, an audience, or an issue it is open on. Its public audience counts nobody.
+	MemberCount int `json:"memberCount"`
 
 	// OrganizationAccess How far an audience reaches an artifact.
 	OrganizationAccess ArtifactReach `json:"organizationAccess"`
@@ -3940,6 +3954,19 @@ type ArtifactGrant struct {
 
 // ArtifactGrantKind defines model for ArtifactGrant.Kind.
 type ArtifactGrantKind string
+
+// ArtifactIssue An issue an artifact is on.
+type ArtifactIssue struct {
+	// Identifier Its organization's issue key and its number, such as ACME-42.
+	Identifier string `json:"identifier"`
+	Number     int    `json:"number"`
+
+	// Status Where an issue stands. Blocked means its work waits for something: a person or an agent sets it, and the next stage of a linked branch moves the issue on. Merged means its work is in main and waits for its delivery. Delivered, canceled and duplicate close it. An issue is a duplicate while it duplicates another, which its relation sets: a change to duplicate is refused with 400 status.duplicate.
+	Status IssueStatus `json:"status"`
+
+	// Title Its subject line, one line of Markdown.
+	Title string `json:"title"`
+}
 
 // ArtifactKind What an artifact is for, which picks its icon and its filter, never its format; file is a file of any kind, which addIssueFile alone makes, and which has one version.
 type ArtifactKind string
@@ -5655,6 +5682,9 @@ type Invitation struct {
 	Email     string             `json:"email"`
 	ExpiresAt time.Time          `json:"expiresAt"`
 	Id        openapi_types.UUID `json:"id"`
+
+	// InvitedBy Who made the invitation; absent once they are gone.
+	InvitedBy *Principal         `json:"invitedBy,omitempty"`
 	OrgID     openapi_types.UUID `json:"orgID"`
 	OrgName   string             `json:"orgName"`
 	OrgSlug   string             `json:"orgSlug"`
@@ -7801,7 +7831,10 @@ type ProfileKind string
 type ProfileOrganization struct {
 	Id   openapi_types.UUID `json:"id"`
 	Name string             `json:"name"`
-	Slug string             `json:"slug"`
+
+	// Roles The roles they hold at the organization, by name.
+	Roles []Role `json:"roles"`
+	Slug  string `json:"slug"`
 }
 
 // PublicationCheck A check of what publishing a repository would make public: its whole Git history, and everything else of its a visitor would read, what it says of itself, its annotations, its runs and the logs kept of them, its issues with their labels and comments, its reviews and branch chats, and its deliveries and environments, scanned for credential patterns and for the values of the organization's stored secrets; or of what publishing an organization would of its own content, what it says of itself. It is clean, and lets the publication go ahead, once it is done, recorded every finding, and a person has fixed or dismissed each; and it lets the repository or the organization be made public once it is current too, nothing it read having changed since.

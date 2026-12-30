@@ -269,6 +269,34 @@ func TestIssueArtifactsWith(t *testing.T) {
 	}
 }
 
+// TestArtifactIssues checks which of the issues that the plan is on a reader of some repositories, or of single issues, is
+// told of, and that a visitor is told of none but a public repository's.
+func TestArtifactIssues(t *testing.T) {
+	t.Parallel()
+	f := newAttachedFixture(t)
+	ctx := context.Background()
+	f.attach(t, f.secret, true)
+	f.attach(t, f.website, true)
+	website := artifacts.Issue{Number: f.website.Number, Identifier: "ACME-1", Title: "Website", Status: string(issues.StatusBacklog)}
+	secret := artifacts.Issue{Number: f.secret.Number, Identifier: "ACME-2", Title: "Secret", Status: string(issues.StatusBacklog)}
+	websiteID, secretID := f.repoFixture.website.ID, f.repoFixture.secret.ID
+	check := func(name string, ctx context.Context, scopeIDs []uuid.UUID, want ...artifacts.Issue) {
+		if got, err := f.store.Issues(ctx, f.planID, scopeIDs); err != nil || !slices.Equal(got, want) {
+			t.Errorf("%s: Issues() = %+v, %v, want %+v", name, got, err, want)
+		}
+	}
+	check("a reader of both repositories", ctx, []uuid.UUID{websiteID, secretID}, secret, website)
+	check("a reader of website", ctx, []uuid.UUID{websiteID}, website)
+	check("a reader of secret's issue alone", ctx, []uuid.UUID{f.secret.ID}, secret)
+	check("a reader of neither", ctx, nil)
+	exec(ctx, t, f.pool, "UPDATE installation_settings SET public_access = 'allowed'")
+	exec(ctx, t, f.pool, "INSERT INTO grants (principal_id, role_id, scope, scope_id, source) VALUES ($1, $2, 'organization', $3, 'grant'), ($1, $4, 'repository', $5, 'grant')",
+		auth.AnonymousID, auth.RoleVisitor, f.acme.ID, auth.RolePublicReader, websiteID)
+	check("a visitor, whatever scopes they are taken to read", auth.AsVisitor(ctx), []uuid.UUID{websiteID, secretID}, website)
+	must(t, f.is.Detach(ctx, f.olivia, f.website.ID, f.planID, 1))
+	check("once it is off website's", ctx, []uuid.UUID{websiteID, secretID}, secret)
+}
+
 // TestPublicIssueArtifacts checks that everyone reads an artifact open on an issue of a public repository, in an
 // organization that is public, while the installation allows public access, and not one closed there.
 func TestPublicIssueArtifacts(t *testing.T) {
