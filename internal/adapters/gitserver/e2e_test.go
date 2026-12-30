@@ -81,6 +81,8 @@ type stack struct {
 	quotas git.Quotas
 	// meter, when set, makes the metrics of the Git servers the stack starts from then on.
 	meter metric.MeterProvider
+	// gitPath, when set, is the git CLI the servers made from then on run.
+	gitPath string
 }
 
 // The object stores a stack's packs may live in: the database's large objects, the default, or a directory.
@@ -182,7 +184,7 @@ func (s *stack) server(dataDir string) *gitserver.Server {
 	if s.quotas != nil {
 		domain.WithQuotas(s.quotas)
 	}
-	srv, err := gitserver.New(context.Background(), gitserver.Config{DataDir: dataDir, CacheSize: 1 << 30, MaxPushSize: 1 << 30, Hook: []string{"env", hookEnv + "=1", quickExit, self}, Meter: s.meter},
+	srv, err := gitserver.New(context.Background(), gitserver.Config{DataDir: dataDir, CacheSize: 1 << 30, MaxPushSize: 1 << 30, Hook: []string{"env", hookEnv + "=1", quickExit, self}, Git: s.gitPath, Meter: s.meter},
 		auth.NewService(postgres.NewAuthStore(s.pool), nil, auth.Settings{}), orgs.NewService(orgStore, auth.NewAuthorizer(orgStore)),
 		repos.NewService(postgres.NewRepoStore(s.pool), auth.NewAuthorizer(orgStore)),
 		domain, domain, publication.NewGuard(secrets.NewService(postgres.NewSecretStore(s.pool), auth.NewAuthorizer(orgStore), authtest.Sealer{})), s.bucket)
