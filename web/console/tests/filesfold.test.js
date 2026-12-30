@@ -1,4 +1,4 @@
-// Tests of the Files card of a branch's diff (lib/diff.js): a click on its header collapses it to the header, or
+// Tests of the Files card of an archived branch's diff (lib/diff.js): a click on its header collapses it to the header, or
 // expands it again, its chevron and button say which, and this browser keeps the choice for every branch. Run with
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
@@ -72,7 +72,7 @@ const { diffView } = await import("../public/assets/lib/diff.js");
 async function filesCard() {
   const branch = "/orgs/acme/repos/web/branches/x";
   const at = { blob: (sha, path) => "/acme/web/blob/" + sha + "/" + path };
-  const [parts] = await diffView(branch + "/diff", at, null, { chat: branch + "/chat" }, null, null, null);
+  const [parts] = await diffView(branch + "/diff", at, { chat: { chat: branch + "/chat" } });
   const body = parts.children.find((c) => c.className === "diff-body");
   const card = body.children.find((c) => c.className.split(" ").includes("diff-files"));
   const header = card.children[0];

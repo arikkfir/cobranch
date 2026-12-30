@@ -34,7 +34,7 @@ $$;
 WITH dated_pushes AS (
     UPDATE pushes SET received_at = @at WHERE pushes.repo_id = @repo_id AND received_at > @at
 ), dated_branches AS (
-    UPDATE branches SET created_at = least(created_at, @at), updated_at = @at,
+    UPDATE branches SET created_at = least(created_at, @at), updated_at = @at, pushed_at = least(pushed_at, @at),
         archived_at = CASE WHEN archived_at IS NOT NULL THEN least(archived_at, @at) END
     WHERE branches.repo_id = @repo_id AND updated_at > @at
 )

@@ -138,9 +138,13 @@ test("whoever wrote the branch's head resolves a review's thread there, which ho
 });
 
 test("where each page has its conversation, which every other has over it", async () => {
-  const pages = { "org/issues": "beside", "repo/branches": "beside", "repo/archived": "beside", "repo/blob": "over", "repo/tree": "over", "repo/commits": "over", "repo/runs": "over", "repo/environments": "over",
+  const pages = { "org/issues": "beside", "repo/archived": "beside", "repo/blob": "over", "repo/tree": "over", "repo/commits": "over", "repo/runs": "over", "repo/environments": "over",
     "org/conversation": "page", "repo/conversation": "page", "org/artifacts": undefined };
   for (const [path, want] of Object.entries(pages)) assert.equal((await import("../public/assets/pages/" + path + ".js")).placement, want, path);
+  const { placement: placementOfBranches } = await import("../public/assets/pages/repo/branches.js");
+  const placementAt = (search) => { Object.assign(location, { search }); return placementOfBranches(); };
+  assert.deepEqual(["", "?tab=merge", "?tab=changes"].map(placementAt), ["beside", "beside", "over"], "of a branch's pages, the one that reviews its change has no room beside it");
+  Object.assign(location, { search: "" });
   const { placement: placementOfAgents } = await import("../public/assets/pages/org/agents.js");
   const agent = "0191d2a0-0000-7000-8000-00000000000a";
   assert.deepEqual([["", []], ["activity", []], [agent, []], [agent, ["conversation"]], [agent, ["tasks", "7"]], ["activity", ["conversation"]]].map(([sub, rest]) => placementOfAgents({ sub, rest })),

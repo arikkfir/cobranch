@@ -66,7 +66,7 @@
 .code-marks-span { border-radius: var(--radius-md); background: var(--color-bg-sunken); color: transparent; }
 /* In a Diff thread being written, the Text area has no background of its own (ui/code.css), so neither has the box,
    and a span lies on bg/sunken. */
-.diff-thread-writing > .code-marks-box { background: none; }
+.diff-thread-writing .code-marks-box { background: none; }
 .diff-thread-writing .code-marks > .code-marks-span { background: var(--color-bg-sunken); }
 
 /* An issue's links and marks, in a Table cell Kind=Issue (ui/data.css), at the head of its card and beside its title. An

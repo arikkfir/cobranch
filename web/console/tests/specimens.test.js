@@ -21,6 +21,9 @@ const page = h("main");
 show({ main: page, rest: ["components"] });
 const drawnClasses = new Set([...page.outerHTML.matchAll(/ class="([^"]*)"/g)].flatMap(([, classes]) => classes.split(" ")));
 
+test("the rows of each grid of specimens fill its columns", () => assert.deepEqual(page.querySelectorAll(".specimens-grid")
+  .filter((grid) => grid.children.length % Number(/--columns: (\d+)/.exec(grid.getAttribute("style"))[1])).map((grid) => grid.children[0].textContent), []));
+
 // document.css is left out: most of its classes are inside a document's frame, which nothing loads here.
 const stylesheets = readdirSync(new URL("../public/assets/ui/", import.meta.url)).filter((name) => name !== "document.css");
 for (const name of stylesheets) {

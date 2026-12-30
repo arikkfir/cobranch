@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -521,4 +522,69 @@ func TestOfArchivedBranch(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestOfBranches checks that the issues of several branches come by branch, live and archived, to those who read the
+// repository and its issues, without the branches of another repository or the issues that its viewer doesn't read.
+func TestOfBranches(t *testing.T) {
+	f, issue := shipFixture(t)
+	ctx := context.Background()
+	hidden := f.create(t, f.olivia, issues.Input{Title: "Hide it", RepositoryID: f.secret.ID})
+	part := f.create(t, f.olivia, issues.Input{Title: "Start it", RepositoryID: f.website.ID})
+	old := f.store.AddBranch(f.website.ID, "old")
+	delete(f.store.Live, old.ID)
+	old.Links = []issues.BranchLink{{IssueID: hidden.ID, Verb: issues.VerbFixes}, {IssueID: part.ID, Verb: issues.VerbPartOf}, {IssueID: issue.ID, Verb: issues.VerbFixes}}
+	f.store.Archived[old.ID] = old
+	names, branchIDs := map[uuid.UUID]string{old.ID: "old"}, []uuid.UUID{old.ID}
+	for id, b := range f.store.Live {
+		names[id] = b.Repository.Slug + "/" + b.Name
+		branchIDs = append(branchIDs, id)
+	}
+	for _, tc := range []struct {
+		name   string
+		viewer issues.Viewer
+		repoID uuid.UUID
+		want   []string
+	}{
+		{"the owner reads every issue, those a branch fixes first", f.olivia, f.website.ID, []string{"old: Ship it, Hide it, Start it", "website/ship: Ship it"}},
+		{"a member reads no issue of a repository closed to them", f.max, f.website.ID, []string{"old: Ship it, Start it", "website/ship: Ship it"}},
+		{"nor of its branches", f.max, f.secret.ID, []string{}},
+		{"a guest reads no issues", f.gwen, f.website.ID, []string{}},
+		{"another repository's branches", f.olivia, f.secret.ID, []string{"secret/ship: Ship it"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			linked, err := f.service.OfBranches(ctx, tc.viewer, f.acme.ID, tc.repoID, branchIDs)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := titlesByBranch(names, linked); !slices.Equal(got, tc.want) {
+				t.Errorf("OfBranches = %q, want %q", got, tc.want)
+			}
+		})
+	}
+	if linked, err := f.service.OfBranches(ctx, f.olivia, f.acme.ID, f.website.ID, nil); err != nil || linked != nil {
+		t.Errorf("OfBranches of none = %v, %v, want none", linked, err)
+	}
+	f.store.Fail = errors.New("down")
+	if _, err := f.service.OfBranches(ctx, f.olivia, f.acme.ID, f.website.ID, branchIDs); err == nil {
+		t.Error("OfBranches when the store is down answers no error")
+	}
+}
+
+// titlesByBranch are the titles of the issues that linked holds, a line for each branch that has some, by its name in
+// names.
+func titlesByBranch(names map[uuid.UUID]string, linked map[uuid.UUID][]issues.RelatedIssue) []string {
+	lines := []string{}
+	for id, list := range linked {
+		if len(list) == 0 {
+			continue
+		}
+		titles := make([]string, 0, len(list))
+		for _, i := range list {
+			titles = append(titles, i.Title)
+		}
+		lines = append(lines, names[id]+": "+strings.Join(titles, ", "))
+	}
+	slices.Sort(lines)
+	return lines
 }

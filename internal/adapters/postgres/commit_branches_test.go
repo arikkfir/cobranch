@@ -24,9 +24,17 @@ func TestCodeStoreCommitBranch(t *testing.T) {
 	ctx := context.Background()
 	sha := func(c string) string { return strings.Repeat(c, 40) }
 	f.recordSSO(t)
-	main := &code.CommitBranch{ID: f.branchID(t, "main", false), Name: "main"}
-	archived := &code.CommitBranch{ID: f.branchID(t, "add-sso", true), Name: "add-sso", Archived: true}
-	live := &code.CommitBranch{ID: f.branchID(t, "add-sso", false), Name: "add-sso"}
+	numberOf := func(id uuid.UUID) (number int) {
+		if err := f.pool.QueryRow(ctx, "SELECT number FROM branches WHERE id = $1", id).Scan(&number); err != nil {
+			t.Fatal(err)
+		}
+		return number
+	}
+	branchOf := func(name string, archived bool) *code.CommitBranch {
+		id := f.branchID(t, name, archived)
+		return &code.CommitBranch{ID: id, Number: numberOf(id), Name: name, Archived: archived}
+	}
+	main, archived, live := branchOf("main", false), branchOf("add-sso", true), branchOf("add-sso", false)
 	want := map[string]*code.CommitBranch{
 		// The first push brought a to main and to old; the default branch comes first.
 		shaA: main, f.shaD: main, sha("g"): archived, sha("h"): archived, sha("i"): live, sha("j"): nil,
@@ -127,8 +135,8 @@ func filledSHA(c string) string {
 }
 
 // push records a push recorded n minutes in that made updates, each a ref, its old and its new commit, and the commits
-// it brought, each with its parents.
-func (f *backfillFixture) push(n int, updates [][3]string, commits map[string][]string) {
+// it brought, each with its parents, and answers the push's ID.
+func (f *backfillFixture) push(n int, updates [][3]string, commits map[string][]string) uuid.UUID {
 	f.t.Helper()
 	ctx := context.Background()
 	moved := make([]refUpdateRow, 0, len(updates))
@@ -156,6 +164,7 @@ func (f *backfillFixture) push(n int, updates [][3]string, commits map[string][]
 			f.t.Fatal(err)
 		}
 	}
+	return id
 }
 
 // branch writes a branch of name, created a moment after the push recorded created minutes in, as the push's

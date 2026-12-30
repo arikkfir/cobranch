@@ -19,15 +19,17 @@ import (
 // headJSON is how a push's row keeps a branch whose head it merged into the default branch. ID is the branch's, as
 // the push's transaction found it live: the push worker records the merge on that branch even once it is deleted, as
 // a merge pushed with the branch's deletion, or followed by it at once, leaves it. A push recorded before pushes kept
-// it has none.
+// it has none. CommitCount is how many commits the merge brought, which the branch no longer counts once it merged; nil
+// when the push merged another head than the one the branch was at.
 type headJSON struct {
-	Branch string     `json:"branch"`
-	SHA    string     `json:"sha"`
-	ID     *uuid.UUID `json:"id,omitempty"`
+	Branch      string     `json:"branch"`
+	SHA         string     `json:"sha"`
+	ID          *uuid.UUID `json:"id,omitempty"`
+	CommitCount *int32     `json:"commitCount,omitempty"`
 }
 
 // mergedJSON is what a push's row keeps of the merges it made, [] for none, with the IDs of the live branches merged,
-// which the push's transaction has locked.
+// which the push's transaction has locked, and how many commits each brought, before the push's facts replace theirs.
 func mergedJSON(ctx context.Context, q *queries.Queries, push git.Push) ([]byte, error) {
 	merges := push.Merges()
 	heads := make([]headJSON, 0, len(merges))
@@ -35,14 +37,23 @@ func mergedJSON(ctx context.Context, q *queries.Queries, push git.Push) ([]byte,
 	for _, h := range merges {
 		names = append(names, h.Branch)
 	}
-	ids, err := liveBranchIDs(ctx, q, push.RepoID, names)
-	if err != nil {
-		return nil, err
+	branches := map[string]queries.IncomingBranchesRow{}
+	if len(names) > 0 {
+		rows, err := q.IncomingBranches(ctx, push.RepoID, names)
+		if err != nil {
+			return nil, fmt.Errorf("finding the branches the push merges: %w", err)
+		}
+		for _, r := range rows {
+			branches[r.Name] = r
+		}
 	}
 	for _, h := range merges {
 		head := headJSON{Branch: h.Branch, SHA: h.SHA}
-		if id, ok := ids[h.Branch]; ok {
-			head.ID = &id
+		if b, ok := branches[h.Branch]; ok {
+			head.ID = &b.ID
+			if b.Head == h.SHA {
+				head.CommitCount = b.Ahead
+			}
 		}
 		heads = append(heads, head)
 	}
@@ -202,7 +213,7 @@ func recordMerges(ctx context.Context, q *queries.Queries, push queries.ClaimPus
 	rows := make([]queries.RecordMergeParams, 0, len(heads))
 	for _, h := range heads {
 		rows = append(rows, queries.RecordMergeParams{Head: h.SHA, Base: base, MergedBy: push.PusherID, MergedAt: push.CommittedAt,
-			RepoID: push.RepoID, ID: h.ID, Name: h.Branch})
+			CommitCount: h.CommitCount, RepoID: push.RepoID, ID: h.ID, Name: h.Branch})
 	}
 	var firstErr error
 	q.RecordMerge(ctx, rows).Exec(func(i int, err error) {

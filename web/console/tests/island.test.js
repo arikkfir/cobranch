@@ -6,11 +6,12 @@ import { beforeEach, test } from "node:test";
 import { answers, asked, change, hold, settled } from "./support/shell.js";
 
 globalThis.ResizeObserver = class { observe() {} };
-const { orgPages } = await import("../public/assets/lib/assets.js");
+const { orgPages, tabPages } = await import("../public/assets/lib/assets.js");
 const { currentHref, shellOf } = await import("../public/assets/lib/island.js");
 const { h } = await import("../public/assets/lib/dom.js");
 const state = await import("../public/assets/lib/state.js");
 for (const page of ["", "activity", "agents", "artifacts", "issues", "new", "repos", "settings"]) orgPages.set(page, await import("../public/assets/pages/org/" + (page || "index") + ".js"));
+tabPages.set("org/activity", new Map([["month", await import("../public/assets/pages/org/activity/month.js")]]));
 const { issuesView } = await import("../public/assets/lib/viewbar.js");
 const { default: showSettings } = await import("../public/assets/pages/settings.js");
 const { repoItem, standsTail } = await import("../public/assets/pages/org/repos.js");
@@ -58,7 +59,7 @@ test("the place that the address is in", async (t) => {
   const cases = [
     { name: "its page", path: "/issues", want: "/issues" }, { name: "a page under it", path: "/issues/ACME-2", want: "/issues" }, { name: "the organization's own", path: "", want: "" },
     { name: "a repository's page", path: "/web/branches/main", want: "/repos" }, { name: "the form of a new repository, of no place", path: "/new", want: null },
-    { name: "a page that the organization's menu leads to", path: "/settings/members", want: null },
+    { name: "a page that the organization's menu leads to", path: "/settings/members", want: null }, { name: "one under another there", path: "/activity/month", want: null },
     { name: "a visitor's home", org: visited, path: "", want: "" }, { name: "a repository a visitor reads", org: visited, path: "/web", want: "" },
   ];
   for (const { name, org: at = org, path, want } of cases) {
@@ -260,7 +261,7 @@ test("the menu of the organization's name", async (t) => {
   state.orgs.splice(0, Infinity, { slug: "globex", name: "Globex" });
   const last = "Create or join an organization";
   const cases = [
-    { name: "a member", org: organization(), island: ["Globex", "Activity", "Settings", "Members | 3", last], phone: ["Globex", "Activity", "Artifacts", "Settings", "Members | 3", last] },
+    { name: "a member", org: organization(), island: ["Globex", "Activity", "The month in numbers", "Settings", "Members | 3", last], phone: ["Globex", "Activity", "The month in numbers", "Artifacts", "Settings", "Members | 3", last] },
     { name: "a visitor signed in", org: organization([]), island: ["Globex", last], phone: ["Globex", last] },
     { name: "someone in no organization", org: null, island: [last], phone: [last] },
   ];
@@ -286,9 +287,10 @@ test("the menu of the organization's name", async (t) => {
       assert.equal(asked.filter((read) => read === path).length, want);
     }
   });
-  await t.test("Settings is current on its pages, but for Members, which is a row of its own", () => {
+  await t.test("a page is current at its address and under it, but where a page there has a row of its own", () => {
     const org = organization();
-    for (const [path, want] of [["/settings", ["Settings"]], ["/settings/roles", ["Settings"]], ["/settings/members", ["Members"]]]) {
+    for (const [path, want] of [["/settings", ["Settings"]], ["/settings/roles", ["Settings"]], ["/settings/members", ["Members"]], ["/activity", ["Activity"]], ["/activity/month", ["The month in numbers"]],
+      ["/activity/month?period=last-month", ["The month in numbers"]], ["/issues", []]]) {
       location.href = "https://cobranch.test/" + org.slug + path;
       const { menu, close } = opened(heldFor(org).island.organization);
       assert.deepEqual(menu.querySelectorAll('.menu-item[aria-current="page"] .menu-item-words').map((words) => words.textContent), want);
