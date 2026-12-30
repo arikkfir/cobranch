@@ -21,12 +21,7 @@
 .agent-work-facts strong { color: var(--color-fg-default); font: var(--text-small-semibold); }
 .agent-work-facts code { color: var(--color-fg-default); font: var(--text-code-small-regular); }
 
-/* What it does, step by step (lib/deeds.js), and the few tasks beside it, each under its name. */
-.agent-deeds { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); }
-.agent-deeds > header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-4) var(--space-12); padding: 0 var(--space-4); }
-.agent-deeds > header > h2 { margin: 0; font: var(--text-lead-semibold); }
-.agent-deeds > header > a { font: var(--text-small-medium); }
-.agent-deeds-left { margin: 0; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+/* The few tasks beside what it does, under their name. */
 .agent-listed { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
 .agent-listed > h2 { margin: 0; color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
 

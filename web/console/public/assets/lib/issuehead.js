@@ -2,11 +2,11 @@
 // its page the shell draws them, at the end of the breadcrumbs, or in a phone's header and at its foot (lib/layout.js recrumb),
 // over the subject line and the properties.
 
-import { worksIn } from "./agent.js";
 import { api } from "./api.js";
 import { copyIcon } from "./code.js";
 import { ask } from "./dialog.js";
 import { h } from "./dom.js";
+import { agentsFor, giveButton } from "./giveagent.js";
 import { icon } from "./icons.js";
 import { editButton } from "./issuedraft.js";
 import { factsRow } from "./issuefacts.js";
@@ -23,8 +23,9 @@ import { agentAvatar } from "./ui/people.js";
 export const issueHead = (page, grants) => h("header", { class: "issue-head" }, pageTitle(subjectLine(page.issue.title, "title"), { large: true }), factsRow(page, grants));
 
 // issueCrumbs are the breadcrumbs of page's issue, as recrumb takes them, with what a member does with it: under the issues, and
-// an epic under the epics there. A visitor finds it under its repository's issues.
-export function issueCrumbs(page) {
+// an epic under the epics there. A visitor finds it under its repository's issues. footActions are what the page has at a phone's
+// foot in place of them, such as the answers to a plan.
+export function issueCrumbs(page, footActions = null) {
   const { org, issue } = page, home = { label: org.name, href: base + org.slug }, its = { label: issue.identifier, code: true, phone: { name: issue.identifier } };
   if (visiting(org)) {
     const { slug } = issue.repository ?? {};
@@ -32,8 +33,8 @@ export function issueCrumbs(page) {
   }
   const more = () => moreItems(page), branch = branchName(issue), issues = home.href + "/issues", isEpic = issue.kind === "epic";
   return [home, { label: "Issues", href: issues }, ...(isEpic ? [{ label: "Epics", href: issues + "/views/epics" }] : []), { ...its, copyButton: isEpic ? null : copyIcon(branch, "Copy a branch name: " + branch, "git-branch"),
-    tools: [editButton(page, (attrs) => ghostButton("Edit", { size: "m", glyph: "pencil", ...attrs })), moreButton("More", more, { size: 36 }), giveToAgent(page)],
-    phone: { ...its.phone, more, actions: [giveToAgent(page), editButton(page, (attrs) => secondaryButton("Edit", { size: "l", ...attrs }))].filter(Boolean) } }];
+    tools: [editButton(page, (attrs) => ghostButton("Edit", { size: "m", glyph: "pencil", ...attrs })), moreButton("More", more, { size: 36 }), giveButton(page)],
+    phone: { ...its.phone, more, actions: footActions ?? [giveButton(page), editButton(page, (attrs) => secondaryButton("Edit", { size: "l", ...attrs }))].filter(Boolean) } }];
 }
 
 // branchName is the name to give a branch that works on an issue: its identifier and the words of its subject line in
@@ -57,14 +58,10 @@ function moreItems({ org, issue, can, fail, path, tag, onDelete }) {
 }
 export const issueMore = (page) => (visiting(page.org) ? null : moreButton("More", () => moreItems(page)));
 
-// giveToAgent is Give it to an agent, which opens a Menu of the organization's agents and assigns the issue to the one
-// picked, which plans it first, showing it saving (showSaving) meanwhile. It is null for a viewer who may not assign it,
-// for an epic, on which no agent works, while an agent works on it, and where none works on what it is about.
-export function giveToAgent({ issue, can, choices, save }) {
-  if (issue.kind === "epic" || issue.drive || !can("issues.write") || !can("agents.assign")) return null;
-  return agentsMenu("Give it to an agent", choices.agents.filter((a) => worksIn(a, issue.repository?.id)), (a, button) =>
-    showSaving(button, [icon("sparkles"), "Giving it to " + a.name], save({ assigneeID: a.id })), issue.assignee?.id);
-}
+// giveToAgent is the side panel's Give it to an agent, which opens a Menu of the organization's agents and assigns the issue to the one
+// picked, which plans it first, showing it saving (showSaving) meanwhile. It is null where the viewer may give it to none (agentsFor).
+export const giveToAgent = (page) => agentsMenu("Give it to an agent", agentsFor(page), (a, button) =>
+  showSaving(button, [icon("sparkles"), "Giving it to " + a.name], page.save({ assigneeID: a.id })), page.issue.assignee?.id);
 
 // agentsMenu is the violet button that says words over a menu of agents, the one of ID assigneeID checked: pick(agent,
 // button) takes the one picked. Null where there is no agent.

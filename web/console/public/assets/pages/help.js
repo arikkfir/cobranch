@@ -10,7 +10,7 @@ import { dataSpecimens } from "../lib/dataspecimens.js";
 import { icon } from "../lib/icons.js";
 import { overlaySpecimens } from "../lib/overlayspecimens.js";
 import { paletteSpecimens } from "../lib/palettespecimens.js";
-import { answerLine, planAsks } from "../lib/plan.js";
+import { planAsks, planNotice } from "../lib/plan.js";
 import { onScroll, shows, viewport } from "../lib/scroll.js";
 import { shellSpecimens } from "../lib/shellspecimens.js";
 import { grid, section } from "../lib/specimens.js";
@@ -292,7 +292,8 @@ const planAnswers = () => {
   return [planAsks(waiting, actions(["Approve", primaryButton], ["Ask for changes", secondaryButton])),
     planAsks(waiting, h("form", { class: "plan-answer-form", onsubmit: (e) => e.preventDefault() }, textArea({ rows: 4, placeholder: "What should change?", "aria-label": "What should change?" }),
       actions(["Ask for changes", primaryButton], ["Cancel", ghostButton]))),
-    ...[waiting, { ...answered, state: "approved" }, { ...answered, state: "changes_asked" }, { number: 1, state: "replaced" }, { number: 1, state: "closed" }].map(answerLine)]
+    ...[waiting, { ...answered, state: "approved" }, { ...answered, state: "changes_asked" }, { number: 1, state: "replaced" }, { number: 1, state: "closed" }].map((plan) => planNotice(plan)), planNotice({ ...answered, state: "approved" }, { agent: { displayName: "Builder" }, isHeld: true }),
+    h("p", { class: "plan-answer-kept" }, "What you wrote waits in your reply")]
     .map((shown) => h("div", { class: "plan-answer" }, shown));
 };
 

@@ -56,8 +56,8 @@ beforeEach(() => {
 test("the page shows an issue's parts from what it is to what happened to it", async (t) => {
   const full = { relations: [relation], artifacts: [file] };
   const cases = [
-    { name: "a writer, an issue that has everything", viewer: "writer", lists: full, parts: ["head", "Fixed by", "issue-text", "Relations", "Files", "What happened"] },
-    { name: "a writer, a new one, whose parts say how to fill them", viewer: "writer", parts: ["head", "Fixed by", "issue-text", "Relations", "Files", "What happened"] },
+    { name: "a writer, an issue that has everything", viewer: "writer", lists: full, parts: ["head", "Fixed by", "Give ACME-2 to an agent", "issue-text", "Relations", "Files", "What happened"] },
+    { name: "a writer, a new one, whose parts say how to fill them", viewer: "writer", parts: ["head", "Fixed by", "Give ACME-2 to an agent", "issue-text", "Relations", "Files", "What happened"] },
     { name: "a reader, an issue that has everything", viewer: "reader", lists: full, parts: ["head", "Fixed by", "issue-text", "Relations", "Files", "What happened"] },
     { name: "a reader, a new one, without what is empty", viewer: "reader", parts: ["head", "Fixed by", "issue-text", "What happened"] },
     { name: "a visitor", viewer: "visitor", lists: full, parts: ["head", "Fixed by", "issue-text", "Relations", "Files", "What happened"] },

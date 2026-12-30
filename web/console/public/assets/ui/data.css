@@ -18,6 +18,7 @@
 .line-stop { position: relative; display: flex; flex-direction: column; align-items: flex-start; box-sizing: border-box; min-width: 0; height: 100%; color: var(--color-fg-default); text-decoration: none; }
 .line-stop:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
 .line-stop-disc { display: grid; flex: none; place-items: center; box-sizing: border-box; width: var(--stop-size); height: var(--stop-size); border-radius: var(--radius-full); background: var(--stop-ground); color: var(--stop-glyph); }
+.line-stop-agent:is(.line-stop-large, .line-stop-medium, .line-stop-vertical) > .line-stop-disc { border-radius: var(--radius-lg); }
 :is(.line-stop-dry, .line-stop-next) > .line-stop-disc { border: 1px dashed var(--color-border-strong); }
 .line-stop-disc > .icon { color: inherit; }
 .line-stop-disc > .icon svg { width: calc(var(--stop-size) / 2); height: calc(var(--stop-size) / 2); stroke-width: calc(var(--stop-size) / 24); }

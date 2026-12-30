@@ -479,8 +479,8 @@ An organization has Issues beside its repositories, and each issue a page of its
 - **The list** at `/<org>/issues` is a view of the issues: its name, a sentence on how they stand, a bar that filters and lays them out, and a live table, grouped by status at first ([issue management](./issue-management.mdx#views)). Each row is the issue's identifier, subject line and the mark "Blocked" while an open issue blocks it, whose title names the issue, then a column for each property the view shows: status, priority, estimate, assignee, labels, repository and when it last changed. A cell of the first five opens its menu and changes the issue in place. The issues selected show in a [side panel](./issue-management.mdx#side-panel) beside the table: one in full, or several to change at once.
 - **A repository's Issues tab** at `/<org>/<repo>/issues` is the same list, of the issues that belong to that repository, without the repository filter and column, its tab counting the open ones. New issue from it starts one in the repository.
 - **An issue's page** at `/<org>/issues/ACME-42` says where the issue is, under its subject line and its properties ([issue management](./issue-management.mdx#an-issues-page)): a sentence, six stops from Backlog to Delivered, and the branches that work on it, each with its own stops, its verb and what linked it. Its description, its relations to other issues, its [files](./issue-files.mdx) and what happened to it follow, newest first; its [comments](#comments) are the conversation beside it, live. Each property is changed from its menu, led by its [icon](./issue-management.mdx#icons-beside-an-issues-values), and saved at once; labels are picked in a menu of several choices and saved together when it closes. Each save is made with the version it was made from, and its button shows it saving until it ends. A pick of another repository asks first and says who will read the issue there. The assignee's menu lists the organization's agents too, for a viewer who holds `agents.assign`. For `issues.write`, Add a relation relates the issue to another, each relation has what takes it off, and the Status menu's Duplicate asks which issue it duplicates.
-- **The agent that works on an issue has a notice** on its page, in place of Give it to an agent: where it stands, what it does or waits for, a button that leads there, and Pause or Resume. The issue carries a mark of where it stands, Needs you, Planning, Working, Asleep or Paused, in every list and on every card. Property [Agent](./issue-management.mdx#views) lists, filters, groups and sorts by where it stands.
-- **A plan is answered under the message that holds it,** in the conversation: Approve is one press, and Ask for changes takes what should change. Whoever can't answer it reads who did.
+- **An issue's page follows the agent that has it** ([below](#an-agents-work-on-an-issues-page)). The issue carries a mark of where it stands, Needs you, Planning, Working, Asleep or Paused, in every list and on every card. Property [Agent](./issue-management.mdx#views) lists, filters, groups and sorts by where it stands.
+- **A plan is answered on the page, and under the message that holds it** in the conversation: Approve is one press, and Ask for changes takes what should change. Whoever can't answer it reads who did.
 - **Labels** is a dialog over the page it was asked from, and at `/<org>/issues/labels` over the list ([issue management](./issue-management.mdx#labels)). It lists the organization's labels with what each is for and how many issues carry it, each a link to the list filtered by it. For `issues.manage`, each row edits or deletes its label, and the row at its foot makes one.
 - **New issue** is a dialog over the page it was asked from, and at `/<org>/issues/new` over the list ([issue management](./issue-management.mdx#a-new-issue)). It asks for a subject line and a repository, one of those where the viewer holds `issues.write`, and offers the rest, as the side column does. The repository is filled in when they start from one. `issues` joins the repository slugs the Console reserves.
 - **A description is written under Write and seen under Preview,** in New issue and in Edit on an issue's page. Preview shows the draft as the page will show it once saved, and saves nothing ([issue management](./issue-management.mdx#previewing-a-draft)).
@@ -489,6 +489,39 @@ An organization has Issues beside its repositories, and each issue a page of its
 **The issues whose agents need a person: the Console beside the Figma screen, light and dark**
 
 [![The issues table with the Agent column, each agent's state as a badge and the Needs you mark, in the Console and in Figma, light and dark](./issues/agent-column.webp)](./issues/agent-column.webp)
+
+### An agent's work on an issue's page
+
+The page says where an issue is; while an agent has it, the page also says where the agent is, and asks for what it needs. [Figma](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo?node-id=497-21128) draws every state.
+
+```mermaid
+flowchart TD
+  Page[An issue's page] --> Where[Where it is<br/>its sentence, its stops, its branches]
+  Where --> Row[The agent's row<br/>state, plan, task, spent, Pause]
+  Page --> Under{What the agent does}
+  Under -->|nobody has the issue| Give[Give it to an agent]
+  Under -->|plans, or works| Steps[Its last three steps]
+  Under -->|needs a yes| Plan[Its plan, with Approve]
+  Under -->|has a question| Ask[Its question, with an answer]
+  Under -->|stopped| Stop[Why, with Resume]
+  Under -->|asleep| Notes[Its notes]
+  Under -->|delivered the issue| Took[What it took, and what it left]
+```
+
+- **The agent stands where the issue stands.** Its row is in the card of the issue's stops, whose sentence and whose stop name what it does. Once a branch of its is reviewed, the issue's own sentence says more, and stays.
+- **What a person has to do is on the page,** whole: the plan to say yes to, the question to answer, the task to resume. The conversation holds the same plan and the same question, and either place answers them.
+- **An answer to a plan never crosses another.** Whoever answers second reads who was first, and what they were writing is kept, to post as a comment or let go. An answer that only something else about the agent's work crossed, such as a pause, is sent once more by itself.
+- **The page says only what the API holds.** It names no budget of an issue, no turn count and nothing that wakes a sleeping agent, since there is none yet.
+- **A viewer sees what they may read.** Whoever may not direct agents reads "Waits for a person" in place of "Needs you", with no button; one who can't read the issue's repository sees no task, no steps and no notes.
+- **Giving an issue to an agent says first what happens then:** a plan, one branch, the limit of a task, and that the agent does no more than whoever gave it may. An agent that couldn't comment on the issue is refused, with the reason in the same card.
+
+**The agent's work, and its plan: the Console beside the Figma screens, light and dark**
+
+[![An issue's page while its agent works, sleeps, asks and once it is delivered, in the Console and in Figma, light and dark](./issues/agent-work.webp)](./issues/agent-work.webp)
+
+[![A plan that waits, on the page, while changes are asked for, after somebody else's answer and in the conversation, in the Console and in Figma, light and dark](./issues/agent-plan.webp)](./issues/agent-plan.webp)
+
+[![Giving an issue to an agent, with one picked and with one refused, in the Console and in Figma, light and dark](./issues/give-agent.webp)](./issues/give-agent.webp)
 
 ## Data model
 
