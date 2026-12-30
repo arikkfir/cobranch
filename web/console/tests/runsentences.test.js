@@ -45,6 +45,8 @@ test("runWords", async (t) => {
     { name: "ran again by someone since gone", run: { causedBy: undefined, attempt: 3 }, want: "Someone since gone ran it again" },
     { name: "waits", run: { state: "waiting", reason: "pushed from outside" }, want: "Waits for a member to start it" },
     { name: "queued, and why", run: { state: "queued", reason: "waits for #12 to end" }, want: "Waits for #12 to end" },
+    { name: "failed, with all that Kubernetes says of an exit code", run: { state: "failed", reason: "container test exited 1: Error" }, want: "Container test exited 1" },
+    { name: "failed, with more than that", run: { state: "failed", reason: "container test exited 137: OOMKilled" }, want: "Container test exited 137: OOMKilled" },
     { name: "passed, saying nothing", run: { state: "succeeded", reason: "Succeeded" }, want: "Dan Cohen pushed" },
     { name: "passed, in its job's words", run: { state: "succeeded", reason: "\u001b[32m312 tests passed\u001b[0m" }, want: "312 tests passed" },
     { name: "failed", run: { state: "failed", reason: "step lint exited 1" }, want: "Step lint exited 1" },

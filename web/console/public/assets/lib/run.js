@@ -17,7 +17,7 @@ import { logFindingsNotice, logFindingsPath } from "./publication.js";
 import { render } from "./router.js";
 import { runActions } from "./runs.js";
 import { lastRunCount, lastRuns, stepContainer, whatItLeft, whatRan } from "./runside.js";
-import { reveal, viewport } from "./scroll.js";
+import { pickedShower, reveal, viewport } from "./scroll.js";
 import { active, noLog, nothingYet, queuedStop, runLead, stepStop, stepWords } from "./sentences/run.js";
 import { base, config, follows } from "./state.js";
 import { followStream } from "./stream.js";
@@ -54,6 +54,7 @@ export async function repositoryRun(ctx) {
   recrumb([{ label: repo.slug, href: root, code: true }, refCrumb(at, r, read.branch), { label: name, code: true, windowTitle: name }]);
   const view = { ...read, r, live: streamed ? new Map() : null, card: null, picked: undefined };
   const mayStart = can("jobs.run"), title = h("div"), line = h("div"), main = h("div", { class: "run-main" }), side = h("div", { class: "run-side" });
+  const showPicked = pickedShower(line);
   const leadOf = () => leadHero(at, view, mayStart, runActions(path, at, view.r, can, fail));
   title.append(leadOf());
   // drawLine says how the run and its steps stand again, in place: whoever is on a step's stop stays there.
@@ -61,6 +62,7 @@ export async function repositoryRun(ctx) {
     const shown = title.querySelector("h1"), now = leadOf().querySelector("h1");
     if (shown.textContent !== now.textContent) shown.replaceChildren(...now.childNodes);
     replaceKeeping(line, [stepsCard(view, mayStart, select)]);
+    showPicked();
   };
   const draw = () => {
     view.picked = shownStep(view);
@@ -97,10 +99,10 @@ export async function repositoryRun(ctx) {
   };
   draw();
   ctx.follow(view.runsPath, view.runsTag, sayRuns);
-  requestAnimationFrame(() => showPicked(line));
   if (streamed) await followRun(runPath, view, refresh);
   else if (active.includes(r.state)) followAgentRun(runPath, view, refresh);
   else if (view.hasPod && r.startedAt && !stepsOf(view).length) awaitKept(runPath, r.endedAt);
+  showPicked();
   return [h("div", { class: "run-page" }, title, line, h("div", { class: "run-parts" }, main, side))];
 }
 
@@ -194,12 +196,6 @@ function agentStop(r, task, select) {
   if (!task) return stepStop(r, workOf(r, "Its agent"));
   const { t } = task, stop = stepStop(r, { ...workOf(r, t.agent.displayName + " #" + t.number), state: taskSteps[t.state] || "waiting", startedAt: t.startedAt, endedAt: t.endedAt });
   return { ...stop, state: stop.state === "now" ? "agent" : stop.state, selected: !showsDefinition(), href: "?", onclick: select("") };
-}
-
-// showPicked scrolls line, wider than its card when a run has many steps, until the stop that is picked shows.
-function showPicked(line) {
-  const list = line.querySelector("ol"), stop = list?.querySelector("[aria-current]")?.parentElement;
-  if (stop && list.scrollWidth > list.clientWidth) list.scrollLeft = stop.offsetLeft - list.offsetLeft - (list.clientWidth - stop.offsetWidth) / 2;
 }
 
 // mainPart is what the page of view's run holds beside its side: what its logs' findings ask for, that an agent can fix it, and

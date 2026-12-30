@@ -7,7 +7,7 @@ import { waitReason } from "../deliverywaits.js";
 import { healths } from "../facts.js";
 import { cantStart, capitalized, doingOrState, plural, shortSHA, sinceWhen } from "../format.js";
 import { candidateFor, candidateWords } from "../mergequeue.js";
-import { countOf, inWords } from "./words.js";
+import { countOf, inWords, unstopped } from "./words.js";
 
 const isMains = (e) => e.branch === "main" || !e.branch;
 
@@ -62,8 +62,6 @@ export function environmentStanding(e) {
   return { ...standing, icon: standing === standings.synced && e.branch === "main" && !e.dryRun ? "rocket" : standing.icon, full };
 }
 
-// unstopped is a sentence without its stop, for one that another follows or that stands alone.
-export const unstopped = (text) => text.replace(/[.\s]+$/, "");
 
 // whyFailed is why e's newest delivery failed, for a viewer who may read it, and when it is tried again, or that nothing
 // tries it any more.

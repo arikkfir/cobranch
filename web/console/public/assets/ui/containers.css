@@ -17,7 +17,6 @@
 .page-header-title, .section-header-title { min-width: 0; margin: 0; color: var(--color-fg-default); overflow-wrap: anywhere; }
 .page-header-title { font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); }
 .page-header-code { overflow: hidden; font: var(--text-code-heading-medium); letter-spacing: var(--text-code-heading-medium-tracking); text-overflow: ellipsis; white-space: nowrap; }
-.page-header-number { flex: none; font: var(--text-code-heading-medium); letter-spacing: var(--text-code-heading-medium-tracking); }
 .section-header-title { font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); }
 .page-header-description, .section-header-description { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
 /* What cuts a line short leaves 4px around it, without moving it, so that it doesn't cut the focus ring of whom it names. */
@@ -49,6 +48,19 @@
   .page-header-large .page-header-title { font: var(--text-code-title-bold); }
   .page-header-large .page-header-description:has(+ .page-header-standing:not(:empty)) { display: none; }
   .page-header-standing:not(:empty) { display: block; }
+}
+
+/* The page of one thing that happened, such as a task: its title, over the sentence of how it came to be. */
+.page-header-told .page-header-text { gap: var(--space-6); }
+.page-header-told .page-header-line { gap: var(--space-4) var(--space-12); }
+.page-header-told .page-header-title { font: var(--text-title-large-semibold); letter-spacing: var(--text-title-large-semibold-tracking); }
+.page-header-story { max-width: 720px; margin: 0; color: var(--color-fg-muted); font: var(--text-lead-regular); overflow-wrap: anywhere; }
+.page-header-story code { font: var(--text-code-lead-regular); }
+.page-header-story .principal { font: var(--text-lead-medium); }
+@media screen and (max-width: 767px) {
+  .page-header-story { font: var(--text-body-regular); }
+  .page-header-story code { font: var(--text-code-regular); }
+  .page-header-story .principal { font: var(--text-body-medium); }
 }
 
 /* Hero: the sentence an area opens with, which is its page's title: what is true now, then the rest of it. */
@@ -266,6 +278,23 @@
 .card-part > .card-note { padding: 0; }
 .card-part > .history { margin-top: calc(-1 * var(--space-4)); }
 .card-part > .button { align-self: flex-start; }
+
+/* Report card: how one part of a thing went, in a sentence that its name opens, its state across from it. */
+.report-card { gap: var(--space-16); padding: var(--space-24); }
+.report-card-header { display: flex; align-items: center; gap: var(--space-12); }
+.report-card-tile { display: grid; flex: none; place-items: center; width: var(--space-40); height: var(--space-40); border-radius: var(--radius-xl); background: var(--color-bg-sunken); }
+.report-card-tile > .icon { color: var(--color-fg-default); }
+.report-card-tile > .icon svg { width: 18px; height: 18px; }
+.report-card-text { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); min-width: 0; }
+.report-card-title { margin: 0; color: var(--color-fg-muted); font: var(--text-heading-medium); letter-spacing: var(--text-heading-medium-tracking); overflow-wrap: anywhere; }
+.report-card-name { color: var(--color-fg-default); font: var(--text-code-lead-bold); letter-spacing: var(--text-code-lead-bold-tracking); }
+.report-card-about { margin: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); overflow-wrap: anywhere; }
+.report-card > .card-note { padding: 0; }
+.report-card > .button { align-self: flex-start; margin-left: calc(-1 * var(--space-10)); }
+@media screen and (max-width: 767px) {
+  .report-card { padding: var(--space-20) var(--space-16); }
+  .report-card-header { align-items: flex-start; }
+}
 
 /* Well: a sunken part of a card, or of a notice, where it is on the surface, for words or lines apart from the rest. */
 .well { margin: 0; padding: var(--space-12) var(--space-16); border-radius: var(--radius-xl); background: var(--color-bg-canvas); --fill-bg: var(--color-bg-surface); color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
@@ -489,9 +518,29 @@ a.event-subject:hover { text-decoration: underline; }
   .facts-across > .fact > .fact-value { min-height: var(--space-20); }
   .facts-across .icon-button { margin-block: calc(-1 * var(--space-4)); }
 }
+/* Facts in a strip, one after another on a sunken ground, each value after its name. */
+.facts-strip { display: flex; flex-wrap: wrap; gap: var(--space-6) var(--space-28); padding: var(--space-12) var(--space-16); border-radius: var(--radius-xl); background: var(--color-bg-canvas); }
+.facts-strip > .fact { display: flex; align-items: baseline; gap: var(--space-6); min-width: 0; padding: 0; }
+.facts-strip > .fact > .fact-label { flex: none; color: var(--color-fg-muted); font: var(--text-small-regular); }
+.facts-strip > .fact > .fact-value { font: var(--text-small-medium); }
+.facts-strip > .fact > .fact-code { font: var(--text-code-small-medium); }
 .fact-mixed, .fact-muted { color: var(--color-fg-muted); }
 .fact-none { color: var(--color-fg-subtle); }
 .fact-muted .principal { color: inherit; font: inherit; }
+
+/* Side card: a few facts or figures of what the page beside it is about, with the one that matters most across from its
+   title. Its figures stand under one another at its end. */
+.side-card { gap: var(--space-10); padding: var(--space-20); }
+.side-card-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4) var(--space-10); }
+.side-card-title { margin: 0; color: var(--color-fg-default); font: var(--text-reading-semibold); letter-spacing: var(--text-reading-semibold-tracking); }
+.side-card-amount { color: var(--color-fg-subtle); font: var(--text-small-regular); font-variant-numeric: tabular-nums; }
+.side-card-amount > strong { color: var(--color-fg-default); font: var(--text-small-semibold); }
+.side-card > .facts { grid-template-columns: minmax(84px, max-content) minmax(0, 1fr); row-gap: var(--space-10); padding: 0; }
+.side-card > .facts > .fact { padding: 0; }
+.side-card .fact-label { font: var(--text-small-regular); }
+.side-card .fact-value { font: var(--text-small-medium); }
+.side-card .fact-value .icon-button { margin-block: calc(-1 * var(--space-4)); }
+.side-card > .facts-figures > .fact > .fact-value { justify-content: flex-end; font-variant-numeric: tabular-nums; }
 /* A long value, such as an epic's subject, wraps beside its icon, and its button grows with it. */
 .fact-value > button { justify-content: flex-start; height: auto; min-height: var(--size-control-xs); padding-block: var(--space-4); border-radius: var(--radius-2xl); text-align: left; white-space: normal; overflow-wrap: anywhere; }
 /* Several labels go on to the next line. */
@@ -520,6 +569,7 @@ a.event-subject:hover { text-decoration: underline; }
 .notice > .icon { margin-top: var(--space-2); color: var(--notice-glyph); vertical-align: 0; }
 .notice-text { display: flex; flex: 1 1 200px; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .notice-title { color: var(--notice-title, var(--notice-glyph)); font: var(--text-body-semibold); }
+.notice-title .principal { color: inherit; font: inherit; }
 /* Only its own paragraphs: an aside of an MDX document is a Notice too (frames/starlight.js), and keeps its text's margins. */
 .notice-text > p { margin: 0; }
 .notice-beneath { display: flex; flex-wrap: wrap; gap: var(--space-8); padding: var(--space-8) 0 var(--space-4); }
@@ -530,6 +580,7 @@ a.event-subject:hover { text-decoration: underline; }
    side by side. */
 .empty-state { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: var(--space-16); padding: var(--space-24); }
 .card-header + .empty-state { padding: var(--space-8) var(--space-16) var(--space-16); }
+.empty-state-centred { align-items: center; gap: var(--space-12); padding: var(--space-20) var(--space-24) var(--space-40); text-align: center; }
 .empty-state-text { display: grid; gap: var(--space-4); max-width: 640px; }
 .empty-state-title { margin: 0; color: var(--color-fg-default); font: var(--text-lead-semibold); letter-spacing: var(--text-lead-semibold-tracking); overflow-wrap: anywhere; }
 .empty-state-description { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }

@@ -160,21 +160,25 @@ test("beside the side panel the table leaves out the last columns, those it has 
   }
 });
 
-test("a row names the branch that was linked last, the live ones first, and says how far it got", async (t) => {
-  const branch = (name, stage, deleted = false) => ({ name, stage, deleted, repository: { id: "r1", slug: "web" } });
+test("a row shows the number of the branch that was linked last, the live ones first, and how far it got", async (t) => {
+  const branch = (number, name, stage, more) => ({ number, name, stage, deleted: false, repository: { id: "r1", slug: "web" }, ...more });
+  const stops = { at: "checks", push: { state: "done" }, checks: { state: "failed", failedNames: ["test"] }, preview: { state: "skipped" }, review: { state: "not_started" }, queue: { state: "not_started" }, live: { state: "not_started" } };
   const cases = [
-    { name: "one on its way", branches: [branch("fix", "active")], want: ["In progress", "fix", "/acme/web/branches/fix"] },
-    { name: "one that left, after those that are live", branches: [branch("again", "reviewed"), branch("fix", "merged", true)], want: ["Reviewed", "again", "/acme/web/branches/again"] },
-    { name: "one that left", branches: [branch("fix", "delivered", true)], want: ["Delivered", "fix", undefined] },
-    { name: "none", branches: [], want: [undefined, "No branch yet", undefined] },
+    { name: "one on its way", branches: [branch(7, "fix", "active", { stops })], want: [["In progress", "The stops of fix: Push, Done; Checks, Failed; Preview, Skipped; Review, Not started; Queue, Not started; Live, Not started"], "#7", "/acme/web/branches/fix", "web · fix"] },
+    { name: "one without stops", branches: [branch(7, "fix", "active")], want: [["In progress"], "#7", "/acme/web/branches/fix", "web · fix"] },
+    { name: "one that left, after those that are live", branches: [branch(9, "again", "reviewed"), branch(7, "fix", "merged", { deleted: true })], want: [["Reviewed"], "#9", "/acme/web/branches/again", "web · again"] },
+    { name: "one that left", branches: [branch(7, "fix", "delivered", { deleted: true })], want: [["Delivered"], "#7", "/acme/web/7", "web · fix"] },
+    { name: "one of the issue's repository", of: { repository: { id: "r1", slug: "web" } }, branches: [branch(7, "fix", "active")], want: [["In progress"], "#7", "/acme/web/branches/fix", "fix"] },
+    { name: "none", branches: [], want: [[], "No branch yet", undefined, undefined] },
   ];
-  for (const { name, branches, want } of cases) {
+  for (const { name, of, branches, want } of cases) {
     await t.test(name, async () => {
-      issues = [issue(1, "in_progress", { branches })];
+      issues = [issue(1, "in_progress", { branches, ...of })];
       await show({ properties: ["identifier", "branches"] });
       await until(() => numbers().length === 1, "the issue shows");
       const cell = body.querySelectorAll("tr[data-number] td").at(-1);
-      assert.deepEqual([cell.querySelector('[role="img"]')?.getAttribute("aria-label"), cell.textContent, cell.querySelector("a")?.getAttribute("href")], want);
+      const link = cell.querySelector("a");
+      assert.deepEqual([cell.querySelectorAll('[role="img"]').map((x) => x.getAttribute("aria-label")), cell.textContent, link?.getAttribute("href"), link?.getAttribute("title")], want);
       table.stop();
     });
   }

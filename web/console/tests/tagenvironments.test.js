@@ -26,7 +26,7 @@ globalThis.addEventListener = () => {};
 globalThis.setInterval = () => 0;
 const { targetsCard } = await import("../public/assets/lib/environments.js");
 const { icon } = await import("../public/assets/lib/icons.js");
-const { metaLine } = await import("../public/assets/lib/delivery.js");
+const { whatItDelivered } = await import("../public/assets/lib/deliveryside.js");
 const { deliveryPhrase } = await import("../public/assets/pages/org/activity.js");
 const { environmentsCard: overviewCard } = await import("../public/assets/lib/branchlist.js");
 const { branchIcon } = await import("../public/assets/lib/statusicons.js");
@@ -37,7 +37,7 @@ const textOf = (el) => (typeof el === "string" ? el : el.children.map(textOf).jo
 const all = (el) => (typeof el === "string" ? [] : [el, ...el.children.flatMap(all)]);
 // at makes the links the cards draw.
 const at = { environment: (id) => "/environments/" + id, delivery: (id, n) => "/environments/" + id + "/" + n, commit: (sha) => "/commit/" + sha,
-  branchPage: (name, tab) => "/branches/" + name + (tab ? "?tab=" + tab : ""), history: (ref) => "/commits/" + ref, blob: (ref, path) => "/blob/" + ref + "/" + path,
+  branchPage: (name, tab) => "/branches/" + name + (tab ? "?tab=" + tab : ""), history: (ref) => "/commits/" + ref, blob: (ref, path) => "/blob/" + ref + "/" + path, tree: (ref) => "/tree/" + ref,
   branchIcon: (b) => branchIcon("acme", "web", b) };
 
 // copyLabels are the Copy buttons' labels under an element.
@@ -51,19 +51,19 @@ const glyphs = (el) => {
 };
 
 test("a delivery's page names its branch, or the tag it delivers, or neither", async (t) => {
-  const delivery = { number: 3, kind: "deliver", trigger: "push", state: "succeeded", subject: "Release 1.2.0", queuedAt: "2026-12-22T10:00:00Z" };
+  const delivery = { number: 3, kind: "deliver", trigger: "retry", state: "succeeded", subject: "Release 1.2.0", queuedAt: "2026-12-22T10:00:00Z" };
   const cases = [
-    { name: "a branch's delivery", d: { branch: "main", sha: "a".repeat(40) }, glyph: ["status"], text: /^main/, copy: ["Copy branch name main"] },
-    { name: "a tag's delivery", d: { tag: "v1.2.0", sha: "a".repeat(40) }, glyph: ["tag"], text: /^v1\.2\.0/, copy: ["Copy tag name v1.2.0"] },
-    { name: "the teardown of an environment no tag reached", d: { kind: "teardown" }, glyph: [], text: /^· tears down/, copy: [] },
+    { name: "a branch's delivery", d: { branch: "main", sha: "a".repeat(40) }, glyph: ["status"], text: /main/, copy: ["Copy branch name main"] },
+    { name: "a tag's delivery", d: { tag: "v1.2.0", sha: "a".repeat(40) }, glyph: ["tag"], text: /v1\.2\.0/, copy: ["Copy tag name v1.2.0"] },
+    { name: "the teardown of an environment no tag reached", d: { kind: "teardown" }, glyph: [], text: /^What it took down/, copy: [] },
   ];
   for (const c of cases) {
     await t.test(c.name, () => {
-      const line = metaLine(at, { ...delivery, ...c.d }, null);
-      assert.deepEqual(glyphs(line), c.glyph);
-      assert.deepEqual(copyLabels(line), c.copy);
-      assert.match(textOf(line), c.text);
-      assert.doesNotMatch(textOf(line), /undefined/);
+      const side = whatItDelivered(at, { ...delivery, ...c.d }, null);
+      assert.deepEqual(glyphs(side), c.glyph);
+      assert.deepEqual(copyLabels(side), c.copy);
+      assert.match(textOf(side), c.text);
+      assert.doesNotMatch(textOf(side), /undefined/);
     });
   }
 });

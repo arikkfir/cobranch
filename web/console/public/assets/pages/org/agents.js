@@ -44,7 +44,7 @@ export const crumbs = ({ org, root, sub, rest }) => {
   if (!sub) return [{ label: "Agents" }];
   if (!agentID(sub)) return [{ label: "Agents", href: root + "/agents" }, { label: tabOf(sub)?.tab?.label || sub }];
   const id = sub.toLowerCase();
-  return [...agentCrumbs(org, id, agents.get(id)?.name || "Agent"), ...(taskOf(rest) ? [{ label: "#" + taskOf(rest) }] : isConversation(rest) ? [{ label: "Conversation" }] : [])];
+  return [...agentCrumbs(org, id, agents.get(id)?.name || "Agent"), ...(taskOf(rest) ? [{ label: "Task #" + taskOf(rest) }] : isConversation(rest) ? [{ label: "Conversation" }] : [])];
 };
 export const view = (after) => agentID(after[0]) ? agentView(after.slice(1)) : tabOf(after[0])?.view || "organization.agents";
 // subject is the viewer's conversation with an agent, on the agent's pages, one of which is its own; the other pages keep

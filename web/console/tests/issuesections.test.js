@@ -30,12 +30,13 @@ const textsOf = (el, selector) => el.querySelectorAll(selector).map((x) => x.tex
 const buttonNamed = (el, name) => el.querySelectorAll("button").find((x) => (x.getAttribute("aria-label") || x.textContent) === name);
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-test("Fixed by names each branch, its repository where that is another, and how it stands", async (t) => {
-  const branch = (changes) => ({ name: "acme-2-footer", repository: { id: "r1", slug: "website" }, verb: "fixes", linkOrigin: "name", linkedAt: "2026-12-29T10:00:00Z", stage: "active", status: "ready", ...changes });
+test("Fixed by names each branch after its number, its repository too where that is another, and says how it stands", async (t) => {
+  const branch = (changes) => ({ number: 12, name: "acme-2-footer", repository: { id: "r1", slug: "website" }, verb: "fixes", linkOrigin: "name", linkedAt: "2026-12-29T10:00:00Z", stage: "active", status: "ready", ...changes });
   const cases = [
-    { name: "one of the issue's repository", branches: [branch()], meta: ["1 branch"], keys: [], href: "/acme/website/branches/acme-2-footer", ends: ["Ready"] },
-    { name: "one of another", branches: [branch({ repository: { id: "r2", slug: "infra" } })], meta: ["1 branch"], keys: ["infra"], href: "/acme/infra/branches/acme-2-footer", ends: ["Ready"] },
-    { name: "two, one archived", branches: [branch(), branch({ name: "acme-2-first", deleted: true, status: undefined })], meta: ["2 branches"], keys: [], href: "/acme/website/branches/acme-2-footer", ends: ["Ready", "Archived"] },
+    { name: "one of the issue's repository", branches: [branch()], meta: ["1 branch"], keys: ["#12"], href: "/acme/website/branches/acme-2-footer", ends: ["Ready"] },
+    { name: "one of another", branches: [branch({ repository: { id: "r2", slug: "infra" } })], meta: ["1 branch"], keys: ["infra#12"], href: "/acme/infra/branches/acme-2-footer", ends: ["Ready"] },
+    { name: "one archived", branches: [branch({ number: 8, name: "acme-2-first", deleted: true, status: undefined })], meta: ["1 branch"], keys: ["#8"], href: "/acme/website/8", ends: ["Archived"] },
+    { name: "two, one archived", branches: [branch(), branch({ number: 8, name: "acme-2-first", deleted: true, status: undefined })], meta: ["2 branches"], keys: ["#12", "#8"], href: "/acme/website/branches/acme-2-footer", ends: ["Ready", "Archived"] },
   ];
   for (const c of cases) {
     await t.test(c.name, () => {

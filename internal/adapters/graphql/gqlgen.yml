@@ -147,6 +147,7 @@ models:
       review: { resolver: true }
       tags: { resolver: true }
       tree: { resolver: true }
+      writtenOverview: { resolver: true }
       treeCommits: { resolver: true }
       paths: { resolver: true }
       blame: { resolver: true }

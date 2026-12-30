@@ -327,10 +327,13 @@ export const logText = (runs) => h("span", { class: "log-text" }, runs.map(({ te
 }));
 
 // terminal is the list of what an agent did in its task, and each function after it a Terminal step. at says when the
-// step came, { words, exactly }, and inner whether a subagent took it.
-export const terminal = () => h("ol", { class: "terminal" });
-const terminalStep = (kind, at, ...parts) => h("li", { class: "terminal-step terminal-" + kind + (at.inner ? " terminal-inner" : "") }, terminalRow(at, parts));
-const terminalRow = (at, ...parts) => h("div", { class: "terminal-row" }, h("span", { class: "terminal-time", title: at?.exactly }, at?.words), parts);
+// step came, { words, exactly }, and inner whether a subagent took it. layoutClass is the class that a page sets the list's
+// layout by.
+export const terminal = (layoutClass) => h("ol", { class: "terminal" + (layoutClass ? " " + layoutClass : "") });
+const terminalItem = (kind, at, content) => h("li", { class: "terminal-step terminal-" + kind + (at.inner ? " terminal-inner" : "") }, content);
+const terminalRow = (at, ...parts) => h("div", { class: "terminal-row" }, terminalTime(at), parts);
+const terminalTime = (at) => h("span", { class: "terminal-time", title: at?.exactly }, at?.words);
+const terminalStep = (kind, at, ...parts) => terminalItem(kind, at, terminalRow(at, parts));
 // terminalIcon is a step's icon in its tone: a neutral one takes no tone, and is as quiet as the step's time.
 const terminalIcon = (glyph, tone, label) => h("span", { class: tone === "neutral" ? "terminal-icon" : "terminal-icon tone-" + tone }, icon(glyph, label));
 
@@ -353,19 +356,34 @@ export function terminalThought(at) {
 // terminalSubagent names the subagent whose steps follow.
 export const terminalSubagent = (at, name) => terminalStep("subagent", at, terminalIcon("bot", "ai"), h("span", { class: "terminal-subagent-name" }, name, h("span", {}, "subagent")));
 
-// terminalSaid is what someone said, in a box: said is its text and elements, after an icon, { glyph, tone, label }. With
-// who, { name, note }, the box starts with who said it, for anyone but the task's agent.
-export const terminalSaid = (at, { glyph, tone, label }, who, ...said) => terminalStep("said", at, h("div", { class: "terminal-box" }, terminalIcon(glyph, tone, label),
-  h("div", { class: "terminal-said-text" }, who ? h("div", { class: "terminal-said-who" }, h("strong", {}, who.name), who.note) : null, said)));
+// terminalSaid is what someone said, in a box with its time: said is its text and elements, after an icon, { glyph, tone,
+// label }. With who, { name, note }, the box starts with who said it, for anyone but the task's agent.
+export const terminalSaid = (at, { glyph, tone, label }, who, ...said) => terminalItem("said", at, h("div", { class: "terminal-box" }, terminalRow(at, terminalIcon(glyph, tone, label),
+  h("div", { class: "terminal-said-text" }, who ? h("div", { class: "terminal-said-who" }, h("strong", {}, who.name), who.note) : null, said))));
 
-// terminalCall is a call of another tool than the shell: its name, what it asked in one line, and how it went. With
-// answer, { texts, note, open, toggle }, the box opens to texts, with note after them, and tells toggle whether it is open.
-export function terminalCall(at, { name, asked, went, failed }, answer) {
-  const line = [terminalIcon("command", "neutral"), h("span", { class: "terminal-call-name" }, name), h("span", { class: "terminal-call-asked" }, asked),
+// terminalCall is a call of another tool than the shell, in a box with its time: the tool's icon, glyph, and its name, what
+// it asked in one line, and how it went. With answer, { content, note, open, toggle }, the box opens to content, each part
+// a terminalAnswer, a terminalChange or a terminalWords, with note after it, and tells toggle whether it is open.
+export function terminalCall(at, { glyph, name, asked, went, failed }, answer) {
+  const line = [terminalTime(at), terminalIcon(glyph, "neutral"), h("span", { class: "terminal-call-name" }, name), h("span", { class: "terminal-call-asked" }, asked),
     h("span", { class: failed ? "terminal-call-went terminal-call-failed" : "terminal-call-went" }, went)];
-  if (!answer) return terminalStep("call", at, h("div", { class: "terminal-box" }, h("div", { class: "terminal-call-line" }, line)));
-  return terminalStep("call", at, h("details", { class: "terminal-box", open: answer.open || null, ontoggle: (e) => answer.toggle(e.currentTarget.open) },
-    h("summary", { class: "terminal-call-line" }, line, icon("chevron-right")), answer.texts.map((text) => h("pre", { class: "terminal-answer" }, text)), answer.note ? terminalNote(answer.note) : null));
+  if (!answer) return terminalItem("call", at, h("div", { class: "terminal-box" }, h("div", { class: "terminal-row terminal-call-line" }, line)));
+  return terminalItem("call", at, h("details", { class: "terminal-box", open: answer.open || null, ontoggle: (e) => answer.toggle(e.currentTarget.open) },
+    h("summary", { class: "terminal-row terminal-call-line" }, line, icon("chevron-right")), h("div", { class: "terminal-came" }, answer.content, answer.note ? terminalNote(answer.note) : null)));
+}
+
+// terminalAnswer is a text that a call asked or answered, as it was written. terminalWords is one that a person reads, such
+// as an agent's notes, a line of it each. terminalChange is what a call changes in a file: its lines, each { kind, text },
+// kind one of context, added, removed and place, which says where the lines after it are.
+export const terminalAnswer = (text) => h("pre", { class: "terminal-answer" }, text);
+export const terminalWords = (lines) => h("div", { class: "terminal-answer terminal-words" }, lines.map((line) => h("p", {}, line)));
+export function terminalChange(lines) {
+  const runs = [];
+  for (const { kind, text } of lines) {
+    const line = (signs[kind] ? signs[kind] + " " : "") + text, last = runs.at(-1);
+    if (last?.kind === kind) last.lines.push(line); else runs.push({ kind, lines: [line] });
+  }
+  return h("div", { class: "terminal-answer terminal-change" }, runs.map(({ kind, lines }) => h("div", { class: "terminal-change-" + kind }, lines.join("\n"))));
 }
 
 // deedsOf is a list of the latest things an agent did, each a Deed (deed), in words where the terminal has them as they were.

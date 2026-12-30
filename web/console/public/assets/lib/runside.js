@@ -34,9 +34,9 @@ export function whatRan(at, r, commit, showDefinition) {
   ].filter(Boolean)));
 }
 
-// refLine is the line of what r ran for. Nothing is copied of a candidate's branch, which the Console never shows, and a
+// refLine is the line of what r, a run or a delivery, ran for. Nothing is copied of a candidate's branch, which the Console never shows, and a
 // visitor's candidate names no queued branch.
-function refLine(at, r) {
+export function refLine(at, r) {
   const isTag = r.ref.startsWith("refs/tags/"), ref = r.ref.replace(/^refs\/(heads|tags)\//, ""), candidate = candidateFor(r.candidate, isTag ? null : ref);
   const named = (name, href) => link(h("code", {}, name), href, { "data-nav": "" });
   if (isTag) return sideLine("tag", named(ref, at.tree(ref)), { end: copyTagName(ref) });

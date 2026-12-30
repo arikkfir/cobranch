@@ -62,6 +62,11 @@ func (r *objectReader) LatestTag(context.Context) (*code.LatestTag, error) {
 	return r.objects.Latest, r.objects.Fail
 }
 
+// Contains answers whether earlier is commit, or in the walk of history that Logs holds from it.
+func (r *objectReader) Contains(_ context.Context, commit, earlier string) (bool, error) {
+	return commit == earlier || slices.ContainsFunc(r.objects.Logs[commit], func(e code.LogEntry) bool { return e.SHA == earlier }), r.objects.Fail
+}
+
 // Close counts the reader closed.
 func (r *objectReader) Close() {
 	r.objects.Closed++

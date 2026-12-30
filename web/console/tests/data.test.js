@@ -6,8 +6,8 @@ import { test } from "node:test";
 import "./support/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { actionsCell, actionsColumn, amountCell, amountMeter, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays,
-  cellTags, codeCell, figure, groupRow, issueCard, limitTone, lineOfStops, lowBars, lowMeter, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps, outcomes, rail, rowOfCounts, shareMeter, statistic,
-  statistics, table, tableBody, tableRow, tickCell, tickColumn, timeCell } from "../public/assets/lib/ui/data.js";
+  cellTags, codeCell, columnsOfStops, figure, groupRow, issueCard, limitTone, lineOfStops, lowBars, lowMeter, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps, objectChange, objectChanges, outcomes, rail,
+  rowOfCounts, shareMeter, statistic, statistics, table, tableBody, tableRow, tickCell, tickColumn, timeCell } from "../public/assets/lib/ui/data.js";
 
 const glyph = (name, label) => icon(name, label).outerHTML.replace(/ style="[^"]*"/, "");
 const markupOf = (el) => el.outerHTML.replace(/ style="--spin-phase[^"]*"/g, "");
@@ -43,6 +43,16 @@ for (const { name, drawn, markup } of [
     `<li>${stopMarkup("vertical", "failed", "x", "Failed: out of memory", "test", "1 min", ` aria-current="true" href="?step=test"`)}</li></ol></nav>` },
   { name: "a stop with an icon of its own", drawn: lineOfStops("Roots", [{ state: "next", says: "Skipped", glyph: "minus", word: "docs" }], { size: "medium" }),
     markup: `<div class="line-of-stops line-of-stops-medium" role="group" aria-label="Roots"><ol><li>${stopMarkup("medium", "next", "minus", "Skipped", "docs")}</li></ol></div>` },
+  { name: "a stop of a dry run", drawn: lineOfStops("Roots", [{ state: "dry", word: "docs" }], { size: "medium" }),
+    markup: `<div class="line-of-stops line-of-stops-medium" role="group" aria-label="Roots"><ol><li>${stopMarkup("medium", "dry", "eye", "Only compared", "docs")}</li></ol></div>` },
+  { name: "Columns of stops, the first of which went", drawn: columnsOfStops("Roots", [{ caption: "First", went: true, stops: [{ state: "done", word: "infra", note: "8 s", href: "?root=infra" }] }, { caption: "Last", stops: [{ state: "now", word: "web", selected: true, href: "?root=web" }, { state: "next", word: "worker", href: "?root=worker" }] }], { class: "run-line" }),
+    markup: `<nav class="columns-of-stops run-line" aria-label="Roots"><div class="stop-column stop-column-went"><span class="stop-column-name" aria-hidden="true">First</span><ul aria-label="First"><li>${stopMarkup("compact", "done", "check", "Done", "infra", "8 s", ` href="?root=infra"`)}</li></ul></div>` +
+      `<div class="stop-column"><span class="stop-column-name" aria-hidden="true">Last</span><ul aria-label="Last"><li>${stopMarkup("compact", "now", "loader-circle", "Under way", "web", "", ` aria-current="true" href="?root=web"`)}</li><li>${stopMarkup("compact", "next", "circle", "Not started", "worker", "", ` href="?root=worker"`)}</li></ul></div></nav>` },
+  { name: "a column of stops alone, which leads nowhere", drawn: columnsOfStops("Roots", [{ caption: "First", stops: [] }]),
+    markup: `<nav class="columns-of-stops columns-of-stops-one" aria-label="Roots"><div class="stop-column"><span class="stop-column-name" aria-hidden="true">First</span><ul aria-label="First"></ul></div></nav>` },
+  { name: "Changes, one of which failed", drawn: objectChanges("What web holds", [objectChange({ tone: "success", glyph: "plus", name: "Service/web", word: "Added", title: "shop/web" }), objectChange({ tone: "danger", glyph: "x", name: "Deployment/web", detail: "0 of 2 ready", word: "Degraded", error: "It ran out of memory." })]),
+    markup: `<ul class="object-changes" aria-label="What web holds"><li class="object-change object-change-success tone-success" title="shop/web"><span class="object-change-tile">${glyph("plus")}</span><div class="object-change-text"><span class="object-change-name">Service/web</span></div><span class="object-change-word">Added</span></li>` +
+      `<li class="object-change object-change-danger tone-danger"><span class="object-change-tile">${glyph("x")}</span><div class="object-change-text"><span class="object-change-name">Deployment/web</span> <span class="object-change-detail">0 of 2 ready</span><p class="object-change-error">It ran out of memory.</p></div><span class="object-change-word">Degraded</span></li></ul>` },
   { name: "a small Line of stops, one picture with its words under it", drawn: lineOfStops("The way", [{ state: "done", word: "Push" }, { state: "next", word: "Live" }], { size: "small" }),
     markup: `<span class="line-of-stops line-of-stops-small" role="img" aria-label="The way: Push, Done; Live, Not started"><span class="line-stop line-stop-small line-stop-done"><span class="line-stop-word">Push</span></span>` +
       `<span class="line-stop line-stop-small line-stop-next"><span class="line-stop-word">Live</span></span></span>` },
