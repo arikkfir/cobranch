@@ -1,17 +1,8 @@
 // What a repository says of itself: how it stands now, on its home and under its tabs, and what it did in the last 30
 // days (docs/cobranch/designs/repository-home.mdx). Each function takes a part of what the API answers.
 
-import { andList, capitalized, dayLabel, fromNow, percentOf, shortSHA, size } from "../format.js";
+import { andList, capitalized, dayLabel, fromNow, percentOf, shortSHA, sinceDay, size } from "../format.js";
 import { inFigures } from "./words.js";
-
-// moment is when something began, as "since" says it: its time today, yesterday, then its date.
-function moment(at) {
-  const date = new Date(at), midnight = new Date().setHours(0, 0, 0, 0);
-  if (date >= midnight) return date.toLocaleTimeString(undefined, { timeStyle: "short" });
-  if (date >= new Date(midnight).setDate(new Date(midnight).getDate() - 1)) return "yesterday";
-  const year = date.getFullYear() === new Date().getFullYear() ? undefined : "numeric";
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year });
-}
 
 // placesOf names environments by their targets, up to two of them, and counts more.
 const placesOf = (environments) => environments.length > 2 ? inFigures(environments.length, "environment") : andList(environments.map((e) => e.target.displayName));
@@ -25,7 +16,7 @@ function liveStanding(environments) {
     return { title: "Delivery is paused", note: capitalized(placesOf(paused)) + stays, tone: "neutral", glyph: "circle-pause", environment: paused[0] };
   }
   const [{ commit }] = environments, same = environments.every((e) => e.commit === commit), known = same && environments.every((e) => e.since);
-  const since = known ? " since " + moment(environments.map((e) => e.since).sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1)) : "";
+  const since = known ? " since " + sinceDay(environments.map((e) => e.since).sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1)) : "";
   return { title: "main is live", note: (same ? shortSHA(commit) + " runs" : "It runs") + " in " + placesOf(environments) + since, tone: "success", glyph: "rocket", environment: environments[0] };
 }
 
