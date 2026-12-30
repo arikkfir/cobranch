@@ -139,24 +139,23 @@
 .sentence { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .sentence-words > strong { font: var(--text-lead-semibold); }
 .sentence-words { margin: 0; color: var(--color-fg-default); font: var(--text-lead-regular); }
-.sentence-joint { white-space: nowrap; }
-.sentence-joint > * { white-space: normal; }
 .sentence-refusal { display: flex; align-items: center; gap: var(--space-6); margin: 0; color: var(--color-status-danger-fg); font: var(--text-small-regular); }
 .sentence-refusal:empty { display: none; }
 .sentence-refusal > .icon svg { width: var(--space-14); height: var(--space-14); }
 
-/* Editable word: a value in a Sentence, its button dotted under. It reaches past its words for its states' ground, and
-   not into the space around them. */
+/* Editable word: a value in a Sentence, its button dotted under, which holds the comma or the full stop after it too. It
+   reaches past its words for its states' ground, and not into the space around them. */
 .editable-word {
-  display: inline-flex; align-items: center; gap: var(--space-6); max-width: calc(100% + 2 * var(--space-4)); margin: 0 calc(-1 * var(--space-4)); padding: 0 var(--space-4); border: 0;
+  max-width: calc(100% + 2 * var(--space-4)); margin: 0 calc(-1 * var(--space-4)); padding: 0 var(--space-4); border: 0;
   border-radius: var(--radius-sm); background: none; color: var(--color-fg-default); font: var(--text-lead-semibold); text-align: left; overflow-wrap: break-word;
 }
 .editable-word-code { font: var(--text-code-large-bold); }
 .editable-word:enabled { cursor: pointer; }
-.editable-word:enabled > span:first-child { min-width: 0; text-decoration: underline dotted 1px; text-underline-offset: 4px; }
+.editable-word-sign { font: var(--text-lead-regular); }
+.editable-word:enabled > span:first-child { text-decoration: underline dotted 1px; text-underline-offset: 4px; }
 .editable-word:enabled:hover:not([aria-busy="true"]) { background-color: var(--fill-bg, var(--color-bg-sunken)); }
 .editable-word:enabled:active:not([aria-busy="true"]) { background-image: linear-gradient(var(--color-bg-veil) 0 0); }
-.editable-word > .icon { color: var(--color-status-success-fg); }
+.editable-word > .icon { margin-inline-start: var(--space-6); color: var(--color-status-success-fg); }
 .editable-word > .icon svg { width: var(--space-14); height: var(--space-14); }
 .editable-word[aria-busy="true"], .editable-word[aria-busy="true"] > .icon { color: var(--color-fg-subtle); cursor: default; }
 .editable-word[aria-busy="true"] > span:first-child { text-decoration: none; }

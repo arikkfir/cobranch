@@ -304,6 +304,21 @@ func (s *Service) applyArchivePolicy(ctx context.Context, repoID uuid.UUID, bran
 	return nil
 }
 
+// ArchivePolicy answers when the repository's policy archives its branches by itself, for the settings of the repository:
+// nil while main's /cobranch.yaml doesn't parse. It takes repo.read.
+func (s *Service) ArchivePolicy(ctx context.Context, v Viewer, repoID uuid.UUID) (*ArchivePolicy, error) {
+	ctx, span := tracer.Start(ctx, "code.Service.ArchivePolicy", trace.WithAttributes(attribute.String("cobranch.repository.id", repoID.String())))
+	defer span.End()
+	if err := s.requireRead(ctx, v, repoID); err != nil {
+		return nil, recordFailure(span, "reading the archive policy", err)
+	}
+	policy, err := s.store.ArchivePolicy(ctx, repoID)
+	if err != nil {
+		return nil, recordFailure(span, "reading the archive policy", err)
+	}
+	return policy, nil
+}
+
 // policyFor is the repository's archive policy as it applies to b: none for main or a branch main's /cobranch.yaml
 // names, which the policy never archives.
 func policyFor(policy *ArchivePolicy, b Branch) *ArchivePolicy {

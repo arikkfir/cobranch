@@ -1,10 +1,10 @@
-// A page whose views are tabs, as an organization's Settings is: each tab a module of the page's own directory,
-// pages/<org|repo>/<page>/<tab>.js, which the shell names (index.html), its index.js the first tab, at the page's own
-// path, and the others at <page>/<tab>. The page's module (pages/org/settings.js) picks the tab its route names and
-// draws it under the tabs' Facets, or their Settings tiles; no list names the tabs, so a new tab is a new file. A tab's
-// module exports tab, { label, order, glyph }, which places it among them, glyph being its icon where they have one;
-// allowed(can), when it has one, which says whether the viewer may open it; count(ctx), when it has one, the promise of a
-// number its Facet shows; view, the name the API records its page views under; and a default that draws it.
+// A page whose views are tabs, as an organization's Settings and a repository's are: each tab a module of the page's own
+// directory, pages/<org|repo>/<page>/<tab>.js, which the shell names (index.html), its index.js the first tab, at the page's
+// own path, and the others at <page>/<tab>. The page's module (pages/org/settings.js) picks the tab its route names and
+// draws it under the tabs' Settings tiles; no list names the tabs, so a new tab is a new file. A tab's module exports tab, {
+// label, order, glyph }, which places it among them and gives its tile's icon; allowed(can), when it has one, which says
+// whether the viewer may open it; view, the name the API records its page views under, where its page's module doesn't say
+// it; and a default that draws it. The sections of a page that are Facets or Tiles are here too (sectionFacets, sectionTiles).
 
 import { tabPages } from "./assets.js";
 import { busyUntil, readStore } from "./reads.js";
@@ -19,11 +19,6 @@ const counts = readStore(0), notes = readStore(0);
 export const tabsOf = (dir, can) => [...(tabPages.get(dir) || [])]
   .filter(([, m]) => m.tab && (!m.allowed || m.allowed(can)))
   .sort(([, a], [, b]) => a.tab.order - b.tab.order);
-
-// tabFacets are the Facets of tabs, each a link to its tab at href(part), the tab at part current, which name says the
-// purpose of.
-export const tabFacets = (tabs, part, href, ctx, name) => sectionFacets(name, tabs.map(([p, m]) =>
-  ({ words: m.tab.label, href: href(p), current: p === part, "data-tab": p, count: m.count && (() => m.count(ctx)) }))).el;
 
 // sectionFacets are the Facets of a page's sections (facets), el, where a section's count is what reads it, kept by the
 // section's address. A Facet shows at once the number its count answered last, then the one it answers now, and none for
@@ -60,14 +55,4 @@ function shownOnParts(el, parts, kept, show) {
   const reads = readAgain();
   busyUntil(el, settled, reads);
   return { el, settled, reads, readAgain };
-}
-
-// recount shows n on the Facet of the page's tab at part, as a tab does once it changes what it counts, and keeps it for
-// the next draw.
-export function recount(part, n) {
-  // The last is the page's own: the page before may still show above it, until this one has drawn (lib/layout.js).
-  const facet = [...document.querySelectorAll('[data-tab="' + part + '"]')].pop();
-  if (!facet) return;
-  counts.keep(facet.getAttribute("href"), n);
-  showFacetCount(facet, n);
 }

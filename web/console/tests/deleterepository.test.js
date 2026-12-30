@@ -43,7 +43,7 @@ const { default: showGeneral } = await import("../public/assets/pages/repo/setti
 
 // shown is General's sections for a viewer with permissions, in an organization whose visibility the API sends or not.
 const shown = async (permissions, organization = org) => {
-  document.body.replaceChildren(...await showGeneral({ org: organization, path, can: (p) => permissions.includes(p), follow() {} }));
+  document.body.replaceChildren(...await showGeneral({ org: organization, path, root: "/acme/web", at: { blob: () => "" }, rules: Promise.resolve({}), can: (p) => permissions.includes(p), follow() {} }));
   return document.body;
 };
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -59,7 +59,7 @@ test("only who manages a repository is offered its deletion", async (t) => {
   for (const c of cases) {
     await t.test(c.name, async () => {
       const main = await shown(c.permissions, c.organization);
-      assert.equal(main.textContent.includes("Danger zone"), c.want);
+      assert.equal(main.textContent.includes("Deleting the repository removes"), c.want);
       assert.equal(!!main.querySelector(".button-destructive"), c.want);
     });
   }

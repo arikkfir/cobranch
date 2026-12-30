@@ -147,12 +147,15 @@ func (s *Store) AuthorDays(_ context.Context, repoID uuid.UUID, _ overview.Perio
 }
 
 // Branches is an overview.Branches in memory: what each repository's open branches come to, by the repository's ID, and
-// the branches that move and that landed, whoever asks. It keeps the last query for the moving ones.
+// the branches that move and that landed, whoever asks. It keeps the last query for the moving ones. Policies are the
+// repositories' archive policies, by the repository's ID.
 type Branches struct {
 	Open   map[uuid.UUID]*code.OpenBranches
 	Moving code.MovingPage
 	Landed code.LandedBranches
 	Query  code.MovingQuery
+
+	Policies map[uuid.UUID]*code.ArchivePolicy
 }
 
 // OpenBranches answers what the open branches of the repositories come to, to a visitor without what waits for them and
@@ -181,6 +184,11 @@ func (b *Branches) MovingBranches(_ context.Context, _ overview.Viewer, _ uuid.U
 // LandedBranches answers the branches that landed.
 func (b *Branches) LandedBranches(context.Context, overview.Viewer, uuid.UUID, uuid.UUID, time.Time) (code.LandedBranches, error) {
 	return b.Landed, nil
+}
+
+// ArchivePolicy answers the repository's archive policy.
+func (b *Branches) ArchivePolicy(_ context.Context, _ overview.Viewer, repoID uuid.UUID) (*code.ArchivePolicy, error) {
+	return b.Policies[repoID], nil
 }
 
 // Issues is an overview.IssueReader in memory: the issues that wait, nil for a viewer who reads none, and those the

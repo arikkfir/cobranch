@@ -1,5 +1,5 @@
-// What the settings of an organization, of a repository and of the viewer share: the switch between the three, and what an
-// organization's open with, a sentence on how its parts stand over a tile for each part (lib/sentences/settings.js).
+// What the settings of an organization, of a repository and of the viewer share: the switch between the three, and what the
+// first two open with, a sentence on how their parts stand over a tile for each part (lib/sentences/settings.js).
 
 import { api } from "./api.js";
 import { h } from "./dom.js";
@@ -36,14 +36,15 @@ export function scopeSwitch({ org, repositorySlug, scope }) {
     { scope: "you", words: "You", note: me.displayName, glyph: "user", href: base + "settings" }].map(({ scope: own, ...place }) => ({ ...place, isShown: own === scope }))));
 }
 
-// summaries holds how the parts of each organization's settings stood when they were read last, by the path of that read.
+// summaries holds how the parts of settings stood when they were read last, by the path of that read.
 const summaries = readStore(0);
 
 // settingsStanding is what settings open with, el: the sentence and the tiles that say(summary, failed) words, given what
-// the API answered at path last, or null before it did, and whether reading it failed, with a tile for each of parts, {
-// part, words, glyph, href, current }. It shows at once what was read last (settled, whether anything was), and read reads
-// it again. A tile is the same one across two draws by its address, so the one with the focus keeps it (lib/keepstate.js).
-export function settingsStanding(path, parts, say) {
+// load answered last, which reads the API at path unless it is given, or null before it did, and whether that failed, with a
+// tile for each of parts, { part, words, glyph, href, current }. It shows at once what was read last (settled, whether
+// anything was), and read reads it again. A tile is the same one across two draws by its address, so the one with the focus
+// keeps it (lib/keepstate.js).
+export function settingsStanding(path, parts, say, load = () => api("GET", path)) {
   const el = h("div", { class: "settings-standing" });
   const show = () => {
     const { value = null, failed = false } = summaries.entry(path) ?? {};
@@ -52,5 +53,5 @@ export function settingsStanding(path, parts, say) {
       h("div", { class: "settings-index" }, settingsTiles("Settings", parts.map(({ part, ...tile }) => ({ "data-key": tile.href, ...tile, ...lines[part] }))))]);
   };
   show();
-  return { el, settled: summaries.settled(path), read: () => summaries.read(path, () => api("GET", path), true).then(show) };
+  return { el, settled: summaries.settled(path), read: () => summaries.read(path, load, true).then(show) };
 }

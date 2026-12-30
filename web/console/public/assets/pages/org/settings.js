@@ -10,9 +10,10 @@ import { tabsOf } from "../../lib/tabs.js";
 // Settings: always about the organization shown. It opens with how its parts stand, a sentence and a tile for each part
 // (lib/settings.js), over the part shown, a tab whose module of pages/org/settings/ (lib/tabs.js) is at
 // /<organization>/settings/<part>. General, its index.js, is at /<organization>/settings/general, and at
-// /<organization>/settings too, where a phone, which shows either the parts or one of them, shows the parts (settings.css).
+// /<organization>/settings too, where a phone, which shows either the parts or one of them, shows the parts (lib/settings.css).
 // The menu of the organization's name leads there.
 export const nav = { label: "Settings", order: 90, icon: "settings", inMenu: "always" };
+export const hint = "Say what you want to change: “let Noa manage secrets”";
 // allowed keeps Settings to members: no Settings page is ever a visitor's.
 export const allowed = (can) => can("org.read");
 

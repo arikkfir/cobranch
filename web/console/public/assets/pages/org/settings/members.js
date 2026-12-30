@@ -63,7 +63,7 @@ function memberRow(m, { org, path, manages, grants, act, refresh }) {
   const whyStays = m.roles.some(isOwnerRole) && roles.find(isOwnerRole)?.holderCount === 1 ? org.name + " keeps an Owner: make someone else one first." : null;
   const rolesPath = path + "/members/" + m.userID + "/roles";
   const held = grants ? rolesMenu(m.roles, "The roles " + m.displayName + " holds", (grantedRoles, revokedRoles) =>
-    act(changeRoles(grantedRoles, revokedRoles, (r) => api("POST", rolesPath, { roleID: r.id }), (r) => api("DELETE", rolesPath + "/" + r.id))), { whyKept: (r) => isOwnerRole(r) ? whyStays : null })
+    act(changeRoles(grantedRoles, revokedRoles, (r) => api("POST", rolesPath, { roleID: r.id }), (r) => api("DELETE", rolesPath + "/" + r.id))), { whyLocked: (r) => isOwnerRole(r) ? whyStays : null })
     : rowAside(m.roles.map((r) => r.name).join(", ") || "No role");
   const more = isViewer || manages ? moreButton("More for " + m.displayName, () => [isViewer
     ? menuItem("Leave " + org.name, { glyph: "log-out", danger: true, why: whyStays, onclick: () => leave(org) })
