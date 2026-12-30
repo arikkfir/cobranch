@@ -6,7 +6,7 @@ import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { closeMenu } from "../public/assets/lib/menu.js";
-import { checkbox, clearSearch, copyButton, copyField, dateField, editableWord, fieldRow, formField, groupField, option, optionsField, pickedSwatch, pickField, radio, searchField, select, selectBox, sentence, sentences, showChoices, showError, showHelp, showPicked, showRefusal, showValue, swatches, switchControl, textArea,
+import { checkbox, clearSearch, copyButton, copyField, dateField, editableWord, fieldRow, formField, groupField, ledField, option, optionsField, pickedSwatch, pickField, radio, searchField, select, selectBox, sentence, sentences, showChoices, showError, showHelp, showPicked, showRefusal, showValue, swatches, switchControl, textArea,
   textField, wordPanel } from "../public/assets/lib/ui/forms.js";
 import { rulesOf, sourceOf } from "./support/stylesheet.js";
 
@@ -21,6 +21,8 @@ const input = (attrs) => h("input", attrs);
 for (const { name, drawn, markup } of [
   { name: "a Field, which is as high as today's pages", drawn: textField({ name: "slug", required: true, value: "website" }), markup: `<input class="field field-s" name="slug" required="true" value="website"></input>` },
   { name: "a Field at L that holds code, of a type of its own", drawn: textField({ size: "l", code: true, type: "url", disabled: true, class: "mirror-url" }), markup: `<input class="field field-l field-code mirror-url" type="url" disabled></input>` },
+  { name: "a Field whose value goes on from what stands before it, which its label names", drawn: formField("Name", ledField("acme/", textField({ size: "l", code: true }))),
+    markup: `<div class="form-field"><label class="form-field-label" for="form-1">Name</label><div class="field-led"><span title="acme/">acme/</span><input class="field field-l field-code" id="form-1" aria-describedby="form-2"></input></div><div class="form-field-help" aria-live="polite" id="form-2"></div></div>` },
   { name: "a Field for a day that holds none yet, and says so", drawn: dateField({ "aria-label": "Expires on", hidden: true }), markup: `<input class="field field-s" type="date" aria-label="Expires on" data-empty="true" hidden></input>` },
   { name: "a Text area", drawn: textArea({ rows: 4, placeholder: "What should change?" }), markup: `<textarea class="text-area text-area-s" rows="4" placeholder="What should change?"></textarea>` },
   { name: "a Text area at L that holds code", drawn: textArea({ size: "l", code: true, readonly: true, class: "reviewer-paths" }), markup: `<textarea class="text-area text-area-l text-area-code reviewer-paths" readonly="true"></textarea>` },

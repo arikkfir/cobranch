@@ -35,7 +35,7 @@ How a repository runs work on its commits ([ENG-214](https://linear.app/arikkfir
       { id: 'in9', x: 24, y: 512, w: 332, h: 44, title: 'Runs in the Console and APIs', lines: ['start, cancel, re-run, logs'] },
       { id: 'later0', x: 404, y: 44, w: 332, h: 44, title: 'ID tokens for clouds', lines: ['a run trades its token at the Auth server'], dashed: true },
       { id: 'later1', x: 404, y: 96, w: 332, h: 44, title: 'Artifacts and caches', lines: ['files a run publishes and keeps'], dashed: true },
-      { id: 'later2', x: 404, y: 148, w: 332, h: 44, title: 'Path filters', lines: ['run only when paths change'], dashed: true },
+      { id: 'later2', x: 404, y: 148, w: 332, h: 44, title: 'Path filters', lines: ['built since, in KFIRS-1040'], dashed: true },
       { id: 'later3', x: 404, y: 200, w: 332, h: 44, title: 'Concurrency options', lines: ['queue or keep the latest'], dashed: true },
       { id: 'later4', x: 404, y: 252, w: 332, h: 44, title: 'Organization-wide jobs', lines: ['one definition for every repository'], dashed: true },
       { id: 'later5', x: 404, y: 304, w: 332, h: 44, title: 'Pinned job security', lines: ['phase 2: `main` limits overrides'], dashed: true },
@@ -65,7 +65,7 @@ branches:
 jobs:
   ci/build:                    # the job's name: its principal, and the annotation it reports
     on:
-      push: {}                 # every branch; or branches: [main, "release/**"]
+      push: {}                 # every branch; or branches: [main, "release/**"], and paths: ["**.go", go.mod]
     script: |
       make build
     image: golang:1.27         # optional; the installation's script image by default
@@ -132,7 +132,7 @@ jobs:
 
 | Trigger                                   | Fires                                                                                                                             | Definitions from     | Runs at                               |
 | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ------------------------------------- |
-| `push: {branches}`                        | A push creates or moves a branch matching `branches` (every branch when omitted)                                                  | The branch's new tip | The new tip                           |
+| `push: {branches, paths}`                 | A push creates or moves a branch matching `branches` (every branch when omitted), whose change touches one of [`paths`](#paths)   | The branch's new tip | The new tip                           |
 | `tag: {tags}`                             | A push creates or moves a tag matching `tags` (every tag when omitted)                                                            | `main`'s tip         | The tagged commit                     |
 | `annotation: {names, statuses, branches}` | An annotation of a listed name reaches a listed status (`successful` by default) on the head of a live branch matching `branches` | That head            | That head                             |
 | `review: {states, branches}`              | A review is submitted on a branch's head, from [ENG-216](https://linear.app/arikkfir/issue/ENG-216) on                            | That head            | That head                             |
@@ -141,6 +141,30 @@ jobs:
 | `manual: {}`                              | A principal with `jobs.run` starts the job on a branch                                                                            | That branch's head   | That branch's head                    |
 
 `branches` and `tags` list patterns: `*` matches within a segment, `**` across them, `?` one character but `/`. A pattern that starts with `!` excludes what the rest of it matches ([ENG-404](https://linear.app/arikkfir/issue/ENG-404)): a name matches a list when a pattern takes it in and none excludes it, and a list of exclusions alone starts from every name, so `["**", "!main"]` and `["!main"]` both take every branch but `main`. YAML reads an unquoted `!main` as a tag, so such a pattern is quoted; a bare `!` excludes nothing, and the file is refused for either. Every list of branch patterns in `/cobranch.yaml`, and an organization's reviewers', reads the same way.
+
+### Paths
+
+`paths` under `push` lists files from the repository's root, or patterns of them, read as `branches` are ([KFIRS-1040](https://cobranch.app/kfirs/issues/KFIRS-1040)). The job runs only when the change touches a file the list takes:
+
+```yaml
+ci/lint:
+  on:
+    push:
+      paths: ["**.go", go.mod, go.sum, cobranch.yaml]
+  script: make lint
+```
+
+| Push to                                        | Its change                                                                                               |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| A branch                                       | Every file the branch changes against `main`, from their merge base, not only the files of its last push |
+| A [merge queue's candidate](./merge-queue.mdx) | The files the merge brings to `main`                                                                     |
+| `main`                                         | The files the push changes                                                                               |
+
+- **A skipped job passes.** It starts no run, and its annotation is Successful at once: "Skipped: the change touches none of its paths". So `main` may require a job that some branches skip, and the jobs that follow its annotation still run.
+- **In doubt, the job runs:** when the change touches more than 1,000 files, or there is no `main` to compare with, as when a push creates it.
+- **`**.go` is every Go file.** `**/*.go` needs a `/` before the name, so it leaves out those at the root.
+- **Nothing is implied.** A job that should run when its own definition changes lists `cobranch.yaml`. A job that takes another's artifacts lists the same paths as that job, or it finds none.
+- **Only `push` takes `paths`.** A manual start, a schedule, a tag or an event runs the job whatever changed.
 
 <Sequence
   id="fig-trigger"
@@ -907,7 +931,8 @@ The chart adds one workload and the Kubernetes access it needs.
 | Outside pushes leave runs Waiting until a member starts them, unless `main` says `run`, under `repository.outsidePushes`                                                      | The principals design's gate; a setting of the repository, since more than jobs will follow a push                                                      | Agreed   |
 | A job's ceiling is checked as each run is queued, against `main`'s ceiling then                                                                                               | One check for every branch; `main`'s file needn't be refused for a job it can't run                                                                     | Changed  |
 | Run tokens are credentials of kind `run_token`, beside personal tokens and API keys                                                                                           | One way to authenticate a bearer token                                                                                                                  | Changed  |
-| Artifacts, caches, path filters, other concurrency policies and organization-wide jobs come later                                                                             | Keeps this slice to its issue                                                                                                                           | Proposed |
+| Path filters came with KFIRS-1040: a job the change doesn't concern passes without a run, and a change is the branch's whole difference from `main`                           | A required job never holds back a branch it has nothing to check in; a branch's last push alone would skip a job that its earlier pushes failed         | Agreed   |
+| Artifacts, caches, other concurrency policies and organization-wide jobs come later                                                                                           | Keeps this slice to its issue                                                                                                                           | Proposed |
 
 ## Open questions
 

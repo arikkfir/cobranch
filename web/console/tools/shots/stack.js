@@ -1,9 +1,12 @@
 // The Console's pages on the local stack (dev/stack.sh), as the pictures tool (shots.js) and the check of every page
 // (check.js) open them: signed in as a demo user, in Playwright's Chromium, until the page is drawn. STACK_PORT is the
 // stack's port, as for dev/stack.sh.
+import { createHash } from "node:crypto";
+import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { connect } from "node:tls";
 
 // Not an import, so that a machine that has Playwright on its NODE_PATH, as agents' machines may, needs no other.
 export const { chromium } = createRequire(import.meta.url)("playwright");
@@ -111,6 +114,18 @@ export async function viewerContext(browser, options) {
       ? Promise.resolve(Response.json({ theme: "system", version: 1 })) : fetch(address, options);
   });
   return context;
+}
+
+// certificateKeyHash is the hash of the key in the certificate that the stack signs itself, by which Chromium trusts it
+// (--ignore-certificate-errors-spki-list). Where a context ignores the certificate's errors instead, Chromium keeps no
+// file it loaded.
+export async function certificateKeyHash() {
+  const { hostname, port } = new URL(consoleURL);
+  const socket = connect({ host: hostname, port, servername: hostname, rejectUnauthorized: false });
+  await once(socket, "secureConnect");
+  const key = socket.getPeerX509Certificate().publicKey.export({ type: "spki", format: "der" });
+  socket.destroy();
+  return createHash("sha256").update(key).digest("base64");
 }
 
 // signIn answers the browser state of the demo user signed in, or of a visitor for null.

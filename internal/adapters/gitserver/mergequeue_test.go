@@ -3,6 +3,7 @@ package gitserver_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -146,6 +147,9 @@ func checkOpenCandidate(t *testing.T, q queueSetup) string {
 	}
 	if status := query[*string](t, q.s.pool, "SELECT status FROM branches WHERE repo_id = $1 AND name = 'cobranch/queue/1'", website); status != nil {
 		t.Errorf("the hidden branch's status = %s, want none", *status)
+	}
+	if paths := changedPaths(t, q.s, "cobranch/queue/1"); !slices.Equal(paths, []string{"feature.txt"}) {
+		t.Errorf("the hidden branch's changed paths = %v, want feature's alone", paths)
 	}
 	if brought := broughtBy(t, q, sha); brought != "" {
 		t.Errorf("candidate #1's commit came with %q, want no branch while it is under test", brought)
@@ -438,14 +442,15 @@ func TestMergeQueueWithoutSettings(t *testing.T) {
 	}
 }
 
-// TestMergeQueueRuns checks that a candidate runs the jobs a push of its branch runs, each knowing the candidate, and
-// that its runs are cancelled once it is ejected.
+// TestMergeQueueRuns checks that a candidate runs the jobs a push of its branch runs, each knowing the candidate, that
+// one whose paths the merge doesn't touch passes without a run, and that its runs are cancelled once it is ejected.
 func TestMergeQueueRuns(t *testing.T) {
 	t.Parallel()
 	q := queueFeature(t, true, "news.txt")
 	mustGit(t, q.dir, "checkout", "-q", "main")
 	commit(t, q.dir, "cobranch.yaml", requireAnnotation+"jobs:\n  feature-only:\n    on: {push: {branches: [feature]}}\n    script: make\n"+
-		"  main-only:\n    on: {push: {branches: [main]}}\n    script: make\n")
+		"  main-only:\n    on: {push: {branches: [main]}}\n    script: make\n"+
+		"  news-only:\n    on: {push: {branches: [feature], paths: [news.txt]}}\n    script: make\n")
 	mustGit(t, q.dir, "push", "-q", q.s.bypassURL(), "main")
 	q.s.process()
 	q.next(t) // builds candidate #1, with main's jobs merged in
@@ -455,6 +460,10 @@ func TestMergeQueueRuns(t *testing.T) {
 		t.Fatalf("the candidate's runs = %q, want feature-only queued for feature", jobsRun)
 	}
 	sha, _, _, _ := q.candidate(t, 1)
+	if skipped := query[string](t, q.s.pool, "SELECT coalesce((SELECT status || ': ' || summary FROM annotations WHERE repo_id = $1 AND sha = $2 AND name = 'news-only'), '')",
+		website, sha); skipped != "successful: Skipped: the change touches none of its paths" {
+		t.Errorf("news-only's annotation on the candidate = %q, want it skipped", skipped)
+	}
 	annotate(t, q.s, sha, code.AnnotationFailed)
 	q.next(t) // ejects it
 	if state := query[string](t, q.s.pool, "SELECT state FROM job_runs WHERE repo_id = $1 AND ref = 'refs/heads/cobranch/queue/1'", website); state != "cancelled" {

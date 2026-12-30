@@ -155,9 +155,11 @@ type Triggers struct {
 	Manual     *ManualTrigger     `json:"manual,omitempty"`
 }
 
-// PushTrigger fires when a push creates or moves a branch that Branches matches, every branch without patterns.
+// PushTrigger fires when a push creates or moves a branch that Branches matches, every branch without patterns, and the
+// branch's change touches a path that Paths matches, whatever it touches without patterns.
 type PushTrigger struct {
 	Branches []string `json:"branches,omitempty"`
+	Paths    []string `json:"paths,omitempty"`
 }
 
 // TagTrigger fires when a push creates or moves a tag that Tags matches, every tag without patterns.

@@ -380,9 +380,10 @@ type ReviewRequirements struct {
 	Reviewers []string
 }
 
-// Change is the paths a branch's change against the default branch touches at its tip, from their merge base, which
-// the reviewers that take the tip read by. Paths is nil when the change touches more than MaxChangedPaths, or when
-// there is no default branch to diff against: a change whose files every reviewer reads.
+// Change is the paths a branch's change against the default branch touches at its tip, from their merge base, or, of the
+// default branch, those a push to it changes, which the tip's jobs and the reviewers that take it read by. Paths is nil
+// when the change touches more than MaxChangedPaths, or when there is no default branch to diff against: a change that
+// no job skips, and whose files every reviewer reads.
 type Change struct {
 	Branch string
 	Paths  []string

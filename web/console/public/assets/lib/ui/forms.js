@@ -38,6 +38,14 @@ function describes(el, part) {
 export const textField = ({ size = "s", code, class: layoutClass, ...attrs } = {}) =>
   h("input", { class: classes("field", "field-" + size, code && "field-code", layoutClass), ...attrs });
 
+// ledField is field, a textField in code, whose value goes on from lead, such as the address that a name ends. A long lead is
+// cut, so that half of the Field is left for the value.
+export function ledField(lead, field) {
+  const el = h("div", { class: "field-led" }, h("span", { title: lead }, lead), field);
+  el.style.setProperty("--lead-length", lead.length);
+  return el;
+}
+
 // dateField is a Field for a day, which is typed or picked in the browser's calendar. It says itself whether it is empty,
 // since a date has no placeholder that CSS could ask for.
 export function dateField(attrs) {

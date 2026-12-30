@@ -24,6 +24,9 @@ globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.addEventListener = () => {};
 // lib/router.js reports page views every 30 seconds. This test shows no pages, and the timer would keep it running.
 globalThis.setInterval = () => 0;
+// A branch's icon asks for its status, which fails here, and asks again later: those timers must not keep it running.
+const { setTimeout: realTimeout } = globalThis;
+globalThis.setTimeout = (...args) => realTimeout(...args).unref();
 const { targetsCard } = await import("../public/assets/lib/environments.js");
 const { icon } = await import("../public/assets/lib/icons.js");
 const { whatItDelivered } = await import("../public/assets/lib/deliveryside.js");

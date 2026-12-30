@@ -58,16 +58,21 @@ export const hint = "Ask about your repositories, or start a new one";
 // The organization's repositories that the viewer may read (Figma "The list"), a row each with its branches on their way to
 // main, under what they come to and their filters. It follows them, and how they stand, while it shows. For a visitor, whose
 // home it is, it ends with what they may do there.
-export default async function show({ org, main, can }) {
+export default (page) => showRepositories(page);
+
+// showRepositories is the page, with form, if any, over its list: what draws the form of a new repository, which takes the
+// place of what leads there, and which keeps what is typed in it as the page draws again.
+export async function showRepositories({ org, main, can }, form) {
   const [{ data: { repositories }, tag }, { data: standings, tag: standingsTag }] = await Promise.all([readTagged(reposPath(org)), readTagged(standingsPath(org))]);
   const standingOf = new Map(standings.repositories.map((r) => [r.repository, r.standing])), visitor = visiting(org);
   // One made between the two reads has no standing yet: it stands as an empty one does.
   const listed = repositories.map((r) => ({ organization: org, repository: r, summary: r.summary, pushedAt: r.summary?.lastPushAt, standing: standingOf.get(r.slug) ?? emptyStanding }));
-  const drawn = h("div", { class: "repositories" }, visitor ? publicOpening(org, listed) : openingOf(org, listed, can), listed.length ? filteredRepositories(listed, visitor) : visitor ? null : waysToFirst(org, can),
+  const drawn = h("div", { class: "repositories" }, visitor ? publicOpening(org, listed) : openingOf(listed, can("repos.create") && !form ? newRepository(org) : null), form?.(),
+    listed.length ? filteredRepositories(listed, visitor) : visitor || form ? null : waysToFirst(org, can),
     visitor && listed.length ? hintLine("globe", visitorNote(me, org.name)) : null);
   replaceKeeping(main, [drawn]);
   const still = () => drawn.isConnected;
-  followLists([[reposPath(org), tag], [standingsPath(org), standingsTag]], still, () => drawAgain(() => show({ org, main, can }), still));
+  followLists([[reposPath(org), tag], [standingsPath(org), standingsTag]], still, () => drawAgain(() => showRepositories({ org, main, can }, form), still));
 }
 
 const emptyStanding = { main: { state: "undelivered", environments: [] }, branches: { openCount: 0, blockedCount: 0, movingCount: 0 }, moving: [], people: [], runningRunCount: 0 };
@@ -81,11 +86,11 @@ const shares = {
 const countIn = (listed, share) => listed.filter(shares[share].holds).length;
 
 // openingOf says how many repositories there are, how many move and how many wait for the viewer, or what one is while there
-// is none, with New repository beside it for a viewer who may make one.
-function openingOf(org, listed, can) {
+// is none, with end, what makes one more, beside it.
+function openingOf(listed, end) {
   if (!listed.length) return hero(...noRepositories);
   const { now, rest, waits } = repositoriesStanding(listed.length, countIn(listed, "moving"), countIn(listed, "needs"));
-  return hero(now, rest, { waits, end: can("repos.create") ? newRepository(org) : null });
+  return hero(now, rest, { waits, end });
 }
 function publicOpening(org, listed) {
   const { now, rest } = publicStanding(org.name, listed.length, countIn(listed, "moving"));

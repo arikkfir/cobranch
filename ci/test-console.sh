@@ -16,8 +16,10 @@ cobranch migrate >/stack-logs/migrate 2>&1
 for server in rest-server graphql-server auth-server git-server push-worker; do
   COBRANCH_HTTP_ADDR=$server:8080 cobranch "$server" >"/stack-logs/$server" 2>&1 &
 done
-# The Console's server as its image runs it, but for its address: it would take port 8080 of every one.
-caddy adapt --config /image-files/cobranch-console/etc/caddy/Caddyfile | sed 's/":8080"/"console:8080"/' >/tmp/console.json
+# The Console's server as its image runs it, but for its address, since it would take port 8080 of every one, and for its
+# modules and stylesheets, which the browser keeps between pages without asking for them again.
+sed '/handle \/assets\//,/file_server/s/no-cache/max-age=3600/' /image-files/cobranch-console/etc/caddy/Caddyfile >/tmp/Caddyfile
+caddy adapt --config /tmp/Caddyfile --adapter caddyfile | sed 's/":8080"/"console:8080"/' >/tmp/console.json
 caddy run --config /tmp/console.json >/stack-logs/console 2>&1 &
 caddy run --config dev/front.Caddyfile >/stack-logs/front 2>&1 &
 

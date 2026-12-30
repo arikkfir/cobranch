@@ -155,6 +155,54 @@ func TestGitStoreQueuesRuns(t *testing.T) {
 	f.checkQueued(t)
 }
 
+// pathsFile is a /cobranch.yaml of a job that runs for Go files, one that follows it, and one that runs for every push.
+const pathsFile = `jobs:
+  ci/go:
+    on: {push: {paths: ["**/*.go"]}}
+    script: make
+  ci/all:
+    on: {push: }
+    script: make all
+  report:
+    on: {annotation: {names: [ci/go]}}
+    script: make report
+`
+
+// TestGitStoreSkipsRunsByPaths checks that a push runs a job that names paths only when the branch's change touches one,
+// and that a job it skips passes, setting off what follows it.
+func TestGitStoreSkipsRunsByPaths(t *testing.T) {
+	t.Parallel()
+	const skipped = "successful: " + summarySkipped + " by ci/go"
+	tests := []struct {
+		name     string
+		paths    []string
+		wantRuns []string
+		wantNote string
+	}{
+		{name: "a path it names", paths: []string{"README.md", "cmd/main.go"}, wantRuns: []string{"#1 ci/all main@a queued", "#2 ci/go main@a queued"},
+			wantNote: "pending: Queued by ci/go"},
+		{name: "none it names", paths: []string{"README.md"}, wantRuns: []string{"#1 report main@a queued", "#2 ci/all main@a queued"}, wantNote: skipped},
+		{name: "no files", paths: []string{}, wantRuns: []string{"#1 report main@a queued", "#2 ci/all main@a queued"}, wantNote: skipped},
+		{name: "files that aren't known", wantRuns: []string{"#1 ci/all main@a queued", "#2 ci/go main@a queued"}, wantNote: "pending: Queued by ci/go"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newJobsFixture(t)
+			push := pushOf(f.website.ID, f.olivia, "pack-1", []git.RefUpdate{{Name: "refs/heads/main", Old: git.ZeroSHA, New: shaA}},
+				commit(shaA, person("Olivia", "olivia@example.com")))
+			push.Changes = []git.Change{{Branch: "main", Paths: tt.paths}}
+			f.push(t, push, tip(t, "main", "blob-1", pathsFile))
+			if got := f.runs(t, f.website.ID); !slices.Equal(got, tt.wantRuns) {
+				t.Errorf("runs = %q, want %q", got, tt.wantRuns)
+			}
+			if got := f.note(t, f.website.ID, shaA, "ci/go"); got != tt.wantNote {
+				t.Errorf("ci/go's annotation = %q, want %q", got, tt.wantNote)
+			}
+		})
+	}
+}
+
 // checkQueued checks what TestGitStoreQueuesRuns's pushes left beside the runs: the jobs' annotations, their
 // principals, and the recorded files.
 func (f *jobsFixture) checkQueued(t *testing.T) {
