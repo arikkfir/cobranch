@@ -15,7 +15,7 @@ import { base } from "../../../lib/state.js";
 import { destructiveButton, link, showBusy, showReady } from "../../../lib/ui/actions.js";
 import { settingsCard } from "../../../lib/ui/containers.js";
 import { editableWord, formField, sentence, sentences, textArea, textField } from "../../../lib/ui/forms.js";
-import { changeVisibility, copiedText, makePrivate, makePublic, pausedPill } from "../../../lib/visibility.js";
+import { changeVisibility, copiedText, makePrivate, makeRepositoryPublic, pausedPill } from "../../../lib/visibility.js";
 
 export const tab = { label: "General", order: 0, glyph: "settings" };
 
@@ -82,10 +82,7 @@ function visibilitySentence({ org, repo, pathNow, root, read, allowed, manages }
   const change = (visibility) => changeVisibility(pathNow(), visibility, read.tag).then(render);
   const toPrivate = () => makePrivate({ title: "Make " + repo.slug + " private?", unpublish: () => change("private"),
     texts: [repo.slug + " goes private at once: from the next request, visitors find nothing of it. " + org.name + " and its other public repositories stay public.", copiedText] });
-  const toPublic = () => makePublic({ title: "Make " + repo.slug + " public?", scope: { org, repo }, slug: repo.slug, publish: () => change("public"),
-    texts: ["Anyone, signed in or not, will read " + repo.slug + ": its code and its whole history on every branch and tag, jobs and their logs, deliveries and environments, " +
-      "issues and their comments, branch chats, reviews, and the artifacts marked public.",
-    "Its Settings, secrets, agents’ tasks and spend stay private, and only those with a role here change it."] });
+  const toPublic = () => makeRepositoryPublic({ org, repo, publish: () => change("public") });
   const word = (opens) => editableWord("Visibility", repo.visibility, { opens: manages ? opens : null });
   if (repo.visibility === "public") {
     return allowed ? sentence("It is ", word(toPrivate), ": anyone, signed in or not, reads its code and history, jobs and their logs, deliveries, issues, chats, reviews and the artifacts marked public.")

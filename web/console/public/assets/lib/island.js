@@ -134,12 +134,12 @@ export function shellOf(org, can) {
 }
 
 // currentHref is the address of the one of places, of org or of no organization, that the address shown is in, if any: its
-// own page or one under it, and for a repository's page, the repositories.
+// own page or one under it, and for a repository's page and New repository, the repositories.
 export function currentHref(places, org) {
   const [slug, page = ""] = location.pathname.slice(base.length).split("/");
   if (!org) return slug ? null : base;
   if (slug !== org.slug) return null;
-  const isRepositories = page ? !orgPages.has(page) : visiting(org); // every address that is no page's is a repository's
+  const isRepositories = page ? page === "new" || !orgPages.has(page) : visiting(org); // every address that is no page's is a repository's
   const part = isRepositories ? "repos" : page;
   return places.find((place) => place.part === part)?.href ?? null;
 }

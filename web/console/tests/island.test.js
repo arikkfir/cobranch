@@ -64,7 +64,7 @@ test("the place that the address is in", async (t) => {
   const org = organization(), visited = organization([]);
   const cases = [
     { name: "its page", path: "/issues", want: "/issues" }, { name: "a page under it", path: "/issues/ACME-2", want: "/issues" }, { name: "the organization's own", path: "", want: "" },
-    { name: "a repository's page", path: "/web/branches/main", want: "/repos" }, { name: "the form of a new repository, of no place", path: "/new", want: null },
+    { name: "a repository's page", path: "/web/branches/main", want: "/repos" }, { name: "the form of a new repository, over them", path: "/new", want: "/repos" },
     { name: "a page that the organization's menu leads to", path: "/settings/members", want: null }, { name: "one under another there", path: "/activity/month", want: null },
     { name: "a visitor's home", org: visited, path: "", want: "" }, { name: "a repository a visitor reads", org: visited, path: "/web", want: "" },
   ];
