@@ -9,7 +9,7 @@ import { base } from "./state.js";
 import { issueIcon, issueStatuses } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
 import { link } from "./ui/actions.js";
-import { notice } from "./ui/containers.js";
+import { notice, noValue } from "./ui/containers.js";
 import { shareMeter } from "./ui/data.js";
 import { formField, textField } from "./ui/forms.js";
 import { menuItem } from "./ui/overlay.js";
@@ -19,6 +19,9 @@ import { pill, statusIcon, statusWord } from "./ui/status.js";
 export { issueStatuses };
 // issueStatusPill is an issue's status as a Pill, as its page and a branch's link dialog show it.
 export const issueStatusPill = (status) => pill(issueStatuses[status].word, { tone: issueStatuses[status].tone, glyph: issueStatuses[status].icon });
+// issueStatusGlyph is the same as an icon alone, in a line that has no room for its word, which its tooltip says. It needs a
+// card's ground, on which amber is strong enough to stand alone.
+export const issueStatusGlyph = (status) => statusIcon(issueStatuses[status].tone, issueStatuses[status].icon, null, { role: "img", "aria-label": issueStatuses[status].word, title: issueStatuses[status].word });
 
 // linkVerbs are the words for what a branch does for an issue it links to, by the link's verb, in the order a branch
 // lists its issues: those it fixes, then those it is part of.
@@ -203,9 +206,11 @@ export const labelPill = (l) => pill(l.name, { tone: labelTones[l.color], title:
 // epicItems are the items of a menu that puts an issue in one of epics, those still open and the one of epicNumber, or in
 // none, the one at epicNumber checked: null for none, undefined for none of them.
 export const epicItems = (epics, epicNumber, choose) => [
-  menuItem("No epic", { lead: propertyIcon("epic"), checked: epicNumber === null, onclick: () => choose([propertyIcon("epic"), "No epic"], { epicNumber: null }) }),
+  menuItem("No epic", { lead: propertyIcon("epic"), checked: epicNumber === null, onclick: () => choose(epicValue(null), { epicNumber: null }) }),
   epics.filter((e) => e.open || e.number === epicNumber).map((e) => menuItem([e.identifier, " ", subjectLine(e.title)], { lead: propertyIcon("epic"), checked: e.number === epicNumber,
-    onclick: () => choose([propertyIcon("epic"), subjectLine(e.title)], { epicNumber: e.number }) }))];
+    onclick: () => choose(epicValue(e), { epicNumber: e.number }) }))];
+// epicValue is the epic an issue is in, null for none, as the issue's value.
+export const epicValue = (epic) => [propertyIcon("epic"), epic ? subjectLine(epic.title) : noValue("No epic")];
 // otherNumber is the number of the issue that value names by its key and number, such as ACME-12, or by its number
 // alone; it refuses anything else, giving example.
 export function otherNumber(value, example) {

@@ -17,7 +17,7 @@ export function componentIndex(families, { words = "", noneFound, onSearch = () 
       const link = h("a", { class: "component-name", href: base + "help/components#" + id, ...linkAttrs }, component);
       return { sectionID: id, searched: (component + " " + code).toLowerCase(), link, el: h("li", {}, link) };
     }));
-    return { lines, el: h("div", { class: "component-family" }, sideSection(name, null, h("ul", { class: "component-names" }, lines.map(({ el }) => el)))) };
+    return { lines, el: h("div", { class: "component-family" }, sideSection({ title: name }, h("ul", { class: "component-names" }, lines.map(({ el }) => el)))) };
   });
   const lines = groups.flatMap((group) => group.lines);
   const index = h("div", { class: "component-index" }, groups.map(({ el }) => el));

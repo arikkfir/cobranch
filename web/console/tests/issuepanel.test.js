@@ -89,8 +89,8 @@ async function shown(numbers, permissions = ["issues.read", "issues.write"]) {
   return { panel, selection, names, el: panel.el };
 }
 // factsOf are what the panel's Facts say, by their label, and rowOf the row of one.
-const rowOf = (el, label) => all(el).find((x) => x.className === "fact" && x.children[0].textContent === label);
-const factsOf = (el) => Object.fromEntries(all(el).filter((x) => x.className === "fact").map((row) => [row.children[0].textContent, row.children[1].textContent]));
+const rowOf = (el, label) => el.querySelectorAll(".fact").find((x) => x.children[0].textContent === label);
+const factsOf = (el) => Object.fromEntries(el.querySelectorAll(".fact").map((row) => [row.children[0].textContent, row.children[1].textContent]));
 const menuItems = () => body.querySelectorAll(".menu-item");
 const pick = (word) => menuItems().find((x) => x.textContent === word).click();
 const buttonIn = (el) => all(el).find((x) => x.tagName === "BUTTON");
@@ -105,7 +105,7 @@ test("the panel with one issue shows it in full", async () => {
   const { Status, Priority, Size, Assignee, Labels, Repository } = factsOf(el);
   assert.deepEqual({ Status, Priority, Size, Assignee, Labels, Repository },
     { Status: "Todo", Priority: "High", Size: "M", Assignee: "Alice", Labels: "Bug", Repository: "One you can’t read" });
-  for (const word of ["ACME-2", "Issue 2", "Relations", "Activity"]) assert.ok(el.textContent.includes(word), word);
+  for (const word of ["ACME-2", "Issue 2", "No branch yet. Push one whose name holds acme-2.", "Relations", "Files", "What happened"]) assert.ok(el.textContent.includes(word), word);
 });
 
 test("the panel with an epic shows its issues, and nothing of branches", async (t) => {
@@ -113,8 +113,8 @@ test("the panel with an epic shows its issues, and nothing of branches", async (
   const cases = [
     { name: "with issues", epicIssues: [issueOf(3), issueOf(4, { status: "delivered" })], progress, says: ["1 of 2 delivered", "ACME-3 Issue 3", "ACME-4 Issue 4"] },
     { name: "with every issue canceled", epicIssues: [issueOf(3, { status: "canceled" })], says: ["1 issue", "ACME-3 Issue 3"] },
-    { name: "without issues", epicIssues: [], says: ["No issues", "No issue yet. Add a new one"] },
-    { name: "without issues, for a reader", epicIssues: [], permissions: ["issues.read"], says: ["No issues", "No issue yet."], lacks: ["Add issue"] },
+    { name: "without issues", epicIssues: [], says: ["No issue yet. The epic takes its status from those it gets."] },
+    { name: "without issues, for a reader", epicIssues: [], permissions: ["issues.read"], says: ["No issue yet."], lacks: ["Add issue"] },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
@@ -190,7 +190,7 @@ test("a read of an issue that fails says why, and leaves another issue's comment
 test("a part of the panel whose issue changed elsewhere stays in place", async () => {
   issues = [issueOf(2)];
   const { panel, el } = await shown([2]);
-  const description = all(el).find((x) => x.className === "issue-panel-description");
+  const description = all(el).find((x) => x.textContent === "No description yet. Edit adds one.");
   issues = [issueOf(2, { status: "in_progress", version: 3 })];
   await panel.show();
   assert.equal(factsOf(el).Status, "In progress");
@@ -199,12 +199,12 @@ test("a part of the panel whose issue changed elsewhere stays in place", async (
 
 test("several issues show what they share", async (t) => {
   const cases = [
-    { name: "all the same", second: {}, want: { Status: "Todo", Priority: "High", Size: "M", Assignee: "Nobody yet", Labels: "None", Epic: "No epic" } },
+    { name: "all the same", second: {}, want: { Status: "Todo", Priority: "High", Size: "M", Assignee: "Nobody yet", Labels: "No labels", Epic: "No epic" } },
     { name: "nothing the same", second: { status: "backlog", priority: "low", estimate: "none", assignee: alice, labels: [bug], epic: { number: 7, title: "Billing" } },
       want: { Status: "Mixed", Priority: "Mixed", Size: "Mixed", Assignee: "Mixed", Labels: "Mixed", Epic: "Mixed" } },
     { name: "one label of two shared", first: { labels: [bug] }, second: { labels: [bug, docs] }, want: { Status: "Todo", Priority: "High", Size: "M", Assignee: "Nobody yet", Labels: "Mixed", Epic: "No epic" } },
     { name: "the same labels in another order", first: { labels: [docs, bug] }, second: { labels: [bug, docs] },
-      want: { Status: "Todo", Priority: "High", Size: "M", Assignee: "Nobody yet", Labels: "Docs, Bug", Epic: "No epic" } },
+      want: { Status: "Todo", Priority: "High", Size: "M", Assignee: "Nobody yet", Labels: "DocsBug", Epic: "No epic" } },
   ];
   for (const c of cases) {
     for (const [viewer, permissions] of [["a writer", ["issues.read", "issues.write"]], ["a reader", ["issues.read"]]]) {
@@ -241,6 +241,120 @@ test("a change of several issues", async (t) => {
       else assert.equal(patches.length, c.count);
       for (const words of c.says || []) assert.ok(el.textContent.includes(words), el.textContent);
       assert.equal(el.textContent.includes("changed"), !!c.says);
+    });
+  }
+});
+
+test("a change that starts an agent on several issues asks first", async (t) => {
+  const builder = { id: "a1", displayName: "Builder", kind: "agent" }, reviewer = { id: "a2", displayName: "Reviewer", kind: "agent" };
+  const assigned = (number, version = number) => [number, `"${version}"`, { assigneeID: "a1" }];
+  const once = "Builder starts on it now, and that is work that costs. It writes a plan first, and pushes nothing before the plan gets a yes.";
+  const each = "Builder starts on each of them now, and each start is work that costs. It writes a plan first, and pushes nothing before the plan gets a yes.";
+  const cases = [
+    { name: "both start", title: "Give 2 issues to Builder?", says: [each], action: "Give them to Builder", want: [assigned(2), assigned(3)] },
+    { name: "one is its own, with a drive", second: { assignee: builder, drive: { state: "asleep" } }, title: "Give 1 issue to Builder?", says: [once], action: "Give it to Builder", want: [assigned(2)] },
+    { name: "one is its own, with a task at work", second: { assignee: builder, task: { number: 4, state: "waiting" } }, title: "Give 1 issue to Builder?", says: [once], action: "Give it to Builder", want: [assigned(2)] },
+    { name: "one is its own, and idle", second: { assignee: builder, task: { number: 4, state: "succeeded" } }, title: "Give 2 issues to Builder?", says: [each], action: "Give them to Builder", want: [assigned(2), assigned(3)] },
+    { name: "one is closed, and starts nothing", second: { status: "delivered" }, title: "Give 1 issue to Builder?", says: [once], action: "Give it to Builder", want: [assigned(2), assigned(3)] },
+    { name: "another agent stops", first: { assignee: reviewer, drive: { state: "working" } }, second: { assignee: reviewer, drive: { state: "planning" } },
+      title: "Give 2 issues to Builder?", says: [each, "Reviewer stops on ACME-2 and ACME-3."], action: "Give them to Builder", want: [assigned(2), assigned(3)] },
+    { name: "one is its own and closed", second: { assignee: builder, status: "delivered" }, title: "Give 1 issue to Builder?", says: [once], action: "Give it to Builder", want: [assigned(2)] },
+    { name: "one is an epic, which starts none", second: { kind: "epic" }, title: "Give 1 issue to Builder?", says: [once], action: "Give it to Builder", want: [assigned(2), assigned(3)] },
+  ];
+  const openers = {
+    "the button": (el) => all(el).find((x) => x.tagName === "BUTTON" && x.textContent === "Give them to an agent").click(),
+    "the assignee's menu": (el) => buttonIn(rowOf(el, "Assignee")).click(),
+  };
+  for (const c of cases) {
+    for (const [from, open] of Object.entries(openers)) {
+      await t.test(c.name + ", from " + from, async () => {
+        choices.agents = [{ id: "a1", name: "Builder", kind: "agent" }];
+        issues = [issueOf(2, c.first), issueOf(3, c.second)];
+        const { el } = await shown([2, 3], ["issues.read", "issues.write", "agents.assign"]);
+        open(el);
+        pick("Builder");
+        const dialog = body.querySelector("dialog");
+        assert.equal(dialog?.querySelector(".dialog-title").textContent, c.title);
+        if (dialog) {
+          assert.deepEqual([dialog.querySelectorAll("p").map((x) => x.textContent), patches], [c.says, []], "nothing changes before the answer");
+          all(dialog).find((x) => x.tagName === "BUTTON" && x.textContent === c.action);
+          dialog.querySelector("form").dispatchEvent({ type: "submit" });
+        }
+        await wait();
+        assert.deepEqual(patches, c.want);
+        choices.agents = [];
+      });
+    }
+  }
+});
+
+test("Give it to an agent assigns one issue to the agent picked, without a question", async (t) => {
+  const assigns = ["issues.read", "issues.write", "agents.assign"], builder = { id: "a1", name: "Builder", kind: "agent" };
+  const given = (el) => all(el).find((x) => x.tagName === "BUTTON" && x.textContent === "Give it to an agent");
+  t.after(() => { choices.agents = []; });
+  await t.test("the agent picked", async () => {
+    choices.agents = [builder];
+    issues = [issueOf(2)];
+    const { el } = await shown([2], assigns);
+    given(el).click();
+    pick("Builder");
+    await wait();
+    assert.deepEqual(patches, [[2, '"2"', { assigneeID: "a1" }]]);
+    assert.equal(body.querySelectorAll("dialog").length, 0);
+  });
+  const cases = [
+    { name: "a viewer who doesn't assign agents", permissions: ["issues.read", "issues.write"] },
+    { name: "an epic", changes: { kind: "epic" } },
+    { name: "an issue an agent works on", changes: { drive: { state: "working" } } },
+    { name: "an organization without agents", agents: [] },
+  ];
+  for (const c of cases) {
+    await t.test("nothing for " + c.name, async () => {
+      choices.agents = c.agents ?? [builder];
+      issues = [issueOf(2, c.changes)];
+      const { el } = await shown([2], c.permissions ?? assigns);
+      assert.equal(given(el), undefined);
+    });
+  }
+});
+
+test("the assignee's menu asks nothing where no agent starts", async (t) => {
+  const assignee = { id: "a1", displayName: "Builder", kind: "agent" };
+  const cases = [
+    { name: "one is closed, and the agent works on the other", first: { status: "canceled" }, second: { assignee, drive: { state: "working" } }, permissions: ["agents.assign"], want: [[2, '"2"', { assigneeID: "a1" }]] },
+    { name: "a viewer who may not start the idle agent of both", first: { assignee }, second: { assignee }, permissions: [], want: [] },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      choices.agents = [{ id: "a1", name: "Builder", kind: "agent" }];
+      issues = [issueOf(2, c.first), issueOf(3, c.second)];
+      const { el } = await shown([2, 3], ["issues.read", "issues.write", ...c.permissions]);
+      buttonIn(rowOf(el, "Assignee")).click();
+      pick("Builder");
+      await wait();
+      assert.equal(body.querySelector("dialog"), null);
+      assert.deepEqual(patches, c.want);
+      choices.agents = [];
+    });
+  }
+});
+
+test("Give them to an agent is there for whoever may assign one that would start", async (t) => {
+  const cases = [
+    { name: "a viewer who assigns agents", want: true },
+    { name: "a viewer who doesn't", permissions: ["issues.read", "issues.write"], want: false },
+    { name: "issues that are closed", changes: { status: "delivered" }, want: false },
+    { name: "epics", changes: { kind: "epic" }, want: false },
+    { name: "issues the one agent works on", changes: { assignee: { id: "a1", displayName: "Builder", kind: "agent" }, drive: { state: "working" } }, want: false },
+    { name: "an organization without agents", agents: [], want: false },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      choices.agents = c.agents ?? [{ id: "a1", name: "Builder", kind: "agent" }];
+      issues = [issueOf(2, c.changes), issueOf(3, c.changes)];
+      const { el } = await shown([2, 3], c.permissions ?? ["issues.read", "issues.write", "agents.assign"]);
+      assert.equal(el.textContent.includes("Give them to an agent"), c.want);
+      choices.agents = [];
     });
   }
 });

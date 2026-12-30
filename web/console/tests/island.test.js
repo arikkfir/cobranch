@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { answers, asked, change, hold, settled } from "./support/shell.js";
 
+globalThis.ResizeObserver = class { observe() {} };
 const { orgPages, tabPages } = await import("../public/assets/lib/assets.js");
 const { currentHref, shellOf } = await import("../public/assets/lib/island.js");
 const { h } = await import("../public/assets/lib/dom.js");

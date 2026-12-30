@@ -69,14 +69,15 @@ const tokenNames = new WeakMap();
 // documentFrame is a Document: html, which the API rendered and sanitized, in a frame that runs nothing and loads only
 // images and the Console's typefaces: sandboxed without scripts and under its own Content Security Policy, as a second
 // guard behind the sanitizer. style is a stylesheet of the document's own, which wins over the tags' look but over no
-// component's. onCanvas says that the frame stands on the page's canvas, where a document's code is on the surface. With
+// component's. onCanvas says that the frame stands on the page's canvas, where a document's code is on the surface, and
+// compact that it stands among a panel's words, as large as they are. With
 // change, the html holds a change's marks, all of them or, with side, those of the document before it ("old") or after it
 // ("new"). Its <html> says the theme in data-theme, as the docs site's always does, so that a
 // document's own rules for a theme apply in its frame too.
-export function documentFrame(html, { style = "", onCanvas = false, change = false, side = "", title = documentTitles[side] } = {}) {
+export function documentFrame(html, { style = "", onCanvas = false, compact = false, change = false, side = "", title = documentTitles[side] } = {}) {
   const css = documentRules() + style, names = [...new Set((css + html).match(/--[a-z0-9-]+/g))];
   const policy = "default-src 'none'; img-src * data:; style-src 'unsafe-inline' " + fonts.origin + "; font-src " + fonts.origin;
-  const classes = ["document", onCanvas ? "document-on-canvas" : "", change ? "document-change" : "", side ? "document-" + side : ""].filter(Boolean).join(" ");
+  const classes = ["document", onCanvas ? "document-on-canvas" : "", compact ? "document-compact" : "", change ? "document-change" : "", side ? "document-" + side : ""].filter(Boolean).join(" ");
   const frame = h("iframe", { class: change ? "document-frame document-frame-change" : "document-frame", sandbox: "allow-same-origin", title,
     srcdoc: '<!doctype html><html data-theme="' + drawnTheme() + '">' +
       '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + policy + '">' +

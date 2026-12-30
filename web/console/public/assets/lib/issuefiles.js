@@ -1,15 +1,16 @@
-// The files of an issue: its artifacts as the issue's page and the side panel list them in the Files card (Figma
-// "Issue · Files"), and the question that comes with each file added, whoever may open it (Figma "Issue · Add files"),
-// from the card, or by a paste or a drop into the text of a description or a comment.
+// The files of an issue: its artifacts as the issue's page lists them in the Files card (Figma "Issue · Files") and the
+// side panel in a section (Figma "Issue panel"), and the question that comes with each file added, whoever may open it
+// (Figma "Issue · Add files"), from either, or by a paste or a drop into the text of a description or a comment.
 
 import { api } from "./api.js";
 import { artifactHref, holdsWords, isPublic, kinds, listedOnly, readArtifact, readArtifacts, updatedLabel } from "./artifacts.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { plural, separated, size, whenExactly } from "./format.js";
+import { icon } from "./icons.js";
 import { config } from "./state.js";
 import { ghostButton } from "./ui/actions.js";
-import { card, cardNote, failure, listOf, listRow, notice } from "./ui/containers.js";
+import { card, cardNote, failure, listOf, listRow, notice, sideAside, sideLine, sideLines, sideSection } from "./ui/containers.js";
 import { groupField, option, optionsField, radio, showHelp, textField } from "./ui/forms.js";
 import { menuButton, menuItem, moreButton } from "./ui/overlay.js";
 import { pill } from "./ui/status.js";
@@ -36,44 +37,73 @@ const readersWords = (issue, { slug }) => "Whoever may read " + (slug ? "the iss
 // files dropped on the card are added as well; with none, the card says what it holds. A reader sees no card while the
 // issue has no file.
 export function filesCard(page, files) {
-  const write = page.can("issues.write");
-  if (!write && !files.length) return null;
-  const add = (picked) => addFiles(page.org, page.issue.number, picked).then((added) => { if (added.length) page.refresh(); }, page.fail);
-  const drawn = card({ title: "Files", meta: plural(files.length, "file"), actions: write ? addButton(page, files, add) : null }, files.length ? listOf(files.map((a) => fileRow(page, a, write)))
-    : cardNote("No file yet. Add a screenshot, a log or anything else, and say who may open it."));
-  if (write) takeDrops(drawn, add);
-  return drawn;
+  if (!page.can("issues.write") && !files.length) return null;
+  return takesFiles(page, card({ title: "Files", meta: plural(files.length, "file"), actions: addFilesButton(page, files) }, files.length ? listOf(files.map((a) => fileRow(page, a)))
+    : cardNote("No file yet. Add a screenshot, a log or anything else, and say who may open it.")));
 }
 
-// addButton is Add files, which opens a menu: files to upload, which add takes, or an artifact that exists.
-function addButton(page, files, add) {
+// filesSection is the same files as the side panel's section: a Side line for each, its name, which opens its page, its
+// size, and an icon whose tooltip says who may open it.
+export function filesSection(page, files) {
+  if (!page.can("issues.write") && !files.length) return null;
+  const line = (a) => sideLine(a.kind === "file" ? "paperclip" : kinds[a.kind].icon, a.kind === "file" ? h("code", {}, a.title) : a.title, { href: a.readable ? artifactHref(page.org, a) : null,
+    more: fileMenu(page, a), end: sideAside(a.kind === "file" ? size(a.size) : null, icon(openersOf(a).glyph, openersOf(a).says)) });
+  return takesFiles(page, sideSection({ title: "Files", meta: files.length ? plural(files.length, "file") : null, action: addFilesButton(page, files) }, files.length ? sideLines(files.map(line)) : null));
+}
+
+// addPicked puts the files picked on page's issue (addFiles), and shows it as it then is.
+const addPicked = (page, picked) => addFiles(page.org, page.issue.number, picked).then((added) => { if (added.length) page.refresh(); }, page.fail);
+// takesFiles is el, which takes the files dropped on it for page's issue, from a viewer with issues.write.
+function takesFiles(page, el) {
+  if (page.can("issues.write")) takeDrops(el, (dropped) => addPicked(page, dropped));
+  return el;
+}
+
+// addFilesButton is Add files, for a viewer with issues.write, which opens a menu: files to upload, or an artifact that
+// exists and isn't one of files, those page's issue has.
+function addFilesButton(page, files) {
+  if (!page.can("issues.write")) return null;
   const pick = () => {
-    const picker = h("input", { type: "file", multiple: true, onchange: () => add([...picker.files]) });
+    const picker = h("input", { type: "file", multiple: true, onchange: () => addPicked(page, [...picker.files]) });
     picker.click();
   };
   return menuButton(ghostButton("Add files", { size: "xs", glyph: "plus" }), () => [menuItem("Upload files", { glyph: "paperclip", onclick: pick }),
     menuItem("Existing artifact", { glyph: "file", onclick: () => attachArtifact(page, files).catch(page.fail) })], { align: "end" });
 }
 
-// fileRow is a File row: a picture of the file when it is one the viewer may open, its name, which opens its page, over
-// what it is, its size and who added it, then who may open it. Whoever manages the file opens it to the issue's readers
-// or closes it, and a viewer with issues.write takes it off.
-function fileRow(page, a, write) {
-  const { org, path, refresh, fail } = page;
-  const tag = { "If-Match": '"' + a.version + '"' };
-  const place = path + "/artifacts/" + a.id;
+// openersOf is who may open a, a file on an issue: words name them, and says says it in full.
+const openersOf = (a) => (a.openToReaders ? { glyph: "users", words: "Everyone who reads this issue", says: "Everyone who reads this issue opens it" }
+  : { glyph: "lock", words: "Its own access", says: "Its owner, and those it is shared with, open it" });
+
+// fileActions are what the viewer may do with a, a file on page's issue: whoever manages it opens it to the issue's
+// readers, or closes it to them, and a viewer with issues.write removes it from the issue. Each is null where they may not.
+function fileActions(page, a) {
+  const { path, refresh, fail } = page, place = path + "/artifacts/" + a.id, tag = { "If-Match": '"' + a.version + '"' };
   const change = (call) => call.then(() => refresh(), (err) => (err.status === 412 ? refresh("Someone changed " + a.title + " meanwhile: here it is as they left it.") : fail(err)));
+  return { open: a.manageable && !a.openToReaders ? () => openToReaders(page, a, () => setOpen(place, tag, true)) : null,
+    close: a.manageable && a.openToReaders ? () => change(setOpen(place, tag, false)) : null,
+    remove: page.can("issues.write") ? () => change(api("DELETE", place, undefined, tag)) : null };
+}
+
+// fileMenu is More for a, a file on page's issue: Download, and what the viewer may do with it (fileActions), but for
+// Open to readers where opensBeside says that a button beside it does that. Null where there is nothing in it.
+function fileMenu(page, a, { opensBeside = false } = {}) {
+  const { open, close, remove } = fileActions(page, a);
   const items = () => [
-    a.readable ? menuItem("Download", { glyph: "external-link", href: fileHref(org, a, true), download: "" }) : null,
-    a.manageable && a.openToReaders ? menuItem("Close to readers", { glyph: "lock", onclick: () => change(setOpen(place, tag, false)) }) : null,
-    write ? menuItem("Remove from issue", { glyph: "trash-2", danger: true, onclick: () => change(api("DELETE", place, undefined, tag)) }) : null].filter(Boolean);
-  const more = items().length ? moreButton("More for " + a.title, items) : null;
-  const picture = a.readable && isPicture(a) ? fileHref(org, a) : null;
+    a.readable ? menuItem("Download", { glyph: "external-link", href: fileHref(page.org, a, true), download: "" }) : null,
+    open && !opensBeside ? menuItem("Open to readers", { glyph: "users", onclick: open }) : null,
+    close ? menuItem("Close to readers", { glyph: "lock", onclick: close }) : null,
+    remove ? menuItem("Remove from issue", { glyph: "trash-2", danger: true, onclick: remove }) : null].filter(Boolean);
+  return items().length ? moreButton("More for " + a.title, items) : null;
+}
+
+// fileRow is a File row: a picture of the file when it is one the viewer may open, its name, which opens its page, over
+// what it is, its size and who added it, then who may open it, and what the viewer may do with it (fileActions).
+function fileRow(page, a) {
+  const { org } = page, picture = a.readable && isPicture(a) ? fileHref(org, a) : null, { open } = fileActions(page, a), { glyph, words, says } = openersOf(a);
   return listRow({ picture, glyph: picture ? null : kinds[a.kind].icon, title: a.title, href: a.readable ? artifactHref(org, a) : null, code: true,
     meta: separated([typeOf(a), size(a.size), h("span", { title: "Added " + whenExactly(a.attachedAt) }, (a.attachedBy ? a.attachedBy.displayName + ", " : "added ") + updatedLabel(a.attachedAt))]) },
-  a.openToReaders ? pill("Everyone who reads this issue", { glyph: "users" })
-    : pill("Its own access", { glyph: "lock", title: "Its owner, and those it is shared with, open it" }),
-  a.manageable && !a.openToReaders ? ghostButton("Open to readers", { size: "xs", onclick: () => openToReaders(page, a, () => setOpen(place, tag, true)) }) : null, more);
+  pill(words, { glyph, title: a.openToReaders ? null : says }), open ? ghostButton("Open to readers", { size: "xs", onclick: open }) : null, fileMenu(page, a, { opensBeside: true }));
 }
 
 // setOpen opens the file at place, its API path on the issue, to the issue's readers, or closes it.
