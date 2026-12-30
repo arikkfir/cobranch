@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
-import { agentsCaption, artifactsCaption, authorsCount, branchesCaption, branchesStanding, codeCaption, commitBars, deliveryCaption, gitData, historyLength, issuesCaption, issuesStanding, languageShares, licenseLines, mainStanding, outcomeFigures, runsCaption, tagStanding } from "../public/assets/lib/sentences/repository.js";
+import { agentsCaption, artifactsCaption, authorsCount, branchesCaption, branchesStanding, codeCaption, commitBars, deliveryCaption, gitData, historyLength, issuesCaption, issuesStanding, languageShares, licenseLines, mainStanding, outcomeFigures, passwordMade, runsCaption, tagStanding } from "../public/assets/lib/sentences/repository.js";
 
 const minute = 60 * 1000, day = 24 * 60 * minute;
 const ago = (millis) => new Date(Date.now() - millis).toISOString();
@@ -184,4 +184,13 @@ test("historyLength and tagStanding", async (t) => {
     { name: "tags that aren't known", got: tagStanding({}), want: null },
   ];
   for (const c of cases) await t.test(c.name, () => assert.deepEqual(c.got, c.want));
+});
+
+test("passwordMade", async (t) => {
+  const until = "2026-12-30T15:32:00Z";
+  const cases = [
+    { access: "read", want: "It clones and pulls this repository alone" },
+    { access: "write", want: "It clones, pulls and pushes this repository alone" },
+  ];
+  for (const { access, want } of cases) await t.test(access, () => assert.equal(passwordMade(access, until), `Copy it now: nothing shows it again. ${want}, until ${clock(until)}.`));
 });
