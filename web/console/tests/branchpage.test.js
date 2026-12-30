@@ -61,6 +61,17 @@ test("Merge when ready, and Don't merge it", async (t) => {
     await page.press("Merge when ready");
     assert.deepEqual([page.failures, page.button("Merge when ready").getAttribute("aria-busy")], [["Someone turned it on"], null]);
   });
+  const waiting = stoppedAt("review", { autoMerge: { holder: dana, since, version: 4 } });
+  await t.test("the second turns it off, at the version that shows", async () => {
+    const page = await branchPageOf(waiting);
+    await page.press("Don’t merge it");
+    assert.deepEqual([api.sent, isDrawnAgain()], [[{ path: "/v1/orgs/acme/repos/web/branches/feature%2Fx/auto-merge", body: undefined, method: "DELETE", ifMatch: '"4"' }], true]);
+  });
+  await t.test("a refusal of the second is said, and the button can be pressed again", async () => {
+    const page = await branchPageOf(waiting, { answers: { "/auto-merge": Object.assign(new Error("Someone turned it on again"), { status: 412 }) } });
+    await page.press("Don’t merge it");
+    assert.deepEqual([page.failures, page.button("Don’t merge it").getAttribute("aria-busy")], [["Someone turned it on again"], null]);
+  });
 });
 
 test("the top says what the branch is for, who is behind it, and what it works on", async (t) => {
