@@ -1,7 +1,7 @@
 // Package issues is the domain of an organization's issues: the work its members create, assign, relate to each other
 // and move through nine statuses, each named by the organization's issue key and a number, such as ACME-42. It knows nothing of HTTP or
 // PostgreSQL: adapters bring those through its port, Store, and every permission check goes through sign-in's
-// authorizer (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issues.mdx).
+// authorizer (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issues.mdx).
 package issues
 
 import (

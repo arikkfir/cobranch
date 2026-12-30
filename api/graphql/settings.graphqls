@@ -1,5 +1,5 @@
 # The settings' summary: how each part of an organization's settings stands
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/quotas.mdx, "How the settings stand").
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/quotas.mdx, "How the settings stand").
 
 "How each part of an organization's settings stands, in a few counts each."
 type OrganizationSettingsSummary {

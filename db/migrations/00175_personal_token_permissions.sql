@@ -1,5 +1,5 @@
 -- A person changes what a personal token may do without making a new one
--- (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/principals-and-permissions.mdx, "API keys
+-- (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/principals-and-permissions.mdx, "API keys
 -- and personal tokens").
 
 -- +goose Up

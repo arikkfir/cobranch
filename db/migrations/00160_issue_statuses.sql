@@ -1,11 +1,11 @@
 -- Issue statuses and estimates: an issue's state is now its status. Done splits in two: Merged, which is still open,
 -- and Delivered, which closes the issue. Every Done issue becomes Delivered. An issue also has an estimate, a size
 -- from XS to XL, or none
--- (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issue-management.mdx, "Statuses").
+-- (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issue-management.mdx, "Statuses").
 --
 -- A server of the release before this one names the old column, so its issue queries fail from this migration until
 -- that server is replaced, as with 00079's renames. Rolling this release back needs this migration's Down first
--- (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/architecture.mdx).
+-- (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/architecture.mdx).
 -- +goose Up
 
 ALTER TABLE issues DROP CONSTRAINT issues_check, DROP CONSTRAINT issues_state_check;

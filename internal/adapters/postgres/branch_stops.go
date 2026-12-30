@@ -16,7 +16,7 @@ import (
 )
 
 // The stops of branches
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/branch-status.mdx, "The six stops"): the
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/branch-status.mdx, "The six stops"): the
 // stores of the code and of the issues read what they follow from with the same few queries, however many branches a list
 // holds, and code.StopsOf works them out.
 

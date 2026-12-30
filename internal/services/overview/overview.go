@@ -2,7 +2,7 @@
 // what its people, agents and jobs did over a span of days, as its Overview and a repository's home show them. It knows
 // nothing of HTTP or PostgreSQL: adapters bring those through its port, Store, and every permission check goes through
 // sign-in's authorizer
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/quotas.mdx, "An organization's figures";
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/quotas.mdx, "An organization's figures";
 // https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/repository-home.mdx).
 package overview
 

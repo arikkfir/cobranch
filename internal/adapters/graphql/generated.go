@@ -15346,7 +15346,7 @@ func newExecutionContext(
 var sources = []*ast.Source{
 	{Name: "../../../api/graphql/agents.graphqls", Input: `# An organization's agents, principals it owns that its members create and assign tasks to, and their tasks, each of
 # which does no more than both its agent and its assigner may
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "Agents" and "Tasks").
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "Agents" and "Tasks").
 
 extend type Organization {
   "The organization's agents by name, each with its grants; takes org.read."
@@ -15859,7 +15859,7 @@ enum TaskTranscriptEventKind {
 	{Name: "../../../api/graphql/artifacts.graphqls", Input: `# The documents, diagrams, reports and pages that agents write when asked: each the person's who asked for it, attached
 # to a repository or to none, kept in versions that never change, and reached through grants on it, on its owner, on
 # its repository and at its organization, and through its two audiences
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/artifacts.mdx).
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/artifacts.mdx).
 
 extend type Organization {
   "One of the organization's artifacts by ID: null unless it is there and the viewer holds artifacts.read on it, which a grant on the artifact or on its owner gives without its repository's repo.read."
@@ -16106,7 +16106,7 @@ input NewArtifactVersion {
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/chats.graphqls", Input: `# The chats on branches: every branch carries a chat of threads of Markdown messages, a thread perhaps anchored to
 # lines of a file at a commit, which its viewers follow live
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "Branch chats").
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "Branch chats").
 
 extend type Repository {
   "A page of the chat of one of the repository's branches: by branch, its name without refs/heads/, the live one, or else the one of that name archived last; or by archivedBranchID, an archived branch's ID, which names it whatever took its name since. Name it one way (BAD_USER_INPUT, branch.invalid otherwise). An archived branch's chat stays open. Its threads newest first, from the newest or from after, where the previous page's nextCursor says the next one starts, each with its messages in the order they were posted; null unless such a branch is or was there; takes repo.read. first is 1 to 100."
@@ -16302,7 +16302,7 @@ type Subscription {
 }
 
 # An issue's comments are a chat of its own, whose threads point at no file
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issues.mdx, "Comments").
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issues.mdx, "Comments").
 extend type Issue {
   "A page of its chat, its comments: its threads newest first, from the newest or from after, where the previous page's nextCursor says the next one starts, each with its messages in the order they were posted; takes issues.read, on the issue, its repository or the organization. first is 1 to 100."
   chat(first: Int! = 30, after: String): ChatPage! @visitor
@@ -16327,15 +16327,15 @@ extend type Subscription {
 }
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/code.graphqls", Input: `# A repository's code as pushes recorded it: its branches, its history and its commits
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/git-hosting.mdx, "The Console"); and its tags,
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/git-hosting.mdx, "The Console"); and its tags,
 # trees and files, which the Git server reads
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/code-browsing.mdx, "Trees and files"); and
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/code-browsing.mdx, "Trees and files"); and
 # the annotations principals set on its commits
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/branch-status.mdx, "Annotations"); and its
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/branch-status.mdx, "Annotations"); and its
 # branches' merges (the same design, "Merging") and archived branches
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/branch-archiving.mdx); and the reviews principals
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/branch-archiving.mdx); and the reviews principals
 # submit of its commits and the diffs they review
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/reviews.mdx, "Reviews" and "Diffs").
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/reviews.mdx, "Reviews" and "Diffs").
 
 extend type Repository {
   "The repository's live branches, main first and then the latest pushed first, by name among equals, each with the commit it is at, its status as a request to merge into its base and what a merge into it needs; takes repo.read."
@@ -17539,7 +17539,7 @@ type Push {
 }
 
 # What needs each viewer across an organization's repositories, and what happened in them, newest first
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/branch-status.mdx, "What needs you").
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/branch-status.mdx, "What needs you").
 
 extend type Organization {
   "The branches of the organization that need the viewer, at most 20, of the repositories they read: Blocked with a head they wrote (FIX), waiting for an approval they may give of a head they neither wrote nor reviewed (REVIEW), Ready and theirs to merge (MERGE), or Processing with a head they wrote (WATCH); by need in that order, then the latest moved first. Takes org.read."
@@ -17668,7 +17668,7 @@ type ActivityDelivery {
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/conversations.graphqls", Input: `# Each person's own conversations: one about each organization they read, about each of its repositories and with
 # each of its agents, which only they read; their threads point at no file
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/conversations.mdx).
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/conversations.mdx).
 
 extend type Organization {
   "A page of the viewer's own conversation about the organization, which only they read: its threads newest first, from the newest or from after, where the previous page's nextCursor says the next one starts, each with its messages in the order they were posted; takes org.read. first is 1 to 100."
@@ -17713,7 +17713,7 @@ extend type Subscription {
 }
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/drives.graphqls", Input: `# Agents' work on issues: a drive for each assignment of an issue to an agent, with the plans it posts and the answers
-# people give them (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issues.mdx).
+# people give them (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issues.mdx).
 
 extend type Organization {
   "The drive of one of the organization's issues, by the issue's number: the newest one, one that ended too. Null for an issue no agent was ever assigned; takes issues.read on the issue."
@@ -17860,7 +17860,7 @@ extend type Mutation {
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/environments.graphqls", Input: `# A repository's environments: a target of main's /cobranch.yaml and a live branch it delivers, with the deliveries that
 # pushes and members queue for each, and what a member does to them
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/delivery.mdx, "The Console and APIs").
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/delivery.mdx, "The Console and APIs").
 
 extend type Repository {
   "The repository's environments, by target and then branch, each with its newest delivery; takes repo.read."
@@ -18308,7 +18308,7 @@ enum DeliveryState {
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/issues.graphqls", Input: `# An organization's issues: the work its members create, assign, relate to each other and move through nine statuses,
 # each named by the organization's issue key and a number, such as ACME-42
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issues.mdx).
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issues.mdx).
 
 extend type Organization {
   "The key its issues' identifiers start with, such as ACME in ACME-42; null for a viewer without org.read."
@@ -19197,7 +19197,7 @@ extend type Mutation {
 }
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/jobs.graphqls", Input: `# A repository's runs of the jobs its /cobranch.yaml declares, each at a commit for the event that queued it, and what
-# a member does to them (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/jobs.mdx, "A run's
+# a member does to them (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/jobs.mdx, "A run's
 # life").
 
 "A JSON object, such as a Kubernetes pod spec."
@@ -19551,7 +19551,7 @@ type StartProblem {
 }
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/mirrors.graphqls", Input: `# A repository's remote mirrors: the exact, read-only copies it keeps of itself on other Git hosts, which Cobranch alone
-# pushes to (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/remote-mirrors.mdx).
+# pushes to (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/remote-mirrors.mdx).
 
 extend type Repository {
   "The repository's mirrors, by remote; takes repo.read."
@@ -19811,7 +19811,7 @@ input MirrorChange {
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/publication.graphqls", Input: `# A repository's publication checks, and an organization's of its own content: what Cobranch found that looks like a
 # secret in what the repository or the organization would publish, and what people decided of each finding
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/publication-check.mdx).
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/publication-check.mdx).
 
 extend type Organization {
   "A page of the organization's checks of its own content, what it says of itself, newest first; from the newest or from after, where the previous page's nextCursor says the next one starts; takes org.manage. Its repositories' checks are theirs. first is 1 to 100."
@@ -20095,7 +20095,7 @@ input LogFindingPatch {
 }
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/repositories.graphqls", Input: `# Repositories: an organization's Git repositories, their settings and the grants that reach them
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/git-hosting.mdx, "Repositories").
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/git-hosting.mdx, "Repositories").
 
 "Who reaches a repository, as its grants say: setRepositoryVisibility turns it public or private, and its grants make a private one internal."
 enum RepositoryVisibility {
@@ -20214,7 +20214,7 @@ input RepositoryInput {
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/reviewers.graphqls", Input: `# The reviewers of an organization and of its repositories: agents that review pushes, each picking them by repository,
 # branch and path patterns and anti-patterns, with instructions of its own
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/review-agents.mdx).
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/review-agents.mdx).
 
 extend type Organization {
   "The organization's reviewers, oldest first; takes org.read of the viewer's own."
@@ -20328,7 +20328,7 @@ input ReviewerPatch {
 }
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/schema.graphqls", Input: `# Cobranch's GraphQL schema, written first: internal/adapters/graphql generates its resolvers' types from it. It is the
-# Console's surface (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/architecture.mdx, "API conventions").
+# Console's surface (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/architecture.mdx, "API conventions").
 
 "An instant, as RFC 3339."
 scalar Time
@@ -20845,7 +20845,7 @@ type HomeRepository {
 }
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/secrets.graphqls", Input: `# The secrets of an organization and of its repositories, sealed with the installation's secrets key, and who receives
-# them (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/jobs.mdx, "Secrets").
+# them (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/jobs.mdx, "Secrets").
 
 extend type Organization {
   "The organization's own secrets, which its repositories' jobs share, by name and never with their values; takes secrets.manage at the organization."
@@ -20919,7 +20919,7 @@ input SecretChange {
 }
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/settings.graphqls", Input: `# The settings' summary: how each part of an organization's settings stands
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/quotas.mdx, "How the settings stand").
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/quotas.mdx, "How the settings stand").
 
 "How each part of an organization's settings stands, in a few counts each."
 type OrganizationSettingsSummary {
@@ -21038,7 +21038,7 @@ extend type Organization {
 }
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/usage.graphqls", Input: `# Usage: what users and organizations take of what the installation's limits cap
-# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/quotas.mdx, "The Console", "An organization's figures").
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/quotas.mdx, "The Console", "An organization's figures").
 
 "An integer that may pass GraphQL's 32-bit Int, such as a number of bytes: a JSON number."
 scalar Int64
@@ -21325,7 +21325,7 @@ type CommitAuthors {
 }
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/webhooks.graphqls", Input: `# The webhooks of an organization and of its repositories: where Cobranch posts their events, signed, and how each post
-# went (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/mcp-server.mdx, "Events").
+# went (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/mcp-server.mdx, "Events").
 
 extend type Organization {
   "The organization's own webhooks, which get its repositories' events too, never with their headers' values or signing secrets; takes webhooks.manage at the organization."

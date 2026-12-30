@@ -10,7 +10,7 @@ import (
 )
 
 // Stop is one of the six steps a branch takes from its push to where its merge runs
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/branch-status.mdx, "The six stops").
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/branch-status.mdx, "The six stops").
 type Stop string
 
 // The six stops, in their order. Checks, a preview and a review run side by side: the order is the one they are told in.
