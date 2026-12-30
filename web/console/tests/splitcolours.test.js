@@ -1,4 +1,4 @@
-// Tests of how Split draws a branch's changed lines (lib/diff.js splitRows): a removed line beside the added line that
+// Tests of how Split draws a change's lines (lib/filechange.js splitRows): a removed line beside the added line that
 // replaced it as replaced, with the words that changed marked when the two are alike, and a line removed or added alone
 // on its side, with nothing on the other. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
@@ -115,7 +115,7 @@ test("drawing Split's lines", async (t) => {
     await t.test(c.name, async () => {
       lines = c.lines;
       const at = { blob: (sha, path) => "/acme/web/blob/" + sha + "/" + path };
-      const [parts] = await diffView("/orgs/acme/repos/web/branches/x/diff", at, null, null, null, null, null);
+      const [parts] = await diffView("/orgs/acme/repos/web/branches/x/diff", at);
       assert.deepEqual(rowsOf(parts), c.want);
     });
   }

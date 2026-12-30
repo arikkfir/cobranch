@@ -1,5 +1,5 @@
-// A live branch's page, as the Branch screens draw it. Its changes are a page of their own (change.js), under the same
-// heading, merge status and Facets, and what its merge waits for is branchmerge.js's.
+// A live branch's page, as the Branch screens draw it. Its change is reviewed on a page of its own (change.js), and what its
+// merge waits for is branchmerge.js's.
 
 import { commitAnnotations } from "./annotations.js";
 import { api, apiPage } from "./api.js";
@@ -60,12 +60,11 @@ export async function liveBranch(ctx, name) {
 }
 
 // branchPage is the page of the live branch b: what stands over every part of it (branchTop), and the tab the address
-// names but its changes, which are a page of their own (change.js): its overview, with the agents reviewing its head,
+// names, which isn't its changes' (change.js): its overview, with the agents reviewing its head,
 // the runs of its head and the jobs it starts by hand, or its environments. It follows what its tab shows; b's own
 // answer holds its head's annotations and reviews.
 export async function branchPage(ctx, b) {
-  const tab = tabShown() === "changes" ? "" : tabShown();
-  const environments = branchEnvironments(ctx, b);
+  const tab = tabShown(), environments = branchEnvironments(ctx, b);
   return [...await branchTop(ctx, b, tab, environments), ...await tabContent(ctx, b, tab, environments)].filter(Boolean);
 }
 
@@ -78,7 +77,7 @@ function branchEnvironments({ path }, b) {
 // branchTop is what stands over b's tab: its heading, with Queue when ready and its menu for a viewer who may, and with
 // the address of its environment when exactly one has one; why its settings don't parse; how its merge stands,
 // requirement by requirement; and the Facets of its tabs. environments are b's, which branchEnvironments reads.
-export async function branchTop(ctx, b, tab, environments = branchEnvironments(ctx, b)) {
+async function branchTop(ctx, b, tab, environments) {
   const status = b.status ? await mergeStatus(ctx, b, tab) : null;
   return [branchHeader(ctx, b, environments.read.then((r) => r.data.environments)), settingsError(ctx.at, b), status,
     branchFacets(ctx, { name: b.name, shown: tab, hasChanges: b.base, hrefOf: (t) => ctx.at.branchPage(b.name, t), branchPath: ctx.path + "/branches/" + encodeURIComponent(b.name), runFilter: { sha: b.head } })];

@@ -2,7 +2,7 @@ import { api } from "./api.js";
 import { messageNodes } from "./chat.js";
 import { markCode } from "./codemarks.js";
 import { h } from "./dom.js";
-import { draftedNote, draftsOf } from "./drafts.js";
+import { draftedNote, draftsOf, finished } from "./drafts.js";
 import { commitLink, fromNow, plural, shortSHA, whenExactly } from "./format.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { principal } from "./principal.js";
@@ -28,8 +28,8 @@ function reviewPill(state) {
 }
 
 // reviewDrafting is the drafting of comments on branch b's changes and replies to its threads, for a viewer who may
-// review its head and post to its chat, or null: the Changes tab drafts them, and the review forms there and on the
-// branch's page send them.
+// review its head and post to its chat, or null: the page that reviews the change drafts them, and its review and
+// the form on the branch's page send them.
 export function reviewDrafting(path, b, can) {
   return b.base && b.commit && can("reviews.submit") && can("messages.post") ? draftsOf(path, b.name, b.head) : null;
 }
@@ -85,23 +85,21 @@ function reviewForm(path, c, fail, drafting) {
   const body = textArea({ name: "body", maxlength: 65536, placeholder: "What you found, in Markdown" });
   const button = primaryButton("Submit review", { type: "submit" });
   const drafted = h("span", { class: "caption" });
+  const showDrafted = () => { drafted.textContent = draftedNote(drafting); };
   if (drafting) {
-    drafting.shown = () => { drafted.textContent = draftedNote(drafting); };
-    drafting.shown();
+    drafting.listen("review", showDrafted);
+    showDrafted();
   }
   const submit = (e) => {
     e.preventDefault();
     const review = { state: new FormData(e.target).get("state"), body: body.value };
-    if (drafting && drafting.comments.length) Object.assign(review, { branch: drafting.branch, comments: drafting.comments });
-    if (drafting && drafting.replies.length) Object.assign(review, { branch: drafting.branch, replies: drafting.replies });
+    const comments = finished(drafting?.comments ?? []), replies = finished(drafting?.replies ?? []);
+    if (comments.length) Object.assign(review, { branch: drafting.branch, comments });
+    if (replies.length) Object.assign(review, { branch: drafting.branch, replies });
     showBusy(button);
     api("POST", path + "/commits/" + c.sha + "/reviews", review)
       .then(() => {
-        if (drafting) {
-          drafting.comments.length = 0;
-          drafting.replies.length = 0;
-          drafting.changed();
-        }
+        drafting?.sent();
         render();
       })
       .catch((err) => { showReady(button); fail(err); });

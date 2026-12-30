@@ -81,8 +81,8 @@ const labelled = (name) => (el) => el.getAttribute("aria-label") === name;
 // textOf is the text el and what it holds show, hidden parts left out.
 const textOf = (el) => typeof el !== "object" || !el ? String(el ?? "") : el.hidden ? "" : [el.children].flat(Infinity).map(textOf).join("") + (el.children.length ? "" : el.textContent);
 const button = (el, label) => find(el, (b) => b.tagName === "button" && textOf(b) === label);
-// shown is what a count of threads shows: its count, its pill's tone, or "none" while it is hidden.
-const shown = (count) => count.hidden ? "none" : textOf(count) + " " + count.children[0].className.split(" ")[1];
+// shown is what a count of threads shows: how many are open, or, once none is, how many are resolved, or "none" while it is hidden.
+const shown = (count) => count.hidden ? "none" : textOf(count) + (hasClass("thread-count-open")(count) ? " open" : " resolved");
 
 globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag), createTextNode: (text) => text, addEventListener() {}, documentElement: {} };
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => "", colorScheme: "light", display: "block" });
@@ -163,7 +163,7 @@ const at = { blob: (sha, path) => "/acme/web/blob/" + sha + "/" + path };
 // drawn is the branch's diff with its threads: its Files rows, its files' cards, the switcher of the files shown, and the
 // note that says why none shows.
 async function drawn() {
-  const [parts] = await diffView(branch + "/diff", at, null, { chat: branch + "/chat", post: true, moderate: true }, null, null, null);
+  const [parts] = await diffView(branch + "/diff", at, { chat: { chat: branch + "/chat", post: true, moderate: true } });
   const [list, , cards] = parts.children.find((el) => el.className === "diff-body").children;
   return { rows: list.children[1].children, cards: cards.children, list, body: cards, switcher: find(parts, labelled("Files shown")), layout: find(parts, labelled("Layout")), note: find(parts, hasClass("diff-left-out")) };
 }
@@ -177,17 +177,17 @@ const placed = (card) => {
 test("counting a file's threads", async (t) => {
   const cases = [
     { name: "no threads show no count", threads: [], want: ["none", "none", "none", "none"] },
-    { name: "an open thread counts amber", threads: [thread("t1", "h1", "a.go")], want: ["1 / 0 pill-warning", "none", "none", "none"] },
-    { name: "resolved threads alone count grey", threads: [thread("t1", "h1", "b.go", resolved), thread("t2", "old", "b.go", { ...resolved, outdated: true })],
-      want: ["none", "0 / 2 pill-neutral", "none", "none"] },
-    { name: "open and resolved count together, amber", threads: [thread("t1", "h1", "a.go"), thread("t2", "h1", "a.go", resolved)],
-      want: ["1 / 1 pill-warning", "none", "none", "none"] },
+    { name: "an open thread counts", threads: [thread("t1", "h1", "a.go")], want: ["1 open", "none", "none", "none"] },
+    { name: "resolved threads alone count as resolved", threads: [thread("t1", "h1", "b.go", resolved), thread("t2", "old", "b.go", { ...resolved, outdated: true })],
+      want: ["none", "2 resolved", "none", "none"] },
+    { name: "beside an open thread, those resolved don't count", threads: [thread("t1", "h1", "a.go"), thread("t2", "h1", "a.go", resolved)],
+      want: ["1 open", "none", "none", "none"] },
     { name: "a renamed file counts threads on its old path", threads: [thread("t1", "b0", "old/c.go"), thread("t2", "h1", "c.go")],
-      want: ["none", "none", "2 / 0 pill-warning", "none"] },
+      want: ["none", "none", "2 open", "none"] },
     { name: "an open thread on a commit the branch moved on from counts too", threads: [thread("t1", "old", "d.go", { outdated: true })],
-      want: ["none", "none", "none", "1 / 0 pill-warning"] },
+      want: ["none", "none", "none", "1 open"] },
     { name: "a thread whose lines moved to a renamed file counts there", threads: [thread("t1", "old", "gone/c.go", movedTo("c.go"))],
-      want: ["none", "none", "1 / 0 pill-warning", "none"] },
+      want: ["none", "none", "1 open", "none"] },
     { name: "a thread on no line counts nowhere", threads: [{ id: "t1", version: 1, messages: [] }], want: ["none", "none", "none", "none"] },
   ];
   for (const c of cases) {
@@ -344,7 +344,7 @@ test("following the chat's updates", async (t) => {
       await tick();
       assert.deepEqual(placed(cards[0]), c.want);
       assert.deepEqual(all(cards[0], hasClass("message")).map((m) => textOf(find(m, (el) => el.tagName === "p")).replace(/^Deleted, .*/, "Deleted, ")), c.messages);
-      assert.equal(shown(find(cards[0].children[0], isCount)), c.tally.open + " / " + c.tally.resolved + (c.tally.open ? " pill-warning" : " pill-neutral"));
+      assert.equal(shown(find(cards[0].children[0], isCount)), c.tally.open ? c.tally.open + " open" : c.tally.resolved + " resolved");
     });
   }
 });
@@ -402,9 +402,9 @@ test("drafting a reply to a thread, for the review", async () => {
   assert.equal(find(view, (el) => el.tagName === "form"), null, "the reply box closes");
   assert.deepEqual(d.replies, [{ threadID: "t1", body: "Fixed in h1." }]);
   assert.deepEqual(drafts(view), ["Fixed in h1."]);
-  assert.equal(tallied.draftsAt("h1", "a.go"), 1);
+  assert.deepEqual([tallied.draftsAt("h1", "a.go"), tallied.draftCount(["a.go"]), tallied.draftCount(["b.go"])], [1, 1, 0]);
   assert.equal(draftedNote(d), "With 1 reply on the changes.");
-  assert.deepEqual(JSON.parse(stored.get("cobranch.review-drafts\n/orgs/acme/repos/web\nx\nh" + heads)), { comments: [], replies: d.replies });
+  assert.deepEqual(JSON.parse(stored.get("cobranch.review-drafts\n/orgs/acme/repos/web\nx\nh" + heads)), { comments: [], replies: d.replies, body: "" });
 
   // It stays in sight as its thread folds.
   button(view, "Resolve").dispatch("click");
