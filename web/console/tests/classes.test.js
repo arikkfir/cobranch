@@ -196,7 +196,7 @@ function drawnConversation() {
   const asks = composer(composerText("Message", "Message"), { end: [composerSend("Send")] });
   showAsked(asks, "Builder", () => {});
   const menu = askMenu("Ask an agent", [askMenuRow("", "Builder", "Writes changes"), askMenuNote("None."), askMenuNobody("No agent", "Only you read it")], { isWide: true });
-  const list = threadList(threadCount(), null, threadRows(), null), row = threadRow({ title: "Two secrets", words: "They share a limit.", isResolved: true, people: "You and Builder" });
+  const list = threadList(threadCount(), null, threadRows(), null, "A note."), row = threadRow({ title: "Two secrets", words: "They share a limit.", isResolved: true, people: "You and Builder" });
   const columns = conversationColumns([], list, openThread(openThreadHeader({ title: "Two secrets", people: "You and Builder", resolved: "Resolved" }), "", openThreadFoot()));
   showOnPhone(columns, true);
   return [...[false, true].map((agent) => asMention(document.createElement("a"), agent)), messageBody("Words", { plain: true, small: true }), linked, artifactCard("Notes", "Document"),

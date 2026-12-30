@@ -4,6 +4,7 @@
 
 import { conversationGone, messageNodes, noConversation } from "./chat.js";
 import { markCode } from "./codemarks.js";
+import { askBarNote } from "./conversationpage.js";
 import { h } from "./dom.js";
 import { renderedFrame } from "./markdown.js";
 import { principal } from "./principal.js";
@@ -112,7 +113,7 @@ function listOf({ isNew = false, older = null } = {}) {
   const count = threadCount(), rows = threadRows();
   count.textContent = older ? "The latest 3 threads" : "3 threads";
   rows.append(...[rowOf(slow, { isCurrent: !isNew }), rowOf(retry), rowOf(queue)].map((row) => { const item = threadItem(); item.append(row); return item; }));
-  return threadList(count, secondaryButton("New thread", { size: "xs", glyph: "plus" }), rows, older);
+  return threadList(count, secondaryButton("New thread", { size: "xs", glyph: "plus" }), rows, older, askBarNote);
 }
 // opened is an Open thread under header, which holds content over the composer that says placeholder.
 function opened(header, content, placeholder) {

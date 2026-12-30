@@ -207,12 +207,13 @@ a.message-agent:hover { text-decoration: underline; }
 .thread-row-people { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thread-row-foot > time { flex: none; }
 
-/* Thread list: how many threads, and New thread, over a row for each. */
+/* Thread list: how many threads, and New thread, over a row for each, and a note under them. */
 .thread-list { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .thread-list-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-height: var(--size-control-xs); padding: 0 0 var(--space-6) var(--space-12); }
 .thread-list-count { margin: 0; color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
 .thread-list-rows { display: flex; flex-direction: column; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
 .thread-list > button { align-self: center; margin-top: var(--space-8); }
+.thread-list-note { margin: 0; padding: var(--space-10) var(--space-12) 0; color: var(--color-fg-subtle); font: var(--text-small-regular); }
 
 /* Open thread: a card as high as what it holds, whose composer stays in the window while the page scrolls it. */
 .open-thread { display: flex; flex-direction: column; box-sizing: border-box; min-width: 0; min-height: 640px; border-radius: var(--radius-4xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }

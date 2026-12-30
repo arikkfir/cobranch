@@ -156,8 +156,10 @@ export const threadRow = ({ title, words = "", isResolved = false, people, when,
 const resolvedWord = (attrs) => statusWord("success", "circle-check", "Resolved", { size: "s", ...attrs });
 
 // threadList is a Thread list, a conversation's threads beside the one that shows: how many, in words, with start, the
-// button that starts one, then rows, an item for each (threadItem), and more, the button that reads older ones.
-export const threadList = (count, start, rows, more) => h("nav", { class: "thread-list", "aria-label": "Threads" }, h("div", { class: "thread-list-head" }, count, start), rows, more);
+// button that starts one, then rows, an item for each (threadItem), more, the button that reads older ones, and note,
+// words on where else its viewer writes, if any.
+export const threadList = (count, start, rows, more, note = null) => h("nav", { class: "thread-list", "aria-label": "Threads" }, h("div", { class: "thread-list-head" }, count, start), rows, more,
+  note ? h("p", { class: "thread-list-note" }, note) : null);
 export const threadCount = () => h("p", { class: "thread-list-count" });
 export const threadRows = () => h("ul", { class: "thread-list-rows" });
 export const threadItem = () => h("li", {});

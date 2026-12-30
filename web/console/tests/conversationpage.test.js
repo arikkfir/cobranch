@@ -8,7 +8,7 @@ import { app, answers, asked, hold, resizeWindow, settled, tellWindow } from "./
 const { orgPages } = await import("../public/assets/lib/assets.js");
 const { privateSubject } = await import("../public/assets/lib/chat.js");
 const { closeOverPage, compose, conversationElement, goToThread, openMessage, setOpen } = await import("../public/assets/lib/conversationhost.js");
-const { conversationPageHeading, peopleOf, threadWords } = await import("../public/assets/lib/conversationpage.js");
+const { askBarNote, conversationPageHeading, peopleOf, threadWords } = await import("../public/assets/lib/conversationpage.js");
 const { h } = await import("../public/assets/lib/dom.js");
 const { frame } = await import("../public/assets/lib/layout.js");
 const state = await import("../public/assets/lib/state.js");
@@ -109,6 +109,7 @@ test("without a thread in its address, the newest shows whole beside the list, w
     [2, "2 threads", ["Two secrets share a limit."], "Two secrets share a limit.", ["message-m3", "message-m4"]]);
   assert.equal(rowNamed("The mirror").querySelector(".thread-row-foot").textContent.startsWith("ResolvedYou and Omer Katz"), true);
   assert.equal(page().querySelector(".app-conversation-header"), null, "the page has a heading of its own");
+  assert.equal(page().querySelector(".thread-list-note").textContent, askBarNote);
 });
 
 test("a thread, or a message, that the address names shows, a resolved one too, and says how it was resolved", async (t) => {
