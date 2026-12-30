@@ -198,6 +198,7 @@ ALTER POLICY public ON events USING (org_id = (SELECT current_org()) AND (
         AND (kind NOT LIKE 'issue.artifact\_%' OR (subject_id, (details ->> 'artifactID')::uuid) IN (SELECT issue_id, artifact_id FROM issue_artifacts)))
     OR (kind LIKE 'chat.%' AND (subject_id IN (SELECT id FROM branches) OR subject_id IN (SELECT id FROM issues)))));
 DELETE FROM events WHERE kind LIKE 'chat.%' AND subject_id IN (SELECT id FROM deliveries);
+DELETE FROM timeline_entries WHERE delivery_id IS NOT NULL AND thread_id IS NOT NULL;
 DELETE FROM chat_threads WHERE delivery_id IS NOT NULL;
 ALTER POLICY public ON chat_threads USING (org_id = (SELECT current_org()) AND conversation_id IS NULL
     AND (branch_id IN (SELECT id FROM branches) OR issue_id IN (SELECT id FROM issues)));
