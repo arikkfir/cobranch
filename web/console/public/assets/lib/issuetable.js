@@ -90,7 +90,7 @@ async function sync(t, first = false) {
   const focused = t.root.contains(document.activeElement) ? document.activeElement : null;
   const wanted = new Map();
   const bodies = !answer.count ? null : t.shown.groupBy.length ? groupBodies(t, wanted) : [leafOf(t, wanted, [], answer.count).box];
-  t.root.replaceChildren(bodies ? grid(t, bodies) : t.empty());
+  putChildren(t.root, [bodies ? grid(t, bodies) : t.empty()]);
   const again = focused?.isConnected ? focused
     : [...t.root.querySelectorAll("button[data-key]")].find((b) => b.dataset.key === focused?.dataset.key);
   again?.focus({ preventScroll: true });

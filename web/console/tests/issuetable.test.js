@@ -105,6 +105,16 @@ test("a group stays as its viewer left it while the grouping stays, and keeps th
   assert.deepEqual(groups().filter(([name]) => name !== "Unassigned" && name !== "Builder"), [["In progress", true], ["Delivered", false]]);
 });
 
+test("the table stays on the page as its groups change, so that it stays as far across as its reader scrolled it", async () => {
+  await show();
+  const shown = body.querySelector(".table");
+  // A browser takes every child out of the page to replace them, and one that comes back is at its start again.
+  table.el.replaceChildren = () => assert.fail("the table left the page");
+  group("In progress").click();
+  await until(() => !groups()[0][1], "the group closes");
+  assert.equal(body.querySelector(".table"), shown);
+});
+
 test("a group whose issues didn't load says why in their place, and loads them at once when asked", async () => {
   failing = ["in_progress"];
   await show();

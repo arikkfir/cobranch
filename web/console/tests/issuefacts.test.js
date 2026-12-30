@@ -23,7 +23,7 @@ globalThis.setInterval = () => 0;
 let artifacts = null; // what the API lists of the files of an issue, null for a list it doesn't answer
 globalThis.fetch = async (url) => ({ ok: !!artifacts && String(url).endsWith("/issues/2/artifacts"), status: artifacts ? 200 : 404, headers: { get: () => null }, json: async () => ({ artifacts }) });
 const { issueFacts } = await import("../public/assets/lib/issue.js");
-const { issueCan } = await import("../public/assets/lib/issues.js");
+const { blockedByMark, issueCan } = await import("../public/assets/lib/issues.js");
 const { cellOf, issueRow } = await import("../public/assets/lib/issuetable.js");
 const { issueCard } = await import("../public/assets/lib/issueboard.js");
 const { propertyWords } = await import("../public/assets/lib/issueviews.js");
@@ -214,6 +214,21 @@ test("a table's row and a board's card say where the issue's agent stands", asyn
         assert.deepEqual(marks(shows([])), c.state.map((word) => [word, c.title]), "a mark, without it");
       });
     }
+  }
+});
+
+test("what blocks an issue is a red mark that names it, or names it in its title where there is no room", async (t) => {
+  const cases = [
+    { name: "one", blockedBy: ["ACME-5"], want: ["Blocked by ACME-5", "Blocked by ACME-5"] },
+    { name: "several", blockedBy: ["ACME-5", "ACME-6"], want: ["Blocked by ACME-5 +1", "Blocked by ACME-5, ACME-6"] },
+    { name: "several, briefly", blockedBy: ["ACME-5", "ACME-6"], brief: true, want: ["Blocked", "Blocked by ACME-5, ACME-6"] },
+  ];
+  for (const { name, blockedBy, brief, want } of cases) {
+    await t.test(name, () => {
+      const mark = blockedByMark({ blockedBy }, { brief });
+      assert.deepEqual([mark.textContent, mark.getAttribute("title")], want);
+      assert.deepEqual([mark.classList.contains("pill-danger"), leadOf(mark)], [true, drawing("octagon-alert")]);
+    });
   }
 });
 
