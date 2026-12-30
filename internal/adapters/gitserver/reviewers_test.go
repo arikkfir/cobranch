@@ -54,7 +54,7 @@ func TestChangedPaths(t *testing.T) {
 	}
 }
 
-// TestChangedPathsOfMain checks that main's changed paths are those that the last push to it changes.
+// TestChangedPathsOfMain checks that main's changed paths are those that the last push to it changes, on or back.
 func TestChangedPathsOfMain(t *testing.T) {
 	t.Parallel()
 	s := newStack(t)
@@ -66,6 +66,10 @@ func TestChangedPathsOfMain(t *testing.T) {
 	mustGit(t, dir, "push", "-q", s.bypassURL(), "HEAD:refs/heads/main")
 	if got, want := changedPaths(t, s, "main"), []string{"a.txt", "b.txt"}; !slices.Equal(got, want) {
 		t.Errorf("main's changed paths = %v, want %v", got, want)
+	}
+	mustGit(t, dir, "push", "-q", "--force", s.bypassURL(), "HEAD~1:refs/heads/main")
+	if got, want := changedPaths(t, s, "main"), []string{"b.txt"}; !slices.Equal(got, want) {
+		t.Errorf("main's changed paths, pushed back a commit, = %v, want %v", got, want)
 	}
 }
 

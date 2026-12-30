@@ -161,7 +161,7 @@ ci/lint:
 | `main`                                         | The files the push changes                                                                               |
 
 - **A skipped job passes.** It starts no run, and its annotation is Successful at once: "Skipped: the change touches none of its paths". So `main` may require a job that some branches skip, and the jobs that follow its annotation still run.
-- **In doubt, the job runs:** when the change touches more than 1,000 files, or `main` has just been created.
+- **In doubt, the job runs:** when the change touches more than 1,000 files, or there is no `main` to compare with, as when a push creates it.
 - **`**.go` is every Go file.** `**/*.go` needs a `/` before the name, so it leaves out those at the root.
 - **Nothing is implied.** A job that should run when its own definition changes lists `cobranch.yaml`. A job that takes another's artifacts lists the same paths as that job, or it finds none.
 - **Only `push` takes `paths`.** A manual start, a schedule, a tag or an event runs the job whatever changed.
@@ -932,7 +932,7 @@ The chart adds one workload and the Kubernetes access it needs.
 | A job's ceiling is checked as each run is queued, against `main`'s ceiling then                                                                                               | One check for every branch; `main`'s file needn't be refused for a job it can't run                                                                     | Changed  |
 | Run tokens are credentials of kind `run_token`, beside personal tokens and API keys                                                                                           | One way to authenticate a bearer token                                                                                                                  | Changed  |
 | Path filters came with KFIRS-1040: a job the change doesn't concern passes without a run, and a change is the branch's whole difference from `main`                           | A required job never holds back a branch it has nothing to check in; a branch's last push alone would skip a job that its earlier pushes failed         | Agreed   |
-| Artifacts, caches, path filters, other concurrency policies and organization-wide jobs come later                                                                             | Keeps this slice to its issue                                                                                                                           | Proposed |
+| Artifacts, caches, other concurrency policies and organization-wide jobs come later                                                                                           | Keeps this slice to its issue                                                                                                                           | Proposed |
 
 ## Open questions
 
