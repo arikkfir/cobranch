@@ -115,13 +115,14 @@ export function organizationSettings(org, summary, can, failed) {
 // and what more there is to say of them.
 const ofItsOwn = (count, ...more) => joined(", ", (count ? count.toLocaleString() : "None") + " of its own", ...more);
 
-// repositoryLines are each part's line of a repository's settings, as organizationLines are an organization's.
-function repositoryLines(repo, summary) {
+// repositoryLines are each part's line of a repository's settings, as organizationLines are an organization's. A mirror waits
+// only for a viewer who manages them, managesMirrors.
+function repositoryLines(repo, summary, managesMirrors) {
   const general = { "": line(capitalized(repo.visibility) + " · merges through the queue") };
   if (!summary) return general;
   const { access, secrets, mirrors, webhooks, reviewers, publication } = summary, check = checkLine(publication?.newestCheck);
   return { ...general, access: line(joined(" · ", peopleSaid(access.memberCount), access.agentCount && plural(access.agentCount, "agent"), access.apiKeyCount && plural(access.apiKeyCount, "API key"))),
-    secrets: secrets && line(ofItsOwn(secrets.secretCount)), mirrors: line(listed(mirrors.mirrorCount, "mirror", counted(mirrors.failingMirrorCount, "failing"), counted(mirrors.waitingMirrorCount, "to review")), mirrors.failingMirrorCount + mirrors.waitingMirrorCount > 0),
+    secrets: secrets && line(ofItsOwn(secrets.secretCount)), mirrors: line(listed(mirrors.mirrorCount, "mirror", counted(mirrors.failingMirrorCount, "failing"), counted(mirrors.waitingMirrorCount, "to review")), managesMirrors && mirrors.failingMirrorCount + mirrors.waitingMirrorCount > 0),
     webhooks: webhooks && line(ofItsOwn(webhooks.webhookCount, counted(webhooks.failingWebhookCount, "failing")), webhooks.failingWebhookCount > 0), reviewers: reviewersLine(reviewers),
     publication: publication && line(capitalized(repo.visibility) + " · " + check.note, check.waits) };
 }
@@ -130,9 +131,9 @@ function repositoryLines(repo, summary) {
 // of them (pages/repo/settings.js), or null: who reads the repository and what a merge into its main needs, where main is
 // there to say it.
 export function repositorySettings(repo, read, can, failed) {
-  const lines = repositoryLines(repo, read?.summary);
+  const managesMirrors = can("repo.mirrors.manage"), lines = repositoryLines(repo, read?.summary, managesMirrors);
   if (!read) return unread(repo.slug + ", its settings.", lines, failed);
-  const { summary: { mirrors, webhooks, publication }, requirements } = read, managesMirrors = can("repo.mirrors.manage");
+  const { summary: { mirrors, webhooks, publication }, requirements } = read;
   return said(repo.slug + " is " + joined(", and ", repo.visibility, requirements && mainAsks(requirements)) + ".",
     [managesMirrors && doing(mirrors.failingMirrorCount, ["mirror"], ["fails", "fail"]), managesMirrors && doing(mirrors.waitingMirrorCount, ["mirror"], ["waits for its review", "wait for their review"]),
       doing(webhooks?.failingWebhookCount, ["webhook"], ["fails", "fail"]), checkClause(publication?.newestCheck)].filter(Boolean), lines);

@@ -138,6 +138,8 @@ const cases = [
   { name: "a page only members open, for a visitor", organization: visited, at: "/acme/settings/members?q=ada#y", want: "/acme?q=ada#y" },
   { name: "the home of an installation without public access, signed out", me: null, at: "/?x=1#y", want: "/sign-in?return=%2F%3Fx%3D1%23y" },
   { name: "a part the viewer's settings don't have", at: "/settings/nothing?x=1#y", want: "/settings?x=1#y" },
+  { name: "the viewer's SSH keys, where the page of all their settings had them", at: "/settings#ssh-keys", want: "/settings/ssh-keys" },
+  { name: "their connected apps, there too", at: "/settings#connected-apps", want: "/settings/connected-apps" },
   { name: "a service the Console doesn't connect to", at: "/connect/other?x=1#y", want: "/?x=1#y" },
 ];
 

@@ -20,7 +20,7 @@ const looks = {
 let showNewTheme = () => {};
 onThemeChange(() => showNewTheme());
 
-export default ({ restate }) => {
+export default () => {
   const problem = failure(), before = h("span"), after = h("span"), slot = h("div");
   let shown;
   const say = (value) => {
@@ -31,12 +31,10 @@ export default ({ restate }) => {
   const save = (value) => {
     say(value);
     problem.el.hidden = true;
-    const saving = setTheme(value).catch(() => {
+    return setTheme(value).catch(() => {
       problem.fail({ title: "Your theme isn’t kept with you", message: "Cobranch couldn’t save it. " + looks[value].at(-1) + " in this browser: choose it again to try once more." });
       throw Object.assign(new Error(""), { value, isKept: false });
     });
-    restate();
-    return saving;
   };
   const draw = () => {
     say(theme());
@@ -45,9 +43,7 @@ export default ({ restate }) => {
   };
   draw();
   showNewTheme = () => {
-    if (theme() === shown) return;
-    draw();
-    restate();
+    if (theme() !== shown) draw();
   };
   return settingsCard({ title: "Preferences", about: "How Cobranch looks for you, in every browser you sign in from." }, problem.el, slot);
 };

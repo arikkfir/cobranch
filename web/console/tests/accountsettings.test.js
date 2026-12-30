@@ -12,7 +12,7 @@ const { closeMenu } = await import("../public/assets/lib/menu.js");
 const { h } = await import("../public/assets/lib/dom.js");
 const state = await import("../public/assets/lib/state.js");
 const { default: show, crumbs } = await import("../public/assets/pages/settings.js");
-const { theme } = await import("../public/assets/lib/theme.js");
+const { setTheme, theme } = await import("../public/assets/lib/theme.js");
 const parts = ["index", "preferences", "ssh-keys", "tokens", "connected-apps", "artifacts", "sessions"];
 tabPages.set("settings", new Map(await Promise.all(parts.map(async (part) => [part === "index" ? "" : part, await import(`../public/assets/pages/settings/${part}.js`)]))));
 
@@ -125,6 +125,13 @@ test("the theme is kept with the viewer, and one that couldn't be is said and tr
   pickOf(button("Theme"), "Dark");
   await drawnAgain();
   assert.deepEqual([sent.length, card().querySelectorAll(".notice").filter((notice) => !notice.closest("[hidden]")).length], [2, 0]);
+});
+
+test("a theme chosen under the viewer's picture shows in its tile, whichever part is open", async () => {
+  answers["/me/preferences"] = { theme: "light" };
+  const { main } = await open("tokens");
+  await setTheme("light");
+  assert.equal(main.querySelectorAll(".settings-tile-note")[1].textContent, "Light");
 });
 
 test("a key, a token, an app and a grant go only once their question is answered", async (t) => {

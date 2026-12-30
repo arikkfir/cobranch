@@ -8,7 +8,7 @@ import { ownSettings } from "../lib/sentences/settings.js";
 import { scopeSwitch, settingsStanding } from "../lib/settings.js";
 import { base, me } from "../lib/state.js";
 import { tabsOf } from "../lib/tabs.js";
-import { theme } from "../lib/theme.js";
+import { onThemeChange, theme } from "../lib/theme.js";
 import { failure } from "../lib/ui/containers.js";
 
 // The viewer's own settings, which the menu under their picture opens. They open as an organization's do
@@ -34,9 +34,13 @@ const readActing = () => Object.fromEntries([["sshKeys", "/me/ssh-keys"], ["toke
 // allOf is the lists of acting, once every one of them was read.
 const allOf = async (acting) => Object.fromEntries(await Promise.all(Object.entries(acting).map(async ([list, read]) => [list, await read])));
 
+// sayTheme has the settings drawn last say the theme again, wherever it was chosen: on Preferences or under the viewer's picture.
+let sayTheme = () => {};
+onThemeChange(() => sayTheme());
+
 // The part that the route names draws under what the settings open with, given acting (readActing); refresh, which draws the
 // page again once something in it changed; restate, which has the opening say again what the Console knows without a read,
-// such as the theme; and fail, which says over the part what went wrong.
+// such as the username; and fail, which says over the part what went wrong.
 export default async function show({ main, rest, org }) {
   const moved = !rest.length && movedParts.find((part) => location.hash === "#" + part);
   if (moved) return go("/settings/" + moved, true);
@@ -45,6 +49,7 @@ export default async function show({ main, rest, org }) {
   const acting = readActing(), error = failure();
   const standing = settingsStanding("/me", tabsOf("settings").map(([p, { tab }]) => ({ part: p, words: tab.label, glyph: tab.glyph, href: base + "settings/" + (p || "profile"), current: p === part })),
     (read, failed) => ownSettings(me, theme(), read, failed), () => allOf(acting));
+  sayTheme = standing.show;
   const opening = h("div", { class: "app-page-heading " + (rest[0] ? "settings-part" : "settings-parts") }, scopeSwitch({ org, scope: "you" }), standing.el);
   const [drawn] = await Promise.all([shown.default({ acting, refresh: () => show({ main, rest, org }), restate: standing.show, fail: error.fail }), busyUntil(opening, standing.settled, [standing.read()])]);
   replaceKeeping(main, [opening, error.el, drawn]);
