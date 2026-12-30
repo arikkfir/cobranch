@@ -47,6 +47,7 @@ test("the sentence that a delivery's page opens with", async (t) => {
       want: ["Delivery 18 put [e41b6a2] live in 1 min 05 s.", "Three roots ran, in two steps, and one more was pruned.", "success"] },
     { name: "one that put back what drifted", d: delivery("succeeded", { kind: "resync", trigger: "drift", reason: "drift: Deployment/api was changed" }), want: ["Delivery 18 put back what had drifted in 1 min 05 s.", "Deployment/api was changed.", "success"] },
     { name: "a teardown that is over", d: delivery("succeeded", { kind: "teardown" }), roots: roots("succeeded", "succeeded"), want: ["Delivery 18 took its environment down in 1 min 05 s.", "Two roots ran, one after another.", "success"] },
+    { name: "a teardown of more roots than a line holds", d: delivery("succeeded", { kind: "teardown" }), roots: Array.from({ length: 10 }, (_, i) => root("r" + i, "succeeded")), want: ["Delivery 18 took its environment down in 1 min 05 s.", "Ten roots ran, one after another.", "success"] },
     { name: "a dry run that would change something", d: delivery("succeeded", { dryRun: true, reason: "dry run: would change Deployment/api" }), want: ["A dry run of [e41b6a2] changed nothing.", "Would change Deployment/api.", undefined] },
     { name: "a dry run that would change more than a title holds", d: delivery("succeeded", { dryRun: true, reason: "dry run: " + long }), want: ["A dry run of [e41b6a2] changed nothing.", "", undefined] },
     { name: "a dry run that would change nothing", d: delivery("succeeded", { dryRun: true }), want: ["A dry run of [e41b6a2] changed nothing.", "Nothing would change.", undefined] },
@@ -92,6 +93,7 @@ test("a root's stop", async (t) => {
     { name: "one that its delivery ended before", d: delivery("cancelled"), r: root("app", "waiting"), want: ["next", "Not started", "app", "Never started"] },
     { name: "one that its delivery ended during", d: delivery("cancelled"), r: root("app", "stopped", { endedAt: ago(60) }), want: ["next", "Stopped", "app", "Kubernetes \u00b7 40 s", "ban"] },
     { name: "one that can't start", d: delivery("applying"), r: root("app", "waiting", { startProblem: { stalled: true } }), want: ["needs-you", "It can\u2019t start", "app", "Can\u2019t start", "triangle-alert"] },
+    { name: "one of a kind and in a state that the Console doesn't list yet", d: delivery("applying"), r: root("resize", "verifying", { kind: "function" }), want: ["next", "Verifying", "resize", "Function \u00b7 1 min 40 s"] },
     { name: "the one of a delivery that lists none", d: delivery("succeeded"), r: root("*", "succeeded"), want: ["done", "Succeeded", "All roots", "Kubernetes \u00b7 40 s"] },
   ];
   for (const { name, d, r, want } of cases) {

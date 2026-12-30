@@ -179,7 +179,7 @@ const changedSomething = (r, { image, bucket, terraform }) => (r.objects || []).
 
 // rootsLine is the line of the delivery's roots, a stop each, a link to what became of it: one after another in a line, or, where some start
 // together, in a column for each step. Those it pruned alone stand beside the page's main part instead. It is null for a root alone, whose
-// card says it all. A line whose last root brought it live ends in the colour of that.
+// card says it all, unless the delivery pruned another, whose card its stop leads back from. A line whose last root brought it live ends in the colour of that.
 export function rootsLine({ d, roots, picked }, select) {
   const own = roots.filter((r) => !isPruned(d, r)), ranks = rootRanks(d, own);
   if (roots.length < 2 || !own.length) return null;

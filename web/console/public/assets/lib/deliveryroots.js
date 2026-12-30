@@ -6,7 +6,7 @@ import { h } from "./dom.js";
 import { whenExactly } from "./format.js";
 import { chartOf, notesLines } from "./releases.js";
 import { rootName } from "./sentences/delivery.js";
-import { bucketReport, helmReport, imageReport, kubernetesReport, shortDigest, stoppedReport, terraformReport } from "./sentences/deliveryroots.js";
+import { bucketReport, helmReport, imageReport, kubernetesReport, otherReport, shortDigest, stoppedReport, terraformReport } from "./sentences/deliveryroots.js";
 import { ghostButton } from "./ui/actions.js";
 import { cardPart, fact, factsOf, reportCard, well } from "./ui/containers.js";
 import { objectChange, objectChanges } from "./ui/data.js";
@@ -31,6 +31,8 @@ const kinds = {
   helm: { report: (d, r, roots, { objects }) => helmReport(d, r, roots, objects), facts: ({ release }) => release && [fact("Release", release.name, { code: true }), chartOf(release) ? fact("Chart", chartOf(release), { code: true }) : null,
     fact("Namespace", release.namespace, { code: true })] },
 };
+// otherKind is a kind that the Console doesn't list yet.
+const otherKind = { report: otherReport, facts: () => null };
 
 // rootCard is the card of root r of delivery d, whose roots are roots, to environment e. reports hold what the delivery's pods
 // reported of its image, bucket and Terraform roots, and the objects that its environment holds. unfolded are the lists that the
@@ -38,9 +40,9 @@ const kinds = {
 export function rootCard(d, r, roots, { e, reports, unfolded }) {
   const reported = (list) => (list || []).find((report) => report.name === r.name);
   const given = { e, image: reported(reports.image), bucket: reported(reports.bucket), terraform: reported(reports.terraform), objects: (reports.objects || []).filter((o) => (o.root || "*") === r.name) };
-  const { report, facts } = kinds[r.kind], { says, about, mark: [tone, word], rows = [], quiet = [], outputs = [], notes } = { ...report(d, r, roots, given), ...stoppedReport(r) };
+  const { report, facts } = kinds[r.kind] || otherKind, { says, about, mark: [tone, word], rows = [], quiet = [], outputs = [], notes } = { ...report(d, r, roots, given), ...stoppedReport(r) };
   const reportedAt = given[r.kind]?.reportedAt;
-  return reportCard({ glyph: glyphs[r.kind], name: rootName(r), says, about, mark: pill(word, { tone, title: reportedAt ? "Reported " + whenExactly(reportedAt) : null }),
+  return reportCard({ glyph: glyphs[r.kind] || "circle-dashed", name: rootName(r), says, about, mark: pill(word, { tone, title: reportedAt ? "Reported " + whenExactly(reportedAt) : null }),
     facts: [facts(r, given), r.dependsOn?.length ? fact("Depends on", r.dependsOn.join(", "), { code: true }) : null].flat().filter(Boolean) },
   changesPart(r, rows, quiet, unfolded), outputs.length ? cardPart("Outputs", outputsOf(outputs)) : null,
   notes ? cardPart("What the chart says, from its NOTES.txt", well(notesLines(notes).join("\n"), { code: true })) : null);

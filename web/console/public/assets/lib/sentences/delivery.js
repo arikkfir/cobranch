@@ -28,7 +28,7 @@ const runs = (r) => r.state === "running" || r.state === "applying";
 function rootsRan(d, roots) {
   const pruned = roots.filter((r) => isPruned(d, r)), own = roots.filter((r) => !isPruned(d, r) && r.startedAt), ranks = rootRanks(d, own);
   if (!own.length || (own.length === 1 && !pruned.length)) return "";
-  const how = own.length === 1 ? "" : ranks.length === 1 ? " side by side" : ranks.length === own.length ? ", one after another" : ", in " + countOf(ranks.length, "step");
+  const how = own.length === 1 ? "" : d.kind === "teardown" || ranks.length === own.length ? ", one after another" : ranks.length === 1 ? " side by side" : ", in " + countOf(ranks.length, "step");
   return opening(own.length, "root") + " ran" + how + (pruned.length ? ", and " + inWords(pruned.length) + " more " + (pruned.length === 1 ? "was" : "were") + " pruned" : "") + ".";
 }
 
@@ -150,9 +150,10 @@ const rootStates = {
 // rootStop is how root r of delivery d shows as a stop: its name, how it stands, which says why it failed, what runs it, and
 // how long it ran.
 export function rootStop(d, r) {
-  const standing = cantStart(r) ? { state: "needs-you", glyph: "triangle-alert", says: "It can\u2019t start" } : d.dryRun && r.state === "succeeded" ? { state: "dry" } : rootStates[r.state] || rootStates.waiting;
+  const standing = cantStart(r) ? { state: "needs-you", glyph: "triangle-alert", says: "It can\u2019t start" } : d.dryRun && r.state === "succeeded" ? { state: "dry" } : rootStates[r.state] || { state: "next", says: capitalized(r.state) };
+  const kind = rootKinds[r.kind] || capitalized(r.kind);
   return { ...standing, ...(r.reason ? { says: (standing.says || "Only compared") + ": " + plainText(r.reason) } : {}), word: rootName(r),
-    note: r.startedAt ? rootKinds[r.kind] + " \u00b7 " + duration(r, spelledUnits) : r.state === "skipped" ? "Skipped" : cantStart(r) ? "Can\u2019t start" : ended(d) ? "Never started" : rootKinds[r.kind] };
+    note: r.startedAt ? kind + " \u00b7 " + duration(r, spelledUnits) : r.state === "skipped" ? "Skipped" : cantStart(r) ? "Can\u2019t start" : ended(d) ? "Never started" : kind };
 }
 
 // rootWaits says what root r of delivery d, which hasn't started, waits for: roots that it depends on, or room.

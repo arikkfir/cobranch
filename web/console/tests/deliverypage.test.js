@@ -139,6 +139,19 @@ test("roots that start together stand in columns, a step each, and a root alone 
   assert.deepEqual([words(alone.el, ".line-stop-word"), alone.el.querySelector(".report-card-name").textContent], [[], "app"]);
 });
 
+test("a root that ran alone has a stop where the commit dropped another, to come back from that one's card", async (t) => {
+  const { replaceState } = history;
+  t.after(() => { history.replaceState = replaceState; });
+  history.replaceState = (state, title, url) => { location.search = new URL(url, location.href).search; };
+  answer(delivery("succeeded"), { roots: [rootOf("app", "succeeded"), rootOf("old", "succeeded", { startedAt: undefined })] });
+  const { el } = await shown(), stops = () => [words(el, ".line-stop-word"), el.querySelector(".report-card-name").textContent];
+  assert.deepEqual(stops(), [["app"], "app"]);
+  [...el.querySelectorAll(".run-side a")].find((link) => link.textContent === "old").click();
+  assert.deepEqual(stops(), [["app"], "old"]);
+  el.querySelector("a.line-stop").click();
+  assert.deepEqual(stops(), [["app"], "app"]);
+});
+
 test("beside the roots stands what it delivered, where, what its commit dropped and how its target does", async () => {
   answer(delivery("succeeded", { performance: [{ days: 7, successCount: 11, failureCount: 1 }] }), { e: environment({ url: "https://shop.example" }), roots: [rootOf("app", "succeeded"), rootOf("old", "succeeded", { startedAt: undefined })] });
   const { el } = await shown(), side = el.querySelector(".run-side");

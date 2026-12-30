@@ -56,6 +56,8 @@ test("the card of a root of any kind that reported nothing yet", (t) => tested(t
   { name: "never started, as its delivery ended", d: { state: "cancelled" }, root: { state: "waiting", startedAt: undefined }, want: { title: "storage never started.", mark: "Not run" } },
   { name: "was stopped, as its delivery ended while it ran", d: { state: "cancelled" }, root: { state: "stopped" }, want: { title: "storage was stopped after 40 s.", mark: "Stopped", about: "Its delivery ended while it ran, so it may have done a part of its work." } },
   { name: "was stopped before its pod started", d: { state: "cancelled" }, root: { state: "stopped", reason: "The cluster has no node for its pod" }, want: { title: "storage was stopped after 40 s.", mark: "Stopped", about: "The cluster has no node for its pod. Its delivery ended while it ran, so it may have done a part of its work." } },
+  { name: "is in a state that the Console doesn't list yet", d: { state: "applying" }, root: { ...running, state: "verifying" }, want: { title: "storage is verifying.", mark: "Verifying" } },
+  { name: "is of a kind that the Console doesn't list yet", root: { kind: "function", name: "resize" }, want: { title: "resize went through.", mark: "Succeeded", about: "It reported nothing of what it changed. Its log says what it did." } },
   { name: "is over without a report", want: { title: "storage went through.", mark: "Succeeded", about: "It reported nothing of what it changed. Its log says what it did." } },
 ]));
 
@@ -75,6 +77,8 @@ test("the card of an image root", (t) => tested(t, "image", [
     want: { title: "site is being copied to two tags.", about: "One image, by its digest, for every tag.", mark: "Copying", facts: imageFacts, changes: ["success | Copied | r.example.com/site:main", "warning | Missing | r.example.com/site:v2"] } },
   { name: "whose copy failed", d: { state: "failed" }, root: { ...failed, reason: "the registry refused it: denied" }, reports: image("failed", [{ reference: "r.example.com/site:main", state: "missing" }]),
     want: { title: "site failed after 40 s.", about: "The registry refused it: denied.", mark: "Failed", facts: imageFacts, changes: ["warning | Missing | r.example.com/site:main"] } },
+  { name: "in a state that the Console doesn't list yet, as is one of its tags", reports: image("signed", [{ reference: "r.example.com/site:main", digest, state: "sealed" }]),
+    want: { title: "site is signed.", mark: "Signed", facts: imageFacts, changes: ["neutral | Sealed | r.example.com/site:main"] } },
 ]));
 
 test("the card of a bucket root", (t) => tested(t, "bucket", [
@@ -89,6 +93,8 @@ test("the card of a bucket root", (t) => tested(t, "bucket", [
     want: { title: "pages would write two objects and delete one.", mark: "Would publish", facts: bucketFacts, changes: ["success | Would write | new.md", "warning | Would write | a.md | it holds something else", "danger | Would delete | old.md | nothing publishes it"] } },
   { name: "that failed", d: { state: "failed" }, root: { ...failed, reason: "access denied" }, reports: bucket("failed", { written: 1 }, [{ key: "a.md", state: "written" }]),
     want: { title: "pages failed after 40 s.", about: "Access denied.", mark: "Failed", facts: bucketFacts, changes: ["success | Written | a.md"] } },
+  { name: "in a state that the Console doesn't list yet, as is one of its files", reports: bucket("purged", { cached: 1 }, [{ key: "a.md", state: "cached" }]),
+    want: { title: "pages is purged.", mark: "Purged", facts: bucketFacts, changes: ["neutral | Cached | a.md"] } },
 ]));
 
 test("the card of a Terraform root", (t) => tested(t, "terraform", [
@@ -116,6 +122,8 @@ test("the card of a Terraform root", (t) => tested(t, "terraform", [
   { name: "with nothing to change", reports: terraform({ state: "unchanged" }), want: { title: "storage has nothing to change.", mark: "No change" } },
   { name: "of a teardown", d: { kind: "teardown" }, reports: terraform({ state: "destroyed", destroyCount: 1, resources: [{ address: "google_iam.writer", actions: ["delete"] }] }),
     want: { title: "storage destroyed one resource.", mark: "Destroyed", changes: ["danger | Destroyed | google_iam.writer"] } },
+  { name: "in a state that the Console doesn't list yet, as is what its plan does to a resource", reports: terraform({ state: "imported", resources: [{ address: "google_iam.writer", actions: ["import"] }] }),
+    want: { title: "storage is imported.", mark: "Imported", changes: ["neutral | To import | google_iam.writer"] } },
 ]));
 
 test("the card of a Kubernetes root", (t) => tested(t, "kubernetes", [
@@ -126,6 +134,13 @@ test("the card of a Kubernetes root", (t) => tested(t, "kubernetes", [
       changes: ["info | Starting | Deployment/worker | 1 of 2 ready \u00b7 changed \u00b7 Waiting for a pod", "warning | Changed | Deployment/api | 2 of 2 ready", "danger | Pruned | ConfigMap/old"], more: ["Show 2 without a change"] } },
   { name: "whose Deployment is degraded", root: { objects: [touched("Deployment", "api", "unchanged")] }, reports: { objects: [object("Deployment", "api", "degraded", { readiness: "0/2", message: "Its image can't be pulled" })] },
     want: { title: "app changed nothing: its object was as it should be.", about: "One object is degraded.", mark: "Degraded", changes: ["danger | Degraded | Deployment/api | 0 of 2 ready | Its image can't be pulled"] } },
+  { name: "of which Cobranch can't tell how an object is, after those that it can", root: { objects: [touched("Widget", "search", "configured"), touched("Service", "api", "unchanged"), touched("Deployment", "api", "unchanged")] },
+    reports: { objects: [object("Widget", "search", "unknown", { message: "the server could not find the requested resource" }), object("Service", "api", "healthy"), object("Deployment", "api", "progressing", { readiness: "1/2" })] },
+    want: { title: "app changed one of its three objects.", about: "One object is starting and one is of unknown health.", mark: "Starting",
+      changes: ["info | Starting | Deployment/api | 1 of 2 ready", "neutral | Unknown | Widget/search | changed \u00b7 the server could not find the requested resource", "neutral | No change | Service/api"] } },
+  { name: "of which Cobranch can't tell how any is, in a health that the Console doesn't list yet", root: { objects: [touched("Service", "api", "unchanged")] }, reports: { objects: [object("Service", "api", "suspended")] },
+    want: { title: "app changed nothing: its object was as it should be.", about: "One object is of unknown health.", mark: "Unknown", changes: ["neutral | Unknown | Service/api"] } },
+  { name: "whose apply did what the Console doesn't list yet", root: { objects: [touched("Service", "api", "adopted")] }, want: { title: "app changed its one object.", mark: "Applied", changes: ["neutral | Adopted | Service/api"] } },
   { name: "that changed all it holds", root: { objects: [touched("Service", "api", "created")] }, reports: { objects: [object("Service", "api", "healthy")] },
     want: { title: "app changed its one object.", about: "Its object is healthy.", mark: "Applied", changes: ["success | Added | Service/api"] } },
   { name: "whose objects a later delivery has applied since", root: { objects: [touched("Service", "api", "created"), touched("Service", "web", "created")] }, reports: { objects: [object("Service", "api", "degraded", { delivery: 19 })] },
@@ -150,6 +165,8 @@ const releaseFacts = ["Release: shop", "Chart: shop 0.4.0", "Namespace: shop"];
 test("the card of a Helm root", (t) => tested(t, "helm", [
   { name: "whose release is deployed", root: { dependsOn: ["cache"], release: release({ notes: "Installed." }), objects: [touched("ConfigMap", "shop", "created"), touched("Secret", "old", "pruned")] }, reports: { objects: [object("ConfigMap", "shop", "healthy")] },
     want: { title: "app is at revision 3, deployed.", about: "All of its objects are healthy.", mark: "Deployed", facts: [...releaseFacts, "Depends on: cache"], changes: ["success | Added | ConfigMap/shop", "danger | Pruned | Secret/old"], parts: ["What the chart says, from its NOTES.txt", "Installed."] } },
+  { name: "whose release is deployed, though Cobranch can't tell how its object is", root: { release: release(), objects: [touched("Widget", "shop", "created")] }, reports: { objects: [object("Widget", "shop", "unknown")] },
+    want: { title: "app is at revision 3, deployed.", about: "One object is of unknown health.", mark: "Unknown", facts: releaseFacts, changes: ["neutral | Unknown | Widget/shop | added"] } },
   { name: "whose upgrade failed", d: { state: "failed" }, root: { ...failed, reason: "timed out waiting for the condition", release: release({ status: "failed" }) },
     want: { title: "app failed at revision 3.", about: "Timed out waiting for the condition.", mark: "Failed", facts: releaseFacts } },
   { name: "that its commit no longer declares", root: { release: release({ status: "uninstalled", uninstalled: true }), objects: [touched("Deployment", "shop", "pruned")] },
