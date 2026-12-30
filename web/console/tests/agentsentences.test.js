@@ -3,14 +3,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/shell.js";
 
-const { agentShare, agentsNow, askWords, beforeTask, didWords, doneWords, firstLine, holdsWords, lastDay, modelShare, monthWords, nowOf, ofRepositories, planTask, waitingWords, workTitle } = await import("../public/assets/lib/sentences/agents.js");
+const { agentShare, agentsNow, askWords, beforeTask, didWords, doneWords, firstLine, holdsWords, lastDay, modelShare, monthWords, nowOf, ofRepositories, planTask, retiredOnes, waitingWords, workTitle } = await import("../public/assets/lib/sentences/agents.js");
 
 const needs = (planCount = 0, questionCount = 0, stoppedCount = 0) => ({ planCount, questionCount, stoppedCount });
 // cases runs each of rows, a name, what a sentence is asked with and what it says, as a test of its own.
 const cases = (t, says, rows) => Promise.all(rows.map(([name, asked, want]) => t.test(name, () => assert.deepEqual(says(...asked), want))));
 
-test("agentsNow", (t) => cases(t, (agentCount, workingCount, waits) => agentsNow({ agentCount, workingCount }, waits), [
+test("agentsNow", (t) => cases(t, (agentCount, workingCount, waits, retiredCount = 0) => agentsNow({ agentCount, workingCount, retiredCount }, waits), [
   ["no agent", [0, 0, needs()], ["No agents yet.", "An agent is a member that works. It gets a role like anyone, and its work is reviewed like anyone\u2019s.", false]],
+  ["none but a retired one", [0, 0, needs(), 1], ["No agent works here now.", "An agent is a member that works. It gets a role like anyone, and its work is reviewed like anyone\u2019s.", false]],
   ["one at work", [1, 1, needs()], ["One agent. It is working.", "", false]],
   ["one at rest", [1, 0, null], ["One agent. It isn\u2019t working right now.", "", false]],
   ["some at work, and one plan", [4, 2, needs(1)], ["Four agents. Two are working,", "and one plan waits for a yes.", true]],
@@ -31,6 +32,8 @@ test("ofRepositories", (t) => cases(t, ofRepositories, [
   ["three beside others", [3, true], "Three more belong to one repository each"], ["one beside others", [1, true], "One more belongs to one repository"],
   ["two alone", [2, false], "They belong to one repository each"], ["one alone", [1, false], "It belongs to one repository"],
 ]));
+
+test("retiredOnes", (t) => cases(t, retiredOnes, [["one", [1], "One agent is retired"], ["two", [2], "Two agents are retired"]]));
 
 const issue = { number: 61, identifier: "KF-61", title: "Rotate API keys" };
 const planning = { title: "Plan KF-61 Rotate API keys", issue }, review = { title: "Review of #423" };

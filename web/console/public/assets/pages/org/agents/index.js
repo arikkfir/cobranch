@@ -10,7 +10,7 @@ import { dayLabel, money, plural } from "../../../lib/format.js";
 import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists } from "../../../lib/live.js";
 import { monthOf, readMonth } from "../../../lib/month.js";
-import { agentShare, agentsNow, modelShare, ofRepositories } from "../../../lib/sentences/agents.js";
+import { agentShare, agentsNow, modelShare, ofRepositories, retiredOnes } from "../../../lib/sentences/agents.js";
 import { base } from "../../../lib/state.js";
 import { aiButton, link, primaryButton, secondaryButton, segmentedControl } from "../../../lib/ui/actions.js";
 import { card, cardBody, cardFootnote, emptyState, eventsOf, hero, noticeWith, waysForward } from "../../../lib/ui/containers.js";
@@ -25,34 +25,35 @@ export const view = "organization.agents";
 const filteredFrom = 9, shownEventCount = 8;
 
 // The agents, at agents: a sentence on how they stand, a card for each of the organization's own, the repositories' in a
-// line each, then what they did today and what the month came to. It follows the agents and their newest tasks while it
+// line each and the retired ones after them, then what they did today and what the month came to. It follows the agents and their newest tasks while it
 // shows. picked is what the viewer picked in it, which outlives a draw.
 export default async function show({ org, main, can }, picked = { did: "", spent: "day" }) {
   const [{ agents, follow }, recent, issues, spend] = await Promise.all([readAgents(org, true), recentTasks(org), heldIssues(org, can), spendReport(org).catch(() => null), readMonth(org, true)]);
   const viewer = { directs: directsAgents(can), gives: can("agents.assign"), makes: can("agents.create") };
   const again = () => show({ org, main, can }, picked), dayStart = startOfDay();
   const standings = agents.map((agent) => standingOf(agent, { tasks: recent.tasks, issues, spend }, dayStart));
-  const own = standings.filter(({ agent }) => !agent.repositoryID), declared = standings.filter(({ agent }) => agent.repositoryID).sort((a, b) => Boolean(a.agent.retiredAt) - Boolean(b.agent.retiredAt));
-  const counted = own.length ? own : declared.filter(({ state }) => state !== "retired");
-  const [now, rest, waits] = agentsNow({ agentCount: counted.length, workingCount: counted.filter(({ state }) => state === "working").length }, viewer.directs ? needCounts(issues) : null);
-  const cards = own.map((standing) => cardOf(org, standing, viewer, again)), small = declared.map((standing) => smallCardOf(org, standing, viewer));
-  const { field, none, parts } = listing(cards, small);
+  const retired = standings.filter(({ state }) => state === "retired"), own = standings.filter(({ agent }) => !agent.repositoryID), declared = standings.filter(({ agent, state }) => agent.repositoryID && state !== "retired");
+  const counted = own.length ? own : declared, smallCards = (list) => list.map((standing) => smallCardOf(org, standing, viewer));
+  const [now, rest, waits] = agentsNow({ agentCount: counted.length, workingCount: counted.filter(({ state }) => state === "working").length, retiredCount: retired.length }, viewer.directs ? needCounts(issues) : null);
+  const { field, none, parts } = listing(own.map((standing) => cardOf(org, standing, viewer, again)), smallCards(declared), smallCards(retired));
   const make = viewer.makes ? primaryButton("New agent", { size: "l", glyph: "plus", onclick: () => newAgent(org, can) }) : null;
-  const top = hero(now, rest, { waits, end: field || (make && agents.length) ? h("div", { class: "agents-ends" }, field, make) : null });
-  main.replaceChildren(h("div", { class: "agents" }, top, agents.length ? [parts, none, h("div", { class: "agents-day" }, didToday(org, eventsSince(recent.tasks, issues, dayStart), issues, viewer, picked), spendCard(org, spend, picked))]
-    : firstAgent(org, can, viewer)));
+  const top = hero(now, rest, { waits, end: field || (make && counted.length) ? h("div", { class: "agents-ends" }, field, make) : null });
+  main.replaceChildren(h("div", { class: "agents" }, top, counted.length ? null : firstAgent(org, can, viewer),
+    agents.length ? [parts, none, h("div", { class: "agents-day" }, didToday(org, eventsSince(recent.tasks, issues, dayStart), issues, viewer, picked), spendCard(org, spend, picked))] : null));
   const drawn = main.firstElementChild, still = () => drawn.isConnected;
   followLists([follow, recent.follow], still, () => drawAgain(again, still));
 }
 
-// listing sets out the agents' cards, the organization's own then the repositories', with a field that filters both by
-// name or by what they are for, once there are many, and what shows in place of them while none matches.
-function listing(cards, small) {
-  const own = cards.length ? h("div", { class: "agents-cards" }, cards) : null;
-  const declared = small.length ? h("section", { class: "agents-declared", "aria-label": "Agents of a repository" }, h("p", { class: "agents-declared-head" }, h("strong", {}, ofRepositories(small.length, cards.length > 0)), " ",
-    h("span", {}, "Its ", h("code", {}, "/cobranch.yaml"), " on main declares " + (small.length === 1 ? "it, so it changes" : "them, so they change") + " through a branch.")), h("div", { class: "agents-declared-cards" }, small)) : null;
-  const parts = [[own, cards], [declared, small]].filter(([part]) => part);
-  if (cards.length + small.length < filteredFrom) return { parts: parts.map(([part]) => part) };
+// smallCardsUnder sets out the small cards of agents under what said and more say of them.
+const smallCardsUnder = (label, said, more, cards) => h("section", { class: "agents-declared", "aria-label": label }, h("p", { class: "agents-declared-head" }, h("strong", {}, said), " ", h("span", {}, more)), h("div", { class: "agents-declared-cards" }, cards));
+
+// listing sets out the agents' cards, the organization's own, the repositories' then the retired ones, with a field that
+// filters them all by name or by what they are for, once there are many, and what shows in place of them while none matches.
+function listing(own, declared, retired) {
+  const parts = [[own.length ? h("div", { class: "agents-cards" }, own) : null, own],
+    [declared.length ? smallCardsUnder("Agents of a repository", ofRepositories(declared.length, own.length > 0), ["Its ", h("code", {}, "/cobranch.yaml"), " on main declares " + (declared.length === 1 ? "it, so it changes" : "them, so they change") + " through a branch."], declared) : null, declared],
+    [retired.length ? smallCardsUnder("Retired agents", retiredOnes(retired.length), retired.length === 1 ? "It takes no new task." : "They take no new task.", retired) : null, retired]].filter(([part]) => part);
+  if (own.length + declared.length + retired.length < filteredFrom) return { parts: parts.map(([part]) => part) };
   const none = h("div", { hidden: true });
   const field = searchField("Filter agents", (words) => {
     for (const [part, rows] of parts) {

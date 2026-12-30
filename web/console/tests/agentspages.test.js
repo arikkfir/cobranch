@@ -55,7 +55,8 @@ test("the agents: each on its card, the repositories' in a line, what they did a
   assert.deepEqual(textsOf(main, ".agent-card-more"), ["for 5 min", "Last: Compare <queues>"]);
   assert.deepEqual(main.querySelectorAll(".agent-card-ask").map((ask) => [wordsOf(ask), ask.getAttribute("href")]), [["Read its plan for KF-61", "/acme/issues/KF-61"]]);
   assert.deepEqual(main.querySelectorAll(".agent-card-actions button").map((button) => [wordsOf(button), button.disabled]), [["Give it work", false], ["Give it work", true]]);
-  assert.deepEqual(textsOf(main, ".agent-card-small-name"), ["Links docs", "Old docs"]);
+  assert.deepEqual(main.querySelectorAll(".agents-declared").map((section) => [wordsOf(section.querySelector(".agents-declared-head")), ...textsOf(section, ".agent-card-small-name")]),
+    [["One more belongs to one repository Its /cobranch.yaml on main declares it, so it changes through a branch.", "Links docs"], ["One agent is retired It takes no new task.", "Old docs"]]);
   assert.deepEqual(textsOf(main, ".event-words"), ["Builder started Sort the week", "Reader failed on Compare <queues>, at its cap", "Builder wrote its plan for KF-61 Rotate keys"]);
   assert.deepEqual(main.querySelectorAll(".event-subject").map((subject) => subject.getAttribute("href")), ["/acme/agents/" + uuid(1) + "/tasks/3", "/acme/agents/" + uuid(2) + "/tasks/2", "/acme/issues/KF-61"]);
   assert.deepEqual([textsOf(main, ".event-aside"), textsOf(main, ".event-amount")], [["waits for you"], ["$5.00", "$0.42"]]);
@@ -141,6 +142,23 @@ test("an organization without an agent is offered three to start from, for one w
   assert.deepEqual(textsOf(main, "button"), ["Make Builder", "Make Reviewer", "Make Researcher"]);
   assert.equal(main.querySelector(".notice a").getAttribute("href"), "/acme/settings/models");
   assert.deepEqual([textsOf(reading, "button"), reading.querySelectorAll(".notice a").length], [[], 0]);
+});
+
+test("an organization whose only agent is retired is offered three to start from too, over that one", async () => {
+  Object.assign(answers, { [prefix + "/agents"]: { agents: [retired] }, [prefix + "/tasks"]: { tasks: [] }, [prefix + "/issues"]: { issues: [] } });
+  const main = await drawn(showAgents);
+  assert.ok(wordsOf(main.querySelector("h1")).startsWith("No agent works here now."));
+  assert.deepEqual(textsOf(main, "button").slice(0, 3), ["Make Builder", "Make Reviewer", "Make Researcher"]);
+  assert.deepEqual([textsOf(main, ".agents-declared-head"), textsOf(main, ".agent-card-small-name")], [["One agent is retired It takes no new task."], ["Old docs"]]);
+});
+
+test("what a task that somebody asked in private spent shows nowhere", async () => {
+  answers[prefix + "/tasks"] = { tasks: [task(reader, 4, "succeeded", undefined, 30, 20, { private: true, spentUSD: "0.00" }), ...tasks] };
+  for (const show of [showAgents, showLastDay]) {
+    const rows = (await drawn(show)).querySelectorAll(".event").filter((row) => wordsOf(row).includes("Asked for in private"));
+    assert.ok(rows.length);
+    assert.deepEqual(rows.flatMap((row) => textsOf(row, ".event-amount")).filter(Boolean), []);
+  }
 });
 
 test("the last 24 hours: each thing that happened, with what the agent said of it, kept by words and by whose it is", async () => {

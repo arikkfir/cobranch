@@ -16,22 +16,24 @@ import { statusIcon, statusWord } from "./ui/status.js";
 // shownStep is how many tasks show at first, and how many more each time the viewer asks for more.
 const shownStep = 25;
 
-// tasksPart draws the part of page, which lib/agentpage.js read. It keeps how many tasks show, and those that it read past the
-// newest, in page.kept.
+// tasksPart draws the part of page, which lib/agentpage.js read. It keeps how many tasks show, those it read and where the rest
+// goes on, in page.kept, so that a task that leaves the newest page as others are given stays in the list.
 export function tasksPart({ org, agent, tasks, next, standing, kept }) {
   if (!tasks.length) return emptyCard("list-checks", "No task yet", "What " + agent.name + " is given shows here, with what came of it.");
-  const older = kept.older ??= { tasks: [], next }, el = h("div", { class: "agent-column" });
+  const oldest = tasks.at(-1).number, el = h("div", { class: "agent-column" });
+  // Tasks that it never read stand between the newest page and what it kept, once the two no longer meet: it starts over.
+  kept.read = kept.read?.tasks[0].number >= oldest ? { tasks: [...tasks, ...kept.read.tasks.filter((t) => t.number < oldest)], next: kept.read.next } : { tasks: [...tasks], next };
   kept.shownCount ??= shownStep;
   const draw = () => {
     const { el: refused, fail } = failure();
-    const all = [...tasks, ...older.tasks.filter((t) => t.number < tasks.at(-1).number)], hasMore = all.length > kept.shownCount || older.next;
+    const { tasks: all, next: rest } = kept.read, hasMore = all.length > kept.shownCount || rest;
     const more = hasMore ? secondaryButton("Show more", { size: "m", onclick: async () => {
-      if (all.length < kept.shownCount + shownStep && older.next) {
+      if (all.length < kept.shownCount + shownStep && rest) {
         showBusy(more);
         try {
-          const page = await apiPage(older.next);
-          older.tasks.push(...page.data.tasks.map((t) => shownTask(t)));
-          older.next = page.next;
+          const page = await apiPage(rest);
+          // Another draw may have read on from there meanwhile, or started over.
+          if (kept.read.next === rest) kept.read = { tasks: [...kept.read.tasks, ...page.data.tasks.map((t) => shownTask(t))], next: page.next };
         } catch (err) {
           showReady(more);
           return fail(err);

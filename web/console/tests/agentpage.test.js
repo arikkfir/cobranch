@@ -142,14 +142,15 @@ test("a task that somebody asked in private says no more than that, and isn't re
 
 test("an agent on nothing", async (t) => {
   const cases = [
-    { name: "free", agent: builder, h1: "Builder is free.", title: "Nothing right now", gives: false }, { name: "without a model", agent: { ...builder, model: undefined }, h1: "Builder has no model yet.", title: "It needs a model first", gives: true },
+    { name: "free", agent: builder, h1: "Builder is free.", title: "Nothing right now", gives: false }, { name: "free, with no word on what it is for", agent: { ...builder, description: "" }, h1: "Builder is free.", title: "Nothing right now", gives: false, saidCount: 0 },
+    { name: "without a model", agent: { ...builder, model: undefined }, h1: "Builder has no model yet.", title: "It needs a model first", gives: true },
     { name: "retired", agent: { ...builder, retiredAt: ago(9), repositoryID: "r1", repositorySlug: "docs" }, h1: "Builder is retired.", title: "It takes no task" },
   ];
-  for (const { name, agent, h1, title, gives } of cases) {
+  for (const { name, agent, h1, title, gives, saidCount = 1 } of cases) {
     await t.test(name, async () => {
       Object.assign(answers, { [prefix + "/agents/a1"]: agent, [prefix + "/tasks"]: { tasks: [] }, [prefix + "/issues"]: { issues: [] } });
       const main = await drawn();
-      assert.deepEqual([wordsOf(main.querySelector("h1")), wordsOf(main.querySelector(".empty-state h2, .empty-state h3")), buttonOf(main, "Give it work")?.disabled], [h1, title, gives]);
+      assert.deepEqual([wordsOf(main.querySelector("h1")), wordsOf(main.querySelector(".empty-state h2, .empty-state h3")), buttonOf(main, "Give it work")?.disabled, main.querySelectorAll(".hero-under").length], [h1, title, gives, saidCount]);
     });
   }
 });
@@ -198,6 +199,30 @@ test("tasks older than the first page, which show on asking again after a read t
   delete olderPaths[prefix + "/tasks"];
   assert.deepEqual(shown(), [3, undefined, []]);
 });
+
+// numbered are an agent's tasks from number from down to number to.
+const numbered = (from, to) => Array.from({ length: from - to + 1 }, (_, i) => ({ ...capped, number: from - i }));
+for (const { name, first, older, then, olderThen, want } of [
+  { name: "a task that left the newest page, which more are read after", first: numbered(31, 2), older: numbered(1, 1), then: numbered(32, 3), olderThen: numbered(2, 1), want: numbered(32, 1) },
+  { name: "a task that left the newest page, which held them all", first: numbered(30, 1), then: numbered(31, 2), olderThen: numbered(1, 1), want: numbered(31, 1) },
+  { name: "those since the newest page that it read, where so many were given that it starts over", first: numbered(30, 1), then: numbered(99, 70), olderThen: numbered(69, 65), want: numbered(99, 65) },
+]) {
+  test("tasks given while the page shows: it lists " + name, async () => {
+    const main = h("main"), kept = {}, tasksPath = prefix + "/tasks";
+    document.body.append(main);
+    for (const [newest, rest] of [[first, older], [then, olderThen]]) {
+      Object.assign(answers, { [tasksPath]: { tasks: newest }, [prefix + "/tasks-" + newest.at(-1).number]: { tasks: rest } });
+      olderPaths[tasksPath] = rest && prefix + "/tasks-" + newest.at(-1).number;
+      await showAgent(org, main, (p) => everything.includes(p), "a1", "tasks", kept);
+      await settled();
+    }
+    buttonOf(main, "Show more").click();
+    await settled();
+    delete olderPaths[tasksPath];
+    assert.deepEqual(main.querySelectorAll(".list-row-name").map((row) => Number(row.getAttribute("href").split("/").at(-1))), want.map(({ number }) => number));
+    assert.equal(buttonOf(main, "Show more"), undefined);
+  });
+}
 
 test("its setup, with the way to change it for one who may", async () => {
   const factsOf = (main) => Object.fromEntries(main.querySelectorAll(".fact").map((fact) => fact.children.map(wordsOf)));

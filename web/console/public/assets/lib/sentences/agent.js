@@ -51,14 +51,15 @@ const waitClauses = {
 const mostKeys = 3;
 
 // agentMore is what else an agent's page says at its top, in parts: what the agent is for, how many issues it holds, and
-// those that wait for somebody, waiting, by what each needs, each a link of key's, unless that is only issue, which agentNow
-// names. A retired agent says why it is.
-export function agentMore({ agent, heldCount, issue }, waiting, key = keyOf) {
+// those that wait for somebody, waiting, by what each needs, each a link of key's, unless that is only the issue that agentNow
+// names: the one it stands still on, or the one that its task asked a question on. A retired agent says why it is.
+export function agentMore({ agent, heldCount, issue, task }, waiting, key = keyOf) {
   if (agent.retiredAt) return ["The file /cobranch.yaml on main of " + agent.repositorySlug + " no longer declares it, so it takes no new task. Declared there again under its name, it comes back."];
   const parts = [[agent.description && closed(agent.description), heldCount ? "It holds " + countOf(heldCount, "issue") + "." : "", agent.model ? "" : "It can\u2019t take a task without one."].filter(Boolean).join(" ")];
   for (const [needs, [one, more]] of Object.entries(waitClauses)) {
     const issues = waiting.filter((of) => of.drive.needs === needs), shown = issues.slice(0, mostKeys);
-    if (!issues.length || (issues.length === 1 && issues[0].identifier === issue?.identifier)) continue;
+    const named = issue ?? (needs === "answer" && task?.state === "waiting" ? task.issue : null);
+    if (!issues.length || (issues.length === 1 && issues[0].identifier === named?.identifier)) continue;
     parts.push(" " + (issues.length === 1 ? one : more(issues.length)), ...shown.flatMap((of, i) => [i ? (i === issues.length - 1 ? " and " : ", ") : "", key(of)]),
       issues.length > mostKeys ? " and " + inWords(issues.length - mostKeys) + " more." : ".");
   }
@@ -93,7 +94,7 @@ export function nth(n) {
 // which of the issue's tasks it is and who assigned the issue, in the epic if it is in one.
 export function taskStory(t, issue, drive, { who = nameOf, key = keyOf } = {}) {
   const giver = drive?.assignedBy ?? t.assignedBy, may = giver ? [" It may do no more than ", who(giver), " may."] : [];
-  if (t.kind === "job") return ["The task of run #" + t.run + (t.assignedBy ? ", which the job " : "."), ...(t.assignedBy ? [who(t.assignedBy), " started."] : [])];
+  if (t.kind === "job") return ["The task of " + (t.run ? "run #" + t.run : "a run that is gone") + (t.assignedBy ? ", which the job " : "."), ...(t.assignedBy ? [who(t.assignedBy), " started."] : [])];
   if (t.issue && t.kind !== "issue_chat" && drive) {
     return ["Its " + nth(t.issue.taskIndex) + " task on ", key(t.issue), ...(giver ? [", which ", who(giver), " assigned it"] : []), ...(issue?.epic ? [" in epic ", key(issue.epic)] : []), ".", ...may];
   }

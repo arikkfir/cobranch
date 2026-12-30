@@ -33,12 +33,16 @@ test("agentNow", (t) => {
 });
 
 test("agentMore", (t) => {
-  const waits = (needs, ...numbers) => numbers.map((number) => ({ identifier: "KF-" + number, drive: { needs } })), says = (agent, heldCount, waiting, on) => agentMore({ agent, heldCount, issue: on }, waiting).join("");
+  const waits = (needs, ...numbers) => numbers.map((number) => ({ identifier: "KF-" + number, drive: { needs } })), says = (agent, heldCount, waiting, on, task) => agentMore({ agent, heldCount, issue: on, task }, waiting).join("");
+  const asks = { state: "waiting", issue: { identifier: "KF-3" } };
   return cases(t, says, [
     ["what it is for", [builder, 0, []], "Works issues."], ["what it holds", [{ ...builder, description: "It works." }, 5, []], "It works. It holds five issues."], ["nothing to say", [{ model: "large" }, 0, []], ""],
     ["without a model", [{}, 0, []], "It can\u2019t take a task without one."],
     ["a plan and a question", [builder, 2, [...waits("answer", 3), ...waits("approval", 1)]], "Works issues. It holds two issues. One of its plans waits for a yes: KF-1. It waits for an answer on KF-3."],
     ["a plan that its first sentence names", [builder, 1, waits("approval", 1), { identifier: "KF-1" }], "Works issues. It holds one issue."],
+    ["a question of its task, which its first sentence names", [builder, 1, waits("answer", 3), null, asks], "Works issues. It holds one issue."],
+    ["the plan of the issue that its task asked a question on", [builder, 1, waits("approval", 3), null, asks], "Works issues. It holds one issue. One of its plans waits for a yes: KF-3."],
+    ["a question on the issue that it works on again", [builder, 1, waits("answer", 3), null, { ...asks, state: "running" }], "Works issues. It holds one issue. It waits for an answer on KF-3."],
     ["that plan and another", [builder, 2, waits("approval", 1, 2), { identifier: "KF-1" }], "Works issues. It holds two issues. Two of its plans wait for a yes: KF-1 and KF-2."],
     ["more plans than it names, and two that stopped", [{ model: "large" }, 0, [...waits("approval", 1, 2, 3, 4), ...waits("resume", 5, 6)]], " Four of its plans wait for a yes: KF-1, KF-2, KF-3 and one more. It stopped, and waits to go on, with KF-5 and KF-6."],
     ["retired", [{ ...builder, retiredAt: startedAt, repositorySlug: "docs" }, 0, []], "The file /cobranch.yaml on main of docs no longer declares it, so it takes no new task. Declared there again under its name, it comes back."],
@@ -64,6 +68,7 @@ test("taskStory", (t) => cases(t, (...asked) => taskStory(...asked).join(""), [
   ["asked on an issue", [{ ...review, kind: "issue_chat", issue: onIssue }, issue, { assignedBy: theo }], "Noa asked for it on KF-61. It may do no more than they may."],
   ["asked in a conversation", [{ ...review, kind: "chat" }], "Noa asked for it. It may do no more than they may."], ["of nobody who is left", [{ ...review, assignedBy: undefined }], ""],
   ["of a job", [{ ...review, kind: "job", run: 88, assignedBy: { displayName: "nightly" } }], "The task of run #88, which the job nightly started."], ["of a job that is gone", [{ kind: "job", run: 88 }], "The task of run #88."],
+  ["of a run that is gone", [{ kind: "job", assignedBy: { displayName: "nightly" } }], "The task of a run that is gone, which the job nightly started."], ["of a run and a job that are gone", [{ kind: "job" }], "The task of a run that is gone."],
 ]));
 
 test("issueStory", (t) => {

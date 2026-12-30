@@ -12,10 +12,11 @@ const verbFor = (count, one, many) => inWords(count) + " " + (count === 1 ? one 
 const waits = ({ planCount, questionCount, stoppedCount }) => [planCount && countOf(planCount, "plan") + (planCount === 1 ? " waits" : " wait") + " for a yes",
   questionCount && verbFor(questionCount, "asks a question", "ask a question"), stoppedCount && verbFor(stoppedCount, "stopped and waits to go on", "stopped and wait to go on")].filter(Boolean);
 
-// agentsNow is what the Agents page opens with: how many there are and how many of them work, then what waits for the
-// viewer, by needs, null for one who may not answer it. It answers what is true, the rest, and whether that waits.
-export function agentsNow({ agentCount, workingCount }, needs) {
-  if (!agentCount) return ["No agents yet.", "An agent is a member that works. It gets a role like anyone, and its work is reviewed like anyone\u2019s.", false];
+// agentsNow is what the Agents page opens with: how many there are, but for the retiredCount that take no task any more, and
+// how many of them work, then what waits for the viewer, by needs, null for one who may not answer it. It answers what is
+// true, the rest, and whether that waits.
+export function agentsNow({ agentCount, workingCount, retiredCount }, needs) {
+  if (!agentCount) return [retiredCount ? "No agent works here now." : "No agents yet.", "An agent is a member that works. It gets a role like anyone, and its work is reviewed like anyone\u2019s.", false];
   const clauses = needs ? waits(needs) : [], one = agentCount === 1;
   const at = one ? (workingCount ? "It is working" : "It isn\u2019t working right now") : workingCount ? verbFor(workingCount, "is working", "are working") : "none is working right now";
   const now = opening(agentCount, "agent") + ". " + capitalized(at);
@@ -35,6 +36,8 @@ export function lastDay({ eventCount, endedCount, failedCount, spentUSD }, needs
 
 // ofRepositories says that a count of agents belong each to a repository, beside others where there are any.
 export const ofRepositories = (count, beside) => capitalized(count === 1 ? (beside ? "one more belongs" : "it belongs") + " to one repository" : (beside ? inWords(count) + " more" : "they") + " belong to one repository each");
+// retiredOnes says that a count of agents are retired.
+export const retiredOnes = (count) => opening(count, "agent") + (count === 1 ? " is retired" : " are retired");
 
 // planTask says whether t is one in which an agent plans an issue, by the title that Cobranch gives such a task.
 export const planTask = (t) => Boolean(t.issue) && t.title.startsWith("Plan " + t.issue.identifier + " ");

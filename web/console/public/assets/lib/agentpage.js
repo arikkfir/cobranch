@@ -55,8 +55,8 @@ export async function showAgent(org, main, can, id, part, kept = {}) {
 // topOf is the top of every part of an agent's page: its face, how it stands, what else there is to say of it, and the way to
 // give it work for a viewer who may.
 function topOf({ org, agent, issues, standing, viewer, refresh }) {
-  const key = (issue) => link(h("code", {}, issue.identifier), issueHref(org, issue), { inSentence: true, "data-nav": "" });
-  return hero(agentNow(standing), null, { size: "m", lead: agentAvatar(agent.name, { size: 64, state: stands[standing.state].avatarState }), under: agentMore(standing, viewer.directs ? waitingIssues(issues) : [], key),
+  const key = (issue) => link(h("code", {}, issue.identifier), issueHref(org, issue), { inSentence: true, "data-nav": "" }), more = agentMore(standing, viewer.directs ? waitingIssues(issues) : [], key);
+  return hero(agentNow(standing), null, { size: "m", lead: agentAvatar(agent.name, { size: 64, state: stands[standing.state].avatarState }), under: more.length ? more : null,
     end: viewer.gives ? aiButton("Give it work", { size: "l", glyph: "sparkles", disabled: !agent.model, title: agent.model ? "" : agent.name + " needs a model first", onclick: () => assignTask(org, [agent], agent, refresh) }) : null });
 }
 

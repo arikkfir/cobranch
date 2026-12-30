@@ -70,13 +70,13 @@ const facedBy = (agent, glyph) => agentAvatar(agent.displayName, { size: 28, gly
 const glyphOf = ({ kind, task }) => (kind !== "succeeded" ? eventGlyphs[kind][0] : planTask(task) ? "file-text" : /chat$/.test(task.kind) ? "message-square" : eventGlyphs.succeeded[0]);
 
 // taskEvent is one of eventsSince's events as an Event on a line: who did what, to which task, when, and what that task
-// spent once it ended. With whole it says on a second line what the agent said of it, or why it ended. While an issue waits
+// spent once it ended, unless somebody asked it in private. With whole it says on a second line what the agent said of it, or why it ended. While an issue waits
 // for a viewer who directs agents since then, it says so and leads to the issue. Its data-filter holds its words, to search.
 export function taskEvent(org, event, { directs, whole = false } = {}) {
   const { at, task, waiting } = event, { who, verb, whom, after, more } = didWords(event), waits = Boolean(waiting) && directs;
   const isAgent = who === task.agent, subject = subjectOf(org, task, waits ? issueHref(org, waiting) : undefined);
   const row = eventRow({ face: facedBy(task.agent, glyphOf(event)), name: nameOf(org, who, isAgent), when: { at, words: clock(at), exactly: whenExactly(at) },
-    more: whole && more ? subjectLine(more) : null, aside: waits ? waitsPill() : null, amount: activeTask(task) || at !== task.endedAt ? null : money(task.spentUSD) },
+    more: whole && more ? subjectLine(more) : null, aside: waits ? waitsPill() : null, amount: activeTask(task) || hiddenTask(task) || at !== task.endedAt ? null : money(task.spentUSD) },
   " " + verb + " ", whom ? [nameOf(org, whom, true), " "] : null, subject, whole && more ? null : after);
   row.dataset.filter = [who.displayName, verb, whom?.displayName, task.issue ? task.issue.identifier + " " + plainSubject(task.issue.title) : taskTitle(task), "#" + task.number, after, more].filter(Boolean).join(" ").toLowerCase();
   row.dataset.agent = task.agent.id;
