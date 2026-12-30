@@ -191,7 +191,7 @@ export function openAtPlace(main, pageCounts = {}) {
     return atPart;
   };
   const unhear = onScroll(() => {
-    if (!shows(main)) { if (arrival.isRedraw) arrival.place.scrollTop = scrollTop(); } // the page before still shows, and its reader reads on
+    if (!shows(main)) { if (arrival.isRedraw) Object.assign(arrival.place, { scrollTop: scrollTop(), atEnd: endShows() }); } // the page before still shows, and its reader reads on
     else if ((arrival.place ? back : part).left()) settle();
   });
   // The browser would hold what shows of a page still as it draws, and so move the page off its place.

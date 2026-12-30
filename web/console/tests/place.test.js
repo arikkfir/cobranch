@@ -522,7 +522,20 @@ test("a page's scroll anchoring is off only while it goes back to its place", as
 
 // A log that grows keeps whoever reads the page's end there (lib/logview.js).
 test("readsEnd", async (t) => {
+  t.after(() => { heldSections = null; });
+  // drawnAgain draws the page again, whose reader scrolls to top before it shows.
+  const drawnAgain = async (top) => {
+    const { promise, resolve } = Promise.withResolvers();
+    heldSections = promise;
+    render();
+    for (let i = 0; i < 30; i++) await new Promise(setImmediate);
+    scrolled.scrollTo({ top });
+    resolve();
+    await drawn();
+  };
   const cases = [
+    { name: "a page drawn again, whose reader scrolled to its end before it showed", top: 700, moves: [() => drawnAgain(2400)], want: true },
+    { name: "a page drawn again, whose reader scrolled up from its end before it showed", top: 2400, moves: [() => drawnAgain(700)], want: false },
     { name: "a page opened by a link, short until its log fills", moves: [() => linked("/acme/web/commits")], want: true },
     { name: "a page on its way back to a place above its end", top: 700, moves: [() => linked("/acme/web/commits"), () => stepped(-1)], want: false },
     { name: "a page on its way back to its end", top: 2400, moves: [() => linked("/acme/web/commits"), () => stepped(-1)], want: true },
