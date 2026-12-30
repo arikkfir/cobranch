@@ -582,9 +582,11 @@ func TestWriteNotes(t *testing.T) {
 	if next := f.notes(t, issue, 3, first); next.Notes.ArtifactID != d.Notes.ArtifactID || next.Notes.Head != 3 || next.Notes.TaskNumber != 3 {
 		t.Errorf("the next task's notes = %+v; want the next version of the same artifact", next.Notes)
 	}
-	var verr *orgs.ValidationError
-	if _, err := f.service.WriteNotes(f.working(t, 3), f.builderViewer(), f.acme.ID, issue.Number, strings.Repeat("é", issues.MaxNotes+1)); !errors.As(err, &verr) || verr.Code != "notes.too_long" {
-		t.Errorf("notes longer than a page = %v; want notes.too_long", err)
+	for _, length := range []int{issues.MaxNotes + 1, 4 * issues.MaxNotes} { // the second is longer than a message too
+		var verr *orgs.ValidationError
+		if _, err := f.service.WriteNotes(f.working(t, 3), f.builderViewer(), f.acme.ID, issue.Number, strings.Repeat("é", length)); !errors.As(err, &verr) || verr.Code != "notes.too_long" {
+			t.Errorf("notes of %d characters = %v; want notes.too_long", length, err)
+		}
 	}
 	f.notes(t, issue, 3, strings.Repeat("é", issues.MaxNotes))
 }

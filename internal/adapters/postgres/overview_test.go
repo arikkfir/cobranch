@@ -39,8 +39,8 @@ func seedOverview(t *testing.T, f *agentFixture) {
 		exec(ctx, t, f.pool, `INSERT INTO task_spend (task_id, id, org_id, agent_id, provider, model, input_tokens, output_tokens, cost, created_at)
 			VALUES ($1, $2, $3, $4, 'anthropic', 'test-model', 1, 1, $5, $6)`, s.task, uuid.New(), f.acme.ID, f.scout.ID, s.cost, s.at)
 	}
-	exec(ctx, t, f.pool, `INSERT INTO repository_spend (id, org_id, repo_id, provider, model, input_tokens, output_tokens, cost, created_at)
-		VALUES ($1, $2, $3, 'deepseek', 'flash', 1, 1, 3000000000, $4)`, uuid.New(), f.acme.ID, f.website.ID, at(13))
+	exec(ctx, t, f.pool, `INSERT INTO repository_spend (id, org_id, repo_id, purpose, provider, model, input_tokens, output_tokens, cost, created_at)
+		VALUES ($1, $2, $3, 'icon', 'deepseek', 'flash', 1, 1, 3000000000, $4)`, uuid.New(), f.acme.ID, f.website.ID, at(13))
 	job := uuid.New()
 	exec(ctx, t, f.pool, "INSERT INTO principals (id, kind, display_name, created_at, org_id) VALUES ($1, 'job', 'build', now(), $2)", job, f.acme.ID)
 	exec(ctx, t, f.pool, "INSERT INTO jobs (principal_id, org_id, repo_id, name) VALUES ($1, $2, $3, 'build')", job, f.acme.ID, f.website.ID)
