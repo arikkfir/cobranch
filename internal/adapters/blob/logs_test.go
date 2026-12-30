@@ -111,6 +111,31 @@ func TestLogsWalk(t *testing.T) {
 	}
 }
 
+// TestLogsWalkInOrder walks more logs than are read at once, and wants each, in the order of their keys.
+func TestLogsWalkInOrder(t *testing.T) {
+	ctx := context.Background()
+	logs := blob.Logs{Bucket: memblob.OpenBucket(nil)}
+	repo, run := uuid.New(), uuid.New()
+	var want []string
+	for i := range 50 {
+		want = append(want, fmt.Sprintf("job-%02d", i))
+		if err := logs.Put(ctx, repo, run, want[i], []byte(want[i])); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var got []string
+	err := logs.Walk(ctx, repo, 1<<20, func(l publication.Log) error {
+		if string(l.Content) != l.Container {
+			t.Errorf("log %s holds %q, want its own content", l.Container, l.Content)
+		}
+		got = append(got, l.Container)
+		return nil
+	})
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("Walk() = %q, %v; want %q", got, err, want)
+	}
+}
+
 func TestLogsExpire(t *testing.T) {
 	ctx := context.Background()
 	bucket := memblob.OpenBucket(nil)

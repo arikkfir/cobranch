@@ -74,15 +74,30 @@ func (l Logs) Read(ctx context.Context, repoID, runID uuid.UUID) (map[string][]b
 	}
 }
 
+// logReadLimit is how many logs a walk reads at once. Each may hold as much memory as the largest log a check reads.
+const logReadLimit = 8
+
 // Walk calls visit with each log kept of the repository's runs, in the order of their keys, reading none larger than
-// maxSize; a key of another shape is left alone (publication.Logs).
+// maxSize; a key of another shape is left alone (publication.Logs). It reads ahead of visit, up to logReadLimit logs
+// at once: a repository keeps thousands, and one at a time each would wait for the one before it.
 func (l Logs) Walk(ctx context.Context, repoID uuid.UUID, maxSize int64, visit func(publication.Log) error) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var readings []func() (publication.Log, error) // under way, the first to visit first
+	visitFirst := func() error {
+		log, err := readings[0]()
+		if err != nil {
+			return err
+		}
+		readings = readings[1:]
+		return visit(log)
+	}
 	prefix := logsPrefix + repoID.String() + "/"
 	it := l.Bucket.List(&blob.ListOptions{Prefix: prefix})
 	for {
 		obj, err := it.Next(ctx)
 		if errors.Is(err, io.EOF) {
-			return nil
+			break
 		}
 		if err != nil {
 			return fmt.Errorf("listing %s: %w", prefix, err)
@@ -92,15 +107,37 @@ func (l Logs) Walk(ctx context.Context, repoID uuid.UUID, maxSize int64, visit f
 		if obj.IsDir || !found || err != nil || container == "" || strings.Contains(container, "/") {
 			continue
 		}
-		log := publication.Log{RunID: runID, Container: container, Size: obj.Size}
-		if obj.Size <= maxSize {
-			if log.Content, err = l.Bucket.ReadAll(ctx, obj.Key); err != nil {
-				return fmt.Errorf("reading %s: %w", obj.Key, err)
+		if len(readings) == logReadLimit {
+			if err := visitFirst(); err != nil {
+				return err
 			}
 		}
-		if err := visit(log); err != nil {
+		readings = append(readings, l.startReading(ctx, obj.Key, publication.Log{RunID: runID, Container: container, Size: obj.Size}, maxSize))
+	}
+	for len(readings) > 0 {
+		if err := visitFirst(); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// startReading starts to read the log at key, unless it is larger than maxSize, and answers what waits for it.
+func (l Logs) startReading(ctx context.Context, key string, log publication.Log, maxSize int64) func() (publication.Log, error) {
+	if log.Size > maxSize {
+		return func() (publication.Log, error) { return log, nil }
+	}
+	done := make(chan error, 1) // so that a reading nobody waits for ends too
+	go func() {
+		content, err := l.Bucket.ReadAll(ctx, key)
+		log.Content = content
+		done <- err
+	}()
+	return func() (publication.Log, error) {
+		if err := <-done; err != nil {
+			return publication.Log{}, fmt.Errorf("reading %s: %w", key, err)
+		}
+		return log, nil
 	}
 }
 
