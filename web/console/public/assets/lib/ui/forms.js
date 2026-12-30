@@ -1,6 +1,6 @@
 // What a person fills in, as Figma's Components page draws it (ui/forms.css): a Field, for a text, a date or a choice, and a
 // Text area; a Form field, which names one, says what it is for and what is wrong with it; a Search field; a Checkbox,
-// a Radio, a Switch, and the Option that says what one of them picks; a Copy field, for a value to take away; and a
+// a Radio, a Switch, the Option that says what one of them picks, and Swatches; a Copy field, for a value to take away; and a
 // Sentence, a setting read as words, whose Editable words open what changes them. Every page draws them here, so a
 // change to their markup is one change. The attributes a builder takes are its control's own, such as name, checked or
 // onchange, and class for what its page's layout says of it.
@@ -157,6 +157,12 @@ export function option(control, words, help, { class: layoutClass } = {}) {
   }
   return h("label", { class: classes("option", layoutClass) }, control, name, line);
 }
+
+// swatches are a Swatch for each of colors, a value, its name and its tone: a Radio that shows the colour alone, so its
+// tooltip names it. name is the group's, and value the one picked. pickedSwatch answers the value picked since.
+export const swatches = (name, colors, value, { class: layoutClass, ...attrs } = {}) => h("div", { class: classes("swatches", layoutClass), ...attrs },
+  colors.map(([color, words, tone]) => h("label", { class: "swatch swatch-" + tone, title: words }, h("input", { type: "radio", name, value: color, checked: color === value, "aria-label": words }))));
+export const pickedSwatch = (el) => el.querySelector("input:checked").value;
 
 // controlIn is the control that el is or holds: a select stands in a box that draws its chevron.
 const controlIn = (el) => (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) ? el : el.querySelector("input, select, textarea"));
