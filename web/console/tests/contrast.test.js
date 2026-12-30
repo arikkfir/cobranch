@@ -124,6 +124,27 @@ test("a change's text passes AA on its line and on its mark", async (t) => {
   }
 });
 
+test("a file's text passes AA on a line that was picked or brought, and a commit's on its stop, pointed at and picked", async (t) => {
+  const lineGrounds = [null, ".code-line-picked", ".code-line-brought"], stopGrounds = [null, ".commit-stop:has(> * > button:hover)", '.commit-stop:has(> * > button[aria-pressed="true"])'];
+  const cases = [
+    ...["comment", "string", "keyword"].map((kind) => ({ name: "a " + kind, text: ".code-" + kind, on: lineGrounds, grounds: ["surface"] })),
+    ...["title", "by"].map((part) => ({ name: "a commit's " + part, text: ".commit-stop-" + part, on: stopGrounds, grounds: ["canvas"] })),
+  ];
+  for (const { name, text, on, grounds } of cases) {
+    for (const [themeName, theme] of Object.entries({ light, dark })) {
+      for (const ground of grounds) {
+        await t.test(`${name}, ${themeName}`, () => {
+          for (const holder of on) {
+            const page = colour("--color-bg-" + ground, theme), under = holder ? laidOn(colour(tokenOf("diff", holder, "background"), theme), page) : page.slice(0, 3);
+            const ratio = contrast(laidOn(colour(tokenOf("diff", text, "color"), theme), under), under);
+            assert.ok(ratio >= 4.5, (holder ?? "at rest") + " is " + ratio.toFixed(2) + " to 1");
+          }
+        });
+      }
+    }
+  }
+});
+
 test("a code chip shows on the ground of what holds it, light and dark", async (t) => {
   const cases = [...["neutral", "info", "success", "warning", "danger", "ai"].map((tone) => ({ name: `a notice in ${tone}`, holder: ".notice", ground: [".notice-" + tone, "--notice-ground"] })),
     ...[["a well", ".well"], ["a well in a notice", ".notice .well"], ["a row pointed at", '.list-row:hover, .list-row[data-held="hover"]'], ["a picked row", '.list-row[aria-current="true"]']]
@@ -147,7 +168,7 @@ test("what opens over a page lies on an opaque ground, so that nothing beneath i
 test("the text of what opens over a page passes AA, on a row pointed at or pressed too", async (t) => {
   const enabled = ':not([aria-disabled="true"])', veil = [`.menu-item:active${enabled}`, "background-image"];
   // The grounds of a row, each as what lies on the menu's own, the lowest first.
-  const pointed = [[`.menu-item:is(:hover, :active, [aria-selected="true"], [aria-current="page"])${enabled}`, "background-color"]], pressed = [...pointed, veil];
+  const pointed = [[`.menu-item:is(:hover, :active, [aria-selected="true"], [aria-current])${enabled}`, "background-color"]], pressed = [...pointed, veil];
   const pointedDanger = [[`.menu-item-danger:is(:hover, :active)${enabled}`, "background-color"]], pressedDanger = [...pointedDanger, veil];
   const cases = [
     { name: "a menu's row", text: ".menu-item", holder: ".menu", on: [pointed, pressed] },
