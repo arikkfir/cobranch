@@ -110,14 +110,13 @@ Cobranch is a product of its own, not part of the Kfirs hub ([the product](./pro
 
 ## Continuous integration
 
-`/cobranch.yaml` declares the jobs, and `ci/` holds the scripts they run ([jobs](./jobs.mdx)). A push to any branch but `main` runs eleven jobs, each in a pod of its own, whose steps are its init containers, in order: ten side by side, and `test-console` once `images` ends. `main` requires eight of them, one approval and a linked issue, and a branch reaches it only through the [merge queue](./merge-queue.mdx), which runs them again on its candidate.
+`/cobranch.yaml` declares the jobs, and `ci/` holds the scripts they run ([jobs](./jobs.mdx)). A push to any branch but `main` runs eleven jobs, each in a pod of its own, whose steps are its init containers, in order: ten side by side, and `test-console` once `images` ends. `main` requires ten of them, one approval and a linked issue, and a branch reaches it only through the [merge queue](./merge-queue.mdx), which runs them again on its candidate.
 
 | Job | What it does |
 | --- | --- |
 | `build` | Fails when `go generate` changes the checkout, builds the binaries and runs one. Beside that, step `api-contract` fails when `api/openapi.yaml` breaks a client of `main`'s ([below](#the-rest-contract)) |
 | `go-lint` | golangci-lint with the house rules' linters, then `go vet` |
 | `node-lint` | Node's tests of the Console's scripts and the Claude Code plugin's mod |
-| `lint` | Nothing, for as long as `main` requires a job of this name: `go-lint` and `node-lint` do its work, and `main` requires them once every open branch has them ([KFIRS-1038](https://cobranch.app/kfirs/issues/KFIRS-1038)) |
 | `test-database`, `test-servers`, `test-others` | One group of the packages each (`ci/test.sh`), with the race detector, against a PostgreSQL sidecar that keeps its data in memory. `test-others` fetches OpenCode first, which its adapter's tests run against a scripted model |
 | `chart-lint` | `helm lint`, and kubeconform on what the chart renders two ways (`ci/chart-lint.sh`) |
 | `images` | Builds the four images with kaniko, side by side, and keeps each as an artifact, an OCI image layout: `cobranch`, `cobranch-console`, `cobranch-back-office` and `cobranch-opencode`, which holds [OpenCode](./agents.mdx#opencode) as `opencode/fetch.sh` fetches and checks it. Pushes nothing |

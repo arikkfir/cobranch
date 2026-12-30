@@ -7,7 +7,7 @@
 branches:
   main:
     requires:
-      annotations: [build, test-database, test-servers, test-others, chart-lint, images, links, pages]
+      annotations: [build, go-lint, node-lint, test-database, test-servers, test-others, chart-lint, images, links, pages]
       reviews:
         approvals: 1
       linkedIssue: true
@@ -139,21 +139,6 @@ jobs:
             requests: {cpu: "2", memory: 512Mi}
             limits: {memory: 1Gi}
     timeout: 10m
-  # Checks nothing: go-lint and node-lint do. It lets branches merge while main still requires a job of this name, and
-  # goes once main requires the two (KFIRS-1038).
-  lint:
-    on:
-      push:
-        branches: ["**", "!main"]
-    pod:
-      containers:
-        - name: lint
-          image: docker.io/curlimages/curl:8.22.0
-          command: ["true"]
-          resources:
-            requests: {cpu: 10m, memory: 16Mi}
-            limits: {memory: 64Mi}
-    timeout: 5m
   # Each test job tests one group of the module's packages with the race detector (ci/test.sh) against a PostgreSQL
   # server of its own, a sidecar that never writes to the disk before it must and holds its data in memory.
   test-database:
