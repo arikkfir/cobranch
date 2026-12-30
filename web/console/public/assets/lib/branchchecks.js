@@ -27,7 +27,7 @@ export async function checksPart(ctx, b, { environments = [] } = {}) {
   const requiredNames = b.base ? checksOf(b, "annotation").map((c) => c.name) : [], annotations = b.commit?.annotations ?? [];
   const checks = checksIn({ runs, annotations, requiredNames, manualJobs: b.manualJobs ?? [] }, { withDeliveries: !b.base });
   const pageOf = annotationPages(at, runs, environments), took = tookInAllKept(runs), note = checksNote(b.stops?.checks ?? passedOf(checks), b.head);
-  const notes = note.length ? [...said(ctx, b, note), took ? [" · ", took] : null] : b.base ? "main asks for none" : null;
+  const notes = note.length ? [...said(ctx, b, note), took ? [" · ", took] : null] : b.base && !b.archivedAt ? "main asks for none" : null;
   const seen = new Set([b.head]), earlier = pushesIn(latest.runs, seen), draw = (sha) => pushOf(path, at, b, sha);
   // What its viewer unfolds would close as the page is drawn again, so it follows nothing from then on.
   const unfold = async () => {
@@ -35,7 +35,7 @@ export async function checksPart(ctx, b, { environments = [] } = {}) {
     return [...await pushesOf(earlier, seen, draw), olderPushes(latest.next, seen, draw, fail)];
   };
   return branchPart("Checks", { note: notes, tool: runAllAgain(ctx, runs) },
-    checks.length ? card({}, listOf(checks.map((c) => (c.isManual ? manualRow(ctx, b, c.name) : checkLine(ctx, c, { pageOf, commit: b.commit, missing: "hasn’t reported" }))))) : partNote("Nothing in its ", h("code", {}, "/cobranch.yaml"), " runs on a push to this branch."),
+    checks.length ? card({}, listOf(checks.map((c) => (c.isManual ? manualRow(ctx, b, c.name) : checkLine(ctx, c, { pageOf, commit: b.commit, missing: "hasn’t reported" }))))) : b.archivedAt ? partNote("No job ran on it.") : partNote("Nothing in its ", h("code", {}, "/cobranch.yaml"), " runs on a push to this branch."),
     earlier.length ? foldOf(earlierWords(earlier.length), unfold, fail) : olderPushes(latest.next, seen, draw, fail));
 }
 

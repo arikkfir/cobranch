@@ -32,7 +32,7 @@ const { h } = await import("../public/assets/lib/dom.js");
 const { cardOf } = await import("../public/assets/lib/issueboard.js");
 const { commitReviews } = await import("../public/assets/lib/reviews.js");
 const { runList } = await import("../public/assets/lib/runlist.js");
-const { branchJobs } = await import("../public/assets/lib/runs.js");
+const { pushOf } = await import("../public/assets/lib/runs.js");
 
 const settled = async () => { for (let i = 0; i < 5; i++) await new Promise(setImmediate); };
 const org = { slug: "acme", name: "Acme" };
@@ -113,7 +113,7 @@ test("a run says how it stands, in a repository's Jobs and as a check of a push"
       assert.deepEqual([standingOf(word), word.getAttribute("title"), row.querySelector(".status-disc").className.includes("status-disc-" + want[0])], [want, title, true]);
       t.mock.timers.enable({ apis: ["setTimeout"] }); // a run's times are kept current every second
       Object.assign(answers, { "/commits/9f3c2e1": { annotations: [] } });
-      const [card] = await branchJobs("/orgs/acme/repos/web", at, { id: "b1", name: "fix", head: "9f3c2e1", archivedAt: moment }, assert.fail, () => {});
+      const card = await pushOf("/orgs/acme/repos/web", at, { id: "b1", name: "fix", head: "9f3c2e1" }, "9f3c2e1");
       const check = card.querySelector(".list-row");
       assert.deepEqual([standingOf(check.querySelector(".status-icon")), check.querySelector(".list-row-meta")?.textContent ?? null], [wantAsCheck, meta]);
     });

@@ -98,10 +98,9 @@ test("an archived branch's conversation links its commits only for a viewer who 
   const visitor = { slug: "acme", viewerPermissions: [] };
   const at = { commit: (s) => "/acme/web/commit/" + s, blob: (ref, path) => "/acme/web/blob/" + ref + "/" + path };
   const cases = [
-    { name: "a member, on a branch that never merged", org: member, b: { merged: false, aheadCount: 2 }, linked: true },
-    { name: "a visitor, on a branch that merged", org: visitor, b: { merged: true, aheadCount: 2 }, linked: true },
-    { name: "a visitor, on a branch main holds all of", org: visitor, b: { merged: false, aheadCount: 0 }, linked: true },
-    { name: "a visitor, on a branch whose commits no branch holds", org: visitor, b: { merged: false, aheadCount: 2 }, linked: false },
+    { name: "a member, on a branch that never merged", org: member, b: { merged: false, stops: {} }, linked: true },
+    { name: "a visitor, on a branch whose code a live one reaches", org: visitor, b: { merged: true, stops: {} }, linked: true },
+    { name: "a visitor, on a branch whose commits no branch holds, of which the API tells no stops", org: visitor, b: { merged: false }, linked: false },
   ];
   for (const [i, c] of cases.entries()) {
     await t.test(c.name, async () => {

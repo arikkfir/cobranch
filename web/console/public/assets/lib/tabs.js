@@ -4,15 +4,15 @@
 // draws it under the tabs' Settings tiles; no list names the tabs, so a new tab is a new file. A tab's module exports tab, {
 // label, order, glyph }, which places it among them and gives its tile's icon; allowed(can), when it has one, which says
 // whether the viewer may open it; view, the name the API records its page views under, where its page's module doesn't say
-// it; and a default that draws it. The sections of a page that are Facets or Tiles are here too (sectionFacets, sectionTiles).
+// it; and a default that draws it. The sections of a page that are Tiles are here too (sectionTiles).
 
 import { tabPages } from "./assets.js";
 import { busyUntil, readStore } from "./reads.js";
-import { facets, showFacetCount, showTileNote, tiles } from "./ui/actions.js";
+import { showTileNote, tiles } from "./ui/actions.js";
 
-// counts holds each section's count as last read, by its address, so Facets drawn again, as every page draws them, show
-// it at once; they read it again each time. notes holds what each section's Tile said last the same way.
-const counts = readStore(0), notes = readStore(0);
+// notes holds what each section's Tile said last, by its address, so Tiles drawn again, as every page draws them, show
+// it at once; they read it again each time.
+const notes = readStore(0);
 
 // tabsOf is the tabs of the page whose directory is dir ("org/settings") that the viewer, who holds
 // what can says, may open, in their order, each as [part, module].
@@ -20,20 +20,13 @@ export const tabsOf = (dir, can) => [...(tabPages.get(dir) || [])]
   .filter(([, m]) => m.tab && (!m.allowed || m.allowed(can)))
   .sort(([, a], [, b]) => a.tab.order - b.tab.order);
 
-// sectionFacets are the Facets of a page's sections (facets), el, where a section's count is what reads it, kept by the
-// section's address. A Facet shows at once the number its count answered last, then the one it answers now, and none for
-// null; one that fails leaves the number before it, or none. Until every count was read once, answered or failed, el
-// stays hidden, so it draws once, with its counts in place. It answers whether every one of them was read before
-// (settled), the reads it started, and readAgain, which reads them all again, as a page drawn again does.
-export function sectionFacets(name, sections) {
-  const el = facets(name, sections.map(({ count, ...section }) => section));
-  return shownOnParts(el, sections.map(({ href, count }) => ({ href, load: count })), counts, showFacetCount);
-}
-
 // sectionTiles are the Tiles of a page's sections (tiles), each { words, href, chosen, told } and its link's own
 // attributes, where told reads what the section's Tile says: its note, and the count that stands for the note on a
-// phone. They show, keep and read that as sectionFacets does a count. say shows and keeps what the Tile at an address
-// says, as a page does that has learnt it without a read.
+// phone, kept by the section's address. A Tile says at once what its told answered last, then what it answers now, and
+// nothing for null; one that fails leaves what it said before, or nothing. Until every told was read once, answered or
+// failed, el stays hidden, so it draws once, with its notes in place. It answers whether every one of them was read
+// before (settled), the reads it started, and readAgain, which reads them all again, as a page drawn again does. say
+// shows and keeps what the Tile at an address says, as a page does that has learnt it without a read.
 export function sectionTiles(name, sections) {
   const el = tiles(name, sections.map(({ told, ...section }) => ({ note: "", ...section })));
   const show = (part, told) => showTileNote(part, told?.note ?? "", told?.count);
@@ -46,7 +39,7 @@ export function sectionTiles(name, sections) {
 }
 
 // shownOnParts shows on el's children what the read of each of parts, { href, load }, answered last (kept, by href),
-// then what it answers now, with show, and none for a part without a load. Its answer is sectionFacets'.
+// then what it answers now, with show, and none for a part without a load. Its answer is sectionTiles', without say.
 function shownOnParts(el, parts, kept, show) {
   const loaded = parts.flatMap(({ href, load }, i) => (load ? [{ part: el.children[i], href, load }] : []));
   for (const { part, href } of loaded) show(part, kept.entry(href)?.value);

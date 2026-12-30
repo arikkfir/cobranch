@@ -2,10 +2,11 @@
 // left (lib/changedfiles.js), the change of the one that shows (lib/filechange.js), with the threads of the branch's
 // conversation and what the viewer drafts under its lines, and their review at the right (lib/yourreview.js). The address
 // names the file that its viewer picked, path=, a file of the change by its number, #file-2, or a message in a thread on its
-// lines, #message-…, and so shows the file there.
+// lines, #message-…, and so shows the file there. An archived branch's change shows so too, with nothing to review.
 
 import { api } from "./api.js";
-import { branchSubject, headAuthorOf } from "./chat.js";
+import { branchPath } from "./branchdata.js";
+import { archivedSubject, branchSubject, headAuthorOf } from "./chat.js";
 import { changedFilesList } from "./changedfiles.js";
 import { leftOut, onlyWhitespace, revealLinked, unreadChanges } from "./diff.js";
 import { lineThreads } from "./diffthreads.js";
@@ -18,6 +19,7 @@ import { latestReviews } from "./reviewerdata.js";
 import { reviewDrafting } from "./reviews.js";
 import { render } from "./router.js";
 import { reveal } from "./scroll.js";
+import { hasChange } from "./sentences/branchrows.js";
 import { changeOpening, changeStanding, checksLine, previewSaid } from "./sentences/review.js";
 import { base, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
@@ -34,24 +36,25 @@ import { viewerStanding, worded, yourReview } from "./yourreview.js";
 // (lib/place.js) it showed at: the page drawn again shows the same.
 let shownFile = { arrival: null, path: null };
 
-// changePage is the page of the change of the live branch b, which has a base.
+// changePage is the page of the change of the branch b, which has a base.
 export async function changePage(ctx, b) {
-  const { org, repo, path, at, can } = ctx, branchPath = path + "/branches/" + encodeURIComponent(b.name);
+  const { org, repo, path, at, can } = ctx, isLive = !b.archivedAt, title = isLive ? "Review" : "Its change";
   ctx.recrumb([{ label: repo.slug, href: ctx.root, code: true }, { label: (b.number ? "#" + b.number + " " : "") + b.name, href: at.branchPage(b.name), code: true },
-    { label: "Review", windowTitle: "Review · " + b.name, tools: issueLinks(org, b.issues) }]);
-  const drafting = reviewDrafting(path, b, can), whitespace = chosenWhitespace();
-  const hasChange = b.ahead !== 0;
+    { label: title, windowTitle: title + " · " + b.name, tools: issueLinks(org, b.issues) }]);
+  const drafting = isLive ? reviewDrafting(path, b, can) : null, whitespace = chosenWhitespace();
+  const isRead = isLive ? b.ahead !== 0 : hasChange(b), marksChange = me && isLive && isRead; // only a signed-in viewer keeps marks
+  const subject = isLive ? branchSubject(org, repo, path, at, b.name, can, headAuthorOf(b)) : archivedSubject(org, repo, path, at, b, can);
   // What can't be read of the rest leaves the change without it, and the threads and the marks say so.
   const [change, threads, marks, environments, pusher] = await Promise.all([
-    hasChange ? api("GET", whitespaceURL(branchPath + "/diff", whitespace.ignored())).catch((err) => ({ err })) : { files: [], filesLeftOut: 0 },
-    hasChange ? lineThreads(branchSubject(org, repo, path, at, b.name, can, headAuthorOf(b)), drafting).catch((err) => ({ err })) : null,
-    me && hasChange ? viewedMarks(branchPath + "/viewed").catch((err) => ({ err })) : null, // only a signed-in viewer keeps marks
-    api("GET", path + "/environments?" + new URLSearchParams({ branch: b.name })).then((r) => r.environments, () => []),
-    me && b.commit ? api("GET", path + "/commits/" + b.head).then((c) => c.push?.pusher, () => undefined) : undefined]);
+    isRead ? api("GET", whitespaceURL(branchPath(path, b) + "/diff", whitespace.ignored())).catch((err) => ({ err })) : { files: [], filesLeftOut: 0 },
+    isRead ? lineThreads(subject, drafting).catch((err) => ({ err })) : null,
+    marksChange ? viewedMarks(branchPath(path, b) + "/viewed").catch((err) => ({ err })) : null,
+    !isLive ? [] : api("GET", path + "/environments?" + new URLSearchParams({ branch: b.name })).then((r) => r.environments, () => []),
+    me && isLive && b.commit ? api("GET", path + "/commits/" + b.head).then((c) => c.push?.pusher, () => undefined) : undefined]);
   const standing = viewerStanding(b, can, pusher), d = change.err ? null : change;
   const top = [h("div", { class: "change-top" }, changeHero(b, d, standing), changeFacts(ctx, b, d, environments))];
-  if (!hasChange) return [...top, nothingToReview(at, b)];
-  const paths = new Set((d?.files ?? []).flatMap(pathsOf)), review = yourReview(ctx, b, { drafting, standing, pusher, shows: (path) => paths.has(path), threadPath: (id) => (threads?.err ? null : threads.pathOf(id)) });
+  if (!isRead) return [...top, nothingToReview(at, b)];
+  const paths = new Set((d?.files ?? []).flatMap(pathsOf)), review = !isLive ? null : yourReview(ctx, b, { drafting, standing, pusher, shows: (path) => paths.has(path), threadPath: (id) => (threads?.err ? null : threads.pathOf(id)) });
   if (!d || !d.files.length) return [...top, columns(d ? noFiles(b, whitespace) : unreadChanges(change.err, () => render()), review)];
   const unreadParts = [[threads, "The conversation’s comments on these lines couldn’t be read: "], [marks, "Which of the files you read couldn’t be told: "]].filter(([part]) => part?.err)
     .map(([{ err }, words]) => notice("warning", null, words + err.message));
@@ -60,8 +63,9 @@ export async function changePage(ctx, b) {
   return [...top, ...unreadParts, columns(files.el, review, files.list)];
 }
 
-// columns stand beside each other where the page has room: the list of the files, if any, file, the one that shows, and the review.
-const columns = (file, review, files = null) => h("div", { class: "change" }, h("div", { class: files ? "change-columns" : "change-columns change-columns-without-files" }, files, file, review));
+// columns stand beside each other where the page has room: the list of the files, if any, file, the one that shows, and the
+// review, which an archived branch's change has none of.
+const columns = (file, review, files = null) => h("div", { class: "change" }, h("div", { class: "change-columns" + (files ? "" : " change-columns-without-files") + (review ? "" : " change-columns-without-review") }, files, file, review));
 
 // issueLinks are the issues that a branch works on, each a link to its page after its live status icon: the only one with its
 // title, and several by their keys alone.

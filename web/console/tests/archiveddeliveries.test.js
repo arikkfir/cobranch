@@ -1,10 +1,11 @@
-// Tests of an archived branch's Environment tab (archivedDeliveries in lib/environment.js): what it lists, and that it
+// Tests of what an archived branch's environments took (archivedDeliveries in lib/environment.js): what it lists, and that it
 // follows its deliveries only while one more may come. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/shell.js";
 import { setConfig } from "../public/assets/lib/state.js";
 
+const { h } = await import("../public/assets/lib/dom.js");
 const { archivedDeliveries } = await import("../public/assets/lib/environment.js");
 setConfig({ restURL: "https://api.test" });
 
@@ -32,16 +33,16 @@ test("an archived branch's deliveries are followed until each of its environment
         const isOlder = new URL(url).searchParams.get("cursor") === "7", sent = { etag: isOlder ? '"4"' : '"3"', link: c.older && !isOlder ? olderLink : null };
         return { status: 200, ok: true, headers: { get: (name) => sent[name.toLowerCase()] ?? null }, json: async () => ({ deliveries: isOlder ? c.older : c.deliveries }) };
       };
-      const [el] = await archivedDeliveries({ path: "/orgs/acme/repos/web", at, fail: assert.fail, follow: (path, tag) => followed.push([path, tag]) }, { id: "b1", name: "feature/cart" });
+      const drawn = await archivedDeliveries({ path: "/orgs/acme/repos/web", at, fail: assert.fail, follow: (path, tag) => followed.push([path, tag]) }, { id: "b1", name: "feature/cart" });
       const path = "/orgs/acme/repos/web/archived-branches/b1/deliveries?kind=deliver&kind=teardown";
       assert.deepEqual(followed, [...c.follows ? [[path, '"3"']] : [], ...c.followsOlder ? [[path + "&cursor=7", '"4"']] : []]);
-      assert.equal(el.querySelectorAll(".list-row").length, c.deliveries.length);
+      assert.equal(h("div", {}, drawn).querySelectorAll(".list-row").length, c.deliveries.length);
     });
   }
 });
 
 test("an archived branch's teardown says that its branch was archived", async () => {
   globalThis.fetch = async () => ({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({ deliveries: [delivery("preview", 2, "teardown", "succeeded")] }) });
-  const [el] = await archivedDeliveries({ path: "/orgs/acme/repos/web", at, fail: assert.fail, follow: () => {} }, { id: "b1", name: "feature/cart" });
-  assert.match(el.querySelector(".list-row").textContent, /Teardown: its branch was archived/);
+  const drawn = await archivedDeliveries({ path: "/orgs/acme/repos/web", at, fail: assert.fail, follow: () => {} }, { id: "b1", name: "feature/cart" });
+  assert.match(h("div", {}, drawn).querySelector(".list-row").textContent, /Teardown: its branch was archived/);
 });

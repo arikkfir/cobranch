@@ -3,6 +3,7 @@
 // they read. On a phone, and wherever the page has room for one column alone, the list folds to the line that heads it.
 
 import { api, apiPage } from "./api.js";
+import { historyOf } from "./branchdata.js";
 import { keptChoice, keptText } from "./choice.js";
 import { h } from "./dom.js";
 import { finished } from "./drafts.js";
@@ -60,7 +61,7 @@ export function byCommit(files, commits) {
 // commitsRead reads what each commit of branch b, of the repository at path, changed, the first first. A merge changes
 // what others did already, so it is left out.
 async function commitsRead(path, b) {
-  const { commits } = (await apiPage(path + "/commits?" + new URLSearchParams({ branch: b.name, limit: Math.min(b.ahead || 1, commitLimit) }))).data;
+  const { commits } = (await apiPage(path + "/commits?" + new URLSearchParams({ ...historyOf(b), limit: Math.min(b.ahead || 1, commitLimit) }))).data;
   const own = commits.filter((c) => c.parents.length < 2).reverse(), read = [];
   const readOn = async () => {
     for (let i = read.length; i < own.length; i = read.length) {

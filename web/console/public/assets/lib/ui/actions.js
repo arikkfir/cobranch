@@ -137,13 +137,6 @@ export function chooseFacet(facets, chosen) {
   for (const el of facets) el.setAttribute("aria-pressed", String(el === chosen));
 }
 
-// showFacetCount shows count, how many el, a Facet, keeps, in place of the count it showed, or none for one not known.
-export function showFacetCount(el, count) {
-  el.querySelector(".facet-count")?.remove();
-  const shown = counted("facet-count", count);
-  if (shown) el.append(shown);
-}
-
 // Which way a key moves along a row.
 const rowSteps = { ArrowLeft: -1, ArrowRight: 1, Home: -Infinity, End: Infinity };
 // moveAlong moves the focus from the part of a row that has it to the one that a key asks for. With Alt, Control or

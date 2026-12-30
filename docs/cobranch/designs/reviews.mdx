@@ -531,7 +531,7 @@ Generated code can be most of a change: a new REST route or GraphQL field brings
 
 - **A push while someone reviews** starts a review of the new head. What they had drafted on the head before it, comments, replies and the review's own words, isn't sent with it: a notice says who pushed and what is left, and Keep them brings it into this review, each comment on the commit it was written on, while Drop them forgets it. A draft on a file that the change no longer shows stands in the review itself, with the file and the line it is on, to be edited or removed there.
 
-- **An archived branch's Files changed** shows every file's change, one after the other, under the list of its files, with the conversation's threads on their lines and no review to give. A switcher picks which files show: All, or With comments, which keeps those with unresolved comments. A click on the list's header collapses it to that header. Where the diff has room, at 1000 pixels wide or more, the list sits on its left, 280 pixels wide, and scrolls on its own, and a handle in the gap between them changes its width, from 200 pixels to three fifths of the diff's. The browser keeps each of these for every branch.
+- **An archived branch's change** shows on the same page, one file at a time, with the conversation's threads on its lines and no review to give, no marks to keep and nothing to draft.
 
 - **A commit's page** shows its diff against its parent and its reviews, read-only: reviewers review on its branch, where Review it on #n leads while the branch lives. Its stop Reviewed says who approved it or asked for changes, or, of a commit nobody reviewed by itself, who approved the branch it came to `main` with.
 

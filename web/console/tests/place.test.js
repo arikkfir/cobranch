@@ -96,7 +96,6 @@ globalThis.fetch = async (url) => {
 const { repoPages } = await import("../public/assets/lib/assets.js");
 const { repositoryFiles } = await import("../public/assets/lib/code.js");
 const { commitChanges } = await import("../public/assets/lib/commitchanges.js");
-const { diffView } = await import("../public/assets/lib/diff.js");
 const { keepPageCount, keptPageCount, readsEnd, settle } = await import("../public/assets/lib/place.js");
 const { go, redirect, render, show } = await import("../public/assets/lib/router.js");
 const { setCarried } = await import("../public/assets/lib/state.js");
@@ -552,37 +551,6 @@ test("readsEnd", async (t) => {
       scrolled.scrollTo({ top: 200 });
       for (const move of others) await move();
       assert.equal(readsEnd(), c.want);
-    });
-  }
-});
-
-test("a file's changes show each time the reader arrives at them, though the files shown leave it out", async (t) => {
-  const changes = "/acme/web/branches/x?tab=changes", secondFile = changes + "#file-2";
-  // The changes of a.go and b.go, neither of which has a comment, with their conversation.
-  const changed = async () => {
-    const parts = await diffView(branch + "/diff", { blob: () => "/acme/web/blob" }, { chat: { key: "branch:x", chat: branch + "/chat" } });
-    Object.assign(withID(parts[0], "file-2"), { top: 900 });
-    return parts;
-  };
-  const atIt = { showing: true, top: 900 }, leftOut = { showing: false, top: 0 }, leftOutAgain = { showing: false, top: 900 };
-  const cases = [
-    { name: "as the page opens", moves: [], want: atIt },
-    { name: "on Back from another page", moves: [() => linked("/acme/web/commits"), () => cameTo(secondFile)], want: atIt },
-    { name: "by another link to them", moves: [() => linked("/acme/web/commits"), () => linked(secondFile)], want: atIt },
-    { name: "in place", from: changes, moves: [() => cameTo(secondFile)], want: atIt, drawnCount: 1 },
-    { name: "but not as the page draws again once it is read", moves: [() => mock.timers.tick(5000), async () => { render(); await drawn(); }], want: leftOutAgain },
-    { name: "but not for another file", from: changes + "#file-1", moves: [], want: leftOut },
-    { name: "but not for a file the changes don't have", from: changes + "#file-3", moves: [], want: leftOut },
-  ];
-  stored.set("cobranch.diff.shown", "with-comments");
-  t.after(() => stored.delete("cobranch.diff.shown"));
-  for (const c of cases) {
-    await t.test(c.name, async () => {
-      drawnCount = 0;
-      await loaded(c.from ?? secondFile, changed);
-      for (const move of c.moves) await move();
-      assert.deepEqual({ showing: shows(document.getElementById("file-2")), top: scrolled.scrollTop }, c.want);
-      if (c.drawnCount) assert.equal(drawnCount, c.drawnCount, "how many times the page drew");
     });
   }
 });

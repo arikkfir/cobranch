@@ -1,43 +1,5 @@
-/* How a diff's parts are laid out (lib/diff.js): its counts, which files show, Hide whitespace and the layout switch, and an
-   archived branch's card of its files beside or above each file's card. The files' rows, the cards, their lines and the threads
-   on them are ui/code.css's. */
+/* How a diff's cards are laid out where a page draws several (lib/commitchanges.js), and what says that a diff left files out
+   (lib/diff.js). The cards, their lines and the threads on them are ui/code.css's. */
 .diff-parts { display: contents; }
-.diff-whitespace { flex: none; }
-.diff-stats { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); min-height: 30px; color: var(--color-fg-default); font: var(--text-body-regular); }
-.diff-stats .spacer { flex: 1; }
-/* The row's controls sit at its end. Where they don't fit beside the counts, they take a line of their own. */
-.diff-stats-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-8); margin-left: auto; }
 .diff-cards { display: grid; gap: var(--space-24); }
 .diff-left-out { margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
-/* With comments hides the files without unresolved comments, their cards and their rows in Files, but not a card that
-   holds the message the page's address names. */
-.diff-cards.diff-only-commented > :not(.diff-file-commented, .diff-file-linked), .diff-files.diff-only-commented li:not(.diff-file-commented) { display: none; }
-
-/* Files: the card's header collapses it when clicked: a chevron in fg/muted, down while the list shows and right while it
-   doesn't, 8px before the title. Collapsed, the card is its header alone. */
-.diff-files-header { cursor: pointer; }
-.diff-files-toggle { display: flex; align-items: center; gap: var(--space-8); padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
-.diff-files-toggle:focus-visible { outline: none; border-radius: var(--radius-sm); box-shadow: var(--shadow-focus-ring); }
-.diff-files-toggle > .icon { flex: none; color: var(--color-fg-muted); }
-.diff-files-folded > :not(.diff-files-header) { display: none; }
-.diff-files-folded > .diff-files-header { padding-bottom: var(--space-12); }
-/* Beside the cards (Branch · Files changed · Files beside), where the diff is wide enough: the Files card is 280 px
-   wide, or as wide as its viewer drags the handle in the gap after it (Resize handle). It stays in view and scrolls on
-   its own. Its header shows Collapse files, which narrows it to a 40 px strip with Expand files. Narrower, it stands above
-   the cards. */
-.diff-body { container-type: inline-size; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-24); }
-.diff-body > * { flex: 1 1 100%; min-width: 0; }
-.diff-files-title, .diff-files-side, .diff-body > .resize-handle { display: none; }
-@container (min-width: 1000px) {
-  .diff-body > .diff-files { flex: 0 0 clamp(200px, var(--diff-files-width, 280px), 60%); position: sticky; top: calc(var(--inset-top) + var(--app-content-padding)); max-height: calc(100dvh - var(--inset-top) - var(--inset-bottom) - 2 * var(--app-content-padding)); }
-  .diff-body > .diff-files-folded { flex-basis: 40px; }
-  .diff-body > .diff-files:not(.diff-files-folded, [hidden]) + .resize-handle { display: block; flex: none; align-self: stretch; margin-inline: calc(-1 * var(--space-24)); }
-  .diff-body > .diff-cards { flex: 1 1 0; }
-  .diff-body > .diff-files > :last-child { overflow-y: auto; }
-  .diff-body .diff-files-header { padding: var(--space-8) var(--space-16); cursor: default; }
-  .diff-body .diff-files-toggle { display: none; }
-  .diff-body .diff-files-title { display: inline; }
-  .diff-body .diff-files-side { display: inline-flex; }
-  .diff-body .diff-files-folded > .diff-files-header { justify-content: center; padding: var(--space-8) var(--space-4); }
-  .diff-body .diff-files-folded > .diff-files-header > :first-child { display: none; }
-}

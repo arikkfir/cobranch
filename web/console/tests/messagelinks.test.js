@@ -131,7 +131,7 @@ globalThis.fetch = (url) => {
   return new Promise(() => {}); // the chat's updates, a Markdown file's preview and a page drawn after a redirect, which never come
 };
 const { conversation, messageNodes } = await import("../public/assets/lib/chat.js");
-const { diffView } = await import("../public/assets/lib/diff.js");
+const { diffCards } = await import("./support/diffcards.js");
 const { noLiveBranch } = await import("../public/assets/lib/branch.js");
 const { follow } = await import("../public/assets/lib/markdown.js");
 const place = await import("../public/assets/lib/place.js");
@@ -177,35 +177,27 @@ test("opening a message's link in its conversation", async (t) => {
   }
 });
 
-test("opening a message's link on an archived branch's changes", async (t) => {
+test("opening a message's link on a change's lines", async (t) => {
   const outdated = { outdated: true, position: undefined, anchor: { sha: "old", path: "a.go", startLine: 9, endLine: 9 } };
   const cases = [
-    { name: "a reply under its line comes into view, marked", threads: [thread("t1")], id: "t1m2", want: { marked: 1, open: true, inView: "About t1m2.", linked: true } },
-    { name: "a reply in a resolved thread opens it, in a file that With comments leaves out", threads: [thread("t1", resolved)], id: "t1m2", want: { marked: 1, open: true, inView: "About t1m2.", linked: true } },
+    { name: "a reply under its line comes into view, marked", threads: [thread("t1")], id: "t1m2", want: { marked: 1, open: true, inView: "About t1m2." } },
+    { name: "a reply in a resolved thread opens it", threads: [thread("t1", resolved)], id: "t1m2", want: { marked: 1, open: true, inView: "About t1m2." } },
     { name: "a reply in an outdated thread opens it at the top of its file", threads: [thread("t1", outdated)], id: "t1m2",
-      want: { marked: 1, open: true, inView: "About t1m2.", linked: true } },
+      want: { marked: 1, open: true, inView: "About t1m2." } },
     { name: "a deleted message comes into view as deleted, marked", threads: [thread("t1", {}, deleted)], id: "t1m2",
-      want: { marked: 1, open: true, inView: "Deleted", linked: true } },
+      want: { marked: 1, open: true, inView: "Deleted" } },
     { name: "a message no thread on the lines holds leaves the diff where it was", threads: [thread("t1")], id: "gone",
-      want: { marked: 0, open: false, inView: null, linked: false } },
+      want: { marked: 0, open: false, inView: null } },
   ];
-  stored.set("cobranch.diff.shown", "with-comments");
-  t.after(() => stored.delete("cobranch.diff.shown"));
   for (const c of cases) {
     await t.test(c.name, async () => {
       pages = [c.threads];
       scrolled.length = 0;
       opening(c.id);
-      const [parts] = await diffView(branch + "/diff", at, { chat: subject }), isLinked = () => find(parts, hasClass("diff-card")).classList.contains("diff-file-linked");
-      assert.equal(isLinked(), false, "before the page shows");
+      const { el: parts } = await diffCards(branch + "/diff", at, { chat: subject });
       for (let i = 0; i < 3; i++) await tick();
       const { marked, open, inView } = shown(parts);
-      assert.deepEqual({ marked, open, inView, linked: isLinked() }, c.want);
-      if (!c.want.linked) return;
-      for (const label of ["Split", "Unified"]) {
-        find(parts, (b) => b.tagName === "button" && textOf(b) === label).click();
-        assert.equal(isLinked(), true, "the file stays shown in another layout: " + label);
-      }
+      assert.deepEqual({ marked, open, inView }, c.want);
     });
   }
 });
@@ -220,7 +212,7 @@ test("a message's link brings it into view on the lines once each time the viewe
       pages = [[thread("t1")]];
       scrolled.length = 0;
       const drawn = async () => {
-        await diffView(branch + "/diff", at, { chat: subject });
+        await diffCards(branch + "/diff", at, { chat: subject });
         for (let i = 0; i < 3; i++) await tick();
       };
       opening("t1m2");
@@ -294,7 +286,7 @@ test("opening a message's link on a Markdown file's lines", async (t) => {
       stored.set("cobranch.diff.markdown", c.view);
       scrolled.length = 0;
       opening("t1m2");
-      const [parts] = await diffView(branch + "/diff", at, { chat: subject });
+      const { el: parts } = await diffCards(branch + "/diff", at, { chat: subject });
       for (let i = 0; i < 3; i++) await tick();
       assert.deepEqual({ inView: shown(parts).inView, source: !find(parts, hasClass("diff-source")).hidden, kept: stored.get("cobranch.diff.markdown") }, c.want);
     });
@@ -313,7 +305,7 @@ test("a message's link wins over the place its reader left the diff at", async (
       pages = [[thread("t1")]];
       history.state = { place: { scrollTop: 700, atEnd: false } };
       opening(c.id);
-      await diffView(branch + "/diff", at, { chat: subject });
+      await diffCards(branch + "/diff", at, { chat: subject });
       for (let i = 0; i < 3; i++) await tick();
       assert.equal(place.arrival.settled, c.settled);
     });

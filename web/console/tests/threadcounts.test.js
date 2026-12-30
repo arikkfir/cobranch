@@ -152,7 +152,7 @@ globalThis.fetch = (url, options = {}) => {
   if (path.endsWith("/diff")) return answer({ base: "b0", head: "h1", additions: 3, deletions: 3, filesLeftOut: 0, files: shownFiles });
   return new Promise(() => {});
 };
-const { diffView } = await import("../public/assets/lib/diff.js");
+const { diffCards } = await import("./support/diffcards.js");
 const { lineThreads } = await import("../public/assets/lib/diffthreads.js");
 const { draftedNote, draftsOf } = await import("../public/assets/lib/drafts.js");
 const { commitReviews } = await import("../public/assets/lib/reviews.js");
@@ -160,13 +160,8 @@ new ScrolledPage();
 
 const branch = "/orgs/acme/repos/web/branches/x";
 const at = { blob: (sha, path) => "/acme/web/blob/" + sha + "/" + path };
-// drawn is the branch's diff with its threads: its Files rows, its files' cards, the switcher of the files shown, and the
-// note that says why none shows.
-async function drawn() {
-  const [parts] = await diffView(branch + "/diff", at, { chat: { chat: branch + "/chat", post: true, moderate: true } });
-  const [list, , cards] = parts.children.find((el) => el.className === "diff-body").children;
-  return { rows: list.children[1].children, cards: cards.children, list, body: cards, switcher: find(parts, labelled("Files shown")), layout: find(parts, labelled("Layout")), note: find(parts, hasClass("diff-left-out")) };
-}
+// drawn is the cards of the branch's diff, with its threads.
+const drawn = async () => ({ cards: (await diffCards(branch + "/diff", at, { chat: { chat: branch + "/chat", post: true, moderate: true } })).cards.children });
 // placed is where a card shows its threads: those at its top and those under its lines, each folded or open.
 const placed = (card) => {
   const state = (el) => el.getAttribute("data-thread") + (find(el, hasClass("thread-messages")).hidden ? " folded" : " open");
@@ -193,56 +188,10 @@ test("counting a file's threads", async (t) => {
   for (const c of cases) {
     await t.test(c.name, async () => {
       threads = c.threads;
-      const { rows, cards } = await drawn();
-      assert.deepEqual(rows.map((row) => shown(find(row, isCount))), c.want, "Files rows");
-      assert.deepEqual(cards.map((card) => shown(find(card.children[0], isCount))), c.want, "file headers");
+      const { cards } = await drawn();
+      assert.deepEqual(cards.map((card) => shown(find(card.children[0], isCount))), c.want);
     });
   }
-});
-
-test("With comments", async (t) => {
-  // withComments is a diff that shows only files with unresolved comments, and what a test reads of it: the files whose
-  // cards and rows show, as the stylesheet has it, and the note while none does.
-  const withComments = async () => {
-    const page = await drawn();
-    page.switcher.children.find((b) => b.children[0] === "With comments").dispatch("click");
-    return { page, shows: () => {
-      assert.ok(hasClass("diff-only-commented")(page.body) && hasClass("diff-only-commented")(page.list));
-      const paths = files.filter((f, i) => hasClass("diff-file-commented")(page.cards[i])).map((f) => f.path);
-      assert.deepEqual(files.filter((f, i) => hasClass("diff-file-commented")(page.rows[i])).map((f) => f.path), paths, "Files rows");
-      assert.equal(page.list.hidden, !paths.length);
-      return paths.length ? paths : textOf(page.note);
-    } };
-  };
-  const none = "No file has unresolved comments. Choose All to see every file.";
-  const cases = [
-    { name: "a file with an unresolved comment shows", threads: [thread("t1", "h1", "a.go")], want: ["a.go"] },
-    { name: "a file whose comments are all resolved doesn't", threads: [thread("t1", "h1", "a.go", resolved), thread("t2", "h1", "b.go")], want: ["b.go"] },
-    { name: "one unresolved among resolved is enough", threads: [thread("t1", "h1", "a.go", resolved), thread("t2", "h1", "a.go")], want: ["a.go"] },
-    { name: "a renamed file shows for a comment on its old path", threads: [thread("t1", "b0", "old/c.go")], want: ["c.go"] },
-    { name: "an outdated comment that is unresolved counts", threads: [thread("t1", "old", "d.go", { outdated: true })], want: ["d.go"] },
-    { name: "without unresolved comments, a note says why no file shows", threads: [thread("t1", "h1", "a.go", resolved)], want: none },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, async () => {
-      threads = c.threads;
-      assert.deepEqual((await withComments()).shows(), c.want);
-    });
-  }
-  await t.test("a file leaves as its last comment is resolved", async () => {
-    threads = [thread("t1", "h1", "a.go"), thread("t2", "h1", "b.go")];
-    const { page, shows } = await withComments();
-    assert.deepEqual(shows(), ["a.go", "b.go"]);
-    button(page.cards[0], "Resolve").dispatch("click");
-    await tick();
-    assert.deepEqual(shows(), ["b.go"]);
-  });
-  await t.test("the choice stays as the layout changes", async () => {
-    threads = [thread("t1", "h1", "b.go")];
-    const { page, shows } = await withComments();
-    page.layout.children[1].dispatch("click");
-    assert.deepEqual(shows(), ["b.go"]);
-  });
 });
 
 test("placing a file's threads", async (t) => {

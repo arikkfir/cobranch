@@ -279,8 +279,8 @@ func (s *Service) ArchivedBranchNamed(ctx context.Context, v Viewer, repoID uuid
 		return ArchivedBranch{}, recordFailure(span, "reading the archived branch", err)
 	}
 	b, err := s.store.ArchivedBranchNamed(ctx, repoID, name)
-	if err == nil && visiting {
-		err = s.hideUnreached(ctx, repoID, &b)
+	if err == nil {
+		err = s.readArchived(ctx, repoID, visiting, &b)
 	}
 	if err != nil {
 		return ArchivedBranch{}, recordFailure(span, "reading the archived branch", err)
@@ -300,8 +300,8 @@ func (s *Service) ArchivedBranch(ctx context.Context, v Viewer, repoID, id uuid.
 		return ArchivedBranch{}, recordFailure(span, "reading the archived branch", err)
 	}
 	b, err := s.store.ArchivedBranch(ctx, repoID, id)
-	if err == nil && visiting {
-		err = s.hideUnreached(ctx, repoID, &b)
+	if err == nil {
+		err = s.readArchived(ctx, repoID, visiting, &b)
 	}
 	if err == nil {
 		var head string
@@ -334,20 +334,30 @@ func (s *Service) NumberedBranch(ctx context.Context, v Viewer, repoID uuid.UUID
 
 // hideUnreached leaves out b's commit, for a visitor, while no live branch or tag reaches its head: a visitor reads
 // such a branch, with its head, but none of its code, its commit's message, people, annotations and reviews included
-// (D14 of the public access design), and so none of its stops, which say what those come to. A commit a live ref reaches
-// keeps its annotations as visitorAnnotation has them.
+// (D14 of the public access design), and so none of its stops, which say what those come to.
 func (s *Service) hideUnreached(ctx context.Context, repoID uuid.UUID, b *ArchivedBranch) error {
 	if b.Commit == nil {
 		return nil
 	}
 	err := s.reached(ctx, repoID, b.Head)
-	switch {
-	case errors.Is(err, ErrRefNotFound):
+	if errors.Is(err, ErrRefNotFound) {
 		b.Commit, b.Stops, err = nil, nil, nil
-	case err == nil:
-		visitorAnnotations(b.Commit.Annotations)
 	}
 	return err
+}
+
+// readArchived makes b, one of the repository's archived branches, what the viewer reads of it: its commit as
+// readCommits has it, which hideUnreached leaves out for a visitor.
+func (s *Service) readArchived(ctx context.Context, repoID uuid.UUID, visiting bool, b *ArchivedBranch) error {
+	if visiting {
+		if err := s.hideUnreached(ctx, repoID, b); err != nil {
+			return err
+		}
+	}
+	if b.Commit == nil {
+		return nil
+	}
+	return s.readCommits(ctx, repoID, visiting, []Commit{*b.Commit})
 }
 
 // ArchivedBranches lists a page of the repository's archived branches that filter keeps, latest archived first, from
@@ -382,8 +392,8 @@ func (s *Service) ArchivedBranches(ctx context.Context, v Viewer, repoID uuid.UU
 		page.Branches = list[:limit]
 		page.Next = ArchivedCursor{At: list[limit-1].ArchivedAt, ID: list[limit-1].ID}
 	}
-	for i := 0; visiting && i < len(page.Branches); i++ {
-		if err := s.hideUnreached(ctx, repoID, &page.Branches[i]); err != nil {
+	for i := range page.Branches {
+		if err := s.readArchived(ctx, repoID, visiting, &page.Branches[i]); err != nil {
 			return ArchivedPage{}, recordFailure(span, "listing the archived branches", err)
 		}
 	}

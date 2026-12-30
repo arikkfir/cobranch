@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { sinceWhen } from "../public/assets/lib/format.js";
-import { aheadWords, checksNote, dayWhen, mergeAsks, previewNote, purposeOf, pushSays, queueNote, queueSays, reviewNote, stopNamed, wayOf } from "../public/assets/lib/sentences/branch.js";
+import { aheadWords, checksNote, dayWhen, endedOf, mergeAsks, previewNote, purposeOf, pushSays, queueNote, queueSays, reviewNote, stopNamed, wayOf } from "../public/assets/lib/sentences/branch.js";
 
 const now = new Date(2026, 11, 29, 16, 0), today = new Date(2026, 11, 29, 14, 20).toISOString(), clock = sinceWhen(today, now);
 const head = "9f3c2e1".padEnd(40, "0"), merge = "050b646".padEnd(40, "0"), tip = "e41b6a2".padEnd(40, "0");
@@ -86,6 +86,31 @@ test("how a branch stands", async (t) => {
     const { tone, lead, rest } = wayOf(b, { now, ...viewer });
     assert.deepEqual({ tone, lead, rest: said(rest) }, way);
   });
+});
+
+const archived = (changes = {}) => branch({ status: "blocked", archivedAt: today, archivedBy: dana, ...changes, stops: { queue: { state: "skipped" }, live: { state: "skipped" } } });
+
+test("how an archived branch ended", async (t) => {
+  const merged = { status: "merged", ahead: 0, merge: { by: dana, at: today } }, noBody = { archivedBy: undefined };
+  for (const { name, b, lead = "Never merged.", rest } of [
+    { name: "its commits are lost", b: archived(), rest: `Dana archived it at ${clock}. Its 4 commits are on no branch.` },
+    { name: "its only commit is", b: archived({ ahead: 1 }), rest: `Dana archived it at ${clock}. Its commit is on no branch.` },
+    { name: "main has all of it", b: archived({ ahead: 0, status: "empty" }), rest: `Dana archived it at ${clock}. main has every commit of it.` },
+    { name: "nobody counted its commits", b: archived({ ahead: undefined }), rest: `Dana archived it at ${clock}. The commits that main lacks are on no branch.` },
+    { name: "by nobody known", b: archived(noBody), rest: `It was archived at ${clock}. Its 4 commits are on no branch.` },
+    { name: "whoever merged it archived it", b: archived(merged), lead: "Merged, then archived.", rest: `Dana merged it at ${clock}, and archived it at ${clock}.` },
+    { name: "another did", b: archived({ ...merged, archivedBy: noa }), lead: "Merged, then archived.", rest: `Dana merged it at ${clock}, and Noa Levi archived it at ${clock}.` },
+    { name: "nobody known did", b: archived({ ...merged, ...noBody }), lead: "Merged, then archived.", rest: `Dana merged it at ${clock}, and it was archived at ${clock}.` }]) await t.test(name, () => {
+    const ended = endedOf(b, now);
+    assert.deepEqual([ended.tone, ended.lead, said(ended.rest)], [null, lead, rest]);
+  });
+});
+
+test("what an archived branch's parts say", () => {
+  const lost = archived(), uncounted = archived({ ahead: undefined }), empty = archived({ ahead: 0, status: "empty" }), taken = archived({ autoMergeEnded: { reason: "ejected", at: today } });
+  assert.deepEqual([lost, empty].map((b) => said(purposeOf(b, now).words)), ["wanted to merge 4 commits into `main`", "had nothing to merge into `main`"]);
+  assert.deepEqual([aheadWords(uncounted), said(pushSays(uncounted, true)), said(pushSays(empty, true))], ["Its commits were never counted", "It was archived before Cobranch worked out what it brought.", "main has every commit of it already."]);
+  assert.deepEqual([said(queueNote(lost)), said(queueSays(lost)), said(queueSays(taken))], ["Not merged", "It was archived before anyone merged it.", "It was archived before anyone queued it again."]);
 });
 
 test("the stop that an address names", async (t) => {
