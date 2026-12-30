@@ -23,6 +23,5 @@ code { font: var(--text-code-regular); letter-spacing: var(--text-code-regular-t
 /* Colours that the viewer sets draw no shadow. A heading or a page that a move leaves the focus on has no ring either way. */
 @media (forced-colors: active) { :focus-visible:not(h1, main) { outline: 2px solid Highlight !important; } }
 main.page { width: min(880px, 100%); margin: 0 auto; padding: var(--space-24); display: grid; gap: var(--space-24); }
-.chip { display: inline-block; padding: 0 var(--space-8); border-radius: var(--radius-full); border: 1px solid var(--color-border-default); background: var(--color-bg-surface); font: var(--text-caption-regular); margin-right: var(--space-4); }
 .icons { display: inline-flex; gap: var(--space-2); margin-right: var(--space-8); }
 .spacer { flex: 1; }

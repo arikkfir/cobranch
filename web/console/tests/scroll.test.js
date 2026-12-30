@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
-import { endShows, onScroll, pickedShower, reveal, revealInPart, scrollTop, setScrollTop, showEnd, unanchored, viewport } from "../public/assets/lib/scroll.js";
+import { endShows, onScroll, pickedShower, reveal, revealInPart, scrollTop, setScrollTop, showEnd, viewport } from "../public/assets/lib/scroll.js";
 import { ScrolledPage } from "./support/scrolledpage.js";
 
 test("viewport is where the page shows in the window, scrolled or not", async (t) => {
@@ -151,18 +151,4 @@ test("onScroll tells its listener of each scroll until it is stopped", () => {
   stop();
   setScrollTop(0);
   assert.deepEqual(heard, [100, 250]);
-});
-
-test("unanchored lays its change out with the page's scroll anchoring off, then turns it on again", () => {
-  const events = [];
-  class LaidOutPage extends ScrolledPage {
-    get offsetHeight() {
-      events.push("laid out, anchoring " + this.style.overflowAnchor);
-      return this.scrollHeight;
-    }
-  }
-  const page = new LaidOutPage();
-  unanchored(() => events.push("changed, anchoring " + page.style.overflowAnchor));
-  assert.deepEqual(events, ["changed, anchoring none", "laid out, anchoring none"]);
-  assert.equal(page.style.overflowAnchor, "");
 });

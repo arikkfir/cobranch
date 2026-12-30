@@ -22,7 +22,7 @@ The areas, each a section below: [Shell](#shell), [Home and repositories](#home-
 
 ## Waiting for the owner's yes
 
-Until a row here has a dated yes its function stays, and the slice that would remove it can't merge. S12, S14, S24 and S47 went with the slice Island, and S40 with Pane removed.
+Until a row here has a dated yes its function stays, and the slice that would remove it can't merge. S12, S14, S24 and S47 went with the slice Island, S40 with Pane removed, and S82 and S83 with Audit.
 
 | #   | Function                                                                                  | Why it may go                                                                                                    | The owner's yes |
 | --- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------- |
@@ -31,8 +31,8 @@ Until a row here has a dated yes its function stays, and the slice that would re
 | S24 | Collapse the sidebar to a 56px rail, with flyouts, remembered (`cobranch.sidebar`)        | The island takes no width, so nothing is left to collapse                                                        | 2026-12-29      |
 | S40 | Following or Pinned: a conversation pinned stays while the viewer moves between pages     | Conversations get pages and addresses, and the pane goes                                                         | 2026-12-29      |
 | S47 | "Nothing to follow on this page" on a page without a conversation                         | The conversation's button is hidden there, and its keys do nothing. Such a page shows no aside and no bar either | 2026-12-29      |
-| S82 | `lib/tasks.js` (`taskStates`, `taskBadge`)                                                | Dead: no module and no test imports it                                                                           | not yet         |
-| S83 | `badgeOf` and `who`                                                                       | Dead: no module and no test imports them; `taskBadge` (S82) alone calls `badgeOf`                                | not yet         |
+| S82 | `lib/tasks.js` (`taskStates`, `taskBadge`)                                                | Dead: no module and no test imports it                                                                           | 2026-12-30      |
+| S83 | `badgeOf` and `who`                                                                       | Dead: no module and no test imports them; `taskBadge` (S82) alone calls `badgeOf`                                | 2026-12-30      |
 
 ## Shell
 
@@ -150,10 +150,10 @@ Until a row here has a dated yes its function stays, and the slice that would re
 
 ### Dead code
 
-| #   | Function                                   | Fate  | In the new design                                                                 | Slice | Where today                     |
-| --- | ------------------------------------------ | ----- | --------------------------------------------------------------------------------- | ----- | ------------------------------- |
-| S82 | `lib/tasks.js` (`taskStates`, `taskBadge`) | Drop? | Dead: no module and no test imports it                                            | Audit | `lib/tasks.js`                  |
-| S83 | `badgeOf` and `who`                        | Drop? | Dead: no module and no test imports them; `taskBadge` (S82) alone calls `badgeOf` | Audit | `lib/tasks.js`, `lib/format.js` |
+| #   | Function                                   | Fate    | In the new design                                                                   | Slice | Where today |
+| --- | ------------------------------------------ | ------- | ----------------------------------------------------------------------------------- | ----- | ----------- |
+| S82 | `lib/tasks.js` (`taskStates`, `taskBadge`) | Dropped | Dead: no module and no test imported it                                             | Audit | –           |
+| S83 | `badgeOf` and `who`                        | Dropped | Dead: no module and no test imported them; `taskBadge` (S82) alone called `badgeOf` | Audit | –           |
 
 ## Home and repositories
 
