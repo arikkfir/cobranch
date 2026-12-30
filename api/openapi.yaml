@@ -1182,9 +1182,10 @@ paths:
       summary: >-
         How the organization's work stands, and what it did over a period of days in a time zone: its members,
         repositories and agents, its open issues and those opened in the period, its Ready and Blocked branches, its
-        agents at work and tasks queued, the period's totals and each of its days, and each repository's share. Takes
-        org.read. Branches, repositories and issues are those the viewer reads, and a viewer who reads no issues gets no
-        count of them; the days count every task and job run of the organization, as its usage counts every repository.
+        agents at work and tasks queued, the period's totals and each of its days, how its tasks ended, and the shares of
+        each repository, of each agent and of the ten jobs that ran longest. Takes org.read. Branches, repositories,
+        their jobs and agents, and issues are those the viewer reads, and a viewer who reads no issues gets no count of
+        them; the days count every task and job run of the organization, as its usage counts every repository.
         With If-None-Match and wait, it waits up to wait seconds for the figures to change before it answers 304, so a
         client follows the figures by asking again with the answer's ETag.
       parameters:
