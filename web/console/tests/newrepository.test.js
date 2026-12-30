@@ -54,7 +54,7 @@ test("the form stands over the list, in place of what leads to it", async (t) =>
   assert.deepEqual([allowed(() => true), allowed(() => false)], [true, false]);
 });
 
-test("a repository is made private and opens, and one to be public once its maker confirmed that, or left it", async (t) => {
+test("a repository is made private and opens, under the dialog that makes public one to be so", async (t) => {
   await t.test("private", async () => {
     await draw();
     await create("billing", " Invoices ");
@@ -67,9 +67,9 @@ test("a repository is made private and opens, and one to be public once its make
     opened = [];
     await create("billing");
     const dialog = document.querySelectorAll("dialog").at(-1);
-    assert.deepEqual([dialog.querySelector("h2").textContent, opened], ["Make billing public?", []]);
+    assert.deepEqual([dialog.querySelector("h2").textContent, opened], ["Make billing public?", ["/acme/billing"]]);
     dialog.close();
-    assert.deepEqual(opened, ["/acme/billing"]);
+    assert.deepEqual(opened, ["/acme/billing"], "the dialog closes over the repository, and moves nobody");
   });
 });
 
@@ -101,16 +101,17 @@ test("public is offered in a public organization where the installation allows i
 test("the form stays as the list draws again", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const done = async (millis = 0) => { t.mock.timers.tick(millis); for (let i = 0; i < 40; i++) await Promise.resolve(); };
-  await draw();
+  await draw({ ...acme, visibility: "public" });
   await done();
-  const form = main.querySelector("form");
-  field("slug").value = "billing";
-  field("slug").focus();
+  // The page waits to draw again while a name is typed (lib/live.js drawAgain), so what it may lose is a choice and the focus.
+  const form = main.querySelector("form"), open = segments()[1];
+  open.click();
+  open.focus();
   Object.assign(answers, listed("api", "web"));
   assert.ok(change(repos), "a read waits for the list to change");
   await done();
   await done(250);
-  assert.deepEqual([main.querySelectorAll(".rail-row").length, field("slug").value], [2, "billing"]);
+  assert.deepEqual([main.querySelectorAll(".rail-row").length, segments().map((el) => el.getAttribute("aria-pressed"))], [2, ["false", "true"]]);
   assert.ok(main.querySelector("form") === form, "the form is the one that was there");
-  assert.ok(document.activeElement === field("slug"), "the name keeps the focus");
+  assert.ok(document.activeElement === open, "the choice keeps the focus");
 });

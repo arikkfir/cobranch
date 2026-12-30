@@ -5,7 +5,7 @@ import { api } from "../../lib/api.js";
 import { h } from "../../lib/dom.js";
 import { readTagged } from "../../lib/live.js";
 import { publicAccessAllowed } from "../../lib/publication.js";
-import { go } from "../../lib/router.js";
+import { go, render } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
 import { iconButton, primaryButton, segmentedControl, showBusy, showReady } from "../../lib/ui/actions.js";
 import { failure, settingsCard } from "../../lib/ui/containers.js";
@@ -59,9 +59,10 @@ function newRepositoryForm(org, mayBePublic) {
       h("div", { class: "new-repository-end" }, create, h("p", {}, "You become its Maintainer. Next it shows you how to push, or you ask an agent to start it.")))));
 }
 
-// openMade opens repo, which was just made, and one to start public once its dialog closes, whether or not it turned public there.
+// openMade opens repo, which was just made, and for one to start public the dialog that makes it so over it. The repository is
+// there already, so its page stays however the dialog closes, and Back and a link in it lead where they say.
 function openMade(org, repo, visibility) {
-  const leave = () => go("/" + org.slug + "/" + repo.slug), path = "/orgs/" + org.slug + "/repos/" + repo.slug;
-  if (visibility !== "public") return leave();
-  makeRepositoryPublic({ org, repo, publish: async () => changeVisibility(path, "public", (await readTagged(path)).tag) }).addEventListener("close", leave);
+  const path = "/orgs/" + org.slug + "/repos/" + repo.slug;
+  go("/" + org.slug + "/" + repo.slug);
+  if (visibility === "public") makeRepositoryPublic({ org, repo, publish: async () => changeVisibility(path, "public", (await readTagged(path)).tag).then(render) });
 }
