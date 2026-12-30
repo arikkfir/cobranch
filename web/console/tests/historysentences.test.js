@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
-import { broughtWords, dayName, emptyWords, headingOf, isStop, liveOf, mainOpening, pathOpening, refOpening, rowOf, stopOf, unreadableWords } from "../public/assets/lib/sentences/history.js";
+import { broughtWords, dayName, emptyWords, headingOf, liveOf, mainOpening, pathOpening, refOpening, rowOf, stopOf, stopsOf, unreadableWords } from "../public/assets/lib/sentences/history.js";
 
 const now = new Date(), today = (hours, minutes = 0) => new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes).toISOString();
 const daysAgo = (dayCount, hours = 12) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayCount, hours).toISOString();
@@ -30,37 +30,60 @@ test("the name of a day", async (t) => {
   for (const { name, at, want } of cases) await t.test(name, () => assert.equal(dayName(at, evening), want));
 });
 
-test("which commits of main are stops of its line, and what each says", async (t) => {
-  const approvals = [{ by: noa, at: today(1) }, { by: arik, at: today(2) }];
+test("what a stop of main's line says", async (t) => {
+  const approvals = [{ by: noa, at: today(1) }, { by: arik, at: today(2) }], old = "2020-03-05T12:00:00Z";
   const cases = [
-    { name: "a branch, by the issue it was for", c: merge(today(3), { approvals }), title: "Rotate API keys", words: "Builder, approved by Noa Levi and Arik Kfir · 5 commits · merged today " + clock(3), broughtCount: 5 },
-    { name: "a branch of no issue, that nobody approved", c: merge(daysAgo(1, 18), { branch: { ...keys, issues: [] }, commitCount: 1 }), title: "keys", isCode: true, words: "Builder · 1 commit · merged yesterday " + clock(18), broughtCount: 1 },
-    { name: "a branch by someone since gone, that merged by a fast-forward", c: { ...merge(daysAgo(20)), parents: ["m0"], landing: { ...merge(daysAgo(20)).landing, by: undefined } }, title: "Rotate API keys", words: "Someone since gone · 5 commits · merged " + dateOf(daysAgo(20)), broughtCount: 5 },
-    { name: "a branch since deleted for good", c: merge(today(3), { branch: undefined }), title: "Merge branch 'keys'", words: "Builder · 5 commits · merged today " + clock(3), broughtCount: 5 },
-    { name: "a push of one commit", c: push(today(4)), title: "Turn the canary off", words: "Arik Kfir pushed it to main today " + clock(4), broughtCount: 0 },
-    { name: "a push of more", c: push(today(4), { commitCount: 3 }), title: "Turn the canary off", words: "Arik Kfir pushed 3 commits to main today " + clock(4), broughtCount: 3 },
-    { name: "one that the server doesn't tell the landing of", c: own(today(5)), title: "Compare hashes", words: "Noa Levi committed it today " + clock(5), broughtCount: 0 },
-    { name: "one that a push brought before its last", c: push(today(4), { commitSHA: "p2", commitCount: 3 }), title: undefined },
-    { name: "a merge that a push brought before its last", c: { ...merge(today(3), { branch: undefined, commitSHA: "p2" }) }, title: "Merge branch 'keys'", words: "Builder · 5 commits · merged today " + clock(3), broughtCount: 5 },
+    { name: "a branch, by the issue it was for", c: merge(today(3), { approvals }), title: "Rotate API keys", words: "Builder, approved by Noa Levi and Arik Kfir · 5 commits · merged today " + clock(3), canOpen: true },
+    { name: "a branch of no issue, that nobody approved", c: merge(daysAgo(1, 18), { branch: { ...keys, issues: [] }, commitCount: 1 }), title: "keys", isCode: true, words: "Builder · 1 commit · merged yesterday " + clock(18), canOpen: true },
+    { name: "a branch by someone since gone, that merged by a fast-forward", c: { ...merge(daysAgo(20)), parents: ["m0"], landing: { ...merge(daysAgo(20)).landing, by: undefined } }, title: "Rotate API keys", words: "Someone since gone · 5 commits · merged " + dateOf(daysAgo(20)), canOpen: true },
+    { name: "a branch since deleted for good", c: merge(today(3), { branch: undefined }), title: "Merge branch 'keys'", words: "Builder · 5 commits · merged today " + clock(3), canOpen: true },
+    { name: "a branch whose commits had all landed before", c: merge(today(3), { commitCount: 0 }), title: "Rotate API keys", words: "Builder · 0 commits · merged today " + clock(3), canOpen: false },
+    { name: "a push of one commit", c: push(today(4)), title: "Turn the canary off", words: "Arik Kfir pushed it to main today " + clock(4), canOpen: false },
+    { name: "a push of more", c: push(today(4), { commitCount: 3 }), title: "Turn the canary off", words: "Arik Kfir pushed 3 commits to main today " + clock(4), canOpen: true },
+    { name: "one that the server doesn't tell the landing of", c: own(today(5)), title: "Compare hashes", words: "Noa Levi committed it today " + clock(5), canOpen: false },
+    { name: "a branch that a push merged beside another", c: merge(today(3), { commitSHA: "p2" }), title: "Rotate API keys", words: "Builder · merged today " + clock(3), canOpen: true },
+    { name: "a merge that a push of a whole history held", c: { ...merge(old, { branch: undefined, commitSHA: "p2" }), author: wrote(noa, old), landing: { ...push(today(4)).landing, commitSHA: "p2", commitCount: 900 } }, title: "Merge branch 'keys'", words: "Noa Levi · merged " + dateOf(old), canOpen: false },
   ];
   for (const { name, c, title, isCode, ...want } of cases) {
     await t.test(name, () => {
-      assert.equal(isStop(c), title !== undefined);
-      if (title === undefined) return;
-      const said = stopOf(c, evening);
-      assert.deepEqual([said.title.words, said.title.isCode, said.words, said.broughtCount], [title, isCode, want.words, want.broughtCount]);
+      const said = stopOf(stopsOf([c])[0], evening);
+      assert.deepEqual([said.title.words, said.title.isCode, said.words, said.canOpen], [title, isCode, want.words, want.canOpen]);
     });
   }
 });
 
+test("which stops the commits of main make, and how many each brought", async (t) => {
+  // on is a commit of a line that came with push, as part of branch, first pushed to it unless it is that one's merge.
+  const uses = { id: "b2", number: 423, name: "uses", archived: true, issues: [] };
+  const on = (sha, push, { branch, isMerge = false, commitCount = 5 } = {}) => ({ sha, parents: isMerge ? ["x1", "x2"] : ["x1"], landing: push && { commitSHA: push, branch, commitCount } });
+  const cases = [
+    { name: "a branch each push", line: [on("m2", "m2", { branch: uses, isMerge: true, commitCount: 3 }), on("m1", "m1", { branch: keys, isMerge: true, commitCount: 2 })], want: ["m2: 3", "m1: 2"] },
+    { name: "commits pushed together", line: [on("p3", "p3", { commitCount: 3 }), on("p2", "p3"), on("p1", "p3"), on("q1", "q1", { commitCount: 1 })], want: ["p3 p2 p1: 3", "q1: 1"] },
+    { name: "a branch merged by a fast-forward, whose head merged main into it", line: [on("k4", "k4", { branch: keys, isMerge: true, commitCount: 4 }), on("k3", "k4", { branch: keys }), on("k2", "k4", { branch: keys, isMerge: true }), on("k1", "k4", { branch: keys }), on("m1", "m1", { branch: uses, isMerge: true, commitCount: 1 })], want: ["k4 k3 k2 k1: 4", "m1: 1"] },
+    { name: "a commit on top of a branch's merge, pushed with it", line: [on("d1", "d1", { commitCount: 3 }), on("m1", "d1", { branch: keys, isMerge: true })], want: ["d1: 1", "m1: some"] },
+    { name: "commits under a branch's merge, pushed with it", line: [on("m1", "m1", { branch: keys, isMerge: true }), on("e2", "m1"), on("e1", "m1"), on("q1", "q1", { commitCount: 1 })], want: ["m1: some", "e2 e1: 2", "q1: 1"] },
+    { name: "two branches that one push merged", line: [on("m2", "m2", { branch: uses, isMerge: true }), on("m1", "m2", { branch: keys, isMerge: true })], want: ["m2: some", "m1: some"] },
+    { name: "two branches that one push brought by a fast-forward", line: [on("u2", "u2", { branch: uses }), on("u1", "u2", { branch: uses }), on("k1", "u2", { branch: keys })], want: ["u2 u1: 2", "k1: 1"] },
+    { name: "a whole history, in one push", line: [on("p9", "p9", { commitCount: 900 }), on("m8", "p9", { isMerge: true }), on("m7", "p9", { isMerge: true }), on("p6", "p9"), on("p5", "p9")], want: ["p9: 1", "m8: some", "m7: some", "p6 p5: 2"] },
+    { name: "one that goes on in what isn't read yet", line: [on("p9", "p9", { commitCount: 900 }), on("m8", "p9", { isMerge: true }), on("p6", "p9"), on("p5", "p9")], hasMore: true, want: ["p9: 1", "m8: some", "p6 p5: some"] },
+    { name: "a push of which only the first are read", line: [on("p9", "p9", { commitCount: 40 }), on("p8", "p9")], hasMore: true, want: ["p9 p8: 40"] },
+    { name: "commits that the server doesn't tell the landing of", line: [on("c2"), on("c1")], want: ["c2: 1", "c1: 1"] },
+    { name: "none", line: [], want: [] },
+  ];
+  for (const { name, line, hasMore, want } of cases) {
+    await t.test(name, () => assert.deepEqual(stopsOf(line, hasMore).map(({ lineCommits, commitCount }) => lineCommits.map(({ sha }) => sha).join(" ") + ": " + (commitCount ?? "some")), want));
+  }
+});
+
 test("since when each stop is live", async (t) => {
-  const stops = (...lives) => lives.map((liveSince, i) => (i % 2 ? push(today(1), { liveSince }, { sha: "p" + i + "aaaaaaaa" }) : merge(today(1), { liveSince, branch: { ...keys, number: 420 - i } })));
+  const stops = (...lives) => lives.map((liveSince, i) => (i % 2 && liveSince ? push(today(1), { liveSince }, { sha: "p" + i + "aaaaaaaa" }) : merge(today(1), { liveSince, branch: { ...keys, number: 420 - i } })));
   const cases = [
     { name: "nobody recorded a delivery", stops: stops(undefined, undefined), want: [null, null] },
     { name: "the newest", stops: stops(today(3)), want: ["Live since " + clock(3)] },
     { name: "two of them wait, over one that is live and one that was", stops: stops(undefined, undefined, today(3), today(2)), want: ["Not live yet", "Not live yet", "Live since " + clock(3), "Was live " + clock(2) + " to " + clock(3)] },
     { name: "one went live with the next, a merge or a push", stops: stops(today(3), today(3), today(2), today(1), today(1)), want: ["Live since " + clock(3), "Went live with #420", "Was live " + clock(2) + " to " + clock(3), "Was live " + clock(1) + " to " + clock(2), "Went live with p3aaaaa"] },
     { name: "another day", stops: stops(today(3), daysAgo(4)), want: ["Live since " + clock(3), "Was live"] },
+    { name: "a push to main, of which nobody records it, over one that is live", stops: [push(today(4)), ...stops(today(3))], want: [null, "Live since " + clock(3)] },
     { name: "one without a record under one that has it", stops: stops(today(3), undefined), want: ["Live since " + clock(3), null] },
   ];
   for (const { name, stops: listed, want } of cases) {
@@ -73,7 +96,7 @@ test("since when each stop is live", async (t) => {
 });
 
 test("what main opens with", async (t) => {
-  const weekday = (dayCount) => new Date(daysAgo(dayCount)).toLocaleDateString("en", { weekday: "long" });
+  const weekday = (dayCount) => new Date(daysAgo(dayCount)).toLocaleDateString(undefined, { weekday: "long" });
   const landed = (at, by = builder, extra = {}) => merge(at, { by, ...extra });
   const cases = [
     { name: "some landed today, all by agents", stops: [landed(today(0, 2)), landed(today(0, 1))], want: "Two branches landed today. All by agents." },
@@ -114,6 +137,7 @@ test("what a commit's row says", async (t) => {
     { name: "one of yesterday", c: own(daysAgo(1)), title: "Compare hashes", whole: "fix(keys): compare hashes", words: "committed yesterday " + clock(12) },
     { name: "an older one", c: own(past(2)), title: "Compare hashes", whole: "fix(keys): compare hashes", words: "committed " + dateOf(past(2)) },
     { name: "the merge that landed a branch", c: merge(today(3)), title: "Rotate API keys", whole: "Merge branch 'keys'", words: "merged #419 today " + clock(3) },
+    { name: "main merged into the branch that then merged by a fast-forward", c: { ...merge(past(2)), message: "Merge main into keys", branch: keys }, title: "Merge main into keys", whole: "Merge main into keys", words: "merged " + dateOf(past(2)) },
     { name: "a merge on a branch", c: own(past(2), { parents: ["c0", "m1"], message: "Merge main into keys" }), title: "Merge main into keys", whole: "Merge main into keys", words: "merged " + dateOf(past(2)) },
     { name: "a merge of three", c: own(past(2), { parents: ["c0", "m1", "x1"], message: "Merge both" }), title: "Merge both", whole: "Merge both", words: "merged " + dateOf(past(2)) + " · 3 parents" },
     { name: "the head of a branch that merged by a fast-forward", c: { ...own(past(2)), landing: { ...merge(today(3)).landing, commitSHA: "c1c1c1c1c1" } }, title: "Compare hashes", whole: "fix(keys): compare hashes", words: "committed " + dateOf(past(2)) },
@@ -137,7 +161,7 @@ test("what stands over the commits", async (t) => {
     { name: "none", list: "every", query: "rotatte", totalCount: 0, want: ["Commits that say “rotatte”", ""] },
   ];
   for (const { name, list, want, ref = "main", ...options } of cases) await t.test(name, () => { const { title, note } = headingOf(list, { ref, ...options }); assert.deepEqual([read(title), read(note)], want); });
-  assert.deepEqual([broughtWords(30, 212), broughtWords(0, 5), broughtWords(0, 1)], ["The last 30 of its 212 commits.", "It brought 5 commits.", "It brought 1 commit."]);
+  assert.deepEqual([broughtWords(30, 212), broughtWords(30), broughtWords(0, 5), broughtWords(0, 1)], ["The last 30 of its 212 commits.", "The last 30 of its commits.", "It brought 5 commits.", "It brought 1 commit."]);
 });
 
 test("why no commit shows", async (t) => {

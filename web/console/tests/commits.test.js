@@ -133,6 +133,29 @@ test("a stop opens to the commits that it brought", async (t) => {
       assert.deepEqual([redrawn.words(".brought-commit-title"), redrawn.all("[aria-expanded]").map((el) => el.getAttribute("aria-expanded"))], [titles, ["true"]]);
     });
   }
+  // One push brings all of these to main: its landing names its last commit, and counts them all.
+  const by = (sha, commitCount, branch) => ({ landing: { ...landing, commitSHA: sha.repeat(20), commitCount, branch } }), full = (sha) => sha.repeat(20);
+  const u1 = commit("u1", "feat: use it", 2), keysHead = commit("k1", "docs(keys): design it", 3);
+  const keysMerge = commit("m1", "Merge branch 'keys'", 1, { parents: [full("m0"), full("k1")] }), usesMerge = commit("m2", "Merge branch 'uses'", 1, { parents: [full("m1"), full("u1")] }), above = commit("d1", "Tidy up", 1, { parents: [full("m1")] });
+  const caught = commit("k9", "Merge main into keys", 1, { parents: [full("k1"), full("m0")], branch: keys }), whole = Array.from({ length: 30 }, (_, i) => commit("k" + i, "Step " + i, 3, by("m2", 40, keys)));
+  const together = [
+    { name: "a commit on top of a branch's merge", line: [{ ...above, ...by("d1", 2) }, { ...keysMerge, ...by("d1", 2, keys) }], others: { [full("k1")]: listed([{ ...keysHead, ...by("d1", 2, keys) }, pushed]) }, opened: { "Rotate API keys": [["docs(keys): design it"], []] } },
+    { name: "two branches' merges", line: [{ ...usesMerge, ...by("m2", 2, uses) }, { ...keysMerge, ...by("m2", 2, keys) }], others: { [full("u1")]: listed([{ ...u1, ...by("m2", 2, uses) }, { ...keysHead, ...by("m2", 2, keys) }, pushed]), [full("k1")]: listed([{ ...keysHead, ...by("m2", 2, keys) }, pushed]) }, opened: { uses: [["feat: use it"], []], "Rotate API keys": [["docs(keys): design it"], []] } },
+    { name: "a branch's merge of more than a page beside another's", line: [{ ...usesMerge, ...by("m2", 41, uses) }, { ...keysMerge, ...by("m2", 41, keys) }], others: { [full("u1")]: listed([{ ...u1, ...by("m2", 41, uses) }, pushed]), [full("k1")]: listed(whole, { next: "cursor=2" }) }, opened: { uses: [["feat: use it"], []], "Rotate API keys": [whole.map(({ message }) => message).toReversed(), ["The last 30 of its commits.See them all"]] } },
+    { name: "a branch that merged main, by a fast-forward", line: [{ ...caught, ...by("k9", 2, keys) }, { ...keysHead, ...by("k9", 2, keys) }], others: { [full("m0")]: listed([pushed]), [full("k9")]: listed([{ ...caught, ...by("k9", 2, keys) }, { ...keysHead, ...by("k9", 2, keys) }, pushed]) }, opened: { "Rotate API keys": [["docs(keys): design it", "Merge main into keys"], []] } },
+  ];
+  for (const { name, line, others, opened } of together) {
+    await t.test(name, async () => {
+      const { all, words } = await pageOf({ "ref=main&parents=first": listed([...line, pushed]), ...Object.fromEntries(Object.entries(others).map(([sha, answer]) => [`ref=${sha}&parents=first`, answer])) });
+      const titles = all("button.merge-stop-name");
+      assert.deepEqual(titles.map((el) => el.textContent), Object.keys(opened));
+      for (const el of titles) {
+        await pressed(el);
+        assert.deepEqual([words(".brought-commit-title"), words(".brought-note")], opened[el.textContent]);
+        await pressed(el);
+      }
+    });
+  }
   await t.test("a push of one commit leads to it", async () => {
     const { all } = await pageOf(main), [, title] = all(".merge-stop-name");
     assert.deepEqual([title.tagName, title.getAttribute("href")], ["A", "/acme/web/commit/" + pushed.sha]);
@@ -147,6 +170,15 @@ test("older commits go under those shown, which the page then stops following", 
   assert.deepEqual(words(".merge-stop-title"), ["Rotate API keys", "Start", "Before it"]);
   assert.deepEqual([more.hidden, followed.length], [true, 1]);
   assert.equal(page.querySelectorAll(".merge-stops").length, 1);
+});
+
+test("older commits that came with the last stop's push correct what it says", async () => {
+  const beside = (c, branch) => ({ ...c, landing: { ...landing, branch, commitCount: 5 } }), second = commit("m8", "Merge branch 'uses'", 1, { parents: ["m0", "u2"] });
+  const { all, words } = await pageOf({ "ref=main&parents=first": listed([beside(merged, keys)], { next: "cursor=2" }), "cursor=2": listed([beside(second, uses), pushed]) });
+  assert.match(words(".merge-stop-by")[0], / · 5 commits · /);
+  await pressed(all("button").find((el) => el.textContent === "Older merges"));
+  assert.deepEqual(words(".merge-stop-title"), ["Rotate API keys", "uses", "Start"]);
+  assert.deepEqual(words(".merge-stop-by").filter((by) => by.includes("5 commits")), []);
 });
 
 test("a filter reads the commits that say it once its writer pauses, keeps it in the address, and goes again", async () => {

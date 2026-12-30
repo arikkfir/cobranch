@@ -11,7 +11,7 @@ import { shortSHA, whenExactly } from "../../lib/format.js";
 import { author, authorParts } from "../../lib/principal.js";
 import { go } from "../../lib/router.js";
 import { branchOf } from "../../lib/sentences/commit.js";
-import { broughtWords, dayName, emptyWords, headingOf, isStop, liveOf, mainOpening, pathOpening, refOpening, rowOf, stopOf, unreadableWords } from "../../lib/sentences/history.js";
+import { broughtWords, dayName, emptyWords, headingOf, isSameBranch, isSamePush, liveOf, mainOpening, pathOpening, refOpening, rowOf, stopOf, stopsOf, unreadableWords } from "../../lib/sentences/history.js";
 import { base, follows } from "../../lib/state.js";
 import { ghostButton, link, secondaryButton, segmentedControl, showBusy, showReady, tiles } from "../../lib/ui/actions.js";
 import { broughtCommit, broughtCommits, broughtNote, commitDay, commitDays, commitGraph, commitRow, commitRows, mergeStop, mergeStops, openMergeStop, openStopKeys, roomForLanes } from "../../lib/ui/code.js";
@@ -108,7 +108,7 @@ function commitsReader(path, ref, file) {
 async function readOpening(reader, { ref, file, isMain, isCommit, branch }, asked) {
   const sentence = ({ data: { total, commits: [last] } }) => (file ? last && pathOpening(file, { totalCount: total, last }) : refOpening(ref, { isCommit, aheadCount: isMain ? undefined : branch?.ahead, totalCount: total, last }));
   if (isMain) {
-    const first = await reader.page("first"), opening = mainOpening(first.data.commits.filter(isStop), Boolean(first.next));
+    const first = await reader.page("first"), opening = mainOpening(stopsOf(first.data.commits).map(({ commit }) => commit), Boolean(first.next));
     if (asked !== "all" && (opening || asked === "first")) return { list: "merges", first, opening: opening ?? sentence(first) };
     const every = await reader.page("all");
     return { list: !reader.isGitless() ? "every" : opening ? "merges" : "first", first: every, opening: opening ?? sentence(every) };
@@ -128,7 +128,7 @@ async function commitList(ctx, shown, reader, start, follow) {
   const add = (page) => {
     next = page.next;
     older.hidden = !next;
-    return view.add(page.data.commits);
+    return view.add(page.data.commits, Boolean(next));
   };
   const filter = searchField("Filter commits", (words) => {
     clearTimeout(typing);
@@ -157,7 +157,7 @@ async function commitList(ctx, shown, reader, start, follow) {
       return listed.replaceChildren(noCommits(why, clear));
     }
     if (drawing !== generation) return;
-    const { commits, total } = page.data, heading = headingOf(start.list, { ref: shown.ref, query, totalCount: total, isOnlyMerges: commits.filter(isStop).every(({ landing }) => landing?.branch) });
+    const { commits, total } = page.data, heading = headingOf(start.list, { ref: shown.ref, query, totalCount: total, isOnlyMerges: stopsOf(commits).every(({ commit }) => commit.landing?.branch) });
     title.replaceChildren(...partsOf(heading.title));
     note.replaceChildren(...partsOf(heading.note));
     parents.hidden = Boolean(query || shown.file) || reader.isGitless();
@@ -211,26 +211,30 @@ function commitRowOf(at, c, shownBranch, graph) {
     marks: annotationIcons(c.annotations), sha: shaLink(at, c.sha), copy: copyIcon(c.sha, "Copy the commit’s SHA") });
 }
 
-// mergesView lists the commits of main that are stops of its line. Those that were open in the page that this one is drawn
-// in place of open again.
+// mergesView lists the commits of main as the stops of its line. Those that were open in the page that this one is drawn in
+// place of open again.
 function mergesView(ctx) {
-  const el = mergeStops({ "aria-label": "What landed on main, the newest first" }), stops = [];
+  const el = mergeStops({ "aria-label": "What landed on main, the newest first" }), line = [], drawn = [];
   const openKeys = new Set(ctx.again ? openStopKeys(document) : []);
-  const add = (commits) => {
-    const added = commits.filter(isStop), from = stops.push(...added) - added.length, lives = liveOf(stops).slice(from);
-    const drawn = added.map((c, i) => mergeStopOf(ctx, c, lives[i]));
-    el.append(...drawn.map((stop) => stop.el));
-    return Promise.all(drawn.filter((_, i) => openKeys.delete(added[i].sha)).map(({ open }) => open()));
+  // add shows the stops of commits under those drawn, whose last is drawn again where commits tell how much it brought.
+  const add = (commits, hasMore) => {
+    line.push(...commits);
+    const stops = stopsOf(line, hasMore), lives = liveOf(stops.map(({ commit }) => commit)), last = drawn.at(-1);
+    if (last && last.commitCount !== stops[drawn.length - 1].commitCount) drawn.pop().el.remove();
+    const added = stops.slice(drawn.length).map((stop, i) => ({ ...stop, ...mergeStopOf(ctx, stop, lives[drawn.length + i]) }));
+    drawn.push(...added);
+    el.append(...added.map((stop) => stop.el));
+    return Promise.all(added.filter(({ commit }) => openKeys.delete(commit.sha)).map(({ open }) => open()));
   };
   return { el, add };
 }
 
-// mergeStopOf is the stop of commit c on main's line: el, with since when it is live, and open(), which shows the commits
-// that it brought, as a press does, and a second one hides.
-function mergeStopOf({ path, at }, c, live) {
-  const { title, words, broughtCount } = stopOf(c), b = c.landing?.branch;
+// mergeStopOf draws a stop of main's line (stopsOf): el, with since when it is live, and open(), which shows the commits that
+// it brought, as a press does, and a second one hides.
+function mergeStopOf({ path, at }, stop, live) {
+  const { commit: c } = stop, { title, words, canOpen } = stopOf(stop), b = c.landing?.branch;
   let brought, isOpen = false;
-  const read = () => (brought ??= readBrought(path, c)).then((commits) => broughtList(at, c, commits, broughtCount),
+  const read = () => (brought ??= readBrought(path, stop)).then((found) => broughtList(at, found),
     () => { brought = null; return broughtNote("Its commits couldn’t be read.", secondaryButton("Try again", { size: "s", onclick: open }), "triangle-alert"); });
   const open = async () => {
     isOpen = true;
@@ -242,16 +246,24 @@ function mergeStopOf({ path, at }, c, live) {
   const el = mergeStop({ key: c.sha, isMerge: Boolean(b) || c.parents.length > 1, title: title.words, isCode: title.isCode, href: at.commit(c.sha), by: words, marks: annotationIcons(c.annotations),
     branch: b ? h("a", { href: b.archived ? at.archived(b.id) : at.branchPage(b.name), "data-nav": "" }, "#" + b.number + (title.isCode ? "" : " " + b.name)) : null,
     chip: live ? pill(live.words, { tone: live.isLive ? "success" : "neutral", glyph: "rocket", title: live.whole }) : null,
-    sha: shaLink(at, c.sha), copy: copyIcon(c.sha, "Copy the commit’s SHA"), toggle: broughtCount ? () => (isOpen ? close() : open()) : undefined });
+    sha: shaLink(at, c.sha), copy: copyIcon(c.sha, "Copy the commit’s SHA"), toggle: canOpen ? () => (isOpen ? close() : open()) : undefined });
   return { el, open };
 }
 
-// readBrought reads the commits that came to main with commit c, the last of them first: along the first parents of the
-// branch it merged, or its own, where a push brought it.
-const readBrought = (path, c) => api("GET", path + "/commits?" + new URLSearchParams({ ref: c.parents[1] ?? c.sha, parents: "first" })).then(({ commits }) => commits.filter(({ landing }) => landing?.commitSHA === c.sha));
+// readBrought reads the commits that a stop brought, the last of them first, as { commits, ref, allCount, isAll }: from the
+// history of ref, along first parents, the branch that it merged, or itself, where none came from there, as when the branch
+// merged by a fast-forward. isAll says that no more of its allCount commits are to be read.
+async function readBrought(path, stop) {
+  const { commit: c, isWholePush, commitCount: allCount } = stop;
+  const readFrom = async (ref, own) => {
+    const { data, next } = await apiPage(path + "/commits?" + new URLSearchParams({ ref, parents: "first" })), commits = own(data.commits);
+    return { commits, ref, allCount, isAll: allCount === undefined ? !next || commits.length < data.commits.length : commits.length >= allCount };
+  };
+  const merged = c.parents.length > 1 ? await readFrom(c.parents[1], (commits) => commits.filter((other) => isSamePush(c, other) && (isWholePush || isSameBranch(c, other)))) : null;
+  return merged?.commits.length ? merged : readFrom(c.sha, (commits) => stopsOf(commits)[0].lineCommits);
+}
 
-// broughtList are commits, those that stop c brought, in the order they were made, and under them where all allCount are,
-// if there are more.
-const broughtList = (at, c, commits, allCount) => [broughtCommits(commits.toReversed().map((brought) => broughtCommit({ title: brought.message.split("\n")[0], href: at.commit(brought.sha), by: author(brought.author),
-  marks: annotationIcons(brought.annotations), sha: shaLink(at, brought.sha) }))),
-commits.length < allCount ? broughtNote(broughtWords(commits.length, allCount), link("See them all", at.history(c.parents[1] ?? c.sha), { "data-nav": "" })) : null];
+// broughtList are the commits that a stop brought, in the order they were made, and under them where the others are.
+const broughtList = (at, { commits, ref, allCount, isAll }) => [broughtCommits(commits.toReversed().map((c) => broughtCommit({ title: c.message.split("\n")[0], href: at.commit(c.sha), by: author(c.author),
+  marks: annotationIcons(c.annotations), sha: shaLink(at, c.sha) }))),
+isAll ? null : broughtNote(broughtWords(commits.length, allCount), link("See them all", at.history(ref), { "data-nav": "" }))];

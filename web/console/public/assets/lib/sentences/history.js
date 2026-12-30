@@ -29,36 +29,60 @@ const actorName = (actor) => actor?.displayName ?? "Someone since gone";
 // isLanding says whether commit c is the one that main came to as its branch landed.
 export const isLanding = ({ sha, landing }) => landing?.commitSHA === sha;
 
-// isStop says whether commit c, on main's line, is a stop of it. One that a push brought beside others is no stop, but part of
-// the last one's, unless it merged a branch.
-export const isStop = (c) => !c.landing || isLanding(c) || c.parents.length > 1;
+const isMerge = ({ parents }) => parents.length > 1;
+
+// isSamePush says whether one push brought both commits to main.
+export const isSamePush = (a, b) => Boolean(a.landing) && a.landing.commitSHA === b.landing?.commitSHA;
+// isSameBranch says whether main holds both commits as the same branch's, or both as none's.
+export const isSameBranch = (a, b) => a.landing?.branch?.id === b.landing?.branch?.id;
+// isSameStop says whether older, the commit beneath newer on main's line, came with it: as another of the branch that a
+// fast-forward merged, or as one more commit of a push that merged none.
+const isSameStop = (newer, older) => isSamePush(newer, older) && isSameBranch(newer, older) && (Boolean(newer.landing.branch) || (!isMerge(newer) && !isMerge(older)));
+
+// stopsOf are the stops that commits make, main's along first parents, the newest first, of which hasMore are to be read. A
+// landing tells of a push, which may bring several branches, and commits beside them, each a stop of its own. So a stop is
+// lineCommits, those of the line that came together, whose newest is commit; isWholePush, whether nothing else came with its
+// push; and commitCount, how many commits it brought, or undefined where the line can't tell. The last one is taken for the
+// whole of its push until the commits beneath it say otherwise.
+export function stopsOf(commits, hasMore = false) {
+  const lines = [];
+  commits.forEach((c, i) => (i && isSameStop(commits[i - 1], c) ? lines.at(-1).push(c) : lines.push([c])));
+  return lines.map((lineCommits, i) => {
+    const [commit] = lineCommits, beneath = lines[i + 1]?.[0], isWholePush = isLanding(commit) && !(beneath && isSamePush(commit, beneath));
+    const isKnown = lineCommits.length > 1 || !isMerge(commit), isCut = hasMore && !beneath;
+    return { commit, lineCommits, isWholePush, commitCount: isWholePush ? commit.landing.commitCount : isKnown && !isCut ? lineCommits.length : undefined };
+  });
+}
 
 // landedTitle is what the branch that merge c brought was for: its first issue, or else its name.
 const landedTitle = ({ landing: { branch } }) => (branch.issues?.length ? { words: branch.issues[0].title } : { words: branch.name, isCode: true });
 const ownTitle = (c) => ({ words: capitalized(summaryOf(c)) });
 
-// stopOf is what a stop of main's line says of commit c: its title, { words, isCode }, who brought it, with what and when,
-// and broughtCount, how many commits came with it beside itself.
-export function stopOf(c, now = new Date()) {
-  const { landing, parents } = c, isMerge = parents.length > 1;
-  if (!landing) return { title: ownTitle(c), words: nameOf(c.author) + " committed it " + dayAndTime(c.committer.at, now), broughtCount: 0 };
-  const { by, branch, approvals, commitCount } = landing, when = dayAndTime(landing.at, now);
+// stopOf is what a stop of main's line says: its title, { words, isCode }, who brought it, with what and when, and canOpen,
+// whether it opens to the commits that it brought. A merge of no branch that Cobranch knows, which came with others, as in a
+// push of a whole history, doesn't: nothing tells its commits from theirs. Who made it, and when, is then its own to say.
+export function stopOf({ commit: c, isWholePush, commitCount }, now = new Date()) {
+  const { landing } = c, counted = commitCount === undefined ? null : inFigures(commitCount, "commit");
+  if (!landing) return { title: ownTitle(c), words: nameOf(c.author) + " committed it " + dayAndTime(c.committer.at, now), canOpen: false };
+  const { by, branch, approvals } = landing, when = dayAndTime(landing.at, now), said = (...parts) => parts.filter(Boolean).join(" · ");
   if (branch) {
     const approved = approvals.length ? ", approved by " + namesOf(approvals.map((a) => a.by)) : "";
-    return { title: landedTitle(c), words: [actorName(by) + approved, inFigures(commitCount, "commit"), "merged " + when].join(" · "), broughtCount: commitCount };
+    return { title: landedTitle(c), words: said(actorName(by) + approved, counted, "merged " + when), canOpen: commitCount !== 0 };
   }
-  if (isMerge) return { title: ownTitle(c), words: [actorName(by), inFigures(commitCount, "commit"), "merged " + when].join(" · "), broughtCount: commitCount };
-  return { title: ownTitle(c), words: actorName(by) + " pushed " + (commitCount > 1 ? inFigures(commitCount, "commit") : "it") + " to main " + when, broughtCount: commitCount > 1 ? commitCount : 0 };
+  if (isMerge(c) && !isWholePush) return { title: ownTitle(c), words: said(nameOf(c.author), "merged " + dayAndTime(c.committer.at, now)), canOpen: false };
+  if (isMerge(c)) return { title: ownTitle(c), words: said(actorName(by), counted, "merged " + when), canOpen: commitCount !== 0 };
+  return { title: ownTitle(c), words: actorName(by) + " pushed " + (commitCount === 1 ? "it" : counted ?? "commits") + " to main " + when, canOpen: commitCount !== 1 };
 }
 
-// liveOf is, for each of the stops, the newest first, since when it is live, as { words, isLive, whole }, or null where nobody
-// recorded that. Of those that went live together the newest holds what is live, until the next ones do.
+// liveOf is, for each of the stops, by its newest commit, the newest first, since when it is live, as { words, isLive, whole },
+// or null where nobody recorded that, as of a push that merged no branch. Of those that went live together the newest holds
+// what is live, until the next ones do.
 export function liveOf(stops, now = new Date()) {
   const isKnown = stops.some((c) => c.landing?.liveSince), named = ({ sha, landing }) => (landing.branch ? "#" + landing.branch.number : shortSHA(sha));
   let head = null;
   return stops.map((c) => {
     const since = c.landing?.liveSince;
-    if (!since) return isKnown && !head ? { words: "Not live yet" } : null;
+    if (!since) return isKnown && !head && c.landing?.branch ? { words: "Not live yet" } : null;
     const newer = head, until = newer?.landing.liveSince;
     if (until === since) return { words: "Went live with " + named(newer), whole: "Live since " + whenExactly(since) };
     head = c;
@@ -86,7 +110,7 @@ export function mainOpening(stops, hasMore, now = new Date()) {
   const said = (...sentences) => sentences.filter(Boolean).join(" ");
   if (recent.length < 2) return { lead: ["The last branch landed " + closed(fromNow(merges[0].landing.at))], rest: said(actorName(merges[0].landing.by) + " merged it.", live("It")) };
   const { at } = recent.at(-1).landing, dayCount = daysSince(at, now), isWhole = !hasMore || recent.length < merges.length;
-  const since = dayCount === 0 ? "today" : dayCount === 1 ? "since yesterday" : "since " + new Date(at).toLocaleDateString("en", { weekday: "long" });
+  const since = dayCount === 0 ? "today" : dayCount === 1 ? "since yesterday" : "since " + new Date(at).toLocaleDateString(undefined, { weekday: "long" });
   return { lead: [(isWhole ? opening(recent.length, "branch", "branches") : "The last " + inFigures(recent.length, "branch", "branches")) + " landed " + since + "."], rest: said(byWhom(recent), live("The newest")) };
 }
 
@@ -116,7 +140,7 @@ export function pathOpening(path, { totalCount, last }) {
 // rowOf is what commit c's row says: its title, { words, isCode, whole }, and what its author did, and when.
 export function rowOf(c, now = new Date()) {
   const [whole] = c.message.split("\n"), { landing, parents } = c;
-  if (isLanding(c) && landing.branch && parents.length > 1) return { title: { ...landedTitle(c), whole }, words: "merged #" + landing.branch.number + " " + dayAndTime(landing.at, now) };
+  if (isLanding(c) && landing.branch && isMerge(c) && c.branch?.id !== landing.branch.id) return { title: { ...landedTitle(c), whole }, words: "merged #" + landing.branch.number + " " + dayAndTime(landing.at, now) };
   return { title: { ...ownTitle(c), whole }, words: (parents.length > 1 ? "merged " : "committed ") + (isSameDay(c.committer.at, now) ? fromNow(c.committer.at) : dayAndTime(c.committer.at, now)) + (parents.length > 2 ? " · " + plural(parents.length, "parent") : "") };
 }
 
@@ -131,8 +155,9 @@ export function headingOf(list, { ref, query, totalCount, isOnlyMerges = false }
   return { title: ref === "main" ? ["Every commit of ", main] : ["Its commits"], note: [counted + (counted && list === "first" ? ", along its first parents" : "")] };
 }
 
-// broughtWords says how many of a stop's allCount commits show under it, the last ones, where that isn't all of them.
-export const broughtWords = (shownCount, allCount) => (shownCount ? "The last " + shownCount + " of its " : "It brought ") + inFigures(allCount, "commit") + ".";
+// broughtWords says how many of a stop's allCount commits show under it, the last ones, where that isn't all of them, or
+// where nobody knows how many they are.
+export const broughtWords = (shownCount, allCount) => (shownCount ? "The last " + shownCount + " of its " : "It brought ") + (allCount === undefined ? "commits" : inFigures(allCount, "commit")) + ".";
 
 // emptyWords is why no commit shows, as an Empty state says it: its icon's name, its title and its text, each words or
 // { code }. With query, no message says it; without file, a path, no push recorded a commit of ref.
