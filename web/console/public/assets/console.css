@@ -15,8 +15,7 @@ body {
   letter-spacing: var(--text-body-regular-tracking);
 }
 body.centered { display: grid; place-items: center; }
-/* Text outside the components: a title in the Title large text style, a muted paragraph and a muted line in Caption. */
-.display-title { margin: 0; font: var(--text-title-large-semibold); letter-spacing: var(--text-title-large-semibold-tracking); }
+/* Text outside the components: a muted paragraph, and a muted line in Caption. */
 .muted-paragraph { margin: 0; color: var(--color-fg-muted); }
 .caption { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); }
 code { font: var(--text-code-regular); letter-spacing: var(--text-code-regular-tracking); color: var(--color-fg-default); }

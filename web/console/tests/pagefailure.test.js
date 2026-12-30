@@ -77,7 +77,7 @@ test("a viewer whose session ended signs in", async (t) => {
       t.after(() => state.setConfig({ ...state.config, authURL: undefined }));
       Object.assign(statuses, fails);
       await moveTo(path);
-      assert.deepEqual([app.querySelector("h1").textContent, document.title], ["Sign in", "Sign in · Cobranch"]);
+      assert.deepEqual([app.querySelector("h1").textContent, document.title], ["Sign in to Cobranch", "Sign in · Cobranch"]);
       assert.equal(document.body.querySelector(".app-page-progress"), null, "the line of the move ends with it");
     });
   }

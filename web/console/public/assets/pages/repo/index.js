@@ -32,7 +32,7 @@ export default async ({ org, repo, root, path, at, can, follow }) => {
   try {
     read = await readDirectory(path, main.name, "");
   } catch (err) {
-    return [card({}, unreadable(err, repo, main.name, "", false))];
+    return [card({}, unreadable(err, repo, at, main.name, "", false))];
   }
   if (read.directory.readme) return [readmeCard(at, main.name, read, { leading: true })];
   return [card({}, noticeWith({ tone: "neutral", lead: icon("info"), title: "There is no README.md", text: "Once main has one, the repository opens on it." }),

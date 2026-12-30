@@ -18,6 +18,9 @@ import (
 // MaxDays is the most days an overview covers: a quarter, since it charts each of them.
 const MaxDays = 92
 
+// MaxJobs is the most jobs an overview names.
+const MaxJobs = 10
+
 // dateLayout is how a period's days are written: 2026-11-05.
 const dateLayout = "2006-01-02"
 
@@ -104,6 +107,14 @@ type Overview struct {
 	// job run, those the viewer doesn't see too, as an organization's usage counts every repository: they are the
 	// organization's money.
 	Days []Day
+	// Outcomes counts how the tasks that Totals counts stand now.
+	Outcomes agents.TaskOutcomes
+	// ByAgent lists the organization's agents that did anything in the period, but those declared by a repository the
+	// viewer doesn't read, the busiest first, each with its share.
+	ByAgent []AgentFigures
+	// ByJob lists the MaxJobs jobs of the repositories the viewer reads whose runs took the most minutes in the period,
+	// the longest first.
+	ByJob []JobFigures
 	// ByRepository lists the repositories the viewer reads that saw anything in the period, costliest first, each
 	// with its share.
 	ByRepository []RepositoryFigures
@@ -128,6 +139,23 @@ type Figures struct {
 type Day struct {
 	Date time.Time
 	Figures
+}
+
+// AgentFigures is what one of an organization's agents did over a period: its tasks queued, and what its tasks' calls
+// cost.
+type AgentFigures struct {
+	Agent     agents.Principal
+	TaskCount int64
+	Spend     agents.USD
+}
+
+// JobFigures is what one of a repository's jobs took over a period: its runs that ended, and the minutes they ran, each
+// rounded up to a minute.
+type JobFigures struct {
+	RepoSlug string
+	Name     string
+	Minutes  int64
+	RunCount int64
 }
 
 // RepositoryFigures is what happened in one of an organization's repositories over a period: the commits first pushed

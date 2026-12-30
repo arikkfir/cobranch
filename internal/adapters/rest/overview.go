@@ -9,10 +9,12 @@ import (
 	"cobranch.dev/internal/services/overview"
 )
 
-// Overview is the service of an organization's figures, as the API uses it.
+// Overview is the service of an organization's figures and of its settings' summary, as the API uses it.
 type Overview interface {
 	Overview(ctx context.Context, v overview.Viewer, orgID uuid.UUID, p overview.Period) (overview.Overview, error)
 	FollowOverview(ctx context.Context, v overview.Viewer, orgID uuid.UUID, p overview.Period) (<-chan overview.Overview, error)
+	SettingsSummary(ctx context.Context, v overview.Viewer, orgID uuid.UUID) (overview.SettingsSummary, error)
+	FollowSettingsSummary(ctx context.Context, v overview.Viewer, orgID uuid.UUID) (<-chan overview.SettingsSummary, error)
 }
 
 // GetOrganizationOverview answers how the organization's work stands and what it did over a span of days in a time
@@ -56,6 +58,13 @@ func organizationOverview(o overview.Overview) OrganizationOverview {
 		ByRepository: mapAll(o.ByRepository, func(r overview.RepositoryFigures) OverviewRepository {
 			return OverviewRepository{Repository: r.RepoSlug, Commits: r.CommitCount, Merged: r.MergedBranchCount, Tasks: r.TaskCount, SpentUSD: usd(r.Spend),
 				JobMinutes: r.JobMinutes, Jobs: r.JobRunCount}
+		}),
+		Outcomes: taskOutcomes(o.Outcomes),
+		ByAgent: mapAll(o.ByAgent, func(f overview.AgentFigures) OverviewAgent {
+			return OverviewAgent{Agent: *agentPrincipal(&f.Agent), Tasks: f.TaskCount, SpentUSD: usd(f.Spend)}
+		}),
+		ByJob: mapAll(o.ByJob, func(j overview.JobFigures) OverviewJob {
+			return OverviewJob{Repository: j.RepoSlug, Name: j.Name, JobMinutes: j.Minutes, Jobs: j.RunCount}
 		})}
 	if o.Issues != nil {
 		out.Issues = &OverviewIssues{OpenCount: o.Issues.OpenCount, OpenedCount: o.Issues.OpenedCount}

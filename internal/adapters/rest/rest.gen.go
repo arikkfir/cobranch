@@ -2240,6 +2240,30 @@ func (e MirrorPlanChangeAction) Valid() bool {
 	}
 }
 
+// Defines values for NearestLimitResource.
+const (
+	LimitedArtifacts    NearestLimitResource = "artifacts"
+	LimitedGitData      NearestLimitResource = "gitData"
+	LimitedRepositories NearestLimitResource = "repositories"
+	LimitedRunArtifacts NearestLimitResource = "runArtifacts"
+)
+
+// Valid indicates whether the value is a known member of the NearestLimitResource enum.
+func (e NearestLimitResource) Valid() bool {
+	switch e {
+	case LimitedArtifacts:
+		return true
+	case LimitedGitData:
+		return true
+	case LimitedRepositories:
+		return true
+	case LimitedRunArtifacts:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NewMirrorHost.
 const (
 	NewMirrorHostGit    NewMirrorHost = "git"
@@ -3488,6 +3512,15 @@ type APIKeySecret struct {
 	RevokedAt  *time.Time         `json:"revokedAt,omitempty"`
 }
 
+// APIKeysSummary An organization's API keys.
+type APIKeysSummary struct {
+	// ApiKeyCount Its API keys.
+	ApiKeyCount int64 `json:"apiKeyCount"`
+
+	// UnusedAPIKeyCount Those with a secret that still works, though none of theirs was ever used.
+	UnusedAPIKeyCount int64 `json:"unusedAPIKeyCount"`
+}
+
 // Activity One thing that happened in one of an organization's repositories: who did it, the app they did it through if they let one act as them, when and what. A push names the refs it moved and how many commits it brought; a merge the branches whose heads it brought into main; a review its commit, verdict and the live branch at it; an archived branch deleted for good the name and head it had; a delivery its commit and itself; a mirror that drifted or began to fail its mirror, which is also who did it. A push that restored an archived branch names it.
 type Activity struct {
 	// Actor Who did something, by its principal; a principal deleted since keeps only its ID.
@@ -3711,7 +3744,7 @@ type AgentSecrets struct {
 
 // AgentSpend What one of an organization's agents spent in a month, with the model it runs on and the cap it puts on each task now.
 type AgentSpend struct {
-	// Active Those of them still queued, running or waiting.
+	// Active Those of them still queued, running or waiting, as outcomes says too.
 	Active int64 `json:"active"`
 
 	// Agent Who is behind a commit's author or committer, a push, an annotation, a review, a merge or a deletion, who an issue is assigned to, created it or changed it, and the agent of a review task; absent from a person until the push worker maps their email, and from the rest once its principal is gone.
@@ -3723,11 +3756,14 @@ type AgentSpend struct {
 	// CostliestTask The task of an agent's queued in the month that spent most in all, of those the viewer sees.
 	CostliestTask *TaskCost `json:"costliestTask,omitempty"`
 
-	// FailedOnCap Those of them that failed having spent its cap.
+	// FailedOnCap Those of them that failed having spent its cap, as outcomes says too.
 	FailedOnCap int64 `json:"failedOnCap"`
 
 	// Model The model it runs on; absent while it runs on none.
 	Model *string `json:"model,omitempty"`
+
+	// Outcomes How those tasks stand now.
+	Outcomes TaskOutcomes `json:"outcomes"`
 
 	// Provider The model provider it runs on; absent while it runs on none.
 	Provider *string `json:"provider,omitempty"`
@@ -3737,6 +3773,12 @@ type AgentSpend struct {
 
 	// Tasks Its tasks queued in the month.
 	Tasks int64 `json:"tasks"`
+}
+
+// AgentsSummary An organization's agents.
+type AgentsSummary struct {
+	// AgentCount Its agents, its repositories' included and those no longer declared left out.
+	AgentCount int64 `json:"agentCount"`
 }
 
 // Annotation A principal's verdict on a commit, such as ci/build passing. It belongs to the commit, so every branch at that commit shows it; a commit holds at most one of each name, which only its principal changes.
@@ -4559,6 +4601,12 @@ type ConnectedApp struct {
 // ConnectedAppAccess read for reading alone; write for reading and writing; administer for running the installation too, which only an administrator gives.
 type ConnectedAppAccess string
 
+// ConnectedAppsSummary The apps an organization's members let act as them in it.
+type ConnectedAppsSummary struct {
+	// AppCount The apps, each once however many members connected it.
+	AppCount int64 `json:"appCount"`
+}
+
 // DeletedBranch The latest deletion of a branch of a name, which keeps what it was at and its merge.
 //
 // Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -5177,6 +5225,9 @@ type Drive struct {
 	// Plans Its plans, the first first. Only the newest may wait for an answer.
 	Plans []DrivePlan `json:"plans"`
 
+	// SpentUSD What the calls of all of its tasks cost so far, ended ones too and those the viewer doesn't read, in US dollars such as 3.10.
+	SpentUSD string `json:"spentUSD"`
+
 	// State Where a drive stands: planning, while its agent writes a plan and can't push; needs_you, while it waits for a person; working on what its approved plan says; asleep, with nothing left to do now; or ended.
 	State DriveState `json:"state"`
 
@@ -5518,6 +5569,9 @@ type Grantee struct {
 	Kind        GranteeKind        `json:"kind"`
 	PrincipalID openapi_types.UUID `json:"principalID"`
 
+	// Repository The slug of the repository that a job, a delivery target, a mirror or a repository's agent belongs to; absent for any other principal, and where the viewer doesn't read the repository.
+	Repository *string `json:"repository,omitempty"`
+
 	// Username The username that names them installation-wide, a person's or an agent's; absent for any other principal and for one that holds none.
 	Username *string `json:"username,omitempty"`
 }
@@ -5635,6 +5689,9 @@ type Installation struct {
 
 	// PublicAccess Whether organizations and repositories may turn public. While forbidden, none turns public, and those that are public stay so, counting for nothing: nobody reads them who couldn't without.
 	PublicAccess InstallationPublicAccess `json:"publicAccess"`
+
+	// TaskLimits What ends an agent's task that hasn't finished, whatever its agent's cap; absent when the installation doesn't say.
+	TaskLimits *TaskLimits `json:"taskLimits,omitempty"`
 }
 
 // InstallationPublicAccess Whether organizations and repositories may turn public. While forbidden, none turns public, and those that are public stay so, counting for nothing: nobody reads them who couldn't without.
@@ -6750,6 +6807,18 @@ type Member struct {
 	Username *string `json:"username,omitempty"`
 }
 
+// MembersSummary An organization's people, and those who wait to join.
+type MembersSummary struct {
+	// InvitationCount The invitations nobody accepted yet; absent without org.members.manage.
+	InvitationCount *int64 `json:"invitationCount,omitempty"`
+
+	// JoinRequestCount The requests to join that wait for an answer; absent without org.members.manage.
+	JoinRequestCount *int64 `json:"joinRequestCount,omitempty"`
+
+	// MemberCount Its members.
+	MemberCount int64 `json:"memberCount"`
+}
+
 // MergeInput How to merge a branch into its base.
 type MergeInput struct {
 	// Head The head the requester saw; the merge is refused once the branch moved from it.
@@ -7174,6 +7243,18 @@ type ModelSpend struct {
 	Tasks        int64  `json:"tasks"`
 }
 
+// ModelsSummary An organization's model providers, and the models its agents run on.
+type ModelsSummary struct {
+	// BrokenProviderCount Those that lost the secret with their API key, so that agents on their models cannot run.
+	BrokenProviderCount int64 `json:"brokenProviderCount"`
+
+	// ProviderCount Its model providers.
+	ProviderCount int64 `json:"providerCount"`
+
+	// UsedModelCount The models its agents run on.
+	UsedModelCount int64 `json:"usedModelCount"`
+}
+
 // MyTask The task a task token works, the slug of its organization, which the harness's calls name, its agent's standing instructions, which the task starts from, and email, which its commits carry, and the issue or the private conversation whose chat it talks in.
 type MyTask struct {
 	// AgentEmail The email of the task's agent, verified, so that the commits that carry it are the agent's.
@@ -7214,6 +7295,21 @@ type MyTaskDrive struct {
 	BranchTaskNumber *int64             `json:"branchTaskNumber,omitempty"`
 	Id               openapi_types.UUID `json:"id"`
 }
+
+// NearestLimit The limit an organization has used the largest share of, and what it takes of it; absent where no limit applies.
+type NearestLimit struct {
+	// Amount How many it holds, or the bytes it stores.
+	Amount int64 `json:"amount"`
+
+	// Limit The most it may hold or store.
+	Limit int64 `json:"limit"`
+
+	// Resource What the limit caps, as OrganizationUsage names it.
+	Resource NearestLimitResource `json:"resource"`
+}
+
+// NearestLimitResource What the limit caps, as OrganizationUsage names it.
+type NearestLimitResource string
 
 // NewArtifact What makes an artifact with its first version.
 type NewArtifact struct {
@@ -7431,6 +7527,12 @@ type OrganizationOverview struct {
 	// BlockedBranches Those that are Blocked.
 	BlockedBranches int64 `json:"blockedBranches"`
 
+	// ByAgent The organization's agents that did anything in the period, the one with the most tasks first, but those that a repository the viewer doesn't read declares.
+	ByAgent []OverviewAgent `json:"byAgent"`
+
+	// ByJob The jobs of the repositories the viewer reads whose runs took the most minutes in the period, the longest first, ten at most.
+	ByJob []OverviewJob `json:"byJob"`
+
 	// ByRepository The repositories the viewer reads that saw anything in the period, costliest first.
 	ByRepository []OverviewRepository `json:"byRepository"`
 
@@ -7445,6 +7547,9 @@ type OrganizationOverview struct {
 
 	// Members The organization's members.
 	Members int64 `json:"members"`
+
+	// Outcomes How the tasks that totals counts stand now.
+	Outcomes TaskOutcomes `json:"outcomes"`
 
 	// QueuedTasks The tasks waiting for their agent.
 	QueuedTasks int64 `json:"queuedTasks"`
@@ -7489,6 +7594,42 @@ type OrganizationSettings struct {
 	Slug *string `json:"slug,omitempty"`
 }
 
+// OrganizationSettingsSummary How each part of an organization's settings stands, in a few counts each. A part that takes a permission of its own is absent for a viewer without it.
+type OrganizationSettingsSummary struct {
+	// Agents An organization's agents.
+	Agents AgentsSummary `json:"agents"`
+
+	// ApiKeys Absent without org.principals.manage.
+	ApiKeys *APIKeysSummary `json:"apiKeys,omitempty"`
+
+	// ConnectedApps Absent without org.principals.manage.
+	ConnectedApps *ConnectedAppsSummary `json:"connectedApps,omitempty"`
+
+	// Members An organization's people, and those who wait to join.
+	Members MembersSummary `json:"members"`
+
+	// Models An organization's model providers, and the models its agents run on.
+	Models ModelsSummary `json:"models"`
+
+	// Publication Absent without org.manage.
+	Publication *PublicationSummary `json:"publication,omitempty"`
+
+	// Reviewers An organization's reviewers.
+	Reviewers ReviewersSummary `json:"reviewers"`
+
+	// Roles The roles an organization grants.
+	Roles RolesSummary `json:"roles"`
+
+	// Secrets Absent without secrets.manage.
+	Secrets *SecretsSummary `json:"secrets,omitempty"`
+
+	// Usage What an organization takes of what its limits cap, as the limit it is nearest to.
+	Usage UsageSummary `json:"usage"`
+
+	// Webhooks Absent without webhooks.manage.
+	Webhooks *WebhooksSummary `json:"webhooks,omitempty"`
+}
+
 // OrganizationSpend What an organization's agents spent in a month, from its first moment until the next month's, in a time zone. Amounts are US dollars, as decimals with at most six digits after the point, such as 3.00.
 type OrganizationSpend struct {
 	// Agents Every agent of the organization, by name.
@@ -7524,6 +7665,16 @@ type OrganizationUsage struct {
 	RunArtifacts Usage `json:"runArtifacts"`
 }
 
+// OverviewAgent One agent's share of the period's figures: its tasks queued, and what its tasks' calls cost.
+type OverviewAgent struct {
+	// Agent Who is behind a commit's author or committer, a push, an annotation, a review, a merge or a deletion, who an issue is assigned to, created it or changed it, and the agent of a review task; absent from a person until the push worker maps their email, and from the rest once its principal is gone.
+	Agent Principal `json:"agent"`
+
+	// SpentUSD In US dollars, such as 1.92.
+	SpentUSD string `json:"spentUSD"`
+	Tasks    int64  `json:"tasks"`
+}
+
 // OverviewDay One day of the period and its figures.
 type OverviewDay struct {
 	// Date The day, such as 2026-11-05.
@@ -7550,6 +7701,18 @@ type OverviewFigures struct {
 type OverviewIssues struct {
 	OpenCount   int64 `json:"openCount"`
 	OpenedCount int64 `json:"openedCount"`
+}
+
+// OverviewJob One job's share of the period's figures: its runs that ended, with the minutes they ran, each rounded up to a minute.
+type OverviewJob struct {
+	JobMinutes int64 `json:"jobMinutes"`
+	Jobs       int64 `json:"jobs"`
+
+	// Name The job's name.
+	Name string `json:"name"`
+
+	// Repository The slug of the repository that declares it.
+	Repository string `json:"repository"`
 }
 
 // OverviewRepository One repository's share of the period's figures, with the commits first pushed to it and the branches merged into its main.
@@ -7954,6 +8117,12 @@ type PublicationReport struct {
 
 	// Findings What the check found, in the order it found it.
 	Findings []PublicationFinding `json:"findings"`
+}
+
+// PublicationSummary What stands between an organization and being public.
+type PublicationSummary struct {
+	// NewestCheck The newest check of what publishing the organization would make public of its own; absent before the first.
+	NewestCheck *PublicationCheck `json:"newestCheck,omitempty"`
 }
 
 // Push The push that first brought a commit; getCommit alone answers it.
@@ -8454,6 +8623,15 @@ type ReviewerPatch struct {
 	Required *bool `json:"required,omitempty"`
 }
 
+// ReviewersSummary An organization's reviewers.
+type ReviewersSummary struct {
+	// RequiredReviewerCount Those whose agent's approval is required wherever they review.
+	RequiredReviewerCount int64 `json:"requiredReviewerCount"`
+
+	// ReviewerCount The organization's own reviewers, those its repositories declare left out.
+	ReviewerCount int64 `json:"reviewerCount"`
+}
+
 // Role A role granted at the organization, built in or its own.
 type Role struct {
 	BuiltIn     bool   `json:"builtIn"`
@@ -8491,6 +8669,15 @@ type RoleInput struct {
 
 	// Permissions From the permissions listed at scope organization; at least one.
 	Permissions []string `json:"permissions"`
+}
+
+// RolesSummary The roles an organization grants.
+type RolesSummary struct {
+	// OwnRoleCount Those of its own.
+	OwnRoleCount int64 `json:"ownRoleCount"`
+
+	// RoleCount Its roles, the built-in ones and its own.
+	RoleCount int64 `json:"roleCount"`
 }
 
 // Run One run of a repository's job, at a commit and ref, for the event that queued it, of the job's definition as it was then. Its job's annotation on the commit says how it goes.
@@ -8737,7 +8924,9 @@ type SSHKeyInput struct {
 
 // Secret A secret of the organization's or of one of its repositories, as its manager sees it: never with its value, which only the jobs it is granted to receive.
 type Secret struct {
-	CreatedAt time.Time `json:"createdAt"`
+	// Access Who holds Secret reader on the secret itself, by name, in a list of secrets; absent from a secret read alone, whose listSecretAccess says it. Grants on its repository and at the organization reach it too.
+	Access    *[]Grantee `json:"access,omitempty"`
+	CreatedAt time.Time  `json:"createdAt"`
 
 	// CreatedByID Who added it; absent once they are gone.
 	CreatedByID *openapi_types.UUID `json:"createdByID,omitempty"`
@@ -8779,6 +8968,12 @@ type SecretInput struct {
 // SecretList defines model for SecretList.
 type SecretList struct {
 	Secrets []Secret `json:"secrets"`
+}
+
+// SecretsSummary An organization's secrets.
+type SecretsSummary struct {
+	// SecretCount The organization's own secrets, its repositories' left out.
+	SecretCount int64 `json:"secretCount"`
 }
 
 // Session A signed-in browser.
@@ -8844,6 +9039,9 @@ type Task struct {
 	// BranchID The branch of that repository it works on; absent for none.
 	BranchID *openapi_types.UUID `json:"branchID,omitempty"`
 
+	// BranchNumber That branch's number in the repository; absent for none.
+	BranchNumber *int32 `json:"branchNumber,omitempty"`
+
 	// CacheReadTokens Those of its input tokens its model read from its provider's cache.
 	CacheReadTokens int64 `json:"cacheReadTokens"`
 
@@ -8854,14 +9052,20 @@ type Task struct {
 	CancelledBy *Principal `json:"cancelledBy,omitempty"`
 
 	// Cap The most it may spend, its agent's cap, in US dollars; absent for none. It fails once it reaches it.
-	Cap       *string            `json:"cap,omitempty"`
-	CreatedAt time.Time          `json:"createdAt"`
-	EndedAt   *time.Time         `json:"endedAt,omitempty"`
-	Id        openapi_types.UUID `json:"id"`
+	Cap *string `json:"cap,omitempty"`
+
+	// CapReached Whether it failed on spending the most its agent let it, whatever the cap is now; absent for one that didn't.
+	CapReached *bool              `json:"capReached,omitempty"`
+	CreatedAt  time.Time          `json:"createdAt"`
+	EndedAt    *time.Time         `json:"endedAt,omitempty"`
+	Id         openapi_types.UUID `json:"id"`
 
 	// InputTokens The tokens its model read so far, those read from or written to its provider's cache included.
 	InputTokens  int64  `json:"inputTokens"`
 	Instructions string `json:"instructions"`
+
+	// Issue The issue a task is about, whether it works on it or talks in its chat; absent for none, and for an issue deleted since.
+	Issue *TaskIssue `json:"issue,omitempty"`
 
 	// Kind What it is for: assigned for a task a principal assigned, chat for one a message asked for in a branch's chat or a private conversation, issue_chat for one asked in an issue's, and job for a run of a job that names its agent.
 	Kind string `json:"kind"`
@@ -8943,6 +9147,42 @@ type TaskInput struct {
 
 	// Title 1 to 200 characters.
 	Title string `json:"title"`
+}
+
+// TaskIssue The issue a task is about, whether it works on it or talks in its chat; absent for none, and for an issue deleted since.
+type TaskIssue struct {
+	// Identifier Its organization's issue key and its number, such as ACME-42.
+	Identifier string `json:"identifier"`
+	Number     int    `json:"number"`
+
+	// TaskIndex Which of the issue's tasks this one is, by number: 1 for its first.
+	TaskIndex int64 `json:"taskIndex"`
+
+	// Title Its subject line, one line of Markdown.
+	Title string `json:"title"`
+}
+
+// TaskLimits What ends an agent's task that hasn't finished, whatever its agent's cap; absent when the installation doesn't say.
+type TaskLimits struct {
+	// TimeoutSeconds The longest a task lives, such as 86400 for a day.
+	TimeoutSeconds int64 `json:"timeoutSeconds"`
+
+	// TurnCount The most turns of its model a task takes, such as 200.
+	TurnCount int `json:"turnCount"`
+}
+
+// TaskOutcomes How a span's tasks stand now: each succeeded, failed, was cancelled or has yet to end.
+type TaskOutcomes struct {
+	// ActiveCount Those still queued, running or waiting.
+	ActiveCount    int64 `json:"activeCount"`
+	CancelledCount int64 `json:"cancelledCount"`
+
+	// CappedCount Those that failed on spending the most their agent let them.
+	CappedCount int64 `json:"cappedCount"`
+
+	// FailedCount Those that failed, cappedCount's among them.
+	FailedCount    int64 `json:"failedCount"`
+	SucceededCount int64 `json:"succeededCount"`
 }
 
 // TaskSpend What a task spent so far, the most it may spend, and whether it has ended, as it does once it reaches that.
@@ -9100,6 +9340,12 @@ type Usage struct {
 
 	// Limit The most it may hold or store; 0 caps nothing.
 	Limit int64 `json:"limit"`
+}
+
+// UsageSummary What an organization takes of what its limits cap, as the limit it is nearest to.
+type UsageSummary struct {
+	// NearestLimit The limit an organization has used the largest share of, and what it takes of it; absent where no limit applies.
+	NearestLimit *NearestLimit `json:"nearestLimit,omitempty"`
 }
 
 // User A person, a principal of kind user, or whoever else the credential signs in as.
@@ -9349,6 +9595,15 @@ type WebhookHeaderChange struct {
 // WebhookList defines model for WebhookList.
 type WebhookList struct {
 	Webhooks []Webhook `json:"webhooks"`
+}
+
+// WebhooksSummary An organization's webhooks.
+type WebhooksSummary struct {
+	// FailingWebhookCount Those whose newest event that was tried has not been delivered: given up on, or still being tried again.
+	FailingWebhookCount int64 `json:"failingWebhookCount"`
+
+	// WebhookCount The organization's own webhooks, its repositories' left out.
+	WebhookCount int64 `json:"webhookCount"`
 }
 
 // AgentID defines model for agent.
@@ -11365,6 +11620,15 @@ type GrantSecretJSONBody struct {
 	PrincipalID openapi_types.UUID `json:"principalID"`
 }
 
+// GetOrganizationSettingsSummaryParams defines parameters for GetOrganizationSettingsSummary.
+type GetOrganizationSettingsSummaryParams struct {
+	// WaitSeconds How many seconds to wait for the list to change while it is still the one If-None-Match names; at most 15, so a server that stops lets every wait end first.
+	WaitSeconds *WaitForChange `form:"waitSeconds,omitempty" json:"waitSeconds,omitempty"`
+
+	// IfNoneMatch The ETag of the answer the caller holds; while it is still theirs, the answer is 304.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
 // GetOrganizationSpendParams defines parameters for GetOrganizationSpend.
 type GetOrganizationSpendParams struct {
 	// Month The month, such as 2026-11; this month in the zone when absent.
@@ -11390,6 +11654,9 @@ type ListTasksParams struct {
 
 	// BranchID Only the tasks that work on this branch, live or archived, by its ID: with states queued, running and waiting, those that archiving it cancels. Like repositoryID, it leaves out the private tasks of others.
 	BranchID *openapi_types.UUID `form:"branchID,omitempty" json:"branchID,omitempty"`
+
+	// IssueID Only the tasks about this issue, by its ID, whether they work on it or talk in its chat; none for an issue the viewer doesn't read. Like repositoryID, it leaves out the private tasks of others.
+	IssueID *openapi_types.UUID `form:"issueID,omitempty" json:"issueID,omitempty"`
 
 	// Cursor Where the page starts, as the previous page's Link names it; the newest task when left out. Opaque.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -11876,7 +12143,7 @@ type ServerInterface interface {
 	// GetHome The installation's home as the viewer sees it, in two groups, a page of 12 each: yours, the repositories the viewer reads through a grant of their own, and public, the public repositories of public organizations without those. Each is ordered by latest push, newest first, those never pushed to last, then by organization slug and repository slug. Open to visitors, who have none of their own; with no credential while the installation forbids public access, 401.
 	// (GET /home)
 	GetHome(w http.ResponseWriter, r *http.Request, params GetHomeParams)
-	// GetInstallation What the installation allows of public organizations and repositories, which its administrator sets in the Back-office, and where its Console and Git server answer; takes a signed-in caller.
+	// GetInstallation What the installation allows of public organizations and repositories, which its administrator sets in the Back-office, where its Console and Git server answer, and what ends its agents' tasks; takes a signed-in caller.
 	// (GET /installation)
 	GetInstallation(w http.ResponseWriter, r *http.Request, params GetInstallationParams)
 	// GetMe Who the request's credential signs in.
@@ -12768,7 +13035,7 @@ type ServerInterface interface {
 	// GetRunSteps One of the repository's runs' steps, its pod's containers in the order they run (the checkout's, the job's init containers', then its containers'): as the controller kept them once it ended, from its pod while it runs; takes repo.read. A run that never started a pod, such as a webhook's, has none.
 	// (GET /orgs/{org}/repos/{repo}/runs/{number}/steps)
 	GetRunSteps(w http.ResponseWriter, r *http.Request, org Org, repo Repo, number RunNumber)
-	// ListRepositorySecrets The repository's own secrets, by name and never with their values; takes secrets.manage on the repository. Each is read, changed and granted under /orgs/{org}/secrets/{id}. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
+	// ListRepositorySecrets The repository's own secrets, by name and never with their values, each with who holds Secret reader on it; takes secrets.manage on the repository. Each is read, changed and granted under /orgs/{org}/secrets/{id}. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
 	// (GET /orgs/{org}/repos/{repo}/secrets)
 	ListRepositorySecrets(w http.ResponseWriter, r *http.Request, org Org, repo Repo, params ListRepositorySecretsParams)
 	// CreateRepositorySecret Adds a secret to the repository's settings, sealed with the installation's secrets key; takes secrets.manage on the repository. Without a secrets key, the answer is 409.
@@ -12825,7 +13092,7 @@ type ServerInterface interface {
 	// UpdateRole Redefines a custom role, and with it every grant of it; takes org.grants.manage and every permission it listed or lists. Refused (409 agent.sees_organization) when it would leave an agent without a role at the organization that reads it.
 	// (PATCH /orgs/{org}/roles/{role})
 	UpdateRole(w http.ResponseWriter, r *http.Request, org Org, roleID RoleID)
-	// ListSecrets The organization's own secrets, which its repositories' jobs share, by name and never with their values; takes secrets.manage at the organization. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
+	// ListSecrets The organization's own secrets, which its repositories' jobs share, by name and never with their values, each with who holds Secret reader on it; takes secrets.manage at the organization. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
 	// (GET /orgs/{org}/secrets)
 	ListSecrets(w http.ResponseWriter, r *http.Request, org Org, params ListSecretsParams)
 	// CreateSecret Adds a secret to the organization's settings, sealed with the installation's secrets key; takes secrets.manage at the organization. Without a secrets key, the answer is 409.
@@ -12849,6 +13116,9 @@ type ServerInterface interface {
 	// RevokeSecret Takes Secret reader on the secret from a principal; takes org.grants.manage and secrets.read on the secret. Grants on its repository or at the organization still reach it.
 	// (DELETE /orgs/{org}/secrets/{id}/access/{principal})
 	RevokeSecret(w http.ResponseWriter, r *http.Request, org Org, id Id, principalID PrincipalID)
+	// GetOrganizationSettingsSummary How each part of the organization's settings stands, in a few counts each: its members, roles, API keys, connected apps, secrets, webhooks, usage, agents, reviewers, publication check and models. Takes org.read. A part that takes a permission of its own is absent for a viewer without it, never zero. With If-None-Match and wait, it waits up to wait seconds for the summary to change before it answers 304, so a client follows the summary by asking again with the answer's ETag.
+	// (GET /orgs/{org}/settings-summary)
+	GetOrganizationSettingsSummary(w http.ResponseWriter, r *http.Request, org Org, params GetOrganizationSettingsSummaryParams)
 	// GetOrganizationSpend What the organization's agents spent in a month, in a time zone: each agent's tasks queued then and what its calls then cost, with the costliest of those tasks that the viewer sees, and what each model's calls then read, wrote and cost. Takes org.read. The counts and amounts count every task of the organization, those on repositories the viewer doesn't read too, as its usage counts every repository.
 	// (GET /orgs/{org}/spend)
 	GetOrganizationSpend(w http.ResponseWriter, r *http.Request, org Org, params GetOrganizationSpendParams)
@@ -31802,6 +32072,69 @@ func (siw *ServerInterfaceWrapper) RevokeSecret(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetOrganizationSettingsSummary operation middleware
+func (siw *ServerInterfaceWrapper) GetOrganizationSettingsSummary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetOrganizationSettingsSummaryParams
+
+	// ------------- Optional query parameter "waitSeconds" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "waitSeconds", r.URL.Query(), &params.WaitSeconds, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "waitSeconds"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "waitSeconds", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOrganizationSettingsSummary(w, r, org, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetOrganizationSpend operation middleware
 func (siw *ServerInterfaceWrapper) GetOrganizationSpend(w http.ResponseWriter, r *http.Request) {
 
@@ -31944,6 +32277,19 @@ func (siw *ServerInterfaceWrapper) ListTasks(w http.ResponseWriter, r *http.Requ
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "branchID"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "branchID", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "issueID" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "issueID", r.URL.Query(), &params.IssueID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "issueID"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "issueID", Err: err})
 		}
 		return
 	}
@@ -33328,6 +33674,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/orgs/{org}/visibility", wrapper.SetOrganizationVisibility)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/usage", wrapper.GetOrganizationUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/overview", wrapper.GetOrganizationOverview)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/settings-summary", wrapper.GetOrganizationSettingsSummary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/attention", wrapper.ListOrganizationAttention)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/activity", wrapper.ListOrganizationActivity)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/leave", wrapper.LeaveOrganization)
@@ -69463,6 +69810,112 @@ func (response RevokeSecretdefaultApplicationProblemPlusJSONResponse) VisitRevok
 	return err
 }
 
+type GetOrganizationSettingsSummaryRequestObject struct {
+	Org    Org `json:"org"`
+	Params GetOrganizationSettingsSummaryParams
+}
+
+type GetOrganizationSettingsSummaryResponseObject interface {
+	VisitGetOrganizationSettingsSummaryResponse(w http.ResponseWriter) error
+}
+
+type GetOrganizationSettingsSummary200ResponseHeaders struct {
+	ETag string
+}
+
+type GetOrganizationSettingsSummary200JSONResponse struct {
+	Body    OrganizationSettingsSummary
+	Headers GetOrganizationSettingsSummary200ResponseHeaders
+}
+
+func (response GetOrganizationSettingsSummary200JSONResponse) VisitGetOrganizationSettingsSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOrganizationSettingsSummary304ResponseHeaders struct {
+	ETag string
+}
+
+type GetOrganizationSettingsSummary304Response struct {
+	Headers GetOrganizationSettingsSummary304ResponseHeaders
+}
+
+func (response GetOrganizationSettingsSummary304Response) VisitGetOrganizationSettingsSummaryResponse(w http.ResponseWriter) error {
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(304)
+	return nil
+}
+
+type GetOrganizationSettingsSummary400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetOrganizationSettingsSummary400ApplicationProblemPlusJSONResponse) VisitGetOrganizationSettingsSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOrganizationSettingsSummary401ApplicationProblemPlusJSONResponse Problem
+
+func (response GetOrganizationSettingsSummary401ApplicationProblemPlusJSONResponse) VisitGetOrganizationSettingsSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOrganizationSettingsSummary404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetOrganizationSettingsSummary404ApplicationProblemPlusJSONResponse) VisitGetOrganizationSettingsSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOrganizationSettingsSummarydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetOrganizationSettingsSummarydefaultApplicationProblemPlusJSONResponse) VisitGetOrganizationSettingsSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetOrganizationSpendRequestObject struct {
 	Org    Org `json:"org"`
 	Params GetOrganizationSpendParams
@@ -72089,7 +72542,7 @@ type StrictServerInterface interface {
 	// GetHome The installation's home as the viewer sees it, in two groups, a page of 12 each: yours, the repositories the viewer reads through a grant of their own, and public, the public repositories of public organizations without those. Each is ordered by latest push, newest first, those never pushed to last, then by organization slug and repository slug. Open to visitors, who have none of their own; with no credential while the installation forbids public access, 401.
 	// (GET /home)
 	GetHome(ctx context.Context, request GetHomeRequestObject) (GetHomeResponseObject, error)
-	// GetInstallation What the installation allows of public organizations and repositories, which its administrator sets in the Back-office, and where its Console and Git server answer; takes a signed-in caller.
+	// GetInstallation What the installation allows of public organizations and repositories, which its administrator sets in the Back-office, where its Console and Git server answer, and what ends its agents' tasks; takes a signed-in caller.
 	// (GET /installation)
 	GetInstallation(ctx context.Context, request GetInstallationRequestObject) (GetInstallationResponseObject, error)
 	// GetMe Who the request's credential signs in.
@@ -72981,7 +73434,7 @@ type StrictServerInterface interface {
 	// GetRunSteps One of the repository's runs' steps, its pod's containers in the order they run (the checkout's, the job's init containers', then its containers'): as the controller kept them once it ended, from its pod while it runs; takes repo.read. A run that never started a pod, such as a webhook's, has none.
 	// (GET /orgs/{org}/repos/{repo}/runs/{number}/steps)
 	GetRunSteps(ctx context.Context, request GetRunStepsRequestObject) (GetRunStepsResponseObject, error)
-	// ListRepositorySecrets The repository's own secrets, by name and never with their values; takes secrets.manage on the repository. Each is read, changed and granted under /orgs/{org}/secrets/{id}. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
+	// ListRepositorySecrets The repository's own secrets, by name and never with their values, each with who holds Secret reader on it; takes secrets.manage on the repository. Each is read, changed and granted under /orgs/{org}/secrets/{id}. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
 	// (GET /orgs/{org}/repos/{repo}/secrets)
 	ListRepositorySecrets(ctx context.Context, request ListRepositorySecretsRequestObject) (ListRepositorySecretsResponseObject, error)
 	// CreateRepositorySecret Adds a secret to the repository's settings, sealed with the installation's secrets key; takes secrets.manage on the repository. Without a secrets key, the answer is 409.
@@ -73038,7 +73491,7 @@ type StrictServerInterface interface {
 	// UpdateRole Redefines a custom role, and with it every grant of it; takes org.grants.manage and every permission it listed or lists. Refused (409 agent.sees_organization) when it would leave an agent without a role at the organization that reads it.
 	// (PATCH /orgs/{org}/roles/{role})
 	UpdateRole(ctx context.Context, request UpdateRoleRequestObject) (UpdateRoleResponseObject, error)
-	// ListSecrets The organization's own secrets, which its repositories' jobs share, by name and never with their values; takes secrets.manage at the organization. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
+	// ListSecrets The organization's own secrets, which its repositories' jobs share, by name and never with their values, each with who holds Secret reader on it; takes secrets.manage at the organization. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
 	// (GET /orgs/{org}/secrets)
 	ListSecrets(ctx context.Context, request ListSecretsRequestObject) (ListSecretsResponseObject, error)
 	// CreateSecret Adds a secret to the organization's settings, sealed with the installation's secrets key; takes secrets.manage at the organization. Without a secrets key, the answer is 409.
@@ -73062,6 +73515,9 @@ type StrictServerInterface interface {
 	// RevokeSecret Takes Secret reader on the secret from a principal; takes org.grants.manage and secrets.read on the secret. Grants on its repository or at the organization still reach it.
 	// (DELETE /orgs/{org}/secrets/{id}/access/{principal})
 	RevokeSecret(ctx context.Context, request RevokeSecretRequestObject) (RevokeSecretResponseObject, error)
+	// GetOrganizationSettingsSummary How each part of the organization's settings stands, in a few counts each: its members, roles, API keys, connected apps, secrets, webhooks, usage, agents, reviewers, publication check and models. Takes org.read. A part that takes a permission of its own is absent for a viewer without it, never zero. With If-None-Match and wait, it waits up to wait seconds for the summary to change before it answers 304, so a client follows the summary by asking again with the answer's ETag.
+	// (GET /orgs/{org}/settings-summary)
+	GetOrganizationSettingsSummary(ctx context.Context, request GetOrganizationSettingsSummaryRequestObject) (GetOrganizationSettingsSummaryResponseObject, error)
 	// GetOrganizationSpend What the organization's agents spent in a month, in a time zone: each agent's tasks queued then and what its calls then cost, with the costliest of those tasks that the viewer sees, and what each model's calls then read, wrote and cost. Takes org.read. The counts and amounts count every task of the organization, those on repositories the viewer doesn't read too, as its usage counts every repository.
 	// (GET /orgs/{org}/spend)
 	GetOrganizationSpend(ctx context.Context, request GetOrganizationSpendRequestObject) (GetOrganizationSpendResponseObject, error)
@@ -82979,6 +83435,33 @@ func (sh *strictHandler) RevokeSecret(w http.ResponseWriter, r *http.Request, or
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RevokeSecretResponseObject); ok {
 		if err := validResponse.VisitRevokeSecretResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetOrganizationSettingsSummary operation middleware
+func (sh *strictHandler) GetOrganizationSettingsSummary(w http.ResponseWriter, r *http.Request, org Org, params GetOrganizationSettingsSummaryParams) {
+	var request GetOrganizationSettingsSummaryRequestObject
+
+	request.Org = org
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetOrganizationSettingsSummary(ctx, request.(GetOrganizationSettingsSummaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetOrganizationSettingsSummary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetOrganizationSettingsSummaryResponseObject); ok {
+		if err := validResponse.VisitGetOrganizationSettingsSummaryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

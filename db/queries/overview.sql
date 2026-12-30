@@ -43,6 +43,43 @@ FROM (
 GROUP BY x.day
 ORDER BY x.day;
 
+-- OverviewOutcomes counts how the organization's tasks queued from since until until stand now: those that succeeded,
+-- failed, of them those that reached their agent's cap, were cancelled, and have yet to end.
+-- name: OverviewOutcomes :one
+SELECT count(*) FILTER (WHERE t.state = 'succeeded')::bigint AS succeeded, count(*) FILTER (WHERE t.state = 'failed')::bigint AS failed,
+    count(*) FILTER (WHERE t.cap_reached)::bigint AS capped, count(*) FILTER (WHERE t.state = 'cancelled')::bigint AS cancelled,
+    count(*) FILTER (WHERE t.state IN ('queued', 'running', 'waiting'))::bigint AS active
+FROM agent_tasks t
+WHERE t.org_id = @org_id AND t.created_at >= @since AND t.created_at < @until;
+
+-- OverviewAgents sums up what each of the organization's agents did from since until until, the busiest first: its tasks
+-- queued, and what its tasks' calls cost. It leaves out agents that did nothing then, and those that a repository out of
+-- repo_ids declares.
+-- name: OverviewAgents :many
+WITH queued AS (
+    SELECT t.agent_id, count(*) AS tasks FROM agent_tasks t
+    WHERE t.org_id = @org_id AND t.created_at >= @since AND t.created_at < @until GROUP BY t.agent_id
+), calls AS (
+    SELECT s.agent_id, sum(s.cost) AS spent FROM task_spend s
+    WHERE s.org_id = @org_id AND s.created_at >= @since AND s.created_at < @until GROUP BY s.agent_id
+)
+SELECT ag.principal_id, ag.name, p.username, coalesce(q.tasks, 0)::bigint AS tasks, coalesce(c.spent, 0)::bigint AS spent
+FROM agents ag JOIN principals p ON p.id = ag.principal_id
+    LEFT JOIN queued q ON q.agent_id = ag.principal_id LEFT JOIN calls c ON c.agent_id = ag.principal_id
+WHERE ag.org_id = @org_id AND (ag.repo_id IS NULL OR ag.repo_id = ANY (@repo_ids::uuid[])) AND (q.tasks > 0 OR c.spent > 0)
+ORDER BY tasks DESC, spent DESC, lower(ag.name), ag.principal_id;
+
+-- OverviewJobs sums up the lim jobs of the repositories of repo_ids whose runs that ended from since until until ran
+-- longest, the longest first: the minutes each run took, rounded up, and the runs.
+-- name: OverviewJobs :many
+SELECT r.slug AS repo_slug, j.name, sum(ceil(extract(epoch FROM n.ended_at - coalesce(n.started_at, n.ended_at)) / 60))::bigint AS job_minutes,
+    count(*)::bigint AS jobs
+FROM job_runs n JOIN jobs j ON j.principal_id = n.job_id JOIN repositories r ON r.id = n.repo_id
+WHERE n.org_id = @org_id AND n.repo_id = ANY (@repo_ids::uuid[]) AND n.ended_at >= @since::timestamptz AND n.ended_at < @until::timestamptz
+GROUP BY j.principal_id, r.slug
+ORDER BY job_minutes DESC, jobs DESC, r.slug, j.name
+LIMIT @lim;
+
 -- OverviewRepositories sums up what happened from since until until in each of the repositories of repo_ids that saw
 -- anything then: the commits first pushed to it, the branches merged into its main, the tasks queued in it, what its
 -- tasks' calls and the picks of its icon cost, and its job runs that ended, with the minutes each ran, rounded up.
@@ -69,3 +106,40 @@ CROSS JOIN LATERAL (
 WHERE r.id = ANY (@repo_ids::uuid[])
   AND (x.commits > 0 OR x.merged > 0 OR x.tasks > 0 OR x.spent > 0 OR x.jobs > 0)
 ORDER BY x.spent DESC, x.job_minutes DESC, x.commits DESC, r.slug;
+
+-- SettingsCounts counts what each part of the organization's settings holds as it stands at now: its members, its
+-- invitations and requests to join that wait, the roles it grants but those Anonymous alone holds, its own among them,
+-- its API keys, those with a secret that works and none that was used among them, the apps its members let act in it,
+-- its own secrets and webhooks, the webhooks whose newest event that was tried wasn't delivered among them, its agents
+-- but the retired, its reviewers, the required among them, its model providers, those without a secret among them, and
+-- the models its agents run on.
+-- name: SettingsCounts :one
+SELECT
+    (SELECT count(*) FROM memberships m WHERE m.org_id = @org_id)::bigint AS member_count,
+    (SELECT count(*) FROM invitations i WHERE i.org_id = @org_id AND i.state = 'pending' AND i.expires_at > @now::timestamptz)::bigint AS invitation_count,
+    (SELECT count(*) FROM join_requests j WHERE j.org_id = @org_id AND j.state = 'pending' AND j.expires_at > @now::timestamptz)::bigint AS join_request_count,
+    (SELECT count(*) FROM roles r
+     WHERE r.scope = 'organization' AND (r.org_id IS NULL OR r.org_id = @org_id) AND NOT r.id = ANY (@anonymous_role_ids::uuid[]))::bigint AS role_count,
+    (SELECT count(*) FROM roles r WHERE r.scope = 'organization' AND r.org_id = @org_id)::bigint AS own_role_count,
+    (SELECT count(*) FROM principals p WHERE p.kind = 'api_key' AND p.org_id = @org_id)::bigint AS api_key_count,
+    (SELECT count(*) FROM principals p
+     WHERE p.kind = 'api_key' AND p.org_id = @org_id
+       AND EXISTS (SELECT FROM credentials c WHERE c.principal_id = p.id AND c.revoked_at IS NULL AND (c.expires_at IS NULL OR c.expires_at > @now::timestamptz))
+       AND NOT EXISTS (SELECT FROM credentials c WHERE c.principal_id = p.id AND c.last_used_at IS NOT NULL))::bigint AS unused_api_key_count,
+    (SELECT count(DISTINCT g.client_id) FROM oauth_grants g JOIN memberships m ON m.user_id = g.principal_id AND m.org_id = @org_id
+     WHERE g.org_ids IS NULL OR @org_id = ANY (g.org_ids))::bigint AS connected_app_count,
+    (SELECT count(*) FROM secrets s WHERE s.org_id = @org_id AND s.repo_id IS NULL)::bigint AS secret_count,
+    (SELECT count(*) FROM webhooks w WHERE w.org_id = @org_id AND w.repo_id IS NULL)::bigint AS webhook_count,
+    (SELECT count(*) FROM webhooks w
+     CROSS JOIN LATERAL (
+         SELECT d.state FROM webhook_deliveries d
+         WHERE d.webhook_id = w.id AND (d.state <> 'pending' OR d.attempt_count > 0)
+         ORDER BY d.queued_at DESC, d.id DESC LIMIT 1
+     ) newest
+     WHERE w.org_id = @org_id AND w.repo_id IS NULL AND newest.state <> 'delivered')::bigint AS failing_webhook_count,
+    (SELECT count(*) FROM agents a WHERE a.org_id = @org_id AND a.retired_at IS NULL)::bigint AS agent_count,
+    (SELECT count(*) FROM org_reviewers r WHERE r.org_id = @org_id)::bigint AS reviewer_count,
+    (SELECT count(*) FROM org_reviewers r WHERE r.org_id = @org_id AND r.required)::bigint AS required_reviewer_count,
+    (SELECT count(*) FROM model_providers p WHERE p.org_id = @org_id)::bigint AS model_provider_count,
+    (SELECT count(*) FROM model_providers p WHERE p.org_id = @org_id AND p.secret_id IS NULL)::bigint AS broken_model_provider_count,
+    (SELECT count(DISTINCT (a.provider, a.model)) FROM agents a WHERE a.org_id = @org_id AND a.retired_at IS NULL AND a.model IS NOT NULL)::bigint AS used_model_count;

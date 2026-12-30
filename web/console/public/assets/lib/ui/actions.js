@@ -1,5 +1,5 @@
 // What a person presses, as Figma's Components page draws it (ui/actions.css): a Button of each type, an Icon button, a
-// Link, a Segmented control, a Facet, Facets, a Tile and a Filter chip. Every page draws them here, so a change to their
+// Link, a Segmented control, a Facet, Facets, a Tile, Tiles and a Filter chip. Every page draws them here, so a change to their
 // markup is one change. The attributes a builder takes are its element's own, such as onclick, title or disabled, and
 // class for what its page's layout says of it.
 
@@ -39,6 +39,16 @@ export function setIcon(el, glyph, name, tooltip = name) {
   el.setAttribute("aria-label", name);
   el.setAttribute("title", tooltip);
   el.replaceChildren(icon(glyph));
+}
+
+// copyingButton is a Ghost button that copies what words say: a press calls copy, which answers a promise, and once it has
+// copied, the button's icon is a check for two seconds.
+export function copyingButton(words, copy, { glyph = "copy", ...options } = {}) {
+  const button = ghostButton(h("span", {}, words), { glyph, ...options, onclick: () => copy().then(() => {
+    button.firstChild.replaceWith(icon("check"));
+    setTimeout(() => button.firstChild.replaceWith(icon(glyph)), 2000);
+  }, () => {}) }); // a browser that refuses the clipboard leaves the button as it is
+  return button;
 }
 
 // loaders are, for each busy button, the loader it shows and the icon that the loader stands in for, if any.
@@ -95,6 +105,11 @@ export function segmentedControl(name, choices, value, pick, { size = "m", repea
   return control;
 }
 
+// segmentedLinks is a Segmented control whose Segments are links to pages of one kind, named by what they lead to: for
+// each of places its words, then note, what sets it apart, glyph, its href, and whether its page shows.
+export const segmentedLinks = (name, places) => h("nav", { class: "segmented-control", "aria-label": name }, places.map(({ words, note, glyph, href, isShown = false }) =>
+  h("a", { class: "segment segment-m", href, "data-nav": "", "aria-current": isShown ? "page" : null }, icon(glyph), h("span", {}, words), h("span", { class: "segment-count" }, note))));
+
 // chooseSegment shows the Segment at value chosen in control, a Segmented control, for a choice made elsewhere.
 export function chooseSegment(control, value) {
   for (const segment of control.children) segment.setAttribute("aria-pressed", String(segment.getAttribute("value") === String(value)));
@@ -138,6 +153,15 @@ export const facets = (name, sections) => h("nav", { class: "facets", "aria-labe
 // tile is a Tile, a Facet that opens a part of its page and says how the part stands in note.
 export const tile = (words, note, { chosen = false, ...attrs } = {}) => pressable("tile", { ...chosenIn(attrs, chosen, "page"), ...attrs },
   h("span", {}, words), h("span", { class: "tile-note" }, note));
+
+// tiles is Tiles, the parts of one thing in a row that name says the purpose of: a Tile for each of parts, { words, note,
+// chosen } and its element's own attributes. On a phone they are as small as Facets, without their notes.
+export const tiles = (name, parts) => h("div", { class: "tiles", role: "group", "aria-label": name, onkeydown: moveAlong }, parts.map(({ words, note, ...options }) => tile(words, note, options)));
+
+// chooseTile shows one of tiles that are buttons, el, as the chosen one of its row.
+export function chooseTile(el) {
+  for (const other of el.parentElement.children) if (other.hasAttribute("aria-pressed")) other.setAttribute("aria-pressed", String(other === el));
+}
 
 // filterChip is a Filter chip, a condition of a filter: its property, its operator and its value, if it takes one. Its x,
 // or Delete, calls remove. Its words, when the condition can change, call open with their button, to open an editor

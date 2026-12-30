@@ -85,13 +85,16 @@
 .segment { --action-icon: var(--space-14); gap: var(--space-6); flex: 1 0 auto; border-radius: var(--radius-full); }
 .segment-m { height: var(--size-control-sm); padding: 0 var(--space-14); font: var(--text-small-medium); }
 .segment-s { height: 26px; padding: 0 var(--space-12); font: var(--text-caption-medium); }
-.segment:not([aria-pressed="true"], :hover, :disabled) { color: var(--color-fg-muted); }
-.segment[aria-pressed="true"] { --action-ground: var(--color-bg-surface); }
-.segment[aria-pressed="true"]:not(:focus-visible) { box-shadow: var(--shadow-raised); }
+.segment:not([aria-pressed="true"], [aria-current="page"], :hover, :disabled) { color: var(--color-fg-muted); }
+.segment:is([aria-pressed="true"], [aria-current="page"]) { --action-ground: var(--color-bg-surface); }
+.segment:is([aria-pressed="true"], [aria-current="page"]):not(:focus-visible) { box-shadow: var(--shadow-raised); }
 .segment-count { color: var(--color-fg-subtle); }
 .segment-m > .segment-count { font: var(--text-small-regular); }
 .segment-s > .segment-count { font: var(--text-caption-regular); }
 .segment:disabled > .segment-count { color: inherit; }
+/* A link's says what sets it apart, such as the name of the repository it leads to. A phone has room for the words alone. */
+a.segment > .segment-count { overflow: hidden; max-width: 160px; text-overflow: ellipsis; }
+@media screen and (max-width: 767px) { a.segment > :is(.icon, .segment-count) { display: none; } }
 
 /* Facet: a filter over a line or a list, with its count. Tile: a facet that also says how its part stands. The chosen
    one is inked. */
@@ -117,6 +120,16 @@
 @media screen and (max-width: 767px) {
   .facets { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scroll-padding-inline: var(--space-4); }
   .facets > [aria-current] { scroll-initial-target: nearest; }
+}
+
+/* Tiles: the parts of one thing, such as a file's lines, its blame and its commits, on one surface, each as wide as the
+   others. On a phone they are a row of Facets, on the page's own ground. */
+.tiles { display: flex; flex-wrap: wrap; gap: var(--space-4); padding: var(--space-6); border-radius: var(--radius-4xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.tiles > .tile { flex: 1 1 150px; min-width: 0; }
+@media screen and (max-width: 767px) {
+  .tiles { flex-wrap: nowrap; margin: calc(-1 * var(--space-4)); padding: var(--space-4); overflow-x: auto; overflow-y: hidden; border-radius: 0; background: none; box-shadow: none; }
+  .tiles > .tile { flex: none; height: var(--size-control-sm); padding: 0 var(--space-14); border-radius: var(--radius-full); font: var(--text-small-medium); }
+  .tiles .tile-note { display: none; }
 }
 
 /* Filter chip: a condition of a filter. Its words, which open it, fill it up to its x, so the whole chip shows their

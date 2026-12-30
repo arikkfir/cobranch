@@ -8,7 +8,7 @@ import { app, answers, asked, hold, resizeWindow, settled, statuses, tellWindow 
 const { branchSubject } = await import("../public/assets/lib/chat.js");
 const { h } = await import("../public/assets/lib/dom.js");
 const { frame, showMove } = await import("../public/assets/lib/layout.js");
-const { converse, conversationElement, openThread, setOpen } = await import("../public/assets/lib/conversationhost.js");
+const { closeOverPage, compose, converse, conversationElement, goToThread, openMessage, openThread, setOpen } = await import("../public/assets/lib/conversationhost.js");
 const { showShellPage, subjectOf: subjectOfPage } = await import("../public/assets/lib/organization.js");
 const { showHome } = await import("../public/assets/pages/home.js");
 const state = await import("../public/assets/lib/state.js");
@@ -158,12 +158,19 @@ test("whoever wrote the branch's head resolves a review's thread there, which ho
 
 test("where each page has its conversation, which every other has in the pane", async () => {
   const pages = { "org/issues": "beside", "repo/branches": "beside", "repo/archived": "beside", "repo/blob": "over", "repo/tree": "over", "repo/commits": "over", "repo/runs": "over", "repo/environments": "over",
-    "org/agents": undefined, "org/artifacts": undefined };
+    "repo/conversation": "page", "org/artifacts": undefined };
   for (const [path, want] of Object.entries(pages)) assert.equal((await import("../public/assets/pages/" + path + ".js")).placement, want, path);
+  const { placement: placementOfAgents } = await import("../public/assets/pages/org/agents.js");
+  const agent = "0191d2a0-0000-7000-8000-00000000000a";
+  assert.deepEqual([["", []], ["activity", []], [agent, []], [agent, ["conversation"]], [agent, ["tasks", "7"]], ["activity", ["conversation"]]].map(([sub, rest]) => placementOfAgents({ sub, rest })),
+    [undefined, undefined, undefined, "page", undefined, undefined], "of the pages of Agents, an agent's conversation alone is one");
   const ctx = { org }, fallback = subjectOf("org:acme"), own = subjectOf("branch:x");
   const placementIn = async (m) => (await subjectOfPage(m, ctx, fallback)).placement;
   assert.deepEqual([await placementIn({ placement: "over", subject: () => own }), await placementIn({ placement: "over", subject: async () => ({ ...own }) }), await placementIn({ placement: "over", subject: async () => null }), await placementIn({ placement: "beside", subject: () => null })],
     ["over", "over", undefined, undefined], "a page without a subject of its own has its organization's, which has no place");
+  assert.equal((await subjectOfPage({ placement: "page" }, ctx, fallback)).placement, "page", "a Conversation page has its repository's, or its organization's, itself");
+  assert.equal((await subjectOfPage({}, ctx, fallback)).placement, undefined, "which has no place on any other");
+  assert.equal((await subjectOfPage({ placement: ({ sub }) => sub, subject: () => own }, { org, sub: "over" }, fallback)).placement, "over", "a module of several pages has one for each");
   const visited = { ...org, viewerPermissions: [] };
   assert.equal((await subjectOfPage({ placement: "beside", visitorsSeeSubject: true, subject: () => own }, { org: visited }, null)).placement, "beside", "a visitor's too");
 });

@@ -3,7 +3,7 @@
 // held side by side, then some to use. A state that the shell needs and Figma lacks is drawn there first, then here.
 
 import { h } from "./dom.js";
-import { states } from "./specimens.js";
+import { section, states } from "./specimens.js";
 import { issueStatuses } from "./statusicons.js";
 import { iconButton, secondaryButton, segmentedControl } from "./ui/actions.js";
 import { choicesButton, menu, menuDivider, menuGroup, menuHeading, menuItem, menuNote } from "./ui/overlay.js";
@@ -52,6 +52,11 @@ const places = [{ name: "Today", glyph: "house" }, { name: "Issues", glyph: "cir
 const without = (name) => places.filter((place) => place.name !== name);
 const outside = { conversation: null, places: [{ name: "In the open", href: "#open" }, { name: "Documentation", href: "#documentation" }], currentHref: "#open" };
 const conversation = (attrs) => iconButton("message-square", "Conversation", { size: 36, "aria-pressed": "false", ...attrs });
+
+// pathCrumbs are the steps to a file, which open what lies beside each.
+const besides = { website: ["api", "website"], web: ["docs", "web"], "app.js": ["app.css", "app.js", "index.html"] };
+const pathCrumbs = () => crumbTrail(Object.entries(besides).map(([label, names]) => ({ label, href: "#", code: true,
+  beside: { name: (label === "website" ? "Repositories" : "Files") + " beside " + label, rows: () => names.map((name) => menuItem(name, { code: true, href: "#", "aria-current": name === label ? "true" : null })) } })));
 
 // boxed holds specimens in a box of class name, whose links lead nowhere.
 const boxed = (name, ...specimens) => h("div", { class: name, onclick: (e) => {
@@ -127,11 +132,11 @@ const copyButton = () => iconButton("copy", "Copy the issue’s key", { size: 24
 const menusOf = (...menus) => h("div", { class: "specimens-row specimens-menus" }, menus);
 const everyState = (name, rows) => [name, menusOf(...["filled", "loading", "failed", "nothing"].map((state) => islandMenu(name, rows(state, () => {}))))];
 
-// shellSpecimens are the family's sections on the page, each as section(title, says, names, ...specimens) lays one out.
-export const shellSpecimens = (section) => [
+// shellSpecimens are the family's sections on the page.
+export const shellSpecimens = () => [
   section("Island", "The way around, over every page. Each name on it is a link to its place, and opens its latest under it: on a hover after a moment, with the down arrow, and with a finger’s first tap, whose menu’s first row leads there. The mark leads home, and the organization’s name opens its menu, or, for someone in none, Cobranch the way to create or join one. A hover takes neither the focus nor the place of what the page has open. Text on its glass is fg/default or fg/muted, which read over anything. The conversation’s button leaves its room empty on a page without one, so that the island is as wide on every page. As the window narrows the organization’s name is cut, and the places never are; under 768 the phone’s header and bar take the island’s place.",
     [["Island", "island()"], ["Island organization", "island({ organization })"]],
-    states(["Without a conversation", around({ conversation: null })], ["Conversation, closed", around()], ["Conversation, open", around({ conversation: conversation({ "aria-pressed": "true" }) })], ["No conversation here", around({ conversation: conversation({ hidden: true }) })],
+    () => [states(["Without a conversation", around({ conversation: null })], ["Conversation, closed", around()], ["Conversation, open", around({ conversation: conversation({ "aria-pressed": "true" }) })], ["No conversation here", around({ conversation: conversation({ hidden: true }) })],
       ["A long name", around({ organization: { name: longName, rows: organizationRows } })], ["Without Agents", around({ places: without("Agents") })], ["A place, hovered", around({}, { place: "#issues", state: "hover" })],
       ["A place, pressed", around({}, { place: "#issues", state: "pressed" })], ["A place, focused", around({}, { place: "#issues", state: "focus" })], ["A place, its menu open", around({}, { place: "#issues" })],
       ["The current place, its menu open", around({ currentHref: "#issues" }, { place: "#issues" })], ["No place", around({ currentHref: null })],
@@ -139,17 +144,17 @@ export const shellSpecimens = (section) => [
       ["Signed out", around({ ...outside, organization: { name: "Cobranch" }, viewer: { signInHref: "#sign-in" } }, { class: "specimens-visited" })], ["In no organization", around({ ...outside, organization: { name: "Cobranch", rows: newOrganization } })],
       ["1024 wide", around({ organization: { name: longName, rows: organizationRows } }, { class: "specimens-1024" })], ["768 wide", around({ organization: { name: longName, rows: organizationRows } }, { class: "specimens-768" })],
       ["Island organization", h("div", { class: "specimens-row" }, [null, "hover", "pressed", "focus", "open"].map(named))]),
-    over(inUse((held) => island({ homeHref: "#", conversation: conversation(), ...held }), places), { page: page() })),
+    over(inUse((held) => island({ homeHref: "#", conversation: conversation(), ...held }), places), { page: page() })]),
   section("Island menu", "What a name on the island opens: a Menu, 12 under it. A place’s is centred on its name, 320 wide in every state, so that it stays where it is as it fills, and at most 480 high, where it scrolls. Its first row leads to the place. It shows its latest at once where it knows them, and says so while they load, when they fail and when there are none. The organization’s starts at its name, and the account’s ends at the avatar.",
-    [["Island menu", "islandMenu() latestIssue() latestRepository() latestAgent() latestRows()"], ["Of=Organization, Of=Account", "organizationChoice() menuSetting()"]],
-    states(["Organization", menusOf(menu("Acme", organizationRows()), menu("Acme, on a phone", organizationRows(true)), menu("Cobranch", newOrganization()))], everyState("Issues", issueRows), everyState("Repositories", repositoryRows), everyState("Agents", agentRows), everyState("Artifacts", artifactRows), ["Account", menusOf(menu("Your account", accountRows()))])),
-  section("Crumbs", "Where the page stands, at its head under the island: each step a link to its page, and the last the page itself, in code type where its name is code. What a person copies often has its button after it. One line, where the last step is cut and its Tooltip gives it whole.",
+    [["Island menu", "islandMenu() latestIssue() latestRepository() latestAgent() latestRows() organizationChoice() menuSetting()"]],
+    () => states(["Organization", menusOf(menu("Acme", organizationRows()), menu("Acme, on a phone", organizationRows(true)), menu("Cobranch", newOrganization()))], everyState("Issues", issueRows), everyState("Repositories", repositoryRows), everyState("Agents", agentRows), everyState("Artifacts", artifactRows), ["Account", menusOf(menu("Your account", accountRows()))])),
+  section("Crumbs", "Where the page stands, at its head under the island: each step a link to its page, and the last the page itself, in code type where its name is code. What a person copies often has its button after it. One line, where the last step is cut and its Tooltip gives it whole. A step of a path opens a Menu of what lies beside it, under the pointer too.",
     [["Crumbs", "crumbTrail()"]],
-    states(...[["Words", [{ label: "Settings", href: "#" }, { label: "Members" }]], ["Code", [{ label: "website", href: "#", code: true }, { label: "web/console/index.html", code: true }]], ["Code to copy", [{ label: "Issues", href: "#" }, { label: "ACME-42", code: true }], { copyButton: copyButton() }],
+    () => states(["A path", boxed("specimens-crumbs", pathCrumbs())], ...[["Words", [{ label: "Settings", href: "#" }, { label: "Members" }]], ["Code", [{ label: "website", href: "#", code: true }, { label: "web/console/index.html", code: true }]], ["Code to copy", [{ label: "Issues", href: "#" }, { label: "ACME-42", code: true }], { copyButton: copyButton() }],
       ["Cut", [{ label: "Artifacts", href: "#" }, { label: "How a delivery reaches production, from the push that starts it to the last environment" }]]].map(([name, steps, options]) => [name, boxed("specimens-crumbs", crumbTrail([{ label: "Acme", href: "#" }, ...steps], options))]))),
   section("Phone header and phone bar", "The island on a phone: its ends at the top, and its places over the window’s foot, an icon each, and the current one its name too. Inside a place the header has the way back, the name of what the page is in and what else can be done there. A first tap on a place opens its menu, over the bar, and the next leads there; Today has no menu.",
     [["Phone header", "phoneHeader()"], ["Phone bar", "phoneBar()"]],
-    states(["At a place", header()], ["Inside one", header({ parent: { name: "Issues / ACME-61", href: "#issues" }, more: () => menuItem("Copy link", { glyph: "link" }) })], ["A long name", header({ organization: { name: longName, rows: organizationRows } })], ["In no organization", header({ organization: { name: "Cobranch", rows: newOrganization } })],
+    () => states(["At a place", header()], ["Inside one", header({ parent: { name: "Issues / ACME-61", href: "#issues" }, more: () => menuItem("Copy link", { glyph: "link" }) })], ["A long name", header({ organization: { name: longName, rows: organizationRows } })], ["In no organization", header({ organization: { name: "Cobranch", rows: newOrganization } })],
       ["A visitor", header(visitor)], ["A visitor, inside one", header({ ...visitor, parent: { name: "website", href: "#repositories" } })],
       ...phonePlaces.map(({ name, href }) => ["Bar, " + name, bar(href)]), ["Bar, no place", bar(null)], ["Bar, a place’s menu open", bar("#today", "#issues")],
       ["To use", over(phoneInUse(), { class: "specimens-phone", page: page() })])),

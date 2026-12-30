@@ -39,6 +39,9 @@ function apiPathOf(r) {
   return decodeURIComponent(url.pathname.replace(/^\/api\/v1/, "") + url.search);
 }
 
+// idPattern is what an ID looks like, as a regular expression has it.
+export const idPattern = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
+
 // addressOf answers path with an ID in place of its *, since each stack makes its IDs anew: that of the first of its
 // kind which the page above it links to, as /orchard/storefront/environments does for /orchard/storefront/environments/*.
 // That page opens in a context of its own, for the viewer of context, which then still has seen no page.
@@ -49,8 +52,8 @@ async function addressOf(context, path) {
   try {
     const page = await listContext.newPage();
     await page.goto(consoleURL + listPath);
-    const href = await page.locator(`a[href^="${listPath}/"]`).first().getAttribute("href");
-    return listPath + "/" + href.slice(listPath.length + 1).split(/[/?#]/)[0] + rest;
+    const id = await page.waitForFunction((pattern) => [...document.links].map((link) => link.pathname.match(pattern)?.[1]).find(Boolean), `^${listPath}/(${idPattern})`);
+    return listPath + "/" + await id.jsonValue() + rest;
   } finally {
     await listContext.close();
   }
