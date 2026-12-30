@@ -117,6 +117,7 @@ export const containerSpecimens = () => [
       ["A commit", card({}, listOf(commit()))],
       ["A requirement, whose words wrap", card({}, listOf(listRow({ lead: statusIcon("danger", "list-x"), line: true, wrapped: true,
         title: "Left the merge queue: feature/search and main both change docs/brand.mdx and css/site.css: merge main into feature/search, resolve them, and push it again" }, rowAside("2 hours ago"))))],
+      ["Whose menu stands in the place of its time while it is pointed at", card({}, listOf([passed(), passed({ title: "lint", menu: iconButton("ellipsis", "More for lint", { size: 24 }) })]))],
       ["Outside a card", listOf(listRow({ title: "Acme", meta: "as Member, until Jan 1", wrapped: true }, secondaryButton("Accept")), { flush: true })],
       ["Events", card({ title: "Activity" }, eventsOf([
         eventRow({ face: personAvatar("Noa Levi"), name: "Noa Levi", when: said("2026-12-29T08:00:00Z", "2 hours ago") }, " pushed 1 commit to feature/search, and asked for a review of it"),

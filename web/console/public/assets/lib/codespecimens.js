@@ -16,6 +16,7 @@ import { blameCell, changedFile, changedFiles, changedFilesHeading, codeLines, c
   terminalNote, terminalSaid, terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow, wholeFileButton } from "./ui/code.js";
 import { card, cardBody, emptyState, well } from "./ui/containers.js";
 import { textArea } from "./ui/forms.js";
+import { markInside } from "./ui/code.js";
 import { agentAvatar, personAvatar } from "./ui/people.js";
 
 // ground is the raised surface that a part of a card stands on.
@@ -98,6 +99,13 @@ function changedFileRows() {
   drafted.draft(1);
   return changedFiles([changedFilesHeading("internal/services/apikeys"), changedFileOf("rotate.go").el, chosen.el, changedFileOf("openapi.yaml", { threads: counted(1, 2) }).el, changedFileOf("openapi.yaml", { threads: counted(0, 3) }).el, drafted.el, read.el,
     changedFileOf("after.webp", { binary: true }).el, changedFilesHeading("Rotate a key with a grace period", agentAvatar("Builder", { size: 20 })), changedFileOf("rotate.go", { under: "internal/services/apikeys" }).el]);
+}
+
+// unmarked is a Diff line whose reader doesn't have the changes inside a line marked.
+function unmarked() {
+  const lines = diffLines([diffLine(lineBefore, words(lineBefore, "hash(secret) == k.hash")), diffLine(lineAfter, words(lineAfter, "subtle.ConstantTimeCompare(hash(secret), k.hash) == 1"))]), el = h("div", {}, lines);
+  markInside(el, false);
+  return el;
 }
 
 const changeRows = () => [gapRow("@@ -31,8 +31,8 @@ func (k *Key) matches", ["below", "above"]), diffLine(context(32, linesOfCode[0])), diffLine(lineBefore, words(lineBefore, "hash(secret) == k.hash")),
@@ -241,10 +249,11 @@ export const codeSpecimens = () => [
       ["Commit stop", card({ title: "Commits" }, cardBody(fileCommits()))], ["Commit stop, that leads to its commit", card({ title: "Commits" }, cardBody(commitStops("The commits that changed it", [commitStop({ face: personAvatar("Noa Levi", { size: 28 }), title: "Draw the logo again", href: "#", by: "Noa Levi · yesterday" })])))],
       ["Tree row", ground(treeRows())])),
   section("Changes", "What a change does to each of its files, in one column or two, with what its reviewers say under its lines. A reviewer's comment button shows on the line under the pointer, and on the focused one.",
-    [["Diff line", "diffLine()"], ["Diff split line", "diffSplitLine()"], ["Diff gap", "diffGap() diffGapButton()"], ["Diff stat", "diffStat()"], ["Changed file", "changedFiles() changedFilesHeading() changedFile() threadCount()"], ["Diff card", "diffCard() foldDiffCard() wholeFileButton() diffNote()"],
+    [["Diff line", "diffLine() markInside()"], ["Diff split line", "diffSplitLine()"], ["Diff gap", "diffGap() diffGapButton()"], ["Diff stat", "diffStat()"], ["Changed file", "changedFiles() changedFilesHeading() changedFile() threadCount()"], ["Diff card", "diffCard() foldDiffCard() wholeFileButton() diffNote()"],
       ["Diff sides", "diffSides()"], ["Diff thread", "diffThread() diffThreads() diffDraft() threadForm() threadDraft() threadDrafts()"]],
     () => states(["Diff line", ground(diffLines([context(32, linesOfCode[0]), [lineBefore, "hash(secret) == k.hash"], [lineAfter, "subtle.ConstantTimeCompare(hash(secret), k.hash) == 1"], added(34, linesOfCode[2]), context(38, "}", true)]
       .map((line) => Array.isArray(line) ? diffLine(line[0], words(...line), comment) : diffLine(line, [], comment))))],
+      ["With no change inside it marked", ground(unmarked())],
       ["Diff split line", ground(diffLines([diffSplitLine({ line: context(34, linesOfCode[2]), comment }, { line: context(34, linesOfCode[2]), comment }),
         diffSplitLine({ line: returnedBefore, changes: words(returnedBefore, "false") }, { line: returnedAfter, changes: words(returnedAfter, "now.Before(k.graceEnd)") }),
         diffSplitLine(null, { line: added(37, "\t\t&& k.live") }), diffSplitLine({ line: removed(37, "\t\t// never") }, null),

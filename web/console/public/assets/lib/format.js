@@ -90,6 +90,12 @@ export function sinceWhen(at, now = new Date()) {
   return then.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(then.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
 }
 
+// atWhen is the same moment as a sentence says when something happened: at 14:20 today, yesterday at 14:20, then on Dec 26.
+export function atWhen(at, now = new Date()) {
+  const said = sinceWhen(at, now);
+  return (new Date(at).toDateString() === now.toDateString() ? "at " : said.startsWith("yesterday") ? "" : "on ") + said;
+}
+
 // cantStart is whether what x names, a run, a delivery, a delivery's root or an agent's task, has failed to start for
 // ten minutes, or its pod has waited for the cluster that long: its start problem is stalled. Before that it says why it waits where
 // its page says why it is queued, and no more.

@@ -320,6 +320,14 @@ a.list-row-name:hover { text-decoration: underline; }
 .list-row-wrapped.list-row-line > .list-row-text { flex-wrap: wrap; row-gap: 0; }
 .list-row-wrapped.list-row-line > .list-row-text > .list-row-meta { flex-basis: auto; }
 .list-row-ends { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-8) var(--space-12); min-width: 0; margin-left: auto; }
+/* A row's menu stands in the place of its end while the row is pointed at, holds the focus or has it open. */
+@media (hover: hover) {
+  .list-row-menued > .list-row-ends { display: grid; justify-items: end; }
+  .list-row-menued > .list-row-ends > * { grid-area: 1 / 1; }
+  .list-row-menued > .list-row-ends > :last-child { opacity: var(--menu-opacity, 0); }
+  .list-row-menued:is(:hover, :focus-within, :has([aria-expanded="true"])) { --menu-opacity: 1; --end-visibility: hidden; }
+  .list-row-menued > .list-row-ends > :first-child { visibility: var(--end-visibility, inherit); }
+}
 .list-row-aside { color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
 .list-row-aside-code { font: var(--text-code-small-regular); }
 .list-row-aside-word { display: flex; width: 132px; }
@@ -393,6 +401,7 @@ a.list-row-name:hover { text-decoration: underline; }
 .side-section-meta { min-width: 0; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 /* The words of its action end where its rows do. */
 .side-section-header > :not(.side-section-title, .side-section-meta) { margin: 0 calc(-1 * var(--space-10)) 0 auto; }
+.side-section-header > .link { margin-right: 0; }
 .side-section > .list > .list-row { padding-block: var(--space-6); }
 .side-section .list-row-meta { color: var(--color-fg-subtle); }
 .side-section > .events { padding: 0; }

@@ -224,6 +224,7 @@ a.diff-card-path:hover { text-decoration: underline; }
 .diff-change { border-radius: var(--radius-2xs); }
 :is(.diff-line-added, .diff-half-added) .diff-change { background: var(--color-status-success-mark); }
 :is(.diff-line-removed, .diff-half-removed) .diff-change { background: var(--color-status-danger-mark); }
+.diff-inside-unmarked .diff-change { background: none; }
 .diff-no-newline { padding-left: var(--space-16); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 /* On a phone a line has one number: the one after the change, or before it for a line that it removes. */
 @media screen and (max-width: 767px) { .diff-line > .diff-number:is(:empty, :has(+ .diff-number:not(:empty))) { display: none; } }

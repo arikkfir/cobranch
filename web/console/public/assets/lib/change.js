@@ -7,7 +7,7 @@
 import { api } from "./api.js";
 import { branchSubject, headAuthorOf } from "./chat.js";
 import { changedFilesList } from "./changedfiles.js";
-import { leftOut, revealLinked } from "./diff.js";
+import { leftOut, onlyWhitespace, revealLinked, unreadChanges } from "./diff.js";
 import { lineThreads } from "./diffthreads.js";
 import { h } from "./dom.js";
 import { fileChanges, layoutSwitch, pathsOf } from "./filechange.js";
@@ -52,7 +52,7 @@ export async function changePage(ctx, b) {
   const top = [h("div", { class: "change-top" }, changeHero(b, d, standing), changeFacts(ctx, b, d, environments))];
   if (!hasChange) return [...top, nothingToReview(at, b)];
   const paths = new Set((d?.files ?? []).flatMap(pathsOf)), review = yourReview(ctx, b, { drafting, standing, pusher, shows: (path) => paths.has(path), threadPath: (id) => (threads?.err ? null : threads.pathOf(id)) });
-  if (!d || !d.files.length) return [...top, columns(d ? noFiles(b, whitespace) : unread(change.err), review)];
+  if (!d || !d.files.length) return [...top, columns(d ? noFiles(b, whitespace) : unreadChanges(change.err, () => render()), review)];
   const unreadParts = [[threads, "The conversation’s comments on these lines couldn’t be read: "], [marks, "Which of the files you read couldn’t be told: "]].filter(([part]) => part?.err)
     .map(([{ err }, words]) => notice("warning", null, words + err.message));
   const files = reviewedFiles(ctx, b, d, { threads: threads?.err ? null : threads, marks: marks?.err ? null : marks, drafting,
@@ -91,12 +91,8 @@ const nothingToReview = (at, b) => emptyCard("git-branch", b.status === "merged"
   secondaryButton("Back to the branch", { href: at.branchPage(b.name), "data-nav": "" }));
 
 // noFiles stands for a change that shows no file: its commits change none, or whitespace alone while its viewer hides that.
-const noFiles = (b, whitespace) => (whitespace.ignored() ? emptyCard("eye", "Only whitespace changed", "You hide changes of whitespace alone, and this branch makes no other.", secondaryButton("Show them", { onclick: () => { whitespace.set(false); render(); } }))
+const noFiles = (b, whitespace) => (whitespace.ignored() ? onlyWhitespace("this branch", () => { whitespace.set(false); render(); })
   : emptyCard("git-branch", "No file changed", ["The commits of ", h("code", {}, b.name), " change no file."]));
-
-// unread stands for a change that err kept from being read.
-const unread = (err) => (err.code === "git.unavailable" ? emptyCard("server", "No Git server", "This installation runs none, so the changes can’t be shown.")
-  : emptyCard("triangle-alert", "The changes couldn’t be read", err.message, secondaryButton("Try again", { glyph: "refresh-cw", onclick: () => render() }), { tone: "warning" }));
 
 // reviewedFiles are the list of the files of d, the change of b, and el, which holds the one that shows, over what goes on to
 // the next. threads, marks and drafting are as changedFilesList takes them, each null where there is none.

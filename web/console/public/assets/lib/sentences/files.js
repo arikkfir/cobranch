@@ -4,10 +4,10 @@
 import { fromNow, plural, subject } from "../format.js";
 
 // summaryOf is what commit's title says it does, without the type and the scope that Conventional Commits puts before it.
-const summaryOf = ({ message }) => subject(message).replace(/^[a-z]+(\([^)]*\))?!?:\s+(?=\S)/, "");
+export const summaryOf = ({ message }) => subject(message).replace(/^[a-z]+(\([^)]*\))?!?:\s+(?=\S)/, "");
 
 // closed is words as a sentence ends.
-const closed = (words) => (/[.!?…]$/.test(words) ? words : words + ".");
+export const closed = (words) => (/[.!?…]$/.test(words) ? words : words + ".");
 
 // fileKind is what a file is, in a few words: how many lines of its language, or what stands in their place. lineCount is
 // none for a file whose lines don't show, language is its name, and size how large the file is.
