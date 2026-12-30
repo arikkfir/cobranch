@@ -3,6 +3,7 @@ import { branchSubject } from "../../lib/chat.js";
 import { copyIcon } from "../../lib/code.js";
 import { h } from "../../lib/dom.js";
 import { shortSHA } from "../../lib/format.js";
+import { keepInAddress, listPath } from "../../lib/listpath.js";
 import { candidateFor } from "../../lib/mergequeue.js";
 import { repositoryRun } from "../../lib/run.js";
 import { go } from "../../lib/router.js";
@@ -40,13 +41,6 @@ export default async (ctx) => ctx.rest.length ? repositoryRun(ctx) : [await jobs
 
 // filterNames are the Jobs list's filters, which the address names: a text, a job, a branch and a status.
 const filterNames = ["q", "job", "branch", "status"];
-// listPath is the list's path under the Console's root with the filters the address names now, each of changes set to
-// its value, or dropped for none.
-function listPath(changes) {
-  const p = new URLSearchParams(location.search);
-  for (const [name, value] of Object.entries(changes)) if (value) p.set(name, value); else p.delete(name);
-  return "/" + location.pathname.slice(base.length) + (p.toString() ? "?" + p : "");
-}
 // apiQuery is the API's query for the runs the filters params name keep: a status asks for each state it reads.
 function apiQuery(params) {
   const query = new URLSearchParams();
@@ -63,7 +57,7 @@ function apiQuery(params) {
 // again would drop.
 async function jobsList({ repo, path, at, orgCan, fail, follow }) {
   const legacy = new URLSearchParams(location.search).get("sha");
-  if (legacy) history.replaceState(history.state, "", base + listPath({ sha: "", q: shortSHA(legacy) }).slice(1) + location.hash);
+  if (legacy) keepInAddress({ sha: "", q: shortSHA(legacy) });
   const params = new URLSearchParams(location.search);
   const { list, more, load } = runList(at, fail);
   more.addEventListener("click", () => follows(null));
@@ -74,7 +68,7 @@ async function jobsList({ repo, path, at, orgCan, fail, follow }) {
   const text = searchField("Filter jobs", (words) => {
     clearTimeout(typing);
     typing = setTimeout(() => {
-      history.replaceState(history.state, "", base + listPath({ q: words }).slice(1));
+      keepInAddress({ q: words });
       show();
     }, 250);
   }, { size: "m", value: params.get("q") || "", class: "filters-search" });

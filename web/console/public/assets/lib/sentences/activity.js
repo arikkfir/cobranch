@@ -74,7 +74,8 @@ function drifted({ mirror: { driftedRefCount, syncResult } }) {
 const deeds = { pushed, merged, reviewed, delivered, mirror_drifted: drifted, mirror_failed: () => ["stopped mirroring"], branch_deleted: ({ branch }) => ["deleted ", { deleted: branch }, " for good"], created: () => ["created the repository"] };
 
 // deedOf is what an event did, after whoever did it, in parts: words, and what they name, each under the kind of thing it is:
-// { branch }, { tag }, { commit }, by its SHA, { deleted }, a branch that is gone, or { ref }. reasonOf is why it did, under
+// { branch }, { tag }, { commit }, by its SHA, { deleted }, a branch that is gone, or { ref }. A kind that a newer server sends
+// is told without what it was. reasonOf is why it did, under
 // that, for a mirror that stopped.
-export const deedOf = (event) => deeds[event.kind](event);
+export const deedOf = (event) => (deeds[event.kind] ?? (() => ["did something new"]))(event);
 export const reasonOf = ({ kind, mirror }) => (kind === "mirror_failed" ? sentence(mirror.reason) : null);

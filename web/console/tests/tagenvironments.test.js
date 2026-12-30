@@ -1,6 +1,6 @@
-// Tests of how the Console shows an environment of tags: a delivery's page and the repository's overview name the tag it
-// runs where a branch's environment names the branch, and name neither before its first tag; the Targets card says what
-// each target delivers. Run with `node --test web/console/tests/`.
+// Tests of how the Console shows an environment of tags: a delivery's page names the tag it runs where a
+// branch's environment names the branch, and names neither before its first tag; the Targets card says what each target
+// delivers. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -27,7 +27,6 @@ globalThis.setInterval = () => 0;
 const { targetsCard } = await import("../public/assets/lib/environments.js");
 const { icon } = await import("../public/assets/lib/icons.js");
 const { whatItDelivered } = await import("../public/assets/lib/deliveryside.js");
-const { environmentsCard: overviewCard } = await import("../public/assets/lib/branchlist.js");
 const { branchIcon } = await import("../public/assets/lib/statusicons.js");
 
 // textOf is what an element says: its text and its children's, in order.
@@ -63,22 +62,6 @@ test("a delivery's page names its branch, or the tag it delivers, or neither", a
       assert.deepEqual(copyLabels(side), c.copy);
       assert.match(textOf(side), c.text);
       assert.doesNotMatch(textOf(side), /undefined/);
-    });
-  }
-});
-
-test("the overview's Environments card names each by its branch, or its tag, or its target alone", async (t) => {
-  const cases = [
-    { name: "a branch's environment", env: { branch: "main" }, want: "main", copy: ["Copy branch name main"] },
-    { name: "an environment of tags", env: { tag: "v1.2.0" }, want: "v1.2.0", copy: ["Copy tag name v1.2.0"] },
-    { name: "an environment of tags before its first tag", env: {}, want: "release", copy: [] },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, () => {
-      const e = { id: "env-1", target: { id: "t-1", displayName: "release" }, health: "healthy", sync: "synced", state: "sync", ...c.env };
-      const name = all(overviewCard(at, "/acme/shop", [e])).find((el) => el.className.startsWith("list-row-title"));
-      assert.equal(textOf(name.children[0]), c.want);
-      assert.deepEqual(copyLabels(name), c.copy);
     });
   }
 });

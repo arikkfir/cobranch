@@ -67,6 +67,7 @@ each("deedOf", [
   { name: "a mirror that stopped", event: stopped, want: "stopped mirroring" },
   { name: "a branch deleted for good", event: did("branch_deleted", { branch: "a" }), want: "deleted [deleted a] for good" },
   { name: "a new repository", event: did("created"), want: "created the repository" },
+  { name: "a kind that this Console doesn't know", event: did("forked"), want: "did something new" },
 ], ({ event }) => said(event));
 
 each("reasonOf", [
