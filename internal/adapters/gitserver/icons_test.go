@@ -16,6 +16,15 @@ import (
 	"cobranch.dev/internal/services/code"
 )
 
+// defaultModelSQL gives organization $1 a default model, whose provider's key is secret $2 (execStatements).
+const defaultModelSQL = `
+	INSERT INTO secrets (id, org_id, name, sealed_value) VALUES ($2, $1, 'DEEPSEEK', 'sealed');
+	INSERT INTO model_providers (org_id, provider, secret_id) VALUES ($1, 'deepseek', $2);
+	INSERT INTO model_catalog (provider, model, input_price, output_price, prices)
+		VALUES ('deepseek', 'flash', 3, 15, '{"input_cost_per_token": 3e-06, "output_cost_per_token": 1.5e-05}')
+		ON CONFLICT (provider, model) DO UPDATE SET prices = EXCLUDED.prices, listed = true;
+	UPDATE organizations SET default_provider = 'deepseek', default_model = 'flash' WHERE id = $1`
+
 // TestRepositoryIcons checks that a Git server picks a repository's icon from its README as main moves, with its
 // organization's default model: the folder before the organization has one, the model's pick once it does, and the
 // folder again once the README is gone.
@@ -40,14 +49,7 @@ func TestRepositoryIcons(t *testing.T) {
 	}{
 		{name: "a README before the organization has a default model", files: map[string]string{"README.md": "# Website\n\nThe launch site.\n"},
 			wantFound: "HEAD  ", wantAsks: 0},
-		{name: "a default model set", sql: `
-			INSERT INTO secrets (id, org_id, name, sealed_value) VALUES ($2, $1, 'DEEPSEEK', 'sealed');
-			INSERT INTO model_providers (org_id, provider, secret_id) VALUES ($1, 'deepseek', $2);
-			INSERT INTO model_catalog (provider, model, input_price, output_price, prices)
-				VALUES ('deepseek', 'flash', 3, 15, '{"input_cost_per_token": 3e-06, "output_cost_per_token": 1.5e-05}')
-				ON CONFLICT (provider, model) DO UPDATE SET prices = EXCLUDED.prices, listed = true;
-			UPDATE organizations SET default_provider = 'deepseek', default_model = 'flash' WHERE id = $1`,
-			wantFound: "HEAD rocket deepseek/flash", wantAsks: 1},
+		{name: "a default model set", sql: defaultModelSQL, wantFound: "HEAD rocket deepseek/flash", wantAsks: 1},
 		{name: "a commit that keeps the README", files: map[string]string{"index.html": "<h1>Website</h1>\n"},
 			wantFound: "HEAD rocket deepseek/flash", wantAsks: 1},
 		{name: "the README gone", removed: []string{"README.md"}, wantFound: "HEAD  ", wantAsks: 1},
@@ -70,7 +72,7 @@ func TestRepositoryIcons(t *testing.T) {
 			t.Errorf("%s: asked the model %d times in all, want %d", step.name, asks, step.wantAsks)
 		}
 	}
-	if spent := query[int64](t, s.pool, "SELECT coalesce(sum(cost), 0)::bigint FROM icon_spend WHERE repo_id = $1", website); spent != 3150 {
+	if spent := query[int64](t, s.pool, "SELECT coalesce(sum(cost), 0)::bigint FROM repository_spend WHERE repo_id = $1", website); spent != 3150 {
 		t.Errorf("recorded %d spent, want 3150 for the one pick", spent)
 	}
 }

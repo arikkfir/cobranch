@@ -353,18 +353,32 @@ func (s *OrgStore) Update(ctx context.Context, actor uuid.UUID, org orgs.Organiz
 				return orgs.ErrSlugTaken
 			}
 		}
-		version, err = q.UpdateOrganization(ctx, queries.UpdateOrganizationParams{
-			ID: org.ID, Slug: org.Slug, Name: org.Name, MembershipRoleID: org.MembershipRoleID,
-			AcceptsJoinRequests: org.AcceptsJoinRequests, Providers: org.Providers, IssueKey: issueKey(org),
-			WritesOverviews: org.WritesOverviews,
-		})
-		if err != nil {
-			return fmt.Errorf("updating the organization: %w", err)
+		if version, err = writeSettings(ctx, q, org); err != nil {
+			return err
 		}
 		return orgEvent(ctx, q, &org.ID, actor, "org.updated", org.ID, map[string]any{"slug": org.Slug, "name": org.Name, "issueKey": issueKey(org),
 			"writesOverviews": org.WritesOverviews})
 	})
 	return version, err
+}
+
+// writeSettings writes org's settings, deletes the overviews of its repositories when it has none written, and answers
+// its version since.
+func writeSettings(ctx context.Context, q *queries.Queries, org orgs.Organization) (int64, error) {
+	version, err := q.UpdateOrganization(ctx, queries.UpdateOrganizationParams{
+		ID: org.ID, Slug: org.Slug, Name: org.Name, MembershipRoleID: org.MembershipRoleID,
+		AcceptsJoinRequests: org.AcceptsJoinRequests, Providers: org.Providers, IssueKey: issueKey(org),
+		WritesOverviews: org.WritesOverviews,
+	})
+	if err != nil {
+		return 0, fmt.Errorf("updating the organization: %w", err)
+	}
+	if !org.WritesOverviews {
+		if err := q.DeleteWrittenOverviews(ctx, org.ID); err != nil {
+			return 0, fmt.Errorf("deleting the overviews that the organization turned off: %w", err)
+		}
+	}
+	return version, nil
 }
 
 // SetVisibility makes the organization public, granting Anonymous Visitor there, or private, taking every role

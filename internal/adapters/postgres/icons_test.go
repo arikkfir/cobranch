@@ -22,7 +22,7 @@ func TestCodeStoreIcons(t *testing.T) {
 	ctx := context.Background()
 	read := code.IconFound{Commit: f.shaD, README: "blob-1"}
 	picked := code.IconFound{Commit: f.shaD, README: "blob-1", Icon: "rocket", PickedBy: "deepseek/flash"}
-	flash := code.IconModel{Provider: "deepseek", Model: "flash"}
+	flash := code.DefaultModel{Provider: "deepseek", Model: "flash"}
 
 	t.Run("due before it was ever picked", func(t *testing.T) {
 		wantIconsDue(ctx, t, f, []code.IconDue{{OrgID: f.acme.ID, RepoID: f.website.ID, Head: f.shaD}})
@@ -32,8 +32,8 @@ func TestCodeStoreIcons(t *testing.T) {
 		setWebsiteIcon(ctx, t, f, read)
 		wantIconsDue(ctx, t, f, nil)
 		wantWebsiteIcon(ctx, t, f, "")
-		if _, ok, err := f.c.IconModel(ctx, f.acme.ID); ok || err != nil {
-			t.Errorf("IconModel() = %v, %v; want none", ok, err)
+		if _, ok, err := f.c.DefaultModel(ctx, f.acme.ID); ok || err != nil {
+			t.Errorf("DefaultModel() = %v, %v; want none", ok, err)
 		}
 	})
 	t.Run("a default model of a provider Acme doesn't have doesn't count", func(t *testing.T) {
@@ -47,9 +47,9 @@ func TestCodeStoreIcons(t *testing.T) {
 		exec(ctx, t, f.pool, "INSERT INTO model_providers (org_id, provider) VALUES ($1, 'deepseek')", f.acme.ID)
 		wantIconsDue(ctx, t, f, []code.IconDue{{OrgID: f.acme.ID, RepoID: f.website.ID, Head: f.shaD, Found: code.IconFound{README: "blob-1"},
 			DefaultModel: "deepseek/flash"}})
-		got, ok, err := f.c.IconModel(ctx, f.acme.ID)
+		got, ok, err := f.c.DefaultModel(ctx, f.acme.ID)
 		if err != nil || !ok || got.Provider != flash.Provider || got.Model != flash.Model || got.SecretID != uuid.Nil || len(got.Prices) == 0 {
-			t.Errorf("IconModel() = %+v, %v, %v; want %+v without a secret", got, ok, err, flash)
+			t.Errorf("DefaultModel() = %+v, %v, %v; want %+v without a secret", got, ok, err, flash)
 		}
 	})
 	t.Run("picked by the default model", func(t *testing.T) {
@@ -136,30 +136,35 @@ func setWebsiteIcon(ctx context.Context, t *testing.T, f *codeFixture, found cod
 	}
 }
 
-// TestIconSpend checks that what a pick of an icon cost counts in Acme's spend: under its model, with no task, and on
-// its day and its repository in the overview.
-func TestIconSpend(t *testing.T) {
+// TestRepositorySpend checks that what Cobranch's own calls about website cost, for its icon and its overview, counts in
+// Acme's spend: under their model, with no task. A pick that a pod of the release before recorded in icon_spend, which
+// had no purpose, counts too, as an icon's.
+func TestRepositorySpend(t *testing.T) {
 	t.Parallel()
 	f := newCodeFixture(t)
 	ctx := context.Background()
-	flash := code.IconModel{Provider: "deepseek", Model: "flash"}
-	for range 2 {
-		if err := f.c.RecordIconSpend(ctx, f.acme.ID, f.website.ID, flash, agents.Usage{InputTokens: 1000, OutputTokens: 10, CacheReadTokens: 100}, 3150); err != nil {
+	spend := code.RepositorySpend{OrgID: f.acme.ID, RepoID: f.website.ID, Model: code.DefaultModel{Provider: "deepseek", Model: "flash"},
+		Usage: agents.Usage{InputTokens: 1000, OutputTokens: 10, CacheReadTokens: 100}, Cost: 3150}
+	for _, purpose := range []code.SpendPurpose{code.SpendOnIcon, code.SpendOnOverview} {
+		spend.Purpose = purpose
+		if err := f.c.RecordRepositorySpend(ctx, spend); err != nil {
 			t.Fatal(err)
 		}
 	}
-	since := time.Now().Add(-time.Hour)
-	report, err := NewAgentStore(f.pool).Spend(ctx, f.acme.ID, since, time.Now().Add(time.Hour), agents.SpendVisibility{})
+	exec(ctx, t, f.pool, `INSERT INTO icon_spend (id, org_id, repo_id, provider, model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost)
+		VALUES ($1, $2, $3, 'deepseek', 'flash', 500, 5, 0, 0, 100)`, uuid.New(), f.acme.ID, f.website.ID)
+	report, err := NewAgentStore(f.pool).Spend(ctx, f.acme.ID, time.Now().Add(-time.Hour), time.Now().Add(time.Hour), agents.SpendVisibility{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := agents.ModelSpend{Provider: "deepseek", Model: "flash", InputTokens: 2000, OutputTokens: 20, CacheReadTokens: 200, Spent: 6300}
+	want := agents.ModelSpend{Provider: "deepseek", Model: "flash", InputTokens: 2500, OutputTokens: 25, CacheReadTokens: 200, Spent: 6400}
 	if !slices.Contains(report.Models, want) {
 		t.Errorf("Spend().Models = %+v, want %+v among them", report.Models, want)
 	}
-	var spent int64
-	if err := f.pool.QueryRow(ctx, "SELECT sum(cost)::bigint FROM icon_spend WHERE org_id = $1 AND repo_id = $2", f.acme.ID, f.website.ID).Scan(&spent); err != nil || spent != 6300 {
-		t.Errorf("icon_spend holds %d, %v; want 6300", spent, err)
+	var purposes []string
+	if err := f.pool.QueryRow(ctx, "SELECT array_agg(purpose ORDER BY cost, purpose) FROM repository_spend WHERE repo_id = $1", f.website.ID).Scan(&purposes); err != nil ||
+		!slices.Equal(purposes, []string{"icon", "icon", "overview"}) {
+		t.Errorf("repository_spend holds %q, %v; want the two icons and the overview", purposes, err)
 	}
 }
 
@@ -169,22 +174,7 @@ func TestIconSpend(t *testing.T) {
 func TestRepositoryIconsNotify(t *testing.T) {
 	t.Parallel()
 	f := newCodeFixture(t)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	hub := ListenChanges(ctx, f.pool)
-	acme, stop := hub.Watch(f.acme.ID)
-	defer stop()
-	select {
-	case <-acme: // every watcher wakes once the hub starts to listen
-	case <-time.After(10 * time.Second):
-		t.Fatal("no wake once the hub listened")
-	}
-	steps := []struct {
-		name     string
-		sql      string
-		args     []any
-		wantWake bool
-	}{
+	wantWakes(t, f, []uuid.UUID{f.acme.ID}, []wakeStep{
 		{name: "an icon picked", sql: "INSERT INTO repository_icons (repo_id, org_id, sha, readme, icon, picked_by) VALUES ($1, $2, $3, 'blob-1', 'rocket', 'deepseek/flash')",
 			args: []any{f.website.ID, f.acme.ID, f.shaD}, wantWake: true},
 		{name: "the same icon at a later commit", sql: "UPDATE repository_icons SET sha = $2 WHERE repo_id = $1",
@@ -194,11 +184,33 @@ func TestRepositoryIconsNotify(t *testing.T) {
 		{name: "no icon any more", sql: "UPDATE repository_icons SET sha = $2, icon = '' WHERE repo_id = $1",
 			args: []any{f.website.ID, f.shaD}, wantWake: true},
 		{name: "the row gone", sql: "DELETE FROM repository_icons WHERE repo_id = $1", args: []any{f.website.ID}, wantWake: true},
+	})
+}
+
+// wakeStep is a statement, and whether it wakes who watches what it changes.
+type wakeStep struct {
+	name     string
+	sql      string
+	args     []any
+	wantWake bool
+}
+
+// wantWakes runs steps in order, and fails t for each that wakes who watches watched though it shouldn't, or doesn't
+// though it should.
+func wantWakes(t *testing.T, f *codeFixture, watched []uuid.UUID, steps []wakeStep) {
+	t.Helper()
+	wake, stop := ListenChanges(t.Context(), f.pool).Watch(watched...)
+	defer stop()
+	select {
+	case <-wake: // every watcher wakes once the hub starts to listen
+	case <-time.After(10 * time.Second):
+		t.Fatal("no wake once the hub listened")
 	}
+	wokenWithin(wake, false) // once for each it watches
 	for _, step := range steps {
-		exec(ctx, t, f.pool, step.sql, step.args...)
-		if woken := wokenWithin(acme, step.wantWake); woken != step.wantWake {
-			t.Errorf("%s woke Acme's watcher: %v, want %v", step.name, woken, step.wantWake)
+		exec(t.Context(), t, f.pool, step.sql, step.args...)
+		if woken := wokenWithin(wake, step.wantWake); woken != step.wantWake {
+			t.Errorf("%s woke the watcher: %v, want %v", step.name, woken, step.wantWake)
 		}
 	}
 }

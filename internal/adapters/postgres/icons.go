@@ -9,7 +9,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"cobranch.dev/internal/adapters/postgres/queries"
-	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/code"
 )
 
@@ -47,27 +46,28 @@ func (s *CodeStore) MarkIconFailed(ctx context.Context, orgID, repoID uuid.UUID)
 	return nil
 }
 
-// IconModel finds the organization's default model, with the secret that holds its provider's key and its prices;
-// false when it has none, or no longer has its provider (code.IconStore).
-func (s *CodeStore) IconModel(ctx context.Context, orgID uuid.UUID) (code.IconModel, bool, error) {
-	r, err := s.db.In(orgID).IconModel(ctx, orgID)
+// DefaultModel finds the organization's default model, with the secret that holds its provider's key and its prices;
+// false when it has none, or no longer has its provider (code.DefaultModelStore).
+func (s *CodeStore) DefaultModel(ctx context.Context, orgID uuid.UUID) (code.DefaultModel, bool, error) {
+	r, err := s.db.In(orgID).CallableDefaultModel(ctx, orgID)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return code.IconModel{}, false, nil
+		return code.DefaultModel{}, false, nil
 	case err != nil:
-		return code.IconModel{}, false, fmt.Errorf("finding the default model of organization %s: %w", orgID, err)
+		return code.DefaultModel{}, false, fmt.Errorf("finding the default model of organization %s: %w", orgID, err)
 	}
-	return code.IconModel{Provider: r.Provider, Model: r.Model, SecretID: orNil(r.SecretID), Prices: r.Prices}, true, nil
+	return code.DefaultModel{Provider: r.Provider, Model: r.Model, SecretID: orNil(r.SecretID), Prices: r.Prices}, true, nil
 }
 
-// RecordIconSpend records what a call of the organization's model that picked its repository's icon read, wrote and
-// cost (code.IconStore).
-func (s *CodeStore) RecordIconSpend(ctx context.Context, orgID, repoID uuid.UUID, m code.IconModel, u agents.Usage, cost agents.USD) error {
-	err := s.db.In(orgID).InsertIconSpend(ctx, queries.InsertIconSpendParams{ID: uuid.New(), OrgID: orgID, RepoID: &repoID,
-		Provider: m.Provider, Model: m.Model, InputTokens: u.InputTokens, OutputTokens: u.OutputTokens,
-		CacheReadTokens: u.CacheReadTokens, CacheWriteTokens: u.CacheWriteTokens, Cost: int64(cost)})
+// RecordRepositorySpend records what a call of the organization's model about its repository read, wrote and cost
+// (code.DefaultModelStore).
+func (s *CodeStore) RecordRepositorySpend(ctx context.Context, spend code.RepositorySpend) error {
+	err := s.db.In(spend.OrgID).InsertRepositorySpend(ctx, queries.InsertRepositorySpendParams{ID: uuid.New(), OrgID: spend.OrgID,
+		RepoID: &spend.RepoID, Purpose: string(spend.Purpose), Provider: spend.Model.Provider, Model: spend.Model.Model,
+		InputTokens: spend.Usage.InputTokens, OutputTokens: spend.Usage.OutputTokens, CacheReadTokens: spend.Usage.CacheReadTokens,
+		CacheWriteTokens: spend.Usage.CacheWriteTokens, Cost: int64(spend.Cost)})
 	if err != nil {
-		return fmt.Errorf("recording what picking the icon of repository %s cost: %w", repoID, err)
+		return fmt.Errorf("recording what the call for the %s of repository %s cost: %w", spend.Purpose, spend.RepoID, err)
 	}
 	return nil
 }

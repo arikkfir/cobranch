@@ -18,6 +18,7 @@ import (
 	"cobranch.dev/internal/adapters/blob"
 	"cobranch.dev/internal/adapters/gitinternal"
 	"cobranch.dev/internal/adapters/gitserver"
+	"cobranch.dev/internal/adapters/markdown"
 	"cobranch.dev/internal/adapters/models"
 	"cobranch.dev/internal/adapters/postgres"
 	"cobranch.dev/internal/adapters/pushworker"
@@ -105,12 +106,14 @@ func runGitServer(ctx context.Context, lookup config.Lookup, logs io.Writer) err
 }
 
 // gitWorkers returns what runs beside the Git server until its context ends: the merge queues, and the repositories'
-// facts and icons that are due, the icons' with models whose keys secretsService opens and whose providers cfg may send
-// to other addresses.
+// facts, icons and overviews that are due, the last two with models whose keys secretsService opens and whose providers
+// cfg may send to other addresses.
 func gitWorkers(cfg config.GitServer, pool *pgxpool.Pool, gitServer *gitserver.Server, secretsService *secrets.Service) []func(context.Context) error {
 	codeStore := postgres.NewCodeStore(pool)
 	mergeQueuer := code.NewMergeQueuer(codeStore, gitServer)
-	icons := code.NewService(codeStore, nil, nil, nil).WithIcons(gitServer, secretsService, models.Asker{ProviderURLs: cfg.ProviderURLs.Value})
+	asker := models.Asker{ProviderURLs: cfg.ProviderURLs.Value}
+	icons := code.NewService(codeStore, nil, nil, nil).WithIcons(gitServer, secretsService, asker)
+	overviews := code.NewService(codeStore, nil, nil, nil).WithOverviews(gitServer, secretsService, secretsService, asker, markdown.New(nil, nil))
 	facts := code.NewService(codeStore, nil, nil, nil).WithFacts(gitServer)
 	return []func(context.Context) error{
 		func(ctx context.Context) error {
@@ -123,6 +126,10 @@ func gitWorkers(cfg config.GitServer, pool *pgxpool.Pool, gitServer *gitserver.S
 		},
 		func(ctx context.Context) error {
 			gitserver.RunRefreshes(ctx, "facts", facts.RefreshFacts, postgres.ListenPushes(ctx, pool), refreshSweep)
+			return nil
+		},
+		func(ctx context.Context) error {
+			gitserver.RunRefreshes(ctx, "overviews", overviews.RefreshOverviews, postgres.ListenPushes(ctx, pool), refreshSweep)
 			return nil
 		},
 	}

@@ -3425,6 +3425,63 @@ func (e WebhookEventKind) Valid() bool {
 	}
 }
 
+// Defines values for WrittenOverviewState.
+const (
+	WrittenOverviewFailed      WrittenOverviewState = "failed"
+	WrittenOverviewNoModel     WrittenOverviewState = "no_model"
+	WrittenOverviewNotNeeded   WrittenOverviewState = "not_needed"
+	WrittenOverviewOff         WrittenOverviewState = "off"
+	WrittenOverviewUnavailable WrittenOverviewState = "unavailable"
+	WrittenOverviewWriting     WrittenOverviewState = "writing"
+	WrittenOverviewWritten     WrittenOverviewState = "written"
+)
+
+// Valid indicates whether the value is a known member of the WrittenOverviewState enum.
+func (e WrittenOverviewState) Valid() bool {
+	switch e {
+	case WrittenOverviewFailed:
+		return true
+	case WrittenOverviewNoModel:
+		return true
+	case WrittenOverviewNotNeeded:
+		return true
+	case WrittenOverviewOff:
+		return true
+	case WrittenOverviewUnavailable:
+		return true
+	case WrittenOverviewWriting:
+		return true
+	case WrittenOverviewWritten:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WrittenOverviewFailureReason.
+const (
+	OverviewAnswerUnusable WrittenOverviewFailureReason = "answer_unusable"
+	OverviewKeyMissing     WrittenOverviewFailureReason = "key_missing"
+	OverviewKeyRefused     WrittenOverviewFailureReason = "key_refused"
+	OverviewProviderFailed WrittenOverviewFailureReason = "provider_failed"
+)
+
+// Valid indicates whether the value is a known member of the WrittenOverviewFailureReason enum.
+func (e WrittenOverviewFailureReason) Valid() bool {
+	switch e {
+	case OverviewAnswerUnusable:
+		return true
+	case OverviewKeyMissing:
+		return true
+	case OverviewKeyRefused:
+		return true
+	case OverviewProviderFailed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DiffWhitespace.
 const (
 	DiffWhitespaceIgnore DiffWhitespace = "ignore"
@@ -8095,7 +8152,7 @@ type OrganizationSettings struct {
 	// Slug Its new slug, 2 to 39 lowercase letters, digits and single hyphens; the old one keeps leading to it.
 	Slug *string `json:"slug,omitempty"`
 
-	// WritesOverviews Whether Cobranch may write an overview of each repository without a README, for which it sends parts of the repository's code to the organization's default model. A new organization starts with it on.
+	// WritesOverviews Whether Cobranch may write an overview of each repository without a README, for which it sends parts of the repository's code to the organization's default model; left out or null, as before.
 	WritesOverviews *bool `json:"writesOverviews,omitempty"`
 }
 
@@ -10393,6 +10450,42 @@ type WebhooksSummary struct {
 	WebhookCount int64 `json:"webhookCount"`
 }
 
+// WrittenOverview The overview that Cobranch wrote of a repository without a README, or why there is none.
+type WrittenOverview struct {
+	// Commit The commit of main it was written from.
+	Commit *string `json:"commit,omitempty"`
+
+	// Failure Why the last try to write an overview wrote nothing; absent unless the viewer has org.manage.
+	Failure *WrittenOverviewFailure `json:"failure,omitempty"`
+
+	// Html The overview rendered as a file's html is. It holds no image, and its links lead to files and directories of the repository alone.
+	Html *string `json:"html,omitempty"`
+
+	// State not_needed, Cobranch found a README on main, or no file; off, the organization has Cobranch write none; no_model, it has no default model; writing, the first one is on its way; written, there is one; failed, the last try wrote nothing, and the overview before it, if there is one, stays; unavailable, the installation runs no Git server.
+	State WrittenOverviewState `json:"state"`
+
+	// Text The overview, in Markdown; absent without one, as html, commit and writtenAt are.
+	Text      *string    `json:"text,omitempty"`
+	WrittenAt *time.Time `json:"writtenAt,omitempty"`
+}
+
+// WrittenOverviewState not_needed, Cobranch found a README on main, or no file; off, the organization has Cobranch write none; no_model, it has no default model; writing, the first one is on its way; written, there is one; failed, the last try wrote nothing, and the overview before it, if there is one, stays; unavailable, the installation runs no Git server.
+type WrittenOverviewState string
+
+// WrittenOverviewFailure Why the last try to write an overview wrote nothing; absent unless the viewer has org.manage.
+type WrittenOverviewFailure struct {
+	FailedAt time.Time `json:"failedAt"`
+
+	// Provider The provider of the model that was asked, such as anthropic.
+	Provider string `json:"provider"`
+
+	// Reason key_missing, the model's provider has no key that opens; key_refused, the provider refused the key; provider_failed, it failed, or refused to answer; answer_unusable, the answer can't be shown.
+	Reason WrittenOverviewFailureReason `json:"reason"`
+}
+
+// WrittenOverviewFailureReason key_missing, the model's provider has no key that opens; key_refused, the provider refused the key; provider_failed, it failed, or refused to answer; answer_unusable, the answer can't be shown.
+type WrittenOverviewFailureReason string
+
 // AgentID defines model for agent.
 type AgentID = openapi_types.UUID
 
@@ -12362,6 +12455,15 @@ type ListRepositoryWebhooksParams struct {
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
+// GetWrittenOverviewParams defines parameters for GetWrittenOverview.
+type GetWrittenOverviewParams struct {
+	// WaitSeconds How many seconds to wait for the list to change while it is still the one If-None-Match names; at most 15, so a server that stops lets every wait end first.
+	WaitSeconds *WaitForChange `form:"waitSeconds,omitempty" json:"waitSeconds,omitempty"`
+
+	// IfNoneMatch The ETag of the answer the caller holds; while it is still theirs, the answer is 304.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
 // ListReviewersParams defines parameters for ListReviewers.
 type ListReviewersParams struct {
 	// WaitSeconds How many seconds to wait for the list to change while it is still the one If-None-Match names; at most 15, so a server that stops lets every wait end first.
@@ -13921,6 +14023,9 @@ type ServerInterface interface {
 	// CreateRepositoryWebhook Adds a webhook to the repository's settings, which Cobranch posts each event of the repository it names to, with a signing secret Cobranch generates, which the answer holds this once; takes webhooks.manage on the repository. It also takes reading what the webhook's events carry, repo.read where it lives and issues.read there for issue.changed and message.posted; 403 webhook.events_forbidden otherwise. Its posts are those of an organization's webhook (createWebhook), and so are its branches, issues and copied headers. A repository keeps at most 20 webhooks (409 webhook.too_many), and without a secrets key to seal with, the answer is 409 secrets_key.missing.
 	// (POST /orgs/{org}/repos/{repo}/webhooks)
 	CreateRepositoryWebhook(w http.ResponseWriter, r *http.Request, org Org, repo Repo)
+	// GetWrittenOverview The overview that Cobranch wrote of a repository without a README, from the code on main, or why there is none. Takes repo.read. Why the last one failed is absent for a viewer without org.manage. With If-None-Match and wait, it waits up to wait seconds for the overview to change before it answers 304, so a client follows it by asking again with the answer's ETag.
+	// (GET /orgs/{org}/repos/{repo}/written-overview)
+	GetWrittenOverview(w http.ResponseWriter, r *http.Request, org Org, repo Repo, params GetWrittenOverviewParams)
 	// ListReviewers The organization's reviewers, oldest first, each an agent of its own, the pushes it reviews and its instructions for them; takes org.read of the viewer's own, so a visitor gets 404. Each names the repositories it takes today among those the viewer reads. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
 	// (GET /orgs/{org}/reviewers)
 	ListReviewers(w http.ResponseWriter, r *http.Request, org Org, params ListReviewersParams)
@@ -32334,6 +32439,78 @@ func (siw *ServerInterfaceWrapper) CreateRepositoryWebhook(w http.ResponseWriter
 	handler.ServeHTTP(w, r)
 }
 
+// GetWrittenOverview operation middleware
+func (siw *ServerInterfaceWrapper) GetWrittenOverview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repo" -------------
+	var repo Repo
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repo", r.PathValue("repo"), &repo, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repo", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetWrittenOverviewParams
+
+	// ------------- Optional query parameter "waitSeconds" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "waitSeconds", r.URL.Query(), &params.WaitSeconds, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "waitSeconds"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "waitSeconds", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWrittenOverview(w, r, org, repo, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListReviewers operation middleware
 func (siw *ServerInterfaceWrapper) ListReviewers(w http.ResponseWriter, r *http.Request) {
 
@@ -35144,6 +35321,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/settings-summary", wrapper.GetRepositorySettingsSummary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/standing", wrapper.GetRepositoryStanding)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/statistics", wrapper.GetRepositoryStatistics)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/written-overview", wrapper.GetWrittenOverview)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/branches", wrapper.ListBranches)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/merge-queue", wrapper.GetMergeQueue)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/branches/{branch}", wrapper.ArchiveBranch)
@@ -69501,6 +69679,113 @@ func (response CreateRepositoryWebhookdefaultApplicationProblemPlusJSONResponse)
 	return err
 }
 
+type GetWrittenOverviewRequestObject struct {
+	Org    Org  `json:"org"`
+	Repo   Repo `json:"repo"`
+	Params GetWrittenOverviewParams
+}
+
+type GetWrittenOverviewResponseObject interface {
+	VisitGetWrittenOverviewResponse(w http.ResponseWriter) error
+}
+
+type GetWrittenOverview200ResponseHeaders struct {
+	ETag string
+}
+
+type GetWrittenOverview200JSONResponse struct {
+	Body    WrittenOverview
+	Headers GetWrittenOverview200ResponseHeaders
+}
+
+func (response GetWrittenOverview200JSONResponse) VisitGetWrittenOverviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWrittenOverview304ResponseHeaders struct {
+	ETag string
+}
+
+type GetWrittenOverview304Response struct {
+	Headers GetWrittenOverview304ResponseHeaders
+}
+
+func (response GetWrittenOverview304Response) VisitGetWrittenOverviewResponse(w http.ResponseWriter) error {
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(304)
+	return nil
+}
+
+type GetWrittenOverview400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetWrittenOverview400ApplicationProblemPlusJSONResponse) VisitGetWrittenOverviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWrittenOverview401ApplicationProblemPlusJSONResponse Problem
+
+func (response GetWrittenOverview401ApplicationProblemPlusJSONResponse) VisitGetWrittenOverviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWrittenOverview404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetWrittenOverview404ApplicationProblemPlusJSONResponse) VisitGetWrittenOverviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWrittenOverviewdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetWrittenOverviewdefaultApplicationProblemPlusJSONResponse) VisitGetWrittenOverviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListReviewersRequestObject struct {
 	Org    Org `json:"org"`
 	Params ListReviewersParams
@@ -75300,6 +75585,9 @@ type StrictServerInterface interface {
 	// CreateRepositoryWebhook Adds a webhook to the repository's settings, which Cobranch posts each event of the repository it names to, with a signing secret Cobranch generates, which the answer holds this once; takes webhooks.manage on the repository. It also takes reading what the webhook's events carry, repo.read where it lives and issues.read there for issue.changed and message.posted; 403 webhook.events_forbidden otherwise. Its posts are those of an organization's webhook (createWebhook), and so are its branches, issues and copied headers. A repository keeps at most 20 webhooks (409 webhook.too_many), and without a secrets key to seal with, the answer is 409 secrets_key.missing.
 	// (POST /orgs/{org}/repos/{repo}/webhooks)
 	CreateRepositoryWebhook(ctx context.Context, request CreateRepositoryWebhookRequestObject) (CreateRepositoryWebhookResponseObject, error)
+	// GetWrittenOverview The overview that Cobranch wrote of a repository without a README, from the code on main, or why there is none. Takes repo.read. Why the last one failed is absent for a viewer without org.manage. With If-None-Match and wait, it waits up to wait seconds for the overview to change before it answers 304, so a client follows it by asking again with the answer's ETag.
+	// (GET /orgs/{org}/repos/{repo}/written-overview)
+	GetWrittenOverview(ctx context.Context, request GetWrittenOverviewRequestObject) (GetWrittenOverviewResponseObject, error)
 	// ListReviewers The organization's reviewers, oldest first, each an agent of its own, the pushes it reviews and its instructions for them; takes org.read of the viewer's own, so a visitor gets 404. Each names the repositories it takes today among those the viewer reads. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
 	// (GET /orgs/{org}/reviewers)
 	ListReviewers(ctx context.Context, request ListReviewersRequestObject) (ListReviewersResponseObject, error)
@@ -84848,6 +85136,34 @@ func (sh *strictHandler) CreateRepositoryWebhook(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateRepositoryWebhookResponseObject); ok {
 		if err := validResponse.VisitCreateRepositoryWebhookResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWrittenOverview operation middleware
+func (sh *strictHandler) GetWrittenOverview(w http.ResponseWriter, r *http.Request, org Org, repo Repo, params GetWrittenOverviewParams) {
+	var request GetWrittenOverviewRequestObject
+
+	request.Org = org
+	request.Repo = repo
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetWrittenOverview(ctx, request.(GetWrittenOverviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWrittenOverview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWrittenOverviewResponseObject); ok {
+		if err := validResponse.VisitGetWrittenOverviewResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

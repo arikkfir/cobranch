@@ -24,7 +24,8 @@ const (
 func orgTables(t *testing.T, pool *pgxpool.Pool) map[string]bool {
 	t.Helper()
 	rows, err := pool.Query(context.Background(), `SELECT table_name, is_nullable = 'YES' FROM information_schema.columns
-		WHERE table_schema = 'public' AND column_name = 'org_id' ORDER BY table_name`)
+		JOIN information_schema.tables USING (table_schema, table_name)
+		WHERE table_schema = 'public' AND column_name = 'org_id' AND table_type = 'BASE TABLE' ORDER BY table_name`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,6 +83,17 @@ func TestEveryOrganizationTableHasItsPolicy(t *testing.T) {
 			t.Errorf("table %s: row-level security on = %t, for %v, USING %s WITH CHECK %s; want on, for cobranch_tenant, USING %s WITH CHECK %s",
 				table, secured, roles, using, check, own, own)
 		}
+	}
+}
+
+// TestEveryViewReadsAsItsReader checks that each view reads its tables as whoever reads it: one that reads them as its
+// owner, PostgreSQL's default, would show every organization's rows past the tables' policies.
+func TestEveryViewReadsAsItsReader(t *testing.T) {
+	t.Parallel()
+	pool := schemaDatabase(t)
+	if owned := countRows(t, pool, `SELECT count(*) FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'v'
+		AND NOT coalesce(reloptions @> '{security_invoker=true}', false)`); owned != 0 {
+		t.Errorf("%d views read their tables as their owner, want each created WITH (security_invoker = true)", owned)
 	}
 }
 

@@ -52,6 +52,9 @@ var (
 	ErrBuiltIn = errors.New("a built-in agent is never deleted")
 	// ErrEnded is a cancellation of a task that has ended.
 	ErrEnded = errors.New("the task has ended")
+	// ErrKeyRefused is a model's provider that refuses the organization's key: it doesn't know it, or doesn't let it use
+	// the model.
+	ErrKeyRefused = errors.New("the model's provider refused the key")
 	// ErrChanged is a change from a version that is no longer the latest.
 	ErrChanged = errors.New("it changed since it was read")
 	// ErrSeesOrganization is a revocation that would leave an agent without a role that reads its organization; it is

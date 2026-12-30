@@ -3390,6 +3390,8 @@ type Repository struct {
 	Tags []*Tag `json:"tags"`
 	// The directory at path of the commit ref names, its directories and submodules first and then its files and symlinks, each by name, with its README; takes repo.read. ref is a branch's or a tag's name, or a commit's full name, tried in the order full name, branch, tag; path is relative to the root, as names separated by /, and empty for the root. A ref or a path that finds nothing is a NOT_FOUND error, whose reason is ref.not_found, path.not_found, path.file or path.submodule; an installation without a Git server answers UNAVAILABLE.
 	Tree *Tree `json:"tree,omitempty"`
+	// The overview that Cobranch wrote of the repository while main has no README, from the code there, or why there is none; takes repo.read.
+	WrittenOverview *WrittenOverview `json:"writtenOverview"`
 	// What last changed the directory at path of the commit ref names, as tree takes them, for a listing of its entries to show beside each: how many commits changed it, the latest of them, and the latest that changed each of its entries, as git log -- path lists them; takes repo.read. A commit no push recorded is left out, and so is an entry nobody changed in the 10,000 commits the walk reads from the newest. A ref or a path that finds nothing is an error, as for tree.
 	TreeCommits *TreeCommits `json:"treeCommits,omitempty"`
 	// The path of every file and symlink of the commit ref names, as tree takes it, in the order Git keeps them, up to 50,000 of them, for a viewer to find a file by its path; takes repo.read. A ref that finds nothing is a NOT_FOUND error whose reason is ref.not_found; an installation without a Git server answers UNAVAILABLE.
@@ -4399,6 +4401,28 @@ type WebhooksSummary struct {
 	WebhookCount int64 `json:"webhookCount"`
 	// Those whose newest event that was tried has not been delivered: given up on, or still being tried again.
 	FailingWebhookCount int64 `json:"failingWebhookCount"`
+}
+
+// The overview that Cobranch wrote of a repository without a README, or why there is none.
+type WrittenOverview struct {
+	State WrittenOverviewState `json:"state"`
+	// The overview, in Markdown; null without one, as html, commit and writtenAt are.
+	Text *string `json:"text,omitempty"`
+	// The overview rendered as a file's html is. It holds no image, and its links lead to files and directories of the repository alone.
+	HTML *string `json:"html,omitempty"`
+	// The commit of main it was written from.
+	Commit    *string    `json:"commit,omitempty"`
+	WrittenAt *time.Time `json:"writtenAt,omitempty"`
+	// Why the last try wrote nothing; null unless state is FAILED and the viewer has org.manage.
+	Failure *WrittenOverviewFailure `json:"failure,omitempty"`
+}
+
+// A try that wrote no overview.
+type WrittenOverviewFailure struct {
+	FailedAt time.Time                    `json:"failedAt"`
+	Reason   WrittenOverviewFailureReason `json:"reason"`
+	// The provider of the model that was asked, such as anthropic.
+	Provider string `json:"provider"`
 }
 
 // Deprecated with BranchCheck.aiState, which is always null: how the built-in reviewer's approval of a branch's head stood.
@@ -10712,6 +10736,143 @@ func (e *WebhookEventKind) UnmarshalJSON(b []byte) error {
 }
 
 func (e WebhookEventKind) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+// Why a model wrote no overview.
+type WrittenOverviewFailureReason string
+
+const (
+	// The model's provider has no key that opens.
+	WrittenOverviewFailureReasonKeyMissing WrittenOverviewFailureReason = "KEY_MISSING"
+	// The provider refused the key.
+	WrittenOverviewFailureReasonKeyRefused WrittenOverviewFailureReason = "KEY_REFUSED"
+	// The provider failed, or refused to answer.
+	WrittenOverviewFailureReasonProviderFailed WrittenOverviewFailureReason = "PROVIDER_FAILED"
+	// The answer can't be shown.
+	WrittenOverviewFailureReasonAnswerUnusable WrittenOverviewFailureReason = "ANSWER_UNUSABLE"
+)
+
+var AllWrittenOverviewFailureReason = []WrittenOverviewFailureReason{
+	WrittenOverviewFailureReasonKeyMissing,
+	WrittenOverviewFailureReasonKeyRefused,
+	WrittenOverviewFailureReasonProviderFailed,
+	WrittenOverviewFailureReasonAnswerUnusable,
+}
+
+func (e WrittenOverviewFailureReason) IsValid() bool {
+	switch e {
+	case WrittenOverviewFailureReasonKeyMissing, WrittenOverviewFailureReasonKeyRefused, WrittenOverviewFailureReasonProviderFailed, WrittenOverviewFailureReasonAnswerUnusable:
+		return true
+	}
+	return false
+}
+
+func (e WrittenOverviewFailureReason) String() string {
+	return string(e)
+}
+
+func (e *WrittenOverviewFailureReason) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = WrittenOverviewFailureReason(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid WrittenOverviewFailureReason", str)
+	}
+	return nil
+}
+
+func (e WrittenOverviewFailureReason) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *WrittenOverviewFailureReason) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e WrittenOverviewFailureReason) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+// Where a repository's written overview stands.
+type WrittenOverviewState string
+
+const (
+	// Cobranch found a README on main, or no file.
+	WrittenOverviewStateNotNeeded WrittenOverviewState = "NOT_NEEDED"
+	// The organization has Cobranch write none.
+	WrittenOverviewStateOff WrittenOverviewState = "OFF"
+	// The organization has no default model.
+	WrittenOverviewStateNoModel WrittenOverviewState = "NO_MODEL"
+	// The first one is on its way.
+	WrittenOverviewStateWriting WrittenOverviewState = "WRITING"
+	// There is one.
+	WrittenOverviewStateWritten WrittenOverviewState = "WRITTEN"
+	// The last try wrote nothing; the overview before it, if there is one, stays.
+	WrittenOverviewStateFailed WrittenOverviewState = "FAILED"
+	// The installation runs no Git server, which writes them.
+	WrittenOverviewStateUnavailable WrittenOverviewState = "UNAVAILABLE"
+)
+
+var AllWrittenOverviewState = []WrittenOverviewState{
+	WrittenOverviewStateNotNeeded,
+	WrittenOverviewStateOff,
+	WrittenOverviewStateNoModel,
+	WrittenOverviewStateWriting,
+	WrittenOverviewStateWritten,
+	WrittenOverviewStateFailed,
+	WrittenOverviewStateUnavailable,
+}
+
+func (e WrittenOverviewState) IsValid() bool {
+	switch e {
+	case WrittenOverviewStateNotNeeded, WrittenOverviewStateOff, WrittenOverviewStateNoModel, WrittenOverviewStateWriting, WrittenOverviewStateWritten, WrittenOverviewStateFailed, WrittenOverviewStateUnavailable:
+		return true
+	}
+	return false
+}
+
+func (e WrittenOverviewState) String() string {
+	return string(e)
+}
+
+func (e *WrittenOverviewState) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = WrittenOverviewState(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid WrittenOverviewState", str)
+	}
+	return nil
+}
+
+func (e WrittenOverviewState) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *WrittenOverviewState) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e WrittenOverviewState) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil
