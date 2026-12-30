@@ -58,6 +58,9 @@ type ScanStore interface {
 	// Finish records how the scan of a claimed check ended, and reports whether the claim still held: a check claimed
 	// again once its lease ended, or deleted with its repository, keeps what it has.
 	Finish(ctx context.Context, c Claimed, r Result) (bool, error)
+	// Release gives a claimed check back unscanned, due at once and with no attempt counted, and reports whether the
+	// claim still held.
+	Release(ctx context.Context, c Claimed) (bool, error)
 }
 
 // CheckerSettings is how the worker scans.
@@ -98,8 +101,12 @@ func NewChecker(store ScanStore, readers Readers, settings CheckerSettings) *Che
 	return &Checker{store: store, readers: readers, settings: settings, now: time.Now}
 }
 
+// recordTimeout bounds how long a worker that shuts down takes to record what became of its check.
+const recordTimeout = 5 * time.Second
+
 // Process scans the check that has been due longest, and reports whether one was due. A scan that fails is the
-// check's own, recorded on it; Process fails only when the database does.
+// check's own, recorded on it; Process fails only when the database does. When ctx ends during the scan, as when a
+// release replaces the worker, Process gives the check back for another worker to scan at once.
 func (c *Checker) Process(ctx context.Context) (processed bool, err error) {
 	ctx, span := tracer.Start(ctx, "publication.Checker.Process")
 	defer span.End()
@@ -116,12 +123,17 @@ func (c *Checker) Process(ctx context.Context) (processed bool, err error) {
 	result := Result{State: StateFailed, Reason: "Each attempt stopped before the scan ended; its operator's logs say why. Start another."}
 	if claimed.Attempts < c.settings.Attempts {
 		result, err = c.scan(ctx, claimed)
+		if err != nil && ctx.Err() != nil {
+			return true, c.release(ctx, claimed)
+		}
 		result = c.outcome(ctx, claimed, result, err)
 	}
 	result.StartedAt = startedAt
 	span.SetAttributes(attribute.String("cobranch.publication_check.state", string(result.State)), attribute.Int("cobranch.publication_check.findings",
 		len(result.Findings)))
-	held, err := c.store.Finish(ctx, claimed, result)
+	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
+	defer cancel()
+	held, err := c.store.Finish(recordCtx, claimed, result)
 	if err != nil {
 		return true, fmt.Errorf("recording the scan of check %s: %w", claimed.ID, err)
 	}
@@ -129,6 +141,17 @@ func (c *Checker) Process(ctx context.Context) (processed bool, err error) {
 		trace.SpanFromContext(ctx).AddEvent("the check was claimed again while it was scanned")
 	}
 	return true, nil
+}
+
+// release gives back a check whose scan the end of ctx cut short.
+func (c *Checker) release(ctx context.Context, claimed Claimed) error {
+	trace.SpanFromContext(ctx).AddEvent("the worker stopped before the scan ended")
+	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
+	defer cancel()
+	if _, err := c.store.Release(recordCtx, claimed); err != nil {
+		return fmt.Errorf("giving back check %s: %w", claimed.ID, err)
+	}
+	return nil
 }
 
 // outcome is how a scan that answered result and err ended: a check that can't be scanned as it is fails at once,

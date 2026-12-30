@@ -564,6 +564,37 @@ func TestProcessCountsAStoppedScan(t *testing.T) {
 	}
 }
 
+// TestProcessGivesBackAStoppedScan stops a worker while it scans, as a release does: the check is due at once, for the
+// next worker, and the scan counts as no attempt.
+func TestProcessGivesBackAStoppedScan(t *testing.T) {
+	t.Parallel()
+	store := publicationtest.NewStore(orgstest.NewStore())
+	c := store.Add(publication.Check{ID: uuid.New(), OrgID: uuid.New(), RepoID: uuid.New(), State: publication.StatePending})
+	ctx, stop := context.WithCancel(context.Background())
+	readers := fakes{}.readers()
+	readers.History = stoppedHistory{stop}
+	if found, err := publication.NewChecker(store, readers, publication.DefaultCheckerSettings).Process(ctx); !found || err != nil {
+		t.Fatalf("Process = %t, %v; want it processed", found, err)
+	}
+	got, _ := store.Get(context.Background(), c.ID)
+	if got.State != publication.StatePending || got.Reason != "" || store.Attempts[c.ID] != 0 || store.Due[c.ID].After(store.Now) {
+		t.Errorf("check = %+v after %d attempts, due %s; want it pending after none, due now, %s", got, store.Attempts[c.ID], store.Due[c.ID], store.Now)
+	}
+	if found, err := publication.NewChecker(store, fakes{}.readers(), publication.DefaultCheckerSettings).Process(context.Background()); !found || err != nil {
+		t.Errorf("the next worker's Process = %t, %v; want it processed", found, err)
+	}
+}
+
+// stoppedHistory is a history whose worker stops while it is read.
+type stoppedHistory struct {
+	stop context.CancelFunc
+}
+
+func (h stoppedHistory) Walk(ctx context.Context, _ uuid.UUID, _ git.Snapshot, _ int64, _ func(publication.Object) error) error {
+	h.stop()
+	return ctx.Err()
+}
+
 func TestProcessLosesItsLease(t *testing.T) {
 	t.Parallel()
 	o := orgstest.NewStore()
