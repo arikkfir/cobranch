@@ -112,7 +112,9 @@ type Server struct {
 	history  *githistory.History
 	bucket   *blob.Bucket
 	cache    *cache
-	metrics  *metrics
+	// checkouts holds the answers that the jobs of a push share.
+	checkouts *checkouts
+	metrics   *metrics
 
 	hookURL string
 	hooks   *http.Server
@@ -136,7 +138,8 @@ func New(ctx context.Context, cfg Config, a Authenticator, o Organizations, r Re
 		return nil, errors.New("the Git server needs a guard to scan pushes to public repositories")
 	}
 	srv := &Server{cfg: cfg, auth: a, orgs: o, repos: r, snaps: s, recorder: recorder, guard: guard, history: githistory.New(cfg.Git, nil), bucket: bucket,
-		pushes: map[string]*pendingPush{}, cache: newCache(filepath.Join(cfg.DataDir, cacheDir), cfg.CacheSize, bucket)}
+		pushes: map[string]*pendingPush{}, cache: newCache(filepath.Join(cfg.DataDir, cacheDir), cfg.CacheSize, bucket),
+		checkouts: newCheckouts(filepath.Join(cfg.DataDir, workDir))}
 	m, err := newMetrics(cfg.Meter, srv.cache)
 	if err != nil {
 		return nil, err
