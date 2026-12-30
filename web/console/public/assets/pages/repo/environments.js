@@ -40,7 +40,7 @@ async function deliveryPage({ path, at, follow, orgCan }) {
   follow(path + "/environments", environments.tag);
   if (!envs.length) follow(path + "/targets", targets.tag);
   const order = new Map(declared.map((t, i) => [t.name, i]));
-  const rank = (e) => (e.branch === "main" ? 0 : 1) * (declared.length + 1) + (order.get(e.target.displayName) ?? declared.length);
+  const rank = (e) => (order.has(e.target.displayName) ? (e.branch === "main" ? 0 : declared.length) + order.get(e.target.displayName) : 2 * declared.length);
   envs.sort((a, b) => rank(a) - rank(b));
   const lead = envs.length || declared.length ? repositoryDelivery(envs) : null;
   return [h("div", { class: "delivery-page" }, lead ? leadSentence(lead[0], lead.slice(1), { tag: "h2" }) : null, envs.length ? environmentList(at, envs) : null,
