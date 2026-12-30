@@ -114,7 +114,7 @@ REST and the MCP server follow with the same path and `/updates`, and the same t
 
 - **An entry** has its `id`, `type`, `at` and `actor`, and one of `event`, `thread` and `review`. A thread comes with its messages, as the chat shows it. An event's `kind` says which of its other fields it has, so a client shows a kind it doesn't know by its name.
 - **Filters.** `types` keeps the entries of some types. `authors` keeps the threads in which one of them has a message, and their reviews, so no action and no change. `open` leaves out the review comments that are resolved.
-- **Counts,** for a page that asks (`counts`): how many entries there are of each type, how many the filters keep, and how many each author wrote in. An entry the viewer may not see isn't counted, or a number would tell that it is there.
+- **Counts,** for a page that asks (`counts`): how many entries there are of each type, how many the filters keep, how many each author wrote in, and how many review comments are open (`openCommentCount`), whatever the filters keep. An entry the viewer may not see isn't counted, or a number would tell that it is there.
 - **A review's comments** are entries of their own. Each one's thread names its review as `reviewID`, so a client can show them under it.
 - **An entry the viewer may not see** is left out, as is one whose run, thread or issue is gone. A page can so hold fewer entries than asked for, though another follows.
 
