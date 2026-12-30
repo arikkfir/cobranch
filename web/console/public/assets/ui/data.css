@@ -65,7 +65,12 @@ li:last-child > .line-stop::after { content: none; }
 .line-stop-small.line-stop-next::before { border: 1.5px dashed var(--color-border-strong); }
 .line-stop-small > .line-stop-word { color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 .line-stop-small::after { top: 7px; right: var(--space-6); left: 22px; height: 2px; }
-:is(.line-stop-mini, .line-stop-small):last-child::after { content: none; }
+/* Row, in a Row of stops: its disc, and a line up to the next one's. */
+.line-stop-row { --stop-size: 24px; flex: 1 1 0; flex-direction: row; align-items: center; height: auto; }
+.line-stop-row.line-stop-next > .line-stop-disc { border-style: solid; }
+.line-stop-row > .line-stop-disc > .icon svg { width: var(--space-14); height: var(--space-14); stroke-width: calc(var(--space-14) / 12); }
+.line-stop-row::after { position: static; flex: 1; height: 2px; margin: 0 var(--space-6); }
+:is(.line-stop-mini, .line-stop-small, .line-stop-row):last-child::after { content: none; }
 
 /* Line of stops. */
 .line-of-stops > ol { display: flex; margin: 0; padding: 0; list-style: none; }
@@ -83,6 +88,96 @@ li:last-child > .line-stop::after { content: none; }
   .line-stop-large > .line-stop-word { justify-self: start; margin-top: 0; }
   .line-stop-large::after { top: 36px; right: auto; bottom: calc(-1 * var(--space-4)); left: 15px; width: 2px; height: auto; }
 }
+
+.line-of-stops-row { display: flex; align-items: center; min-width: 0; }
+
+/* Row of stops: what a thing is, how far it is, and how it stands, in columns that a list of them shares with the names of
+   the stops over it. The row pointed at, and the one that the page is about, rise off the page's ground; its title's link takes
+   a press anywhere on it. Where the list is narrow, the stops are dots under how the thing stands. */
+.stop-rows { container-type: inline-size; }
+.stop-rows > ul { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.stop-row, .stop-rows-names { display: grid; grid-template-columns: minmax(0, 330fr) minmax(0, 616fr) minmax(0, 230fr); align-items: center; padding: var(--space-16) var(--space-20); }
+.stop-rows-names { padding-block: 0 var(--space-10); color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
+.stop-rows-names > div { display: flex; grid-column: 2; align-items: flex-end; }
+.stop-rows-names > div > span { flex: 1 1 0; }
+.stop-row { position: relative; border-radius: var(--radius-3xl); }
+.stop-row:is(:hover, [aria-current="true"], [data-held="hover"]) { background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.stop-row-thing { display: flex; align-items: center; gap: var(--space-14); min-width: 0; padding-right: var(--space-20); }
+.stop-row-tile { display: grid; flex: none; place-items: center; width: var(--space-40); height: var(--space-40); border-radius: var(--radius-xl); }
+.stop-row-tile > .icon svg { width: 18px; height: 18px; }
+.stop-row-tile-neutral { background: var(--color-bg-sunken); }
+.stop-row-tile-info { background: var(--color-status-info-bg); }
+.stop-row-tile-success { background: var(--color-status-success-bg); }
+.stop-row-tile-warning { background: var(--color-status-warning-bg); }
+.stop-row-tile-danger { background: var(--color-status-danger-bg); }
+.stop-row-text { display: flex; flex-direction: column; min-width: 0; }
+.stop-row-name, .stop-row-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stop-row-name { color: var(--color-fg-default); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); text-decoration: none; }
+.stop-row-name::after { position: absolute; inset: 0; border-radius: inherit; content: ""; }
+.stop-row-name:focus-visible { outline: none; box-shadow: none; }
+.stop-row:has(> * > * > .stop-row-name:focus-visible), .stop-row[data-held="focus"] { box-shadow: var(--shadow-focus-ring); }
+.stop-row-meta { color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
+.stop-row-words { grid-column: 3; color: var(--tone-fg); font: var(--text-small-semibold); letter-spacing: var(--text-small-semibold-tracking); text-align: right; }
+.stop-row:not(:has(> .line-of-stops)) > .stop-row-thing { grid-column: 1 / 3; }
+@container (max-width: 900px) {
+  .stop-rows-names { display: none; }
+  .stop-row { grid-template-columns: minmax(0, 1fr) fit-content(50%); row-gap: var(--space-6); padding: var(--space-12) var(--space-16); }
+  .stop-row-thing { grid-row: 1 / span 2; gap: var(--space-12); padding-right: var(--space-12); }
+  .stop-row > .stop-row-words { grid-area: 1 / 2; align-self: end; }
+  .stop-row > .line-of-stops { grid-area: 2 / 2; align-self: start; justify-self: end; height: var(--space-10); }
+  .stop-row:not(:has(> .line-of-stops)) > .stop-row-thing { grid-column: 1; }
+  .stop-row:not(:has(> .line-of-stops)) > .stop-row-words { grid-row: 1 / span 2; align-self: center; }
+  .stop-row .line-stop-row { --stop-size: var(--space-10); flex: none; gap: var(--space-2); }
+  .stop-row :is(.line-stop-done, .line-stop-next) { --stop-size: 7px; }
+  .stop-row .line-stop-disc > .icon { display: none; }
+  .stop-row .line-stop-row::after { flex: none; width: var(--space-8); margin: 0 var(--space-2) 0 0; }
+}
+@media screen and (max-width: 767px) {
+  .stop-rows-picked-on-phone > ul > .stop-row { display: none; }
+  .stop-rows-picked-on-phone > ul > .stop-row[aria-current="true"] { display: grid; }
+}
+
+/* Part: one of the things that a thing is made of, and how it stands, why under its name while it is unwell. */
+.parts { container-type: inline-size; margin: 0; padding: 0; list-style: none; }
+.part { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 104px; align-items: start; column-gap: var(--space-12); padding: var(--space-8) 0; }
+.part:not(:last-child) { margin-bottom: var(--space-6); }
+.part > .icon { margin-top: var(--space-2); color: var(--color-fg-subtle); }
+.part-line { display: flex; align-items: baseline; gap: var(--space-6); min-width: 0; height: var(--space-20); }
+.part-name { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-medium); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+a.part-name:hover { text-decoration: underline; }
+.part-kind { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.part-line > .button { flex: none; margin-block: calc(-1 * var(--space-4)); }
+.part-why { margin: var(--space-2) 0 0; color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
+.part-amount { color: var(--color-fg-muted); font: var(--text-small-regular); }
+.part-standing { grid-column: 4; }
+@container (max-width: 480px) {
+  .part { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .part-amount { grid-area: 2 / 2; }
+  .part-standing { grid-column: 3; }
+}
+
+/* History step: one of the things that a thing went through, on a line that leads from the newest down, by its dot: the one that
+   holds now, one that is past, one under way, one that failed, and one that never ran. */
+.history { margin: 0; padding: 0; list-style: none; }
+.history-step { position: relative; display: flex; align-items: center; gap: var(--space-14); padding: var(--space-8) 0; }
+.history-step:not(:last-child) { margin-bottom: var(--space-2); }
+.history-step::before { content: ""; position: relative; z-index: var(--layer-part); flex: none; box-sizing: border-box; width: var(--space-12); height: var(--space-12); margin: 0 var(--space-10); border-radius: var(--radius-full); background: var(--history-dot); }
+.history-step:not(:last-child)::after { content: ""; position: absolute; top: 50%; left: 15px; width: 2px; height: calc(100% + var(--space-2)); background: var(--color-border-strong); }
+.history-step-holds { --history-dot: var(--color-status-success-solid); }
+.history-step-past { --history-dot: var(--color-border-strong); }
+.history-step-now { --history-dot: var(--color-status-info-solid); }
+.history-step-failed { --history-dot: var(--color-status-danger-solid); }
+.history-step-never { --history-dot: var(--color-bg-surface); }
+.history-step-never::before { border: 1px dashed var(--color-border-strong); }
+.history-step-text { flex: 1; min-width: 0; }
+.history-step-title { display: block; overflow: hidden; color: var(--color-fg-default); font: var(--text-small-medium); letter-spacing: var(--text-small-medium-tracking); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.history-step-title:hover { text-decoration: underline; }
+.history-step-line { overflow: hidden; color: var(--color-fg-subtle); font: var(--text-caption-regular); text-overflow: ellipsis; white-space: nowrap; }
+.history-step-line > :is(a, code) { color: inherit; font: var(--text-code-small-regular); text-decoration: none; }
+.history-step-line > a:hover { text-decoration: underline; }
+.history-step-now > .history-step-text > .history-step-line > :last-child { color: var(--color-status-info-fg); }
+.history-step-failed > .history-step-text > .history-step-line > :last-child { color: var(--color-status-danger-fg); }
+.history-step-took { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 
 /* Rail: a repository's open branches, each in the column of its stage, on a line that ends at main. What stands on the
    line breaks it with a gap of the ground around it, the page's canvas. */

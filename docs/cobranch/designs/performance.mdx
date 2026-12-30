@@ -81,7 +81,7 @@ A run or a delivery that hasn't ended says how long it likely has left, from how
 | Ran past its usual | None: it says "over its usual 4m"                  |
 
 - **The words** are "about 3m left": to 10 seconds under a minute, then to the minute, then to the hour.
-- **Where:** the Jobs table's Duration column, a run's page, a branch's Jobs tab and merge card, the Delivery tab, an environment's page and a delivery's page. Each adds it to the "waited · ran" it already says.
+- **Where:** a run's row on a repository's Jobs tab, a run's page, a branch's Jobs tab and merge card, the Delivery tab, an environment's page and a delivery's page. Each adds it to the times it already says.
 - **No estimate** for one that waits for a member, since nobody knows when they start it, and none for one that [can't start](./jobs.mdx#a-start-that-fails).
 - **Kept current.** The words of a run tick every 5 seconds, with the page's other times. A delivery's words redraw when its page's data changes, as its other times do.
 
@@ -103,7 +103,7 @@ A run's page says how its job did, and a delivery's page how its target did, in 
 
 ## Console and Figma
 
-Each picture shows Figma first, then the Console, at 1440 wide. Click one to open it at full size.
+Each picture shows Figma first, then the Console, at 1440 wide. Click one to open it at full size. The Jobs and Delivery tabs have since moved to [the new look](./design-system.mdx#screens), where a row ends with how long its run or delivery ran and has left.
 
 [![A run's page, light: Figma, then the Console](./performance/run-light.webp)](./performance/run-light.webp)
 
@@ -112,14 +112,6 @@ Each picture shows Figma first, then the Console, at 1440 wide. Click one to ope
 [![A delivery's page, light: Figma, then the Console](./performance/delivery-light.webp)](./performance/delivery-light.webp)
 
 [![A delivery's page, dark: Figma, then the Console](./performance/delivery-dark.webp)](./performance/delivery-dark.webp)
-
-[![The Jobs table, light: Figma, then the Console](./performance/jobs-light.webp)](./performance/jobs-light.webp)
-
-[![The Jobs table, dark: Figma, then the Console](./performance/jobs-dark.webp)](./performance/jobs-dark.webp)
-
-[![The Delivery tab, light: Figma, then the Console](./performance/environments-light.webp)](./performance/environments-light.webp)
-
-[![The Delivery tab, dark: Figma, then the Console](./performance/environments-dark.webp)](./performance/environments-dark.webp)
 
 [![A branch's merge card, light: Figma, then the Console](./performance/merge-card-light.webp)](./performance/merge-card-light.webp)
 
