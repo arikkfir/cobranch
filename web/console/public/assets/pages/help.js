@@ -21,7 +21,7 @@ import { statusSpecimens } from "../lib/statusspecimens.js";
 import { subjectLine } from "../lib/subjectline.js";
 import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
 import { aiButton, changeNote, chooseSegment, chooseTile, dangerButton, destructiveButton, facet, facets, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton,
-  segmentedControl, settingButton, showBusy, softButton, tile, tiles, titleMenu, valueButton } from "../lib/ui/actions.js";
+  segmentedControl, settingButton, settingsTiles, showBusy, softButton, tile, tiles, titleMenu, valueButton } from "../lib/ui/actions.js";
 import { card, cardBody, emptyState, fact, factsOf, hero, notice, pageHeader, sectionTitle } from "../lib/ui/containers.js";
 import { checkbox, clearSearch, copyField, dateField, editableWord, fieldRow, formField, groupField, option, optionsField, pickField, radio, searchField, select, selectBox, sentence, sentences, showError, showPicked, showRefusal, switchControl, textArea,
   textField, wordPanel } from "../lib/ui/forms.js";
@@ -162,6 +162,9 @@ function choices() {
   const segmentsOn = held.map((segment) => ({ ...segment, "aria-pressed": "true" }));
   const small = (attrs) => facet("Facet", { count: 4, ...attrs });
   const big = (attrs) => tile("Tile", "What it says now", attrs);
+  // Every other Settings tile waits for the viewer, and the last of each is the one that shows.
+  const parts = [false, true].flatMap((waits) => [{}, { "data-held": "hover" }, { "data-held": "pressed" }, { "data-held": "focus" }, { current: true }].map((attrs) =>
+    ({ words: waits ? "Webhooks" : "Members", glyph: waits ? "webhook" : "users", note: waits ? "2 hooks, 1 failing" : "6 people", waits, href: "#", "data-nav": null, ...attrs })));
   const chip = (words, tone) => (state) => {
     const el = filterChip(words, { tone, open: () => {}, remove: () => {} });
     if (state !== "Default") el.querySelector("button").dataset.held = state.toLowerCase();
@@ -172,8 +175,8 @@ function choices() {
     .map(([words, note], i) => ({ words, note, chosen: i === 0, onclick: (e) => chooseTile(e.currentTarget) })));
   const repositoryTiles = () => tiles("The parts of a repository", [["Overview", "How it stands"], ["Branches", "7 moving · 5 quiet", 7], ["Files", "main at 8d10c4e"], ["Jobs", "2 running now", 2], ["Delivery", "Production is live"], ["Issues", "6 open", 6], ["Agents", "3 agents"], ["Artifacts", "4 artifacts"]]
     .map(([words, note, count], i) => ({ words, note, count, chosen: i === 0, href: "#" })));
-  return section("Choices", "What a person picks from. A Segmented control holds two to five exclusive choices, one of them chosen, with a count after each where they count what they show. A Facet filters a line or a list, and Facets lead to the sections of a page, each at its address, by the arrow keys too. A Tile is a facet that also says how its part stands: the chosen one is inked. Tiles are the parts of one thing, on one surface; on a phone they are as small as Facets, with a count in the place of a note. A Filter chip is a condition of a filter: its words open it and its x, or Delete, takes it away; Warning is a condition on what waits for a person. A Change note says that someone changed what a page shows, which nobody keeps until they save it.",
-    [["Segmented control", "segmentedControl() chooseSegment()"], ["Facet", "facet()"], ["Facets", "facets()"], ["Tile", "tile()"], ["Tiles", "tiles() chooseTile()"], ["Filter chip", "filterChip()"], ["Change note", "changeNote()"]],
+  return section("Choices", "What a person picks from. A Segmented control holds two to five exclusive choices, one of them chosen, with a count after each where they count what they show. A Facet filters a line or a list, and Facets lead to the sections of a page, each at its address, by the arrow keys too. A Tile is a facet that also says how its part stands: the chosen one is inked. Tiles are the parts of one thing, on one surface; on a phone they are as small as Facets, with a count in the place of a note. Settings tiles lead to the parts of some settings, each with how it stands and a dot while something in it waits for the viewer; on a phone they are the rows of a list. A Filter chip is a condition of a filter: its words open it and its x, or Delete, takes it away; Warning is a condition on what waits for a person. A Change note says that someone changed what a page shows, which nobody keeps until they save it.",
+    [["Segmented control", "segmentedControl() chooseSegment()"], ["Facet", "facet()"], ["Facets", "facets()"], ["Tile", "tile()"], ["Tiles", "tiles() chooseTile()"], ["Settings tiles", "settingsTiles()"], ["Filter chip", "filterChip()"], ["Change note", "changeNote()"]],
     () => [grid(["Segmented control", ""], [...["m", "s"].flatMap((size) => [[size.toUpperCase(), segmentedControl("States at " + size.toUpperCase(), segments, "On", () => {}, { size })],
       [size.toUpperCase() + ", on", segmentedControl("On at " + size.toUpperCase(), segmentsOn, null, () => {}, { size })]]),
       ["Counts", segmentedControl("Branches shown", [{ value: "active", words: "Active", count: 12 }, { value: "archived", words: "Archived", count: 48 }, { value: "deleted", words: "Deleted", count: 3, disabled: true }], "active", () => {})]]),
@@ -183,6 +186,7 @@ function choices() {
     }))),
     grid(["Facets"], [[facets("A repository's sections", [{ words: "Branches", count: 7, current: true }, { words: "Files" }, { words: "Jobs", count: 2 }, { words: "Delivery" }].map((section) => ({ ...section, href: "#", "data-nav": null })))]]),
     grid(["Tiles", ""], [["Of a file", fileTiles()], ["Of a repository", repositoryTiles()]]),
+    h("span", { class: "specimens-head" }, "Settings tiles: at rest, hovered, pressed, with the focus, and the one that shows"), h("div", { class: "specimens-wide" }, settingsTiles("Some settings", parts)),
     grid(["Filter chip", "Neutral", "Warning"], ["Default", "Hover", "Pressed", "Focus"].map((state) => [state, ...chips.map((build) => build(state))])),
     grid(["Change note"], [[changeNote("Changed", ghostButton("Save", { size: "xs" }), ghostButton("Save as new view", { size: "xs" }), ghostButton("Reset", { size: "xs" }))]])]);
 }

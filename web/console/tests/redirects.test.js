@@ -33,7 +33,7 @@ let organization = member; // the organization as its viewer reads it
 // code. A read of anything else waits for good.
 const answers = {
   "/orgs/acme": () => organization, "/orgs/former": () => organization,
-  "/orgs/acme/roles": { roles: [] }, "/orgs/acme/agents": { agents: [{ id: agentID, name: "Scout" }] },
+  "/orgs/acme/roles": { roles: [] }, "/orgs/acme/settings-summary": { status: 404 }, "/orgs/acme/agents": { agents: [{ id: agentID, name: "Scout" }] },
   "/orgs/acme/repos/web": repo, "/orgs/acme/repos/former": repo,
   "/orgs/acme/tasks/7": { number: 7, agent: { id: agentID } },
   "/orgs/acme/repos/web/branch-numbers/4": { name: "feature/x" },
@@ -72,7 +72,7 @@ await pagesOf(orgPages, "org", ["", "agents", "api-keys", "artifacts", "conversa
 await pagesOf(repoPages, "repo", ["", "access", "blob", "branches", "changes", "conversation", "runs", "secrets", "settings", "tree"]);
 consolePages.set("connect", await import("../public/assets/pages/connect.js"));
 tabPages.set("org/agents", new Map([["", await import("../public/assets/pages/org/agents/index.js")]]));
-tabPages.set("org/settings", new Map([["", await import("../public/assets/pages/org/settings/index.js")]]));
+tabPages.set("org/settings", new Map([["", await import("../public/assets/pages/org/settings/index.js")], ["agents", await import("../public/assets/pages/org/settings/agents.js")]]));
 tabPages.set("repo/settings", new Map([["", await import("../public/assets/pages/repo/settings/index.js")], ["secrets", await import("../public/assets/pages/repo/settings/secrets.js")]]));
 const { render } = await import("../public/assets/lib/router.js");
 const { setMe } = await import("../public/assets/lib/state.js");
@@ -104,6 +104,7 @@ test("a redirect keeps the query and the fragment of the address it was given", 
     { name: "a thread of it", at: "/acme/web#thread-t1", want: "/acme/web/conversation#thread-t1" },
     { name: "more than a repository's conversation has", at: "/acme/web/conversation/nothing?x=1#y", want: "/acme/web?x=1#y" },
     { name: "a repository's conversation, for a visitor, who has none", organization: visited, at: "/acme/web/conversation?x=1#message-m1", want: "/acme/web?x=1#message-m1" },
+    { name: "an agent's editor in Settings, which its own Setup is now", organization: { ...member, viewerPermissions: ["org.read", "agents.create"] }, at: "/acme/settings/agents?agent=" + agentID + "&x=1#y", want: "/acme/agents/" + agentID + "/setup?x=1#y" },
     { name: "a repository's access", at: "/acme/web/access?q=ada#y", want: "/acme/web/settings/access?q=ada#y" },
     { name: "a repository's secrets", at: "/acme/web/secrets?q=key#y", want: "/acme/web/settings/secrets?q=key#y" },
     { name: "a tab of a repository's Settings the viewer may not open", at: "/acme/web/settings/secrets?q=key#y", want: "/acme/web/settings?q=key#y" },

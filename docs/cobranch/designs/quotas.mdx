@@ -291,10 +291,12 @@ flowchart LR
 - **Of the limits it names one**, the one the organization has used the largest share of. The rest are its [usage](#the-console).
 - **It counts the organization's own**: its repositories' secrets, webhooks and reviewers are theirs. Its agents are all of them, but those that a repository no longer declares.
 - **It waits as the lists do**, and wakes as they do, since each part's rows notify of their organization already. An invitation, a request or a key's secret that lapses notifies nobody: whoever waits sees it once their wait ends and they ask again.
+- **A repository has a summary of its own**, by the same rules: who reaches it, by kind, its secrets, mirrors, webhooks and reviewers, and its newest publication check. What needs a look there is a mirror that waits for someone to confirm its first sync, one that fails or whose remote takes others' writes, and a webhook that fails. Its reviewers count the organization's that take it, since they review its pushes too. It takes `repo.read` held on one's own, so a visitor of a public repository gets none.
 
-| REST                                                   | GraphQL                        | Tool                                | Takes                                |
-| ------------------------------------------------------ | ------------------------------ | ----------------------------------- | ------------------------------------ |
-| `GET /v1/orgs/{org}/settings-summary`, 304 on its ETag | `Organization.settingsSummary` | `get_organization_settings_summary` | `org.read`, and each part its list's |
+| REST                                                                | GraphQL                        | Tool                                | Takes                                 |
+| ------------------------------------------------------------------- | ------------------------------ | ----------------------------------- | ------------------------------------- |
+| `GET /v1/orgs/{org}/settings-summary`, 304 on its ETag              | `Organization.settingsSummary` | `get_organization_settings_summary` | `org.read`, and each part its list's  |
+| `GET /v1/orgs/{org}/repos/{repo}/settings-summary`, 304 on its ETag | –                              | `get_repository_settings_summary`   | `repo.read`, and each part its list's |
 
 ## Rollout
 

@@ -14,7 +14,7 @@ import { failure, listOf, listRow, rowAside, settingsCard, statusSentence } from
 import { menuItem, moreButton } from "../../../lib/ui/overlay.js";
 import { personAvatar } from "../../../lib/ui/people.js";
 
-export const tab = { label: "Connected apps", order: 35 };
+export const tab = { label: "Connected apps", order: 35, glyph: "plug" };
 export const allowed = (can) => can("org.principals.manage");
 export const view = "organization.connected-apps";
 export default ({ org, main }) => showConnectedApps(org, main);

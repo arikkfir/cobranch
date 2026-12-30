@@ -14,7 +14,7 @@ const matches = (query) => query === windowMedia || windowWidth <= Number(/\(max
 Object.assign(globalThis, { window: globalThis, location: new URL("https://cobranch.test/acme"), history: { state: null, replaceState() {}, pushState() {} },
   addEventListener: (type, listener, options) => windowListeners.push({ type, listener, signal: options?.signal }),
   removeEventListener: (type, listener) => windowListeners.splice(0, Infinity, ...windowListeners.filter((one) => one.type !== type || one.listener !== listener)),
-  matchMedia: (query) => ({ get matches() { return matches(query); }, addEventListener: (type, listener, options) => mediaListeners.push({ query, listener, signal: options?.signal }) }), localStorage: { getItem: (key) => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) },
+  matchMedia: (query) => ({ get matches() { return matches(query); }, addEventListener: (type, listener, options) => mediaListeners.push({ query, listener, signal: options?.signal }) }), localStorage: { getItem: (key) => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value), removeItem: (key) => stored.delete(key) },
   // lib/router.js reports page views every 30 seconds, and the timer would keep a test running.
   setInterval: () => 0,
   // MutationObserver hears of the children that the element it observes is given at once, as lib/swap.js needs to show a

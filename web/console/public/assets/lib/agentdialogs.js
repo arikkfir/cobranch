@@ -1,5 +1,6 @@
 // The dialogs about the organization's agents: New agent, which makes one, and Give an agent a task.
 
+import { repositoryChoices, roleRows } from "./agentrows.js";
 import { api } from "./api.js";
 import { markCode } from "./codemarks.js";
 import { openDialog } from "./dialog.js";
@@ -7,16 +8,13 @@ import { h } from "./dom.js";
 import { icon } from "./icons.js";
 import { go } from "./router.js";
 import { beforeTask } from "./sentences/agents.js";
-import { roles } from "./state.js";
-import { ghostButton, iconButton } from "./ui/actions.js";
 import { noticeWith } from "./ui/containers.js";
-import { formField, select, selectBox, showChoices, textArea, textField } from "./ui/forms.js";
+import { formField, select, showChoices, textArea, textField } from "./ui/forms.js";
 import { suggestedUsername } from "./usernamedata.js";
 import { usernameField } from "./usernames.js";
 
-// repositoryChoices are repos, by ID, for a select, after first, what it offers besides them.
-const repositoryChoices = (repos, ...first) => [...first, ...repos.map((r) => [r.id, r.name])];
-const readRepositories = (org) => api("GET", "/orgs/" + org.slug + "/repos").then((d) => d.repositories, () => []);
+// readRepositories answers the repositories of org that the viewer reads, or none where they can't be read.
+export const readRepositories = (org) => api("GET", "/orgs/" + org.slug + "/repos").then((d) => d.repositories, () => []);
 
 const titleLimit = 200; // the most characters of a task's title, as the API takes it
 // assignTask asks for a task for one of list, the agents that may take one, picked when given, perhaps in a repository
@@ -65,31 +63,6 @@ export async function readProviderKey(org, a, provider) {
     .catch((err) => { if (err.code !== "grant.exists") throw new Error("The model is picked, but the agent may not read the provider's key: " + err.message); });
 }
 
-// firstRoles are the fields of an agent's first roles, el, a row for each: a role, and where it holds, the organization or
-// one of repos, whose own roles it is then one of. grants answers those picked, as the API takes them.
-function firstRoles(org, repos) {
-  const none = ["", "No role"], rows = h("div", { class: "agent-roles" }), picks = new Set();
-  const offered = (list) => [none, ...list.map((r) => [r.id, r.name])];
-  const addRole = () => {
-    const role = select(offered(roles), { size: "l", "aria-label": "Role" }), place = select(repositoryChoices(repos, ["", "The organization"]), { size: "l", "aria-label": "In" });
-    place.addEventListener("change", async () => {
-      const at = place.value, repo = repos.find((r) => r.id === at);
-      showChoices(role, offered(repo ? [] : roles));
-      const own = repo ? await api("GET", "/orgs/" + org.slug + "/repos/" + repo.slug + "/roles").then((d) => d.roles, () => []) : null;
-      if (own && place.value === at) showChoices(role, offered(own));
-    });
-    const pick = { role, place }, first = !picks.size;
-    picks.add(pick);
-    const row = h("div", { class: "agent-role" }, first ? formField("Role", role) : selectBox(role), first ? formField("In", place) : selectBox(place),
-      first ? null : iconButton("x", "Take this role away", { size: 40, onclick: () => { picks.delete(pick); row.remove(); add.focus(); } }));
-    rows.append(row);
-    return role;
-  };
-  const add = ghostButton("Add another role", { glyph: "plus", onclick: () => addRole().focus() });
-  addRole();
-  return { el: h("div", { class: "agent-roles" }, rows, add), grants: () => [...picks].filter(({ role }) => role.value).map(({ role, place }) => ({ roleID: role.value, ...(place.value ? { repositoryID: place.value } : {}) })) };
-}
-
 // newAgent asks for an agent's name and username, what it is for, its standing instructions and its first roles (each one
 // whose every permission the viewer holds where it holds), makes it on the organization's default model, lets it read that
 // model's provider key when can says the viewer manages the organization's grants and reads its secrets, so its tasks run,
@@ -104,7 +77,7 @@ export async function newAgent(org, can = () => false, start = {}) {
   name.addEventListener("input", () => { if (!typedUsername) username.set(suggestedUsername(name.value)); });
   const description = textField({ size: "l", maxlength: 1000, value: start.description, placeholder: "Writes the release notes of every version" });
   const instructions = textArea({ maxlength: 20000, rows: 4, value: start.instructions, placeholder: "What every task of it starts from, in Markdown." });
-  const firsts = firstRoles(org, repos);
+  const firsts = roleRows(org, repos);
   openDialog({ title: "New agent", action: "Make the agent", ai: true,
     body: [h("div", { class: "agent-pair" }, formField("Name", name), username.el), formField("Description", description),
       formField("Instructions", markCode(instructions), "Every task of it starts from these."), firsts.el,

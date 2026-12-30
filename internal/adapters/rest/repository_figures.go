@@ -92,6 +92,21 @@ func repositoryStatistics(st overview.RepositoryStatistics) RepositoryStatistics
 		seconds := int64(st.PushToLive.Seconds())
 		out.PushToLiveSeconds = &seconds
 	}
+	if st.Facts != nil {
+		facts := repositoryFacts(*st.Facts)
+		out.Facts = &facts
+	}
+	return out
+}
+
+// repositoryFacts are f as the API shows them.
+func repositoryFacts(f code.RepositoryFacts) RepositoryFacts {
+	out := RepositoryFacts{Commit: f.Commit, CommitCount: f.History.CommitCount, FirstCommitAt: f.History.FirstCommitAt.UTC(),
+		Languages: mapAll(f.Languages, func(l code.Language) Language { return Language{Name: l.Name, Bytes: l.Bytes} }),
+		Licenses:  mapAll(f.Licenses, func(l code.License) License { return License{Path: l.Path, SpdxID: optional(l.SPDXID)} })}
+	if f.LatestTag != nil {
+		out.LatestTag = &LatestTag{Name: f.LatestTag.Name, CreatedAt: f.LatestTag.CreatedAt.UTC()}
+	}
 	return out
 }
 

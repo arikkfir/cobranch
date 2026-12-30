@@ -40,3 +40,18 @@ export const exceptions = readTable("Pages over the budget").flatMap((row) =>
 
 // budgetOf is the budget of the page at path, whose limit is how many requests the page may hold besides its conversation's.
 export const budgetOf = (path) => exceptions.find((budget) => budget.pattern.test(path)) ?? pageBudget;
+
+// pathsBesides are paths, those of the requests held open, without otherPaths: each of these once, since a page may
+// follow a list that its shell or its conversation follows too. One of otherPaths that isn't held takes out one that
+// differs in its query alone, since an issue list follows its groups in turns, and may have moved on in between. It goes
+// by how many there are, as nothing tells whose a list at the same address is.
+export function pathsBesides(paths, otherPaths) {
+  const pathsLeft = [...paths], pathnameOf = (path) => path.split("?")[0];
+  const withoutOne = (isThatOne) => (path) => {
+    const n = pathsLeft.findIndex((left) => isThatOne(left, path));
+    if (n >= 0) pathsLeft.splice(n, 1);
+    return n < 0;
+  };
+  otherPaths.filter(withoutOne((left, path) => left === path)).forEach(withoutOne((left, path) => pathnameOf(left) === pathnameOf(path)));
+  return pathsLeft;
+}

@@ -6,7 +6,7 @@ import { base } from "../../../lib/state.js";
 import { card, cardBody, emptyCard, sectionHeader } from "../../../lib/ui/containers.js";
 import { cell, cellLed, codeCell, meter, numberCell, shareMeter, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 
-export const tab = { label: "Usage", order: 70 };
+export const tab = { label: "Usage", order: 50, glyph: "gauge" };
 export const view = "organization.usage";
 export default ({ org, main }) => showUsage(org, main);
 

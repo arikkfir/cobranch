@@ -14,7 +14,7 @@ import { formField, select } from "../../../lib/ui/forms.js";
 import { menuItem, moreButton } from "../../../lib/ui/overlay.js";
 import { pill, statusWord } from "../../../lib/ui/status.js";
 
-export const tab = { label: "Models", order: 60 };
+export const tab = { label: "Models", order: 70, glyph: "brain" };
 export const allowed = (can) => can("org.manage");
 export const view = "organization.settings";
 export default ({ org, main, can }) => showModels(org, main, can);
@@ -26,7 +26,7 @@ const modelPath = (org, m) => "/orgs/" + org.slug + "/models/" + encodeURICompon
 // showModels is Settings · Models: the providers the organization's agents reach, each through one of its secrets, those
 // the installation knows that it hasn't connected, and its models, which the installation's catalog lists of those
 // providers and its agents pick from: their prices, the agents on them and the default a new agent starts on. The
-// catalog prices every call. What a task may spend is its agent's cap, in Settings · Agents. It follows both lists while
+// catalog prices every call. What a task may spend is its agent's cap, on the agent's Setup. It follows both lists while
 // it shows, and draws itself again once one changes, here or elsewhere, keeping what the viewer typed in its filter.
 async function showModels(org, main, can) {
   const error = failure();

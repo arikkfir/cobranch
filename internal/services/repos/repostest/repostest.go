@@ -217,7 +217,11 @@ func (s *Store) Access(_ context.Context, repoID uuid.UUID) ([]repos.Access, err
 			role, _ := s.role(g.Role)
 			i := slices.IndexFunc(out, func(a repos.Access) bool { return a.Principal.ID == g.Principal })
 			if i < 0 {
-				out = append(out, repos.Access{Principal: repos.Principal{ID: g.Principal, Kind: auth.KindUser, DisplayName: s.Orgs.Names[g.Principal]}})
+				kind := auth.KindUser
+				if _, ok := s.Orgs.AgentOrgs[g.Principal]; ok {
+					kind = auth.KindAgent
+				}
+				out = append(out, repos.Access{Principal: repos.Principal{ID: g.Principal, Kind: kind, DisplayName: s.Orgs.Names[g.Principal]}})
 				i = len(out) - 1
 			}
 			out[i].Grants = append(out[i].Grants, repos.Grant{Role: role, Through: through})

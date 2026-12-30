@@ -19,14 +19,15 @@ import (
 	"cobranch.dev/internal/services/webhooks"
 )
 
-// UsageReader answers what an organization takes of what its limits cap, for a viewer with org.read; the repositories'
-// service is one.
-type UsageReader interface {
+// Repositories answers what an organization takes of what its limits cap, for a viewer with org.read, and who holds the
+// roles that reach a repository, for a viewer with repo.read; the repositories' service is one.
+type Repositories interface {
 	Usage(ctx context.Context, v Viewer, orgID uuid.UUID) (repos.Usage, error)
+	Access(ctx context.Context, v Viewer, repoID uuid.UUID) ([]repos.Access, error)
 }
 
-// CheckLister lists the publication checks of an organization's own content, with the zero repoID, newest first, for a
-// viewer with org.manage; the publication's service is one.
+// CheckLister lists the publication checks of a repository, for a viewer with repo.manage, or of an organization's own
+// content, with the zero repoID, for a viewer with org.manage, newest first; the publication's service is one.
 type CheckLister interface {
 	List(ctx context.Context, v Viewer, orgID, repoID uuid.UUID, before publication.Cursor, limit int) (publication.Page, error)
 }
@@ -115,13 +116,14 @@ type NearestLimit struct {
 // AgentsSummary counts an organization's agents, its repositories' included.
 type AgentsSummary struct{ AgentCount int64 }
 
-// ReviewersSummary counts an organization's own reviewers, and among them those whose approval is required.
+// ReviewersSummary counts an organization's own reviewers, or a repository's, its organization's included, and among
+// them those whose approval is required.
 type ReviewersSummary struct {
 	ReviewerCount         int64
 	RequiredReviewerCount int64
 }
 
-// PublicationSummary is the newest check of an organization's own content; nil before the first.
+// PublicationSummary is the newest check of an organization's own content, or of a repository; nil before the first.
 type PublicationSummary struct{ NewestCheck *publication.Check }
 
 // ModelsSummary counts an organization's model providers, those that lost their secret among them, and the models its
@@ -158,22 +160,30 @@ func (s *Service) settingsSummary(ctx context.Context, v Viewer, orgID uuid.UUID
 		return SettingsSummary{}, fmt.Errorf("counting what the settings hold: %w", err)
 	}
 	summary := counts.open(permissions)
-	usage, err := s.usage.Usage(ctx, v, orgID)
+	usage, err := s.repositories.Usage(ctx, v, orgID)
 	if err != nil {
 		return SettingsSummary{}, fmt.Errorf("reading the organization's usage: %w", err)
 	}
 	summary.NearestLimit = nearestLimit(usage)
 	if slices.Contains(permissions, orgs.PermManage) {
-		page, err := s.checks.List(ctx, v, orgID, uuid.Nil, publication.Cursor{}, 1)
-		if err != nil {
-			return SettingsSummary{}, fmt.Errorf("reading the newest publication check: %w", err)
-		}
-		summary.Publication = &PublicationSummary{}
-		if len(page.Checks) > 0 {
-			summary.Publication.NewestCheck = &page.Checks[0]
+		if summary.Publication, err = s.publicationSummary(ctx, v, orgID, uuid.Nil); err != nil {
+			return SettingsSummary{}, err
 		}
 	}
 	return summary, nil
+}
+
+// publicationSummary is the newest check of the repository, or of the organization's own content with the zero repoID,
+// for a viewer who may publish it.
+func (s *Service) publicationSummary(ctx context.Context, v Viewer, orgID, repoID uuid.UUID) (*PublicationSummary, error) {
+	page, err := s.checks.List(ctx, v, orgID, repoID, publication.Cursor{}, 1)
+	if err != nil {
+		return nil, fmt.Errorf("reading the newest publication check: %w", err)
+	}
+	if len(page.Checks) == 0 {
+		return &PublicationSummary{}, nil
+	}
+	return &PublicationSummary{NewestCheck: &page.Checks[0]}, nil
 }
 
 // open is c for a viewer holding permissions at the organization, org.read among them: the parts they may open.

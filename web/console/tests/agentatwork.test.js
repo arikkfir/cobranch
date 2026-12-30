@@ -1,5 +1,5 @@
 // Tests of the agent that works on an issue as the issue shows it (lib/agentatwork.js): its card, with Pause and Resume,
-// and the notice that says it waits for a person. Run with `node --test web/console/tests/`.
+// the notice that says it waits for a person, and the side panel's, which says where it stands. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -34,7 +34,7 @@ globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.addEventListener = () => {};
 // lib/router.js reports page views every 30 seconds, and the timer would keep this test running.
 globalThis.setInterval = () => 0;
-const { agentAtWork, needsYouNotice } = await import("../public/assets/lib/agentatwork.js");
+const { agentAtWork, agentNotice, needsYouNotice } = await import("../public/assets/lib/agentatwork.js");
 
 const agent = { id: "a1", displayName: "Builder", isAgent: true }, dana = { id: "u1", displayName: "Dana" };
 const at = "2026-12-27T10:00:00Z";
@@ -131,4 +131,32 @@ test("the notice says what the agent waits for, to whoever may answer it", async
       assert.deepEqual(opened, ["/acme/issues/ACME-2?view=mine" + c.opens]);
     });
   }
+});
+
+test("the side panel's notice says where the agent stands, and what leads there", async (t) => {
+  const needs = (what, more) => driveOf({ state: "needs_you", needs: what, ...more });
+  const approved = [{ ...waiting, state: "approved" }];
+  const cases = [
+    { name: "it plans", drive: driveOf(), title: "Builder is planning", says: "Nothing starts until its plan gets a yes.", tone: "ai", actions: ["Pause"] },
+    { name: "it plans again", drive: driveOf({ plans: [{ ...waiting, state: "changes_asked" }] }), title: "Builder is planning", says: "It writes another plan, with the changes asked for to plan 2.", tone: "ai", actions: ["Pause"] },
+    { name: "it works", drive: driveOf({ state: "working", plans: approved }), title: "Builder is working", says: "Task #4 does what plan 2 says.", tone: "ai", actions: ["Pause"] },
+    { name: "it works without a plan", drive: driveOf({ state: "working" }), title: "Builder is working", says: "Task #4 works on the issue.", tone: "ai", actions: ["Pause"] },
+    { name: "its plan waits", drive: needs("approval", { plans: [waiting] }), title: "Builder needs you", says: "Nothing starts until its plan gets a yes.", tone: "warning", actions: ["Read the plan", "Pause"] },
+    { name: "its question waits", drive: needs("answer"), title: "Builder needs you", says: "It asked a question, and waits for the answer.", tone: "warning", actions: ["Read the question", "Pause"] },
+    { name: "its task stopped", drive: needs("resume"), title: "Builder needs you", says: "Its task ended before the work was done. Resume starts another.", tone: "warning", actions: ["See the task", "Resume"] },
+    { name: "its plan waits, for a viewer who may not answer", drive: needs("approval", { plans: [waiting] }), permissions: ["issues.write"], title: "Builder waits for a person", says: "Nothing starts", tone: "warning", actions: ["Read the plan"] },
+    { name: "it is asleep", drive: driveOf({ state: "asleep" }), title: "Builder is asleep", says: "It wakes for what happens on the issue’s branches.", tone: "neutral", actions: ["Pause"] },
+    { name: "it is paused", drive: driveOf({ state: "working", pausedAt: at, pausedBy: dana }), title: "Builder is paused", says: "Dana paused it ", tone: "neutral", actions: ["Resume"] },
+    { name: "someone since gone paused it", drive: driveOf({ pausedAt: at }), permissions: [], title: "Builder is paused", says: "Someone since gone paused it ", tone: "neutral", actions: [] },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, () => {
+      const notice = agentNotice(pageOf(c.permissions || directs), c.drive);
+      assert.ok(textOf(notice).includes(c.title + c.says), textOf(notice));
+      assert.ok(notice.className.split(" ").includes("notice-" + c.tone), notice.className);
+      assert.deepEqual(all(notice).filter((x) => x.className.split(" ").includes("button")).map(textOf), c.actions);
+      assert.equal(all(notice).some((x) => x.className === "notice-beneath"), c.actions.length > 0, "a place for buttons");
+    });
+  }
+  assert.equal(agentNotice(pageOf(directs), null), null, "no agent works on the issue");
 });

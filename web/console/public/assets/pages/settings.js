@@ -5,6 +5,7 @@ import { h } from "../lib/dom.js";
 import { icon } from "../lib/icons.js";
 import { signOut, themeSwitch } from "../lib/layout.js";
 import { principal } from "../lib/principal.js";
+import { scopeSwitch } from "../lib/settings.js";
 import { me, orgs, permissions, setMe } from "../lib/state.js";
 import { ghostButton, iconButton, secondaryButton, valueButton } from "../lib/ui/actions.js";
 import { card, emptyState, fact, factsOf, failure, listOf, listRow, notice, pageHeader } from "../lib/ui/containers.js";
@@ -18,7 +19,11 @@ import { usernameField } from "../lib/usernames.js";
 // /settings/preferences.
 export const view = "settings";
 export const crumbs = ({ rest }) => [{ label: rest[0] === "preferences" ? "Preferences" : "Account" }];
-export default ({ main, rest }) => (rest[0] === "preferences" ? showPreferences(main) : showAccount(main));
+export default ({ main, rest, org }) => (rest[0] === "preferences" ? showPreferences(main, org) : showAccount(main, org));
+
+// ownHeader is the Page header of either page, header, under the switch from the settings of org, the organization that this
+// browser opened last, if any (lib/settings.js).
+const ownHeader = (org, header) => h("div", { class: "settings-own" }, scopeSwitch({ org, scope: "you" }), pageHeader(header));
 
 const day = 24 * 60 * 60 * 1000;
 
@@ -40,12 +45,12 @@ function ago(at) {
 // operating system. The theme is kept with the person (lib/theme.js), so every browser they sign in from follows it,
 // as the avatar menu's switch does; a save that fails is said above it (Preferences · Save failed), the choice still
 // drawn here, and choosing again retries it.
-function showPreferences(main) {
+function showPreferences(main, org) {
   const error = notice("danger", "Your theme wasn't saved", "Cobranch could not keep the theme with your account. It stays as you set it here; choose it again to retry.",
     iconButton("x", "Dismiss", { onclick: () => { error.hidden = true; } }));
   error.hidden = true;
   const showSaveError = (err) => { error.hidden = !err; };
-  main.replaceChildren(pageHeader({ title: "Preferences", description: "How Cobranch looks for you, in every browser you sign in from." }), error,
+  main.replaceChildren(ownHeader(org, { title: "Preferences", description: "How Cobranch looks for you, in every browser you sign in from." }), error,
     card({ title: "Appearance" }, listOf(listRow({ title: "Theme", meta: "System follows your device; Light and Dark override it. The same switch is in the avatar menu.", wrapped: true },
       themeSwitch({ onSaved: showSaveError })))));
 }
@@ -53,12 +58,12 @@ function showPreferences(main) {
 // showAccount draws the viewer's account: who they are, their personal tokens, which act as them wherever a password
 // or a bearer token goes, the apps they let act as them, their SSH keys, which act as them over SSH, and who lists or
 // reads all their artifacts. made is a token just made, whose secret it shows once.
-async function showAccount(main, createdToken = null) {
+async function showAccount(main, org, createdToken = null) {
   const error = failure(), fail = error.fail;
-  const refresh = (freshToken) => showAccount(main, freshToken || null).catch(fail);
+  const refresh = (freshToken) => showAccount(main, org, freshToken || null).catch(fail);
   const [tokens, apps, keys, access] = await Promise.all([api("GET", "/me/tokens").then((d) => d.tokens), api("GET", "/me/connected-apps").then((d) => d.connectedApps),
     api("GET", "/me/ssh-keys").then((d) => d.sshKeys), api("GET", "/me/artifact-access").then((d) => d.grants).then(withAgents)]);
-  main.replaceChildren(pageHeader({ title: "Account", description: "Who you are to Cobranch, the tokens and apps that act as you, the keys that push as you, and who sees all your artifacts. Your name and email come from sign-in; your username is yours to change." }),
+  main.replaceChildren(ownHeader(org, { title: "Account", description: "Who you are to Cobranch, the tokens and apps that act as you, the keys that push as you, and who sees all your artifacts. Your name and email come from sign-in; your username is yours to change." }),
     ...[error.el, createdToken ? revealToken(createdToken) : null, profile(refresh), tokensCard(tokens, refresh, fail), appsCard(apps, refresh, fail),
       keysCard(keys, refresh, fail), accessCard(access, refresh, fail)].filter(Boolean));
 }

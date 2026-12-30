@@ -14,6 +14,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/live"
 	"cobranch.dev/internal/services/orgs"
@@ -34,6 +35,8 @@ type Store interface {
 	Overview(ctx context.Context, orgID uuid.UUID, repoIDs, issueScopeIDs []uuid.UUID, p Period) (Overview, error)
 	// SettingsCounts counts what each part of the organization's settings holds now, every count set.
 	SettingsCounts(ctx context.Context, orgID uuid.UUID) (SettingsCounts, error)
+	// RepositorySettingsCounts counts what the parts of the repository's settings hold of its own now.
+	RepositorySettingsCounts(ctx context.Context, repoID uuid.UUID) (RepositorySettingsCounts, error)
 	// RepositoryStanding reads how the repository stands: main's commit and the environments that follow it, its open
 	// branches, those whose head moved since movedSince as moving, and its running runs. It leaves every Liveness and
 	// the counts that not every viewer sees unset.
@@ -42,8 +45,11 @@ type Store interface {
 	RepositoryIssues(ctx context.Context, repoID uuid.UUID) (*RepositoryIssues, error)
 	// QueuedBranchCount counts the branches the repository's merge queue holds, which no visitor may read.
 	QueuedBranchCount(ctx context.Context, repoID uuid.UUID) (*int64, error)
-	// RepositoryStatistics sums up what the repository did over p. It leaves Period, Days, People and Agents unset.
+	// RepositoryStatistics sums up what the repository did over p. It leaves Period, Days, People, Agents and
+	// Facts unset.
 	RepositoryStatistics(ctx context.Context, repoID uuid.UUID, p Period) (RepositoryStatistics, error)
+	// RepositoryFacts finds what the repository's code says of itself; nil before the Git servers worked it out.
+	RepositoryFacts(ctx context.Context, repoID uuid.UUID) (*code.RepositoryFacts, error)
 	// AuthorDays lists, by day of p in its zone, who wrote the commits the repository got then, and how many.
 	AuthorDays(ctx context.Context, repoID uuid.UUID, p Period) ([]AuthorDay, error)
 }
@@ -58,9 +64,10 @@ type Branches interface {
 type Service struct {
 	store Store
 	authz *auth.Authorizer
-	// usage and checks answer the parts of the settings' summary that other services know.
-	usage  UsageReader
-	checks CheckLister
+	// repositories, checks and reviewers answer the parts of the settings' summaries that other services know.
+	repositories Repositories
+	checks       CheckLister
+	reviewers    ReviewerLister
 	// branches says which of a repository's branches need whoever reads its standing.
 	branches Branches
 	// notifier says when an organization's figures may have changed, for those who follow them; nil, which never says,
@@ -68,10 +75,11 @@ type Service struct {
 	notifier live.Notifier
 }
 
-// NewService returns a Service over store, checking permissions with authz, which takes an organization's usage from
-// usage, its publication checks from checks, and what a repository's branches need from branches.
-func NewService(store Store, authz *auth.Authorizer, usage UsageReader, checks CheckLister, branches Branches) *Service {
-	return &Service{store: store, authz: authz, usage: usage, checks: checks, branches: branches}
+// NewService returns a Service over store, checking permissions with authz, which takes an organization's usage and who
+// reaches a repository from repositories, their publication checks from checks, a repository's reviewers from reviewers,
+// and what its branches need from branches.
+func NewService(store Store, authz *auth.Authorizer, repositories Repositories, checks CheckLister, reviewers ReviewerLister, branches Branches) *Service {
+	return &Service{store: store, authz: authz, repositories: repositories, checks: checks, reviewers: reviewers, branches: branches}
 }
 
 // Viewer is who an operation runs for: a signed-in user, or the user or API key a credential acts as.

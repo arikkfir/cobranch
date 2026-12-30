@@ -12,7 +12,7 @@ import { actionsCell, actionsColumn, cell, cellLines, table, tableBody, tableRow
 import { checkbox, formField, groupField, option, select, textArea, textField } from "../../../lib/ui/forms.js";
 import { pill } from "../../../lib/ui/status.js";
 
-export const tab = { label: "Reviewers", order: 45 };
+export const tab = { label: "Reviewers", order: 60, glyph: "eye" };
 export const view = "organization.settings";
 export default ({ org, main, can, actions }) => showReviewers(org, main, can, actions);
 

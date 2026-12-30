@@ -98,7 +98,7 @@ const stopsCard = (c, isBranchMerged) => card({ class: "commit-way" }, lineOfSto
 // itsMessage is the message of commit c, whole.
 function itsMessage(c) {
   const { title, body } = messageOf(c);
-  return sideSection("Its message", null, h("p", { class: "commit-message-title" }, title || "(no message)"), body ? h("p", { class: "commit-message-body" }, body) : null);
+  return sideSection("Its message", h("p", { class: "commit-message-title" }, title || "(no message)"), body ? h("p", { class: "commit-message-body" }, body) : null);
 }
 
 // who is everybody behind commit c, a line each with what they did and when, and whether it is signed.
@@ -108,7 +108,7 @@ function who(c) {
     const { avatar, name } = partsOf(person);
     return h("li", { class: "commit-person" }, avatar, h("span", { class: "commit-person-did" }, name, " " + did), when ? h("span", { class: "commit-person-when", title: whole }, when) : null);
   };
-  return sideSection("Who", null, h("ul", { class: "commit-people" }, peopleOf(c).map(row),
+  return sideSection("Who", h("ul", { class: "commit-people" }, peopleOf(c).map(row),
     c.signature ? h("li", { class: "commit-person commit-signed" }, icon("key-round"), h("span", { class: "commit-person-did" }, "It is signed, which Cobranch doesn’t check yet")) : null));
 }
 
@@ -123,7 +123,7 @@ function itsChecks({ path, at, can }, c, { runs, total, environments }) {
     return listRow({ lead: statusIcon(s.tone, s.icon, s.word), title: a.name, code: true, ...page, meta: plainText(a.summary) || "Set by " + by, line: true, menu },
       rowAside(annotationTook(a), { title: "Set by " + by + " · started " + whenExactly(a.startedAt) }));
   };
-  return sideSection("Its checks", total ? link(plural(total, "job"), at.runs(c.sha), { "data-nav": "" }) : null, c.annotations.length ? listOf(c.annotations.map(row), { flush: true })
+  return sideSection({ title: "Its checks", action: total ? link(plural(total, "job"), at.runs(c.sha), { "data-nav": "" }) : null }, c.annotations.length ? listOf(c.annotations.map(row), { flush: true })
     : h("p", { class: "commit-note" }, total === 0 ? "No job ran on it, and nobody set an annotation." : "Nobody set an annotation on it."));
 }
 
@@ -136,5 +136,5 @@ function aroundIt({ org, at }, c, parents) {
   const branchLine = (said, b) => line(isLanded && b === last ? statusIcon("merged", "git-merge", "Merged") : at.branchIcon(b), said, link(h("code", {}, "#" + b.number), branchHref(at, b), { "data-nav": "", title: b.name }), cameWith(c, b), copyBranchName(b.name));
   const branches = [first && first.id !== last?.id ? branchLine("First on", first) : null, last ? branchLine("Came with", last) : null];
   const issues = ((last ?? first)?.issues ?? []).map((i) => line(issueIcon(org.slug, i), "For", link(h("code", {}, i.identifier), base + org.slug + "/issues/" + i.identifier, { "data-nav": "" }), plainSubject(i.title)));
-  return sideSection("Around it", null, sideLines([...before.length ? before : [sideLine("git-commit-horizontal", h("span", { class: "commit-around-said" }, "Nothing came before it"))], ...branches, ...issues].filter(Boolean)));
+  return sideSection("Around it", sideLines([...before.length ? before : [sideLine("git-commit-horizontal", h("span", { class: "commit-around-said" }, "Nothing came before it"))], ...branches, ...issues].filter(Boolean)));
 }

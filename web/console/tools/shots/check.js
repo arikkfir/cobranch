@@ -7,7 +7,7 @@
 // STACK_PORT is the stack's port, as for dev/stack.sh.
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { budgetOf, conversationBudget, exceptions, shellLimit } from "./budget.js";
+import { budgetOf, conversationBudget, exceptions, pathsBesides, shellLimit } from "./budget.js";
 import { chromium, consoleURL, idPattern, open, pageSets, schemes, signIn, viewerContext } from "./stack.js";
 
 const openPagesCount = 4;
@@ -68,14 +68,6 @@ const movedPaths = {
   "/orchard/tasks/6": "/orchard/agents/*/tasks/6",
   "/orchard/tasks/9": "/orchard/agents/*/tasks/9",
 };
-
-// pathsBesides are paths, those of the requests held open, without otherPaths: each of these once, since a page may
-// follow a list that its shell or its conversation follows too.
-function pathsBesides(paths, otherPaths) {
-  const pathsLeft = [...paths];
-  for (const path of otherPaths) if (pathsLeft.includes(path)) pathsLeft.splice(pathsLeft.indexOf(path), 1);
-  return pathsLeft;
-}
 
 // unstyledElements runs in the page: those of its first document's elements that are missing, or whose property is as the
 // browser itself would have it.

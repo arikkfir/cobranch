@@ -837,14 +837,16 @@ func (s *OrgStore) Roles(ctx context.Context, orgID uuid.UUID) ([]orgs.Role, err
 	if err != nil {
 		return nil, fmt.Errorf("counting the roles' holders: %w", err)
 	}
-	holderCounts := make(map[uuid.UUID]int, len(holders))
+	holdersByRole := make(map[uuid.UUID]queries.RoleHoldersRow, len(holders))
 	for _, h := range holders {
-		holderCounts[h.RoleID] = int(h.Holders)
+		holdersByRole[h.RoleID] = h
 	}
 	out := make([]orgs.Role, 0, len(rows))
 	for _, r := range rows {
 		each := role(r)
-		each.HolderCount = holderCounts[r.ID]
+		h := holdersByRole[r.ID]
+		each.HolderCount = int(h.HolderCount)
+		each.Holders = orgs.RoleHolders{MemberCount: int(h.MemberCount), AgentCount: int(h.AgentCount), APIKeyCount: int(h.ApiKeyCount)}
 		out = append(out, each)
 	}
 	return out, nil

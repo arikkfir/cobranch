@@ -123,6 +123,9 @@ type Store struct {
 	IconsFailed map[uuid.UUID]bool
 	IconModels  map[uuid.UUID]code.IconModel
 	IconSpends  []IconSpend
+	// DueFacts are the repositories whose facts ClaimFacts may find due, and Facts what is held of them.
+	DueFacts []code.FactsDue
+	Facts    Facts
 }
 
 // TaskAtWork is an agent task at work on a branch, and its agent's ID.

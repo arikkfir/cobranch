@@ -13,7 +13,7 @@ globalThis.history = { replaceState() {} };
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.addEventListener = globalThis.removeEventListener = () => {};
-globalThis.IntersectionObserver = class { observe() {} disconnect() {} };
+globalThis.IntersectionObserver = globalThis.ResizeObserver = class { observe() {} disconnect() {} };
 // lib/router.js reports page views every 30 seconds, and the timer would keep this test running.
 globalThis.setInterval = () => 0;
 let definition; // of the view that the API answers, in which no issue is
