@@ -142,6 +142,47 @@ test("a plan answered while the viewer writes keeps their words, to post or let 
   assert.deepEqual([sent, told], [[["POST", place + "/chat/threads/t1/messages", { body: "Leave the button." }]], [undefined]]);
 });
 
+// asksOnPhone writes words in the sheet that a phone's foot opens, sends them, and answers the sheet and the foot.
+async function asksOnPhone(actions, words) {
+  const foot = document.createElement("div");
+  foot.append(...actions);
+  press(foot, "Ask for changes");
+  const sheet = document.querySelectorAll("dialog").at(-1);
+  sheet.querySelector("textarea").value = words;
+  submit(sheet);
+  await settled();
+  await settled();
+  return { sheet, foot };
+}
+
+test("on a phone too, a plan answered while the viewer writes keeps their words", async () => {
+  statuses[answersPath + "request-changes"] = 409;
+  problemCodes[answersPath + "request-changes"] = "plan.answered";
+  answers[place + "/drive"] = driveOf({ plans: [{ ...waiting, state: "approved", answeredBy: noa, answeredAt: at }] });
+  const { actions, card } = shown(), { sheet, foot } = await asksOnPhone(actions, "Leave the button.");
+  assert.ok(!sheet.isConnected);
+  assert.equal(wordsOf(card().querySelector("h2")), "Noa approved plan 1 while you wrote");
+  assert.equal(card().querySelector("textarea").value, "Leave the button.");
+  assert.ok(foot.querySelectorAll("button").every((b) => b.disabled), "the plan takes no more answers");
+});
+
+test("on a phone too, a plan whose agent has nobody's rights offers to take the issue", async () => {
+  statuses[answersPath + "request-changes"] = 409;
+  problemCodes[answersPath + "request-changes"] = "drive.assigner_gone";
+  const { el, actions } = shown(), { sheet, foot } = await asksOnPhone(actions, "Leave the button.");
+  assert.ok(!sheet.isConnected);
+  assert.match(wordsOf(el), /Builder can’t start on it/);
+  assert.deepEqual(buttonsOf(foot), ["Assign to me"]);
+});
+
+test("a sheet whose words didn't get through stays, with them", async () => {
+  statuses[answersPath + "request-changes"] = 503;
+  const { actions, told } = shown(), { sheet } = await asksOnPhone(actions, "Leave the button.");
+  assert.ok(sheet.isConnected);
+  assert.deepEqual([sheet.querySelector("textarea").value, told], ["Leave the button.", []]);
+  sheet.close();
+});
+
 test("an issue that changes while nobody writes leaves the plan to the page", async () => {
   const { el, kept, card } = shown();
   answers[place + "/drive"] = driveOf({ plans: [{ ...waiting, state: "approved", answeredBy: noa, answeredAt: at }] });

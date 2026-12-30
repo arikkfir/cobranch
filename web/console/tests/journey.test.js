@@ -31,7 +31,7 @@ test("the page reads the work, its task, its notes and the message that waits", 
   const cases = [
     { name: "at work", drive: working, asks: ["/orgs/acme/tasks/4", "/orgs/acme/artifacts/n1", "/orgs/acme/artifacts/n1/versions/3"], want: { drive: working, task, notes: { artifact: { id: "n1", head: 3 }, version: { html: "" } }, message: null } },
     { name: "its plan waits", drive: driveOf("needs_you", { needs: "approval", plans: [waiting] }), asks: ["/orgs/acme/tasks/4", place + "/chat/threads/t1/messages/m1"], message: { id: "m1" } },
-    { name: "it has a question: its last message", drive: driveOf("needs_you", { needs: "answer" }), asks: ["/orgs/acme/tasks/4", place + "/chat/threads/t1"], message: { id: "m3", taskNumber: 4 } },
+    { name: "it has a question: its agent's last message", drive: driveOf("needs_you", { needs: "answer" }), asks: ["/orgs/acme/tasks/4", place + "/chat/threads/t1"], message: { id: "m3", author: builder } },
     { name: "a viewer who reads no task", drive: driveOf("working", { task: undefined }), asks: [], message: null },
     { name: "the work that the issue closed on", issue: { status: "delivered" }, answer: closed, asks: [place + "/drive", "/orgs/acme/tasks/4"], message: null },
     { name: "an agent that never worked on it", asks: [place + "/drive"], none: true },
@@ -42,7 +42,7 @@ test("the page reads the work, its task, its notes and the message that waits", 
   for (const c of cases) {
     await t.test(c.name, async () => {
       Object.assign(answers, { "/orgs/acme/tasks/4": task, "/orgs/acme/artifacts/n1": { id: "n1", head: 3 }, "/orgs/acme/artifacts/n1/versions/3": { html: "" }, [place + "/chat/threads/t1/messages/m1"]: { id: "m1" },
-        [place + "/chat/threads/t1"]: { messages: [{ id: "m2", taskNumber: 4 }, { id: "m3", taskNumber: 4 }, { id: "m4", taskNumber: 4, deletedAt: at }, { id: "m5" }] }, ...(c.answer ? { [place + "/drive"]: c.answer } : {}) });
+        [place + "/chat/threads/t1"]: { messages: [{ id: "m2", author: builder }, { id: "m3", author: builder }, { id: "m4", author: builder, deletedAt: at }, { id: "m5", author: { id: "a9" }, taskNumber: 5 }, { id: "m6", author: dana }] }, ...(c.answer ? { [place + "/drive"]: c.answer } : {}) });
       const journey = await readJourney(org, issueOf(c.issue), place, c.drive);
       assert.deepEqual([...asked].sort(), [...c.asks].sort());
       if (c.none) assert.equal(journey, null);

@@ -300,7 +300,7 @@ const planAnswers = () => {
 function patterns() {
   return section("Patterns", "What recurs across screens, composed from the components above.",
     [["Filters", ".filters .filters-count"], ["Resize handle", ".resize-handle .resize-handle-grip"],
-      ["Row branch", ".row-branch"], ["Plan", ".plan-answer .plan-answer-line .plan-answer-actions .plan-answer-form"],
+      ["Row branch", ".row-branch"], ["Plan", ".plan-answer .plan-answer-kept .plan-answer-actions .plan-answer-form"],
       ["Inline code", ".inline-code .code-marks-box .code-marks .code-marks-span"], ["Branch link", ".branch-link"], ["Subject line", ".subject-line"]],
     () => [h("div", { class: "specimens-fields" }, h("p", { class: "muted-paragraph" }, "Where does ", h("code", { class: "inline-code" }, "writeStatus"), " keep the branch status?"),
       markCode(textArea({ value: "Is `ask.busy` covered by a test?", rows: 2, "aria-label": "Inline code as it is typed" }))),

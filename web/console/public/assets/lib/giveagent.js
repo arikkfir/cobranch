@@ -72,7 +72,7 @@ function picking(page, agents, onPick, isPicked = false) {
 function happensThen(issue, agent) {
   const fact = (glyph, lead, words) => h("p", { class: "give-agent-then-fact" }, icon(glyph), h("span", {}, h("strong", {}, lead), " " + words));
   return [h("h3", { class: "give-agent-then-title" }, "What happens then"), h("div", { class: "give-agent-then-facts" },
-    fact("list-checks", "A plan first.", issue.identifier + " moves to In progress. " + agent.name + " reads it and the code, pushes nothing, and waits for a yes."),
+    fact("list-checks", "A plan first.", (["backlog", "todo"].includes(issue.status) ? issue.identifier + " moves to In progress. " + agent.name + " reads it" : agent.name + " reads " + issue.identifier) + " and the code, pushes nothing, and waits for a yes."),
     fact("git-branch", "Then one branch.", "It does what the plan says, on a branch of its own. The branch is reviewed and merges like any other."),
     agent.cap ? fact("wallet", "Up to " + money(agent.cap) + " a task.", "That is " + agent.name + "\u2019s limit. A task that reaches it stops, and waits for you.") : null),
   fact("lock", "Within your rights.", "It does no more than you may, and main\u2019s requirements decide what merges.")];

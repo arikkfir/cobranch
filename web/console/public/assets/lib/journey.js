@@ -35,7 +35,7 @@ export async function readJourney(org, issue, path, drive) {
   const read = (part) => api("GET", part).catch((err) => ([403, 404].includes(err.status) ? null : Promise.reject(err)));
   const plan = waitingPlan(its), thread = path + "/chat/threads/" + (plan?.threadID ?? its.threadID);
   const [task, notes, message] = await Promise.all([its.task ? read("/orgs/" + org.slug + "/tasks/" + its.task.number) : null, readNotes(org, its),
-    plan ? (plan.body ? read(thread + "/messages/" + plan.messageID) : null) : its.needs === "answer" && its.threadID ? read(thread).then((t) => t?.messages.findLast((m) => m.taskNumber && !m.deletedAt) ?? null) : null]);
+    plan ? (plan.body ? read(thread + "/messages/" + plan.messageID) : null) : its.needs === "answer" && its.threadID ? read(thread).then((t) => t?.messages.findLast((m) => m.author?.id === its.agent.id && !m.deletedAt) ?? null) : null]);
   return { drive: its, task, notes, message };
 }
 

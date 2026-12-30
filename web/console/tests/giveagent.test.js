@@ -59,6 +59,13 @@ test("an agent picked says what happens then, and gets the issue", async () => {
   assert.deepEqual([sent, page.told], [[["PATCH", place, { assigneeID: "a2" }]], [undefined]]);
 });
 
+test("an issue past Todo stays where it is, and nothing says that it moves", () => {
+  const el = shown(giveCard(pageOf({ status: "blocked" }), []));
+  pick(el, 0);
+  assert.match(wordsOf(el), /A plan first\. Builder reads ACME-2 and the code, pushes nothing/);
+  assert.doesNotMatch(wordsOf(el), /In progress/);
+});
+
 test("an agent that couldn't take it says why, and another may", async () => {
   statuses[place] = 400;
   problemCodes[place] = "assignee.readonly";
