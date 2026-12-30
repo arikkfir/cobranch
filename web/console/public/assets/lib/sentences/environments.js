@@ -97,15 +97,15 @@ export const liveSince = (e) => (e.latestDelivery && e.latestDelivery.state === 
   ? " since " + sinceWhen(e.latestDelivery.endedAt) : "");
 
 // clauses are how a sentence that says what an environment runs goes on, by its standing: sha is the commit that its newest
-// delivery takes.
+// delivery takes, null for the one that it runs already.
 const clauses = {
   deleting: () => "and it is being deleted",
   cantStart: () => "but its next delivery can't start",
-  syncing: (sha) => (sha ? "and " + sha + " is on its way" : null),
+  syncing: (sha) => "and " + (sha || "its next delivery") + " is on its way",
   failed: (sha) => (sha ? "but " + sha + " failed to deliver" : "but its last delivery failed"),
   paused: () => "and its deliveries are paused",
-  waiting: (sha) => (sha ? "and " + sha + " waits for a member" : null),
-  queued: (sha) => (sha ? "and " + sha + " waits its turn" : null),
+  waiting: (sha) => "and " + (sha || "its next delivery") + " waits for a member",
+  queued: (sha) => "and " + (sha || "its next delivery") + " waits its turn",
   drifted: () => "but it has drifted",
   degraded: () => "but it is degraded",
   missing: () => "but part of it is missing",

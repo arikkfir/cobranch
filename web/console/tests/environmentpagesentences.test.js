@@ -29,6 +29,8 @@ test("environmentLead's tone", async (t) => {
     { name: "syncing", e: { latestDelivery: going("applying") }, want: "info" },
     { name: "failed", e: { state: "error", latestDelivery: going("failed") }, want: "danger" },
     { name: "waits for a member", e: { latestDelivery: going("waiting") }, want: "warning" },
+    { name: "syncing the commit that it runs", e: { latestDelivery: going("applying", { sha }) }, want: "info" },
+    { name: "the commit that it runs waits for a member", e: { latestDelivery: going("waiting", { sha }) }, want: "warning" },
     { name: "in dry mode", e: { dryRun: true }, want: "info" },
     { name: "nothing more to say", e: { health: "unknown" }, want: null },
     { name: "nothing delivered yet", e: { revision: undefined, latestDelivery: undefined }, want: "info" },
