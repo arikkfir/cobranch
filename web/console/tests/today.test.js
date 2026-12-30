@@ -12,7 +12,7 @@ const { default: show } = await import("../public/assets/pages/org/index.js");
 
 setConfig({ restURL: "" });
 setMe({ id: "noa", username: "noa", displayName: "Noa Levi" });
-const org = { id: "o1", slug: "acme", name: "Acme" }, builder = { id: "builder", name: "Builder" }, reviewer = { id: "reviewer", name: "Reviewer" };
+const org = { id: "o1", slug: "acme", name: "Acme", viewerIssuePermissions: ["issues.read", "issues.write"] }, builder = { id: "builder", name: "Builder" }, reviewer = { id: "reviewer", name: "Reviewer" };
 const stopsAt = (at, queue, live = { state: "not_started" }) => ({ at, push: { state: "done", commitCount: 2 }, checks: { state: "done", count: 1, passedCount: 1, failedNames: [] }, preview: { state: "skipped" },
   review: { state: at === "review" ? "waiting" : "done", approvalCount: at === "review" ? 0 : 1, requiredCount: 1 }, queue, live });
 
@@ -139,10 +139,24 @@ test("a press settles what waits: Cobranch does it, and the day draws again with
   }
 });
 
-test("who doesn't direct agents reads what an issue waits for, and settles nothing", async () => {
-  answers["/orgs/acme/today"] = today({ issues: [waiting(61, "approval", { drive: { waitingPlan: 2 } })] });
-  await drawToday(["org.read", "issues.read"]);
-  assert.deepEqual(cards(), [["ACME-61", ["Read the plan"]]]);
+test("who works on the issues of one repository alone answers their agents, and reads what those are on", async () => {
+  const day = today({ issues: [waiting(61, "approval", { drive: { waitingPlan: 2 } })] });
+  Object.assign(answers, { "/orgs/acme/today": day, "/orgs/acme/agents": { agents: [builder] }, "/orgs/acme/issues": { issues: [{ ...day.issues.issues[0].issue, viewerPermissions: ["issues.read", "issues.write"] }] } });
+  await drawToday(["org.read", "agents.assign"]);
+  assert.deepEqual([cards(), textsOf(".agent-chip-words")], [[["ACME-61", ["Approve", "Read the plan"]]], ["waits on ACME-61"]]);
+});
+
+test("a branch to fix leads to what is wrong with it: the review, or the runs", async (t) => {
+  const cases = [{ name: "a review that asked for changes", at: "review", want: "?tab=changes" }, { name: "a check that failed", at: "checks", want: "?tab=jobs" }, { name: "a conflict in the queue", at: "queue", want: "" }];
+  for (const { name, at, want } of cases) {
+    await t.test(name, async () => {
+      const fix = moving(424, "fix");
+      Object.assign(fix.branch.stops, { at, [at]: { ...fix.branch.stops[at], state: "failed" } });
+      answers["/orgs/acme/today"] = today({ branches: [fix] });
+      await drawToday();
+      assert.equal(main.querySelector(".waiting-card-actions a").getAttribute("href"), "/acme/web/branches/feature/424" + want);
+    });
+  }
 });
 
 test("a chip opens what its agent is on", async () => {

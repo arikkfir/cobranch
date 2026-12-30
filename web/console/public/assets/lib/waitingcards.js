@@ -34,10 +34,12 @@ function broughtBy(org, repository, b) {
   return says;
 }
 
-// tabOf is the tab of a branch's page that a need of it leads to: a review to its changes, and a check that failed to its runs.
-const tabOf = (need, at) => (need === "review" ? "changes" : need === "fix" && at === "checks" ? "jobs" : undefined);
+// tabOf is the tab of a branch's page that a need of it leads to: a review, the viewer's or one that asked them for changes,
+// to its changes, and a check that failed to its runs.
+const tabOf = (need, at) => (need === "review" || (need === "fix" && at === "review") ? "changes" : need === "fix" && at === "checks" ? "jobs" : undefined);
 
-// waitingBranch is a branch that waits for the viewer, as GET /today answers it, and waitingIssue an issue whose agent does:
+// waitingBranch is a branch that waits for the viewer, as GET /today answers it, and waitingIssue an issue whose agent does,
+// which it lists only for one who may answer it:
 // what a card and a row say of it, where its name leads (href) and where its button does (lead), and what one press does
 // about it (press): its words, its icon and send, which answers the API's promise. A branch has its number and its
 // repository beside its name, and an issue its subject.
@@ -51,13 +53,13 @@ export function waitingBranch(org, { repository, branch, need }) {
     press: need === "merge" ? { words: act, glyph: "git-merge", send: () => api("PUT", autoMerge, {}, { "If-None-Match": "*" }) } : null,
   };
 }
-export function waitingIssue(org, waiting, { directs }) {
+export function waitingIssue(org, waiting) {
   const { issue } = waiting, { needs, waitingPlan } = issue.drive, { act, ...says } = issueNeed(waiting), href = issueHref(org, issue), drive = "/orgs/" + org.slug + "/issues/" + issue.number + "/drive";
   const press = needs === "approval" && waitingPlan ? { words: "Approve", glyph: "check", send: () => api("POST", drive + "/plans/" + waitingPlan + "/approve") }
     : needs === "resume" ? { words: "Resume", glyph: "play", send: () => api("POST", drive + "/resume") } : null;
   return {
     name: issue.identifier, href, subject: issue.title, ...says, brief: says.more, more: () => says.more, at: issue.updatedAt, glyph: { approval: "file-text", answer: "message-square" }[needs] ?? "circle-pause",
-    face: (size) => (issue.assignee ? principalFace(issue.assignee, { size }) : null), stops: (size) => (size === "slim" ? issueStops(issue) : null), lead: { words: act, href }, press: directs ? press : null,
+    face: (size) => (issue.assignee ? principalFace(issue.assignee, { size }) : null), stops: (size) => (size === "slim" ? issueStops(issue) : null), lead: { words: act, href }, press,
   };
 }
 
