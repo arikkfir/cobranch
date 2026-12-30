@@ -16,7 +16,8 @@ import { remember } from "./sections.js";
 import { base } from "./state.js";
 import { secondaryButton } from "./ui/actions.js";
 import { card, emptyCard, factsOf, failure, notice } from "./ui/containers.js";
-import { issuesView, viewHref } from "./viewbar.js";
+import { issuesView } from "./viewbar.js";
+import { viewHref } from "./viewchange.js";
 
 // visitorCrumbs is an issue's breadcrumbs as a visitor reads it: under its repository's issues, where they found it.
 const visitorCrumbs = (org, main, issue) => recrumb(main, [{ label: org.name, href: base + org.slug },

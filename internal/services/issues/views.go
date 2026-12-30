@@ -150,15 +150,19 @@ var (
 var defaultProperties = []Property{PropertyIdentifier, PropertyStatus, PropertyPriority, PropertyEstimate, PropertyAssignee, PropertyLabels,
 	PropertyRepository, PropertyUpdated}
 
+// listProperties are what the built-in tables of issues show: how far each issue's branch is and what blocks it, too.
+var listProperties = []Property{PropertyIdentifier, PropertyStatus, PropertyBranches, PropertyPriority, PropertyEstimate, PropertyAssignee,
+	PropertyLabels, PropertyBlockedBy, PropertyUpdated}
+
 // builtInViews are the views every organization has. A visitor reads them too, and they can't be changed or pinned.
 var builtInViews = []View{
 	{BuiltIn: "all", Name: "All issues", Shared: true, Definition: Definition{Layout: LayoutTable, GroupBy: []Property{PropertyStatus},
-		Properties: defaultProperties, GroupLayout: GroupLayoutGrids}},
+		Properties: listProperties, GroupLayout: GroupLayoutGrids}},
 	{BuiltIn: "board", Name: "Board", Shared: true, Definition: Definition{Layout: LayoutBoard, GroupBy: []Property{PropertyStatus},
-		Properties: []Property{PropertyIdentifier, PropertyPriority, PropertyAssignee, PropertyEstimate, PropertyLabels}, GroupLayout: GroupLayoutGrids}},
+		Properties: []Property{PropertyIdentifier, PropertyPriority, PropertyAssignee, PropertyBranches, PropertyBlockedBy}, GroupLayout: GroupLayoutGrids}},
 	{BuiltIn: "mine", Name: "My issues", Shared: true, Definition: Definition{Layout: LayoutTable, GroupBy: []Property{PropertyStatus},
 		Filter:     Filter{Match: MatchAll, Conditions: []Condition{{Property: PropertyAssignee, Operator: OperatorIs, Values: []string{ValueMe}}}},
-		Properties: defaultProperties, GroupLayout: GroupLayoutGrids}},
+		Properties: listProperties, GroupLayout: GroupLayoutGrids}},
 	{BuiltIn: "epics", Name: "Epics", Shared: true, Definition: Definition{Layout: LayoutTable,
 		Filter: Filter{Match: MatchAll, Conditions: []Condition{{Property: PropertyKind, Operator: OperatorIs, Values: []string{string(KindEpic)}}}},
 		Sort:   []SortKey{{Property: PropertyPriority, Descending: true}},

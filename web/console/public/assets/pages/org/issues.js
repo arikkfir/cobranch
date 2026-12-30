@@ -11,10 +11,10 @@ import { visiting } from "../../lib/organization.js";
 import { base } from "../../lib/state.js";
 import { issueStatusIcon } from "../../lib/statusicons.js";
 import { subjectLine } from "../../lib/subjectline.js";
-import { primaryButton } from "../../lib/ui/actions.js";
 import { menuDivider, menuGroup, menuItem } from "../../lib/ui/overlay.js";
 import { latestIssue } from "../../lib/ui/shell.js";
-import { issuesView, viewHref, viewIcons } from "../../lib/viewbar.js";
+import { issuesView } from "../../lib/viewbar.js";
+import { viewHref, viewIcons } from "../../lib/viewchange.js";
 
 // nav is the island's Issues, whose menu holds the views, then five issues at most, from those the viewer opened last and
 // the open ones that changed last (lib/issues.js latestIssueOrder), then New issue. It follows the open ones; the views
@@ -44,9 +44,10 @@ function pinnedViews(views) {
 // allowed opens the list and the labels to a member with issues.read at the organization or on any of its repositories,
 // and an issue's page to anyone else too: a visitor reads the issues of the repositories it makes public, one by one, and the API answers no other.
 export const allowed = (can, sub, org) => (!visiting(org) && holdsIssues(org, "issues.read")) || (!!sub && sub !== "new" && sub !== "labels" && sub !== "views");
-// crumbs names the list, its labels, its form or an issue; a visitor's issue alone, until its page names its repository's
-// issues before it (visitorCrumbs), since a visitor has no list of the organization's.
-export const crumbs = ({ org, sub }) => sub === "labels" ? [{ label: "Labels" }] : visiting(org) ? [{ label: sub, code: true }] : [{ label: "Issues", href: base + org.slug + "/issues" },
+// crumbs names the list, whose own title says where the viewer is, its labels, its form or an issue; a visitor's issue
+// alone, until its page names its repository's issues before it (visitorCrumbs), since a visitor has no list of the
+// organization's.
+export const crumbs = ({ org, sub }) => sub === "labels" ? [{ label: "Labels" }] : visiting(org) ? [{ label: sub, code: true }] : [{ label: "Issues", href: base + org.slug + "/issues", trailHidden: !sub || sub === "views" },
   ...(sub === "new" ? [{ label: "New" }] : sub === "views" ? [] : sub ? [{ label: sub, code: true }] : [])];
 // visitorsSeeSubject says that a visitor reads an issue's comments on its page; subject is that conversation, where what
 // the viewer may do is what the issue says, unless they may do everything at the organization, or only visit it.
@@ -61,19 +62,15 @@ export const subject = ({ org, can, sub }) => {
   return api("GET", "/orgs/" + org.slug + "/issues/" + number[1]).then((issue) => subjectFor((p) => issueCan(can, [])(p, issue)));
 };
 
-// heading is the issues' Page header, with New issue, or New epic over the view Epics, for a viewer with issues.write
-// on any repository, over the view the page shows; New issue's, New epic's and Labels'; and none on an issue's page, which heads itself.
-export const heading = ({ org, sub, rest }) => {
+// heading is the Page header of New issue, New epic and Labels; none over a view, whose own head has its title
+// (lib/viewhead.js), nor on an issue's page, which heads itself.
+export const heading = ({ org, sub }) => {
   if (sub === "new" && newKind() === "epic") return pageHeading({ title: "New epic", description: "Say what the work is for, and when it is done. Its issues say how, one by one." });
   if (sub === "new") return pageHeading({ title: "New issue", description: "Say what should change and why. Assign it to an agent to have it plan the work first." });
   if (sub === "labels") return pageHeading({ title: "Labels", description: org.name + "'s labels, shared by every repository's issues. A label an issue names that doesn't exist yet is created here.", actions: [] });
-  if (sub && sub !== "views") return null;
-  return pageHeading({ title: "Issues", description: "What " + org.name + " has decided to do, across its repositories. Assign an issue to an agent and it plans the work first.",
-    actions: holdsIssues(org, "issues.write") ? [newIssueButton(org, sub === "views" && rest?.[0] === "epics" ? "epic" : "issue")] : [] });
+  return null;
 };
 export default ({ org, main, can, sub, rest, head }) => showIssues(org, main, can, sub, rest, head);
-
-const newIssueButton = (org, kind) => primaryButton("New " + kind, { size: "m", glyph: "plus", href: base + org.slug + "/issues/new" + (kind === "epic" ? "?kind=epic" : ""), "data-nav": "" });
 
 // viewItem is view v of org's issues as one that the section holds: with its icon, and where it shows.
 const viewItem = (org, v) => ({ ...v, glyph: viewIcons[v.id] ?? (v.pinned ? "pin" : "layers"), href: base + viewHref(org, {}, v.id).slice(1) });
