@@ -8,7 +8,7 @@ import { emptyCard, sectionHeader } from "../../../lib/ui/containers.js";
 import { cell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { pill } from "../../../lib/ui/status.js";
 
-export const tab = { label: "Reviewers", order: 37 };
+export const tab = { label: "Reviewers", order: 37, glyph: "eye" };
 
 // Every reviewer of the repository's pushes, the organization's first and then those of main's /cobranch.yaml, as
 // Repository · Settings · Reviewers draws them: each one's agent, whether its approval is required, its instructions,

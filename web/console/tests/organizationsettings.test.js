@@ -106,12 +106,12 @@ test("a summary that can't be read leaves the parts their tiles", async () => {
 
 test("the organization's, a repository's and the viewer's own settings each open under the switch, which names whose show", async (t) => {
   const { default: repositorySettings } = await import("../public/assets/pages/repo/settings.js"), { default: ownSettings } = await import("../public/assets/pages/settings.js");
-  tabPages.set("repo/settings", new Map([["", { tab: { label: "General", order: 0 }, default: () => [] }]]));
+  tabPages.set("repo/settings", new Map([["", { tab: { label: "General", order: 0, glyph: "settings" }, default: () => [] }]]));
   const preferences = h("main");
   ownSettings({ main: preferences, org: acme, rest: ["preferences"] });
   const cases = [
     { name: "the organization's", under: settings.heading({ org: acme }), want: "OrganizationAcme" },
-    { name: "a repository's", under: h("div", {}, await repositorySettings({ org: acme, repo: { slug: "web" }, root: "/acme/web", rest: [], can: () => true })), want: "Repositoryweb" },
+    { name: "a repository's", under: h("div", {}, await repositorySettings({ org: acme, repo: { slug: "web", visibility: "private" }, path: "/orgs/acme/repos/web", root: "/acme/web", rest: [], can: () => true })), want: "Repositoryweb" },
     { name: "the viewer's own", under: preferences, want: "YouOlivia Owner" },
   ];
   for (const { name, under, want } of cases) {

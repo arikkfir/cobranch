@@ -11,7 +11,7 @@ import { card, sectionHeader } from "../../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellNothing, mutedCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { formField, select } from "../../../lib/ui/forms.js";
 
-export const tab = { label: "Access", order: 10 };
+export const tab = { label: "Access", order: 10, glyph: "users" };
 export default ({ org, repo, path, orgCan, fail, follow }) =>
   showAccess(org, repo, path, orgCan("org.grants.manage"), orgCan("org.principals.manage"), fail, follow);
 

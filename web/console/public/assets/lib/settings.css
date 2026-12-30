@@ -1,12 +1,12 @@
-/* What an organization's Settings open with (lib/settings.js), and what a phone, which has no room for the parts beside the
-   one that shows, shows of it: the parts alone at Settings' own address, and a part alone at its own, under the header's way
-   back. The sentence stays there for whoever hears the page, as its title. */
+/* What the settings of an organization and of a repository open with (lib/settings.js), and what a phone, which has no room
+   for the parts beside the one that shows, shows of it: the parts alone at Settings' own address, and a part alone at its
+   own, under the header's way back. The sentence stays there for whoever hears the page, as its title. */
 .settings-standing { display: grid; gap: var(--space-28); }
 .settings-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-8); }
 .settings-actions:empty { display: none; }
 @media screen and (max-width: 767px) {
   .settings-standing { gap: var(--space-20); }
-  .settings-parts ~ main.page, .settings-part :is(.settings-scopes, .settings-index) { display: none; }
+  .settings-parts ~ main.page, main.page > .settings-parts ~ *, .settings-part :is(.settings-scopes, .settings-index) { display: none; }
   .settings-part .settings-sentence { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .settings-part > :is(.settings-standing, .settings-actions) { margin-top: 0; }
   .settings-part:not(:has(.settings-actions > *)) { position: absolute; } /* it shows nothing there, and takes no room */

@@ -1,9 +1,10 @@
-// What the settings of an organization open with (lib/settings.js): a sentence on how its parts stand, and a line for each
-// part, from the API's one read of them all. The read leaves out a part that the viewer may not open, and answers nothing
-// where it fails: neither is ever said as none.
+// What the settings of an organization, and those of a repository, open with (lib/settings.js): a sentence on how their parts
+// stand, and a line for each part, from the API's one read of them all. The read leaves out a part that the viewer may not
+// open, and answers nothing where it fails: neither is ever said as none.
 
 import { capitalized, plural } from "../format.js";
 import { limitTone } from "../ui/data.js";
+import { mainAsks } from "./merging.js";
 import { countOf } from "./words.js";
 
 // line is what a part says of itself, note, and whether something in it waits for the viewer.
@@ -36,8 +37,11 @@ function checkLine(check) {
   return line(check.cleared ? "clean" : "read only in part");
 }
 
+// peopleSaid counts people, and nothing for none.
+const peopleSaid = (count) => (count === 1 ? "1 person" : counted(count, "people"));
+
 // membersLine counts the people, those invited and those who ask to join.
-const membersLine = ({ memberCount, invitationCount, joinRequestCount }) => line(joined(" · ", memberCount === 1 ? "1 person" : counted(memberCount, "people"),
+const membersLine = ({ memberCount, invitationCount, joinRequestCount }) => line(joined(" · ", peopleSaid(memberCount),
   counted(invitationCount, "invited"), counted(joinRequestCount, joinRequestCount === 1 ? "asks to join" : "ask to join")), joinRequestCount > 0);
 
 // reviewersLine counts the reviewers, and those whose approval a merge needs.
@@ -89,15 +93,45 @@ function waiting({ members, apiKeys, webhooks, usage: { nearestLimit }, publicat
     doing(apiKeys?.unusedAPIKeyCount, ["API key"], ["was never used", "were never used"])].filter(Boolean);
 }
 
+// said is what settings that belong to name open with: now, the sentence on what they are of, then rest, the two most pressing
+// of clauses, what waits for the viewer, if anything does, and lines, each part's own. unread says that nothing of how they
+// stand is known, because reading it failed or is still on its way.
+const unread = (name, lines, failed) => ({ now: name + ", its settings.", rest: failed ? "How they stand couldn’t be read." : "How they stand is still being read.", waits: false, lines });
+const said = (now, [first, second], lines) => ({ now, rest: first ? capitalized(joined(", and ", first, second)) + "." : "Nothing here needs you.", waits: !!first, lines });
+
 // organizationSettings is what the settings of org open with, for a viewer who may do what can says, given the API's
-// summary of how their parts stand, or null where there is none, because reading it failed or is still on its way: now, who
-// the organization is, then rest, the two most pressing things that wait for the viewer, if any does, and lines, each part's
-// own (organizationLines).
+// summary of how their parts stand, or null where there is none: who the organization is, what waits (waiting) and each
+// part's line (organizationLines).
 export function organizationSettings(org, summary, can, failed) {
   const lines = organizationLines(org, summary);
-  if (!summary) return { now: org.name + ", its settings.", rest: failed ? "How they stand couldn’t be read." : "How they stand is still being read.", waits: false, lines };
+  if (!summary) return unread(org.name, lines, failed);
   const { members: { memberCount }, agents: { agentCount } } = summary;
-  const [first, second] = waiting(summary, can);
-  return { now: org.name + " is " + joined(" and ", memberCount === 1 ? "1 person" : counted(memberCount, "people"), agentCount && plural(agentCount, "agent")) + ".",
-    rest: first ? capitalized(joined(", and ", first, second)) + "." : "Nothing here needs you.", waits: !!first, lines };
+  return said(org.name + " is " + joined(" and ", peopleSaid(memberCount), agentCount && plural(agentCount, "agent")) + ".", waiting(summary, can), lines);
+}
+
+// ofItsOwn is what a part says that lists what is a repository's own, beside what its organization has: how many there are,
+// and what more there is to say of them.
+const ofItsOwn = (count, ...more) => joined(", ", (count ? count.toLocaleString() : "None") + " of its own", ...more);
+
+// repositoryLines are each part's line of a repository's settings, as organizationLines are an organization's.
+function repositoryLines(repo, summary) {
+  const general = { "": line(capitalized(repo.visibility) + " · merges through the queue") };
+  if (!summary) return general;
+  const { access, secrets, mirrors, webhooks, reviewers, publication } = summary, check = checkLine(publication?.newestCheck);
+  return { ...general, access: line(joined(" · ", peopleSaid(access.memberCount), access.agentCount && plural(access.agentCount, "agent"), access.apiKeyCount && plural(access.apiKeyCount, "API key"))),
+    secrets: secrets && line(ofItsOwn(secrets.secretCount)), mirrors: line(listed(mirrors.mirrorCount, "mirror", counted(mirrors.failingMirrorCount, "failing"), counted(mirrors.waitingMirrorCount, "to review")), mirrors.failingMirrorCount + mirrors.waitingMirrorCount > 0),
+    webhooks: webhooks && line(ofItsOwn(webhooks.webhookCount, counted(webhooks.failingWebhookCount, "failing")), webhooks.failingWebhookCount > 0), reviewers: reviewersLine(reviewers),
+    publication: publication && line(capitalized(repo.visibility) + " · " + check.note, check.waits) };
+}
+
+// repositorySettings is what the settings of repo open with, as organizationSettings is an organization's, given what was read
+// of them (pages/repo/settings.js), or null: who reads the repository and what a merge into its main needs, where main is
+// there to say it.
+export function repositorySettings(repo, read, can, failed) {
+  const lines = repositoryLines(repo, read?.summary);
+  if (!read) return unread(repo.slug, lines, failed);
+  const { summary: { mirrors, webhooks, publication }, requirements } = read, managesMirrors = can("repo.mirrors.manage");
+  return said(repo.slug + " is " + joined(", and ", repo.visibility, requirements && mainAsks(requirements)) + ".",
+    [managesMirrors && doing(mirrors.failingMirrorCount, ["mirror"], ["fails", "fail"]), managesMirrors && doing(mirrors.waitingMirrorCount, ["mirror"], ["waits for its review", "wait for their review"]),
+      doing(webhooks?.failingWebhookCount, ["webhook"], ["fails", "fail"]), checkClause(publication?.newestCheck)].filter(Boolean), lines);
 }

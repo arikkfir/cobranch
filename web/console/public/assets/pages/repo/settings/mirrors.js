@@ -12,7 +12,7 @@ import { actionsCell, actionsColumn, cell, cellLines, mutedCell, table, tableBod
 import { formField, groupField, select, textArea, textField } from "../../../lib/ui/forms.js";
 import { statusWord } from "../../../lib/ui/status.js";
 
-export const tab = { label: "Mirrors", order: 30 };
+export const tab = { label: "Mirrors", order: 30, glyph: "git-fork" };
 
 // standings is how a mirror's Status word stands: its state when it doesn't sync, waiting, paused or being
 // deleted, checking while a public one waits for a clean publication check, and otherwise where its remote stands
