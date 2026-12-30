@@ -9,7 +9,7 @@ import { goToFile } from "./gotofile.js";
 import { followingBranch } from "./listchange.js";
 import { readTagged } from "./live.js";
 import { authorFace } from "./principal.js";
-import { redirect } from "./router.js";
+import { redirect, unlessLeft } from "./router.js";
 import { base } from "./state.js";
 import { branchStatusIcon, branchStatusOf } from "./statusicons.js";
 import { ghostButton, iconButton, secondaryButton, setIcon } from "./ui/actions.js";
@@ -25,7 +25,7 @@ import { crumbTrail } from "./ui/shell.js";
 // up to date, and draws nothing again. A page drawn again keeps its reader's place.
 export async function repositoryFiles(ctx, isFile) {
   const { org, repo, path, at, rest, can, follow, recrumb } = ctx;
-  const { branches, tags, tag } = await refs(path);
+  const { branches, tags, tag } = await unlessLeft(refs(path));
   if (!branches.length) {
     if (isFile) return redirect(at.tree("main", "").slice(base.length - 1)), [];
     follow(path + "/branches", tag);
@@ -104,7 +104,7 @@ async function repositoryTree({ repo, path, at }, ref, dir, { picker, finder, cr
   const bar = (...latest) => h("div", { class: "files-bar" }, picker, crumbTrail(crumbs, { name: "Path" }), latest, finder);
   let read;
   try {
-    read = await readDirectory(path, ref, dir);
+    read = await unlessLeft(readDirectory(path, ref, dir));
   } catch (err) {
     if (err.code === "path.file") return redirect(at.blob(ref, dir).slice(base.length - 1)), [];
     return [bar(), card({}, unreadable(err, repo, at, ref, dir, false))];

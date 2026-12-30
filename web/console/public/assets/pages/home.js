@@ -5,7 +5,7 @@ import { icon } from "../lib/icons.js";
 import { frame } from "../lib/layout.js";
 import { lastOrganization, visibilityPill } from "../lib/organization.js";
 import { publicAccessAllowed } from "../lib/publication.js";
-import { go } from "../lib/router.js";
+import { go, unlessLeft } from "../lib/router.js";
 import { base, me, orgs, shownAddress } from "../lib/state.js";
 import { primaryButton, secondaryButton, showBusy, showReady } from "../lib/ui/actions.js";
 import { emptyCard, failure, pageHeader, sectionHeader } from "../lib/ui/containers.js";
@@ -20,7 +20,7 @@ import { cell, cellLed, cellLines, mutedCell, table, tableBody, tableRow } from 
 export async function showHome() {
   let home, publicAccess;
   try {
-    [home, publicAccess] = await Promise.all([api("GET", "/home"), me ? publicAccessAllowed() : true]);
+    [home, publicAccess] = await unlessLeft(Promise.all([api("GET", "/home"), me ? publicAccessAllowed() : true]));
   } catch (err) {
     // The sign-in page is another page, not this one at a new address: it takes the address to return to by name.
     if (!me && err.status === 401) return go("/sign-in?" + new URLSearchParams({ return: shownAddress() }), true);

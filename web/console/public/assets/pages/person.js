@@ -4,7 +4,7 @@ import { separated } from "../lib/format.js";
 import { branchHref, closedStatuses, issuePath, issuesPath } from "../lib/issues.js";
 import { replaceKeeping } from "../lib/keepstate.js";
 import { drawAgain, followLists } from "../lib/live.js";
-import { redirect } from "../lib/router.js";
+import { redirect, unlessLeft } from "../lib/router.js";
 import { branchStanding, commitsBrought, issueStanding, movingTitle, nobodyBy, nothingMoving, ownPage, readersNote, rolesHeld, waitingBranches } from "../lib/sentences/person.js";
 import { base, me } from "../lib/state.js";
 import { issueStatuses } from "../lib/statusicons.js";
@@ -26,10 +26,10 @@ export const crumbs = ({ rest }) => [{ label: "@" + rest[0], trailHidden: true }
 // organization, in place of the address.
 export async function draw({ main, rest }) {
   const username = rest[0];
-  const holder = !username ? null : await api("GET", "/principals/" + encodeURIComponent(username)).catch((err) => {
+  const holder = !username ? null : await unlessLeft(api("GET", "/principals/" + encodeURIComponent(username)).catch((err) => {
     if (err.status === 404) return null;
     throw err;
-  });
+  }));
   const org = holder && holder.organizations[0];
   if (holder && holder.kind === "agent" && org) return redirect("/" + org.slug + "/agents/" + holder.id);
   if (!holder || holder.kind !== "user") return main.replaceChildren(nobody(username));

@@ -84,6 +84,12 @@ export function show(navigation) {
     drawnProgress(move, pagePending());
   });
 }
+// unlessLeft is read, a promise or a value, for a page that waits for it before it draws or redirects. Once the viewer moves
+// on it never answers, so a page left before it drew draws over no other, moves no address and says no failure.
+export function unlessLeft(read) {
+  const n = drawing;
+  return Promise.resolve(read).finally(() => n === drawing ? null : new Promise(() => {}));
+}
 // countReads adds the Git reads an answer names in Server-Timing to the view in flight.
 export function countReads(r) {
   const timing = view && r.headers.get("Server-Timing");

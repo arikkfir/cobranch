@@ -16,7 +16,7 @@ import { renderedFrame } from "./markdown.js";
 import { mdxFrame, mdxPage } from "./mdxpage.js";
 import { settle } from "./place.js";
 import { authorFace, authorParts } from "./principal.js";
-import { redirect, show } from "./router.js";
+import { redirect, show, unlessLeft } from "./router.js";
 import { reveal } from "./scroll.js";
 import { commitNote, fileChanged, lineRange, linesLeft } from "./sentences/files.js";
 import { base } from "./state.js";
@@ -39,7 +39,7 @@ export async function repositoryFile(ctx, ref, file, branch) {
   const threads = branch ? readFileThreads(path, branch, file) : null;
   let f;
   try {
-    f = await api("GET", path + "/blob?" + query);
+    f = await unlessLeft(api("GET", path + "/blob?" + query));
   } catch (err) {
     if (err.code === "path.directory") return redirect(at.tree(ref, file).slice(base.length - 1)), [];
     return [card({}, unreadable(err, repo, at, ref, file, true))];

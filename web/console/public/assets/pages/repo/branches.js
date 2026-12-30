@@ -3,7 +3,7 @@ import { repositoryBranches } from "../../lib/branchlist.js";
 import { changePage } from "../../lib/change.js";
 import { branchSubject } from "../../lib/chat.js";
 import { copyBranchName } from "../../lib/code.js";
-import { redirect } from "../../lib/router.js";
+import { redirect, unlessLeft } from "../../lib/router.js";
 import { branchesCaption } from "../../lib/sentences/repository.js";
 import { base } from "../../lib/state.js";
 
@@ -30,7 +30,7 @@ export const subject = ({ org, repo, path, at, rest, can }) => rest.length ? bra
 export default async (ctx) => {
   if (!ctx.rest.length) return repositoryBranches(ctx);
   const name = ctx.rest.join("/");
-  const b = await liveBranch(ctx, name);
+  const b = await unlessLeft(liveBranch(ctx, name));
   if (!b) return noLiveBranch(ctx, name);
   if (!reviews()) return branchPage(ctx, b);
   if (b.base) return changePage(ctx, b);

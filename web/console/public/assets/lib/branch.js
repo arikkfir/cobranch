@@ -21,7 +21,7 @@ import { visiting } from "./organization.js";
 import { author as authorPrincipal, principal } from "./principal.js";
 import { requiredReviewers, reviewerStanding, reviewersOf } from "./reviewerdata.js";
 import { commitReviews, reviewDrafting } from "./reviews.js";
-import { go, redirect, render } from "./router.js";
+import { go, redirect, render, unlessLeft } from "./router.js";
 import { branchJobs } from "./runs.js";
 import { base } from "./state.js";
 import { sectionFacets } from "./tabs.js";
@@ -211,7 +211,7 @@ async function recentCommits({ path, at }, b) {
 // in its place, on the tab the address names and with its anchor, such as a message's link, or that the repository has
 // had none.
 export async function noLiveBranch({ path, at, root }, name) {
-  const archived = await archivedNamed(path, name);
+  const archived = await unlessLeft(archivedNamed(path, name));
   if (archived) {
     redirect(at.archived(archived.id).slice(base.length - 1));
     return [];

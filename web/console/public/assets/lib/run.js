@@ -14,7 +14,7 @@ import { logReader, showsTimes } from "./logreader.js";
 import { addLogLines, streamedLog, wholeLog } from "./logview.js";
 import { candidateFor } from "./mergequeue.js";
 import { logFindingsNotice, logFindingsPath } from "./publication.js";
-import { render } from "./router.js";
+import { render, unlessLeft } from "./router.js";
 import { runActions } from "./runs.js";
 import { lastRunCount, lastRuns, stepContainer, whatItLeft, whatRan } from "./runside.js";
 import { pickedShower, reveal, viewport } from "./scroll.js";
@@ -43,13 +43,13 @@ export async function repositoryRun(ctx) {
   const { path, at, rest, can, fail, recrumb, root, repo } = ctx, runPath = path + "/runs/" + encodeURIComponent(rest[0]);
   let r;
   try {
-    r = await api("GET", runPath);
+    r = await unlessLeft(api("GET", runPath));
   } catch (err) {
     if (err.status !== 404 && err.status !== 400) throw err;
     return [emptyCard("search", "No run #" + rest[0], "This repository has no run with that number.", secondaryButton("All its runs", { href: at.runs(), "data-nav": "" }), { titleTag: "h1" })];
   }
   const streamed = r.definition.kind !== "agent" && active.includes(r.state);
-  const read = await readOf(ctx, r, runPath, streamed);
+  const read = await unlessLeft(readOf(ctx, r, runPath, streamed));
   const name = r.job.displayName + " #" + r.number;
   recrumb([{ label: repo.slug, href: root, code: true }, refCrumb(at, r, read.branch), { label: name, code: true, windowTitle: name }]);
   const view = { ...read, r, live: streamed ? new Map() : null, card: null, picked: undefined };

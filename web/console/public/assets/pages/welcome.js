@@ -4,7 +4,7 @@ import { keptText } from "../lib/choice.js";
 import { h } from "../lib/dom.js";
 import { signOut } from "../lib/layout.js";
 import { readOrganizations } from "../lib/orgs.js";
-import { go } from "../lib/router.js";
+import { go, unlessLeft } from "../lib/router.js";
 import { opening } from "../lib/sentences/words.js";
 import { base, me, orgs, setMe } from "../lib/state.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "../lib/ui/actions.js";
@@ -68,8 +68,8 @@ function showUsername() {
 // new organization, or, where they may not create one, the one they ask to join.
 async function showOrganization() {
   const mayCreate = me.permissions.includes("orgs.create");
-  const [invited, requests, created] = await Promise.all([api("GET", "/me/invitations").then((d) => d.invitations), api("GET", "/me/join-requests").then((d) => d.joinRequests),
-    mayCreate ? api("GET", "/me/usage").then((d) => d.organizations) : null]);
+  const [invited, requests, created] = await unlessLeft(Promise.all([api("GET", "/me/invitations").then((d) => d.invitations), api("GET", "/me/join-requests").then((d) => d.joinRequests),
+    mayCreate ? api("GET", "/me/usage").then((d) => d.organizations) : null]));
   const hasReachedLimit = mayCreate && created.limit > 0 && created.amount >= created.limit;
   const canStart = mayCreate && !hasReachedLimit;
   const belongs = orgs.length ? ["You belong to ", listed(orgs.map((o) => link(o.name, base + o.slug, { inSentence: true, "data-nav": "" }))), "."] : null;
