@@ -11,6 +11,7 @@ import (
 	"cobranch.dev/internal/adapters/postgres/queries"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/overview"
 )
 
@@ -32,12 +33,13 @@ var _ overview.Store = (*OverviewStore)(nil)
 // stand, its agents and its jobs, and the repositories of repoIDs that saw anything, costliest first (overview.Store).
 func (s *OverviewStore) Overview(ctx context.Context, orgID uuid.UUID, repoIDs, issueScopeIDs []uuid.UUID, p overview.Period) (overview.Overview, error) {
 	since, until := p.Since(), p.Until()
-	c, err := s.db.In(orgID).OverviewCounts(ctx, queries.OverviewCountsParams{OrgID: orgID, Since: since, Until: until, RepoIDs: repoIDs, IssueScopeIDs: issueScopeIDs})
+	c, err := s.db.In(orgID).OverviewCounts(ctx, queries.OverviewCountsParams{OrgID: orgID, Since: since, Until: until, RepoIDs: repoIDs, IssueScopeIDs: issueScopeIDs,
+		MovedSince: time.Now().AddDate(0, 0, -code.MovingDays)})
 	if err != nil {
 		return overview.Overview{}, fmt.Errorf("counting the figures of organization %s: %w", orgID, err)
 	}
 	out := overview.Overview{MemberCount: c.MemberCount, AgentCount: c.AgentCount, Issues: &overview.Issues{OpenCount: c.OpenIssueCount, OpenedCount: c.OpenedIssueCount},
-		ReadyBranches: c.ReadyBranchCount, BlockedBranches: c.BlockedBranchCount, WorkingAgents: c.WorkingAgentCount, QueuedTasks: c.QueuedTaskCount}
+		ReadyBranches: c.ReadyBranchCount, BlockedBranches: c.BlockedBranchCount, MovingBranches: c.MovingBranchCount, WorkingAgents: c.WorkingAgentCount, QueuedTasks: c.QueuedTaskCount}
 	days, err := s.db.In(orgID).OverviewDays(ctx, queries.OverviewDaysParams{Zone: p.Zone, OrgID: orgID, Since: since, Until: until})
 	if err != nil {
 		return overview.Overview{}, fmt.Errorf("summing the days of organization %s: %w", orgID, err)

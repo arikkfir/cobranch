@@ -316,7 +316,7 @@ FROM branch_issues l
     JOIN branches b ON b.id = l.branch_id
     JOIN issues i ON i.id = l.issue_id
     JOIN organizations o ON o.id = i.org_id
-WHERE b.repo_id = $1 AND l.branch_id = ANY ($2::uuid[]) AND NOT l.unlinked
+WHERE b.repo_id = ANY ($1::uuid[]) AND l.branch_id = ANY ($2::uuid[]) AND NOT l.unlinked
 ORDER BY l.branch_id, l.verb = 'part-of', i.number
 `
 
@@ -330,10 +330,10 @@ type LinkedIssuesRow struct {
 	Status   string
 }
 
-// LinkedIssues lists the issues that the branches branch_ids names, of one repository, are linked to: those a branch fixes
-// first, then those it is part of, each by number.
-func (q *Queries) LinkedIssues(ctx context.Context, repoID uuid.UUID, branchIds []uuid.UUID) ([]LinkedIssuesRow, error) {
-	rows, err := q.db.Query(ctx, linkedIssues, repoID, branchIds)
+// LinkedIssues lists the issues that the branches branch_ids names, of the repositories of repo_ids, are linked to: those
+// a branch fixes first, then those it is part of, each by number.
+func (q *Queries) LinkedIssues(ctx context.Context, repoIDs []uuid.UUID, branchIds []uuid.UUID) ([]LinkedIssuesRow, error) {
+	rows, err := q.db.Query(ctx, linkedIssues, repoIDs, branchIds)
 	if err != nil {
 		return nil, err
 	}

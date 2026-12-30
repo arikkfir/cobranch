@@ -3,7 +3,6 @@ package gitserver_test
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -373,16 +372,12 @@ func TestMergeQueueDropped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	open, err := store.OpenBranches(t.Context(), []uuid.UUID{website}, 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	i := slices.IndexFunc(open, func(b code.RepoBranch) bool { return b.Name == "feature" })
-	if i < 0 {
-		t.Fatal("OpenBranches() lacks feature")
+	among, err := store.BranchesAmong(t.Context(), []uuid.UUID{website}, []uuid.UUID{b.ID})
+	if err != nil || len(among) != 1 {
+		t.Fatalf("BranchesAmong() = %+v, %v; want feature", among, err)
 	}
 	// Every answer that holds feature's auto-merge says where it stands in the queue.
-	for answer, am := range map[string]*code.AutoMerge{"Branch": b.AutoMerge, "AutoMergeOf": am, "OpenBranches": open[i].AutoMerge} {
+	for answer, am := range map[string]*code.AutoMerge{"Branch": b.AutoMerge, "AutoMergeOf": am, "BranchesAmong": among[0].AutoMerge} {
 		if am == nil || am.Queue == nil || am.Queue.Position != 1 || am.Queue.Candidate == nil || am.Queue.Candidate.Number != 2 {
 			t.Errorf("%s(): feature's auto-merge = %+v; want first in the queue with candidate #2", answer, am)
 		}

@@ -64,20 +64,20 @@ func TestFollowRepositoryStanding(t *testing.T) {
 	f := newFixture(t)
 	notifier := &livetest.Notifier{}
 	f.service.WithNotifier(notifier)
-	if _, err := f.service.FollowRepositoryStanding(ctx, f.nia, f.website); !errors.Is(err, repos.ErrNotFound) {
+	if _, err := f.service.FollowRepositoryStanding(ctx, f.nia, f.org, f.website); !errors.Is(err, repos.ErrNotFound) {
 		t.Errorf("an outsider follows it: %v; want %v", err, repos.ErrNotFound)
 	}
-	f.store.Standings[f.website] = overview.RepositoryStanding{OpenBranchCount: 12}
-	standings, err := f.service.FollowRepositoryStanding(ctx, f.max, f.website)
+	f.store.Standings[f.website] = overview.RepositoryStanding{RunningRunCount: 2}
+	standings, err := f.service.FollowRepositoryStanding(ctx, f.max, f.org, f.website)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := next(t, standings); got.OpenBranchCount != 12 {
-		t.Errorf("first = %d open branches; want 12", got.OpenBranchCount)
+	if got := next(t, standings); got.RunningRunCount != 2 {
+		t.Errorf("first = %d running runs; want 2", got.RunningRunCount)
 	}
-	f.store.Standings[f.website] = overview.RepositoryStanding{OpenBranchCount: 13}
+	f.store.Standings[f.website] = overview.RepositoryStanding{RunningRunCount: 3}
 	notifier.Wake(f.website)
-	if got := next(t, standings); got.OpenBranchCount != 13 {
-		t.Errorf("after a branch pushed elsewhere = %d open branches; want 13", got.OpenBranchCount)
+	if got := next(t, standings); got.RunningRunCount != 3 {
+		t.Errorf("after a run started elsewhere = %d running runs; want 3", got.RunningRunCount)
 	}
 }

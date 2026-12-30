@@ -26,10 +26,24 @@ LEFT JOIN principals m ON m.id = b.merged_by
 LEFT JOIN settings_files f ON f.repo_id = b.repo_id AND f.blob = b.settings_blob
 WHERE b.repo_id = $1 AND b.name = $2 AND b.archived_at IS NULL AND NOT starts_with(b.name, 'cobranch/');
 
--- OpenBranchesIn lists, latest moved first, at most lim of the live branches of the repositories of ids that stand
--- Blocked, Ready or Processing as requests to merge into main, each as LiveBranches reads it, with its repository's
--- slug: what may need someone across an organization.
--- name: OpenBranchesIn :many
+-- OpenBranchStates lists, latest moved first, the live branches but main of the repositories of repo_ids that aren't
+-- merged, each with what tells whom it needs: how it stands as a request to merge, who wrote its head, and whether the
+-- principal reviewer_id reviewed it.
+-- name: OpenBranchStates :many
+SELECT b.id, b.repo_id, b.status, b.checks, b.updated_at, c.author_id,
+    EXISTS (SELECT 1 FROM reviews rv WHERE rv.repo_id = b.repo_id AND rv.sha = b.head AND rv.reviewer_id = @reviewer_id)::boolean AS reviewed
+FROM branches b LEFT JOIN commits c ON c.repo_id = b.repo_id AND c.sha = b.head
+WHERE b.repo_id = ANY (@repo_ids::uuid[]) AND b.archived_at IS NULL AND b.name <> 'main' AND NOT starts_with(b.name, 'cobranch/')
+  AND b.status IS DISTINCT FROM 'merged'
+ORDER BY b.updated_at DESC, b.id;
+
+-- QueuedBranches lists the branches that the merge queues of the repositories of repo_ids hold.
+-- name: QueuedBranches :many
+SELECT a.branch_id FROM auto_merges a WHERE a.repo_id = ANY (@repo_ids::uuid[]) AND a.queued_head IS NOT NULL;
+
+-- BranchesAmong reads those of ids that are live branches of the repositories of repo_ids, each as LiveBranches reads
+-- it, with its repository's slug.
+-- name: BranchesAmong :many
 SELECT b.repo_id, rp.slug AS repo_slug, b.id, coalesce(b.number, 0)::integer AS number, b.name, b.head, b.created_at, b.updated_at, b.base, b.ahead, b.behind, b.merges, b.status, b.checks,
     r.annotations AS required_annotations, r.linear_history, r.approvals AS required_approvals, r.reviewers AS required_reviewers, r.merge_queue_timeout_seconds AS required_merge_queue_timeout_seconds, r.resolved_threads AS required_resolved_threads, r.linked_issue AS required_linked_issue, b.merged_head, b.merged_base, b.merged_by, m.display_name AS merged_by_name, m.username AS merged_by_username, b.merged_at,
     coalesce(f.error, '')::text AS settings_error,
@@ -39,10 +53,31 @@ FROM branches b JOIN repositories rp ON rp.id = b.repo_id
 LEFT JOIN merge_requirements r ON r.repo_id = b.repo_id AND r.branch = b.name
 LEFT JOIN principals m ON m.id = b.merged_by
 LEFT JOIN settings_files f ON f.repo_id = b.repo_id AND f.blob = b.settings_blob
-WHERE b.repo_id = ANY (@repo_ids::uuid[]) AND b.archived_at IS NULL AND b.name <> 'main' AND NOT starts_with(b.name, 'cobranch/')
-  AND (b.status IS NULL OR b.status IN ('blocked', 'ready', 'processing'))
-ORDER BY b.updated_at DESC, b.id
-LIMIT @lim;
+WHERE b.repo_id = ANY (@repo_ids::uuid[]) AND b.id = ANY (@ids::uuid[]) AND b.archived_at IS NULL;
+
+-- BranchSummaries reads those of ids that are branches of the repositories of repo_ids, live or archived, in the order
+-- of ids, each as a list that shows only how far it got names it: its number, its repository's slug, when its head
+-- moved, and who wrote it.
+-- name: BranchSummaries :many
+SELECT b.id, b.repo_id, rp.slug AS repo_slug, coalesce(b.number, 0)::integer AS number, b.name, b.status, b.updated_at,
+    c.author_id, a.display_name AS author_name, a.username AS author_username, a.kind AS author_kind
+FROM branches b JOIN repositories rp ON rp.id = b.repo_id
+LEFT JOIN commits c ON c.repo_id = b.repo_id AND c.sha = b.head
+LEFT JOIN principals a ON a.id = c.author_id
+WHERE b.repo_id = ANY (@repo_ids::uuid[]) AND b.id = ANY (@ids::uuid[])
+ORDER BY array_position(@ids::uuid[], b.id);
+
+-- LandedBranches lists, latest first, at most row_limit of the branches of the repositories of repo_ids, live or
+-- archived, whose last merge was recorded from since on, and with author_id only those whose merged head it wrote, each
+-- with how many there are.
+-- name: LandedBranches :many
+SELECT b.id, count(*) OVER () AS landed_branch_count
+FROM branches b
+WHERE b.repo_id = ANY (@repo_ids::uuid[]) AND b.merged_at >= @since::timestamptz AND b.merged_head = b.head
+  AND (sqlc.narg(author_id)::uuid IS NULL
+    OR EXISTS (SELECT 1 FROM commits c WHERE c.repo_id = b.repo_id AND c.sha = b.merged_head AND c.author_id = sqlc.narg(author_id)::uuid))
+ORDER BY b.merged_at DESC, b.id
+LIMIT @row_limit;
 
 -- ArchivedBranchNamed reads the repository's branch of a name archived last, with the display names of the principals
 -- who merged and archived it; none while a branch of that name is live.

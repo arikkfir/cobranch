@@ -156,6 +156,42 @@ func (q *Queries) DrivePlans(ctx context.Context, driveID uuid.UUID) ([]DrivePla
 	return items, nil
 }
 
+const driveQuestions = `-- name: DriveQuestions :many
+SELECT d.issue_id, left(m.body, $1::integer)::text AS question
+FROM drives d
+JOIN LATERAL (SELECT t.thread_id FROM agent_tasks t WHERE t.drive_id = d.id AND t.thread_id IS NOT NULL ORDER BY t.number DESC LIMIT 1) t ON true
+JOIN LATERAL (SELECT c.body FROM chat_messages c WHERE c.thread_id = t.thread_id AND c.author_id = d.agent_id AND c.deleted_at IS NULL
+    ORDER BY c.created_at DESC, c.id DESC LIMIT 1) m ON true
+WHERE d.issue_id = ANY ($2::uuid[]) AND d.state = 'needs_you' AND d.needs = 'answer'
+`
+
+type DriveQuestionsRow struct {
+	IssueID  uuid.UUID
+	Question string
+}
+
+// DriveQuestions finds, for the live drives of the issues issue_ids names that need an answer, the first question_length
+// characters of what each one's agent last wrote in the thread that IssueDrive names.
+func (q *Queries) DriveQuestions(ctx context.Context, questionLength int32, issueIDs []uuid.UUID) ([]DriveQuestionsRow, error) {
+	rows, err := q.db.Query(ctx, driveQuestions, questionLength, issueIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DriveQuestionsRow
+	for rows.Next() {
+		var i DriveQuestionsRow
+		if err := rows.Scan(&i.IssueID, &i.Question); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const endDrive = `-- name: EndDrive :one
 UPDATE drives SET state = 'ended', needs = NULL, paused_at = NULL, paused_by = NULL, ended_at = now(), end_reason = $1::text, updated_at = now()
 WHERE issue_id = $2 AND state <> 'ended'

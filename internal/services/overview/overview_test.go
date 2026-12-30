@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/orgs"
 	"cobranch.dev/internal/services/orgs/orgstest"
 	"cobranch.dev/internal/services/overview"
@@ -98,6 +99,8 @@ type fixture struct {
 	repoStore            *repostest.Store
 	checkStore           *publicationtest.Store
 	grants               *orgstest.Store
+	branches             *overviewtest.Branches
+	issues               *overviewtest.Issues
 	limits               fixedLimits
 	service              *overview.Service
 	org, website, secret uuid.UUID
@@ -121,8 +124,10 @@ func newFixture(t *testing.T) *fixture {
 	grants.Grant(f.gus.ID, coder.ID, auth.ScopeRepository, f.website)
 	grants.Grant(f.ona.ID, auth.RoleOwner, auth.ScopeOrganization, f.org)
 	authorizer := auth.NewAuthorizer(grants)
+	f.branches = &overviewtest.Branches{Open: map[uuid.UUID]*code.OpenBranches{f.website: {Count: 12, NeedsViewerCount: ptr(int64(2)), QueuedCount: ptr(int64(1))}}}
+	f.issues = &overviewtest.Issues{}
 	f.repoStore, f.checkStore = repostest.NewStore(grants), publicationtest.NewStore(grants)
-	f.service = overview.NewService(f.store, authorizer, repos.NewService(f.repoStore, authorizer).WithLimits(&f.limits), publication.NewService(f.checkStore, authorizer), overviewtest.Branches{f.website: 2})
+	f.service = overview.NewService(f.store, authorizer, repos.NewService(f.repoStore, authorizer).WithLimits(&f.limits), publication.NewService(f.checkStore, authorizer), f.branches, f.issues)
 	p, err := overview.PeriodIn("2026-11-01", "2026-11-05", "Asia/Jerusalem", time.Now())
 	if err != nil {
 		t.Fatalf("PeriodIn() error = %v", err)

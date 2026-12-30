@@ -131,7 +131,6 @@ func newOrgFixture() *orgFixture {
 	f.artifactStore.Now, f.artifactStore.RepoSlugs[f.website.ID] = now, "website"
 	f.artifacts = artifacts.NewService(f.artifactStore, auth.NewAuthorizer(store), markdown.New(nil, nil))
 	f.overviewStore = overviewtest.NewStore()
-	f.overview = overview.NewService(f.overviewStore, auth.NewAuthorizer(store), f.repos, f.publication, f.code)
 	f.push = code.Push{ID: uuid.New(), Pusher: &code.Principal{ID: f.olivia.User.ID, DisplayName: "Olivia"}, Transport: git.TransportHTTPS, At: now,
 		Branches: []string{"main"}}
 	f.codeStore.Line(f.website.ID, f.push, shaOf("a"), shaOf("b"), shaOf("c"))
@@ -150,6 +149,7 @@ func newOrgFixture() *orgFixture {
 	store.AddUser(f.scout.ID, f.scout.Name)
 	f.issues = issues.NewService(f.issueStore, markdown.New(nil, nil), auth.NewAuthorizer(store)).WithAgents(f.agents, f.agentStore, issuestest.Comments{Store: f.chatStore, Issues: f.issueStore}).WithFiles(f.artifacts)
 	f.issues.SetClock(func() time.Time { return now })
+	f.overview = overview.NewService(f.overviewStore, auth.NewAuthorizer(store), f.repos, f.publication, f.code, f.issues)
 	return f
 }
 

@@ -42,7 +42,7 @@ type Issues interface {
 	Branches(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) ([]issues.LinkedBranch, error)
 	OfBranch(ctx context.Context, v issues.Viewer, orgID, repoID uuid.UUID, name string) ([]issues.Link, error)
 	OfArchivedBranch(ctx context.Context, v issues.Viewer, orgID, repoID, branchID uuid.UUID) ([]issues.Link, error)
-	OfBranches(ctx context.Context, v issues.Viewer, orgID, repoID uuid.UUID, branchIDs []uuid.UUID) (map[uuid.UUID][]issues.RelatedIssue, error)
+	OfBranches(ctx context.Context, v issues.Viewer, orgID uuid.UUID, repoIDs, branchIDs []uuid.UUID) (map[uuid.UUID][]issues.RelatedIssue, error)
 	Link(ctx context.Context, v issues.Viewer, orgID, repoID uuid.UUID, name string, number int, verb issues.Verb) (issues.Link, error)
 	Unlink(ctx context.Context, v issues.Viewer, orgID, repoID uuid.UUID, name string, number int) error
 	Relations(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) ([]issues.Relation, error)

@@ -11,6 +11,7 @@ import (
 
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
+	"cobranch.dev/internal/services/orgs"
 	"cobranch.dev/internal/services/overview"
 	"cobranch.dev/internal/services/repos"
 )
@@ -46,7 +47,7 @@ func TestLiveness(t *testing.T) {
 			t.Parallel()
 			f := newFixture(t)
 			f.store.Standings[f.website] = overview.RepositoryStanding{Main: overview.Main{Environments: []overview.MainEnvironment{tt.MainEnvironment}}}
-			got, err := f.service.RepositoryStanding(context.Background(), f.max, f.website)
+			got, err := f.service.RepositoryStanding(context.Background(), f.max, f.org, f.website)
 			if err != nil {
 				t.Fatalf("RepositoryStanding() error = %v", err)
 			}
@@ -81,7 +82,7 @@ func TestMainLiveness(t *testing.T) {
 			t.Parallel()
 			f := newFixture(t)
 			f.store.Standings[f.website] = overview.RepositoryStanding{Main: overview.Main{Environments: tt.environments}}
-			if got, err := f.service.RepositoryStanding(context.Background(), f.max, f.website); err != nil || got.Main.Liveness != tt.want {
+			if got, err := f.service.RepositoryStanding(context.Background(), f.max, f.org, f.website); err != nil || got.Main.Liveness != tt.want {
 				t.Errorf("RepositoryStanding().Main.Liveness = %s, %v; want %s", got.Main.Liveness, err, tt.want)
 			}
 		})
@@ -96,24 +97,22 @@ func (f *fixture) publish(repoID uuid.UUID) {
 }
 
 // TestRepositoryStanding checks what each viewer sees of a repository's standing: its issues when they read them, and
-// what waits for them and the merge queue unless they only visit.
+// nothing of a repository they don't read.
 func TestRepositoryStanding(t *testing.T) {
 	t.Parallel()
 	issueCounts := &overview.RepositoryIssues{OpenCount: 6, BlockedCount: 1}
 	boom := errors.New("boom")
 	tests := []struct {
-		name            string
-		viewer          func(f *fixture) overview.Viewer
-		visiting        bool
-		fail            error
-		wantIssues      *overview.RepositoryIssues
-		wantNeedsViewer *int64
-		wantQueued      *int64
-		wantErr         error
+		name       string
+		viewer     func(f *fixture) overview.Viewer
+		public     bool
+		fail       error
+		wantIssues *overview.RepositoryIssues
+		wantErr    error
 	}{
-		{name: "a member who reads its issues", viewer: func(f *fixture) overview.Viewer { return f.max }, wantIssues: issueCounts, wantNeedsViewer: ptr(int64(2)), wantQueued: ptr(int64(1))},
-		{name: "a guest who doesn't", viewer: func(f *fixture) overview.Viewer { return f.gus }, wantNeedsViewer: ptr(int64(2)), wantQueued: ptr(int64(1))},
-		{name: "a signed-in visitor of a public repository", viewer: func(f *fixture) overview.Viewer { return f.nia }, visiting: true, wantIssues: issueCounts},
+		{name: "a member who reads its issues", viewer: func(f *fixture) overview.Viewer { return f.max }, wantIssues: issueCounts},
+		{name: "a guest who doesn't", viewer: func(f *fixture) overview.Viewer { return f.gus }},
+		{name: "a signed-in visitor of a public repository", viewer: func(f *fixture) overview.Viewer { return f.nia }, public: true, wantIssues: issueCounts},
 		{name: "one who doesn't read it", viewer: func(f *fixture) overview.Viewer { return f.nia }, wantErr: repos.ErrNotFound},
 		{name: "the store failing", viewer: func(f *fixture) overview.Viewer { return f.max }, fail: boom, wantErr: boom},
 	}
@@ -121,21 +120,109 @@ func TestRepositoryStanding(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			f := newFixture(t)
-			if tt.visiting {
+			if tt.public {
 				f.publish(f.website)
 			}
-			f.store.Standings[f.website] = overview.RepositoryStanding{OpenBranchCount: 12, Issues: issueCounts, QueuedBranchCount: ptr(int64(1))}
+			f.store.Standings[f.website] = overview.RepositoryStanding{RunningRunCount: 3, Issues: issueCounts}
 			f.store.Fail = tt.fail
-			got, err := f.service.RepositoryStanding(context.Background(), tt.viewer(f), f.website)
+			got, err := f.service.RepositoryStanding(context.Background(), tt.viewer(f), f.org, f.website)
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("RepositoryStanding() error = %v, want %v", err, tt.wantErr)
 			}
-			if tt.wantErr != nil {
-				return
+			if err == nil && (got.Branches.Count != 12 || got.RunningRunCount != 3 || !equal(got.Issues, tt.wantIssues)) {
+				t.Errorf("RepositoryStanding() = %d open, %d running, issues %v; want 12, 3 and %v", got.Branches.Count, got.RunningRunCount, got.Issues, tt.wantIssues)
 			}
-			if got.OpenBranchCount != 12 || !equal(got.Issues, tt.wantIssues) || !equal(got.NeedsViewerCount, tt.wantNeedsViewer) || !equal(got.QueuedBranchCount, tt.wantQueued) {
-				t.Errorf("RepositoryStanding() = %d open, issues %v, needs the viewer %v, queued %v; want 12, %v, %v, %v", got.OpenBranchCount, got.Issues, got.NeedsViewerCount,
-					got.QueuedBranchCount, tt.wantIssues, tt.wantNeedsViewer, tt.wantQueued)
+		})
+	}
+}
+
+// TestStandingPeople checks who works on a repository: whoever wrote its moving branches, each once, the one whose
+// branch moved last first, and whoever pushed last while none moves.
+func TestStandingPeople(t *testing.T) {
+	t.Parallel()
+	ada, scout, bo := &code.Actor{ID: uuid.New(), Username: "ada"}, &code.Actor{ID: uuid.New(), Username: "scout", Kind: string(auth.KindAgent)}, code.Actor{ID: uuid.New(), Username: "bo"}
+	tests := []struct {
+		name   string
+		moving []code.BranchSummary
+		want   []code.Actor
+	}{
+		{name: "the authors of its moving branches", moving: []code.BranchSummary{{Author: scout}, {Author: ada}, {}, {Author: scout}}, want: []code.Actor{*scout, *ada}},
+		{name: "none moves", want: []code.Actor{bo}},
+		{name: "one moves whose author nobody knows", moving: []code.BranchSummary{{}}, want: []code.Actor{bo}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			f.store.Standings[f.website] = overview.RepositoryStanding{People: []code.Actor{bo}}
+			f.branches.Open[f.website].Moving = tt.moving
+			if got, err := f.service.RepositoryStanding(context.Background(), f.max, f.org, f.website); err != nil || !slices.Equal(got.People, tt.want) {
+				t.Errorf("RepositoryStanding().People = %v, %v; want %v", got.People, err, tt.want)
+			}
+		})
+	}
+}
+
+// TestLiveSince checks since when main is live: since the last of its environments got its commit, and not known while
+// one of them isn't live, or its deliveries are forgotten.
+func TestLiveSince(t *testing.T) {
+	t.Parallel()
+	first, last := time.Date(2026, 11, 5, 9, 0, 0, 0, time.UTC), time.Date(2026, 11, 5, 11, 0, 0, 0, time.UTC)
+	live := func(since *time.Time) overview.MainEnvironment {
+		return overview.MainEnvironment{Commit: "a", Health: code.Healthy, HeldSince: since}
+	}
+	tests := []struct {
+		name         string
+		environments []overview.MainEnvironment
+		want         *time.Time
+	}{
+		{name: "nothing follows it"},
+		{name: "every one is live", environments: []overview.MainEnvironment{live(&last), live(&first)}, want: &last},
+		{name: "one's deliveries are forgotten", environments: []overview.MainEnvironment{live(&first), live(nil)}},
+		{name: "one is unwell", environments: []overview.MainEnvironment{live(&first), {Commit: "a", Health: code.Degraded, HeldSince: &last}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			f.store.Standings[f.website] = overview.RepositoryStanding{Main: overview.Main{Environments: tt.environments}}
+			if got, err := f.service.RepositoryStanding(context.Background(), f.max, f.org, f.website); err != nil || !equal(got.Main.LiveSince, tt.want) {
+				t.Errorf("RepositoryStanding().Main.LiveSince = %v, %v; want %v", got.Main.LiveSince, err, tt.want)
+			}
+		})
+	}
+}
+
+// TestRepositoryStandings checks that the standings of an organization's repositories are those of the ones the viewer
+// reads, and that one who doesn't see the organization finds none.
+func TestRepositoryStandings(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	f.store.Standings[f.website] = overview.RepositoryStanding{Repo: "website", Main: overview.Main{Environments: []overview.MainEnvironment{{Commit: "a", Health: code.Healthy}}}}
+	f.store.Standings[f.secret] = overview.RepositoryStanding{Repo: "secret"}
+	tests := []struct {
+		name    string
+		viewer  overview.Viewer
+		want    []string
+		wantErr error
+	}{
+		{name: "an Owner", viewer: f.ona, want: []string{"secret undelivered", "website live"}},
+		{name: "a member who reads one", viewer: f.max, want: []string{"website live"}},
+		{name: "no member", viewer: f.nia, wantErr: orgs.ErrNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			standings, err := f.service.RepositoryStandings(context.Background(), tt.viewer, f.org)
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("RepositoryStandings() error = %v, want %v", err, tt.wantErr)
+			}
+			var got []string
+			for _, st := range standings {
+				got = append(got, st.Repo+" "+string(st.Main.Liveness))
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("RepositoryStandings() = %q, want %q", got, tt.want)
 			}
 		})
 	}

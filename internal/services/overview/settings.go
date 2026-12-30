@@ -19,10 +19,11 @@ import (
 	"cobranch.dev/internal/services/webhooks"
 )
 
-// UsageReader answers what an organization takes of what its limits cap, for a viewer with org.read; the repositories'
-// service is one.
-type UsageReader interface {
+// Repositories answers what an organization takes of what its limits cap, for a viewer with org.read, and the
+// repositories the installation's home lists: the repositories' service.
+type Repositories interface {
 	Usage(ctx context.Context, v Viewer, orgID uuid.UUID) (repos.Usage, error)
+	Home(ctx context.Context, v Viewer, yoursAfter, publicAfter string) (repos.Home, error)
 }
 
 // CheckLister lists the publication checks of an organization's own content, with the zero repoID, newest first, for a
@@ -158,7 +159,7 @@ func (s *Service) settingsSummary(ctx context.Context, v Viewer, orgID uuid.UUID
 		return SettingsSummary{}, fmt.Errorf("counting what the settings hold: %w", err)
 	}
 	summary := counts.open(permissions)
-	usage, err := s.usage.Usage(ctx, v, orgID)
+	usage, err := s.repositories.Usage(ctx, v, orgID)
 	if err != nil {
 		return SettingsSummary{}, fmt.Errorf("reading the organization's usage: %w", err)
 	}

@@ -13,6 +13,42 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const answeredCounts = `-- name: AnsweredCounts :one
+SELECT
+    (SELECT count(*) FROM reviews r
+     WHERE r.org_id = $1 AND r.reviewer_id = $2 AND r.submitted_at >= $3)::bigint AS review_count,
+    (SELECT count(*) FROM drive_plans p WHERE p.org_id = $1 AND p.answered_by = $2 AND p.answered_at >= $3)::bigint AS plan_count,
+    (SELECT count(*) FROM chat_messages m
+     WHERE m.org_id = $1 AND m.author_id = $2 AND m.created_at >= $3
+       AND NOT EXISTS (SELECT 1 FROM drive_plans p WHERE p.reply_id = m.id)
+       AND EXISTS (SELECT 1 FROM agent_tasks t JOIN drives d ON d.id = t.drive_id
+           WHERE t.thread_id = m.thread_id AND d.agent_id = (SELECT q.author_id FROM chat_messages q
+               WHERE q.thread_id = m.thread_id AND (q.created_at, q.id) < (m.created_at, m.id) ORDER BY q.created_at DESC, q.id DESC LIMIT 1)))::bigint AS question_count,
+    (SELECT count(*) FROM branches b WHERE b.org_id = $1 AND b.merged_by = $2 AND b.merged_at >= $3)::bigint AS merged_branch_count
+`
+
+type AnsweredCountsRow struct {
+	ReviewCount       int64
+	PlanCount         int64
+	QuestionCount     int64
+	MergedBranchCount int64
+}
+
+// AnsweredCounts counts what the principal principal_id did in the organization from since on that others waited for: the
+// reviews it gave, the agents' plans it answered, its messages that came right after one of an agent's in the thread of a
+// task that works on an issue, and the branches it merged.
+func (q *Queries) AnsweredCounts(ctx context.Context, orgID uuid.UUID, principalID *uuid.UUID, since time.Time) (AnsweredCountsRow, error) {
+	row := q.db.QueryRow(ctx, answeredCounts, orgID, principalID, since)
+	var i AnsweredCountsRow
+	err := row.Scan(
+		&i.ReviewCount,
+		&i.PlanCount,
+		&i.QuestionCount,
+		&i.MergedBranchCount,
+	)
+	return i, err
+}
+
 const authorDays = `-- name: AuthorDays :many
 WITH RECURSIVE tips (sha) AS (
     SELECT f.sha FROM refs f WHERE f.repo_id = $2 AND NOT starts_with(f.name, 'refs/heads/cobranch/')
@@ -101,7 +137,7 @@ func (q *Queries) AuthorDays(ctx context.Context, arg AuthorDaysParams) ([]Autho
 }
 
 const environmentsOfMain = `-- name: EnvironmentsOfMain :many
-SELECT e.id, t.principal_id AS target_id, t.name AS target_name, coalesce(e.revision, '')::text AS revision, e.health, e.paused,
+SELECT e.repo_id, e.id, t.principal_id AS target_id, t.name AS target_name, coalesce(e.revision, '')::text AS revision, e.health, e.paused,
     held.ended_at AS held_since, coalesce(newest.number, 0)::bigint AS delivery_number, coalesce(newest.kind, '')::text AS delivery_kind,
     coalesce(newest.state, '')::text AS delivery_state, coalesce(newest.sha, '')::text AS delivery_sha, newest.ended_at AS delivery_ended_at
 FROM environments e JOIN delivery_targets t ON t.principal_id = e.target_id
@@ -117,11 +153,12 @@ LEFT JOIN LATERAL (
           WHERE o.environment_id = e.id AND o.kind = 'deliver' AND o.state = 'succeeded' AND NOT o.dry_run AND o.sha <> e.revision), 0)
     ORDER BY d.number LIMIT 1
 ) held ON true
-WHERE e.repo_id = $1 AND e.branch = 'main' AND e.deleted_at IS NULL AND NOT e.dry_run
+WHERE e.repo_id = ANY ($1::uuid[]) AND e.branch = 'main' AND e.deleted_at IS NULL AND NOT e.dry_run
 ORDER BY t.name
 `
 
 type EnvironmentsOfMainRow struct {
+	RepoID          uuid.UUID
 	ID              uuid.UUID
 	TargetID        uuid.UUID
 	TargetName      string
@@ -136,13 +173,13 @@ type EnvironmentsOfMainRow struct {
 	DeliveryEndedAt *time.Time
 }
 
-// EnvironmentsOfMain lists a repository's live environments that follow main and don't run dry, by target, each with
-// its newest delivery that wasn't cancelled and applied what it found, and since when it holds its commit: the end of
-// the first delivery that brought it there after the last one that brought another. A resync brings nothing, so it
-// moves no time. A resync is dry once its target is in /cobranch.yaml, though the environment isn't before its next
-// delivery.
-func (q *Queries) EnvironmentsOfMain(ctx context.Context, repoID uuid.UUID) ([]EnvironmentsOfMainRow, error) {
-	rows, err := q.db.Query(ctx, environmentsOfMain, repoID)
+// EnvironmentsOfMain lists the live environments of the repositories repo_ids names that follow main and don't run dry,
+// by target, each with its newest delivery that wasn't cancelled and applied what it found, and since when it holds its
+// commit: the end of the first delivery that brought it there after the last one that brought another. A resync brings
+// nothing, so it moves no time. A resync is dry once its target is in /cobranch.yaml, though the environment isn't before
+// its next delivery.
+func (q *Queries) EnvironmentsOfMain(ctx context.Context, repoIds []uuid.UUID) ([]EnvironmentsOfMainRow, error) {
+	rows, err := q.db.Query(ctx, environmentsOfMain, repoIds)
 	if err != nil {
 		return nil, err
 	}
@@ -151,6 +188,7 @@ func (q *Queries) EnvironmentsOfMain(ctx context.Context, repoID uuid.UUID) ([]E
 	for rows.Next() {
 		var i EnvironmentsOfMainRow
 		if err := rows.Scan(
+			&i.RepoID,
 			&i.ID,
 			&i.TargetID,
 			&i.TargetName,
@@ -198,35 +236,39 @@ func (q *Queries) PushToLive(ctx context.Context, repoID uuid.UUID, since time.T
 	return i, err
 }
 
-const queuedBranchCount = `-- name: QueuedBranchCount :one
-SELECT count(*) FROM auto_merges a WHERE a.repo_id = $1 AND a.queued_head IS NOT NULL
-`
-
-// QueuedBranchCount counts the branches of a repository that its merge queue holds.
-func (q *Queries) QueuedBranchCount(ctx context.Context, repoID uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, queuedBranchCount, repoID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
-const repositoryIssues = `-- name: RepositoryIssues :one
-SELECT count(*) AS open_issue_count, count(*) FILTER (WHERE i.status = 'blocked') AS blocked_issue_count
+const repositoryIssues = `-- name: RepositoryIssues :many
+SELECT i.repo_id::uuid AS repo_id, count(*) AS open_issue_count, count(*) FILTER (WHERE i.status = 'blocked') AS blocked_issue_count
 FROM issues i
-WHERE i.repo_id = $1 AND i.kind = 'issue' AND i.closed_at IS NULL
+WHERE i.repo_id = ANY ($1::uuid[]) AND i.kind = 'issue' AND i.closed_at IS NULL
+GROUP BY i.repo_id
 `
 
 type RepositoryIssuesRow struct {
+	RepoID            uuid.UUID
 	OpenIssueCount    int64
 	BlockedIssueCount int64
 }
 
-// RepositoryIssues counts a repository's open issues, epics left out, and those of them that are Blocked.
-func (q *Queries) RepositoryIssues(ctx context.Context, repoID uuid.UUID) (RepositoryIssuesRow, error) {
-	row := q.db.QueryRow(ctx, repositoryIssues, repoID)
-	var i RepositoryIssuesRow
-	err := row.Scan(&i.OpenIssueCount, &i.BlockedIssueCount)
-	return i, err
+// RepositoryIssues counts the open issues, epics left out, of each of the repositories repo_ids names that has any, and
+// those of them that are Blocked.
+func (q *Queries) RepositoryIssues(ctx context.Context, repoIds []uuid.UUID) ([]RepositoryIssuesRow, error) {
+	rows, err := q.db.Query(ctx, repositoryIssues, repoIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RepositoryIssuesRow
+	for rows.Next() {
+		var i RepositoryIssuesRow
+		if err := rows.Scan(&i.RepoID, &i.OpenIssueCount, &i.BlockedIssueCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const repositoryTotals = `-- name: RepositoryTotals :one
@@ -282,34 +324,56 @@ func (q *Queries) RepositoryTotals(ctx context.Context, arg RepositoryTotalsPara
 	return i, err
 }
 
-const standingCounts = `-- name: StandingCounts :one
-SELECT
-    coalesce((SELECT m.head FROM branches m WHERE m.repo_id = $1 AND m.name = 'main' AND m.archived_at IS NULL), '')::text AS main_head,
-    count(b.id) AS open_branch_count,
-    count(b.id) FILTER (WHERE b.updated_at >= $2) AS moving_branch_count,
-    (SELECT count(*) FROM job_runs r WHERE r.repo_id = $1 AND r.state = 'running') AS running_run_count
-FROM branches b
-WHERE b.repo_id = $1 AND b.archived_at IS NULL AND b.name <> 'main' AND NOT starts_with(b.name, 'cobranch/')
-  AND b.status IS DISTINCT FROM 'merged'
+const standingFacts = `-- name: StandingFacts :many
+SELECT r.id AS repo_id, r.slug AS repo_slug, coalesce(m.head, '')::text AS main_head,
+    (SELECT count(*) FROM job_runs j WHERE j.repo_id = r.id AND j.state = 'running') AS running_run_count,
+    lp.pusher_id, w.display_name AS pusher_name, w.username AS pusher_username, w.kind AS pusher_kind
+FROM repositories r
+LEFT JOIN branches m ON m.repo_id = r.id AND m.name = 'main' AND m.archived_at IS NULL
+LEFT JOIN LATERAL (SELECT p.pusher_id FROM pushes p WHERE p.repo_id = r.id ORDER BY p.committed_at DESC, p.id DESC LIMIT 1) lp ON true
+LEFT JOIN principals w ON w.id = lp.pusher_id
+WHERE r.id = ANY ($1::uuid[])
+ORDER BY r.slug
 `
 
-type StandingCountsRow struct {
-	MainHead          string
-	OpenBranchCount   int64
-	MovingBranchCount int64
-	RunningRunCount   int64
+type StandingFactsRow struct {
+	RepoID          uuid.UUID
+	RepoSlug        string
+	MainHead        string
+	RunningRunCount int64
+	PusherID        *uuid.UUID
+	PusherName      *string
+	PusherUsername  *string
+	PusherKind      *string
 }
 
-// StandingCounts reads how a repository's code stands: the commit main is at, empty before its first; its live
-// branches but main that aren't merged, and those of them that moved from moved_since on; and its job runs that run now.
-func (q *Queries) StandingCounts(ctx context.Context, repoID uuid.UUID, movedSince time.Time) (StandingCountsRow, error) {
-	row := q.db.QueryRow(ctx, standingCounts, repoID, movedSince)
-	var i StandingCountsRow
-	err := row.Scan(
-		&i.MainHead,
-		&i.OpenBranchCount,
-		&i.MovingBranchCount,
-		&i.RunningRunCount,
-	)
-	return i, err
+// StandingFacts reads, for each of the repositories repo_ids names, by slug, the commit main is at, empty before its
+// first, its job runs that run now, and who pushed to it last.
+func (q *Queries) StandingFacts(ctx context.Context, repoIds []uuid.UUID) ([]StandingFactsRow, error) {
+	rows, err := q.db.Query(ctx, standingFacts, repoIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StandingFactsRow
+	for rows.Next() {
+		var i StandingFactsRow
+		if err := rows.Scan(
+			&i.RepoID,
+			&i.RepoSlug,
+			&i.MainHead,
+			&i.RunningRunCount,
+			&i.PusherID,
+			&i.PusherName,
+			&i.PusherUsername,
+			&i.PusherKind,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

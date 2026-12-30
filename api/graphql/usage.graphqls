@@ -74,6 +74,8 @@ type OrganizationOverview {
   readyBranches: Int64!
   "Those that are Blocked."
   blockedBranches: Int64!
+  "Those that aren't merged and whose head moved in the last 7 days, whatever the period."
+  movingBranches: Int64!
   "The agents with a task running."
   workingAgents: Int64!
   "The tasks waiting for their agent."
@@ -149,8 +151,20 @@ type OverviewRepository {
   jobs: Int64!
 }
 
+extend type Organization {
+  "How each of the organization's repositories that the viewer reads stands now, by slug, as Repository.standing says it of one; takes org.view."
+  repositoryStandings: [ListedRepositoryStanding!]! @visitor
+}
+
+"One of an organization's repositories, and how it stands."
+type ListedRepositoryStanding {
+  "The repository's slug."
+  repository: String!
+  standing: RepositoryStanding!
+}
+
 extend type Repository {
-  "How the repository stands now: where main runs, and its open branches, running runs and open issues; takes repo.read."
+  "How the repository stands now: where main runs, and its open branches, who works on them, running runs and open issues; takes repo.read."
   standing: RepositoryStanding! @visitor
   "What the repository did over the days from from to to, both included, written as 2026-11-01, in the IANA time zone zone: to is today there when absent, from the 30th day before to, to itself counted, and zone UTC. At most 92 days; takes repo.read."
   statistics(from: String, to: String, zone: String): RepositoryStatistics! @visitor
@@ -160,10 +174,31 @@ extend type Repository {
 type RepositoryStanding {
   main: MainStanding!
   branches: OpenBranchCounts!
+  "The 30 of its open branches whose head moved last, of those that moved in the last 7 days, the latest first."
+  moving: [BranchSummary!]!
+  "Who works on it, people and agents alike: whoever wrote the heads of moving, the one whose branch moved last first; while none moves, whoever pushed last."
+  people: [Actor!]!
   "The job runs that are running, those that wait or are queued left out."
   runningRunCount: Int64!
   "Its open issues; null for a viewer who doesn't read them."
   issues: RepositoryIssueCounts
+}
+
+"A branch, live or archived, with how far it got, as a list that shows no more of it names it."
+type BranchSummary {
+  id: ID!
+  "The slug of the repository it is of."
+  repository: String!
+  "Its own number in its repository, which it keeps for good."
+  number: Int!
+  "Its name, without refs/heads/."
+  name: String!
+  status: BranchStatus!
+  "Who wrote its head; null when no principal matches the author."
+  author: Actor
+  "When a push last moved its head."
+  updatedAt: Time!
+  stops: BranchStops
 }
 
 "A repository's default branch, and where it runs."
@@ -172,6 +207,8 @@ type MainStanding {
   commit: String
   "The worst of its environments' states, and UNDELIVERED with none."
   state: Liveness!
+  "When the last of its environments got the commit it holds; null unless state is LIVE, and once that isn't known any more."
+  liveSince: Time
   "The environments that follow it, but those in dry mode, by target."
   environments: [MainEnvironment!]!
 }
@@ -221,9 +258,11 @@ type MainDelivery {
 "A repository's live branches, but main, that aren't merged."
 type OpenBranchCounts {
   openCount: Int64!
+  "Those that are Blocked."
+  blockedCount: Int64!
   "Those whose head moved in the last 7 days; the others are quiet."
   movingCount: Int64!
-  "Those that wait for the viewer to fix, review or merge them, over the 1,000 that moved last; null to a visitor."
+  "Those that wait for the viewer to fix, review or merge them; null to a visitor."
   needsViewerCount: Int64
   "Those the merge queue holds; null to a visitor."
   queuedCount: Int64

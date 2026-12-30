@@ -3,6 +3,8 @@ package rest
 import (
 	"context"
 
+	"github.com/google/uuid"
+
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/repos"
 )
@@ -10,7 +12,7 @@ import (
 // commitsWithIssues are list, commits of repo read by themselves, in a history or in a blame, as the API shows them: each
 // with how it came into main, and with the issues that the branches it names work on, of those v reads.
 func (a api) commitsWithIssues(ctx context.Context, v repos.Viewer, repo repos.Repository, list []code.Commit) ([]Commit, error) {
-	linked, err := a.issues.OfBranches(ctx, v, repo.OrgID, repo.ID, code.CommitBranchIDs(list))
+	linked, err := a.issues.OfBranches(ctx, v, repo.OrgID, []uuid.UUID{repo.ID}, code.CommitBranchIDs(list))
 	if err != nil {
 		return nil, failIssue(err)
 	}

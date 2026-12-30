@@ -19,6 +19,7 @@ import (
 	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/issues"
+	"cobranch.dev/internal/services/overview"
 	"cobranch.dev/internal/services/taskrunner"
 )
 
@@ -675,4 +676,64 @@ func TestDriveWorkspace(t *testing.T) {
 	}
 	keeps("just after the drive ended", time.Now().Add(-time.Minute), first.DriveID)
 	keeps("long after the drive ended", time.Now().Add(time.Minute))
+}
+
+// TestToday checks what Today reads of agents and of those who answer them: the question of an agent that waits for an
+// answer, and what a person did that others waited for, each once.
+func TestToday(t *testing.T) {
+	t.Parallel()
+	f := newDriveFixture(t)
+	ctx, store, began := context.Background(), NewOverviewStore(f.pool), time.Now().Add(-time.Minute)
+	issue := f.assignScout(t)
+	asked := func(when, want string) {
+		t.Helper()
+		if got, err := f.is.Questions(ctx, f.acme.ID, []uuid.UUID{issue.ID, uuid.New()}); err != nil || got[issue.ID] != want || (want == "" && len(got) != 0) {
+			t.Errorf("Questions() %s = %.40q, %v; want %.40q", when, got, err, want)
+		}
+	}
+	answered := func(when string, principalID uuid.UUID, since time.Time, want overview.Answered) {
+		t.Helper()
+		if got, err := store.Answered(ctx, f.acme.ID, principalID, since); err != nil || got != want {
+			t.Errorf("Answered() %s = %+v, %v; want %+v", when, got, err, want)
+		}
+	}
+	f.starts(t, 1)
+	asked("before the agent wrote", "")
+	subj, err := f.s.Issue(ctx, f.acme.ID, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, err := f.a.Task(ctx, f.acme.ID, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	question := strings.Repeat("é", issues.MaxQuestion)
+	thread, _, err := f.s.StartThread(ctx, chats.Poster{ID: f.scout.ID, TaskID: task.ID}, subj, v7(), v7(), nil, chats.MessageContent{Body: question + "?"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	asked("while the agent works", "")
+	f.moves(t, 1, 1, agents.TaskWaiting)
+	asked("once it waits", question)
+	for _, body := range []string{"The new one.", "And soon."} { // the second answers nobody
+		if _, _, err := f.s.Post(ctx, chats.Poster{ID: f.olivia}, subj, thread.ID, v7(), chats.MessageContent{Body: body}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	answered("after an answer to a question", f.olivia, began, overview.Answered{QuestionCount: 1})
+
+	f.moves(t, 1, 2, agents.TaskRunning)
+	f.plans(t, 1, "I fix it.")
+	f.moves(t, 1, 3, agents.TaskSucceeded)
+	asked("while its plan waits", "")
+	if _, err := f.issues.RequestPlanChanges(ctx, f.person, f.acme.ID, 1, 1, "Test it too."); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewCodeStore(f.pool).SubmitReview(ctx, f.olivia, f.website.ID, shaC, code.ReviewInput{State: code.ReviewApproved}); err != nil {
+		t.Fatal(err)
+	}
+	exec(ctx, t, f.pool, "UPDATE branches SET merged_head = head, merged_base = head, merged_by = $2, merged_at = now() WHERE repo_id = $1 AND name = 'feature'", f.website.ID, f.olivia)
+	answered("after a plan, a review and a merge too", f.olivia, began, overview.Answered{ReviewCount: 1, PlanCount: 1, QuestionCount: 1, MergedBranchCount: 1})
+	answered("since later", f.olivia, time.Now().Add(time.Minute), overview.Answered{})
+	answered("of someone who did nothing", f.max, began, overview.Answered{})
 }

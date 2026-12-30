@@ -16,10 +16,10 @@ func (a api) GetRepositoryStanding(ctx context.Context, req GetRepositoryStandin
 		return nil, err
 	}
 	return readList(ctx, waits, func(ctx context.Context) (overview.RepositoryStanding, error) {
-		st, err := a.overview.RepositoryStanding(ctx, v, repo.ID)
+		st, err := a.overview.RepositoryStanding(ctx, v, repo.OrgID, repo.ID)
 		return st, fail(err, "repository")
 	}, func(ctx context.Context) (<-chan overview.RepositoryStanding, error) {
-		standings, err := a.overview.FollowRepositoryStanding(ctx, v, repo.ID)
+		standings, err := a.overview.FollowRepositoryStanding(ctx, v, repo.OrgID, repo.ID)
 		return standings, fail(err, "repository")
 	}, func(st overview.RepositoryStanding) (GetRepositoryStandingResponseObject, bool, error) {
 		out := GetRepositoryStanding200JSONResponse{Body: repositoryStanding(st)}
@@ -31,18 +31,55 @@ func (a api) GetRepositoryStanding(ctx context.Context, req GetRepositoryStandin
 	})
 }
 
+// ListRepositoryStandings answers how each of the organization's repositories that the caller reads stands now, or 304
+// while the caller holds that answer, after waiting for it to change as wait asks.
+func (a api) ListRepositoryStandings(ctx context.Context, req ListRepositoryStandingsRequestObject) (ListRepositoryStandingsResponseObject, error) {
+	v, org, waits, err := a.orgList(ctx, req.Org, req.Params.WaitSeconds, req.Params.IfNoneMatch)
+	if err != nil {
+		return nil, err
+	}
+	return readList(ctx, waits, func(ctx context.Context) ([]overview.RepositoryStanding, error) {
+		standings, err := a.overview.RepositoryStandings(ctx, v, org.ID)
+		return standings, fail(err, "organization")
+	}, func(ctx context.Context) (<-chan []overview.RepositoryStanding, error) {
+		standings, err := a.overview.FollowRepositoryStandings(ctx, v, org.ID)
+		return standings, fail(err, "organization")
+	}, func(standings []overview.RepositoryStanding) (ListRepositoryStandingsResponseObject, bool, error) {
+		out := ListRepositoryStandings200JSONResponse{}
+		out.Body.Repositories = mapAll(standings, func(st overview.RepositoryStanding) ListedRepositoryStanding {
+			return ListedRepositoryStanding{Repository: st.Repo, Standing: repositoryStanding(st)}
+		})
+		return listAnswer("repository-standings", out.Body, req.Params.IfNoneMatch,
+			func(etag string) ListRepositoryStandingsResponseObject { out.Headers.ETag = etag; return out },
+			func(etag string) ListRepositoryStandingsResponseObject {
+				return ListRepositoryStandings304Response{Headers: ListRepositoryStandings304ResponseHeaders{ETag: etag}}
+			})
+	})
+}
+
 // repositoryStanding is st as the API shows it.
 func repositoryStanding(st overview.RepositoryStanding) RepositoryStanding {
-	out := RepositoryStanding{
-		Main: MainStanding{Commit: optional(st.Main.Commit), State: Liveness(st.Main.Liveness), Environments: mapAll(st.Main.Environments, mainEnvironment)},
-		Branches: OpenBranchCounts{OpenCount: st.OpenBranchCount, MovingCount: st.MovingBranchCount, NeedsViewerCount: st.NeedsViewerCount,
-			QueuedCount: st.QueuedBranchCount},
-		RunningRunCount: st.RunningRunCount,
+	b := st.Branches
+	out := RepositoryStanding{Main: mainStanding(st.Main), RunningRunCount: st.RunningRunCount,
+		Branches: OpenBranchCounts{OpenCount: b.Count, BlockedCount: b.BlockedCount, MovingCount: b.MovingCount, NeedsViewerCount: b.NeedsViewerCount, QueuedCount: b.QueuedCount},
+		Moving:   mapAll(b.Moving, branchSummary),
+		People:   mapAll(st.People, func(a code.Actor) Actor { return *actor(&a) }),
 	}
 	if st.Issues != nil {
 		out.Issues = &RepositoryIssueCounts{OpenCount: st.Issues.OpenCount, BlockedCount: st.Issues.BlockedCount}
 	}
 	return out
+}
+
+// mainStanding is m as the API shows it.
+func mainStanding(m overview.Main) MainStanding {
+	return MainStanding{Commit: optional(m.Commit), State: Liveness(m.Liveness), LiveSince: utc(m.LiveSince), Environments: mapAll(m.Environments, mainEnvironment)}
+}
+
+// branchSummary is b as the API shows it.
+func branchSummary(b code.BranchSummary) BranchSummary {
+	return BranchSummary{Id: b.ID, Repository: b.Repo, Number: b.Number, Name: b.Name, Status: BranchStatus(b.Status), Author: actor(b.Author),
+		UpdatedAt: b.UpdatedAt.UTC(), Stops: branchStops(b.Stops)}
 }
 
 // mainEnvironment is e as the API shows it.

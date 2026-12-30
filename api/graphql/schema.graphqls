@@ -493,12 +493,13 @@ type HomeGroup {
   next: String @visitor
 }
 
-"A repository as the home lists it, with what a visitor reads of it and no more."
+"A repository as the home lists it: in yours as the viewer sees it, and in public with what a visitor reads of it and no more."
 type HomeRow {
   organization: HomeOrganization! @visitor
   repository: HomeRepository! @visitor
   "When its last push was recorded; null before its first."
   pushedAt: Time @visitor
+  standing: RepositoryStanding! @visitor
 }
 
 "A repository's organization as the home shows it."

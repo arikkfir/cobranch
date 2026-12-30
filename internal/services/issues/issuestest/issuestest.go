@@ -47,6 +47,8 @@ type Store struct {
 	Tasks  *agentstest.Store
 	Drives []issues.Drive
 	Heads  map[uuid.UUID]string
+	// Asked holds what the agents of the drives last wrote to whoever they wait for, by the issue's ID.
+	Asked map[uuid.UUID]string
 
 	AutoMergesEnded []uuid.UUID
 
@@ -929,7 +931,7 @@ func (s *Store) Branch(_ context.Context, orgID, repoID uuid.UUID, name string) 
 
 // LinkedIssues lists the issues that those of the repository's branches that branchIDs names work on, by branch: those a
 // branch fixes first, then those it is part of, each by number.
-func (s *Store) LinkedIssues(_ context.Context, repoID uuid.UUID, branchIDs []uuid.UUID) (map[uuid.UUID][]issues.RelatedIssue, error) {
+func (s *Store) LinkedIssues(_ context.Context, repoIDs, branchIDs []uuid.UUID) (map[uuid.UUID][]issues.RelatedIssue, error) {
 	if s.Fail != nil {
 		return nil, s.Fail
 	}
@@ -939,7 +941,7 @@ func (s *Store) LinkedIssues(_ context.Context, repoID uuid.UUID, branchIDs []uu
 		if !live {
 			b = s.Archived[id]
 		}
-		if b.Repository.ID != repoID {
+		if !slices.Contains(repoIDs, b.Repository.ID) {
 			continue
 		}
 		for _, verb := range []issues.Verb{issues.VerbFixes, issues.VerbPartOf} {

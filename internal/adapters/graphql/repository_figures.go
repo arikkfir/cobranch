@@ -9,17 +9,27 @@ import (
 
 // repositoryStanding is st as the API shows it.
 func repositoryStanding(st overview.RepositoryStanding) *RepositoryStanding {
-	out := &RepositoryStanding{
-		Main: &MainStanding{Commit: optional(st.Main.Commit), State: Liveness(upper(st.Main.Liveness)),
-			Environments: mapAll(st.Main.Environments, mainEnvironment)},
-		Branches: &OpenBranchCounts{OpenCount: st.OpenBranchCount, MovingCount: st.MovingBranchCount, NeedsViewerCount: st.NeedsViewerCount,
-			QueuedCount: st.QueuedBranchCount},
-		RunningRunCount: st.RunningRunCount,
+	b := st.Branches
+	out := &RepositoryStanding{Main: mainStanding(st.Main), RunningRunCount: st.RunningRunCount,
+		Branches: &OpenBranchCounts{OpenCount: b.Count, BlockedCount: b.BlockedCount, MovingCount: b.MovingCount, NeedsViewerCount: b.NeedsViewerCount, QueuedCount: b.QueuedCount},
+		Moving:   mapAll(b.Moving, branchSummary),
+		People:   mapAll(st.People, func(a code.Actor) *Actor { return actor(&a) }),
 	}
 	if st.Issues != nil {
 		out.Issues = &RepositoryIssueCounts{OpenCount: st.Issues.OpenCount, BlockedCount: st.Issues.BlockedCount}
 	}
 	return out
+}
+
+// mainStanding is m as the API shows it.
+func mainStanding(m overview.Main) *MainStanding {
+	return &MainStanding{Commit: optional(m.Commit), State: Liveness(upper(m.Liveness)), LiveSince: utc(m.LiveSince), Environments: mapAll(m.Environments, mainEnvironment)}
+}
+
+// branchSummary is b as the API shows it.
+func branchSummary(b code.BranchSummary) *BranchSummary {
+	return &BranchSummary{ID: b.ID.String(), Repository: b.Repo, Number: b.Number, Name: b.Name, Status: BranchStatus(upper(b.Status)), Author: actor(b.Author),
+		UpdatedAt: b.UpdatedAt.UTC(), Stops: branchStops(b.Stops)}
 }
 
 // mainEnvironment is e as the API shows it.

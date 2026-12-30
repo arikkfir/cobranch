@@ -100,6 +100,8 @@ type Overview struct {
 	// Ready and Blocked.
 	ReadyBranches   int64
 	BlockedBranches int64
+	// MovingBranches counts those that aren't merged and whose head moved in the last week.
+	MovingBranches int64
 	// WorkingAgents counts the agents with a task running, and QueuedTasks the tasks waiting for one.
 	WorkingAgents int64
 	QueuedTasks   int64

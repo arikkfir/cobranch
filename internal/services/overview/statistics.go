@@ -93,7 +93,7 @@ func (s *Service) RepositoryStatistics(ctx context.Context, v Viewer, repoID uui
 		attribute.String("cobranch.overview.to", p.To.Format(dateLayout)),
 		attribute.String("cobranch.overview.zone", p.Zone)))
 	defer span.End()
-	if _, _, err := s.reads(ctx, v, repoID); err != nil {
+	if err := s.reads(ctx, v, repoID); err != nil {
 		return RepositoryStatistics{}, recordFailure(span, "reading the repository's statistics", err)
 	}
 	st, err := s.store.RepositoryStatistics(ctx, repoID, p)

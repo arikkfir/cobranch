@@ -283,6 +283,162 @@ func (q *Queries) ArchivedBranches(ctx context.Context, arg ArchivedBranchesPara
 	return items, nil
 }
 
+const branchSummaries = `-- name: BranchSummaries :many
+SELECT b.id, b.repo_id, rp.slug AS repo_slug, coalesce(b.number, 0)::integer AS number, b.name, b.status, b.updated_at,
+    c.author_id, a.display_name AS author_name, a.username AS author_username, a.kind AS author_kind
+FROM branches b JOIN repositories rp ON rp.id = b.repo_id
+LEFT JOIN commits c ON c.repo_id = b.repo_id AND c.sha = b.head
+LEFT JOIN principals a ON a.id = c.author_id
+WHERE b.repo_id = ANY ($1::uuid[]) AND b.id = ANY ($2::uuid[])
+ORDER BY array_position($2::uuid[], b.id)
+`
+
+type BranchSummariesRow struct {
+	ID             uuid.UUID
+	RepoID         uuid.UUID
+	RepoSlug       string
+	Number         int32
+	Name           string
+	Status         *string
+	UpdatedAt      time.Time
+	AuthorID       *uuid.UUID
+	AuthorName     *string
+	AuthorUsername *string
+	AuthorKind     *string
+}
+
+// BranchSummaries reads those of ids that are branches of the repositories of repo_ids, live or archived, in the order
+// of ids, each as a list that shows only how far it got names it: its number, its repository's slug, when its head
+// moved, and who wrote it.
+func (q *Queries) BranchSummaries(ctx context.Context, repoIDs []uuid.UUID, ids []uuid.UUID) ([]BranchSummariesRow, error) {
+	rows, err := q.db.Query(ctx, branchSummaries, repoIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BranchSummariesRow
+	for rows.Next() {
+		var i BranchSummariesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.RepoID,
+			&i.RepoSlug,
+			&i.Number,
+			&i.Name,
+			&i.Status,
+			&i.UpdatedAt,
+			&i.AuthorID,
+			&i.AuthorName,
+			&i.AuthorUsername,
+			&i.AuthorKind,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const branchesAmong = `-- name: BranchesAmong :many
+SELECT b.repo_id, rp.slug AS repo_slug, b.id, coalesce(b.number, 0)::integer AS number, b.name, b.head, b.created_at, b.updated_at, b.base, b.ahead, b.behind, b.merges, b.status, b.checks,
+    r.annotations AS required_annotations, r.linear_history, r.approvals AS required_approvals, r.reviewers AS required_reviewers, r.merge_queue_timeout_seconds AS required_merge_queue_timeout_seconds, r.resolved_threads AS required_resolved_threads, r.linked_issue AS required_linked_issue, b.merged_head, b.merged_base, b.merged_by, m.display_name AS merged_by_name, m.username AS merged_by_username, b.merged_at,
+    coalesce(f.error, '')::text AS settings_error,
+    (SELECT coalesce(array_agg(j ->> 'name' ORDER BY j ->> 'name'), '{}') FROM jsonb_array_elements(coalesce(f.settings -> 'jobs', '[]'::jsonb)) j
+     WHERE (j -> 'on' -> 'manual') IS NOT NULL)::text[] AS manual_jobs
+FROM branches b JOIN repositories rp ON rp.id = b.repo_id
+LEFT JOIN merge_requirements r ON r.repo_id = b.repo_id AND r.branch = b.name
+LEFT JOIN principals m ON m.id = b.merged_by
+LEFT JOIN settings_files f ON f.repo_id = b.repo_id AND f.blob = b.settings_blob
+WHERE b.repo_id = ANY ($1::uuid[]) AND b.id = ANY ($2::uuid[]) AND b.archived_at IS NULL
+`
+
+type BranchesAmongRow struct {
+	RepoID                           uuid.UUID
+	RepoSlug                         string
+	ID                               uuid.UUID
+	Number                           int32
+	Name                             string
+	Head                             string
+	CreatedAt                        time.Time
+	UpdatedAt                        time.Time
+	Base                             *string
+	Ahead                            *int32
+	Behind                           *int32
+	Merges                           *int32
+	Status                           *string
+	Checks                           []byte
+	RequiredAnnotations              []string
+	LinearHistory                    *bool
+	RequiredApprovals                *int32
+	RequiredReviewers                []string
+	RequiredMergeQueueTimeoutSeconds *int32
+	RequiredResolvedThreads          *bool
+	RequiredLinkedIssue              *bool
+	MergedHead                       *string
+	MergedBase                       *string
+	MergedBy                         *uuid.UUID
+	MergedByName                     *string
+	MergedByUsername                 *string
+	MergedAt                         *time.Time
+	SettingsError                    string
+	ManualJobs                       []string
+}
+
+// BranchesAmong reads those of ids that are live branches of the repositories of repo_ids, each as LiveBranches reads
+// it, with its repository's slug.
+func (q *Queries) BranchesAmong(ctx context.Context, repoIDs []uuid.UUID, ids []uuid.UUID) ([]BranchesAmongRow, error) {
+	rows, err := q.db.Query(ctx, branchesAmong, repoIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BranchesAmongRow
+	for rows.Next() {
+		var i BranchesAmongRow
+		if err := rows.Scan(
+			&i.RepoID,
+			&i.RepoSlug,
+			&i.ID,
+			&i.Number,
+			&i.Name,
+			&i.Head,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Base,
+			&i.Ahead,
+			&i.Behind,
+			&i.Merges,
+			&i.Status,
+			&i.Checks,
+			&i.RequiredAnnotations,
+			&i.LinearHistory,
+			&i.RequiredApprovals,
+			&i.RequiredReviewers,
+			&i.RequiredMergeQueueTimeoutSeconds,
+			&i.RequiredResolvedThreads,
+			&i.RequiredLinkedIssue,
+			&i.MergedHead,
+			&i.MergedBase,
+			&i.MergedBy,
+			&i.MergedByName,
+			&i.MergedByUsername,
+			&i.MergedAt,
+			&i.SettingsError,
+			&i.ManualJobs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const branchesNumbered = `-- name: BranchesNumbered :many
 SELECT b.number::integer AS number, b.name
 FROM branches b
@@ -512,6 +668,56 @@ func (q *Queries) FirstParents(ctx context.Context, arg FirstParentsParams) ([]F
 			&i.FirstBranchName,
 			&i.FirstBranchArchivedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const landedBranches = `-- name: LandedBranches :many
+SELECT b.id, count(*) OVER () AS landed_branch_count
+FROM branches b
+WHERE b.repo_id = ANY ($1::uuid[]) AND b.merged_at >= $2::timestamptz AND b.merged_head = b.head
+  AND ($3::uuid IS NULL
+    OR EXISTS (SELECT 1 FROM commits c WHERE c.repo_id = b.repo_id AND c.sha = b.merged_head AND c.author_id = $3::uuid))
+ORDER BY b.merged_at DESC, b.id
+LIMIT $4
+`
+
+type LandedBranchesParams struct {
+	RepoIDs  []uuid.UUID
+	Since    time.Time
+	AuthorID *uuid.UUID
+	RowLimit int32
+}
+
+type LandedBranchesRow struct {
+	ID                uuid.UUID
+	LandedBranchCount int64
+}
+
+// LandedBranches lists, latest first, at most row_limit of the branches of the repositories of repo_ids, live or
+// archived, whose last merge was recorded from since on, and with author_id only those whose merged head it wrote, each
+// with how many there are.
+func (q *Queries) LandedBranches(ctx context.Context, arg LandedBranchesParams) ([]LandedBranchesRow, error) {
+	rows, err := q.db.Query(ctx, landedBranches,
+		arg.RepoIDs,
+		arg.Since,
+		arg.AuthorID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LandedBranchesRow
+	for rows.Next() {
+		var i LandedBranchesRow
+		if err := rows.Scan(&i.ID, &i.LandedBranchCount); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -809,96 +1015,45 @@ func (q *Queries) NumberedBranch(ctx context.Context, repoID uuid.UUID, number i
 	return i, err
 }
 
-const openBranchesIn = `-- name: OpenBranchesIn :many
-SELECT b.repo_id, rp.slug AS repo_slug, b.id, coalesce(b.number, 0)::integer AS number, b.name, b.head, b.created_at, b.updated_at, b.base, b.ahead, b.behind, b.merges, b.status, b.checks,
-    r.annotations AS required_annotations, r.linear_history, r.approvals AS required_approvals, r.reviewers AS required_reviewers, r.merge_queue_timeout_seconds AS required_merge_queue_timeout_seconds, r.resolved_threads AS required_resolved_threads, r.linked_issue AS required_linked_issue, b.merged_head, b.merged_base, b.merged_by, m.display_name AS merged_by_name, m.username AS merged_by_username, b.merged_at,
-    coalesce(f.error, '')::text AS settings_error,
-    (SELECT coalesce(array_agg(j ->> 'name' ORDER BY j ->> 'name'), '{}') FROM jsonb_array_elements(coalesce(f.settings -> 'jobs', '[]'::jsonb)) j
-     WHERE (j -> 'on' -> 'manual') IS NOT NULL)::text[] AS manual_jobs
-FROM branches b JOIN repositories rp ON rp.id = b.repo_id
-LEFT JOIN merge_requirements r ON r.repo_id = b.repo_id AND r.branch = b.name
-LEFT JOIN principals m ON m.id = b.merged_by
-LEFT JOIN settings_files f ON f.repo_id = b.repo_id AND f.blob = b.settings_blob
-WHERE b.repo_id = ANY ($1::uuid[]) AND b.archived_at IS NULL AND b.name <> 'main' AND NOT starts_with(b.name, 'cobranch/')
-  AND (b.status IS NULL OR b.status IN ('blocked', 'ready', 'processing'))
+const openBranchStates = `-- name: OpenBranchStates :many
+SELECT b.id, b.repo_id, b.status, b.checks, b.updated_at, c.author_id,
+    EXISTS (SELECT 1 FROM reviews rv WHERE rv.repo_id = b.repo_id AND rv.sha = b.head AND rv.reviewer_id = $1)::boolean AS reviewed
+FROM branches b LEFT JOIN commits c ON c.repo_id = b.repo_id AND c.sha = b.head
+WHERE b.repo_id = ANY ($2::uuid[]) AND b.archived_at IS NULL AND b.name <> 'main' AND NOT starts_with(b.name, 'cobranch/')
+  AND b.status IS DISTINCT FROM 'merged'
 ORDER BY b.updated_at DESC, b.id
-LIMIT $2
 `
 
-type OpenBranchesInRow struct {
-	RepoID                           uuid.UUID
-	RepoSlug                         string
-	ID                               uuid.UUID
-	Number                           int32
-	Name                             string
-	Head                             string
-	CreatedAt                        time.Time
-	UpdatedAt                        time.Time
-	Base                             *string
-	Ahead                            *int32
-	Behind                           *int32
-	Merges                           *int32
-	Status                           *string
-	Checks                           []byte
-	RequiredAnnotations              []string
-	LinearHistory                    *bool
-	RequiredApprovals                *int32
-	RequiredReviewers                []string
-	RequiredMergeQueueTimeoutSeconds *int32
-	RequiredResolvedThreads          *bool
-	RequiredLinkedIssue              *bool
-	MergedHead                       *string
-	MergedBase                       *string
-	MergedBy                         *uuid.UUID
-	MergedByName                     *string
-	MergedByUsername                 *string
-	MergedAt                         *time.Time
-	SettingsError                    string
-	ManualJobs                       []string
+type OpenBranchStatesRow struct {
+	ID        uuid.UUID
+	RepoID    uuid.UUID
+	Status    *string
+	Checks    []byte
+	UpdatedAt time.Time
+	AuthorID  *uuid.UUID
+	Reviewed  bool
 }
 
-// OpenBranchesIn lists, latest moved first, at most lim of the live branches of the repositories of ids that stand
-// Blocked, Ready or Processing as requests to merge into main, each as LiveBranches reads it, with its repository's
-// slug: what may need someone across an organization.
-func (q *Queries) OpenBranchesIn(ctx context.Context, repoIDs []uuid.UUID, lim int32) ([]OpenBranchesInRow, error) {
-	rows, err := q.db.Query(ctx, openBranchesIn, repoIDs, lim)
+// OpenBranchStates lists, latest moved first, the live branches but main of the repositories of repo_ids that aren't
+// merged, each with what tells whom it needs: how it stands as a request to merge, who wrote its head, and whether the
+// principal reviewer_id reviewed it.
+func (q *Queries) OpenBranchStates(ctx context.Context, reviewerID *uuid.UUID, repoIDs []uuid.UUID) ([]OpenBranchStatesRow, error) {
+	rows, err := q.db.Query(ctx, openBranchStates, reviewerID, repoIDs)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []OpenBranchesInRow
+	var items []OpenBranchStatesRow
 	for rows.Next() {
-		var i OpenBranchesInRow
+		var i OpenBranchStatesRow
 		if err := rows.Scan(
-			&i.RepoID,
-			&i.RepoSlug,
 			&i.ID,
-			&i.Number,
-			&i.Name,
-			&i.Head,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.Base,
-			&i.Ahead,
-			&i.Behind,
-			&i.Merges,
+			&i.RepoID,
 			&i.Status,
 			&i.Checks,
-			&i.RequiredAnnotations,
-			&i.LinearHistory,
-			&i.RequiredApprovals,
-			&i.RequiredReviewers,
-			&i.RequiredMergeQueueTimeoutSeconds,
-			&i.RequiredResolvedThreads,
-			&i.RequiredLinkedIssue,
-			&i.MergedHead,
-			&i.MergedBase,
-			&i.MergedBy,
-			&i.MergedByName,
-			&i.MergedByUsername,
-			&i.MergedAt,
-			&i.SettingsError,
-			&i.ManualJobs,
+			&i.UpdatedAt,
+			&i.AuthorID,
+			&i.Reviewed,
 		); err != nil {
 			return nil, err
 		}
@@ -947,6 +1102,31 @@ func (q *Queries) PushOf(ctx context.Context, repoID uuid.UUID, iD uuid.UUID) (P
 		&i.Branches,
 	)
 	return i, err
+}
+
+const queuedBranches = `-- name: QueuedBranches :many
+SELECT a.branch_id FROM auto_merges a WHERE a.repo_id = ANY ($1::uuid[]) AND a.queued_head IS NOT NULL
+`
+
+// QueuedBranches lists the branches that the merge queues of the repositories of repo_ids hold.
+func (q *Queries) QueuedBranches(ctx context.Context, repoIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, queuedBranches, repoIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var branch_id uuid.UUID
+		if err := rows.Scan(&branch_id); err != nil {
+			return nil, err
+		}
+		items = append(items, branch_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const slugs = `-- name: Slugs :one

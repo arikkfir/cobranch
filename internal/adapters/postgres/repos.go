@@ -394,7 +394,7 @@ func (s *RepoStore) PublicEntries(ctx context.Context, withoutIDs []uuid.UUID, a
 	}
 	out := make([]repos.HomeEntry, 0, len(rows))
 	for _, r := range rows {
-		e := repos.HomeEntry{RepoID: r.ID, OrganizationSlug: r.OrgSlug, OrganizationName: r.OrgName, Slug: r.Slug, Name: r.Name,
+		e := repos.HomeEntry{RepoID: r.ID, OrgID: r.OrgID, OrganizationSlug: r.OrgSlug, OrganizationName: r.OrgName, Slug: r.Slug, Name: r.Name,
 			Description: r.Description, Visibility: repos.VisibilityPublic, PushedAt: r.PushedAt}
 		out = append(out, e)
 	}

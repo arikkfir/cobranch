@@ -11,7 +11,7 @@ var settingsLists = []string{"/v1/orgs/acme/members", "/v1/orgs/acme/invitations
 
 // pageLists are the lists and figures of Acme's other pages, and of its menus, that a read may wait on.
 var pageLists = []string{"/v1/orgs/acme/repos", "/v1/orgs/acme/tasks", "/v1/orgs/acme/artifacts", "/v1/orgs/acme/overview",
-	"/v1/orgs/acme/attention", "/v1/orgs/acme/activity", "/v1/orgs/acme/usage", "/v1/orgs/acme/settings-summary"}
+	"/v1/orgs/acme/attention", "/v1/orgs/acme/today", "/v1/orgs/acme/standings", "/v1/orgs/acme/activity", "/v1/orgs/acme/usage", "/v1/orgs/acme/settings-summary"}
 
 func TestFollowedListsTagged(t *testing.T) {
 	t.Parallel()

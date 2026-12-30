@@ -144,7 +144,7 @@ func (f *stageFixture) checkStops(ctx context.Context, t *testing.T, step, want 
 	for how, stops := range reads(ctx, t, branch.ID) {
 		got[how] = stops
 	}
-	if len(got) != 6 && !branch.Deleted || len(got) != 5 && branch.Deleted {
+	if len(got) != 7 && !branch.Deleted || len(got) != 6 && branch.Deleted {
 		t.Errorf("%s: %d reads name the branch", step, len(got))
 	}
 	wrong := map[string][]string{}
@@ -178,15 +178,23 @@ func (f *stageFixture) liveStops(ctx context.Context, t *testing.T, id uuid.UUID
 			t.Errorf("%s has stops, want none for main", listed.Name)
 		}
 	}
-	open, err := f.cs.OpenBranches(ctx, []uuid.UUID{f.website.ID}, 10)
-	if err != nil {
-		t.Fatal(err)
+	among, err := f.cs.BranchesAmong(ctx, []uuid.UUID{f.website.ID}, []uuid.UUID{id})
+	if err != nil || len(among) != 1 {
+		t.Fatalf("BranchesAmong() = %d, %v; want one", len(among), err)
 	}
-	got["the open branch's"] = b.Stops // which a merged branch isn't
-	for _, listed := range open {
-		got["the open branch's"] = listed.Stops
-	}
+	got["the picked branch's"] = among[0].Stops
+	got["the summarized branch's"] = f.summarizedStops(ctx, t, id)
 	return got
+}
+
+// summarizedStops are the stops that the summary of website's branch of id answers.
+func (f *stageFixture) summarizedStops(ctx context.Context, t *testing.T, id uuid.UUID) *code.BranchStops {
+	t.Helper()
+	summaries, err := f.cs.BranchSummaries(ctx, []uuid.UUID{f.website.ID}, []uuid.UUID{id})
+	if err != nil || len(summaries) != 1 {
+		t.Fatalf("BranchSummaries() = %d, %v; want one", len(summaries), err)
+	}
+	return summaries[0].Stops
 }
 
 // archivedStops are the stops the reads of website's archived branches answer for ACME-1's, by the read.
@@ -203,6 +211,7 @@ func (f *stageFixture) archivedStops(ctx context.Context, t *testing.T, id uuid.
 		t.Fatalf("ArchivedBranches() = %d, %v; want one", len(list), err)
 	}
 	got["the listed archived branch's"] = list[0].Stops
+	got["the summarized archived branch's"] = f.summarizedStops(ctx, t, id)
 	return got
 }
 

@@ -71,6 +71,18 @@ func (s *Store) driveOf(issueID uuid.UUID) *issues.Drive {
 	return d
 }
 
+// Questions finds what the agents of the issues of issueIDs last wrote, in Store's Asked, by issue.
+func (s *Store) Questions(_ context.Context, _ uuid.UUID, issueIDs []uuid.UUID) (map[uuid.UUID]string, error) {
+	if s.Fail != nil {
+		return nil, s.Fail
+	}
+	questions := map[uuid.UUID]string{}
+	for _, id := range issueIDs {
+		questions[id] = s.Asked[id]
+	}
+	return questions, nil
+}
+
 // Drive finds the issue's newest drive.
 func (s *Store) Drive(_ context.Context, issueID uuid.UUID) (issues.Drive, error) {
 	d := s.driveOf(issueID)

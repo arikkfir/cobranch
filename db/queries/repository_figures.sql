@@ -1,32 +1,31 @@
--- StandingCounts reads how a repository's code stands: the commit main is at, empty before its first; its live
--- branches but main that aren't merged, and those of them that moved from moved_since on; and its job runs that run now.
--- name: StandingCounts :one
-SELECT
-    coalesce((SELECT m.head FROM branches m WHERE m.repo_id = @repo_id AND m.name = 'main' AND m.archived_at IS NULL), '')::text AS main_head,
-    count(b.id) AS open_branch_count,
-    count(b.id) FILTER (WHERE b.updated_at >= @moved_since) AS moving_branch_count,
-    (SELECT count(*) FROM job_runs r WHERE r.repo_id = @repo_id AND r.state = 'running') AS running_run_count
-FROM branches b
-WHERE b.repo_id = @repo_id AND b.archived_at IS NULL AND b.name <> 'main' AND NOT starts_with(b.name, 'cobranch/')
-  AND b.status IS DISTINCT FROM 'merged';
+-- StandingFacts reads, for each of the repositories repo_ids names, by slug, the commit main is at, empty before its
+-- first, its job runs that run now, and who pushed to it last.
+-- name: StandingFacts :many
+SELECT r.id AS repo_id, r.slug AS repo_slug, coalesce(m.head, '')::text AS main_head,
+    (SELECT count(*) FROM job_runs j WHERE j.repo_id = r.id AND j.state = 'running') AS running_run_count,
+    lp.pusher_id, w.display_name AS pusher_name, w.username AS pusher_username, w.kind AS pusher_kind
+FROM repositories r
+LEFT JOIN branches m ON m.repo_id = r.id AND m.name = 'main' AND m.archived_at IS NULL
+LEFT JOIN LATERAL (SELECT p.pusher_id FROM pushes p WHERE p.repo_id = r.id ORDER BY p.committed_at DESC, p.id DESC LIMIT 1) lp ON true
+LEFT JOIN principals w ON w.id = lp.pusher_id
+WHERE r.id = ANY (@repo_ids::uuid[])
+ORDER BY r.slug;
 
--- QueuedBranchCount counts the branches of a repository that its merge queue holds.
--- name: QueuedBranchCount :one
-SELECT count(*) FROM auto_merges a WHERE a.repo_id = @repo_id AND a.queued_head IS NOT NULL;
-
--- RepositoryIssues counts a repository's open issues, epics left out, and those of them that are Blocked.
--- name: RepositoryIssues :one
-SELECT count(*) AS open_issue_count, count(*) FILTER (WHERE i.status = 'blocked') AS blocked_issue_count
+-- RepositoryIssues counts the open issues, epics left out, of each of the repositories repo_ids names that has any, and
+-- those of them that are Blocked.
+-- name: RepositoryIssues :many
+SELECT i.repo_id::uuid AS repo_id, count(*) AS open_issue_count, count(*) FILTER (WHERE i.status = 'blocked') AS blocked_issue_count
 FROM issues i
-WHERE i.repo_id = @repo_id AND i.kind = 'issue' AND i.closed_at IS NULL;
+WHERE i.repo_id = ANY (@repo_ids::uuid[]) AND i.kind = 'issue' AND i.closed_at IS NULL
+GROUP BY i.repo_id;
 
--- EnvironmentsOfMain lists a repository's live environments that follow main and don't run dry, by target, each with
--- its newest delivery that wasn't cancelled and applied what it found, and since when it holds its commit: the end of
--- the first delivery that brought it there after the last one that brought another. A resync brings nothing, so it
--- moves no time. A resync is dry once its target is in /cobranch.yaml, though the environment isn't before its next
--- delivery.
+-- EnvironmentsOfMain lists the live environments of the repositories repo_ids names that follow main and don't run dry,
+-- by target, each with its newest delivery that wasn't cancelled and applied what it found, and since when it holds its
+-- commit: the end of the first delivery that brought it there after the last one that brought another. A resync brings
+-- nothing, so it moves no time. A resync is dry once its target is in /cobranch.yaml, though the environment isn't before
+-- its next delivery.
 -- name: EnvironmentsOfMain :many
-SELECT e.id, t.principal_id AS target_id, t.name AS target_name, coalesce(e.revision, '')::text AS revision, e.health, e.paused,
+SELECT e.repo_id, e.id, t.principal_id AS target_id, t.name AS target_name, coalesce(e.revision, '')::text AS revision, e.health, e.paused,
     held.ended_at AS held_since, coalesce(newest.number, 0)::bigint AS delivery_number, coalesce(newest.kind, '')::text AS delivery_kind,
     coalesce(newest.state, '')::text AS delivery_state, coalesce(newest.sha, '')::text AS delivery_sha, newest.ended_at AS delivery_ended_at
 FROM environments e JOIN delivery_targets t ON t.principal_id = e.target_id
@@ -42,8 +41,24 @@ LEFT JOIN LATERAL (
           WHERE o.environment_id = e.id AND o.kind = 'deliver' AND o.state = 'succeeded' AND NOT o.dry_run AND o.sha <> e.revision), 0)
     ORDER BY d.number LIMIT 1
 ) held ON true
-WHERE e.repo_id = @repo_id AND e.branch = 'main' AND e.deleted_at IS NULL AND NOT e.dry_run
+WHERE e.repo_id = ANY (@repo_ids::uuid[]) AND e.branch = 'main' AND e.deleted_at IS NULL AND NOT e.dry_run
 ORDER BY t.name;
+
+-- AnsweredCounts counts what the principal principal_id did in the organization from since on that others waited for: the
+-- reviews it gave, the agents' plans it answered, its messages that came right after one of an agent's in the thread of a
+-- task that works on an issue, and the branches it merged.
+-- name: AnsweredCounts :one
+SELECT
+    (SELECT count(*) FROM reviews r
+     WHERE r.org_id = @org_id AND r.reviewer_id = @principal_id AND r.submitted_at >= @since)::bigint AS review_count,
+    (SELECT count(*) FROM drive_plans p WHERE p.org_id = @org_id AND p.answered_by = @principal_id AND p.answered_at >= @since)::bigint AS plan_count,
+    (SELECT count(*) FROM chat_messages m
+     WHERE m.org_id = @org_id AND m.author_id = @principal_id AND m.created_at >= @since
+       AND NOT EXISTS (SELECT 1 FROM drive_plans p WHERE p.reply_id = m.id)
+       AND EXISTS (SELECT 1 FROM agent_tasks t JOIN drives d ON d.id = t.drive_id
+           WHERE t.thread_id = m.thread_id AND d.agent_id = (SELECT q.author_id FROM chat_messages q
+               WHERE q.thread_id = m.thread_id AND (q.created_at, q.id) < (m.created_at, m.id) ORDER BY q.created_at DESC, q.id DESC LIMIT 1)))::bigint AS question_count,
+    (SELECT count(*) FROM branches b WHERE b.org_id = @org_id AND b.merged_by = @principal_id AND b.merged_at >= @since)::bigint AS merged_branch_count;
 
 -- RepositoryTotals sums up a repository's span: the branches merged into its main from since until until; its runs and
 -- its deliveries that ended on the days first_day to last_day, in UTC, and succeeded or failed; and, as it stands, the

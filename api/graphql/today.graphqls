@@ -1,0 +1,83 @@
+# What an organization's work comes to right now, for the page Today
+# (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/flow.mdx, "The slices").
+
+extend type Organization {
+  "What the organization's work comes to right now, today beginning in the IANA time zone zone, UTC when absent: its moving branches from after on, where the previous page's nextCursor says the next one starts, 50 a page, and with principalID only the branches, moving and landed, whose head that principal wrote. Takes org.read. Branches and mains are those of the repositories the viewer reads."
+  today(zone: String, principalID: ID, after: String): OrganizationToday!
+}
+
+"What an organization's work comes to right now, as the viewer sees it."
+type OrganizationToday {
+  moving: MovingBranches!
+  "The issues whose agents wait for the viewer; null for a viewer who reads no issues."
+  issues: WaitingIssues
+  landed: LandedBranches!
+  "Where the main of each repository the viewer reads runs, by the repository's slug."
+  mains: [RepositoryMain!]!
+  answered: Answered!
+}
+
+"A page of the branches that wait for the viewer, then of those that move."
+type MovingBranches {
+  "Those on every page."
+  count: Int64!
+  "Those of them that wait for the viewer, whether or not they moved in the last 7 days."
+  needsViewerCount: Int64!
+  "By need, as AttentionNeed orders them, those that only move last, then the latest moved first."
+  branches: [MovingBranch!]!
+  "Where the next page starts, as today's after; null after the last page."
+  nextCursor: String
+}
+
+"A branch that waits for the viewer or moves, and the repository it is of."
+type MovingBranch {
+  "The repository's slug."
+  repository: String!
+  branch: Branch!
+  "Why it waits for the viewer, never WATCH; null for one that only moves."
+  need: AttentionNeed
+  "The issues it works on that the viewer reads, those it fixes first, then those it is part of, each by number."
+  issues: [RelatedIssue!]!
+}
+
+"The issues whose agents wait for the viewer."
+type WaitingIssues {
+  "All of them."
+  count: Int64!
+  "The 50 of them that changed last, the latest first."
+  issues: [WaitingIssue!]!
+}
+
+"An issue whose agent waits for the viewer, as its drive's needs says."
+type WaitingIssue {
+  issue: Issue!
+  "What the agent last wrote in the thread of its task, its first 1,000 characters, in Markdown; null unless it waits for an answer."
+  question: String
+}
+
+"The branches that merged into main since the day began."
+type LandedBranches {
+  "All of them."
+  count: Int64!
+  "The 50 of them that merged last, the latest first."
+  branches: [BranchSummary!]!
+}
+
+"Where the main of one of an organization's repositories runs."
+type RepositoryMain {
+  "The repository's slug."
+  repository: String!
+  main: MainStanding!
+}
+
+"What the viewer did since the day began that others waited for."
+type Answered {
+  "The reviews they gave."
+  reviewCount: Int64!
+  "The agents' plans they approved or asked to change."
+  planCount: Int64!
+  "Their messages that answered an agent in the thread of its task."
+  questionCount: Int64!
+  "The branches they merged."
+  mergedBranchCount: Int64!
+}

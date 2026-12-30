@@ -543,17 +543,18 @@ func TestOfBranches(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		viewer issues.Viewer
-		repoID uuid.UUID
+		repos  []uuid.UUID
 		want   []string
 	}{
-		{"the owner reads every issue, those a branch fixes first", f.olivia, f.website.ID, []string{"old: Ship it, Hide it, Start it", "website/ship: Ship it"}},
-		{"a member reads no issue of a repository closed to them", f.max, f.website.ID, []string{"old: Ship it, Start it", "website/ship: Ship it"}},
-		{"nor of its branches", f.max, f.secret.ID, []string{}},
-		{"a guest reads no issues", f.gwen, f.website.ID, []string{}},
-		{"another repository's branches", f.olivia, f.secret.ID, []string{"secret/ship: Ship it"}},
+		{"the owner reads every issue, those a branch fixes first", f.olivia, []uuid.UUID{f.website.ID}, []string{"old: Ship it, Hide it, Start it", "website/ship: Ship it"}},
+		{"a member reads no issue of a repository closed to them", f.max, []uuid.UUID{f.website.ID, f.secret.ID}, []string{"old: Ship it, Start it", "website/ship: Ship it"}},
+		{"nor of its branches", f.max, []uuid.UUID{f.secret.ID}, []string{}},
+		{"a guest reads no issues", f.gwen, []uuid.UUID{f.website.ID}, []string{}},
+		{"another repository's branches", f.olivia, []uuid.UUID{f.secret.ID}, []string{"secret/ship: Ship it"}},
+		{"the branches of both", f.olivia, []uuid.UUID{f.website.ID, f.secret.ID}, []string{"old: Ship it, Hide it, Start it", "secret/ship: Ship it", "website/ship: Ship it"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			linked, err := f.service.OfBranches(ctx, tc.viewer, f.acme.ID, tc.repoID, branchIDs)
+			linked, err := f.service.OfBranches(ctx, tc.viewer, f.acme.ID, tc.repos, branchIDs)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -562,11 +563,11 @@ func TestOfBranches(t *testing.T) {
 			}
 		})
 	}
-	if linked, err := f.service.OfBranches(ctx, f.olivia, f.acme.ID, f.website.ID, nil); err != nil || linked != nil {
+	if linked, err := f.service.OfBranches(ctx, f.olivia, f.acme.ID, []uuid.UUID{f.website.ID}, nil); err != nil || linked != nil {
 		t.Errorf("OfBranches of none = %v, %v, want none", linked, err)
 	}
 	f.store.Fail = errors.New("down")
-	if _, err := f.service.OfBranches(ctx, f.olivia, f.acme.ID, f.website.ID, branchIDs); err == nil {
+	if _, err := f.service.OfBranches(ctx, f.olivia, f.acme.ID, []uuid.UUID{f.website.ID}, branchIDs); err == nil {
 		t.Error("OfBranches when the store is down answers no error")
 	}
 }

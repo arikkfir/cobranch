@@ -46,7 +46,7 @@ func TestRepoStorePublicEntries(t *testing.T) {
 	store := &RepoStore{db: f.db}
 	pushedAt := time.Now().Add(24 * time.Hour).UTC().Truncate(time.Microsecond)
 	added := f.addFruit(t, pushedAt)
-	apple := repos.HomeEntry{RepoID: added["apple"], OrganizationSlug: "globex", OrganizationName: "Globex", Slug: "apple", Name: "apple",
+	apple := repos.HomeEntry{RepoID: added["apple"], OrgID: f.globex, OrganizationSlug: "globex", OrganizationName: "Globex", Slug: "apple", Name: "apple",
 		Description: "A fruit.", Visibility: repos.VisibilityPublic, PushedAt: pushedAt}
 	appleCursor, bananaCursor := apple.Cursor(), repos.HomeCursor{PushedAt: &pushedAt, OrganizationSlug: "globex", Slug: "banana"}
 	steps := []struct {
