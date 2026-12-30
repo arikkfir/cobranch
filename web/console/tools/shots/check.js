@@ -1,4 +1,4 @@
-// Opens every page of the Console on the local stack (dev/stack.sh), light and dark, and fails when one logs an error,
+// Opens every page of the Console on the local stack (dev/stack.sh), light and then dark, and fails when one logs an error,
 // lacks a landmark, draws without styles it should have, scrolls sideways, shows the shell of another width, holds more
 // requests open than its budget, or follows a list that can't wait (../README.md, "The check of every page").
 //
@@ -8,7 +8,7 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { budgetOf, conversationBudget, exceptions, pathsBesides, shellLimit } from "./budget.js";
-import { chromium, consoleURL, idPattern, open, pageSets, schemes, signIn, viewerContext } from "./stack.js";
+import { certificateKeyHash, chromium, consoleURL, idPattern, open, pageSets, schemes, signIn, viewerContext } from "./stack.js";
 
 const openPagesCount = 4;
 // After this many pages that don't draw, each of which takes as long as open waits, the others would tell nothing new.
@@ -79,8 +79,11 @@ function unstyledElements(properties) {
     const element = doc?.querySelector(selector);
     if (!element) return true;
     const value = doc.defaultView.getComputedStyle(element)[property];
+    const inlineValue = element.style.getPropertyValue(property);
     element.style.setProperty(property, "revert");
-    return doc.defaultView.getComputedStyle(element)[property] === value;
+    const browsersValue = doc.defaultView.getComputedStyle(element)[property];
+    element.style.setProperty(property, inlineValue);
+    return browsersValue === value;
   }).map(([selector]) => selector);
 }
 
@@ -162,18 +165,22 @@ function noteListsNotWaiting(page, paths) {
 // holdingText says how many requests a page or its conversation holds, for a line of the run.
 const holdingText = ({ paths, budget }) => (budget === conversationBudget ? "its conversation holds " : "holds ") + paths.length;
 
-// check opens a page in a browser context of its own, so that none depends on another, and answers its holdings, none
-// for a page that didn't draw, its problems and its styles' variables. A holding is the API's paths of the requests the
+// check opens a page in context, light, and turns it dark once it is drawn. It answers its holdings, none for a page that
+// didn't draw, its problems and its styles' variables. The pages opened in context before it leave it the files the
+// browser keeps, and nothing they stored. A holding is the API's paths of the requests the
 // page holds open besides those at shellPaths, with the budget they come out of: one of the page, and one of its
 // conversation, when it has one that opens and closes.
-async function check(browser, { user, storageState, path, colorScheme, shellPaths }) {
-  const context = await viewerContext(browser, { storageState, colorScheme });
+async function check(context, { user, path, shellPaths }) {
+  const page = await context.newPage();
   const holdings = [], problems = [], notWaitingPaths = new Set();
-  let variables = { definedNames: [], uses: [] };
+  const variables = { definedNames: [], uses: [] };
   try {
-    // As after its last try: a page whose modules or stylesheets fail says so at once, rather than load again (index.html).
-    await context.addInitScript(() => { if (window === top) sessionStorage.setItem("cobranch.console.tries", "3"); });
-    const page = await context.newPage();
+    await page.addInitScript(() => {
+      if (window !== top) return;
+      if (!sessionStorage.length) localStorage.clear();
+      // As after its last try: a page whose modules or stylesheets fail says so at once, rather than load again (index.html).
+      sessionStorage.setItem("cobranch.console.tries", "3");
+    });
     noteListsNotWaiting(page, notWaitingPaths);
     page.on("pageerror", (err) => problems.push(err.message));
     page.on("console", (message) => {
@@ -197,8 +204,14 @@ async function check(browser, { user, storageState, path, colorScheme, shellPath
     if (missingRoles.length) problems.push(`no landmark ${missingRoles.join(" or ")}, on a page that reads ${JSON.stringify((await page.innerText("body")).slice(0, 100))}`);
     const { hash } = new URL(page.url());
     if (hash.startsWith("#message-") && !await page.locator(hash).isVisible()) problems.push("the linked message doesn't show");
-    if (styledElements[path]) problems.push(...(await page.evaluate(unstyledElements, styledElements[path])).map((selector) => `its document draws no styled ${selector}`));
-    variables = await page.evaluate(styleVariables);
+    for (const colorScheme of schemes) {
+      await page.emulateMedia({ colorScheme });
+      await heldPaths();
+      if (styledElements[path]) problems.push(...(await page.evaluate(unstyledElements, styledElements[path])).map((selector) => `its document draws no styled ${selector}, ${colorScheme}`));
+      const { definedNames, uses } = await page.evaluate(styleVariables);
+      variables.definedNames.push(...definedNames);
+      variables.uses.push(...uses);
+    }
     // Last, since everything above is of the page as it opened.
     const [asOpened] = holdings;
     await page.keyboard.press(conversationKeys);
@@ -218,7 +231,7 @@ async function check(browser, { user, storageState, path, colorScheme, shellPath
   } catch (err) {
     problems.push(err.message);
   } finally {
-    await context.close();
+    await page.close();
   }
   for (const path of notWaitingPaths) problems.push(`follows ${path}, which answers at once instead of waiting for a change`);
   for (const holding of holdings) {
@@ -234,7 +247,7 @@ const started = Date.now();
 const definedNames = new Set(), sourceByUsedName = new Map();
 const mostHeldCountByBudget = new Map(); // the most that a page of each budget held
 let openedCount = 0, undrawnCount = 0, problemCount = 0;
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: [`--ignore-certificate-errors-spki-list=${await certificateKeyHash()}`] });
 try {
   const viewers = new Map();
   for (const user of new Set(pages.map((page) => page.user))) {
@@ -254,22 +267,24 @@ try {
       console.log(`  PROBLEM: over its budget of ${shellLimit} with ${state}: ${paths.join(" ")}`);
     }
   }
-  const views = pages.flatMap((page) => schemes.map((colorScheme) => ({ ...page, ...viewers.get(page.user), colorScheme })));
-  const viewsLeft = views.values(); // one iterator, from which each open page takes the next view
+  const pagesLeft = pages.values(); // one iterator, from which each open page takes the next
   await Promise.all(Array.from({ length: openPagesCount }, async () => {
-    for (const view of viewsLeft) {
+    const contexts = new Map(); // of this open page alone, by its viewer
+    for (const { user, path } of pagesLeft) {
       if (undrawnCount >= undrawnPagesLimit) break;
-      const { holdings, problems, variables } = await check(browser, view);
+      const { storageState, shellPaths } = viewers.get(user);
+      if (!contexts.has(user)) contexts.set(user, await viewerContext(browser, { storageState, ignoreHTTPSErrors: false }));
+      const { holdings, problems, variables } = await check(contexts.get(user), { user, path, shellPaths });
       openedCount++;
       if (!holdings.length) undrawnCount++;
       for (const { budget, paths } of holdings) mostHeldCountByBudget.set(budget, Math.max(mostHeldCountByBudget.get(budget) ?? 0, paths.length));
       variables.definedNames.forEach((name) => definedNames.add(name));
       variables.uses.forEach(([name, source]) => sourceByUsedName.set(name, source));
       problemCount += problems.length;
-      console.log([`${view.path}, ${view.user ?? "visitor"}, ${view.colorScheme}: ${holdings.map(holdingText).join(", ") || "not drawn"}`, ...problems].join("\n  PROBLEM: "));
+      console.log([`${path}, ${user ?? "visitor"}: ${holdings.map(holdingText).join(", ") || "not drawn"}`, ...problems].join("\n  PROBLEM: "));
     }
   }));
-  if (openedCount < views.length) {
+  if (openedCount < pages.length) {
     console.log(`Stopped after ${undrawnCount} pages that didn't draw`);
   } else {
     // Over all the pages, since every page has the rules of parts that only another draws, and with them defines.
@@ -286,7 +301,7 @@ try {
       } else if (mostHeldCount < budget.limit) console.log(`${budget.address} held ${mostHeldCount} at most, where the design gives it ${budget.limit}`);
     }
   }
-  console.log(`Opened ${openedCount} of ${views.length} pages in ${Math.round((Date.now() - started) / 1000)} s: ${problemCount} problems`);
+  console.log(`Opened ${openedCount} of ${pages.length} pages in ${Math.round((Date.now() - started) / 1000)} s: ${problemCount} problems`);
 } finally {
   await browser.close();
 }

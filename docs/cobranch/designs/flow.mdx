@@ -286,7 +286,7 @@ Held requests go to the REST API, so its address must be served over HTTP/2, and
 
 **The browser job counts them at one moment,** once the page is drawn and still: for two turns, each a frame and then a timer, no read was in flight and no request started or ended. Then, by its keys, it opens the conversation of a page that has one, or closes one that the page opened with, and counts again: what the page holds more with it is the conversation's. Watching each page for the 15 seconds that a request is held, both times, would take the job some 25 minutes more, and tell nothing more:
 
-- Nothing is left of a page before, since each opens in a browser that has seen no other. A request that the page itself gives up, by a redirect or a draw, ends at once.
+- Nothing is left of a page before, since each opens in a tab of its own, and the last one closed. A request that the page itself gives up, by a redirect or a draw, ends at once.
 - Nothing is still to come. A page starts to follow what it drew in the turn after it drew it.
 - Nothing is missed between two asks. A request is asked again within milliseconds of its answer, and a moment in which one started or ended isn't taken.
 - Nothing is counted twice. An issue list follows its groups in turns, two at a time, so it may have moved on to others between the two counts. A request that differs from one of the page's in its query alone is still the page's.
