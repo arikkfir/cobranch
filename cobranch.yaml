@@ -3,7 +3,8 @@
 #
 # What a merge into main needs: the jobs it names passing on the branch's head, and one approval of it by a person or
 # an agent other than whoever pushed or authored it. The branch is linked to an issue, too. In the merge queue, every
-# job of a push runs on its candidate, and one that fails there takes the branch out, required or not.
+# job of a push runs on its candidate, and one that fails there takes the branch out, required or not. A job names under
+# paths every file it reads, and passes without a run on a change that touches none (docs/cobranch/designs/jobs.mdx).
 branches:
   main:
     requires:
@@ -23,6 +24,9 @@ jobs:
       # Not main, here and below: the merge queue already checked the commit main moves to.
       push:
         branches: ["**", "!main"]
+        paths:
+          ["**.go", go.mod, go.sum, sqlc.yaml, "api/**", "db/**", "internal/**", "web/console/tools/**",
+           web/console/public/assets/tokens.css, "ci/**", cobranch.yaml]
     cloud: &google
       google:
         provider: projects/8909046976/locations/global/workloadIdentityPools/cobranch-kfirs/providers/cobranch-jobs
@@ -91,6 +95,7 @@ jobs:
     on:
       push:
         branches: ["**", "!main"]
+        paths: ["**.go", go.mod, go.sum, .golangci.yml, "ci/**", cobranch.yaml]
     cloud: *google
     pod:
       volumes: *go-cache-volume
@@ -129,6 +134,9 @@ jobs:
     on:
       push:
         branches: ["**", "!main"]
+        paths:
+          ["web/**", "claude/**", "docs/cobranch/designs/**", "internal/adapters/markdown/*.go",
+           internal/services/issues/format.go, cobranch.yaml]
     pod:
       containers:
         - name: test
@@ -145,6 +153,7 @@ jobs:
     on:
       push:
         branches: ["**", "!main"]
+        paths: ["**.go", go.mod, go.sum, "api/**", "db/**", "internal/**", "ci/**", cobranch.yaml]
     cloud: *google
     pod:
       volumes: &test-volumes
@@ -210,6 +219,9 @@ jobs:
     on:
       push:
         branches: ["**", "!main"]
+        paths:
+          ["**.go", go.mod, go.sum, "api/**", "db/**", "internal/**", "web/console/public/assets/pages/**", "ci/**",
+           cobranch.yaml]
     cloud: *google
     pod:
       volumes: *test-volumes
@@ -231,6 +243,10 @@ jobs:
     on:
       push:
         branches: ["**", "!main"]
+        paths:
+          ["**.go", go.mod, go.sum, "api/**", "db/**", "internal/**", "opencode/**", "claude/**",
+           "web/console/tools/**", "web/console/public/assets/pages/**",
+           web/console/public/assets/lib/repository-icons.js, "ci/**", cobranch.yaml]
     cloud: *google
     pod:
       volumes: *test-volumes
@@ -254,6 +270,7 @@ jobs:
     on:
       push:
         branches: ["**", "!main"]
+        paths: ["chart/**", "ci/**", cobranch.yaml]
     pod:
       containers:
         - name: lint
@@ -355,6 +372,9 @@ jobs:
       # (docs/cobranch/designs/repository.mdx).
       push:
         branches: ["**", "!main"]
+        paths:
+          ["**.go", go.mod, go.sum, "api/**", "db/**", "internal/**", "web/console/**", "dev/**", Dockerfile, "ci/**",
+           cobranch.yaml]
     artifacts:
       - {artifactName: cobranch, target: /images/cobranch}
       - {artifactName: cobranch-console, target: /images/cobranch-console}
@@ -417,6 +437,7 @@ jobs:
     on:
       push:
         branches: ["**", "!main"]
+        paths: ["docs/**", cobranch.yaml]
     cloud: *google
     pod:
       containers:
