@@ -3,20 +3,22 @@ import { api } from "../../lib/api.js";
 import { h } from "../../lib/dom.js";
 import { ago } from "../../lib/format.js";
 import { readTagged } from "../../lib/live.js";
+import { agentsCaption } from "../../lib/sentences/repository.js";
 import { base } from "../../lib/state.js";
 import { secondaryButton } from "../../lib/ui/actions.js";
 import { emptyCard } from "../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cellNothing, numberCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
 import { menuItem, moreButton } from "../../lib/ui/overlay.js";
 
-// nav makes Agents one of a repository's tabs, after Issues, and count counts the agents main's /cobranch.yaml
-// declares.
+// nav makes Agents one of a repository's tabs, after Issues; count counts the agents main's /cobranch.yaml declares, and
+// told is what the tab says of so many.
 export const nav = { label: "Agents", order: 50 };
 // allowed keeps the agents, and their spend, to members.
 export const allowed = (can, orgCan) => orgCan("org.read");
 export const accepts = (rest) => !rest.length;
 export const crumbs = ({ root }) => [{ label: "Agents", href: root + "/agents" }];
 export const count = ({ org, repo }) => api("GET", "/orgs/" + org.slug + "/agents").then((d) => d.agents.filter((a) => a.repositoryID === repo.id && !a.retiredAt).length);
+export const told = (count) => ({ note: agentsCaption(count) });
 
 // The repository's agents (Figma "Repository · Agents"), which main's /cobranch.yaml declares.
 export default async ({ org, repo, follow }) => [h("div", { class: "repo-agents-page" }, await showAgents(org, repo, follow))];

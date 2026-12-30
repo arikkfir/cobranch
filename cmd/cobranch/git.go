@@ -93,7 +93,7 @@ func runGitServer(ctx context.Context, lookup config.Lookup, logs io.Writer) err
 			return serve(ctx, cfg.InternalAddr, cfg.ShutdownTimeout, schema, internal)
 		},
 	}
-	servers = append(servers, gitWorkers(pool, gitServer, secretsService)...)
+	servers = append(servers, gitWorkers(cfg, pool, gitServer, secretsService)...)
 	if cfg.SSHAddr != "" {
 		ssh, err := sshServer(ctx, cfg, gitServer)
 		if err != nil {
@@ -105,11 +105,11 @@ func runGitServer(ctx context.Context, lookup config.Lookup, logs io.Writer) err
 }
 
 // gitWorkers returns what runs beside the Git server until its context ends: the merge queues, and the repository
-// icons that are due, whose model keys secretsService opens.
-func gitWorkers(pool *pgxpool.Pool, gitServer *gitserver.Server, secretsService *secrets.Service) []func(context.Context) error {
+// icons that are due, whose model keys secretsService opens and whose providers cfg may send to other addresses.
+func gitWorkers(cfg config.GitServer, pool *pgxpool.Pool, gitServer *gitserver.Server, secretsService *secrets.Service) []func(context.Context) error {
 	codeStore := postgres.NewCodeStore(pool)
 	mergeQueuer := code.NewMergeQueuer(codeStore, gitServer)
-	icons := code.NewService(codeStore, nil, nil, nil).WithIcons(gitServer, secretsService, models.Asker{})
+	icons := code.NewService(codeStore, nil, nil, nil).WithIcons(gitServer, secretsService, models.Asker{ProviderURLs: cfg.ProviderURLs.Value})
 	return []func(context.Context) error{
 		func(ctx context.Context) error {
 			gitserver.RunMergeQueues(ctx, mergeQueuer, postgres.ListenAutoMerges(ctx, pool), autoMergeSweep)

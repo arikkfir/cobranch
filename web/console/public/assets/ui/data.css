@@ -257,6 +257,12 @@ a.meter:hover .meter-label { text-decoration: underline; }
 .figure-value { color: var(--color-fg-default); font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); font-variant-numeric: tabular-nums; }
 .figure-note { color: var(--tone-fg, var(--color-fg-subtle)); font: var(--text-caption-regular); }
 
+/* Statistic: one number over the words that say what it counts, a few of them in a grid beside a page's main column. */
+.statistic { display: grid; min-width: 0; }
+.statistic-value { color: var(--color-fg-default); font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); font-variant-numeric: tabular-nums; }
+.statistic-words { color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.statistics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-14) var(--space-16); }
+
 /* Bars: a value by day under the figure of its total. A single series fades every day but the last; a day is as wide as
    its place, so that the lowest is pointed at as easily as the highest. */
 .bars { display: grid; gap: var(--space-12); min-width: 0; }
@@ -275,6 +281,11 @@ a.meter:hover .meter-label { text-decoration: underline; }
 .bars-key-agent { --mark-radius: var(--radius-2xs); }
 /* While at most one day has a value, that day in the place of the plot and its axis. */
 .bars-lone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); height: 122px; color: var(--color-fg-subtle); font: var(--text-caption-regular); text-align: center; }
+.bars-low { gap: var(--space-8); }
+.bars-low .bars-plot { height: 56px; }
+.statistics + .bars-low { margin-top: var(--space-20); }
+.bars-low > .bars-lone { height: 82px; }
+.bars-total { color: var(--color-fg-default); font: var(--text-body-semibold); }
 .bars-lone-value { color: var(--color-fg-default); font: var(--text-body-semibold); font-variant-numeric: tabular-nums; }
 
 /* Table: objects of one kind on a ground of their own, which scrolls sideways once it is narrower than its columns. One
