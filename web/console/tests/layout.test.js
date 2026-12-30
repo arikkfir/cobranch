@@ -36,7 +36,7 @@ beforeEach(() => {
   showPanel({ title: "Between two tests" });
   document.body.focus();
   address("/acme");
-  page("Overview").draws(h("button", {}, "Period"));
+  page("Today").draws(h("button", {}, "Period"));
 });
 
 test("a press of a link says at once where it leads, and the page follows once it draws", async () => {
@@ -44,9 +44,9 @@ test("a press of a link says at once where it leads, and the page follows once i
   address("/acme/issues/ACME-2");
   go("/acme/issues/ACME-2");
   const titles = () => app.querySelectorAll("h1").filter((el) => !el.closest(".app-pending")).map((el) => el.textContent);
-  assert.deepEqual([currentPlaces(), titles()], [["Issues", "Issues"], ["Overview"]], "the island and a phone's bar, over the page before");
+  assert.deepEqual([currentPlaces(), titles()], [["Issues", "Issues"], ["Today"]], "the island and a phone's bar, over the page before");
   const { draws } = page("Issues");
-  assert.deepEqual(titles(), ["Overview"]);
+  assert.deepEqual(titles(), ["Today"]);
   draws();
   assert.deepEqual([currentPlaces(), titles()], [["Issues", "Issues"], ["Issues"]]);
   release();
@@ -75,7 +75,7 @@ test("the island, and what has it, stay as the page changes", () => {
 
 test("a phone's bar holds the places it has room for, and the island them all", () => {
   const placesIn = (part) => app.querySelector(part).querySelectorAll("a").map((a) => a.textContent).filter(Boolean);
-  assert.deepEqual([placesIn(".island nav"), placesIn(".phone-bar")], [["Overview", "Issues", "Repositories", "Artifacts"], ["Overview", "Issues", "Repositories"]]);
+  assert.deepEqual([placesIn(".island nav"), placesIn(".phone-bar")], [["Today", "Issues", "Repositories", "Artifacts"], ["Today", "Issues", "Repositories"]]);
 });
 
 test("the menus open as the viewer moves", async (t) => {
@@ -112,7 +112,7 @@ test("the focus after a move", async (t) => {
     { name: "stays on the link until then", act: () => { press(); page("Issues"); }, want: "Issues", tagName: "A" },
     { name: "goes to the main element of a page without one", act: () => { press(); const main = frame({ org, can, crumbs: [{ label: "Issues" }], subject: null }); main.append(h("p", {}, "No heading")); }, want: "No heading", tagName: "MAIN" },
     { name: "stays where the viewer put it since", act: () => { press(); app.querySelector(".island-organization").focus(); page("Issues").draws(); }, want: "Acme", tagName: "BUTTON" },
-    { name: "stays as a page draws itself again", act: () => { const { draws } = page("Overview"); draws(); }, want: "", tagName: "BODY" },
+    { name: "stays as a page draws itself again", act: () => { const { draws } = page("Today"); draws(); }, want: "", tagName: "BODY" },
   ];
   for (const { name, act, want, tagName = "H1" } of cases) {
     await t.test(name, () => {
@@ -160,7 +160,7 @@ test("Skip to the page, the shell's first link, puts the focus on the page's hea
   assert.equal(skip.textContent, "Skip to the page");
   let isLeft = true;
   skip.dispatchEvent({ type: "click", bubbles: true, preventDefault: () => { isLeft = false; } });
-  assert.deepEqual([document.activeElement.tagName, focused(), isLeft], ["H1", "Overview", false]);
+  assert.deepEqual([document.activeElement.tagName, focused(), isLeft], ["H1", "Today", false]);
 });
 
 test("what a phone's header leads back to", async (t) => {

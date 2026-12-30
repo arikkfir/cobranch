@@ -1,109 +1,121 @@
+import { directsAgents } from "../../lib/agentatwork.js";
+import { chipsOf } from "../../lib/agentchips.js";
+import { heldIssues, recentTasks } from "../../lib/agentfeed.js";
+import { readAgents } from "../../lib/agents.js";
+import { standingOf, startOfDay } from "../../lib/agentstanding.js";
+import { api } from "../../lib/api.js";
 import { h } from "../../lib/dom.js";
-import { calendarDay, dayLabel, plural } from "../../lib/format.js";
-import { icon } from "../../lib/icons.js";
-import { pageHeading } from "../../lib/layout.js";
-import { drawAgain, followLists, readTagged } from "../../lib/live.js";
-import { go } from "../../lib/router.js";
-import { base } from "../../lib/state.js";
-import { primaryButton, secondaryButton } from "../../lib/ui/actions.js";
-import { card, cardBody, cardNote, emptyCard, emptyState, waysForward } from "../../lib/ui/containers.js";
-import { bars, cellLed, codeCell, figure, numberCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
-import { menuButton, menuItem } from "../../lib/ui/overlay.js";
+import { ago, capitalized } from "../../lib/format.js";
+import { branchHref } from "../../lib/issues.js";
+import { replaceKeeping } from "../../lib/keepstate.js";
+import { drawAgain, followLists, readPages } from "../../lib/live.js";
+import { authorFace, principalFace } from "../../lib/principal.js";
+import { reviewsWhat } from "../../lib/reviewerdata.js";
+import { redirect } from "../../lib/router.js";
+import { answeredToday, firstStops, greeting, landedWords, mainStanding, movingWords, todayNow, welcome } from "../../lib/sentences/today.js";
+import { base, me } from "../../lib/state.js";
+import { branchStops } from "../../lib/stops.js";
+import { link, primaryButton, secondaryButton, showBusy, showReady } from "../../lib/ui/actions.js";
+import { card, cardBody, emptyState, failure, hero, hint, listOf, listRow, listTitle, rowAside, rowStanding, waitingCards, waysForward } from "../../lib/ui/containers.js";
+import { lineOfStops } from "../../lib/ui/data.js";
+import { statusDisc, statusWord } from "../../lib/ui/status.js";
+import { cardsOf, waitingBranch, waitingIssue, waitingRow } from "../../lib/waitingcards.js";
 
-export const nav = { label: "Overview", order: 0, icon: "house" };
-// allowed keeps the Overview, its spend among it, to members: a visitor's home is the repositories (lib/organization.js).
+export const nav = { label: "Today", order: 0, icon: "house" };
+// allowed keeps Today to members: a visitor's home is the repositories (lib/organization.js).
 export const allowed = (can) => can("org.read");
-export const crumbs = [{ label: "Overview" }];
+export const crumbs = [{ label: "Today", trailHidden: true }];
 export const view = "organization";
 
-// The periods the Overview shows, This month the default: its key in the address, the button's label, how the
-// description and the cards' captions name it, how a sub-line or a chart's total does, and the days it asks for, from
-// first to last as the browser's calendar reads them (none for the server's default, this month so far).
-const periods = [
-  { key: "", label: "This month", phrase: "this month", short: "this month", caption: "this month", days: () => ({}) },
-  { key: "last-month", label: "Last month", phrase: "last month", short: "last month", caption: "last month",
-    days: (now) => ({ from: calendarDay(new Date(now.getFullYear(), now.getMonth() - 1, 1)), to: calendarDay(new Date(now.getFullYear(), now.getMonth(), 0)) }) },
-  { key: "last-30-days", label: "Last 30 days", phrase: "in the last 30 days", short: "in 30 days", caption: "last 30 days",
-    days: (now) => ({ from: calendarDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29)), to: calendarDay(now) }) },
-];
-const periodOf = () => periods.find((p) => p.key === new URLSearchParams(location.search).get("period")) || periods[0];
+// cardCount is how many of the things that wait for the viewer have a card, the rest a row; heldCount how many of the lists that
+// it follows the page asks about at a time, since a page may hold three requests open.
+const cardCount = 5, heldCount = 3;
 
-const count = (n) => n.toLocaleString("en");
-const dollars = (amount) => Number(amount).toLocaleString("en", { style: "currency", currency: "USD" });
-const repositories = (n) => count(n) + (n === 1 ? " repository" : " repositories");
-
-// heading is the Overview's Page header: the organization over the period, which show completes with its counts, and
-// the button that picks the period.
-export const heading = ({ org }) => {
-  const p = periodOf();
-  return pageHeading({ title: "Overview", description: org.name + " " + p.phrase, actions: [periodButton(org, p)] });
-};
-
-// periodButton opens the Menu of the periods, the one shown checked; picking one shows the Overview over it.
-const periodButton = (org, period) => menuButton(secondaryButton(period.label, { size: "m", glyph: "calendar", menu: true }), () => periods.map((p) =>
-  menuItem(p.label, { checked: p === period, onclick: () => go("/" + org.slug + (p.key ? "?period=" + p.key : ""), true) })), { name: "Period", align: "end" });
-
-// An organization's Overview over a period, in the browser's time zone: how its work stands as Figures, its tasks, spend
-// and job minutes by day as Bars, and the repositories the viewer reads that saw anything, costliest first; or
-// what would give it something to count while it has nothing. It follows the figures while it shows.
-export default async function show({ org, main, can, head }) {
-  const p = periodOf();
-  const query = new URLSearchParams({ ...p.days(new Date()), zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
-  const path = "/orgs/" + org.slug + "/overview?" + query;
-  const { data: o, tag } = await readTagged(path);
-  const description = head?.querySelector(".page-header-description");
-  if (!o.repositories && !o.totals.tasks && !o.totals.jobs && !o.issues?.openCount) {
-    if (description) description.textContent = [org.name, plural(o.members, "member"), "no repositories yet"].join(" · ");
-    head?.querySelector(".page-header-actions")?.replaceChildren();
-    main.replaceChildren(nothingYet(org, can));
-  } else {
-    if (description) description.textContent = [org.name + " " + p.phrase, plural(o.members, "member"), repositories(o.repositories), plural(o.agents, "agent")].join(" · ");
-    head?.querySelector(".page-header-actions")?.replaceChildren(periodButton(org, p));
-    main.replaceChildren(h("div", { class: "overview" }, stats(o, p), charts(o, p), byRepository(org, o, p)));
-  }
-  const drawn = main.firstElementChild;
+// Today, an organization's home: a sentence that says what needs the viewer and what goes on without them, how its agents
+// stand, then what waits for the viewer, each with what settles it, the branches that move and those that landed since the
+// day began. It follows them all while it shows. An organization without a repository shows what to bring instead. shown is
+// what every draw of the page shares: pageCount, how many pages of the branches the viewer asked for. The month's figures
+// were here once, and an address that names a period of theirs leads to them.
+export default async function show({ org, main, can }, shown = { pageCount: 1 }) {
+  if (new URLSearchParams(location.search).has("period")) return redirect("/" + org.slug + "/activity/month");
+  const { today, follow, standings, readsPushes } = await readToday(org, can, shown);
+  const again = () => show({ org, main, can }, shown);
+  const isFirstDay = !today.mains.length && !today.branches.length && !today.landed.count && !today.waiting.length;
+  const drawn = h("div", { class: "today" }, isFirstDay ? firstDay(org, can) : partsOf(org, can, today, { standings, readsPushes, shown, again }));
+  replaceKeeping(main, [drawn]);
   const still = () => drawn.isConnected;
-  followLists([[path, tag]], still, () => drawAgain(() => show({ org, main, can, head }), still));
+  followLists(follow, still, () => drawAgain(again, still), { heldCount });
 }
 
-// nothingYet is what an organization shows until a repository, an issue or a task gives it something to count: the Ways
-// forward that the viewer's permissions open, or an Empty state for a viewer who has none.
-export function nothingYet(org, can) {
-  const to = (path) => ({ size: "m", href: base + org.slug + path, "data-nav": "" });
-  const ways = [
-    can("repos.create") ? emptyState("folder-git-2", "Bring code", "Start with a repository. Counters and charts fill in here once it has commits, issues or agent tasks.",
-      primaryButton("New repository", { glyph: "plus", ...to("/new") }), { tone: "info" }) : null,
-    can("org.members.manage") ? emptyState("users", "Bring people", "They sign in with the address you invite. Each gets a role, which you can change later.",
-      secondaryButton("Invite people", to("/settings/members"))) : null,
-    can("agents.create") ? emptyState("bot", "Bring agents", "An agent is a member that works: it reads issues, pushes branches and reviews.",
-      secondaryButton("New agent", to("/agents")), { tone: "ai" }) : null].filter(Boolean);
-  return ways.length ? waysForward(...ways) : emptyCard("folder-git-2", "Nothing to count yet", "Counters and charts fill in once a repository has commits, issues or agent tasks.");
+// readToday reads what Today shows: today, what the organization's work comes to, with its branches of every page read and
+// the issues that wait for the viewer, where each agent stands, whether one reads pushes by itself, and what follows them.
+// It reads once more where the viewer asked for more pages meanwhile, so that a draw which a change began before doesn't
+// take away what Show more brought.
+async function readToday(org, can, shown) {
+  const { pageCount } = shown, path = "/orgs/" + org.slug, zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const [{ pages, hasMore, follow }, { agents, follow: agentsFollow }, recent, held, { reviewers }] = await Promise.all([readPages(path + "/today?" + new URLSearchParams({ zone }), pageCount),
+    readAgents(org, true), recentTasks(org), heldIssues(org, can), api("GET", path + "/reviewers")]);
+  if (pageCount < shown.pageCount) return readToday(org, can, shown);
+  const dayStart = startOfDay(), [first] = pages;
+  return { today: { ...first, branches: pages.flatMap((page) => page.moving.branches), waiting: first.issues?.issues ?? [], hasMore }, follow: [...follow, agentsFollow, recent.follow],
+    standings: agents.map((agent) => standingOf(agent, { tasks: recent.tasks, issues: held }, dayStart)), readsPushes: (agentID) => Boolean(reviewsWhat(reviewers, agentID)) };
 }
 
-// inCard is a Card of content alone.
-const inCard = (content) => card({}, cardBody(content));
+// partsOf are the parts of Today once there is anything to follow.
+function partsOf(org, can, today, { standings, readsPushes, shown, again }) {
+  const needing = today.branches.filter(({ need }) => need), moving = today.branches.filter(({ need }) => !need);
+  const { el: failed, fail } = failure(), directs = directsAgents(can);
+  const things = [...needing.map((moved) => waitingBranch(org, moved)), ...today.waiting.map((waiting) => waitingIssue(org, waiting, { directs }))];
+  const needCount = today.moving.needsViewerCount + (today.issues?.count ?? 0), movingCount = today.moving.count - today.moving.needsViewerCount;
+  const standing = mainStanding(today.mains), answered = needCount ? "" : answeredToday(today.answered);
+  const [now, rest] = todayNow({ needCount, workingCount: standings.filter(({ state }) => state === "working").length, movingCount }, standing && mainWords(org, standing));
+  return [h("div", { class: "today-top" }, hero(now, rest, { greeting: greeting(me.displayName), waits: needCount > 0 }), h("div", { class: "today-agents" }, chipsOf(org, standings, readsPushes))), failed,
+    things.length ? h("section", { class: "today-part today-needs" }, listTitle("Needs you", needCount), waitingCards("What needs you", cardsOf(things.slice(0, cardCount), again, fail)), rowsOf(things.slice(cardCount).map(waitingRow))) : null,
+    moving.length ? h("section", { class: "today-part" }, listTitle("In flight", movingCount), rowsOf(moving.map((moved) => movingRow(org, moved)))) : null,
+    today.hasMore ? h("div", {}, moreButton(shown, again, fail)) : null,
+    today.landed.count ? h("section", { class: "today-part" }, listTitle("Landed today", today.landed.count), rowsOf(today.landed.branches.map((landed) => landedRow(org, landed)))) : null,
+    answered ? hint("sparkles", answered) : null, standing ? h("p", { class: "today-main" }, mainWord(org, standing)) : null];
+}
 
-// stats are the Overview's figures: open issues, for a viewer who reads them, with those opened in the period; the
-// branches Ready and Blocked; the agents at work and the tasks queued; and the period's spend and job minutes.
-const stats = (o, p) => h("div", { class: "overview-stats" },
-  o.issues ? inCard(figure("Open issues", count(o.issues.openCount), "+" + count(o.issues.openedCount) + " " + p.short)) : null,
-  inCard(figure("Branches ready", count(o.readyBranches), count(o.blockedBranches) + " blocked", { tone: o.blockedBranches ? "warning" : null })),
-  inCard(figure("Agents working", count(o.workingAgents) + " of " + count(o.agents), plural(o.queuedTasks, "task") + " queued", { tone: o.queuedTasks ? "ai" : null })),
-  inCard(figure("Agent spend", dollars(o.totals.spentUSD), "across " + plural(o.totals.tasks, "task"))),
-  inCard(figure("Job minutes", count(o.totals.jobMinutes), "across " + plural(o.totals.jobs, "job"))));
+// rowsOf is a list of what moves, each a row, whose words line up with the title over them.
+const rowsOf = (rows) => (rows.length ? h("div", { class: "today-rows" }, listOf(rows, { onPage: true, moving: true })) : null);
 
-// charts are the period's tasks, spend and job minutes by day: agents' work and money in violet, machines' in ink.
-const charts = (o, p) => h("div", { class: "overview-charts" },
-  inCard(bars("Tasks per day", count(o.totals.tasks), p.short, o.days.map((d) => ({ name: dayLabel(d.date), amount: d.tasks, says: plural(d.tasks, "task") })), { tone: "ai", headingLevel: 2 })),
-  inCard(bars("Spend per day", dollars(o.totals.spentUSD), p.short, o.days.map((d) => ({ name: dayLabel(d.date), amount: Number(d.spentUSD), says: dollars(d.spentUSD) })), { tone: "ai", headingLevel: 2 })),
-  inCard(bars("Job minutes per day", count(o.totals.jobMinutes), p.short, o.days.map((d) => ({ name: dayLabel(d.date), amount: d.jobMinutes, says: count(d.jobMinutes) + " min" })), { headingLevel: 2 })));
+// moreButton brings one more page of the branches.
+function moreButton(shown, again, fail) {
+  const button = secondaryButton("Show more", { size: "m", "data-key": "more", onclick: () => {
+    showBusy(button);
+    shown.pageCount++;
+    again().catch((err) => { shown.pageCount--; showReady(button); fail(err); });
+  } });
+  return button;
+}
 
-// byRepository is the Card of the repositories the viewer reads that saw anything in the period, costliest first:
-// each one's commits, merges, tasks, spend and job minutes.
-function byRepository(org, o, p) {
-  const columns = ["Repository", { name: "Commits", number: true }, { name: "Merged", number: true }, { name: "Tasks", number: true }, { name: "Spend", number: true, sorted: "descending" }, { name: "Job minutes", number: true }];
-  const row = (r) => tableRow([codeCell(cellLed(icon("folder-git-2"), r.repository, { href: base + org.slug + "/" + r.repository, "data-nav": "" })),
-    [count(r.commits), count(r.merged), count(r.tasks), dollars(r.spentUSD), count(r.jobMinutes)].map((v) => numberCell(v))]);
-  return card({ title: "By repository", meta: p.caption }, o.byRepository.length ? table("By repository", columns, tableBody(o.byRepository.map(row)), { class: "overview-repositories" })
-      : cardNote("Nothing happened in the repositories you read " + p.phrase + "."));
+// mainLooks are the tone and the icon of how main stands, and unwell the states of one that somebody should look at.
+const mainLooks = { failed: ["danger", "circle-x"], unhealthy: ["danger", "triangle-alert"], delivering: ["info", "loader-circle"], live: ["success", "circle-check"] };
+const unwell = ["failed", "unhealthy"];
+
+// mainWords say how main stands, in the sentence that Today opens with, and mainWord does under it all on a phone, which has no
+// room for them there. While it is unwell they lead to its environments, or, where it is in several repositories, to those.
+const mainWords = (org, { state, words, repositories }, attrs = { inSentence: true }) => (unwell.includes(state)
+  ? link(words, base + org.slug + "/" + (repositories.length === 1 ? repositories[0] + "/environments" : "repos"), { ...attrs, "data-nav": "" }) : words);
+const mainWord = (org, standing) => statusWord(...mainLooks[standing.state], mainWords(org, { ...standing, words: capitalized(standing.words) }, {}));
+
+// movingRow is a branch that moves: how it stands and what it waits for, its stops, who is behind it and when it last moved.
+const movingRow = (org, { repository, branch }) => branchRow(org, { ...branch, repository }, movingWords(branch), branch.commit && authorFace(branch.commit.author, { size: 24 }));
+// landedRow is a branch that merged since the day began, and where its merge runs.
+const landedRow = (org, landed) => branchRow(org, landed, landedWords(landed.stops), landed.author && principalFace(landed.author, { size: 24 }));
+
+const branchRow = (org, { repository, name, number, stops, updatedAt }, { word, tone, glyph, says }, face) => listRow({ lead: statusDisc(tone, glyph), title: name, number: "#" + number, code: true, href: branchHref(org, repository, name),
+  mark: rowAside(repository, { code: true }), meta: rowStanding(tone, word, says), dots: branchStops("#" + number, stops), "data-key": repository + "#" + number }, face, rowAside(ago(updatedAt), { width: "time" }));
+
+// firstDay is Today before the organization has a repository that the viewer reads: the line that everything in it will follow,
+// over the ways forward that their permissions open.
+function firstDay(org, can) {
+  const to = (path) => ({ size: "l", href: base + org.slug + path, "data-nav": "" }), brings = can("repos.create"), ways = [
+    brings ? emptyState("folder-git-2", "Bring code", "Start empty, or push a repository with its history. An agent can write the first branch.", primaryButton("New repository", { glyph: "plus", ...to("/new") }), { tone: "info" }) : null,
+    can("org.members.manage") ? emptyState("users", "Bring people", "They sign in with the address you invite. Each gets a role, which you can change later.", secondaryButton("Invite someone", to("/settings/members"))) : null,
+    can("agents.create") ? emptyState("bot", "Bring agents", "An agent is a member that works: it reads issues, pushes branches and reviews. Connect a model first.", secondaryButton("New agent", to("/agents")), { tone: "ai" }) : null].filter(Boolean);
+  const stops = [["Push", "push", "git-branch"], ["Checks", "checks", "list-checks"], ["Preview", "preview", "eye"], ["Review", "review", "user"], ["Queue", "queue", "list-ordered"], ["Live", "live", "rocket"]];
+  return [hero(...welcome(org.name, me.displayName, brings)), card({}, cardBody(lineOfStops("What a branch goes through", stops.map(([word, name, glyph], i) => ({ word, note: firstStops[name], glyph, state: i ? "next" : "now" }))))),
+    ways.length ? waysForward(...ways) : null];
 }

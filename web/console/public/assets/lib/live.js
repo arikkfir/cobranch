@@ -2,7 +2,7 @@
 // and the API answers once the list changes, or 304 when the wait ends without a change. A tab out of sight stops
 // asking until it shows again, and its first ask then answers at once with what changed meanwhile.
 
-import { answer, namingPath } from "./api.js";
+import { answer, apiPage, apiPathOf, namingPath } from "./api.js";
 import { changeSettled, pause, takingTurns, turnMillis, untilShown, watchLists as watchRead } from "./listchange.js";
 import { pageCovered } from "./popovers.js";
 import { previewHeaders } from "./preview.js";
@@ -21,6 +21,20 @@ async function readDiffering(path, tag, wait, signal) {
   if (r.status === 304) return null;
   const etag = r.headers.get("ETag");
   return { data: await answer(r), tag: etag };
+}
+
+// readPages reads the first pageCount pages of the list at the API's path, and says whether it has more, and what a page that
+// shows them follows (followLists).
+export async function readPages(path, pageCount) {
+  const pages = [], follow = [];
+  let next = path;
+  while (next && pages.length < pageCount) {
+    const page = await apiPage(next);
+    pages.push(page.data);
+    follow.push([apiPathOf(next), page.tag]);
+    next = page.next;
+  }
+  return { pages, hasMore: Boolean(next), follow };
 }
 
 // pageFilters are the page's filters, its search fields, by their names; the shell may hold a search field of its own.

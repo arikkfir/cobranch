@@ -153,7 +153,7 @@ const lastRuns = (attrs = {}) => outcomes("How the last runs of ci/test went, th
 
 // dataSpecimens are the family's sections on the page.
 export const dataSpecimens = () => [
-  section("Lines", "Steps in their order, and how far they are. A stop's disc says its state, by its colour, its icon and a word for assistive technology, and a stop that has a page of its own is a link to it. Steps that start together stand under each other, in a column for each time that some start. In a row of a list the line is one picture of dots, which says all of its stops.",
+  section("Lines", "Steps in their order, and how far they are. A stop's disc says its state, by its colour, its icon and a word for assistive technology, and a stop that has a page of its own is a link to it. Steps that start together stand under each other, in a column for each time that some start. In a card that tells of more than how far a thing is, the line is slim, and dots alone on a phone. In a row of a list it is one picture of dots, which says all of its stops.",
     [["Line of stops", "lineOfStops()"], ["Columns of stops", "columnsOfStops()"], ["Rail", "rail()"]],
     () => [states(["Large", ground(lineOfStops("The line of #412", linked(pushes, 1)))], ["Large, pointed at", ground(lineOfStops("The line of #412", linked(pushes, 1, { "data-held": "hover" })))], ["Large, focused", ground(lineOfStops("The line of #412", linked(pushes, 1, { "data-held": "focus" })))],
       ["Medium", ground(lineOfStops("Steps", linked(steps, 2), { size: "medium" }))], ["Medium, pointed at", ground(lineOfStops("Steps", linked(steps, 2, { "data-held": "hover" }), { size: "medium" }))], ["Medium, focused", ground(lineOfStops("Steps", linked(steps, 2, { "data-held": "focus" }), { size: "medium" }))],
@@ -161,11 +161,12 @@ export const dataSpecimens = () => [
       ["Numbered, focused", ground(lineOfStops("Versions", linked(versions, 1, { "data-held": "focus" }), { size: "numbered" }))],
       ["Vertical", ground(lineOfStops("Steps", linked([...steps, skipped], 2), { size: "vertical" }))], ["Vertical, pointed at", ground(lineOfStops("Steps", linked(steps.slice(0, 2), 0, { "data-held": "hover" }), { size: "vertical" }))],
       ["Vertical, focused", ground(lineOfStops("Steps", linked(steps.slice(0, 2), 0, { "data-held": "focus" }), { size: "vertical" }))],
+      ["Slim, in a card", ground(lineOfStops("The line of #412", [...upTo(4, "ready").slice(0, 2), { state: "next", glyph: "minus", says: "Skipped", word: "Preview" }, ...upTo(4, "ready").slice(3)].map((stop) => (stop.state === "ready" ? { ...stop, note: "Ready to merge" } : stop)), { size: "slim" }))],
       ["Of a dry run", ground(lineOfStops("Roots", linked(["infra", "storefront"].map((word) => ({ state: "dry", word, note: "8 s" })), 0), { size: "medium" }))],
       ["In columns", ground(inColumns())], ["In columns, pointed at", ground(inColumns({ "data-held": "hover" }))], ["In columns, focused", ground(inColumns({ "data-held": "focus" }))],
       ["One column alone", ground(columnsOfStops("Roots", [{ caption: "First", stops: linked(roots.flatMap(([, stops]) => stops), 3) }]))],
       ["Small", ground(lineOfStops("#412", upTo(3, "now"), { size: "small" }))],
-      ["Mini", ground(h("div", { class: "specimens-stack" }, [[1, "failed"], [4, "now"], [2, "agent"], [3, "needs-you"], [5, "live"]].map(([index, state]) => lineOfStops("#412", upTo(index, state), { size: "mini" }))))]),
+      ["Mini", ground(h("div", { class: "specimens-stack" }, [[1, "failed"], [4, "now"], [2, "agent"], [3, "needs-you"], [4, "ready"], [5, "live"]].map(([index, state]) => lineOfStops("#412", upTo(index, state), { size: "mini" }))))]),
     states(["Live", rail("Open branches of cobranch", moving(), { state: "live", words: "Live 1 h ago" })], ["Delivering", rail("Open branches of docs", stages([], [], [], [], [branch("#87 noa/typos", "now", "First in line")]), { state: "delivering", words: "Delivering" })],
       ["Failed", rail("Open branches of cli", stages([], [branch("#12 agent/login", "now", "Checks run", agent)]), { state: "failed", words: "Delivery failed" })], ["Pointed at", h("div", { class: "specimens-tipped" }, rail("Open branches of cobranch", moving({ "data-held": "hover" }), { state: "live", words: "Live 1 h ago" }))],
       ["Focused", h("div", { class: "specimens-tipped" }, rail("Open branches of cobranch", moving({ "data-held": "focus" }), { state: "live", words: "Live 1 h ago" }))])]),

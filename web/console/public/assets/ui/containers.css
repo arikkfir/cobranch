@@ -104,6 +104,12 @@
   .hero-led:not(.hero-m) > .hero-line { gap: var(--space-16); }
   .hero-led:not(.hero-m) .hero-text { gap: var(--space-4); }
   .hero-led:not(.hero-m) .hero-title code { font: var(--text-code-large-regular); }
+  /* A greeting opens the sentence, which says no more than what needs the viewer. */
+  .hero-greeting { display: block; }
+  .hero-greeting > :is(.hero-over, .hero-title) { display: inline; color: var(--color-fg-default); font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); }
+  .hero-greeting > .hero-over::after { content: ". "; }
+  .hero-greeting-waits > .hero-title { color: var(--color-status-warning-fg); }
+  .hero-greeting .hero-rest { display: none; }
 }
 
 /* Status sentence: how the thing a page or a card is about stands, in its tone, then why, and what to do about it at the
@@ -417,6 +423,51 @@ a.list-row-name:hover { text-decoration: underline; }
   .list-on-page .list-row-ends { flex-direction: column; align-items: flex-end; gap: var(--space-2); }
   .list-on-page :is(.list-row-aside-word, .list-row-aside-state, .list-row-aside-time) { width: auto; }
 }
+/* A list of what moves keeps its dots on a phone, where who is behind each leads its row. */
+@media screen and (max-width: 767px) {
+  .list-moving > .list-row > .status-disc, .list-moving .list-row-aside { display: none; }
+  .list-moving .list-row-dots { display: block; }
+  .list-moving .list-row-ends { order: -1; margin: 0; }
+  .list-moving .list-row-ends .avatar { --avatar-size: var(--space-28); --avatar-glyph: var(--size-icon-sm); }
+}
+/* List title: what a list, or cards, on their page's own ground are, and how many there are. */
+.list-title { margin: 0; color: var(--color-fg-default); font: var(--text-body-semibold); }
+.list-title-count { margin-left: var(--space-4); color: var(--color-fg-subtle); font: var(--text-body-medium); }
+.list-row-meta > .row-standing { color: var(--tone-fg); font: var(--text-small-semibold); }
+
+/* Waiting card: a thing that waits for the viewer, who is behind it, what it needs of them and how far it is. */
+.waiting-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-14); margin: 0; padding: 0; list-style: none; }
+.waiting-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-20) var(--space-16); padding: var(--space-20) var(--space-24); border-radius: var(--radius-3xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.waiting-card-face { display: flex; align-self: start; }
+.waiting-card-text { min-width: 0; }
+.waiting-card-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-10); min-width: 0; }
+.waiting-card-name { min-width: 0; margin: 0; font: var(--text-code-large-bold); overflow-wrap: anywhere; }
+.waiting-card-name > a { border-radius: var(--radius-xs); color: var(--color-fg-default); text-decoration: none; }
+.waiting-card-name > a:hover { text-decoration: underline; }
+.waiting-card-about { color: var(--color-fg-subtle); font: var(--text-small-regular); overflow-wrap: anywhere; }
+.waiting-card-about code { color: inherit; font: var(--text-code-regular); }
+.waiting-card-says { max-width: 640px; margin: var(--space-6) 0 0; color: var(--color-fg-muted); font: var(--text-body-large-regular); letter-spacing: var(--text-body-large-regular-tracking); overflow-wrap: anywhere; }
+.waiting-card-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-self: start; gap: var(--space-8); }
+.waiting-card-stops { grid-column: 2 / -1; min-width: 0; }
+/* What a phone's card needs leads it, in its tone, over which thing it is; its dots go across and its buttons fill its foot. */
+@media screen and (max-width: 767px) {
+  .waiting-cards { gap: var(--space-12); }
+  .waiting-card { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 var(--space-12); padding: var(--space-16); }
+  .waiting-card-face { grid-row: 1 / span 2; }
+  .waiting-card :is(.waiting-card-text, .waiting-card-says) { display: contents; }
+  .waiting-card-needs { grid-area: 1 / 2; align-self: end; color: var(--tone-fg); font: var(--text-body-semibold); letter-spacing: normal; }
+  .waiting-card-line { grid-area: 2 / 2; flex-wrap: nowrap; align-self: start; gap: var(--space-6); overflow: hidden; color: var(--color-fg-subtle); }
+  .waiting-card-name { flex: 0 1 auto; overflow: hidden; font: var(--text-code-small-regular); text-overflow: ellipsis; white-space: nowrap; }
+  .waiting-card-name > a { color: var(--color-fg-muted); }
+  .waiting-card-about { flex: none; font: var(--text-caption-regular); white-space: nowrap; }
+  .waiting-card-about code { font: var(--text-code-small-regular); }
+  .waiting-card :is(.waiting-card-more, .waiting-card-stops, .waiting-card-actions) { grid-column: 1 / -1; margin-top: var(--space-12); }
+  .waiting-card-more { grid-row: 3; color: var(--color-fg-default); font: var(--text-body-regular); letter-spacing: normal; }
+  .waiting-card-stops { grid-row: 4; }
+  .waiting-card-actions { grid-row: 5; align-self: auto; }
+  .waiting-card-actions > * { flex: 1; }
+}
+
 /* A list that stacks gives each part of a row a line of its own once it is too narrow for them side by side: the title, with how
    it stands across from it, what is under it, its words, then its times in one line. */
 .list-stacks { container-type: inline-size; }

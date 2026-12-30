@@ -8,8 +8,8 @@ import { renderedFrame } from "./markdown.js";
 import { section, states } from "./specimens.js";
 import { aiButton, dangerButton, destructiveButton, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, softButton, valueButton } from "./ui/actions.js";
 import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardPart, cardSection, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, eventSubject, fact, factsAcross, factsHeader,
-  factsOf, figuresOf, hero, hint, inkTile, invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, noValue, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection,
-  panelViewer, reportCard, rowAside, sectionHeader, settingsCard, sideAside, sideCard, sideFacts, sideLine, sideLines, sideNote, sideSection, standing, standings, statusSentence, wayIn, waysForward, waysIn, well } from "./ui/containers.js";
+  factsOf, figuresOf, hero, hint, inkTile, invitation, invitations, leadSentence, listOf, listRow, listTitle, mixedValue, notice, noticeWith, noValue, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection,
+  panelViewer, reportCard, rowAside, rowStanding, sectionHeader, settingsCard, sideAside, sideCard, sideFacts, sideLine, sideLines, sideNote, sideSection, standing, standings, statusSentence, waitingCard, waitingCards, wayIn, waysForward, waysIn, well } from "./ui/containers.js";
 import { fileDocument } from "./ui/code.js";
 import { cell, historyOf, historyStep, lineOfStops, numberCell, objectChange, objectChanges, shareMeter, table, tableBody, tableRow } from "./ui/data.js";
 import { editableWord, formField, searchField, sentence, sentences, textField } from "./ui/forms.js";
@@ -49,8 +49,22 @@ const typedName = (value) => formField("Its value", textField({ size: "l", value
 // said is what happened at an Event's time.
 const said = (at, words) => ({ at, words, exactly: words });
 
-// way is the way of a change, which has come to its preview, as a Line of stops of size.
-const way = (size) => lineOfStops("The way of a change", ["Push", "Checks", "Preview", "Review", "Queue", "Live"].map((word, i) => ({ word, state: ["done", "done", "now"][i] ?? "next" })), { size });
+// way is the way of a change, which has come to its stop at index, its preview when none is given, as a Line of stops of size.
+const way = (size, index = 2) => lineOfStops("The way of a change", ["Push", "Checks", "Preview", "Review", "Queue", "Live"].map((word, i) => ({ word, state: i < index ? "done" : i === index ? "now" : "next" })), { size });
+
+// wayTo is that way to its stop at index, which is in state, with note under it, in a Waiting card.
+const wayTo = (index, state, note) => lineOfStops("The way of a change", ["Push", "Checks", "Preview", "Review", "Queue", "Live"].map((word, i) => ({ word, state: i < index ? "done" : i === index ? state : "next", note: i === index ? note : null })), { size: "slim" });
+// waiting are the things that wait for the viewer: a branch to merge, one to review, and an issue whose plan waits for a yes.
+const inCode = (...words) => words.map((word) => h("code", {}, word));
+const waiting = () => [waitingCard({ face: agentAvatar("Builder", { size: 36 }), name: "agent/kf-57-annotation-api", href: "#", about: inCode("#418", "cobranch"), needs: "Ready, and yours to merge.", tone: "success", more: "Every check passed, and Reviewer and Noa Levi approve.",
+  stops: wayTo(4, "ready", "Ready to merge"), actions: [primaryButton("Merge", { size: "l", glyph: "git-merge" })] }),
+waitingCard({ face: personAvatar("Noa Levi", { size: 36 }), name: "feature/org-invites", href: "#", about: inCode("#421", "cobranch"), needs: "It waits for your review.", tone: "warning", more: "2 commits, 86 lines changed in 5 files.",
+  stops: wayTo(3, "needs-you", "Needs a review"), actions: [secondaryButton("Review", { size: "l", href: "#" })] }),
+waitingCard({ face: agentAvatar("Builder", { size: 36 }), name: "KF-61", href: "#", about: ["Rotate API keys without a sign-out"], needs: "Builder\u2019s plan waits for your yes.", tone: "ai", more: "Nothing starts before it.",
+  actions: [secondaryButton("Approve", { size: "l", glyph: "check" }), secondaryButton("Read the plan", { size: "l", href: "#" })] })];
+// landing are rows of branches that move, and of one that merged.
+const landing = () => [["info", "Processing", "loader-circle", "Checks running, 1 of 3", "eng-431-usage-export", "#423", "just now", 1], ["merged", "Merged", "git-merge", "Live in production since 14:20", "agent/kf-55-cli-login", "#415", "1 h ago", 6]]
+  .map(([tone, word, glyph, says, title, number, at, index]) => listRow({ lead: statusDisc(tone, glyph), title, number, code: true, href: "#", mark: rowAside("cobranch", { code: true }), meta: rowStanding(tone, word, says), dots: way("mini", index) }, personAvatar("Noa Levi", { size: 24 }), rowAside(at, { width: "time" })));
 
 // report is an artifact's row on its page, held as attrs say. covered is a Cover card of kind, whose words and tone what it
 // is called and its Pill take.
@@ -137,6 +151,9 @@ export const containerSpecimens = () => [
     [["List row on its page", "listOf(rows, { onPage: true }) listRow({ words })"], ["One that stacks", "listOf(rows, { onPage: true, stacks: true }) listRow({ number, face, words, note })"]],
     () => states(["Default", listOf([report(), report({ title: "The merge queue, step by step", words: null })], { onPage: true })], ["Hover", listOf(report({ "data-held": "hover" }), { onPage: true })],
       ["Dots in its middle", listOf(movingRows(), { onPage: true })], ["One that stacks", listOf([ran(), ran({ "data-held": "hover" }), failedPreview()], { onPage: true, stacks: true })])),
+  section("What waits for you", "Waiting card is a thing that waits for the viewer: whose it is, which one, and why it waits, with how far it got under that. What settles it stands at its end, done at once where one press is enough, and one that leads to where it is done otherwise. On a phone why it waits comes first, in its colour, the line is dots, and the buttons take the card\u2019s width. A List title stands over cards or rows on the page\u2019s own ground, and says how many there are. A row of what moves without the viewer keeps its dots on a phone, where who is behind it leads it.",
+    [["Waiting card", "waitingCards() waitingCard()"], ["List title", "listTitle()"], ["List row of what moves", "listOf(rows, { onPage: true, moving: true }) rowStanding()"]],
+    () => states(["List title", listTitle("Needs you", 3)], ["Waiting cards", waitingCards("What needs you", waiting())], ["What moves", listOf(landing(), { onPage: true, moving: true })])),
   section("Covers", "Cover card is a thing that people open to read, under a cover that tells its kind at a glance: a sheet drawn as one of that kind looks. It says what it is, where it belongs and who may read it, then its title, a line on what is in it, who made it and when. It rises under the pointer, and a press anywhere on it opens the thing, but on another link that it holds. One that its viewer can't open has a lock for a cover, and opens nothing.",
     [["Cover", "cover()"], ["Cover card", "coverCard() coverCards()"]],
     () => states(["Each kind", coverCards([covered("document", "Document", "info", "Push worker design", "How a push waits for the worker"), covered("diagram", "Diagram", "warning", "From a push to production", "Every stop of a branch, and who waits at it"),
@@ -206,6 +223,7 @@ export const containerSpecimens = () => [
   section("Headers", "Page header is the one title of a page, with a line on what the page holds or where it stands, and what can be done here, primary last. The avatar of whom the page is about leads it, a line that is too long for its room is cut and shows whole under the pointer, a branch's name is in code type, Large is for a place that holds pages of its own, such as a repository, whose name leads them all and gives way on a phone to a sentence on how it stands, and a task's page tells under a larger title where it came from and how long it worked. The page of one thing to read, such as an artifact, has its facts under a larger title instead: what it is, which on a phone stands over the title, then who wrote it and when. Its buttons are of size m, or l under a task's larger title. A Hero whose page lists things may end in the button that makes one more. Section header is the same for a group of cards. Panel is the whole of a page without a shell around it, under the logo, and its buttons are of size l, as wide as it.",
     [["Hero", "hero() pageHero()"], ["Page header", "pageHeader() factsHeader() pageTitle()"], ["Section header", "sectionHeader() sectionTitle()"]],
     () => states(["Hero", hero("Two branches wait for your review.", "Everything else moves by itself.", { over: "Good morning, Noa · Friday, 26 June" })],
+      ["Hero, which greets", hero("Three things need you.", "Two agents are at work, and main is live.", { greeting: "Good afternoon, Arik", waits: true })],
       ["Hero, the rest waits", hero("Production runs 8d10c4e.", "Its next delivery waits for a yes.", { over: "storefront · main", waits: true, actions: [primaryButton("Review the plan", { size: "m" }), secondaryButton("Open the delivery", { size: "m" })] })],
       ["Hero, a control at its end", hero("December so far: 42 tasks and $41.20.", "Spend is 12% under November at this day.", { end: segmentedControl("Period", [{ value: "", words: "This month" }, { value: "last-month", words: "Last month" }], "", () => {}) })],
       ["Hero, on somebody", hero("Builder is working on KF-65.", null, { size: "m", lead: agentAvatar("Builder", { size: 64, state: "working" }), under: "Works issues to Delivered. It holds four issues.", end: aiButton("Give it work", { size: "l", glyph: "sparkles" }) })],

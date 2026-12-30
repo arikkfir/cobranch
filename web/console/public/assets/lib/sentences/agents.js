@@ -48,7 +48,7 @@ export const workTitle = (t) => (t.issue && !hiddenTask(t) ? taskTitle(t).replac
 export const keyedTitle = (t) => (t.issue && !hiddenTask(t) && !taskTitle(t).includes(t.issue.identifier) ? t.issue.identifier + " " + taskTitle(t) : taskTitle(t));
 
 // needWords say what an agent that stands still on an issue waits for.
-const needWords = { approval: "Its plan waits for a yes", answer: "It asked a question, and waits for the answer", resume: "It stopped before it was done" };
+export const needWords = { approval: "Its plan waits for a yes", answer: "It asked a question, and waits for the answer", resume: "It stopped before it was done" };
 
 // nowOf says what an agent is on now, from where it stands: a title, and a line on it.
 export function nowOf({ state, task, issue, last, queuedCount, alsoWorkingCount }, now = Date.now()) {

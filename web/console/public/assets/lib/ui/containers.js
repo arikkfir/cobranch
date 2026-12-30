@@ -74,11 +74,13 @@ export const sectionHeader = (title, description, ...actions) => h("header", { c
 // stands beside it: a control that changes what it tells of, such as the period, or what makes one more of what the page
 // lists. size is l, or m for the page of one thing among others, such as an environment or a file. lead, an avatar of 64,
 // stands before a sentence on whom the page is about, and one of 88, of size l, before a person's name, whose rest is their
-// username, in code. underWaits ends the line under them, in the warning's ink, with what waits for the viewer.
-export const hero = (now, rest, { over, under, underWaits, waits = false, leadTone, tone, actions, end, size = "l", lead } = {}) => {
-  const title = h("h1", { class: "hero-title" }, leadTone ? h("span", { class: "hero-lead-toned tone-" + leadTone }, now) : now, rest ? [" ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") + (tone ? " hero-rest-toned tone-" + tone : "") }, rest)] : null);
+// username, in code. underWaits ends the line under them, in the warning's ink, with what waits for the viewer. greeting is
+// a line over it that greets the viewer: a phone, which has room for less, opens the sentence with it and leaves out the rest, and
+// with waits sets the first words themselves in the warning's ink there.
+export const hero = (now, rest, { over, greeting, under, underWaits, waits = false, leadTone, tone, actions, end, size = "l", lead } = {}) => {
+  const title = h("h1", { class: "hero-title" }, leadTone ? h("span", { class: "hero-lead-toned tone-" + leadTone }, now) : now, rest ? [" ", h("span", { class: "hero-rest" + (waits && !greeting ? " hero-rest-waits" : "") + (tone ? " hero-rest-toned tone-" + tone : "") }, rest)] : null);
   const more = under || underWaits ? h("p", { class: "hero-under" }, under, underWaits ? [" ", h("strong", { class: "hero-under-waits" }, underWaits)] : null) : null, words = lead ? h("div", { class: "hero-text" }, title, more) : title;
-  return h("header", { class: "hero" + (size === "m" ? " hero-m" : "") + (end ? " hero-ended" : "") + (lead ? " hero-led" : "") }, over ? h("p", { class: "hero-over" }, over) : null,
+  return h("header", { class: "hero" + (size === "m" ? " hero-m" : "") + (end ? " hero-ended" : "") + (lead ? " hero-led" : "") + (greeting ? " hero-greeting" + (waits ? " hero-greeting-waits" : "") : "") }, over || greeting ? h("p", { class: "hero-over" }, over || greeting) : null,
     end || lead ? h("div", { class: "hero-line" }, lead, words, end) : words, lead ? null : more, actions ? h("div", { class: "hero-actions" }, actions) : null);
 };
 
@@ -227,8 +229,13 @@ export const hint = (glyph, ...words) => h("p", { class: "hint" }, icon(glyph), 
 // its rows stand on the page's own ground, the one pointed at rises off it, and a press anywhere on it follows its title's
 // link, but for another link that it holds. Where such a list is narrow, as on a phone, what stands between a row's title and
 // its end goes, unless the list stacks: then each part of a row stands on a line of its own, with how it stands beside its
-// title, for a list whose rows' words say what no other place does.
-export const listOf = (rows, { flush = false, onPage = false, stacks = false } = {}) => h("ul", { class: "list" + (flush ? " list-flush" : "") + (onPage ? " list-on-page" : "") + (stacks ? " list-stacks" : "") }, rows);
+// title, for a list whose rows' words say what no other place does. moving is for one on its page of what moves, whose rows
+// have dots: a phone keeps those, and leads each row with whoever is behind it, the avatar at its end, in place of what
+// leads it elsewhere, and leaves out its time.
+export const listOf = (rows, { flush = false, onPage = false, stacks = false, moving = false } = {}) => h("ul", { class: "list" + (flush ? " list-flush" : "") + (onPage ? " list-on-page" : "") + (stacks ? " list-stacks" : "") + (moving ? " list-moving" : "") }, rows);
+
+// listTitle is a List title, over a list or cards that stand on their page's own ground: words, and how many there are.
+export const listTitle = (words, count) => h("h2", { class: "list-title" }, words, count === undefined ? null : [" ", h("span", { class: "list-title-count" }, count.toLocaleString())]);
 
 // rowLink is how a row's link goes to href: within the Console for one of its paths, apart from it for an external
 // one, and as the browser does for a download and for an address of the page's own, such as ?definition.
@@ -267,6 +274,20 @@ export function listRow({ lead, glyph, picture, title, number, mark, href, exter
 // icon, which stands at the row's very end, a time, or times, two lines of them, an element each, the first of which leads.
 export const rowAside = (content, { code = false, width, class: layoutClass, ...attrs } = {}) =>
   h("span", { class: classed(["list-row-aside", code ? "list-row-aside-code" : null, width ? "list-row-aside-" + width : null].filter(Boolean).join(" "), layoutClass), ...attrs }, content);
+
+// rowStanding is how the thing of a row stands, in the line under its title: word, in tone, then what more there is to say.
+export const rowStanding = (tone, word, says) => [h("strong", { class: "row-standing tone-" + tone }, word), says ? [" \u00b7 ", says] : null];
+
+// waitingCard is a Waiting card, a thing that waits for the viewer: face, the avatar of who is behind it, its name, which href
+// makes a link to its page, about, a few more words on which one it is, such as its number, and why it waits: needs, a
+// sentence, in tone on a phone, where it leads the card, and more on that. stops is how far it is, a slim Line of stops
+// (lib/ui/data.js), and actions are what settles it, or leads to where it is settled.
+export const waitingCard = ({ face, name, href, about = [], needs, tone, more, stops, actions = [], ...attrs }) => h("li", { class: "waiting-card tone-" + tone, ...attrs }, h("div", { class: "waiting-card-face" }, face),
+  h("div", { class: "waiting-card-text" }, h("div", { class: "waiting-card-line" }, h("h3", { class: "waiting-card-name" }, h("a", { href, "data-nav": "" }, name)), about.map((words) => [" ", h("span", { class: "waiting-card-about" }, words)])),
+    h("p", { class: "waiting-card-says" }, h("span", { class: "waiting-card-needs" }, needs), more ? [" ", h("span", { class: "waiting-card-more" }, more)] : null)),
+  h("div", { class: "waiting-card-actions" }, actions), stops ? h("div", { class: "waiting-card-stops" }, stops) : null);
+// waitingCards are Waiting cards under each other, which label names.
+export const waitingCards = (label, cards) => h("ul", { class: "waiting-cards", "aria-label": label }, cards);
 
 // sideSection is a Side section, one of the things to know that stand beside what a page holds, on the page's own ground: its
 // rows, such as a flush list (listOf), Side lines or Events, under header, as sideHeader takes it, or its title alone. One
