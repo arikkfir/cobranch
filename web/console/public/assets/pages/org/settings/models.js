@@ -1,116 +1,104 @@
+// Settings · Models of an organization (Figma "Settings", Models): the providers it connected, each on one of its secrets, and
+// the models that the installation's catalog lists of those, with who thinks with each and what it costs. Whoever manages the
+// organization connects a provider, puts it on another key or removes it, and makes a model the default of a new agent.
+
 import { api } from "../../../lib/api.js";
-import { ask, openDialog } from "../../../lib/dialog.js";
+import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { plural } from "../../../lib/format.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
-import { dollars, providerLists, providerName, retires } from "../../../lib/modeldata.js";
-import { principal } from "../../../lib/principal.js";
-import { rowSearch } from "../../../lib/rowsearch.js";
+import { byProviderName, providerName, retires } from "../../../lib/modeldata.js";
+import { principalParts } from "../../../lib/principal.js";
+import { filteredList } from "../../../lib/rowsearch.js";
+import { goneWords, kept, modelLine, providerLine } from "../../../lib/sentences/models.js";
 import { base } from "../../../lib/state.js";
-import { ghostButton, link, secondaryButton } from "../../../lib/ui/actions.js";
-import { card, emptyCard, emptyState, failure, listOf, listRow, sectionHeader } from "../../../lib/ui/containers.js";
-import { actionsCell, actionsColumn, cell, cellNothing, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
+import { link, primaryButton } from "../../../lib/ui/actions.js";
+import { failure, listRow, rowAside, settingsCard, statusSentence } from "../../../lib/ui/containers.js";
 import { formField, select } from "../../../lib/ui/forms.js";
 import { menuItem, moreButton } from "../../../lib/ui/overlay.js";
-import { pill, statusWord } from "../../../lib/ui/status.js";
+import { statusWord } from "../../../lib/ui/status.js";
 
 export const tab = { label: "Models", order: 70, glyph: "brain" };
 export const allowed = (can) => can("org.manage");
 export const view = "organization.settings";
 export default ({ org, main, can }) => showModels(org, main, can);
 
-// providerPath and modelPath are the API's paths of one of the organization's providers and models.
-const providerPath = (org, name) => "/orgs/" + org.slug + "/model-providers/" + encodeURIComponent(name);
-const modelPath = (org, m) => "/orgs/" + org.slug + "/models/" + encodeURIComponent(m.provider) + "/" + encodeURIComponent(m.name);
-
-// showModels is Settings · Models: the providers the organization's agents reach, each through one of its secrets, those
-// the installation knows that it hasn't connected, and its models, which the installation's catalog lists of those
-// providers and its agents pick from: their prices, the agents on them and the default a new agent starts on. The
-// catalog prices every call. What a task may spend is its agent's cap, on the agent's Setup. It follows both lists while
-// it shows, and draws itself again once one changes, here or elsewhere, keeping what the viewer typed in its filter.
+// showModels draws the page from the providers and the models, which it follows while it shows, and again once they change, here
+// or elsewhere.
 async function showModels(org, main, can) {
-  const error = failure();
-  const refresh = () => showModels(org, main, can).catch(error.fail);
-  const lists = ["/orgs/" + org.slug + "/model-providers", "/orgs/" + org.slug + "/models"];
-  const [providerList, modelList, keys] = await Promise.all([...lists.map((path) => readTagged(path)),
-    can("secrets.manage") ? api("GET", "/orgs/" + org.slug + "/secrets").then((d) => d.secrets) : []]);
-  const { modelProviders: providers, availableProviders } = providerList.data;
-  const models = modelList.data.models;
-  const { all, unconnected } = providerLists(providers, availableProviders);
-  const connect = (name) => connectProvider(org, keys, unconnected, name, null, refresh);
-  const providerRows = all.map(({ name, provider }) => provider ? providerRow(org, provider, models, keys, refresh) : unconnectedRow(name, connect));
-  main.replaceChildren(error.el,
-    sectionHeader("Providers", "A provider is reached with one of the organization's secrets. Connecting it brings its models from the installation's catalog, with their prices.",
-      unconnected.length ? secondaryButton("Add provider", { glyph: "plus", onclick: () => connect(unconnected[0]) }) : ""),
-    providerRows.length ? card({}, listOf(providerRows))
-      : emptyCard("key-round", "No providers", "This installation knows no model providers, so its agents run on none."),
-    sectionHeader("Models", "Agents run only on these: the installation's catalog lists them for the providers above, with LiteLLM's prices per million tokens. The default is the model each new agent starts on."),
-    ...(models.length ? modelsTable(org, models, providers, refresh, error.fail)
-      : [card({}, providers.length ? emptyState("sparkles", "No models", "The installation's catalog lists no models of the connected providers.")
-        : emptyState("sparkles", "No models until a provider is connected", "Each provider brings its models from the installation's catalog, with their prices; pick the default here."))]));
-  followLists([[lists[0], providerList.tag], [lists[1], modelList.tag]], () => error.el.isConnected,
-    () => drawAgain(() => showModels(org, main, can), () => error.el.isConnected));
+  const path = "/orgs/" + org.slug, lists = [path + "/model-providers", path + "/models"];
+  const error = failure(), refresh = () => showModels(org, main, can);
+  const [providerList, modelList, keys] = await Promise.all([...lists.map((list) => readTagged(list)), can("secrets.manage") ? api("GET", path + "/secrets").then((d) => d.secrets) : null]);
+  const { modelProviders, availableProviders } = providerList.data, { models } = modelList.data;
+  const providers = modelProviders.toSorted((a, b) => byProviderName(a.name, b.name));
+  const unconnected = availableProviders.filter((name) => !providers.some((p) => p.name === name)).sort(byProviderName);
+  const place = { org, path: lists[0], keys, models, refresh };
+  // The default comes first: it is the one that every new agent starts on.
+  const rows = [...providers.map((p) => providerRow(place, p)),
+    ...models.toSorted((a, b) => b.default - a.default).map((m) => modelRow(org, m, providers.length > 1, () => makeDefault(lists[1], m).then(refresh).catch(error.fail)))];
+  const { listing, search } = filteredList(rows, "Filter models", "No model matches.", "Look for another name, a provider or an agent.");
+  const isAny = providers.length + unconnected.length > 0;
+  main.replaceChildren(error.el, settingsCard({ title: "Models", about: "Which models the agents think with, and what a million tokens of each cost.",
+    actions: [search, unconnected.length ? primaryButton("Add a provider", { size: "l", glyph: "plus", onclick: () => connect(place, unconnected) }) : null],
+    foot: isAny ? "The installation’s catalog lists the models and their prices. What a task may cost is in its agent’s setup." : null },
+  ...(rows.length ? listing : [isAny ? statusSentence("neutral", "brain", "No provider yet.", "Agents think with a provider’s models, on a key of yours. Add one to pick a model for each agent.")
+    : statusSentence("neutral", "brain", "No provider to add.", "This installation knows none, so its agents can’t work. Whoever runs it adds them.")])));
+  const still = () => error.el.isConnected;
+  followLists([[lists[0], providerList.tag], [lists[1], modelList.tag]], still, () => drawAgain(refresh, still));
 }
 
-// providerRow is a provider the organization connected: the secret its key is in and how many models it has, whether
-// its key is still there, and Manage, which names another secret or removes it.
-function providerRow(org, p, models, keys, refresh) {
-  const count = models.filter((m) => m.provider === p.name).length;
-  const secret = p.secretName ? h("code", {}, p.secretName) : p.broken ? "gone" : "one you don't manage";
-  return listRow({ title: providerName(p.name), meta: ["Secret ", secret, " · " + plural(count, "model")] },
+// providerRow is a provider that the organization connected: the key it is on, how many models it brings, and whether its key
+// is still there.
+function providerRow(place, p) {
+  const line = providerLine(p, place.models), name = providerName(p.name);
+  return listRow({ glyph: "brain", title: name, meta: line, wrapped: true, "data-filter": (name + " " + line).toLowerCase() },
     p.broken ? statusWord("danger", "circle-x", "Its key is gone") : statusWord("success", "circle-check", "Connected"),
-    ghostButton("Manage", { size: "xs", onclick: () => connectProvider(org, keys, [], p.name, p, refresh) }));
+    moreButton("More for " + name, () => [menuItem("Use another key", { glyph: "key-round", onclick: () => changeKey(place, p) }),
+      menuItem("Remove it", { glyph: "trash-2", danger: true, why: kept(p, place.models), onclick: () => remove(place, p) })]));
 }
 
-// unconnectedRow is a provider the installation knows that the organization hasn't connected, with Connect, which
-// connects it.
-function unconnectedRow(name, connect) {
-  return listRow({ title: providerName(name), meta: "Secret — · not configured" }, statusWord("neutral", "circle-dashed", "Not configured"),
-    secondaryButton("Connect", { size: "xs", onclick: () => connect(name) }));
+// modelRow is a model: who thinks with it and what it costs, with its provider where the organization has several, whether it
+// is the default, and when its provider retires it, or that the catalog no longer lists it.
+function modelRow(org, m, withProvider, makeItDefault) {
+  const why = m.default ? "Every new agent starts on it already." : m.listed ? null : "No other agent can pick it, so none can start on it.";
+  return listRow({ glyph: "cpu", code: true, title: m.name, meta: modelLine(m, { withProvider, nameOf: (a) => principalParts(a, { agent: true, org }).name }), wrapped: true,
+    "data-filter": [m.name, providerName(m.provider), ...m.agents.flatMap((a) => [a.displayName, a.username])].filter(Boolean).join(" ").toLowerCase() },
+  !m.listed ? statusWord("warning", "triangle-alert", "Not listed any more") : m.deprecationDate ? statusWord("warning", "clock", retires(m.deprecationDate)) : null,
+  m.default ? rowAside("Default") : null, moreButton("More for " + m.name, () => [menuItem("Make it the default", { glyph: "check", why, onclick: makeItDefault })]));
 }
 
-// connectProvider asks for the secret that holds a provider's key: connecting one of left, the providers not yet
-// connected, starting at name, or naming another for p, which it may also remove once no agent runs on it.
-function connectProvider(org, keys, unconnected, name, p, refresh) {
-  const provider = select((p ? [name] : unconnected).map((n) => [n, providerName(n)]), { required: true, disabled: !!p, value: name });
-  const key = select(keys.map((s) => [s.id, s.name]), { required: true, value: p && p.secretID });
-  const body = [formField("Provider", provider),
-    keys.length ? formField("Secret", key, "One of the organization's secrets, which holds the provider's API key. An agent's tasks run only while the agent may read it.")
-      : h("p", {}, "The key goes in one of the organization's secrets first: add it in ", link("Settings · Secrets", base + org.slug + "/settings/secrets", { inSentence: true, "data-nav": "" }), ".")];
-  if (p) body.push(h("div", {}, ghostButton("Remove " + providerName(p.name), { size: "xs", glyph: "trash-2", onclick: () => removeProvider(org, p, refresh) })));
-  openDialog({ title: p ? providerName(p.name) : "Connect a provider", action: p ? "Save" : "Connect", body,
-    submit: () => keys.length ? api("PUT", providerPath(org, provider.value), { secretID: key.value }, p ? { "If-Match": `"${p.version}"` } : { "If-None-Match": "*" }).then(refresh)
-      : Promise.reject(new Error("Add the provider's key as one of the organization's secrets first.")) });
+// ifShown has a change made only to what the page shows, a provider or a model.
+const ifShown = ({ version }) => ({ "If-Match": '"' + version + '"' });
+const makeDefault = (path, m) => api("PUT", path + "/" + encodeURIComponent(m.provider) + "/" + encodeURIComponent(m.name), { default: true }, ifShown(m));
+
+// keyField is the field of the secret that a provider's key is in, on secretID to start with, with the picker of its value; or
+// null when the reader has none to pick.
+function keyField(keys, secretID) {
+  if (!keys?.length) return null;
+  const key = select(keys.map((s) => [s.id, s.name]), { name: "secret", size: "l", required: true, value: secretID });
+  return { key, el: formField("Secret", key, "One of the organization’s secrets, which holds the provider’s API key. An agent’s tasks run only while the agent may read it.") };
 }
 
-// removeProvider asks before it removes provider p, which the API refuses while agents run on it.
-function removeProvider(org, p, refresh) {
-  document.querySelector("dialog[open]")?.close();
-  ask("Remove " + providerName(p.name) + "?", "Its models go with it. Agents on them must move to another model first.", "Remove",
-    () => api("DELETE", providerPath(org, p.name), undefined, { "If-Match": `"${p.version}"` }).then(refresh));
+// explainKeys opens a dialog named title that says where a provider's key comes from, to a reader who has none to pick.
+const explainKeys = (org, keys, title) => openDialog({ title, body: h("p", {}, ...(keys
+  ? ["Its key goes in one of the organization’s secrets first. ", link("Add a secret", base + org.slug + "/settings/secrets", { inSentence: true, "data-nav": "" })]
+  : ["Its key is one of the organization’s secrets, and you don’t manage those. Somebody who does can pick it."])) });
+
+// connect asks for one of the providers that aren't connected yet, of these names, and the key it is on.
+function connect({ org, path, keys, refresh }, names) {
+  const title = "Connect a provider", field = keyField(keys);
+  if (!field) return explainKeys(org, keys, title);
+  const provider = select(names.map((name) => [name, providerName(name)]), { name: "provider", size: "l", required: true });
+  return openDialog({ title, action: "Connect", body: [formField("Provider", provider), field.el],
+    submit: () => api("PUT", path + "/" + encodeURIComponent(provider.value), { secretID: field.key.value }, { "If-None-Match": "*" }).then(refresh) });
 }
 
-// modelsTable is the organization's models under a filter of their names (Filters), with how many there are: each one's
-// provider, what a million fresh input tokens, tokens read from its provider's cache and output tokens cost, the agents
-// on it, whether it is the default, and a mark on one its provider retires or the catalog no longer lists, which the
-// note under them explains; a listed one that isn't the default has a menu that makes it the default. fail shows what
-// failed.
-function modelsTable(org, models, providers, refresh, fail) {
-  const usedBy = (m) => m.agents.length ? h("span", { class: "settings-models-agents" }, m.agents.map((a) =>
-    principal(a, { agent: true, org }))) : cellNothing("No agent");
-  const mark = (m) => !m.listed ? pill("Unlisted", { tone: "warning", glyph: "triangle-alert" })
-    : m.deprecationDate ? pill(retires(m.deprecationDate), { tone: "warning", glyph: "clock" }) : "";
-  const row = (m) => tableRow([
-    cell(h("span", { class: "settings-models-name" }, h("code", {}, m.name), mark(m))), cell(providerName(m.provider)),
-    ...[m.inputPrice, m.cacheReadPrice, m.outputPrice].map((price) => numberCell(dollars(price))), cell(usedBy(m)),
-    cell(m.default ? pill("Default", { tone: "info", glyph: "check" }) : null),
-    actionsCell(m.default || !m.listed ? null : moreButton("More for " + m.name, () => [
-      menuItem("Make default", { glyph: "check", onclick: () => api("PUT", modelPath(org, m), { default: true }, { "If-Match": `"${m.version}"` }).then(refresh, fail) })]))], { "data-filter": m.name.toLowerCase() });
-  const rows = models.map(row);
-  const listing = table("Models", ["Model", "Provider", ...["Input", "Cache read", "Output"].map((name) => ({ name, number: true })), "Used by", "Default", actionsColumn], tableBody(rows), { class: "settings-models" });
-  const none = h("p", { class: "filters-count", hidden: true }, "No model matches.");
-  const providerCount = new Set(models.map((m) => m.provider)).size;
-  return [h("div", { class: "filters" }, rowSearch("Filter models", rows, listing, none),
-    h("span", { class: "filters-count" }, plural(models.length, "model") + " · " + plural(providerCount || providers.length, "provider"))),
-    listing, none, h("p", { class: "settings-models-note" }, "Unlisted: LiteLLM no longer lists it, so no agent newly picks it; it stays, at its last prices, while an agent runs on it.")];
+// changeKey asks for another key for provider p.
+function changeKey({ org, path, keys, refresh }, p) {
+  const title = "Use another key for " + providerName(p.name), field = keyField(keys, p.secretID);
+  if (!field) return explainKeys(org, keys, title);
+  return openDialog({ title, action: "Save", body: field.el, submit: () => api("PUT", path + "/" + encodeURIComponent(p.name), { secretID: field.key.value }, ifShown(p)).then(refresh) });
 }
+
+// remove asks before it removes provider p, which no agent thinks with.
+const remove = ({ path, models, refresh }, p) => openDialog({ title: "Remove " + providerName(p.name) + "?", action: "Remove", danger: true, body: h("p", {}, goneWords(p, models)),
+  submit: () => api("DELETE", path + "/" + encodeURIComponent(p.name), undefined, ifShown(p)).then(refresh) });
