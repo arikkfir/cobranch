@@ -19,6 +19,8 @@ const undrawnPagesLimit = 8;
 const shellPath = "/help";
 // The keys that open and close the conversation of a page that has one.
 const conversationKeys = "ControlOrMeta+j";
+// The keys that open the palette, on a page of an organization.
+const paletteKeys = "ControlOrMeta+k";
 // The widths of the window, in pixels, at which no page may scroll sideways, and the shell is the one for them: 1440 and
 // 390, which the design draws, 1101, the narrowest with a conversation beside the page, 1024, 768 and 767, the narrowest that isn't a phone's and the widest that is,
 // and 360, a small phone's.
@@ -119,18 +121,21 @@ const sidewaysWidth = () => new Promise((resolve) => requestAnimationFrame(() =>
 })));
 
 // misplacedParts runs in the page: what the shell shows that isn't for the window's width, the island in a phone's, or a
-// phone's header and bar in a wider one, and the issue's panel where one of those lies over it.
+// phone's header and bar in a wider one, the issue's panel where one of those lies over it, and a page that has a
+// conversation without either that or the ask bar, a phone's button for it included, or with both.
 function misplacedParts(isPhone) {
   const shownBoxes = (selector) => [...document.querySelectorAll(selector)].map((el) => el.getBoundingClientRect()).filter(({ height }) => height);
   const [island, header, bar] = [".app-wide .island", ".app-phone .phone-header", ".app-phone .phone-bar"].map((selector) => shownBoxes(selector)[0]);
   const parts = { island: [island, !isPhone], "phone's header": [header, isPhone], "phone's bar": [bar, isPhone] };
   const problems = !document.querySelector(".app-wide") ? [] : Object.entries(parts).filter(([, [box, isExpected]]) => !box === isExpected).map(([name, [box]]) => `${box ? "shows" : "lacks"} the ${name}`);
+  const conversationCount = shownBoxes(".app-conversation").length, askBarCount = shownBoxes(".app-ask-bar > .ask-bar, .app-phone .ask-button[aria-expanded=false]").length;
+  if (shownBoxes(':is(.app-wide, .app-phone) [aria-label="Conversation"][aria-pressed]').length && conversationCount + askBarCount !== 1) problems.push(`shows ${conversationCount} conversations and ${askBarCount} ask bars`);
   const top = (island ?? header)?.bottom ?? 0, bottom = bar?.top ?? innerHeight;
   return problems.concat(shownBoxes(".issue-panel").filter((panel) => panel.top < top || (isPhone && panel.bottom > bottom)).map(() => "has the shell over the issue's panel"));
 }
 
 // shellHoldings answers the API's paths of the requests that the shell on page holds open, as heldPaths does: with its
-// menus closed, then with each open, by the name of what opens it.
+// menus closed, then with each open, by the name of what opens it, and with the palette open, where the shell has an organization.
 async function shellHoldings(page, heldPaths) {
   const holdings = [["its menus closed", await heldPaths()]];
   for (const opener of await page.locator('.app-wide [aria-haspopup="menu"]').all()) {
@@ -138,6 +143,11 @@ async function shellHoldings(page, heldPaths) {
     holdings.push([`the menu of ${await opener.getAttribute("aria-label") ?? await opener.innerText()} open`, await heldPaths()]);
     await page.keyboard.press("Escape");
   }
+  if (!await page.getByRole("banner").getByRole("button", { name: "Search" }).isVisible()) return holdings;
+  await page.keyboard.press(paletteKeys);
+  await page.getByRole("dialog", { name: "Jump to" }).getByRole("option").first().waitFor();
+  holdings.push(["the palette open", await heldPaths()]);
+  await page.keyboard.press("Escape");
   return holdings;
 }
 

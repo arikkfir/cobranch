@@ -14,7 +14,7 @@ const { showHome } = await import("../public/assets/pages/home.js");
 const state = await import("../public/assets/lib/state.js");
 
 const org = { id: "o1", slug: "acme", name: "Acme", viewerPermissions: ["org.read"] };
-const subjectOf = (key) => ({ key, title: key, scope: "Private to you", chat: "/chats/" + key, post: true });
+const subjectOf = (key) => ({ key, title: key, scope: "Private to you", chat: "/chats/" + key, post: true, readers: { words: "Only you" } });
 for (const key of ["org:acme", "agent:a1", "branch:x", "branch:y"]) answers["/chats/" + key] = { threads: [] };
 state.setMe({ id: "u1", username: "noa", displayName: "Noa Levi", emails: [] });
 

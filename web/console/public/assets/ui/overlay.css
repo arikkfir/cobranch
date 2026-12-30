@@ -11,10 +11,11 @@
   --layer-part-header: 2; /* the header that stays over such a part's own */
   --layer-page-header: 3; /* what stays at the top of a page */
   --layer-panel: 4; /* a panel that lies over a narrow window's page */
-  --layer-conversation: 5;
-  --layer-island: 6; /* the island, and the phone's bars, over whatever scrolls under them */
-  --layer-popover: 7;
-  --layer-progress: 8; /* the line that says a page is loading */
+  --layer-ask-bar: 5;
+  --layer-conversation: 6;
+  --layer-island: 7; /* the island, and the phone's bars, over whatever scrolls under them */
+  --layer-popover: 8;
+  --layer-progress: 9; /* the line that says a page is loading */
 }
 
 /* Menu: rows to do, to go to or to choose from, under the button that opens it. What opens it sets how high it can be,
@@ -44,6 +45,8 @@
 .menu-item-danger { color: var(--color-status-danger-fg); }
 .menu-item-danger:is(:hover, :active):not([aria-disabled="true"]) { background-color: var(--color-status-danger-bg); }
 .menu-item:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+/* Forced colours take the ground away that tells the row which a field's Enter takes. */
+@media (forced-colors: active) { .menu-item[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; } }
 /* One that can't be taken now, and why. */
 .menu-item[aria-disabled="true"], .menu-item[aria-disabled="true"] > .menu-item-tail { color: var(--color-fg-disabled); cursor: default; }
 .menu-item:has(.menu-item-why) { padding-block: var(--space-6); }
@@ -53,7 +56,7 @@
 .menu-files { width: 480px; max-width: calc(100vw - 2 * var(--space-8)); }
 .menu-item-path { color: var(--color-fg-muted); font: var(--text-code-small-regular); }
 .menu-item-typed { color: var(--color-fg-default); }
-.menu-item[aria-selected="false"] > .menu-item-tail { visibility: hidden; }
+.menu-files .menu-item[aria-selected="false"] > .menu-item-tail { visibility: hidden; }
 
 /* What sets a menu's rows apart: the name of a group, a line between two, and what the menu says of itself. */
 .menu-heading { padding: var(--space-8) var(--space-10) var(--space-4); color: var(--color-fg-subtle); font: var(--text-caption-semibold); overflow-wrap: anywhere; }

@@ -90,14 +90,16 @@ test("the agents the other modules know", async (t) => {
 });
 
 test("the island's Agents reads the agents anew, with who is at work", async (t) => {
-  const tasksPath = "/orgs/acme/tasks?state=running&limit=100";
+  const tasksPath = "/orgs/acme/tasks?state=queued&state=running&state=waiting&limit=100";
   const task = (number, agentID, shown = {}) => ({ number, state: "running", stepCount: 1, inputTokens: 10, title: "Fix it", agent: { id: agentID }, ...shown });
   const cases = [
-    { name: "each with the task it works on, following the tasks", tasks: [task(9, "critic")], want: { builder: undefined, critic: 9 }, wantFollow: tasksPath },
-    { name: "one whose task hasn't begun is free", tasks: [task(9, "critic", { inputTokens: 0 })], want: { builder: undefined, critic: undefined }, wantFollow: tasksPath },
-    { name: "following the agents where the tasks can't be read", want: { builder: undefined, critic: undefined }, wantFollow: "/orgs/acme/agents" },
+    { name: "each with the task it works on, following the tasks", tasks: [task(9, "critic")], want: { builder: undefined, critic: 9 }, wantBusy: { builder: false, critic: true }, wantFollow: tasksPath },
+    { name: "one whose task hasn't begun works on none, and is busy", tasks: [task(9, "critic", { inputTokens: 0 }), task(8, "builder", { state: "queued" })], want: { builder: undefined, critic: undefined }, wantBusy: { builder: true, critic: true }, wantFollow: tasksPath },
+    { name: "one whose task waits for an answer", tasks: [task(9, "critic", { state: "waiting" })], want: { builder: undefined, critic: 9 }, wantBusy: { builder: false, critic: true }, wantFollow: tasksPath },
+    { name: "with more tasks than the API lists, nobody is known to be free", tasks: Array.from({ length: 100 }, (_, i) => task(i + 1, "critic")), want: { builder: undefined, critic: 100 }, wantBusy: { builder: undefined, critic: true }, wantFollow: tasksPath },
+    { name: "following the agents where the tasks can't be read", want: { builder: undefined, critic: undefined }, wantBusy: { builder: undefined, critic: undefined }, wantFollow: "/orgs/acme/agents" },
   ];
-  for (const { name, tasks, want, wantFollow } of cases) {
+  for (const { name, tasks, want, wantBusy, wantFollow } of cases) {
     await t.test(name, async (t) => {
       begin(t, acme);
       const pageRead = readAgents(acme, true);
@@ -105,12 +107,14 @@ test("the island's Agents reads the agents anew, with who is at work", async (t)
       await pageRead;
       const items = nav.items({ org: acme, visited: [] });
       for (const read of reads.slice(1)) {
-        if (read.path === "/orgs/acme/agents") read.respond(200, { agents: [{ id: "builder", name: "builder" }, { id: "critic", name: "critic" }, { id: "gone", name: "gone", retiredAt: "2026-12-01T00:00:00Z" }] });
+        if (read.path === "/orgs/acme/agents") read.respond(200, { agents: [{ id: "builder", name: "builder", model: "opus" }, { id: "critic", name: "critic", repositoryID: "r1" }, { id: "gone", name: "gone", retiredAt: "2026-12-01T00:00:00Z" }] });
         else if (read.path === tasksPath && tasks) read.respond(200, { tasks });
         else read.refuse();
       }
       const { items: agents, follow, whole } = await items;
       assert.deepEqual(Object.fromEntries(agents.map((a) => [a.name, a.taskNumber])), want);
+      assert.deepEqual(Object.fromEntries(agents.map((a) => [a.name, a.isBusy])), wantBusy);
+      assert.deepEqual(agents.map((a) => [a.hasModel, a.repositoryID]), [[true, undefined], [false, "r1"]]);
       assert.deepEqual([follow[0], whole], [wantFollow, true]);
     });
   }

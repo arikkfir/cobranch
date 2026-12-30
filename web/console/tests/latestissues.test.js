@@ -66,6 +66,9 @@ const views = [{ id: "all", name: "All issues", builtIn: true, definition: { lay
   { id: "mine", name: "My issues", builtIn: true, definition: { layout: "table" } }, { id: "epics", name: "Epics", builtIn: true, definition: { layout: "table" } }, { id: "v2", name: "Triage", pinned: true, definition: { layout: "table" } },
   { id: "v1", name: "Bugs", pinned: true, definition: { layout: "table" } }, { id: "v3", name: "Old", pinned: false, definition: { layout: "table" } },
   { id: "v4", name: "Lanes", pinned: true, definition: { layout: "board" } }];
+// heldViews are they as the section holds them, each with its icon and where it shows.
+const looks = { all: ["layers", ""], board: ["kanban", "/views/board"], mine: ["user", "/views/mine"], epics: ["boxes", "/views/epics"], v2: ["pin", "/views/v2"], v1: ["pin", "/views/v1"], v3: ["layers", "/views/v3"], v4: ["pin", "/views/v4"] };
+const heldViews = views.map((view) => ({ ...view, glyph: looks[view.id][0], href: "/acme/issues" + looks[view.id][1] }));
 
 // answering stands in for the API: it answers each list of issues it is asked for with the issues that answers maps
 // its filter's first property to, each with an ETag that names what it answered, and the views with views.
@@ -86,9 +89,9 @@ test("nav.items of Issues", async (t) => {
   const listed = (number, status) => ({ number, identifier: "ACME-" + number, title: "Issue " + number, status, updatedAt: "2026-12-25T12:00:00Z" });
   const issues = "/v1/orgs/acme/issues", issueViews = "/v1/orgs/acme/issue-views";
   const cases = [
-    { name: "nothing opened: the open issues", visited: [], answers: { status: [listed(5, "todo")] }, want: { asked: [issueViews, issues], items: [["5", "todo"]], sought: [], views } },
+    { name: "nothing opened: the open issues", visited: [], answers: { status: [listed(5, "todo")] }, want: { asked: [issueViews, issues], items: [["5", "todo"]], sought: [], views: heldViews } },
     { name: "the issues opened too, once each", visited: ["2", "5"], answers: { status: [listed(5, "todo")], identifier: [listed(5, "todo"), listed(2, "merged")] },
-      want: { asked: [issueViews, issues, issues], items: [["5", "todo"], ["2", "merged"]], sought: ["2", "5"], views } },
+      want: { asked: [issueViews, issues, issues], items: [["5", "todo"], ["2", "merged"]], sought: ["2", "5"], views: heldViews } },
     { name: "a visitor: no views", org: { slug: "acme", viewerPermissions: [] }, visited: [], answers: { status: [listed(5, "todo")] },
       want: { asked: [issues], items: [["5", "todo"]], sought: [], views: [] } },
   ];
