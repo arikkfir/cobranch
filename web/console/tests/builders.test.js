@@ -41,6 +41,8 @@ const drawn = [
   ["threadFold", "thread-fold(?:-[a-z]+)?"], ["composerText", "composer-text"], ["composer", "composer-(?:field|end)", "composer"], ["composerSend", "composer-send"], ["showAsked", "composer-asked(?:-agent)?"],
   ["composerNote", "composer-note"], ["askMenu", "ask-menu"], ["askMenuRow", "ask-menu-(?:row|words)"], ["askMenuNote", "ask-menu-note"],
   ["conversationFrame", "conversation-(?:notices|foot)", "conversation"], ["conversationMessages", "conversation-messages"], ["conversationThreads", "conversation-threads"], ["conversationEmpty", "conversation-empty"],
+  ["conversationHeading", "conversation-heading"], ["conversationColumns", "conversation-columns(?:-(?:notices|thread))?"], ["threadList", "thread-list(?:-head)?"], ["threadCount", "thread-list-count"], ["threadRows", "thread-list-rows"],
+  ["threadRow", "thread-row(?:-[a-z]+)?"], ["openThread", "open-thread(?:-body)?"], ["openThreadFoot", "open-thread-foot"], ["openThreadHeader", "open-thread-(?:header|title|people)"],
   ["menuItem", "menu-item(?:-[a-z]+)?"], ["menuHeading", "menu-heading"], ["menuDivider", "menu-divider"], ["menuNote", "menu-note"], ["menu", "(?!)", "menu"], ["popover", "(?!)", "popover"], ["tooltip", "(?!)", "tooltip"],
   ["island", "island-(?:start|home|name|places|end|divider|room|account|signed-out|organization)", "island"], ["islandMenu", "island-menu"], ["latestIssue", "island-menu-key"], ["latestRepository", "island-menu-(?:repository|code)"], ["latestAgent", "island-menu-agent"],
   ["organizationChoice", "island-menu-mark(?:-current)?"], ["menuSetting", "island-menu-setting"], ["crumbTrail", "crumbs-(?:step|code|copy)", "crumbs"], ["phoneHeader", "phone-header(?:-parent)?"], ["phoneBar", "phone-bar(?:-[a-z]+)?"],

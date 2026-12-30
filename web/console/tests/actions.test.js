@@ -6,7 +6,7 @@ import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
-import { aiButton, changeNote, chooseFacet, chooseSegment, dangerButton, destructiveButton, facet, facets, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
+import { aiButton, changeNote, chooseFacet, chooseSegment, dangerButton, destructiveButton, facet, facets, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl, segmentedLinks,
   setIcon, settingButton, showBusy, showFacetCount, showReady, showSetting, softButton, tile, titleMenu, valueButton } from "../public/assets/lib/ui/actions.js";
 import { rulesOf, sourceOf } from "./support/stylesheet.js";
 
@@ -63,6 +63,9 @@ for (const { name, drawn, markup } of [
     markup: `<div class="segmented-control file-views" role="group" aria-label="State"><button class="segment segment-s" type="button" value="active" aria-pressed="true">Active<span class="segment-count">1,200</span></button>` +
       `<button class="segment segment-s" type="button" value="archived" aria-pressed="false" disabled>Archived</button></div>` },
   { name: "a Facet", drawn: facet("Ready"), markup: `<button class="facet" type="button" aria-pressed="false">Ready</button>` },
+  { name: "a Segmented control of links to pages", drawn: segmentedLinks("Whose conversation", [{ words: "Repository", note: "storefront", glyph: "folder-git-2", href: "/acme/storefront/conversation", isShown: true }, { words: "Agent", note: "Builder", glyph: "bot", href: "/a" }]),
+    markup: `<nav class="segmented-control" aria-label="Whose conversation"><a class="segment segment-m" href="/acme/storefront/conversation" data-nav="" aria-current="page">${glyph("folder-git-2")}<span>Repository</span>` +
+      `<span class="segment-count">storefront</span></a><a class="segment segment-m" href="/a" data-nav="">${glyph("bot")}<span>Agent</span><span class="segment-count">Builder</span></a></nav>` },
   { name: "a chosen Facet with its icon and its count, though it is none", drawn: facet("Ready", { chosen: true, count: 0, glyph: "check" }),
     markup: `<button class="facet" type="button" aria-pressed="true">${glyph("check")}Ready<span class="facet-count">0</span></button>` },
   { name: "a Facet that goes to an address is a link", drawn: facet("Ready", { href: "?state=ready", count: null }), markup: `<a class="facet" href="?state=ready">Ready</a>` },

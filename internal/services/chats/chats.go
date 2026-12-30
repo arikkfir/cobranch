@@ -143,7 +143,8 @@ func (s Subject) Private() bool {
 // root: the branch's page, on Files changed for a thread on lines, which the diff shows beside them; the archived
 // branch's, by its ID, since its name is free for another; the issue's; the organization's or the repository's page
 // for a conversation about it, the agent's for one with it. The fragment #message- and m's ID ends it, which that page
-// opens: the conversation pane opens at m, and a diff that shows m's thread opens it there too.
+// opens, or the Conversation page it leads to: the conversation opens at m, and a diff that shows m's thread opens it
+// there too.
 func (s Subject) MessagePath(m Message) string {
 	org := url.PathEscape(s.OrgSlug)
 	var page string

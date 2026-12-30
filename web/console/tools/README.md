@@ -84,7 +84,7 @@ node web/console/tools/shots/shots.js after issues
 node web/console/tools/shots/shots.js after issues --width 390 --height 844    # a phone
 ```
 
-- **A set** is a line of `shots/pages.json`: the pages' paths, and the demo user who sees them, or `null` for a visitor. A path has `*` in place of an ID, which each stack makes anew: `/orchard/storefront/environments/*` is the first environment that the page above it links to. With `"paneOpen": true`, its pages show with the conversation pane open. A page that needs a picture and has none goes there.
+- **A set** is an entry of `shots/pages.json`: the pages' paths, each on a line of its own, so that branches that add pages merge, and the demo user who sees them, or `null` for a visitor. A path has `*` in place of an ID, which each stack makes anew: `/orchard/storefront/environments/*` is the first environment that the page above it links to. With `"paneOpen": true`, its pages show with the conversation pane open. A page that needs a picture and has none goes there.
 - **A picture** is taken once the page says it is drawn, in a browser that has seen no other page. A page that isn't drawn within 30 seconds, or that throws an error, leaves no picture, and fails the run once the others are taken.
 
 ### Where pictures live
