@@ -1,8 +1,7 @@
 import { commitAnnotations } from "../../lib/annotations.js";
 import { api } from "../../lib/api.js";
-import { restoreButton } from "../../lib/archived.js";
+import { branchFacets, branchTabs, restoreButton, tabShown } from "../../lib/archived.js";
 import { autoMergedFor, autoMergedHow } from "../../lib/automerge.js";
-import { branchFacets, branchTabs, tabShown } from "../../lib/branch.js";
 import { branchNumber, branchPill, descriptionCard } from "../../lib/branches.js";
 import { archivedSubject } from "../../lib/chat.js";
 import { copyBranchName } from "../../lib/code.js";
@@ -87,11 +86,11 @@ async function tabContent(ctx, b, tab) {
     const notPublic = visiting(org) ? () => [codeNotPublic()] : null;
     return diffView(path + "/archived-branches/" + b.id + "/diff", at, { chat: archivedSubject(org, repo, path, codeAt, b, can), missing: notPublic });
   }
-  if (tab === "jobs") return branchJobs(path, codeAt, b, nobody, fail, ctx.follow);
+  if (tab === "jobs") return branchJobs(path, codeAt, b, fail, ctx.follow);
   if (tab === "environment") return archivedDeliveries({ ...ctx, at: codeAt }, b);
   // A head whose commit can't be read any more leaves the overview to the notice, which names it.
   const commit = await api("GET", path + "/commits/" + b.head).catch(() => null);
-  const head = [descriptionCard(path, b, can, false), ...commit ? [commitAnnotations(path, commit, nobody, { at }), commitReviews(path, commit, nobody, fail, { at })] : []];
+  const head = [descriptionCard(b), ...commit ? [commitAnnotations(path, commit, nobody, { at }), commitReviews(path, commit, nobody, fail, { at })] : []];
   return can("repo.manage") ? [...head, deleteCard(ctx, b)] : head;
 }
 

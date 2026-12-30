@@ -34,15 +34,8 @@ export function queueStanding(b) {
 // A viewer who may not read its auto-merge, a visitor, sees it Ready.
 export const shownStatus = (b) => (b.status === "ready" && b.autoMerge && b.autoMerge.queue ? "queued" : b.status);
 
-// queueNext says what the merge queue does next with a Ready branch b: it tests b now, as which candidate, or merges
-// it when its turn comes, from which place. If b isn't in the queue, the sentence asks to add it.
-export function queueNext(b) {
-  const standing = queueStanding(b);
-  const queue = b.autoMerge && b.autoMerge.queue;
-  if (standing === "tested") return "The queue is testing it with " + b.base + " now, as " + candidateWords(queue.candidate) + ".";
-  if (standing === "queued") return "It is " + ordinal(queue.position) + " in the queue and merges when its turn comes.";
-  return standing ? "The merge queue merges it when its turn comes." : "Add it to the merge queue to merge it.";
-}
+// mayMerge is whether the viewer may merge b into its base, once it is Ready: with repo.merge, while it isn't merged.
+export const mayMerge = (b, can) => Boolean(b.base) && b.status !== "merged" && can("repo.merge");
 
 // ejectedWhy says why the queue ejected a branch, from its autoMergeEnded. It names the required annotation that failed
 // on the candidate. Without one, it says what the API's message says, such as a conflict with the base or the timeout.

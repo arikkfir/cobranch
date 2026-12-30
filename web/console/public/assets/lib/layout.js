@@ -146,10 +146,11 @@ function takeFocus() {
 
 // trailOf draws crumbs, each { label, href, code, beside }, the last with a copyButton when it has one (crumbTrail), and at
 // the end of their line the last one's tools, where it has any: what changes which page of its kind shows, such as the
-// branch whose files do. A phone shows the tools alone, since its header has the way back.
+// branch whose files do. A phone shows the tools alone, since its header has the way back. A last crumb with isTitled is
+// left out: the page's own title names it.
 function trailOf(crumbs) {
-  const { copyButton, tools } = crumbs.at(-1) ?? {};
-  return [crumbTrail(crumbs, { copyButton }), tools ? h("div", { class: "app-crumbs-tools" }, tools) : null].filter(Boolean);
+  const { copyButton, tools, isTitled } = crumbs.at(-1) ?? {};
+  return [crumbTrail(isTitled ? crumbs.slice(0, -1) : crumbs, { copyButton, endsAtPage: !isTitled }), tools ? h("div", { class: "app-crumbs-tools" }, tools) : null].filter(Boolean);
 }
 
 // nameWindow names the browser's tab after the last of the latest page's crumbs.
@@ -176,7 +177,8 @@ export const nameCrumb = (main, last) => recrumb(main, [...(latest?.crumbs ?? []
 
 // frame draws the shell for a page and answers the element the page draws into: the island of org, where the viewer acts
 // with can, or of no organization when org is null; the breadcrumbs, each { label, href, code }, the last the page shown,
-// whose trailHidden says that they name the browser's tab and a phone's way back alone, under a title that says as much;
+// whose trailHidden says that they name the browser's tab and a phone's way back alone, under a title that says as much,
+// and whose isTitled says it of that last one alone, so that the others still lead up from the page;
 // the heading above the page, when its group of pages has one (pageHeading); and its conversation's subject, as a page's
 // module names it (lib/conversationhost.js). A preview's page says so under its header, or over the page when it has none.
 export function frame({ org, can, crumbs, subject, head }) {

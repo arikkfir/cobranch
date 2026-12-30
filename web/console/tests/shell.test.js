@@ -283,6 +283,8 @@ test("the crumbs lead to each page above this one, which is the last", async (t)
     { name: "a step whose name is code, and one with no page of its own", steps: [{ label: "api", href: "/acme/api", code: true }, { label: "Branches" }, { label: "main", code: true }],
       markup: '<li><a class="crumbs-step crumbs-code" href="/acme/api" data-nav="">api</a></li><li><span class="crumbs-step">Branches</span></li><li aria-current="page"><span class="crumbs-step crumbs-code">main</span></li>' },
     { name: "with a button that copies the last", steps: [{ label: "KF-42", code: true }], options: { copyButton: "Copy" }, markup: '<li aria-current="page"><span class="crumbs-step crumbs-code">KF-42</span><span class="crumbs-copy">Copy</span></li>' },
+    { name: "above a page whose title names it", steps: [{ label: "Acme", href: "/acme" }, { label: "api", href: "/acme/api", code: true }], options: { endsAtPage: false },
+      markup: '<li><a class="crumbs-step" href="/acme" data-nav="">Acme</a></li><li><a class="crumbs-step crumbs-code" href="/acme/api" data-nav="">api</a></li>' },
   ];
   for (const { name, steps, options, markup } of cases) await t.test(name, () => assert.equal(crumbTrail(steps, options).outerHTML, `<nav class="crumbs" aria-label="Breadcrumb"><ol>${markup}</ol></nav>`));
 });

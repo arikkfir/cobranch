@@ -30,7 +30,3 @@
 @media screen and (max-width: 767px) {
   .runs-filters > .filters-search { max-width: none; }
 }
-
-/* A branch's Jobs tab: a card per push, a job its head starts by hand in a row of the Annotation row's box around an
-   XS button, a head nothing ran on in a line, and the link that opens the earlier pushes. */
-.earlier-pushes { font: var(--text-small-regular); }

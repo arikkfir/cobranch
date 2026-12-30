@@ -33,7 +33,7 @@ const respond = (body) => (body instanceof Error ? { status: body.status ?? 503,
 globalThis.fetch = async (url, { method = "GET", body } = {}) => {
   const { pathname, search } = new URL(url, "https://console.test"), named = Object.keys(api.answers).filter((path) => pathname.endsWith(path)).sort((a, b) => a.length - b.length).at(-1);
   if (method === "GET") api.reads.push(pathname + search);
-  else api.sent.push({ path: pathname, body: JSON.parse(body) });
+  else api.sent.push({ path: pathname, body: body && JSON.parse(body) });
   if (named) return respond(api.answers[named]);
   if (!pathname.endsWith("/viewed")) return method === "GET" ? new Promise(() => {}) : respond({});
   if (method === "PATCH") for (const [path, mark] of Object.entries(JSON.parse(body).files)) { if (mark) api.marks[path] = mark; else delete api.marks[path]; }
@@ -93,7 +93,7 @@ export async function reviewPage(files, { b = branchOf(), viewer = noa, allowed 
 }
 
 // readingOf is what a test reads and presses of page.
-function readingOf(page) {
+export function readingOf(page) {
   const wordsOf = (el) => el.getAttribute("aria-label") || el.textContent;
   const button = (words) => page.querySelectorAll("button, a.button").find((one) => !one.closest("[hidden]") && wordsOf(one) === words);
   const rows = () => page.querySelectorAll(".changed-file");

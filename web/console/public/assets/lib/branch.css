@@ -1,0 +1,98 @@
+/* A branch's page (lib/branch.js), as the Branches page of the design's Figma file draws it: its name and what it is for, how
+   it stands over its stops, and the part of the stop that shows. main's page has several parts, one under another. */
+.branch-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-32); container: branch-page / inline-size; }
+.branch-top { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); }
+/* What can be done with the branch stands at the end of the breadcrumbs' line, whose words it is centred on, and where there
+   is no room for that, under the name. */
+.branch-tools { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-10); }
+@container branch-page (min-width: 640px) {
+  .branch-tools { position: absolute; right: 0; bottom: calc(100% + var(--space-4)); }
+}
+.branch-number { color: var(--color-fg-subtle); font: var(--text-code-heading-regular); }
+.branch-copy, .branch-status { display: flex; }
+.branch-text { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+.branch-text-lead { max-width: 720px; margin: 0; color: var(--color-fg-muted); font: var(--text-lead-regular); overflow-wrap: anywhere; }
+.branch-text-lead code { font: var(--text-code-lead-regular); }
+.branch-text-foot { display: flex; gap: var(--space-4); margin-left: calc(-1 * var(--space-8)); }
+.branch-facts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-10); min-width: 0; margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
+.branch-purpose { overflow-wrap: anywhere; }
+.branch-facts-dot, .branch-part-of { color: var(--color-fg-subtle); }
+/* A commit that the words name leads to its page, as quietly as its row in a list does. */
+.branch-purpose > code > a, .push-title > a, .branch-reviewer-when > code > a { color: inherit; font: inherit; text-decoration: none; }
+:is(.branch-purpose > code, .push-title, .branch-reviewer-when > code) > a:hover { text-decoration: underline; }
+.branch-issue { display: flex; align-items: center; gap: var(--space-6); min-width: 0; max-width: 100%; box-sizing: border-box; padding: var(--space-4) var(--space-12) var(--space-4) var(--space-8); border-radius: var(--radius-full); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); color: var(--color-fg-default); font: var(--text-small-regular); text-decoration: none; }
+.branch-issue:hover > .branch-issue-key { text-decoration: underline; }
+.branch-issue:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+.branch-issue-key { flex: none; font: var(--text-code-small-medium); }
+.branch-issue-title { max-width: 420px; overflow: hidden; color: var(--color-fg-muted); text-overflow: ellipsis; white-space: nowrap; }
+
+/* How it stands, over its stops. */
+.branch-way { gap: var(--space-24); padding: var(--space-24) var(--space-28); overflow: visible; }
+/* The first stop stands under the sentence's first letter, and what marks the one that shows sticks out before it. */
+.branch-way > :last-child { margin-left: calc(-1 * var(--space-10)); }
+.branch-way-words { margin: 0; color: var(--color-fg-muted); font: var(--text-lead-medium); overflow-wrap: anywhere; }
+.branch-way-words > strong { color: var(--tone-fg, var(--color-fg-default)); font: var(--text-lead-semibold); }
+.branch-way-words code { font: var(--text-code-lead-regular); }
+
+/* A part of the page: its title, with how it stands beside it and what can be done with it at the end, over what it holds. */
+.branch-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); }
+.branch-part-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-4) var(--space-12); min-width: 0; }
+.branch-part-note { margin: 0; color: var(--color-fg-subtle); font: var(--text-body-regular); overflow-wrap: anywhere; }
+.branch-part-note code { font: var(--text-code-regular); }
+.branch-part-tool { align-self: center; margin-left: auto; }
+.branch-note { max-width: 640px; margin: 0; color: var(--color-fg-muted); font: var(--text-body-large-regular); overflow-wrap: anywhere; }
+.branch-fold, .branch-fold-held { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-24); }
+.branch-fold-held[hidden] { display: none; }
+.branch-fold > button { justify-self: start; }
+
+.branch-commits { padding: var(--space-8); }
+
+/* One push of a branch, under those that came after it. */
+.push { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-10); }
+.push-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-4) var(--space-10); }
+.push-title { margin: 0; font: var(--text-code-large-bold); }
+.push-note { margin: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); }
+
+/* Who reviews it: a row each, and the review that holds its merge, larger, with the comments that it left open. */
+.branch-reviewers { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); margin: 0; padding: var(--space-8); list-style: none; }
+.branch-reviewer { display: flex; align-items: flex-start; gap: var(--space-12); min-width: 0; padding: var(--space-10) var(--space-8); }
+.branch-reviewer-words { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; min-height: var(--space-32); align-content: center; }
+.branch-reviewer-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); min-width: 0; font: var(--text-body-semibold); }
+.branch-reviewer-when { color: var(--color-fg-subtle); font: var(--text-small-regular); }
+.branch-reviewer-when > code { font: var(--text-code-small-regular); }
+.branch-reviewer-says { margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
+.branch-reviewer-words .branch-text-lead { color: var(--color-fg-default); font: var(--text-body-regular); }
+.branch-reviewer-words .branch-text-lead code { font: var(--text-code-regular); }
+.branch-reviewer-ends { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-8); min-height: var(--space-32); }
+.branch-holding { gap: var(--space-20); padding: var(--space-20) var(--space-24); }
+.branch-holding > .branch-reviewer { padding: 0; }
+.branch-holding .branch-reviewer-words .branch-text-lead { font: var(--text-body-large-regular); }
+.branch-comment { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-14); padding-top: var(--space-20); border-top: 1px solid var(--color-border-default); }
+.branch-comment-on { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); }
+.branch-comment-on > code { min-width: 0; color: var(--color-fg-default); font: var(--text-code-small-medium); overflow-wrap: anywhere; }
+.branch-comment-on > button { margin-left: auto; }
+
+@container branch-page (max-width: 639px) {
+  .branch-tools { justify-content: stretch; }
+  .branch-tools > :is(button, a):not([aria-haspopup]) { flex: 1; }
+  .branch-reviewer { flex-wrap: wrap; }
+  .branch-reviewer-words { flex-basis: calc(100% - var(--space-48)); }
+  .branch-reviewer-ends { justify-content: flex-start; margin-left: calc(var(--space-32) + var(--space-12)); }
+}
+@media screen and (max-width: 767px) {
+  .branch-page { gap: var(--space-24); }
+  .branch-top { gap: var(--space-24); }
+  .branch-facts-dot { display: none; }
+  .branch-number { font: var(--text-code-large-regular); }
+  .branch-number, .branch-status { order: -1; }
+  .branch-copy { margin-left: auto; }
+  .branch-text-lead { font: var(--text-body-large-regular); }
+  .branch-text-lead code { font: var(--text-code-regular); }
+  .branch-way { padding: var(--space-16); }
+  .branch-way > :last-child { margin-left: 0; }
+  .branch-way-words { font: var(--text-body-large-medium); }
+  .branch-way-words > strong { font: var(--text-body-large-semibold); }
+  .branch-way-words code { font: var(--text-code-regular); }
+  .branch-part-note, .branch-part-tool { flex: 1 0 100%; margin-left: 0; }
+  .branch-holding { padding: var(--space-16); }
+}
