@@ -2028,6 +2028,29 @@ type LabelPatch struct {
 	Description *string     `json:"description,omitempty"`
 }
 
+// A programming language, and how much is written in it.
+type Language struct {
+	// Its name, such as Go or JavaScript.
+	Name string `json:"name"`
+	// The bytes of the files written in it.
+	Bytes int64 `json:"bytes"`
+}
+
+// A repository's newest tag.
+type LatestTag struct {
+	Name string `json:"name"`
+	// The date of an annotated tag, else its commit's.
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+// A license that a file at a repository's root holds.
+type License struct {
+	// The file, such as LICENSE.
+	Path string `json:"path"`
+	// The license's SPDX identifier, such as MIT; null when Cobranch doesn't recognize the file's text.
+	SpdxID *string `json:"spdxID,omitempty"`
+}
+
 // The environments that follow a branch's base, where its merge runs. NOT_STARTED until it merges, it is then RUNNING until each of them held the merge, WAITING while a member paused one that doesn't, FAILED when a delivery to one gave up or its workloads fail, and DONE from then on. It is SKIPPED when no environment follows its base.
 type LiveStop struct {
 	State        StopState          `json:"state"`
@@ -3356,6 +3379,22 @@ type RepositoryAccess struct {
 	Grants []*RepositoryGrant `json:"grants"`
 }
 
+// What the code of a repository's main says of itself. Cobranch works it out soon after each push.
+type RepositoryFacts struct {
+	// The commit of main it was worked out at.
+	Commit string `json:"commit"`
+	// The programming languages main is written in, the one with the most bytes first, without prose, data and generated files.
+	Languages []*Language `json:"languages"`
+	// What the license files at main's root hold, by path; empty without such a file.
+	Licenses []*License `json:"licenses"`
+	// The commits main's history holds, merges included.
+	CommitCount int64 `json:"commitCount"`
+	// When the first of them was written, as it says itself.
+	FirstCommitAt time.Time `json:"firstCommitAt"`
+	// The repository's newest tag; null without tags.
+	LatestTag *LatestTag `json:"latestTag,omitempty"`
+}
+
 // A role that reaches a repository, with the permissions it gives there.
 type RepositoryGrant struct {
 	Role *Role `json:"role"`
@@ -3435,6 +3474,8 @@ type RepositoryStatistics struct {
 	Agents *CommitAuthors `json:"agents"`
 	// The size of its Git data now, in bytes.
 	GitDataBytes int64 `json:"gitDataBytes"`
+	// What its code says of itself now, whatever the period; null before Cobranch first worked it out, as for a repository without commits.
+	Facts *RepositoryFacts `json:"facts,omitempty"`
 }
 
 // A repository summed up for its organization's list, which alone answers it.

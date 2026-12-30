@@ -66,7 +66,10 @@ func onFigures(document func(*orgFixture) string) func(*orgFixture) string {
 				{ID: uuid.New(), Target: target("production"), Commit: main, HeldSince: &since, Health: code.Healthy,
 					Delivery: &overview.MainDelivery{Number: 28, Kind: code.DeliverCommit, State: code.DeliverySucceeded, Commit: main, EndedAt: &since}}}}}
 		f.overviewStore.Statistics[f.website.ID] = overview.RepositoryStatistics{MergedBranchCount: 31, PushToLive: &pushToLive, GitDataBytes: 84 << 20,
-			Runs: overview.Outcomes{SuccessCount: 1053, FailureCount: 67}, Deliveries: overview.Outcomes{SuccessCount: 27, FailureCount: 1}}
+			Runs: overview.Outcomes{SuccessCount: 1053, FailureCount: 67}, Deliveries: overview.Outcomes{SuccessCount: 27, FailureCount: 1},
+			Facts: &code.RepositoryFacts{Commit: main, Languages: []code.Language{{Name: "Go", Bytes: 7100}, {Name: "SQL", Bytes: 800}},
+				Licenses: []code.License{{Path: "COPYING"}, {Path: "LICENSE", SPDXID: "MIT"}}, History: code.History{CommitCount: 1284, FirstCommitAt: since},
+				LatestTag: &code.LatestTag{Name: "v0.0.2", CreatedAt: since}}}
 		day := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
 		f.overviewStore.Authors[f.website.ID] = []overview.AuthorDay{
 			{Date: day, Key: "olivia", Kind: auth.KindUser, Principal: &code.Principal{ID: f.olivia.User.ID, DisplayName: "Olivia"}, CommitCount: 3, LatestAt: day},
@@ -96,7 +99,8 @@ func TestRepositoryStatisticsQueries(t *testing.T) {
 	ask := func(args string) func(*orgFixture) string {
 		return ofAcme(`repository(slug: "website") { statistics` + args + ` { from to zone mergedBranchCount pushToLiveSeconds runs { successCount failureCount } ` +
 			`deliveries { successCount failureCount } days { date peopleCommitCount agentCommitCount automationCommitCount } ` +
-			`people { count latest { displayName } } agents { count latest { displayName } } gitDataBytes } }`)
+			`people { count latest { displayName } } agents { count latest { displayName } } gitDataBytes ` +
+			`facts { commit languages { name bytes } licenses { path spdxID } commitCount firstCommitAt latestTag { name createdAt } } } }`)
 	}
 	days := `(from: "2026-11-01", to: "2026-11-02", zone: "Asia/Jerusalem")`
 	runOrgCases(t, []orgCase{
@@ -105,8 +109,11 @@ func TestRepositoryStatisticsQueries(t *testing.T) {
 				`"runs":{"successCount":1053,"failureCount":67},"deliveries":{"successCount":27,"failureCount":1}`,
 				`"days":[{"date":"2026-11-01","peopleCommitCount":0,"agentCommitCount":0,"automationCommitCount":0},` +
 					`{"date":"2026-11-02","peopleCommitCount":3,"agentCommitCount":2,"automationCommitCount":0}]`,
-				`"people":{"count":1,"latest":[{"displayName":"Olivia"}]},"agents":{"count":1,"latest":[{"displayName":"Scout"}]},"gitDataBytes":88080384`}},
-		{name: "with nothing in it", viewer: olivia, document: ask(days), want: []string{`"mergedBranchCount":0,"pushToLiveSeconds":null`, `"people":{"count":0,"latest":[]}`}},
+				`"people":{"count":1,"latest":[{"displayName":"Olivia"}]},"agents":{"count":1,"latest":[{"displayName":"Scout"}]},"gitDataBytes":88080384`,
+				`"facts":{"commit":"` + strings.Repeat("c", 40) + `","languages":[{"name":"Go","bytes":7100},{"name":"SQL","bytes":800}],` +
+					`"licenses":[{"path":"COPYING","spdxID":null},{"path":"LICENSE","spdxID":"MIT"}],"commitCount":1284,` +
+					`"firstCommitAt":"2026-11-02T14:20:00Z","latestTag":{"name":"v0.0.2","createdAt":"2026-11-02T14:20:00Z"}}`}},
+		{name: "with nothing in it", viewer: olivia, document: ask(days), want: []string{`"mergedBranchCount":0,"pushToLiveSeconds":null`, `"people":{"count":0,"latest":[]}`, `"facts":null`}},
 		{name: "a period longer than a quarter", viewer: olivia, document: ask(`(from: "2026-08-01", to: "2026-12-01")`), wantCode: "BAD_USER_INPUT",
 			wantReason: "overview.period_invalid"},
 		{name: "as an outsider", viewer: nia, document: ask(days), want: []string{`"organization":null`}},

@@ -223,6 +223,9 @@ a.meter:hover .meter-label { text-decoration: underline; }
 .meter-value { flex: none; color: var(--color-fg-subtle); font: var(--text-small-regular); font-variant-numeric: tabular-nums; }
 .meter-amount { color: var(--color-fg-default); font: var(--text-small-semibold); font-variant-numeric: tabular-nums; }
 .meter-track { display: block; overflow: hidden; height: var(--space-6); border-radius: var(--radius-full); background: var(--fill-bg, var(--color-bg-sunken)); }
+.meter-low { gap: var(--space-4); }
+.meter-low .meter-label { color: var(--color-fg-default); }
+.meter-low > .meter-track { height: var(--space-4); }
 .meter-bar { display: block; height: 100%; border-radius: var(--radius-full); background: var(--tone-solid); }
 /* Meter Kind=Share: a 100px track, or one that fills what its words leave of the width, and the words beside it. */
 .meter-share { display: flex; align-items: center; gap: var(--space-10); min-width: 0; }
