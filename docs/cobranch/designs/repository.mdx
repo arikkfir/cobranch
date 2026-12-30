@@ -110,7 +110,7 @@ Cobranch is a product of its own, not part of the Kfirs hub ([the product](./pro
 
 ## Continuous integration
 
-`/cobranch.yaml` declares the jobs, and `ci/` holds the scripts they run ([jobs](./jobs.mdx)). A push to any branch but `main` runs eleven jobs, each in a pod of its own, whose steps are its init containers, in order: ten side by side, and `test-console` once `images` ends. `main` requires ten of them, one approval and a linked issue, and a branch reaches it only through the [merge queue](./merge-queue.mdx), which runs them again on its candidate.
+`/cobranch.yaml` declares the jobs, and `ci/` holds the scripts they run ([jobs](./jobs.mdx)). A push to any branch but `main` has eleven jobs, of which it runs those that read a file the branch changes ([paths](./jobs.mdx#paths)). Each runs in a pod of its own, whose steps are its init containers, in order: side by side, but for `test-console`, which starts once `images` ends. `main` requires ten of them, one approval and a linked issue, and a branch reaches it only through the [merge queue](./merge-queue.mdx), which runs them again on its candidate.
 
 | Job | What it does |
 | --- | --- |
