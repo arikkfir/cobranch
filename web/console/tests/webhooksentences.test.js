@@ -22,6 +22,7 @@ test("a webhook says what it hears", async (t) => {
     { name: "what can't start alone", events: ["run.stalled", "delivery.stalled", "task.stalled"], want: "Jobs, deliveries and tasks that can’t start" },
     { name: "what ends, and what can't start", events: ["run.ended", "delivery.ended", "delivery.stalled"], want: "Jobs and deliveries, plus deliveries that can’t start" },
     { name: "a kind that the Console doesn't know yet", events: ["branch.renamed", "push"], want: "Pushes and branch.renamed" },
+    { name: "everything, and a kind that the Console doesn't know yet", events: [...every, "branch.renamed"], want: "Everything, plus branch.renamed" },
     { name: "branches and issues that it is about", events: ["review.submitted", "message.posted"], branches: ["live-3", "release/2.4"], issues: [12], want: "Reviews and messages, about live-3, release/2.4 and ACME-12 alone" },
     { name: "issues of an organization without a key", events: ["issue.changed"], issues: [12, 31], issueKey: "", want: "Issues, about #12 and #31 alone" },
   ];

@@ -25,10 +25,11 @@ export const isKnown = (kind) => kinds.some((known) => known.kind === kind);
 // heardWords are what the events of a webhook are, in the order of kinds: those that end or change, and one that the Console
 // doesn't know yet by its API name, plus what can't start.
 function heardWords(events) {
-  const heard = kinds.filter(({ kind }) => events.includes(kind));
-  if (heard.length === kinds.length) return "everything";
-  const unstarted = heard.flatMap((k) => k.unstarted ?? []), told = [...heard.flatMap((k) => k.heard ?? []), ...events.filter((kind) => !isKnown(kind))];
-  return [andList(told), unstarted.length ? andList(unstarted) + " that can’t start" : ""].filter(Boolean).join(", plus ");
+  const heard = kinds.filter(({ kind }) => events.includes(kind)), unknown = events.filter((kind) => !isKnown(kind));
+  const unstarted = heard.flatMap((k) => k.unstarted ?? []);
+  const told = heard.length === kinds.length ? ["everything", andList(unknown)]
+    : [andList([...heard.flatMap((k) => k.heard ?? []), ...unknown]), unstarted.length ? andList(unstarted) + " that can’t start" : ""];
+  return told.filter(Boolean).join(", plus ");
 }
 
 // hearsWords says what webhook w hears: its events, and the branches and issues that they are about where it watches any, an
