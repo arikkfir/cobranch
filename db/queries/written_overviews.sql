@@ -20,7 +20,7 @@ WITH defaults AS (
     LEFT JOIN written_overviews w ON w.repo_id = r.id
     WHERE r.deleting_at IS NULL AND (w.claimed_until IS NULL OR w.claimed_until < now())
       AND CASE WHEN d.model IS NULL THEN w.body <> '' AND w.sha <> m.sha
-          ELSE w.repo_id IS NULL OR w.sha <> m.sha OR w.model <> d.model OR w.version <> @version OR (w.pending AND w.ask_after < now()) END
+          ELSE w.repo_id IS NULL OR w.sha <> m.sha OR w.model <> d.model OR w.version <> @version OR (w.pending AND coalesce(w.ask_after, '-infinity') < now()) END
     ORDER BY coalesce(w.body <> '' AND w.sha <> m.sha, false) DESC, r.id
     LIMIT 1
 ), claimed AS (

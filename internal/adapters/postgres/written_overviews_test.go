@@ -199,7 +199,7 @@ func TestCodeStoreOverviewFacts(t *testing.T) {
 
 // TestCodeStoreOverviewTurnedOffMeanwhile turns the overviews off after website was claimed and before its look is
 // recorded, in a transaction that doesn't see the claim's row, as when the claim began first: the look isn't kept, and
-// website is due once they are turned on again.
+// website is due once they are turned on again. So it is when the look found them off, and is recorded once they are on.
 func TestCodeStoreOverviewTurnedOffMeanwhile(t *testing.T) {
 	t.Parallel()
 	f := newOverviewsFixture(t)
@@ -232,6 +232,12 @@ func TestCodeStoreOverviewTurnedOffMeanwhile(t *testing.T) {
 	if err := f.c.DeferOverview(ctx, due, -time.Second); err != nil { // the claim ran out
 		t.Fatal(err)
 	}
+	wantOverviewDue(ctx, t, f, overviewVersion, &due)
+	foundOff := code.OverviewLook{Needed: true, Pending: true}
+	if err := f.c.SetOverview(ctx, due, overviewVersion, foundOff); err != nil {
+		t.Fatal(err)
+	}
+	due.LastModel, due.Last = due.Model, foundOff
 	wantOverviewDue(ctx, t, f, overviewVersion, &due)
 }
 

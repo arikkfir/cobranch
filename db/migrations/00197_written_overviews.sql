@@ -23,7 +23,8 @@ CREATE TABLE written_overviews (
     -- When and why the last try wrote nothing; both null once one did.
     failed_at timestamptz,
     failure_reason text CHECK (failure_reason IN ('key_missing', 'key_refused', 'provider_failed', 'answer_unusable')),
-    -- The model isn't asked again before ask_after. Pending says that it is to be then, though nothing else changes.
+    -- The model isn't asked again before ask_after, null for at once. Pending says that it is to be then, though nothing
+    -- else changes.
     ask_after timestamptz,
     pending boolean NOT NULL DEFAULT false,
     -- Until when nobody else looks at the repository: one Git server does, or doing so failed.
