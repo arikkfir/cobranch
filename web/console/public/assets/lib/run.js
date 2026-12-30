@@ -212,10 +212,11 @@ function logOf({ picked, logs, live, isWhole }) {
   return log?.text ? wholeLog(log.text, log.times, { startedAt: picked.startedAt, timed: showsTimes.on(), shownCount: picked.state === "failed" && !isWhole ? failedLineCount : Infinity }) : null;
 }
 
-// cardWords are what the card of the log of the step that is picked says of it now (logReader's say).
+// cardWords are what the card of the log of the step that is picked says of it now (logReader's say). The stream sends every
+// line of a run that the page follows, so a step without one there has logged nothing.
 function cardWords({ r, picked, logs, live }) {
-  const log = Array.isArray(logs) ? logs.find((l) => l.container === picked.name) : null;
-  return { meta: stepWords(picked), live: picked.state === "running" && (Boolean(live) || Boolean(log?.live)), note: noLog(r, picked, live ? [] : logs, log) };
+  const isRunning = picked.state === "running", log = live ? { live: isRunning } : Array.isArray(logs) ? logs.find((l) => l.container === picked.name) : null;
+  return { meta: stepWords(picked), live: isRunning && Boolean(log?.live), note: noLog(r, picked, logs, log) };
 }
 
 // fixNotice offers an agent for what failed, to someone who may ask one: a run of a job of its own on a branch that lives, which

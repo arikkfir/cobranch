@@ -58,7 +58,8 @@ test("a run's stops", async (t) => {
   const waits = [
     { name: "a wait that is over", r: run("succeeded"), want: ["done", "Its wait is over", "10 s"] },
     { name: "a wait that a cancel ended", r: run("cancelled", { startedAt: undefined, stepsStartedAt: undefined }), want: ["done", "Its wait is over", "1 min 15 s"] },
-    { name: "a wait for its turn", r: run("queued"), want: ["now", "Waits its turn", "for 5 min 00 s"] },
+    { name: "a wait for its turn", r: run("queued"), want: ["now", "Waits for its turn", "for 5 min 00 s"] },
+    { name: "a wait for its pod", r: run("running"), want: ["now", "Waits for its pod", "for 5 min 00 s"] },
     { name: "a wait for its viewer", r: run("waiting"), mayStart: true, want: ["needs-you", "Waits for you", "for 5 min 00 s"] },
     { name: "a wait for someone else", r: run("waiting"), want: ["now", "Waits for a member", "for 5 min 00 s"] },
     { name: "a wait that needs someone", r: run("queued", { startProblem: { stalled: true, since: ago(600), reason: "no room" } }), want: ["needs-you", "It can't start", "for 5 min 00 s", "triangle-alert"] },
@@ -122,12 +123,18 @@ test("how a job's last runs went", async (t) => {
     { name: "all passed", runs: on("main", "succeeded", "succeeded", "running"), want: "All of them passed." },
     { name: "the only one failed", runs: on("feature/a", "failed"), want: "It failed." },
     { name: "all failed", runs: on("main", "failed", "failed"), want: "All of them failed." },
-    { name: "some failed", runs: [...on("main", "failed"), ...on("feature/b", "failed", "succeeded", "succeeded", "cancelled")], want: "Two passed and two failed." },
+    { name: "some failed", runs: [...on("main", "failed"), ...on("feature/b", "failed", "succeeded", "succeeded")], want: "Two passed and two failed." },
+    { name: "the only one was cancelled", runs: on("main", "cancelled", "running"), want: "It was cancelled." },
+    { name: "all were cancelled", runs: on("main", "cancelled", "cancelled"), want: "All of them were cancelled." },
+    { name: "some passed and one was cancelled", runs: on("main", "cancelled", "succeeded", "succeeded"), want: "Two passed and one was cancelled." },
+    { name: "some went each way", runs: [...on("main", "failed", "cancelled", "cancelled"), ...on("feature/b", "succeeded")], want: "One passed, one failed and two were cancelled." },
     { name: "more than words count to", runs: [...on("main", "failed", "failed"), ...on("feature/b", ...Array(11).fill("succeeded"))], want: "11 passed and 2 failed." },
     { name: "only this branch's one run", runs: [...on("feature/a", "failed"), ...on("main", "succeeded")], want: "It fails on this branch only: its one run." },
     { name: "both runs of this branch", runs: [...on("feature/a", "failed", "failed"), ...on("main", "succeeded")], want: "It fails on this branch only: both of its runs." },
     { name: "every run of this branch", runs: [...on("feature/a", "failed", "failed", "failed"), ...on("main", "succeeded")], want: "It fails on this branch only: all three of its runs." },
     { name: "some runs of this branch", runs: [...on("feature/a", "failed", "succeeded"), ...on("main", "succeeded")], want: "It fails on this branch only: one of its two runs." },
+    { name: "a cancelled run of this branch", runs: [...on("feature/a", "failed", "cancelled"), ...on("main", "succeeded")], want: "It fails on this branch only: one of its two runs." },
+    { name: "a branch beside which nothing passed", runs: [...on("feature/a", "failed", "succeeded"), ...on("main", "cancelled")], want: "One passed, one failed and one was cancelled." },
   ];
   for (const { name, runs, want } of cases) await t.test(name, () => assert.equal(lastRunsWords(run("failed"), runs), want));
   assert.deepEqual([1, 14].map(lastRunsTitle), ["This job\u2019s only run", "This job\u2019s last 14 runs"]);

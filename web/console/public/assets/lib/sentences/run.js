@@ -64,9 +64,9 @@ export function stepStop(r, s) {
 
 // queuedStop is how r's wait shows as the first stop of its line: until r began, and how long it took.
 export function queuedStop(r, steps, mayStart) {
-  const over = began(r, steps) || r.endedAt;
+  const over = began(r, steps) || r.endedAt, waits = (state, what) => ({ state, says: "Waits for " + what });
   return { word: "Queued", ...(over ? { state: "done", says: "Its wait is over" } : cantStart(r) ? { state: "needs-you", glyph: "triangle-alert", says: "It can't start" }
-    : r.state === "waiting" ? { state: mayStart ? "needs-you" : "now", says: "Waits for " + (mayStart ? "you" : "a member") } : { state: "now", says: "Waits its turn" }),
+    : r.state === "waiting" ? waits(mayStart ? "needs-you" : "now", mayStart ? "you" : "a member") : waits("now", r.state === "running" ? "its pod" : "its turn")),
     note: (over ? "" : "for ") + waited(r, steps, spelledUnits) };
 }
 
@@ -108,21 +108,21 @@ function noTask(r) {
   return { glyph: "ban", title: "No task", text: "The run ended before it started one." };
 }
 
-// lastRunsTitle heads the strip of a job's last runs, count of them, and lastRunsWords say how they went: that those that
-// failed are all of the branch that r ran for, how many passed and failed, or that all did either.
+// lastRunsTitle heads the strip of a job's last runs, count of them, and lastRunsWords say how those that ended went: that
+// those that failed are all of the branch that r ran for, or how many passed, failed and were cancelled.
 export const lastRunsTitle = (count) => (count === 1 ? "This job\u2019s only run" : "This job\u2019s last " + count + " runs");
 export function lastRunsWords(r, runs) {
-  const passedCount = runs.filter(({ state }) => state === "succeeded").length, failed = runs.filter(({ state }) => state === "failed"), endedCount = passedCount + failed.length;
-  if (!endedCount) return "None of them ended yet.";
-  const own = runs.filter(({ ref, state }) => ref === r.ref && (state === "succeeded" || state === "failed")), ownFailedCount = own.filter(({ state }) => state === "failed").length;
-  if (r.state === "failed" && r.ref.startsWith("refs/heads/") && passedCount && ownFailedCount && failed.every(({ ref }) => ref === r.ref) && own.length < endedCount) {
+  const ended = runs.filter(({ state }) => !active.includes(state)), own = ended.filter(({ ref }) => ref === r.ref), of = (state, among = ended) => among.filter((one) => one.state === state);
+  if (!ended.length) return "None of them ended yet.";
+  const ownFailedCount = of("failed", own).length;
+  if (r.state === "failed" && r.ref.startsWith("refs/heads/") && ownFailedCount && ownFailedCount === of("failed").length && of("succeeded").length > of("succeeded", own).length) {
     return "It fails on this branch only: " + (ownFailedCount === own.length ? (own.length === 1 ? "its one run." : own.length === 2 ? "both of its runs." : "all " + inWords(own.length) + " of its runs.") : inWords(ownFailedCount) + " of its " + inWords(own.length) + " runs.");
   }
-  if (!failed.length) return endedCount === 1 ? "It passed." : "All of them passed.";
-  if (!passedCount) return endedCount === 1 ? "It failed." : "All of them failed.";
-  // Beside a count too large for words, the other is a figure too.
-  const said = (count) => (passedCount > 10 || failed.length > 10 ? String(count) : inWords(count));
-  return capitalized(said(passedCount)) + " passed and " + said(failed.length) + " failed.";
+  const were = (count) => (count === 1 ? "was cancelled" : "were cancelled"), counts = [[of("succeeded").length, () => "passed"], [of("failed").length, () => "failed"], [of("cancelled").length, were]].filter(([count]) => count);
+  if (counts.length === 1) return (ended.length === 1 ? "It " : "All of them ") + counts[0][1](ended.length) + ".";
+  // Beside a count too large for words, the others are figures too.
+  const parts = counts.map(([count, went]) => (counts.some(([one]) => one > 10) ? String(count) : inWords(count)) + " " + went(count));
+  return capitalized(parts.slice(0, -1).join(", ") + " and " + parts.at(-1)) + ".";
 }
 
 // outcomeWords are all that one of a job's last runs says in their strip.

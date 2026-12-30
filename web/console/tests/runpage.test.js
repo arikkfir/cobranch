@@ -180,6 +180,19 @@ test("a run that hasn't ended is followed in place", async () => {
   assert.ok(!asked.includes(path + "/runs/40/steps") && !asked.includes(path + "/runs/40/logs"), "its steps and its logs come from its stream alone");
 });
 
+test("a step without output of a run that is followed says so", async () => {
+  const cases = [{ picked: step("clone", "succeeded"), want: "It logged nothing." }, { picked: step("clone", "running"), want: "Nothing logged yet." }];
+  for (const { picked, want } of cases) {
+    const r = run("running");
+    answer(r);
+    streams["log-stream"] = event("state", r) + event("steps", { steps: [picked, step("test", "waiting")] });
+    const { el } = await shown();
+    await settled();
+    assert.deepEqual(words(el, ".log-card-name"), ["clone"]);
+    assert.ok(el.querySelector(".run-main").textContent.includes(want), el.querySelector(".run-main").textContent);
+  }
+});
+
 const agentRun = (state, more) => run(state, { definition: { name: "ci/test", kind: "agent", on: { push: {} }, permissions: [], agent: { name: "builder" } }, taskNumber: 12, stepsStartedAt: undefined, ...more });
 // answerTask has the API answer r, an agent's run, with its task in state and the transcript's one entry, which says text.
 function answerTask(r, state, text) {
