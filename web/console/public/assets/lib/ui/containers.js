@@ -228,10 +228,10 @@ export const rowAside = (content, { code = false, width, class: layoutClass, ...
 // rows, such as a flush list (listOf) or Side lines, under a small title, with an action at the title's end.
 export const sideSection = (title, action, ...content) => h("section", { class: "side-section" }, h("header", { class: "side-section-header" }, h("h2", { class: "side-section-title" }, title), action), content);
 
-// sideLines are Side lines, what a Side section's thing belongs with, a line each (sideLine): the icon that glyph names,
-// then words, cut where they don't fit, and end, such as what copies them. With byAgent the icon is in an agent's violet.
+// sideLines are Side lines, what a Side section's thing belongs with, a line each (sideLine): lead, the name of an icon or an
+// element, then words, cut where they don't fit, and end, such as what copies them. With byAgent the icon is in an agent's violet.
 export const sideLines = (lines) => h("ul", { class: "side-lines" }, lines);
-export const sideLine = (glyph, words, { end, byAgent = false } = {}) => h("li", { class: "side-line" + (byAgent ? " side-line-by-agent" : "") }, icon(glyph), h("span", { class: "side-line-words", ...cutLine }, words), end);
+export const sideLine = (lead, words, { end, byAgent = false } = {}) => h("li", { class: "side-line" + (byAgent ? " side-line-by-agent" : "") }, typeof lead === "string" ? icon(lead) : lead, h("span", { class: "side-line-words", ...cutLine }, words), end);
 
 // eventsOf is what happened to something, or around it, each an Event (eventRow), in the order given.
 export const eventsOf = (rows) => h("ol", { class: "events" }, rows);

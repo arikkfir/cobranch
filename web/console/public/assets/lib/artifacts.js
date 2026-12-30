@@ -2,6 +2,7 @@
 // it, as the design system names them. Their lists are drawn by lib/artifactlist.js, and one's own page by lib/artifact.js.
 
 import { api } from "./api.js";
+import { plural } from "./format.js";
 import { readTagged } from "./live.js";
 import { base, me } from "./state.js";
 
@@ -39,8 +40,9 @@ export const kinds = {
 export const formats = { "text/markdown": "Markdown", "image/svg+xml": "SVG", "text/html": "HTML" };
 
 // privateAudience is how a Status word says who reads an artifact that nobody reads past those it is shared with: a private
-// one is its owner's alone.
-export const privateAudience = (a) => isMine(a) ? ["neutral", "user", "Only you"] : ["neutral", "users", "Shared with you"];
+// one is its owner's alone, until they share it with others.
+export const privateAudience = (a) => !isMine(a) ? ["neutral", "users", "Shared with you"]
+  : a.grantCount > 1 ? ["neutral", "users", "You and " + plural(a.grantCount - 1, "other")] : ["neutral", "user", "Only you"];
 
 // isMine is whether an artifact is the viewer's own.
 export const isMine = (a) => !!me && !!a.owner && a.owner.id === me.id;

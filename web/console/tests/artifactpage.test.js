@@ -24,7 +24,8 @@ const web = { id: "web", slug: "web", visibility: "public", viewerPermissions: [
 const read = "artifacts.read", write = "artifacts.write", manage = "artifacts.manage";
 const design = { id: "a1", title: "The design", kind: "document", permissions: [read, write, manage], owner: noa, agent: builder, createdBy: builder, updatedBy: dana, createdAt: "2026-12-18T09:00:00Z", updatedAt: "2026-12-29T11:00:00Z",
   head: 1, version: 7, repository: { id: "web", slug: "web" }, branch: "feature/push", taskNumber: 4 };
-const nobody = { repositoryAccess: "none", organizationAccess: "none", publicAccess: "none", grants: [] };
+const nobody = { repositoryAccess: "none", organizationAccess: "none", publicAccess: "none", grants: [{ principalID: "noa", displayName: "Noa Levi", username: "noa", role: "owner", kind: "user" }], memberCount: 1, agentCount: 0 };
+const checkout = { number: 42, identifier: "ACME-42", title: "Pay in `EUR`", status: "delivered" }, refunds = { number: 7, identifier: "ACME-7", title: "Refunds", status: "todo" };
 const versionOf = (number, attrs) => ({ number, note: "", mediaType: "text/markdown", body: "# Version " + number, html: "<h1>Version " + number + "</h1>", author: builder, createdAt: "2026-12-18T09:00:00Z", ...attrs });
 const path = "/orgs/acme/artifacts/a1";
 
@@ -102,6 +103,9 @@ test("the header says what it is, its version, who wrote it and who changed it l
     { name: "one version", want: ["Document", "Version 1", "Builder wrote it on Dec 18, 2026", "Dana Mor changed it 1 hour ago"] },
     { name: "never changed", attrs: { updatedAt: design.createdAt }, want: ["Document", "Version 1", "Builder wrote it on Dec 18, 2026"] },
     { name: "several versions, by a person", attrs: { kind: "report", agent: undefined, createdBy: noa, updatedAt: design.createdAt }, versions: [versionOf(1), versionOf(2)], want: ["Report", "Version 2 of 2", "Noa Levi wrote it on Dec 18, 2026"] },
+    { name: "for an issue", attrs: { issues: [checkout], updatedAt: design.createdAt }, want: ["Document", "Version 1", "Builder wrote it on Dec 18, 2026", "for ACME-42"] },
+    { name: "for several issues", attrs: { issues: [checkout, refunds, { ...refunds, number: 8 }] }, want: ["Document", "Version 1", "Builder wrote it on Dec 18, 2026", "for ACME-42 and two others", "Dana Mor changed it 1 hour ago"] },
+    { name: "for no issue that the viewer reads", attrs: { issues: [], updatedAt: design.createdAt }, want: ["Document", "Version 1", "Builder wrote it on Dec 18, 2026"] },
     { name: "whose writers are gone", attrs: { agent: undefined, createdBy: undefined, updatedBy: undefined }, want: ["Document", "Version 1", "Someone since gone wrote it on Dec 18, 2026", "Someone since gone changed it 1 hour ago"] },
   ];
   for (const { name, attrs, versions, want } of cases) {
@@ -178,14 +182,18 @@ test("a version is drawn as what it is, and nothing in it runs", async (t) => {
 });
 
 test("who sees it names each audience and each holder, and lets a manager stop sharing", async (t) => {
-  const grants = [{ principalID: "noa", displayName: "Noa Levi", username: "noa", role: "owner", kind: "user" }, { principalID: "dana", displayName: "Dana Mor", username: "dana", role: "editor", kind: "user" }];
+  const grants = [...nobody.grants, { principalID: "dana", displayName: "Dana Mor", username: "dana", role: "editor", kind: "user" }];
+  const sharedWithDana = { ...nobody, grants, memberCount: 2 }, byBuilder = { principalID: "builder", displayName: "Builder", role: "editor", kind: "agent" };
   const cases = [
     { name: "its owner alone", want: [["Noa Levi", "Nobody else sees it", "Owner"]] },
-    { name: "everyone, now", access: { ...nobody, publicAccess: "view", organizationAccess: "edit", repositoryAccess: "view" },
-      want: [["Everyone, signed in or not", "While web is public", "Can view"], ["Everyone in Acme", "", "Can edit"], ["Readers of web", "", "Can view"], ["Noa Levi", "", "Owner"]] },
+    { name: "everyone, now", access: { ...nobody, publicAccess: "view", organizationAccess: "edit", repositoryAccess: "view", memberCount: 6, agentCount: 1 },
+      want: [["Everyone, signed in or not", "While web is public", "Can view"], ["Everyone in Acme", "6 people and 1 agent", "Can edit"], ["Readers of web", "", "Can view"], ["Noa Levi", "", "Owner"]] },
+    { name: "its repository's readers", access: { ...nobody, repositoryAccess: "view" }, want: [["Readers of web", "1 person reads it", "Can view"], ["Noa Levi", "", "Owner"]] },
+    { name: "others, by neither an audience nor a role on it", access: { ...nobody, grants: [...grants, byBuilder], memberCount: 4, agentCount: 1 },
+      want: [["Noa Levi", "", "Owner"], ["Dana Mor", "", "Editor", "Stop sharing with Dana Mor"], ["Builder", "", "Editor", "Stop sharing with Builder"], ["Also 2 people", "By another role, or an issue it is on", ""]] },
     { name: "everyone, once its repository is public", access: { ...nobody, publicAccess: "view" }, repository: { ...web, visibility: "private" }, want: [["Everyone, signed in or not", "Once web is public", "Can view"], ["Noa Levi", "", "Owner"]] },
-    { name: "some it is shared with", access: { ...nobody, grants }, want: [["Noa Levi", "", "Owner"], ["Dana Mor", "", "Editor", "Stop sharing with Dana Mor"]] },
-    { name: "to whoever doesn't manage it", access: { ...nobody, grants }, permissions: [read, write], want: [["Noa Levi", "", "Owner"], ["Dana Mor", "", "Editor"]] },
+    { name: "some it is shared with", access: sharedWithDana, want: [["Noa Levi", "", "Owner"], ["Dana Mor", "", "Editor", "Stop sharing with Dana Mor"]] },
+    { name: "to whoever doesn't manage it", access: sharedWithDana, permissions: [read, write], want: [["Noa Levi", "", "Owner"], ["Dana Mor", "", "Editor"]] },
     { name: "to a visitor, who learns of nobody", org: visited, permissions: [read], want: [["Everyone, signed in or not", "", "Can view"]] },
   ];
   for (const { name, access, repository, permissions = design.permissions, org, want } of cases) {
@@ -196,7 +204,7 @@ test("who sees it names each audience and each holder, and lets a manager stop s
     });
   }
   await t.test("stopping", async () => {
-    const page = await opened({}, { access: { ...nobody, grants } });
+    const page = await opened({}, { access: sharedWithDana });
     answers[path + "/access/dana"] = {};
     answers[path + "/access"] = nobody;
     page.button("Stop sharing with Dana Mor").click();
@@ -204,7 +212,7 @@ test("who sees it names each audience and each holder, and lets a manager stop s
     assert.deepEqual([changes(), page.rows()], [[["DELETE", "/access/dana", undefined, null]], [["Noa Levi", "Nobody else sees it", "Owner"]]]);
   });
   await t.test("stopping, refused", async () => {
-    const page = await opened({}, { access: { ...nobody, grants } });
+    const page = await opened({}, { access: sharedWithDana });
     page.button("Stop sharing with Dana Mor").click();
     await settle();
     assert.deepEqual([page.main.querySelector(".notice").hidden, page.rows().length], [false, 2]);
@@ -214,6 +222,8 @@ test("who sees it names each audience and each holder, and lets a manager stop s
 test("what it belongs with leads where the viewer may go", async (t) => {
   const cases = [
     { name: "a branch, a repository and a task", want: [["feature/push", null], ["web", "/acme/web"], ["Task #4 of Builder", "/acme/agents/builder/tasks/4"]] },
+    { name: "issues, and a branch by its number", attrs: { issues: [checkout, refunds], branchNumber: 419, taskNumber: undefined },
+      want: [["ACME-42 Pay in EUR", "/acme/issues/ACME-42"], ["ACME-7 Refunds", "/acme/issues/ACME-7"], ["#419 feature/push", "/acme/web/419"], ["web", "/acme/web"]] },
     { name: "a repository that the viewer doesn't read", repository: null, attrs: { branch: undefined, taskNumber: undefined }, want: [["web", null]] },
     { name: "to a visitor, without the task", org: visited, want: [["feature/push", null], ["web", "/acme/web"]] },
     { name: "nothing", attrs: { branch: undefined, taskNumber: undefined, repository: undefined }, want: [] },

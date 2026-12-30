@@ -335,7 +335,7 @@ Choices beyond the principals design are collected under [Decisions](#decisions)
 
 - **No mail in this slice.** **Agreed:** an invitation names an email, and only a user who holds that email, verified, can accept it. The Console shows it to them at sign-in, and gives the inviter a link to send however they like; the link is no secret. Sending mail, and verifying emails by mail, come later.
 - **The inviter is checked twice.** **Agreed:** at the invitation and again at its acceptance, so someone who lost `org.members.manage` meanwhile adds nobody.
-- **The inviter is named.** Whoever reads an invitation, the invitee or a member manager, reads who made it: `invitedBy`, their name and username, for "Dan Cohen invited you". An invitation outlives an API key that made it, and names nobody then.
+- **The inviter is named.** Whoever reads an invitation, the invitee or a member manager, reads who made it: `invitedBy`, their name and username: "By Dan Cohen, as Developer" on the welcome page. An invitation outlives an API key that made it, and names nobody then.
 
 ### Join requests
 
