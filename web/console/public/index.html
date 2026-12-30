@@ -35,6 +35,7 @@
   <script type="application/json" id="console">{{ dict
     "restURL" (env "COBRANCH_REST_URL") "authURL" (env "COBRANCH_AUTH_URL") "consoleURL" (env "COBRANCH_CONSOLE_URL")
     "gitURL" (env "COBRANCH_GIT_URL") "gitSSHURL" (env "COBRANCH_GIT_SSH_URL") "release" (env "COBRANCH_RELEASE")
+    "donationLinks" (env "COBRANCH_DONATION_LINKS" | default "[]" | fromJson)
     "files" (dict "" (listFiles "/assets") "ui/" (listFiles "/assets/ui") "lib/" (listFiles "/assets/lib") "lib/ui/" (listFiles "/assets/lib/ui") "lib/sentences/" (listFiles "/assets/lib/sentences")
       "pages/" (listFiles "/assets/pages") "pages/settings/" (listFiles "/assets/pages/settings")
       "pages/org/" (listFiles "/assets/pages/org") "pages/repo/" (listFiles "/assets/pages/repo")

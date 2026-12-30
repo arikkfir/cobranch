@@ -66,6 +66,10 @@ test("a move wins over a menu of the island whose rows are still read", async ()
   ask.remove();
 });
 
+test("the island has no Donate where the installation has no way to donate", () => {
+  assert.equal(app.querySelector(".island .island-donate"), null);
+});
+
 test("the island, and what has it, stay as the page changes", () => {
   const island = app.querySelector(".island"), issues = island.querySelector('[href="/acme/issues"]');
   moveTo("/acme/issues");

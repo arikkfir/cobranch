@@ -79,6 +79,11 @@ const roomOf = (conversation) => (conversation ? h("div", { class: "island-room"
 // narrow island has its icon alone.
 export const islandSearch = (keyName, attrs) => ghostButton([h("span", { class: "island-search-words" }, "Search"), key(keyName, { class: "island-search-words" })], { size: "s", glyph: "search", class: "island-search", "aria-label": "Search", ...attrs });
 
+// islandDonate is the island's Donate, whose menu holds links, the installation's ways to donate, each { name, note, url }: a
+// link to a tab of its own, with what note says of it. A narrow island has its heart alone.
+export const islandDonate = (links) => menuButton(ghostButton(h("span", { class: "island-donate-words" }, "Donate"), { size: "s", glyph: "heart", class: "island-donate", "aria-label": "Donate" }),
+  () => links.map(({ name, note, url }) => menuItem(name, { tail: note, href: url, target: "_blank", rel: "noopener" })), placeOpening);
+
 // placesIn answers what has el hold places, each by what link draws for it, and marks the one at currentHref, if any.
 function placesIn(el, link) {
   const showPlaces = standing(el);
@@ -97,11 +102,11 @@ function placesIn(el, link) {
 const divider = () => h("hr", { class: "island-divider" });
 
 // island is the Island: organization's name beside the mark, places, the one at currentHref the current one, search and
-// viewer. search is an islandSearch, which hides with its divider where there is nothing to find, and conversation is the button that opens the page's conversation, an Icon button of 36, which its page hides where there is
+// viewer. search is an islandSearch, which hides with its divider where there is nothing to find, donate an islandDonate, where the installation has ways to, and conversation is the button that opens the page's conversation, an Icon button of 36, which its page hides where there is
 // none; homeHref is where the mark leads.
-export function island({ homeHref, search, conversation, ...held }) {
+export function island({ homeHref, search, donate, conversation, ...held }) {
   const start = h("div", { class: "island-start" }), nav = h("nav", { class: "island-places", "aria-label": "Places" }), end = h("div", { class: "island-end" });
-  const el = h("header", { class: "island" }, start, divider(), nav, search ? [divider(), search] : null, roomOf(conversation), end);
+  const el = h("header", { class: "island" }, start, divider(), nav, search ? [divider(), search] : null, donate ?? null, roomOf(conversation), end);
   const showStart = standing(start), showPlaces = placesIn(nav, ({ name }, attrs) => ghostButton(name, { size: "m", ...attrs })), showEnd = standing(end);
   const show = ({ organization, places, currentHref, viewer }) => {
     const isSignedOut = Boolean(viewer.signInHref);
