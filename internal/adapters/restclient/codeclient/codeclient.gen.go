@@ -19,30 +19,6 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
-// Defines values for ArchiveCause.
-const (
-	ArchiveCauseInactive ArchiveCause = "inactive"
-	ArchiveCauseMerged   ArchiveCause = "merged"
-	ArchiveCausePush     ArchiveCause = "push"
-	ArchiveCauseRequest  ArchiveCause = "request"
-)
-
-// Valid indicates whether the value is a known member of the ArchiveCause enum.
-func (e ArchiveCause) Valid() bool {
-	switch e {
-	case ArchiveCauseInactive:
-		return true
-	case ArchiveCauseMerged:
-		return true
-	case ArchiveCausePush:
-		return true
-	case ArchiveCauseRequest:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for DiffLineKind.
 const (
 	DiffLineKindAdded   DiffLineKind = "added"
@@ -169,9 +145,6 @@ func (e GetBranchDiffParamsWhitespace) Valid() bool {
 	}
 }
 
-// ArchiveCause Why a branch was archived: someone asked Cobranch to (request), a client's push deleted its ref (push), or Cobranch archived it by the policy of main's /cobranch.yaml, for having merged at its head (merged) or for nobody having pushed to it, written in its conversation or reviewed its head for long enough (inactive).
-type ArchiveCause string
-
 // ArchivedBranch A branch whose ref was removed: out of Git, with the record of what it was kept. Its ID names it for good; its name is free for a new branch, which is another branch. A visitor reads it without its commit while no live branch or tag reaches its head.
 type ArchivedBranch struct {
 	// AheadCount How many commits it had that main lacked when it was archived; left out when no push worked it out.
@@ -188,7 +161,7 @@ type ArchivedBranch struct {
 	Base *string `json:"base,omitempty"`
 
 	// Cause Why a branch was archived: someone asked Cobranch to (request), a client's push deleted its ref (push), or Cobranch archived it by the policy of main's /cobranch.yaml, for having merged at its head (merged) or for nobody having pushed to it, written in its conversation or reviewed its head for long enough (inactive).
-	Cause ArchiveCause `json:"cause"`
+	Cause externalRef0.ArchiveCause `json:"cause"`
 
 	// Commit A commit a push brought, as the push recorded it. A branch's commit leaves it out while the branch's head is no commit a push recorded.
 	Commit    *externalRef0.Commit `json:"commit,omitempty"`

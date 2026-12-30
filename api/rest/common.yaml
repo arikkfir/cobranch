@@ -1151,6 +1151,13 @@ components:
         or by a fast-forward, which writes nothing, and which only a merge past the merge queue makes. Left out, a merge
         commit.
       enum: [merge, fast_forward]
+    ArchiveCause:
+      type: string
+      description: >-
+        Why a branch was archived: someone asked Cobranch to (request), a client's push deleted its ref (push), or
+        Cobranch archived it by the policy of main's /cobranch.yaml, for having merged at its head (merged) or for
+        nobody having pushed to it, written in its conversation or reviewed its head for long enough (inactive).
+      enum: [request, push, merged, inactive]
     ArchivePolicy:
       type: object
       description: >-
@@ -1722,6 +1729,130 @@ components:
           $ref: "#/components/schemas/BranchStage"
         stops:
           $ref: "#/components/schemas/BranchStops"
+    IssueRelationKind:
+      type: string
+      description: >-
+        How an issue relates to another, in its own words. related reads the same from both issues. The other issue
+        names blocks as blocked_by, and duplicates as duplicated_by.
+      enum: [related, blocks, blocked_by, duplicates, duplicated_by]
+    IssueChange:
+      type: object
+      description: A field a change changed, with its values as people read them, a labels' change their names by name, comma-separated; an epic's its identifier; a description's change names no values, and a repository's and an epic's only those the viewer reads.
+      required: [field]
+      properties:
+        field:
+          type: string
+          enum: [title, description, status, priority, estimate, assignee, repository, epic, labels]
+        from:
+          type: string
+        to:
+          type: string
+    IssueEventCause:
+      type: object
+      description: >-
+        What is behind an issue.changed that the branches made, or that an epic's issues made, and what happened to it;
+        absent on other events. A branch's repository and name are left out for a viewer who doesn't read the
+        repository, and an issue for a viewer who doesn't read the issue.
+      required: [event]
+      properties:
+        repository:
+          type: string
+          description: The branch's repository's slug.
+        branch:
+          type: string
+          description: The branch's name, without refs/heads/.
+        issue:
+          type: string
+          description: The identifier of the issue that moved its epic, such as ACME-42.
+        event:
+          type: string
+          description: >-
+            What happened to the branch: linked, unlinked or verb_changed for its link, or a change of its stage. pushed
+            is a merged branch that got new commits. reviewed, merged, delivered, archived and restored say what they
+            name. What happened to the issue: joined or left its epic, deleted or status_changed.
+          enum: [linked, unlinked, verb_changed, pushed, reviewed, merged, delivered, archived, restored, joined, left, deleted, status_changed]
+    IssueEventBranch:
+      type: object
+      description: >-
+        The branch an issue.branch_linked or issue.branch_unlinked names, and how. An issue.branch_linked records a new
+        link, or a change of a link's verb, which previousVerb then names. Its repository and name are left out for a
+        viewer who doesn't read the repository.
+      required: [origin]
+      properties:
+        repository:
+          type: string
+          description: Its repository's slug.
+        name:
+          type: string
+          description: Its name, without refs/heads/.
+        origin:
+          $ref: "#/components/schemas/LinkOrigin"
+        verb:
+          $ref: "#/components/schemas/LinkVerb"
+        previousVerb:
+          $ref: "#/components/schemas/LinkVerb"
+    IssueEventTask:
+      type: object
+      description: >-
+        The task an issue.task_started names, which its agent assignee started on it; the event is left out for a
+        viewer who doesn't read the task's repository, and for a visitor, who reads no agent's work.
+      required: [number]
+      properties:
+        number:
+          type: integer
+          format: int64
+          description: Its number in the organization's tasks.
+        branch:
+          type: string
+          description: The name of the branch it works on, without refs/heads/, once it has one.
+    IssueEventRelation:
+      type: object
+      description: >-
+        The relation an issue.relation_added or issue.relation_removed names, in the words of the event's issue, and the
+        other issue. The event is left out for a viewer who doesn't read the other issue. An issue deleted since shows
+        only to viewers who read every issue of the organization.
+      required: [kind, number, identifier, deleted]
+      properties:
+        kind:
+          $ref: "#/components/schemas/IssueRelationKind"
+        number:
+          type: integer
+          description: The other issue's number.
+        identifier:
+          type: string
+          description: The other issue's identifier, such as ACME-17.
+        deleted:
+          type: boolean
+          description: Whether the other issue was deleted since.
+    IssueEventArtifact:
+      type: object
+      description: >-
+        The artifact an issue.artifact_added, issue.artifact_opened, issue.artifact_closed or issue.artifact_removed
+        names. The event is left out for a visitor who may not open the artifact through the issue now.
+      required: [id]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The artifact's ID.
+        title:
+          type: string
+          description: Its title now; absent once it isn't on the issue.
+    IssueEventDrive:
+      type: object
+      description: >-
+        What an issue.drive_* names of the drive it is about. The event is left out for a visitor, who reads no agent's
+        work.
+      required: [agentName]
+      properties:
+        agentName:
+          type: string
+          description: The drive's agent's name, as it was then.
+        needs:
+          $ref: "#/components/schemas/DriveNeed"
+        plan:
+          type: integer
+          description: The number of the plan it posted, or that a person answered; absent for none.
     IssueLabel:
       type: object
       description: A label as an issue shows it.

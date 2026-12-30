@@ -14603,6 +14603,22 @@ func (ec *executionContext) marshalOAnnotationStatus2ᚖcobranchᚗdevᚋinterna
 	return v
 }
 
+func (ec *executionContext) unmarshalOArchiveCause2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐArchiveCause(ctx context.Context, v any) (*models.ArchiveCause, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(models.ArchiveCause)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOArchiveCause2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐArchiveCause(ctx context.Context, sel ast.SelectionSet, v *models.ArchiveCause) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
+}
+
 func (ec *executionContext) marshalOArchivePolicy2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐArchivePolicy(ctx context.Context, sel ast.SelectionSet, v *models.ArchivePolicy) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
@@ -14645,6 +14661,22 @@ func (ec *executionContext) marshalOAutoMergeEnded2ᚖcobranchᚗdevᚋinternal�
 		return graphql.Null
 	}
 	return ec._AutoMergeEnded(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalOAutoMergeEndedReason2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐAutoMergeEndedReason(ctx context.Context, v any) (*models.AutoMergeEndedReason, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(models.AutoMergeEndedReason)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOAutoMergeEndedReason2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐAutoMergeEndedReason(ctx context.Context, sel ast.SelectionSet, v *models.AutoMergeEndedReason) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
 }
 
 func (ec *executionContext) marshalOBlame2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐBlame(ctx context.Context, sel ast.SelectionSet, v *models.Blame) graphql.Marshaler {

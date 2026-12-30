@@ -34,3 +34,9 @@ WHERE r.repo_id = @repo_id AND r.sha = @sha
     SELECT a.submitted_at, a.id FROM reviews a WHERE a.id = sqlc.narg(after) AND a.repo_id = @repo_id AND a.sha = @sha))
 ORDER BY r.submitted_at, r.id
 LIMIT @lim;
+
+-- ReviewsByID finds those of a repository's reviews that ids name, with the display names and kinds of their reviewers.
+-- name: ReviewsByID :many
+SELECT sqlc.embed(r), p.display_name AS reviewer_display_name, p.username AS reviewer_username, p.kind AS reviewer_kind
+FROM reviews r LEFT JOIN principals p ON p.id = r.reviewer_id
+WHERE r.repo_id = @repo_id AND r.id = ANY (@ids::uuid[]);

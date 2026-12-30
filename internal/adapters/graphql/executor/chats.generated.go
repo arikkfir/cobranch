@@ -24,6 +24,8 @@ type SubscriptionResolver interface {
 	DeliveryLog(ctx context.Context, repositoryID string, number int, after *string) (<-chan *models.DeliveryLogEvent, error)
 	RunLog(ctx context.Context, repositoryID string, number int, after *string) (<-chan *models.RunLogEvent, error)
 	Organizations(ctx context.Context) (<-chan []*models.Organization, error)
+	TimelineUpdates(ctx context.Context, repositoryID string, branch *string, archivedBranchID *string, deliveryNumber *int, updatesCursor string) (<-chan *models.TimelineUpdate, error)
+	IssueTimelineUpdates(ctx context.Context, organizationID string, number int, updatesCursor string) (<-chan *models.TimelineUpdate, error)
 }
 
 // endregion ************************** generated!.gotpl **************************
@@ -150,6 +152,36 @@ func (ec *executionContext) field_Subscription_issueChatUpdates_args(ctx context
 	return args, nil
 }
 
+func (ec *executionContext) field_Subscription_issueTimelineUpdates_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "organizationID",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["organizationID"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "number",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["number"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "updatesCursor",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["updatesCursor"] = arg2
+	return args, nil
+}
+
 func (ec *executionContext) field_Subscription_runLog_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -207,6 +239,52 @@ func (ec *executionContext) field_Subscription_taskTranscript_args(ctx context.C
 		return nil, err
 	}
 	args["after"] = arg2
+	return args, nil
+}
+
+func (ec *executionContext) field_Subscription_timelineUpdates_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "repositoryID",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["repositoryID"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "branch",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["branch"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "archivedBranchID",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOID2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["archivedBranchID"] = arg2
+	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "deliveryNumber",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["deliveryNumber"] = arg3
+	arg4, err := graphql.ProcessArgField(ctx, rawArgs, "updatesCursor",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["updatesCursor"] = arg4
 	return args, nil
 }
 
@@ -1768,6 +1846,94 @@ func (ec *executionContext) fieldContext_Subscription_organizations(_ context.Co
 	return fc, nil
 }
 
+func (ec *executionContext) _Subscription_timelineUpdates(ctx context.Context, field graphql.CollectedField) (ret func(ctx context.Context) graphql.Marshaler) {
+	return graphql.ResolveFieldStream(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Subscription_timelineUpdates(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Subscription().TimelineUpdates(ctx, fc.Args["repositoryID"].(string), fc.Args["branch"].(*string), fc.Args["archivedBranchID"].(*string), fc.Args["deliveryNumber"].(*int), fc.Args["updatesCursor"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *models.TimelineUpdate) graphql.Marshaler {
+			return ec.marshalNTimelineUpdate2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐTimelineUpdate(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Subscription_timelineUpdates(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Subscription",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_TimelineUpdate(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Subscription_timelineUpdates_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Subscription_issueTimelineUpdates(ctx context.Context, field graphql.CollectedField) (ret func(ctx context.Context) graphql.Marshaler) {
+	return graphql.ResolveFieldStream(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Subscription_issueTimelineUpdates(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Subscription().IssueTimelineUpdates(ctx, fc.Args["organizationID"].(string), fc.Args["number"].(int), fc.Args["updatesCursor"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *models.TimelineUpdate) graphql.Marshaler {
+			return ec.marshalNTimelineUpdate2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐTimelineUpdate(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Subscription_issueTimelineUpdates(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Subscription",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_TimelineUpdate(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Subscription_issueTimelineUpdates_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 // endregion **************************** field.gotpl *****************************
 
 // region    **************************** input.gotpl *****************************
@@ -2456,6 +2622,10 @@ func (ec *executionContext) _Subscription(ctx context.Context, sel ast.Selection
 		return ec._Subscription_runLog(ctx, fields[0])
 	case "organizations":
 		return ec._Subscription_organizations(ctx, fields[0])
+	case "timelineUpdates":
+		return ec._Subscription_timelineUpdates(ctx, fields[0])
+	case "issueTimelineUpdates":
+		return ec._Subscription_issueTimelineUpdates(ctx, fields[0])
 	default:
 		panic("unknown field " + strconv.Quote(fields[0].Name))
 	}
@@ -2608,6 +2778,13 @@ func (ec *executionContext) marshalOChatPosition2ᚖcobranchᚗdevᚋinternalᚋ
 		return graphql.Null
 	}
 	return ec._ChatPosition(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalOChatThread2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐChatThread(ctx context.Context, sel ast.SelectionSet, v *models.ChatThread) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._ChatThread(ctx, sel, v)
 }
 
 // endregion ***************************** type.gotpl *****************************

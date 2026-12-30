@@ -51,6 +51,8 @@ type api struct {
 	idTokens IDTokens
 	// webhooks is the service of the organizations' and repositories' webhooks; nil serves none.
 	webhooks Webhooks
+	// timeline is the service of the issues', the branches' and the deliveries' activity; nil serves none.
+	timeline Timeline
 	// reviewers is the service of the organizations' and repositories' reviewers; nil serves none.
 	reviewers Reviewers
 	// gitURL is the Git server's public URL, which each Git credential's answer names its repository under; nil makes
@@ -87,7 +89,7 @@ func NewHandler(version string, sessions Sessions, organizations Organizations, 
 		opt(&o)
 	}
 	a := api{version: version, sessions: sessions, orgs: organizations, repos: repositories, code: code, issues: issues, chats: chats, agents: agents,
-		secrets: secrets, mirrors: mirrors, publication: publication, artifacts: artifacts, overview: overview, idTokens: o.idTokens, webhooks: o.webhooks, reviewers: o.reviewers,
+		secrets: secrets, mirrors: mirrors, publication: publication, artifacts: artifacts, overview: overview, idTokens: o.idTokens, webhooks: o.webhooks, timeline: o.timeline, reviewers: o.reviewers,
 		gitURL: o.gitURL, consoleURL: o.consoleURL, gitSSHURL: o.gitSSHURL, taskLimits: o.taskLimits, restURL: o.restURL, pages: newPageMetrics(o.meter)}
 	mux := http.NewServeMux()
 	a.routes(mux, uploads, a.admit(context.Background(), a.preview))

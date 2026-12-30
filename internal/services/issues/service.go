@@ -54,6 +54,8 @@ type Store interface {
 	LockRepositoryIssues(ctx context.Context, orgID, repoID uuid.UUID) ([]int, error)
 	// Activity lists the issue's events, its tasks' starts among them, oldest first.
 	Activity(ctx context.Context, issueID uuid.UUID) ([]Event, error)
+	// IssuesByID finds those of the organization's issues that ids name, in no order.
+	IssuesByID(ctx context.Context, orgID uuid.UUID, ids []uuid.UUID) ([]RelatedIssue, error)
 	// Assignee finds whom an issue of the organization may be assigned to, one of its members or of its agents, or
 	// ErrNotFound.
 	Assignee(ctx context.Context, orgID, principalID uuid.UUID) (Principal, error)

@@ -102,6 +102,8 @@ type orgFixture struct {
 	providerKey, deployKey uuid.UUID
 	// streamLimits, when set, hold each caller's streams, as the server does.
 	streamLimits *server.StreamLimits
+	// timeline, when set, is the service of the activity.
+	timeline Timeline
 }
 
 func viewerOf(name, email string) auth.Authentication {
@@ -263,7 +265,7 @@ func (f *orgFixture) callWith(viewer *auth.Authentication, method, path, body st
 	}
 	rec := httptest.NewRecorder()
 	handler := NewHandler("v1", nil, f.service, f.repos, f.code, f.issues, f.chats, f.agents, f.secrets, f.mirrors, f.publication,
-		f.artifacts, f.overview, WithWebhooks(f.webhooks), WithReviewers(f.reviewers))
+		f.artifacts, f.overview, WithWebhooks(f.webhooks), WithReviewers(f.reviewers), WithTimeline(f.timeline))
 	if f.streamLimits != nil {
 		handler = server.LimitStreams(f.streamLimits, handler)
 	}

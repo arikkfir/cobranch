@@ -89,6 +89,7 @@ models:
       activity: { resolver: true }
       branches: { resolver: true }
       chat: { resolver: true }
+      timeline: { resolver: true }
       relations: { resolver: true }
       artifacts: { resolver: true }
       access: { resolver: true }
@@ -161,6 +162,7 @@ models:
       runs: { resolver: true }
       run: { resolver: true }
       chat: { resolver: true }
+      timeline: { resolver: true }
       conversation: { resolver: true }
       branchDiff: { resolver: true }
       branchDiffCounts: { resolver: true }

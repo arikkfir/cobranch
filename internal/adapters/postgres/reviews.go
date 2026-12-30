@@ -52,6 +52,19 @@ func (s *CodeStore) Review(ctx context.Context, repoID, id uuid.UUID) (code.Revi
 	return reviewOf(row.Review, row.ReviewerDisplayName, row.ReviewerUsername, row.ReviewerKind), nil
 }
 
+// ReviewsByID finds those of the repository's reviews that ids name (code.Store).
+func (s *CodeStore) ReviewsByID(ctx context.Context, repoID uuid.UUID, ids []uuid.UUID) ([]code.Review, error) {
+	rows, err := s.db.Of(Repositories, repoID).ReviewsByID(ctx, repoID, ids)
+	if err != nil {
+		return nil, fmt.Errorf("finding the reviews: %w", err)
+	}
+	list := make([]code.Review, len(rows))
+	for i, r := range rows {
+		list[i] = reviewOf(r.Review, r.ReviewerDisplayName, r.ReviewerUsername, r.ReviewerKind)
+	}
+	return list, nil
+}
+
 // SubmitReview records actor's review of the repository's commit in one transaction that acts for actor: it opens the
 // review's comments as threads of the chat of the branch it names, posts its replies to their threads there, appends
 // event review.submitted, marks the branches at the commit reviewed, which moves their issues, and works out again the

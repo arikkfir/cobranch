@@ -37,6 +37,7 @@ import (
 	"cobranch.dev/internal/services/repos"
 	"cobranch.dev/internal/services/reviewers"
 	"cobranch.dev/internal/services/secrets"
+	"cobranch.dev/internal/services/timeline"
 	"cobranch.dev/internal/services/webhooks"
 	"cobranch.dev/internal/system/buildinfo"
 	"cobranch.dev/internal/system/config"
@@ -64,7 +65,8 @@ type api struct {
 }
 
 // services are the domain's services an API serves: sign-in's for the viewer's sessions, the organizations', the
-// repositories', their code's, their branches' chats, the organizations' agents, their secrets, webhooks and
+// repositories', their code's, their branches' chats, the activity of
+// issues, branches and deliveries, the organizations' agents, their secrets, webhooks and
 // reviewers, the repositories' mirrors, publication checks and artifacts, the organizations' figures and the
 // installation's administration.
 type services struct {
@@ -74,6 +76,7 @@ type services struct {
 	code           *code.Service
 	issues         *issues.Service
 	chats          *chats.Service
+	timeline       *timeline.Service
 	agents         *agents.Service
 	secrets        *secrets.Service
 	webhooks       *webhooks.Service
@@ -104,7 +107,7 @@ var (
 	// restServer serves the REST API, at every path but the health endpoints: an unknown one answers a problem.
 	restServer = api{workload: "rest-server", pattern: "/", pages: console, follows: true, servesLogs: true, handler: func(version, _ string, s services) http.Handler {
 		return rest.NewHandler(version, s.sessions, s.organizations, s.repositories, s.code, s.issues, s.chats, s.agents, s.secrets, s.mirrors, s.publication,
-			s.artifacts, s.overview, rest.WithIDTokens(s.idTokens), rest.WithWebhooks(s.webhooks),
+			s.artifacts, s.overview, rest.WithIDTokens(s.idTokens), rest.WithWebhooks(s.webhooks), rest.WithTimeline(s.timeline),
 			rest.WithReviewers(s.reviewers), rest.WithGitURL(s.gitURL), rest.WithConsoleURL(s.consoleURL), rest.WithGitSSHURL(s.gitSSHURL), rest.WithRESTURL(s.restURL),
 			rest.WithTaskLimits(s.taskLimits.TurnCount, s.taskLimits.Timeout))
 	}}
@@ -112,7 +115,7 @@ var (
 	// operator mounts it at a host or at a path prefix that the route strips.
 	graphqlServer = api{workload: "graphql-server", pattern: "/{$}", pages: console, follows: true, servesLogs: true, handler: func(version, pages string, s services) http.Handler {
 		return graphql.NewHandler(version, pages, s.sessions, s.organizations, s.repositories, s.code, s.issues, s.chats, s.agents, s.secrets, s.mirrors, s.publication, s.artifacts, s.overview,
-			graphql.WithWebhooks(s.webhooks), graphql.WithReviewers(s.reviewers))
+			graphql.WithWebhooks(s.webhooks), graphql.WithTimeline(s.timeline), graphql.WithReviewers(s.reviewers))
 	}}
 	// adminServer serves the Admin API, which the Back-office's pages call, at every path but the health endpoints.
 	adminServer = api{workload: "admin-server", pattern: "/", pages: backOffice, handler: func(version, _ string, s services) http.Handler {
@@ -218,12 +221,14 @@ func newServices(ctx context.Context, a api, cfg config.Server, pool *pgxpool.Po
 	issueService := issues.NewService(postgres.NewIssueStore(pool), renderer, authorizer).WithAgents(agentService, agentStore, chatStore).WithNotifier(changeHub).WithFiles(artifactService).WithFileUploads(authService)
 	repositoryService := repos.NewService(postgres.NewRepoStore(pool), authorizer).WithLimits(quotas).WithNotifier(changeHub).WithChecks(publicationService).
 		WithGitCredentials(authService).WithIssues(issueService)
+	chatService := chats.NewService(chatStore, chatHub, renderer, authorizer).WithLines(codeService).WithAgents(agentService, agentStore).WithConsoleURL(publicURL(cfg.Console))
 	reviewerService := reviewers.NewService(postgres.NewReviewerStore(pool), authorizer).WithNotifier(changeHub)
 	return services{sessions: authService, organizations: orgs.NewService(orgStore, authorizer).WithLimits(quotas).WithNotifier(orgHub).WithChanges(changeHub).
 		WithChecks(publicationService),
 		repositories: repositoryService, code: codeService,
 		issues:      issueService,
-		chats:       chats.NewService(chatStore, chatHub, renderer, authorizer).WithLines(codeService).WithAgents(agentService, agentStore).WithConsoleURL(publicURL(cfg.Console)),
+		chats:       chatService,
+		timeline:    timeline.NewService(postgres.NewTimelineStore(pool), chatService, issueService, codeService).WithNotifier(changeHub),
 		agents:      agentService,
 		secrets:     secrets.NewService(postgres.NewSecretStore(pool), authorizer, box).WithNotifier(changeHub),
 		webhooks:    webhooks.NewService(postgres.NewWebhookStore(pool), authorizer, box).WithNotifier(changeHub).WithRESTURL(publicURL(cfg.REST)),

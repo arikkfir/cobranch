@@ -285,6 +285,32 @@ func (s *Service) OfBranches(ctx context.Context, v Viewer, orgID uuid.UUID, rep
 	return linked, nil
 }
 
+// RelatedIssues finds those of the organization's issues that ids name and v reads, by ID; none for a v who reads none
+// of its issues. A branch's timeline names the issues it was linked to by it.
+func (s *Service) RelatedIssues(ctx context.Context, v Viewer, orgID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]RelatedIssue, error) {
+	ctx, span := tracer.Start(ctx, "issues.Service.RelatedIssues")
+	defer span.End()
+	span.SetAttributes(attribute.String("cobranch.organization.id", orgID.String()), attribute.Int("cobranch.issue_count", len(ids)))
+	g, err := s.reads(ctx, v, orgID)
+	if errors.Is(err, orgs.ErrNotFound) || errors.Is(err, auth.ErrForbidden) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, recordFailure(span, "finding the issues", err)
+	}
+	list, err := s.store.IssuesByID(ctx, orgID, ids)
+	if err != nil {
+		return nil, recordFailure(span, "finding the issues", wrap("reading them", err))
+	}
+	related := make(map[uuid.UUID]RelatedIssue, len(list))
+	for _, i := range list {
+		if g.readable.coversIssue(i.ID, i.RepositoryID) {
+			related[i.ID] = i
+		}
+	}
+	return related, nil
+}
+
 // readsWithRepository is v's sight on the organization's issues, and whether v reads some of them and the repository
 // too: what the issues of the repository's branches take.
 func (s *Service) readsWithRepository(ctx context.Context, v Viewer, orgID, repoID uuid.UUID) (sight, bool, error) {

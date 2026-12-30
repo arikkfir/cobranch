@@ -89,7 +89,7 @@ var branchTools = []Tool{
 }
 
 // conversationTools read and write chats and conversations, and review commits: a branch's chat is its review
-// comments and discussion, an issue's chat its comments, and an organization's, a repository's and an agent's
+// comments and discussion, an issue's chat its comments, a timeline all that happened with them, and an organization's, a repository's and an agent's
 // conversations are the caller's own.
 var conversationTools = []Tool{
 	{Name: "list_branch_threads", Operation: "listChatThreads",
@@ -147,6 +147,22 @@ var conversationTools = []Tool{
 		Description: "Changes the body of one of the caller's own messages in a delivery's chat. ifMatch is the message's version, as its thread shows it, or its etag."},
 	{Name: "delete_delivery_message", Operation: "deleteDeliveryChatMessage",
 		Description: "Deletes a message of a delivery's chat, which empties it and keeps its place in its thread, marked with who deleted it. ifMatch is the message's version or its etag."},
+	{Name: "list_branch_timeline", Operation: "listBranchTimeline",
+		Description: "A page of a branch's activity, newest first: what happened to it (pushes, merges, runs, deliveries), its threads of messages and review comments, and its reviews. types, authors and open filter it. A page with one after it answers nextCursor: pass it as cursor for the next. Its updatesCursor is where list_branch_timeline_updates reads on."},
+	{Name: "list_branch_timeline_updates", Operation: "listBranchTimelineUpdates",
+		Description: "The entries of a branch's activity that are new or changed after updatesCursor, each as it is now. Pass the answer's updatesCursor to read on, with waitSeconds to wait for the next."},
+	{Name: "list_archived_branch_timeline", Operation: "listArchivedBranchTimeline",
+		Description: "A page of an archived branch's activity, newest first: what happened to it, its threads of messages and review comments, and its reviews. types, authors and open filter it. A page with one after it answers nextCursor: pass it as cursor for the next. Its updatesCursor is where list_archived_branch_timeline_updates reads on."},
+	{Name: "list_archived_branch_timeline_updates", Operation: "listArchivedBranchTimelineUpdates",
+		Description: "The entries of an archived branch's activity that are new or changed after updatesCursor, each as it is now. Pass the answer's updatesCursor to read on, with waitSeconds to wait for the next."},
+	{Name: "list_issue_timeline", Operation: "listIssueTimeline",
+		Description: "A page of an issue's activity, newest first: what happened to it and what changed on it, and its threads of messages. types, authors and open filter it. A page with one after it answers nextCursor: pass it as cursor for the next. Its updatesCursor is where list_issue_timeline_updates reads on."},
+	{Name: "list_issue_timeline_updates", Operation: "listIssueTimelineUpdates",
+		Description: "The entries of an issue's activity that are new or changed after updatesCursor, each as it is now. Pass the answer's updatesCursor to read on, with waitSeconds to wait for the next."},
+	{Name: "list_delivery_timeline", Operation: "listDeliveryTimeline",
+		Description: "A page of a delivery's activity, newest first: what happened to it, by its number, and its threads of messages. types, authors and open filter it. A page with one after it answers nextCursor: pass it as cursor for the next. Its updatesCursor is where list_delivery_timeline_updates reads on."},
+	{Name: "list_delivery_timeline_updates", Operation: "listDeliveryTimelineUpdates",
+		Description: "The entries of a delivery's activity that are new or changed after updatesCursor, each as it is now. Pass the answer's updatesCursor to read on, with waitSeconds to wait for the next."},
 	{Name: "list_repository_conversation_threads", Operation: "listRepositoryConversationThreads",
 		Description: "A page of the caller's own conversation about a repository, which only they read: threads newest first, each with its messages. Its updatesCursor is where list_repository_conversation_updates reads on."},
 	{Name: "start_repository_conversation_thread", Operation: "startRepositoryConversationThread",

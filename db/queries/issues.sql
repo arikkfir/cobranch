@@ -186,3 +186,10 @@ SELECT i.number::integer AS number, o.issue_key
 FROM issues i
 JOIN organizations o ON o.id = i.org_id
 WHERE i.org_id = @org_id AND i.number = ANY (@numbers::integer[]);
+
+-- IssuesByID finds those of an organization's issues that ids name, each as another thing that names it shows it, with
+-- its organization's issue key.
+-- name: IssuesByID :many
+SELECT i.id, i.number, i.title, i.status, i.repo_id, o.issue_key
+FROM issues i JOIN organizations o ON o.id = i.org_id
+WHERE i.org_id = @org_id AND i.id = ANY (@ids::uuid[]);

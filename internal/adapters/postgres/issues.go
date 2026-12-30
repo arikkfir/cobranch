@@ -558,6 +558,19 @@ func (s *IssueStore) Activity(ctx context.Context, issueID uuid.UUID) ([]issues.
 	return out, nil
 }
 
+// IssuesByID finds those of the organization's issues that ids name (issues.Store).
+func (s *IssueStore) IssuesByID(ctx context.Context, orgID uuid.UUID, ids []uuid.UUID) ([]issues.RelatedIssue, error) {
+	rows, err := s.db.In(orgID).IssuesByID(ctx, orgID, ids)
+	if err != nil {
+		return nil, fmt.Errorf("finding the issues: %w", err)
+	}
+	list := make([]issues.RelatedIssue, len(rows))
+	for i, r := range rows {
+		list[i] = issues.RelatedIssue{ID: r.ID, Key: r.IssueKey, Number: int(r.Number), Title: r.Title, Status: issues.Status(r.Status), RepositoryID: r.RepoID}
+	}
+	return list, nil
+}
+
 // issueEventOf is an issue's event as the domain shows it, from its row: who did it, through which app, and what its
 // details name.
 func issueEventOf(r queries.IssueEventsRow) (issues.Event, error) {

@@ -320,7 +320,7 @@ var visitorReads = map[string]string{
 		OR (kind LIKE 'chat.%' AND subject_id IN (SELECT id FROM branches WHERE repo_id = $2 UNION SELECT id FROM issues WHERE repo_id = $2 UNION SELECT id FROM deliveries WHERE repo_id = $2)))`,
 	"timeline_entries": `(issue_id IN (SELECT id FROM issues WHERE repo_id = $2) OR branch_id IN (SELECT id FROM branches WHERE repo_id = $2)
 			OR delivery_id IN (SELECT id FROM deliveries WHERE repo_id = $2))
-		AND NOT starts_with(coalesce(event ->> 'kind', ''), 'issue.drive_') AND coalesce(event ->> 'kind', '') NOT IN ('issue.task_started', 'delivery.root_ended')
+		AND NOT starts_with(coalesce(event ->> 'kind', ''), 'issue.drive_') AND coalesce(event ->> 'kind', '') NOT IN ('issue.task_started', 'delivery.root_ended', 'auto_merge.changed')
 		AND (NOT starts_with(coalesce(event ->> 'kind', ''), 'issue.artifact_')
 			OR EXISTS (SELECT 1 FROM issue_artifacts a WHERE a.issue_id = timeline_entries.issue_id AND a.artifact_id::text = event ->> 'artifactID' AND ` + visitorIssueArtifacts + `))
 		AND (event ->> 'issueID' IS NULL OR event ->> 'issueID' IN (SELECT id::text FROM issues WHERE repo_id = $2))`,

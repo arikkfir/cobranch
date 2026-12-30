@@ -28,6 +28,7 @@ type Option func(*options)
 type options struct {
 	meter     metric.MeterProvider
 	webhooks  Webhooks
+	timeline  Timeline
 	reviewers Reviewers
 }
 

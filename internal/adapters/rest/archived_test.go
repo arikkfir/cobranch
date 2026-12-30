@@ -119,7 +119,7 @@ func TestGetArchivedBranchAPI(t *testing.T) {
 			check: func(t *testing.T, f *orgFixture, body []byte) {
 				got := decode[codeapi.ArchivedBranch](t, body)
 				if got.Id != archivedID(1) || got.Name != "fix/one" || got.Head != shaOf("a") || !got.ArchivedAt.Equal(now.Add(time.Hour)) ||
-					got.ArchivedBy == nil || got.ArchivedBy.Id != f.olivia.User.ID || got.Cause != codeapi.ArchiveCauseRequest || got.Base == nil ||
+					got.ArchivedBy == nil || got.ArchivedBy.Id != f.olivia.User.ID || got.Cause != commonapi.ArchiveCauseRequest || got.Base == nil ||
 					*got.Base != shaOf("c") || got.AheadCount == nil || *got.AheadCount != 2 || got.Merged || got.Merge != nil {
 					t.Errorf("fix/one = %s", body)
 				}
@@ -127,7 +127,7 @@ func TestGetArchivedBranchAPI(t *testing.T) {
 		{name: "one a push archived after its auto-merge merged it", viewer: withArchived(olivia), method: "GET", path: fixed(two), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
 				got := decode[codeapi.ArchivedBranch](t, body)
-				if got.Cause != codeapi.ArchiveCausePush || !got.Merged || got.Merge == nil || got.Merge.Head != shaOf("d") || got.ArchivedBy != nil {
+				if got.Cause != commonapi.ArchiveCausePush || !got.Merged || got.Merge == nil || got.Merge.Head != shaOf("d") || got.ArchivedBy != nil {
 					t.Errorf("feature/two = %s", body)
 				}
 				if e := got.AutoMergeEnded; e == nil || e.Reason != commonapi.AutoMergeEndedReasonMerged || e.By == nil || e.Head == nil || *e.Head != shaOf("d") {

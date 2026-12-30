@@ -344,7 +344,7 @@ func TestRunLogSubscription(t *testing.T) {
 func openSubscription(t *testing.T, f *orgFixture, viewer *auth.Authentication, noStreams bool) *wsClient {
 	t.Helper()
 	handler := NewHandler("v1", "https://console.example.com", nil, f.service, f.repos, f.code, f.issues, f.chats, f.agents, f.secrets,
-		f.mirrors, f.publication, f.artifacts, f.overview)
+		f.mirrors, f.publication, f.artifacts, f.overview, WithTimeline(f.timeline))
 	if noStreams {
 		handler = server.LimitStreams(server.NewStreamLimits(0), handler)
 	}

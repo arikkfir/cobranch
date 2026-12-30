@@ -38,6 +38,7 @@ import (
 	"cobranch.dev/internal/services/repos"
 	"cobranch.dev/internal/services/reviewers"
 	"cobranch.dev/internal/services/secrets"
+	"cobranch.dev/internal/services/timeline"
 )
 
 // The demo data's people, organizations and repositories (db/seeds), by the IDs its seeds give them. Olivia owns Acme;
@@ -90,6 +91,7 @@ type Stack struct {
 	Code        *code.Service
 	Issues      *issues.Service
 	Chats       *chats.Service
+	Timeline    *timeline.Service
 	Agents      *agents.Service
 	Secrets     *secrets.Service
 	Mirrors     *mirrors.Service
@@ -136,6 +138,7 @@ func (s *Stack) wire(ctx context.Context) {
 	s.Issues = issues.NewService(postgres.NewIssueStore(s.Pool), renderer, authorizer).WithAgents(s.Agents, agentStore, chatStore).WithNotifier(changes).WithFiles(s.Artifacts)
 	s.Repos.WithIssues(s.Issues)
 	s.Chats = chats.NewService(chatStore, postgres.ListenChats(ctx, s.Pool), renderer, authorizer).WithLines(s.Code).WithAgents(s.Agents, agentStore)
+	s.Timeline = timeline.NewService(postgres.NewTimelineStore(s.Pool), s.Chats, s.Issues, s.Code).WithNotifier(changes)
 	s.Secrets = secrets.NewService(postgres.NewSecretStore(s.Pool), authorizer, nil).WithNotifier(changes)
 	s.Publication = publication.NewService(postgres.NewPublicationStore(s.Pool), authorizer).WithNotifier(changes)
 	s.Mirrors = mirrors.NewService(postgres.NewMirrorStore(s.Pool), authorizer).WithChecks(s.Publication).WithNotifier(changes)

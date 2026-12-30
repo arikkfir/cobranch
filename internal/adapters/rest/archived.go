@@ -157,7 +157,7 @@ func (a api) GetNumberedBranch(ctx context.Context, req codeapi.GetNumberedBranc
 // archivedBranch is b as the API shows it.
 func archivedBranch(b code.ArchivedBranch) codeapi.ArchivedBranch {
 	out := codeapi.ArchivedBranch{Id: b.ID, Number: int32(b.Number), Name: b.Name, Head: b.Head, CreatedAt: b.CreatedAt.UTC(), ArchivedAt: b.ArchivedAt.UTC(),
-		ArchivedBy: principal(b.ArchivedBy), Cause: codeapi.ArchiveCause(b.Cause), AheadCount: b.Ahead, Merged: b.Merged()}
+		ArchivedBy: principal(b.ArchivedBy), Cause: commonapi.ArchiveCause(b.Cause), AheadCount: b.Ahead, Merged: b.Merged()}
 	if b.Base != "" {
 		out.Base = &b.Base
 	}

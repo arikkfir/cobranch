@@ -85,6 +85,8 @@ type Store interface {
 	Reviews(ctx context.Context, repoID uuid.UUID, sha string, after uuid.UUID, limit int) ([]Review, error)
 	// Review finds one of the repository's reviews, or repos.ErrNotFound.
 	Review(ctx context.Context, repoID, id uuid.UUID) (Review, error)
+	// ReviewsByID finds those of the repository's reviews that ids name, in no order.
+	ReviewsByID(ctx context.Context, repoID uuid.UUID, ids []uuid.UUID) ([]Review, error)
 	// SubmitReview records actor's review in of one of the repository's commits, works out again the status of the
 	// branches at it, and answers the review: repos.ErrNotFound when the repository holds no such commit.
 	SubmitReview(ctx context.Context, actor uuid.UUID, repoID uuid.UUID, sha string, in ReviewInput) (Review, error)

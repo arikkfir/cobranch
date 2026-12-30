@@ -356,6 +356,19 @@ func (s *Store) Thread(_ context.Context, subj chats.Subject, id uuid.UUID) (cha
 	return s.withMessages(t.Thread), nil
 }
 
+// ThreadsByID finds those of the subject's threads that ids name, with their messages.
+func (s *Store) ThreadsByID(_ context.Context, subj chats.Subject, ids []uuid.UUID) ([]chats.Thread, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var list []chats.Thread
+	for _, id := range ids {
+		if t, ok := s.threads[id]; ok && t.subject == subj.ID() {
+			list = append(list, s.withMessages(t.Thread))
+		}
+	}
+	return list, nil
+}
+
 func (s *Store) withMessages(t chats.Thread) chats.Thread {
 	t.Messages = []chats.Message{}
 	for _, m := range s.messages {
