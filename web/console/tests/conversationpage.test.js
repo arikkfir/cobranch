@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { app, answers, asked, hold, resizeWindow, settled, tellWindow } from "./support/shell.js";
 
+const { artifactSubject } = await import("../public/assets/lib/artifact.js");
 const { orgPages } = await import("../public/assets/lib/assets.js");
 const { agentSubject, privateSubject } = await import("../public/assets/lib/chat.js");
 const { closeOverPage, compose, conversationElement, goToThread, openMessage, setOpen } = await import("../public/assets/lib/conversationhost.js");
@@ -103,6 +104,13 @@ test("peopleOf names the viewer first, everyone once, and an agent that was aske
   assert.equal(peopleOf([said("m1", "Hi.", { author: omer })]), "Omer Katz");
 });
 
+test("an artifact's page writes to the conversation of its repository, whose note says so", async () => {
+  const can = () => true;
+  Object.assign(answers, { "/orgs/acme/artifacts/a1": { id: "a1", title: "Queue times", repository: { slug: "web" } }, "/orgs/acme/repos/web": { slug: "web" } });
+  const { chat, askBarNote } = await artifactSubject(org, can, "a1"), repository = privateSubject("repo:acme/web", "web", true, web, can);
+  assert.deepEqual([chat, askBarNote], [repository.chat, repository.askBarNote]);
+});
+
 test("without a thread in its address, the newest shows whole beside the list, which marks it", async () => {
   await show();
   assert.deepEqual([rows().length, page().querySelector(".thread-list-count").textContent, shownRow(), title(), shownMessages()],
@@ -116,9 +124,9 @@ test("under the list, a note says which pages' ask bar writes there too, to whoe
   const organization = privateSubject("org:acme", "Acme", false, "/orgs/acme/conversation", can);
   const repository = privateSubject("repo:acme/web", "web", true, web, can), agent = agentSubject(org, builder, can);
   const cases = [
-    { name: "a repository's, whose branches have their own", subject: repository, want: ["On this repository’s pages, the ask bar writes here too, unless the page is about a branch. What you ask there starts a thread in this list."] },
-    { name: "the organization's, whose repositories, agents and issues have their own", subject: organization,
-      want: ["On the organization’s pages, the ask bar writes here too, unless the page is about a repository, an agent or an issue. What you ask there starts a thread in this list."] },
+    { name: "a repository's, whose branches have their own", subject: repository, want: ["On the pages of this repository and of its artifacts, the ask bar writes here too, unless the page is about a branch. What you ask there starts a thread in this list."] },
+    { name: "the organization's, whose repositories, with their artifacts, agents and issues have their own", subject: organization,
+      want: ["On the organization’s pages, the ask bar writes here too, unless the page is about a repository or one of its artifacts, an agent or an issue. What you ask there starts a thread in this list."] },
     { name: "an agent's", subject: agent, want: ["On this agent’s pages, the ask bar writes here too. What you ask there starts a thread in this list."] },
     { name: "one who only reads it", subject: { ...repository, post: false }, want: [] },
   ];

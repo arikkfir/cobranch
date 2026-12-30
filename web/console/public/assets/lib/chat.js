@@ -180,8 +180,8 @@ const pageHrefOf = (chat) => base + chat.replace(/^\/orgs\//, "").replace("/repo
 
 // askBarNotes say which pages' ask bar (lib/askbar.js) writes in the viewer's own conversation too, by what it is about.
 export const askBarNotes = {
-  organization: "On the organization’s pages, the ask bar writes here too, unless the page is about a repository, an agent or an issue. What you ask there starts a thread in this list.",
-  repository: "On this repository’s pages, the ask bar writes here too, unless the page is about a branch. What you ask there starts a thread in this list.",
+  organization: "On the organization’s pages, the ask bar writes here too, unless the page is about a repository or one of its artifacts, an agent or an issue. What you ask there starts a thread in this list.",
+  repository: "On the pages of this repository and of its artifacts, the ask bar writes here too, unless the page is about a branch. What you ask there starts a thread in this list.",
   agent: "On this agent’s pages, the ask bar writes here too. What you ask there starts a thread in this list.",
 };
 
