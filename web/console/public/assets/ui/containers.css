@@ -86,6 +86,11 @@
 .hero-m .hero-title code { font: var(--text-code-title-large-bold); letter-spacing: var(--text-code-title-large-bold-tracking); }
 .hero-under { max-width: 720px; margin: 0; color: var(--color-fg-muted); font: var(--text-lead-regular); letter-spacing: var(--text-lead-regular-tracking); overflow-wrap: anywhere; }
 .hero-under code { white-space: nowrap; }
+.hero-under-waits { color: var(--color-status-warning-fg); font: var(--text-lead-medium); }
+/* A person's name is large, over what they are, with their username after it. */
+.hero-led:not(.hero-m) > .hero-line { gap: var(--space-16) var(--space-24); }
+.hero-led:not(.hero-m) .hero-text { gap: var(--space-8); }
+.hero-led:not(.hero-m) .hero-title code { color: var(--color-fg-subtle); font: var(--text-code-title-medium); letter-spacing: var(--text-code-title-medium-tracking); }
 .hero-actions, .page-hero-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .page-hero { display: flex; flex-direction: column; gap: var(--space-32); }
 .page-hero-actions { align-items: center; }
@@ -95,6 +100,10 @@
   .hero .hero-rest:not(.hero-rest-toned) { font: var(--text-title-medium); letter-spacing: var(--text-title-medium-tracking); }
   .hero .hero-title code { font: var(--text-code-title-bold); letter-spacing: var(--text-code-title-bold-tracking); }
   .hero-under { font: var(--text-body-regular); letter-spacing: normal; }
+  .hero-under-waits { font: var(--text-body-medium); }
+  .hero-led:not(.hero-m) > .hero-line { gap: var(--space-16); }
+  .hero-led:not(.hero-m) .hero-text { gap: var(--space-4); }
+  .hero-led:not(.hero-m) .hero-title code { font: var(--text-code-large-regular); }
 }
 
 /* Status sentence: how the thing a page or a card is about stands, in its tone, then why, and what to do about it at the
@@ -170,6 +179,7 @@
 .ink-tile { display: grid; flex: none; place-items: center; width: var(--space-40); height: var(--space-40); border-radius: var(--radius-xl); background: var(--color-bg-inverse); color: var(--color-fg-inverse); font: var(--text-body-semibold); }
 .ink-tile > .icon { color: inherit; }
 .ink-tile > .icon svg { width: var(--space-20); height: var(--space-20); }
+.ink-tile-small { width: var(--space-28); height: var(--space-28); border-radius: var(--radius-lg); font: var(--text-caption-medium); }
 .app-and-person { display: flex; align-items: center; justify-content: center; gap: var(--space-10); }
 .app-and-person-line { flex: 0 1 64px; border-top: 2px solid var(--color-bg-inverse); }
 .app-and-person-next { border-top: 2px dashed var(--color-border-strong); }
@@ -361,6 +371,7 @@ a.list-row-name:hover { text-decoration: underline; }
 .list-row-aside { color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
 .list-row-aside-code { font: var(--text-code-small-regular); }
 .list-row-aside-word { display: flex; width: 132px; }
+.list-row-aside-state { width: 92px; text-align: right; }
 .list-row-aside-time { width: 96px; text-align: right; }
 .list-row-aside-times { display: grid; justify-items: end; gap: var(--space-2); width: 168px; }
 .list-row-aside-times > :first-child:not(:only-child) { color: var(--color-fg-muted); }
@@ -387,6 +398,7 @@ a.list-row-name:hover { text-decoration: underline; }
 .list-row-words-led { display: flex; align-items: center; gap: var(--space-8); }
 .list-row-said { min-width: 0; }
 .list-row-words a { color: var(--color-fg-default); }
+.list-row-dots { flex: none; }
 .list-row-words a > .icon { color: var(--color-fg-subtle); }
 .list-row-words a > .icon svg { width: var(--space-14); height: var(--space-14); }
 .list-row-note:not(:only-child) { font: var(--text-small-regular); }
@@ -401,9 +413,9 @@ a.list-row-name:hover { text-decoration: underline; }
   .list-on-page > .list-row { gap: var(--space-12); padding: var(--space-12) var(--space-2); }
   .list-on-page > .list-row:not(:last-child) { border-bottom: 1px solid var(--color-border-default); border-radius: 0; }
   .list-on-page .list-row-text:has(+ .list-row-words) { flex: 1; }
-  .list-row-words { display: none; }
+  .list-row-words, .list-row-dots { display: none; }
   .list-on-page .list-row-ends { flex-direction: column; align-items: flex-end; gap: var(--space-2); }
-  .list-on-page :is(.list-row-aside-word, .list-row-aside-time) { width: auto; }
+  .list-on-page :is(.list-row-aside-word, .list-row-aside-state, .list-row-aside-time) { width: auto; }
 }
 /* A list that stacks gives each part of a row a line of its own once it is too narrow for them side by side: the title, with how
    it stands across from it, what is under it, its words, then its times in one line. */
@@ -584,6 +596,11 @@ a.event-subject:hover { text-decoration: underline; }
 .empty-state-text { display: grid; gap: var(--space-4); max-width: 640px; }
 .empty-state-title { margin: 0; color: var(--color-fg-default); font: var(--text-lead-semibold); letter-spacing: var(--text-lead-semibold-tracking); overflow-wrap: anywhere; }
 .empty-state-description { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
+.empty-state-large { align-items: center; gap: var(--space-14); padding: var(--space-56) 0 var(--space-40); text-align: center; }
+.empty-state-large > .empty-state-text { gap: var(--space-14); max-width: 520px; }
+.empty-state-large > .empty-state-text > .empty-state-title { font: var(--text-title-large-semibold); letter-spacing: var(--text-title-large-semibold-tracking); text-wrap: balance; }
+.empty-state-large code { font: var(--text-code-title-bold); }
+.empty-state-large > .empty-state-text > .empty-state-description { font: var(--text-lead-regular); }
 .empty-state-action { display: flex; flex-wrap: wrap; gap: var(--space-8); max-width: 100%; }
 .ways-forward { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: var(--space-16); }
 .ways-forward .empty-state-action { margin-top: auto; }

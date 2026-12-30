@@ -33,8 +33,8 @@ const status = () => section("Status", "A status is an icon, a word and a colour
   [["Status word", "statusWord()"], ["Status icon", "statusIcon()"], ["Status disc", "statusDisc()"]],
   () => [grid(["Status word", "M", "Hover", "Focus", "S", "Hover", "Focus", "Beside its disc"], Object.entries(wordTones).map(([name, tone]) =>
     [name, ...["m", "s"].flatMap((size) => [{}, opened("hover"), opened("focus")].map((attrs) => statusWord(tone, "circle", "Status", { size, ...attrs }))), statusWord(tone, null, "Status")])),
-  grid(["Status icon", "16", "14", "Status disc", "24", "32", "40"], Object.entries(wordTones).map(([name, tone]) => [name, ...[16, 14].map((size) => statusIcon(tone, "circle", "In review", { size })),
-    ...(tone === "merged" ? [null, null, null, null] : [name, ...[24, 32, 40].map((size) => statusDisc(tone, "circle", { size }))])])),
+  grid(["Status icon", "16", "14", "Status disc", "24", "32", "40", "64"], Object.entries(wordTones).map(([name, tone]) => [name, ...[16, 14].map((size) => statusIcon(tone, "circle", "In review", { size })),
+    ...(tone === "merged" ? [null, null, null, null, null] : [name, ...[24, 32, 40, 64].map((size) => statusDisc(tone, "circle", { size }))])])),
   grid(["Set", "Statuses"], [...[["Branch", branchStatuses], ["Annotation", annotationStatuses], ["Review", reviewStates]].map(([name, set]) =>
     [name, row(...Object.values(set).map((s) => pill(s.word, { tone: s.tone, glyph: s.icon })))]),
   ["Issue, before its key", row(...Object.values(issueStatuses).map((s, n) => h("a", { class: "branch-link", href: "#" }, issueStatusIcon(s), "ACME-" + (42 + n))))],
@@ -42,7 +42,7 @@ const status = () => section("Status", "A status is an icon, a word and a colour
     h("a", { class: "branch-link", href: "#" }, branchStatusIcon(branchStatusOf({ name: "feature/push-worker", status: stands })), "#" + (398 + n))))]])]);
 
 // faces are an avatar's specimens at each of its sizes, as build draws one.
-const faces = (name, build) => [name, ...[20, 24, 28, 32, 36, 40, 64].map((size) => build({ size, alone: true }))];
+const faces = (name, build) => [name, ...[20, 24, 28, 32, 36, 40, 64, 88].map((size) => build({ size, alone: true }))];
 // stack is a stack of two people and two agents, each of whom draw draws, saying who they are, as an avatar alone or as
 // a link to their page.
 const stack = (size, draw) => avatarStack("Who works on it", [[personAvatar, "Arik Kfir"], [personAvatar, "Noa Levi"], [agentAvatar, "Builder"], [agentAvatar, "Reviewer"]].map(([avatar, name]) => draw(avatar, name, size)), { size });
@@ -68,7 +68,7 @@ const smallStates = () => [["Small", small()], ["Small, hover", small({ "data-he
 const people = () => section("People and agents", "A person is a circle with their initials, or with a person's icon when their name holds no letter, and an agent a rounded square, always violet: one at work right now has a ring that pulses, one that is free, with nothing to do or asleep, is pale, and one that is retired is grey. A machine is a rounded square in grey, with the icon of what it is. Nobody with an account is a dashed circle: a commit's author whose email no user has claimed, or the nobody that an issue still waits for. A Principal is a person or an agent wherever a page names one: it leads to its page, and opens its Principal card under the pointer or with the focus. A machine, and an author no account holds, do neither. An Agent card is one agent on a page of them: how it stands, what it is on, what waits for you because of it, and what its month came to. What you may do with it shows under the pointer, or with the focus. A small one is a repository\u2019s agent, in a line.",
   [["Person", "personAvatar()"], ["Agent", "agentAvatar()"], ["Machine", "machineAvatar()"], ["Unclaimed", "unclaimedAvatar()"], ["Avatar stack", "avatarStack()"],
     ["Principal", "principal() principalFace()"], ["Principal card", "principalCard()"], ["Agent card", "agentCard() smallAgentCard()"]],
-  () => [grid(["Avatar", "20", "24", "28", "32", "36", "40", "64"], [faces("Person", (opts) => personAvatar("Arik Kfir", opts)), faces("Person, without a letter", (opts) => personAvatar("—", opts)),
+  () => [grid(["Avatar", "20", "24", "28", "32", "36", "40", "64", "88"], [faces("Person", (opts) => personAvatar("Arik Kfir", opts)), faces("Person, without a letter", (opts) => personAvatar("—", opts)),
     ...["Present", "Working", "Free", "Retired"].map((state) => faces("Agent, " + state.toLowerCase(), (opts) => agentAvatar("Builder", { state: state.toLowerCase(), ...opts }))),
     ...[["job", "Machine, a job"], ["api_key", "Machine, an API key"], ["app", "Machine, an app"]].map(([kind, name]) => faces(name, (opts) => machineAvatar(name, { kind, ...opts }))),
     faces("Unclaimed, an author", (opts) => unclaimedAvatar("Arik Kfir", opts)), faces("Unclaimed, nobody", (opts) => unclaimedAvatar(null, opts))]),

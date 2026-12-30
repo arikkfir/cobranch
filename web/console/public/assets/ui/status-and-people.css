@@ -46,6 +46,7 @@ button.status-word { padding: 0; border: 0; background: none; cursor: pointer; }
 .status-disc-24 { --status-disc-size: var(--space-24); --status-glyph: var(--space-14); }
 .status-disc-32 { --status-disc-size: var(--space-32); --status-glyph: var(--size-icon-sm); }
 .status-disc-40 { --status-disc-size: var(--space-40); --status-glyph: var(--space-20); }
+.status-disc-64 { --status-disc-size: 64px; --status-glyph: var(--space-28); }
 
 /* An icon's lines are 1/12 of its size, as Figma scales them. */
 :is(.pill, .status-word, .status-icon, .status-disc) > .icon { color: inherit; }
@@ -66,7 +67,11 @@ button.status-word { padding: 0; border: 0; background: none; cursor: pointer; }
 .avatar-36 { --avatar-size: 36px; --avatar-glyph: var(--space-20); --avatar-corner: var(--radius-lg); font: var(--text-small-semibold); }
 .avatar-40 { --avatar-size: var(--space-40); --avatar-glyph: 22px; --avatar-corner: var(--radius-xl); font: var(--text-body-semibold); }
 .avatar-64 { --avatar-size: 64px; --avatar-glyph: var(--space-32); --avatar-corner: var(--radius-3xl); font: var(--text-title-semibold); }
-@media screen and (max-width: 767px) { .avatar-64 { --avatar-size: var(--space-40); --avatar-glyph: 22px; --avatar-corner: var(--radius-xl); font: var(--text-body-semibold); } }
+.avatar-88 { --avatar-size: 88px; --avatar-glyph: var(--space-40); --avatar-corner: var(--radius-3xl); font: var(--text-title-large-semibold); }
+@media screen and (max-width: 767px) {
+  .avatar-64 { --avatar-size: var(--space-40); --avatar-glyph: 22px; --avatar-corner: var(--radius-xl); font: var(--text-body-semibold); }
+  .avatar-88 { --avatar-size: var(--space-56); --avatar-glyph: var(--space-28); font: var(--text-title-semibold); }
+}
 .avatar-person { background: var(--fill-bg, var(--color-avatar-person-bg)); color: var(--row-fg, var(--color-avatar-person-fg)); }
 .avatar-unclaimed { border: 1px dashed var(--color-fg-subtle); color: var(--color-fg-muted); }
 .avatar-agent, .avatar-machine { border-radius: var(--avatar-corner); }
