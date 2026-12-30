@@ -7,7 +7,7 @@ import { Badge } from '@astrojs/starlight/components';
 import { Drawing, Figure } from './components/index.js';
 import { overview, aDelivery, anImageAJobKept, publishingAVersion, drift, idTokens } from './components/drawings/image-delivery.js';
 
-<Badge text="Agreed 2026-12-20" variant="success" /> · v4 · Pull requests [391](https://github.com/arikkfir-org/cobranch/pull/391), [394](https://github.com/arikkfir-org/cobranch/pull/394) [395](https://github.com/arikkfir-org/cobranch/pull/395) and [400](https://github.com/arikkfir-org/cobranch/pull/400) · Adds a kind of root to [delivery reconciliation](./delivery-reconciliation.mdx) · Uses [jobs](./jobs.mdx) to build · Four slices, all built
+<Badge text="Agreed 2026-12-20" variant="success" /> · v4 · Pull requests [391](https://cobranch.app/kfirs/cobranch/commit/e12321f6ea9a93a886e45897b4eb672d769ba4bf), [394](https://cobranch.app/kfirs/cobranch/commit/5640fea0bbd42891bf0d5d89922916f9cc622cae) [395](https://cobranch.app/kfirs/cobranch/commit/ad2a862f262ffb3c5ec70869c8c1e6bbab8d72e0) and [400](https://cobranch.app/kfirs/cobranch/commit/4ad9f25ec8b92e3453043076e165a8f6f8d9a128) · Adds a kind of root to [delivery reconciliation](./delivery-reconciliation.mdx) · Uses [jobs](./jobs.mdx) to build · Four slices, all built
 
 A job builds an image and pushes it to a registry, or keeps it as a [run artifact](./run-artifacts.mdx); an **image root** copies that image to the registry of each environment that delivers it. Delivery builds nothing: the image that reaches production is, digest for digest, the one the commit's jobs built and tested.
 

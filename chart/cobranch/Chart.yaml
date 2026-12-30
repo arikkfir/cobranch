@@ -6,9 +6,9 @@ type: application
 version: 0.0.0
 appVersion: "0.0.0"
 kubeVersion: ">=1.32.0-0"
-home: https://github.com/arikkfir-org/cobranch
+home: https://github.com/arikkfir/cobranch
 sources:
-  - https://github.com/arikkfir-org/cobranch
+  - https://github.com/arikkfir/cobranch
 maintainers:
   - name: Arik Kfir
     url: https://github.com/arikkfir

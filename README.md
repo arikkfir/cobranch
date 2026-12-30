@@ -100,7 +100,7 @@ COBRANCH_GIT_COMPACT_MIN_PACKS=8 COBRANCH_GIT_DATA_DIR=/tmp/cobranch-git bin/cob
 
 They log text here and JSON in a pod (`COBRANCH_LOG_FORMAT` picks one, `COBRANCH_LOG_LEVEL` the level), and send traces
 and metrics wherever OpenTelemetry's own variables point, such as `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`, or nowhere
-([Observability](https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/architecture.mdx#observability)); `OTEL_METRICS_EXPORTER=prometheus` serves the metrics at `http://localhost:9464/metrics` instead
+([Observability](https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/architecture.mdx#observability)); `OTEL_METRICS_EXPORTER=prometheus` serves the metrics at `http://localhost:9464/metrics` instead
 ([Monitoring](docs/cobranch/designs/monitoring.mdx)).
 
 `render` needs no database: from a checkout's `/cobranch.yaml`, it prints, as one YAML stream, what a delivery of a commit of a branch to one of the branch's targets would apply ([the design](docs/cobranch/designs/delivery.mdx#roots-and-rendering)); a delivery's pod, whose `COBRANCH_UPLOAD_URL` and `COBRANCH_TOKEN` name its delivery and its token, uploads it instead, since it may hold Secrets. It takes the target from the checkout's own file, or, as a delivery's pod does, with `--namespace`, the environment's namespace, which `main`'s targets grant:

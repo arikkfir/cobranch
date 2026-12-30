@@ -1,5 +1,5 @@
 -- A run keeps when its first step started. Until then the run waits: first in its queue, then for its pod to start
--- (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/jobs.mdx, "Waited and ran"). A run of a
+-- (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/jobs.mdx, "Waited and ran"). A run of a
 -- webhook or an agent has no steps, so it keeps none.
 -- +goose Up
 
