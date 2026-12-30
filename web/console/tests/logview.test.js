@@ -85,6 +85,13 @@ test("a log that shows its last lines", async (t) => {
       assert.equal(log.rows.length, log.count);
     });
   }
+  await t.test("a search that none of them answers leaves them out", () => {
+    for (const { words, want } of [{ words: "zzz", want: [] }, { words: "line 7", want: ["7"] }]) {
+      const log = wholeLog(text, [], { shownCount: 4 });
+      assert.deepEqual(linesHolding(log, words).map((row) => row.querySelector(".log-label").textContent), want, words);
+      assert.equal(log.el.querySelector(".log-fold").textContent, "Show the 5 lines before these");
+    }
+  });
 });
 
 test("a log's header", async (t) => {

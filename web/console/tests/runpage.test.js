@@ -19,14 +19,17 @@ const run = (state, more) => ({ number: 40, ref: "refs/heads/feature/a", sha, st
   stepsStartedAt: ended.includes(state) ? ago(290) : undefined, endedAt: ended.includes(state) ? ago(225) : undefined, ...more });
 const step = (name, state, more) => ({ name, state, exitCode: 0, reason: "", ...(state === "waiting" ? {} : { startedAt: ago(290) }), ...(state === "succeeded" || state === "failed" ? { endedAt: ago(225) } : {}), ...more });
 
-// passes are the runs of the job that passed on main, which the page asks for beside the job's last ones, and stream is
-// what a run that hasn't ended sends. The shell's API answers by path alone, so these are answered here.
-let passes = [], stream = null;
+// passes are the runs of the job that passed on main and later its newest on the run's branch, which the page asks for beside
+// the job's last ones, and streams are what a run, or its task's transcript, that hasn't ended sends, by the end of its path.
+// The shell's API answers by path alone, so these are answered here.
+let passes = [], later = [], streams = {};
 const { fetch } = globalThis;
 globalThis.fetch = (url, options) => {
   const { pathname, searchParams } = new URL(url);
   if (pathname.endsWith("/runs") && searchParams.get("state") === "succeeded") return Promise.resolve({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({ runs: passes }) });
-  if (pathname.endsWith("/log-stream") && stream) return Promise.resolve({ status: 200, ok: true, headers: { get: () => null }, body: new Blob([stream]).stream() });
+  if (pathname.endsWith("/runs") && searchParams.get("branch") === "feature/a") return Promise.resolve({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({ runs: later }) });
+  const stream = streams[pathname.split("/").at(-1)];
+  if (stream) return Promise.resolve({ status: 200, ok: true, headers: { get: () => null }, body: new Blob([stream]).stream() });
   return fetch(url, options);
 };
 
@@ -34,7 +37,8 @@ beforeEach(() => {
   for (const held of [answers, statuses]) for (const key of Object.keys(held)) delete held[key];
   asked.length = 0;
   passes = [];
-  stream = null;
+  later = [];
+  streams = {};
   location.search = "";
 });
 
@@ -55,6 +59,8 @@ async function shown(permissions = ["org.read", "repo.read", "jobs.run", "agents
 const words = (el, selector) => [...el.querySelectorAll(selector)].map((one) => one.textContent);
 const buttons = (el, selector) => words(el, selector + " .button");
 const go = (search) => { location.search = search; };
+// event is an event of a stream, as the API sends it.
+const event = (name, data) => "event: " + name + "\ndata: " + JSON.stringify(data) + "\n\n";
 
 test("the page of a run has a sentence of its own for a title, and the list of them has not", () => {
   assert.deepEqual([[], ["40"]].map(heading), [true, false]);
@@ -96,18 +102,19 @@ test("a run that failed says why, opens the log that says so, and offers what he
 });
 
 test("who is offered an agent, and to run it again", async (t) => {
-  const steps = [step("test", "failed", { exitCode: 1 })], later = run("succeeded", { number: 41 });
+  const steps = [step("test", "failed", { exitCode: 1 })], again = run("succeeded", { number: 41 });
   const cases = [
     { name: "a member", notice: true, actions: ["Run it again"] },
     { name: "a member who gives no work to agents", permissions: ["org.read", "repo.read", "jobs.run"], notice: false, actions: ["Run it again"] },
     { name: "a visitor", permissions: [], notice: false, actions: [] },
-    { name: "a member, once the job ran again", runs: [later, run("failed")], notice: false, actions: ["Run it again"] },
+    { name: "a member, once the job ran again, however many runs of other branches came since", newest: again, notice: false, actions: ["Run it again"] },
     { name: "a member, once the branch is gone", branch: null, notice: false, actions: ["Run it again"] },
     { name: "a member, of a run that passed", state: "succeeded", notice: false, actions: ["Run it again"] },
   ];
-  for (const { name, permissions, state = "failed", runs, branch, notice, actions } of cases) {
+  for (const { name, permissions, state = "failed", newest = run(state), branch, notice, actions } of cases) {
     await t.test(name, async () => {
-      answer(run(state), { steps, runs, branch });
+      answer(run(state), { steps, branch });
+      later = [newest];
       const { el } = await shown(permissions);
       assert.equal(words(el, ".notice").some((text) => text.includes("An agent can fix it")), notice);
       assert.deepEqual(buttons(el, ".run-actions"), actions);
@@ -160,10 +167,9 @@ test("a run that has no log here says where it is", async (t) => {
 });
 
 test("a run that hasn't ended is followed in place", async () => {
-  const event = (name, data) => "event: " + name + "\ndata: " + JSON.stringify(data) + "\n\n";
   const r = run("running");
   answer(r);
-  stream = event("state", r) + event("steps", { steps: [step("clone", "succeeded"), step("test", "running")] }) + event("lines", { container: "test", fromLine: 1, lines: ["ok a", "ok b"], times: [ago(200), ago(100)] });
+  streams["log-stream"] = event("state", r) + event("steps", { steps: [step("clone", "succeeded"), step("test", "running")] }) + event("lines", { container: "test", fromLine: 1, lines: ["ok a", "ok b"], times: [ago(200), ago(100)] });
   const { el } = await shown();
   await settled();
   assert.match(el.querySelector("h1").textContent, /^ci\/test has run for 4 min 50 s\./);
@@ -174,10 +180,66 @@ test("a run that hasn't ended is followed in place", async () => {
   assert.ok(!asked.includes(path + "/runs/40/steps") && !asked.includes(path + "/runs/40/logs"), "its steps and its logs come from its stream alone");
 });
 
+const agentRun = (state, more) => run(state, { definition: { name: "ci/test", kind: "agent", on: { push: {} }, permissions: [], agent: { name: "builder" } }, taskNumber: 12, stepsStartedAt: undefined, ...more });
+// answerTask has the API answer r, an agent's run, with its task in state and the transcript's one entry, which says text.
+function answerTask(r, state, text) {
+  const t = { number: 12, agent: { id: "a1", displayName: "Builder" }, state, spentUSD: "0.10", createdAt: ago(290), startedAt: state === "queued" ? undefined : ago(280), endedAt: ended.includes(state) ? ago(220) : undefined };
+  answer(r);
+  Object.assign(answers, { "/orgs/acme/tasks/12": t, "/orgs/acme/tasks/12/transcript": { entries: text ? [turn(1, text)] : [] } });
+  return t;
+}
+const turn = (seq, text) => ({ seq, kind: "turn", createdAt: ago(250), body: { text } });
+const said = (el) => el.querySelector(".run-main").textContent;
+
+test("an agent's run shows how its task stands, and the task's transcript in place of a log", async (t) => {
+  const cases = [
+    { name: "a task that waits for its agent", state: "queued", run: "running", look: "next", says: "Not started", note: "Not started" },
+    { name: "one that its agent works on", state: "running", run: "running", look: "agent", says: "Running", note: "4 min 40 s" },
+    { name: "one that waits for an answer", state: "waiting", run: "running", look: "agent", says: "Running", note: "4 min 40 s" },
+    { name: "one that succeeded", state: "succeeded", run: "succeeded", look: "live", says: "Succeeded", note: "1 min 00 s" },
+    { name: "one that failed", state: "failed", run: "failed", look: "failed", says: "Failed", note: "1 min 00 s" },
+    { name: "one that was cancelled", state: "cancelled", run: "failed", look: "failed", says: "Failed", note: "1 min 00 s" },
+  ];
+  for (const { name, state, run: runState, look, says, note } of cases) {
+    await t.test(name, async () => {
+      answerTask(agentRun(runState), state, "I read the change.");
+      const { el } = await shown(), stop = el.querySelectorAll(".line-stop").at(-1);
+      assert.deepEqual({ look: stop.className, says: stop.querySelector(".icon").getAttribute("aria-label"), word: stop.querySelector(".line-stop-word").textContent, note: stop.querySelector(".line-stop-note")?.textContent, href: stop.getAttribute("href"), selected: stop.getAttribute("aria-current") },
+        { look: "line-stop line-stop-medium line-stop-" + look, says, word: "Builder #12", note, href: "?", selected: "true" });
+      assert.match(said(el), /Transcript.*I read the change\./);
+      assert.deepEqual([...el.querySelectorAll(".run-main .card-actions a")].map((open) => open.textContent + " \u2192 " + open.getAttribute("href")), ["Open task \u2192 /acme/agents/a1/tasks/12"]);
+    });
+  }
+  await t.test("its stop leads back from the job's definition", async () => {
+    answerTask(agentRun("succeeded"), "succeeded", "I read the change.");
+    go("?definition");
+    const { el } = await shown(), stop = el.querySelectorAll(".line-stop").at(-1);
+    assert.deepEqual([stop.getAttribute("aria-current"), said(el).includes("I read the change.")], [null, false]);
+    globalThis.history.replaceState = (_state, _title, address) => go(new URL(address, "https://cobranch.test").search);
+    stop.dispatchEvent({ type: "click", preventDefault() {} });
+    assert.match(said(el), /I read the change\./);
+  });
+  await t.test("one whose task its viewer may not see says so", async () => {
+    answer(agentRun("succeeded"));
+    const { el } = await shown();
+    assert.deepEqual([words(el, ".line-stop-word"), words(el, ".run-main h2")], [["Queued", "Its agent"], ["Not yours to read"]]);
+  });
+});
+
+test("an agent's run that hasn't ended follows its task in place", async () => {
+  const t = answerTask(agentRun("running"), "queued"), ran = { ...t, state: "running", startedAt: ago(60) };
+  streams["transcript-stream"] = event("state", ran) + event("entries", { entries: [turn(1, "I read the change."), turn(2, "It has a bug.")] });
+  const { el } = await shown(), transcript = el.querySelector(".task-terminal");
+  await settled();
+  assert.deepEqual([el.querySelectorAll(".line-stop").at(-1).className, words(el, ".line-stop-note").at(-1)], ["line-stop line-stop-medium line-stop-agent", "1 min 00 s"]);
+  assert.match(said(el), /I read the change\..*It has a bug\./);
+  assert.equal(el.querySelector(".task-terminal"), transcript, "the transcript stays, and so does its reader's place in it");
+});
+
 test("whoever watched a run's log grow keeps all of it once it fails, and whoever opens it later sees its last lines", async () => {
   const failed = run("failed"), kept = { steps: [step("test", "failed", { exitCode: 1 })], logs: [{ container: "test", text: "a line\n".repeat(100), times: [] }] };
   answer(run("running"));
-  stream = "event: steps\ndata: " + JSON.stringify({ steps: [step("test", "running")] }) + "\n\n";
+  streams["log-stream"] = event("steps", { steps: [step("test", "running")] });
   await shown();
   answer(failed, kept);
   assert.equal(words((await shown()).el, ".log-text").length, 100);
