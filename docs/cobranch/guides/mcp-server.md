@@ -170,7 +170,7 @@ A message that names `askedAgentID` asks one of the organization's agents, whose
 
 | Tool | What it does |
 | --- | --- |
-| `create_organization`, `get_organization`, `update_organization`, `delete_organization` | Creates an organization; reads one with its settings; changes its name, slug, membership role, sign-in providers, issue key or whether it takes join requests; deletes it with everything it holds |
+| `create_organization`, `get_organization`, `update_organization`, `delete_organization` | Creates an organization; reads one with its settings; changes its name, slug, membership role, sign-in providers, issue key, whether it takes join requests or whether Cobranch may write overviews of its repositories; deletes it with everything it holds |
 | `set_organization_visibility`, `leave_organization` | Turns an organization public or private; leaves it |
 | `get_organization_overview`, `list_organization_activity`, `list_branches_needing_attention` | How its work stands over a period of days; what happened in its repositories; the branches that need the caller |
 | `get_organization_usage`, `get_organization_spend` | What it takes of its limits; what its agents spent in a month |

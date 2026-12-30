@@ -7862,7 +7862,7 @@ type OpenBranchCounts struct {
 	QueuedCount *int64 `json:"queuedCount,omitempty"`
 }
 
-// Organization An organization, with what the viewer may do there. Its settings (membershipRoleID, acceptsJoinRequests, providers and issueKey) are left out for a viewer without org.read there.
+// Organization An organization, with what the viewer may do there. Its settings (membershipRoleID, acceptsJoinRequests, providers, issueKey and writesOverviews) are left out for a viewer without org.read there.
 type Organization struct {
 	// AcceptsJoinRequests Whether users may ask to join by slug; left out for a viewer without org.read.
 	AcceptsJoinRequests *bool              `json:"acceptsJoinRequests,omitempty"`
@@ -7893,6 +7893,9 @@ type Organization struct {
 
 	// Visibility Who sees it. Public, everyone, while the installation allows public access (getInstallation): it says public whatever the installation allows, which turning public access off leaves as it is, counting for nothing until it is allowed again.
 	Visibility OrganizationVisibility `json:"visibility"`
+
+	// WritesOverviews Whether Cobranch may write an overview of each repository without a README, for which it sends parts of the repository's code to the organization's default model; left out for a viewer without org.read.
+	WritesOverviews *bool `json:"writesOverviews,omitempty"`
 }
 
 // OrganizationVisibility Who sees it. Public, everyone, while the installation allows public access (getInstallation): it says public whatever the installation allows, which turning public access off leaves as it is, counting for nothing until it is allowed again.
@@ -7971,6 +7974,9 @@ type OrganizationSettings struct {
 
 	// Slug Its new slug, 2 to 39 lowercase letters, digits and single hyphens; the old one keeps leading to it.
 	Slug *string `json:"slug,omitempty"`
+
+	// WritesOverviews Whether Cobranch may write an overview of each repository without a README, for which it sends parts of the repository's code to the organization's default model. A new organization starts with it on.
+	WritesOverviews *bool `json:"writesOverviews,omitempty"`
 }
 
 // OrganizationSettingsSummary How each part of an organization's settings stands, in a few counts each. A part that takes a permission of its own is absent for a viewer without it.

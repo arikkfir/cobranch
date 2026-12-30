@@ -1718,6 +1718,7 @@ type ComplexityRoot struct {
 		ViewerPermissions       func(childComplexity int) int
 		Visibility              func(childComplexity int) int
 		Webhooks                func(childComplexity int) int
+		WritesOverviews         func(childComplexity int) int
 	}
 
 	OrganizationOverview struct {
@@ -11091,6 +11092,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Organization.Webhooks(childComplexity), true
+	case "Organization.writesOverviews":
+		if e.ComplexityRoot.Organization.WritesOverviews == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Organization.WritesOverviews(childComplexity), true
 
 	case "OrganizationOverview.agents":
 		if e.ComplexityRoot.OrganizationOverview.Agents == nil {
@@ -20773,6 +20780,8 @@ type Organization {
   acceptsJoinRequests: Boolean
   "The identity providers its members may sign in with, or null for all of the installation's; null too for a viewer without org.read."
   providers: [String!]
+  "Whether Cobranch may write an overview of each repository without a README, for which it sends parts of the repository's code to the organization's default model. Null for a viewer without org.read."
+  writesOverviews: Boolean
   createdAt: Time!
   "Who sees it. It says PUBLIC whatever the installation allows (Query.installation), which turning public access off leaves as it is, counting for nothing until it is allowed again."
   visibility: OrganizationVisibility!
@@ -20852,6 +20861,8 @@ input OrganizationSettings {
   acceptsJoinRequests: Boolean!
   "Null or empty lets members sign in with any of the installation's providers."
   providers: [String!]
+  "Whether Cobranch may write an overview of each repository without a README, for which it sends parts of the repository's code to the organization's default model. A new organization starts with it on. Left out or null, as before."
+  writesOverviews: Boolean
 }
 
 "A role granted at an organization: built in, or the organization's own."
@@ -24608,6 +24619,8 @@ func (ec *executionContext) childFields_Organization(ctx context.Context, field 
 		return ec.fieldContext_Organization_acceptsJoinRequests(ctx, field)
 	case "providers":
 		return ec.fieldContext_Organization_providers(ctx, field)
+	case "writesOverviews":
+		return ec.fieldContext_Organization_writesOverviews(ctx, field)
 	case "createdAt":
 		return ec.fieldContext_Organization_createdAt(ctx, field)
 	case "visibility":
@@ -63875,6 +63888,29 @@ func (ec *executionContext) fieldContext_Organization_providers(_ context.Contex
 	return graphql.NewScalarFieldContext("Organization", field, false, false, "String")
 }
 
+func (ec *executionContext) _Organization_writesOverviews(ctx context.Context, field graphql.CollectedField, obj *Organization) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Organization_writesOverviews(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.WritesOverviews, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *bool) graphql.Marshaler {
+			return ec.marshalOBoolean2ᚖbool(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Organization_writesOverviews(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Organization", field, false, false, "Boolean")
+}
+
 func (ec *executionContext) _Organization_createdAt(ctx context.Context, field graphql.CollectedField, obj *Organization) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -85827,7 +85863,7 @@ func (ec *executionContext) unmarshalInputOrganizationSettings(ctx context.Conte
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"slug", "name", "membershipRoleID", "acceptsJoinRequests", "providers", "issueKey"}
+	fieldsInOrder := [...]string{"slug", "name", "membershipRoleID", "acceptsJoinRequests", "providers", "writesOverviews", "issueKey"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -85869,6 +85905,13 @@ func (ec *executionContext) unmarshalInputOrganizationSettings(ctx context.Conte
 				return it, err
 			}
 			it.Providers = data
+		case "writesOverviews":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("writesOverviews"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.WritesOverviews = data
 		case "issueKey":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("issueKey"))
 			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
@@ -97506,6 +97549,11 @@ func (ec *executionContext) _Organization(ctx context.Context, sel ast.Selection
 			}
 		case "providers":
 			out.Values[i] = ec._Organization_providers(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "writesOverviews":
+			out.Values[i] = ec._Organization_writesOverviews(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				atomic.AddUint32(&out.Invalids, 1)
 			}

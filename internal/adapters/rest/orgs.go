@@ -229,7 +229,7 @@ func organization(o orgs.Organization, permissions []string) Organization {
 	if o.SettingsWithheld {
 		return out
 	}
-	out.MembershipRoleID, out.AcceptsJoinRequests, out.IssueKey = &o.MembershipRoleID, &o.AcceptsJoinRequests, &o.IssueKey
+	out.MembershipRoleID, out.AcceptsJoinRequests, out.IssueKey, out.WritesOverviews = &o.MembershipRoleID, &o.AcceptsJoinRequests, &o.IssueKey, &o.WritesOverviews
 	if o.Providers != nil {
 		out.Providers = &o.Providers
 	}
@@ -388,6 +388,7 @@ func (a api) UpdateOrganization(ctx context.Context, req UpdateOrganizationReque
 	}
 	settings := orgs.Settings{Slug: org.Slug, Name: org.Name, MembershipRoleID: org.MembershipRoleID, AcceptsJoinRequests: org.AcceptsJoinRequests, Providers: org.Providers}
 	b := req.Body
+	settings.WritesOverviews = b.WritesOverviews
 	if b.Slug != nil {
 		settings.Slug = *b.Slug
 	}

@@ -2617,8 +2617,10 @@ type Organization struct {
 	// Whether users may ask to join by slug. Off, the organization answers like one that doesn't exist. Null for a viewer without org.read.
 	AcceptsJoinRequests *bool `json:"acceptsJoinRequests,omitempty"`
 	// The identity providers its members may sign in with, or null for all of the installation's; null too for a viewer without org.read.
-	Providers []string  `json:"providers,omitempty"`
-	CreatedAt time.Time `json:"createdAt"`
+	Providers []string `json:"providers,omitempty"`
+	// Whether Cobranch may write an overview of each repository without a README, for which it sends parts of the repository's code to the organization's default model. Null for a viewer without org.read.
+	WritesOverviews *bool     `json:"writesOverviews,omitempty"`
+	CreatedAt       time.Time `json:"createdAt"`
 	// Who sees it. It says PUBLIC whatever the installation allows (Query.installation), which turning public access off leaves as it is, counting for nothing until it is allowed again.
 	Visibility OrganizationVisibility `json:"visibility"`
 	// Counts its changes from 1, those of its visibility too: what updateOrganization's, setOrganizationVisibility's and deleteOrganization's expectedVersion name.
@@ -2750,6 +2752,8 @@ type OrganizationSettings struct {
 	AcceptsJoinRequests bool   `json:"acceptsJoinRequests"`
 	// Null or empty lets members sign in with any of the installation's providers.
 	Providers []string `json:"providers,omitempty"`
+	// Whether Cobranch may write an overview of each repository without a README, for which it sends parts of the repository's code to the organization's default model. A new organization starts with it on. Left out or null, as before.
+	WritesOverviews *bool `json:"writesOverviews,omitempty"`
 	// 1 to 10 uppercase letters and digits, starting with a letter; changing it renames every issue's identifier. Left out or null, as before.
 	IssueKey *string `json:"issueKey,omitempty"`
 }

@@ -77,8 +77,8 @@ func wrapOrg(what string, err error) error {
 // organization is the domain's view of an organizations row, public when Anonymous holds a role there.
 func organization(o queries.Organization, public bool) orgs.Organization {
 	out := orgs.Organization{ID: o.ID, Slug: o.Slug, Name: o.Name, MembershipRoleID: o.MembershipRoleID,
-		AcceptsJoinRequests: o.AcceptsJoinRequests, Providers: o.Providers, IssueKey: o.IssueKey, CreatedAt: o.CreatedAt,
-		Visibility: orgs.VisibilityPrivate, Version: o.Version}
+		AcceptsJoinRequests: o.AcceptsJoinRequests, Providers: o.Providers, IssueKey: o.IssueKey, WritesOverviews: o.WritesOverviews,
+		CreatedAt: o.CreatedAt, Visibility: orgs.VisibilityPrivate, Version: o.Version}
 	if public {
 		out.Visibility = orgs.VisibilityPublic
 	}
@@ -255,8 +255,8 @@ func (s *OrgStore) CreateFor(ctx context.Context, actor, owner uuid.UUID, org or
 func create(ctx context.Context, q *queries.Queries, actor, owner uuid.UUID, createdBy *uuid.UUID, org orgs.Organization) error {
 	if err := q.InsertOrganization(ctx, queries.InsertOrganizationParams{
 		ID: org.ID, Slug: org.Slug, Name: org.Name, MembershipRoleID: org.MembershipRoleID,
-		AcceptsJoinRequests: org.AcceptsJoinRequests, Providers: org.Providers, IssueKey: issueKey(org), CreatedAt: org.CreatedAt,
-		CreatedBy: createdBy,
+		AcceptsJoinRequests: org.AcceptsJoinRequests, Providers: org.Providers, IssueKey: issueKey(org),
+		WritesOverviews: org.WritesOverviews, CreatedAt: org.CreatedAt, CreatedBy: createdBy,
 	}); err != nil {
 		return fmt.Errorf("inserting the organization: %w", err)
 	}
@@ -356,11 +356,13 @@ func (s *OrgStore) Update(ctx context.Context, actor uuid.UUID, org orgs.Organiz
 		version, err = q.UpdateOrganization(ctx, queries.UpdateOrganizationParams{
 			ID: org.ID, Slug: org.Slug, Name: org.Name, MembershipRoleID: org.MembershipRoleID,
 			AcceptsJoinRequests: org.AcceptsJoinRequests, Providers: org.Providers, IssueKey: issueKey(org),
+			WritesOverviews: org.WritesOverviews,
 		})
 		if err != nil {
 			return fmt.Errorf("updating the organization: %w", err)
 		}
-		return orgEvent(ctx, q, &org.ID, actor, "org.updated", org.ID, map[string]any{"slug": org.Slug, "name": org.Name, "issueKey": issueKey(org)})
+		return orgEvent(ctx, q, &org.ID, actor, "org.updated", org.ID, map[string]any{"slug": org.Slug, "name": org.Name, "issueKey": issueKey(org),
+			"writesOverviews": org.WritesOverviews})
 	})
 	return version, err
 }

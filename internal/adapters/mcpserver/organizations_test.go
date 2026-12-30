@@ -19,7 +19,7 @@ func TestOrganizationToolsTakeTheirOperationsArguments(t *testing.T) {
 var organizationListings = []listedTool{
 	{tool: "create_organization", wantRequired: []string{"name", "slug"}, wantAnswered: "slug"},
 	{tool: "get_organization", wantRequired: []string{"org"}, wantOptional: []string{"ifNoneMatch"}, wantReadOnly: true, wantAnswered: "slug"},
-	{tool: "update_organization", wantRequired: []string{"ifMatch", "org"}, wantOptional: []string{"acceptsJoinRequests", "issueKey", "membershipRoleID", "name", "providers", "slug"},
+	{tool: "update_organization", wantRequired: []string{"ifMatch", "org"}, wantOptional: []string{"acceptsJoinRequests", "issueKey", "membershipRoleID", "name", "providers", "slug", "writesOverviews"},
 		wantAnswered: "slug"},
 	{tool: "delete_organization", wantRequired: []string{"ifMatch", "org"}, wantDestructive: true},
 	{tool: "set_organization_visibility", wantRequired: []string{"ifMatch", "org", "visibility"}, wantAnswered: "visibility"},
