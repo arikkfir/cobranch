@@ -181,7 +181,7 @@ while true; do
             | ["review", "\($who) submitted review \(.review.id) of \(.review.sha | short): \(.review.state // "neutral" | gsub("_"; " "))."]
           elif .kind == "message.posted" then
             select(.actor.kind == "user" and (.message.id as $id | $own | index($id) | not))
-            | ["message", "\($who) posted message \(.message.id) in thread \(.thread.id)."]
+            | ["message", "\($who) posted message \(.message.id) in thread \(.thread.id)\(if .delivery then " of delivery #\(.delivery.number)" else "" end)."]
           elif .kind == "branch.merged" then ["merged", "\($who) merged it at \(.branch.head | short)."]
           elif .kind == "branch.status_changed" then select(.branch.status == "ready") | ["ready", "It is Ready to merge."]
           elif .kind == "branch.conflicted" then
