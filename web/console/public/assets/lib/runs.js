@@ -7,6 +7,7 @@ import { cantStart, capitalized, commitLink, plural, shortSHA, since, successRat
 import { icon } from "./icons.js";
 import { candidateWords } from "./mergequeue.js";
 import { go, render } from "./router.js";
+import { runWords } from "./sentences/runs.js";
 import { follows } from "./state.js";
 import { dangerButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { card, cardNote, emptyCard, listOf, listRow, rowAside } from "./ui/containers.js";
@@ -32,7 +33,7 @@ export const runStatuses = {
 // annotationStatusOf is the status r's state reads as (runStatuses), as its job's annotation draws it.
 export const annotationStatusOf = (r) => annotationStatuses[Object.keys(runStatuses).find((status) => runStatuses[status].states.includes(r.state))];
 // stateWords say r's own state, and why, as the tooltip of its status.
-export const stateWords = (r) => runStates[r.state].word + (r.reason && r.reason !== runStates[r.state].word ? ": " + capitalized(plainText(r.reason)) : "");
+export const stateWords = (r) => r.state === "cancelled" ? runWords(r) : runStates[r.state].word + (r.reason && r.reason !== runStates[r.state].word ? ": " + capitalized(plainText(r.reason)) : "");
 // runStanding is how r stands in a list of runs, its word, its icon and its tone: a cancelled one failed, and one that
 // can't start warns.
 export const runStanding = (r) => (cantStart(r) ? { word: "Can't start", icon: "triangle-alert", tone: "warning" }

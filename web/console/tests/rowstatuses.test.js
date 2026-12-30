@@ -102,7 +102,8 @@ test("a run says how it stands, in a repository's Jobs and as a check of a push"
     { name: "running", run: runOf("running", { startedAt: moment }), want: ["info", "Running"], wantAsCheck: ["info", "Running"], title: "Running", meta: null },
     { name: "succeeded", run: runOf("succeeded", { endedAt: moment, reason: "Succeeded" }), want: ["success", "Passed"], wantAsCheck: ["success", "Succeeded"], title: "Succeeded", meta: null },
     { name: "failed", run: runOf("failed", { endedAt: moment, reason: "step lint exited 1" }), want: ["danger", "Failed"], wantAsCheck: ["danger", "Failed: Step lint exited 1"], title: "Failed: Step lint exited 1", meta: "Step lint exited 1" },
-    { name: "cancelled", run: runOf("cancelled", { endedAt: moment, reason: "superseded by #10" }), want: ["danger", "Failed"], wantAsCheck: ["danger", "Cancelled: Superseded by #10"], title: "Cancelled: Superseded by #10", meta: "Superseded by #10" },
+    { name: "cancelled", run: runOf("cancelled", { endedAt: moment, reason: "superseded by #10" }), want: ["danger", "Failed"], wantAsCheck: ["danger", "Cancelled: superseded by #10"], title: "Cancelled: superseded by #10", meta: "Superseded by #10" },
+    { name: "cancelled by someone", run: runOf("cancelled", { endedAt: moment, reason: "cancelled by Noa Levi" }), want: ["danger", "Failed"], wantAsCheck: ["danger", "Cancelled by Noa Levi"], title: "Cancelled by Noa Levi", meta: "Cancelled by Noa Levi" },
     { name: "one that can't start", run: runOf("queued", { startProblem }), want: ["warning", "Can't start"], wantAsCheck: ["neutral", "Queued"], title: "Queued: No node has room", meta: "Can't start yet: No node has room" },
   ];
   for (const { name, run, want, wantAsCheck, title, meta } of cases) {
