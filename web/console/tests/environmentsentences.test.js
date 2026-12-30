@@ -69,6 +69,8 @@ test("environmentRuns", async (t) => {
   const cases = [
     { name: "healthy", e: {}, want: "Production runs e41b6a2 since Mar 5, 2024, and it is healthy." },
     { name: "delivered once more, which doesn't tell since when", e: { latestDelivery: { ...delivered, trigger: "redeliver" } }, want: "Production runs e41b6a2, and it is healthy." },
+    { name: "resumed, perhaps at the commit that it ran before", e: { latestDelivery: { ...delivered, trigger: "resume" } }, want: "Production runs e41b6a2, and it is healthy." },
+    { name: "tried again, perhaps at the commit that it ran before", e: { latestDelivery: { ...delivered, trigger: "retry" } }, want: "Production runs e41b6a2, and it is healthy." },
     { name: "a resync", e: { latestDelivery: { ...delivered, kind: "resync" } }, want: "Production runs e41b6a2, and it is healthy." },
     { name: "one whose health nothing tells", e: { health: "unknown" }, want: "Production runs e41b6a2 since Mar 5, 2024." },
     { name: "syncing", e: { latestDelivery: going("applying") }, want: "Production runs e41b6a2, and 0d4e7b1 is on its way." },

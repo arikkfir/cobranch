@@ -91,9 +91,9 @@ export function environmentWords(e) {
   }
 }
 
-// liveSince is since when e runs its commit, " since 14:20", where its newest delivery says so: one that brought it,
-// rather than a look at it, or the same commit once more.
-export const liveSince = (e) => (e.latestDelivery && e.latestDelivery.state === "succeeded" && e.latestDelivery.kind === "deliver" && e.latestDelivery.trigger !== "redeliver"
+// liveSince is since when e runs its commit, " since 14:20", where its newest delivery says so: a push's, as any other may
+// be a look at that commit or bring it once more.
+export const liveSince = (e) => (e.latestDelivery && e.latestDelivery.state === "succeeded" && e.latestDelivery.kind === "deliver" && e.latestDelivery.trigger === "push"
   ? " since " + sinceWhen(e.latestDelivery.endedAt) : "");
 
 // clauses are how a sentence that says what an environment runs goes on, by its standing: sha is the commit that its newest
