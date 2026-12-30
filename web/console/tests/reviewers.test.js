@@ -6,8 +6,8 @@ import { test } from "node:test";
 
 // lib/dom.js, which lib/format.js imports, looks the page's root up as it loads.
 globalThis.document = { getElementById: () => null };
-const { adviceFrom, instructionsLine, latestReviews, lines, openTask, patternLists, patternText, requiredReviewers, reviewerBody,
-  reviewerState, reviewerStates, reviewersOf, reviewingShort, reviewsWhat, takesEverything } = await import("../public/assets/lib/reviewerdata.js");
+const { adviceFrom, latestReviews, lines, openTask, patternText, requiredReviewers, reviewerBody, reviewerState,
+  reviewerStates, reviewersOf, reviewingShort, reviewsWhat, takesEverything } = await import("../public/assets/lib/reviewerdata.js");
 
 const security = { id: "a-security", displayName: "Security", username: "security" };
 const migrations = { id: "a-migrations", displayName: "Migrations", username: "migrations" };
@@ -15,26 +15,6 @@ const noa = { id: "p-noa", displayName: "Noa", username: "noa" };
 const sha = "9f3c2e1";
 // text is what parts read as: a sentence with the head as text.
 const text = (parts) => [parts].flat(Infinity).join("");
-
-test("patternLists are the lists that narrow a reviewer's pushes, each with its label", () => {
-  const cases = [
-    { name: "every push", r: { repositories: [], branches: [], paths: [] }, want: [] },
-    { name: "every push, as the API keeps it", r: { repositories: ["**"], branches: ["**"], paths: ["**"] }, want: [] },
-    { name: "a repository's own reviewer", r: { branches: ["main"], paths: ["db/**"] }, want: [["Branches", ["main"]], ["Paths", ["db/**"]]] },
-    { name: "all three", r: { repositories: ["api", "!legacy"], branches: ["!wip/**"], paths: ["db/**"] },
-      want: [["Repositories", ["api", "!legacy"]], ["Branches", ["!wip/**"]], ["Paths", ["db/**"]]] },
-  ];
-  for (const c of cases) assert.deepEqual(patternLists(c.r), c.want, c.name);
-});
-
-test("instructionsLine is the first line of a reviewer's instructions", () => {
-  const cases = [
-    { name: "none", r: { instructions: "" }, want: "No instructions beyond the agent’s own" },
-    { name: "missing", r: {}, want: "No instructions beyond the agent’s own" },
-    { name: "blank lines first", r: { instructions: "\n  \n  Check migrations.\nThen the rest." }, want: "Check migrations." },
-  ];
-  for (const c of cases) assert.equal(instructionsLine(c.r), c.want, c.name);
-});
 
 test("lines reads a textarea as one pattern a line", () => {
   const cases = [

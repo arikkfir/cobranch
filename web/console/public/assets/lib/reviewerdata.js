@@ -7,15 +7,6 @@ import { andList } from "./format.js";
 // for a list left out.
 export const takesEverything = (patterns) => !patterns || !patterns.length || (patterns.length === 1 && patterns[0] === "**");
 
-// patternLists are the lists of a reviewer's patterns that narrow the pushes it reviews, each with its label: none
-// for one that reviews every push. A repository's own reviewer has no repositories.
-export const patternLists = (r) => [["Repositories", r.repositories], ["Branches", r.branches], ["Paths", r.paths]]
-  .filter(([, patterns]) => !takesEverything(patterns));
-
-// instructionsLine is the first line of a reviewer's instructions, as its row shows them, or that it has none of its
-// own.
-export const instructionsLine = (r) => (r.instructions || "").split("\n").map((l) => l.trim()).find(Boolean) || "No instructions beyond the agent’s own";
-
 // lines is a textarea's text as a list: one pattern or path a line, trimmed, blank lines left out.
 export const lines = (text) => text.split("\n").map((l) => l.trim()).filter(Boolean);
 

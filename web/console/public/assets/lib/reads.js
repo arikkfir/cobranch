@@ -29,7 +29,7 @@ export function readStore(freshMillis, now = Date.now) {
       entries.set(key, { ...entry, at: now(), reading });
       return reading;
     },
-    // keep sets key's value as a part learnt it without a read, as a tab does once it changes what it counts.
+    // keep sets key's value as a part learnt it without a read, as a page does that was told what a Tile of its says.
     keep(key, value) {
       entries.set(key, { ...entries.get(key), value, settled: true, failed: false, at: now() });
     },
