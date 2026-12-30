@@ -1,7 +1,7 @@
 // Tests of writing in a conversation (lib/chat.js, lib/conversationhost.js): the agent a message asks, whom Ask's menu or the @ menu
 // picks, stands over the words until the message is sent or its × clears it, and Send takes Ask's place meanwhile; Ask's
-// menu gives the focus back; a message that isn't sent keeps its words; and a page starts one in the pane's composer. Run
-// with `node --test web/console/tests/`.
+// menu gives the focus back; a message that isn't sent keeps its words; and a page starts one in its
+// conversation's composer. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
@@ -160,7 +160,7 @@ test("who may write, and ask", async (t) => {
   }
 });
 
-test("a page starts a message in the pane, for its viewer to finish", async () => {
+test("a page starts a message in its conversation, for its viewer to finish", async () => {
   body.replaceChildren(conversationElement());
   converse(subject);
   setOpen(true);
