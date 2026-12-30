@@ -257,12 +257,12 @@ test("a table's cells say what an issue lacks", async (t) => {
   }
 });
 
-test("a board's card names three branches, then says how many more there are", async (t) => {
+test("a board's card shows the numbers of three branches, then says how many more there are", async (t) => {
   for (const c of [{ count: 3, want: "" }, { count: 4, want: "+1 more branch" }, { count: 5, want: "+2 more branches" }]) {
     await t.test(String(c.count), () => {
-      const branches = Array.from({ length: c.count }, (_, n) => ({ name: "b" + n, repository: { slug: "website" }, stage: "active", deleted: false }));
-      const card = cardOf({ org, choices, shown: { properties: ["branches"], groupBy: [] }, can: () => true }, { ...issue, branches });
-      assert.equal(all(card).filter((x) => x.className === "issue-card-branch").length, 3);
+      const branches = Array.from({ length: c.count }, (_, n) => ({ number: 10 + n, name: "b" + n, repository: { id: "r1", slug: "website" }, stage: "active", deleted: false }));
+      const card = cardOf({ org, choices, shown: { properties: ["branches"], groupBy: [] }, can: () => true }, { ...issue, repository: { id: "r1", slug: "website" }, branches });
+      assert.deepEqual(all(card).filter((x) => x.className === "issue-card-branch").map((x) => x.textContent), ["#10", "#11", "#12"]);
       assert.equal(all(card).filter((x) => x.className === "issue-card-more").map((x) => x.textContent).join(), c.want);
     });
   }
