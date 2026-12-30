@@ -134,6 +134,8 @@ models:
       branches: { resolver: true }
       branch: { resolver: true }
       mergeQueue: { resolver: true }
+      standing: { resolver: true }
+      statistics: { resolver: true }
       archivedBranches: { resolver: true }
       archivedBranch: { resolver: true }
       numberedBranch: { resolver: true }

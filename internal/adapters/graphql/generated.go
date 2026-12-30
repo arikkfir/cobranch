@@ -519,12 +519,24 @@ type ComplexityRoot struct {
 		By func(childComplexity int) int
 	}
 
+	CommitAuthors struct {
+		Count  func(childComplexity int) int
+		Latest func(childComplexity int) int
+	}
+
 	CommitBranch struct {
 		Archived func(childComplexity int) int
 		ID       func(childComplexity int) int
 		Issues   func(childComplexity int) int
 		Name     func(childComplexity int) int
 		Number   func(childComplexity int) int
+	}
+
+	CommitDay struct {
+		AgentCommitCount      func(childComplexity int) int
+		AutomationCommitCount func(childComplexity int) int
+		Date                  func(childComplexity int) int
+		PeopleCommitCount     func(childComplexity int) int
 	}
 
 	CommitLanding struct {
@@ -1249,6 +1261,31 @@ type ComplexityRoot struct {
 		NextCursor func(childComplexity int) int
 	}
 
+	MainDelivery struct {
+		Commit  func(childComplexity int) int
+		EndedAt func(childComplexity int) int
+		Kind    func(childComplexity int) int
+		Number  func(childComplexity int) int
+		State   func(childComplexity int) int
+	}
+
+	MainEnvironment struct {
+		Commit   func(childComplexity int) int
+		Delivery func(childComplexity int) int
+		Health   func(childComplexity int) int
+		ID       func(childComplexity int) int
+		Paused   func(childComplexity int) int
+		Since    func(childComplexity int) int
+		State    func(childComplexity int) int
+		Target   func(childComplexity int) int
+	}
+
+	MainStanding struct {
+		Commit       func(childComplexity int) int
+		Environments func(childComplexity int) int
+		State        func(childComplexity int) int
+	}
+
 	MarkdownDiff struct {
 		BaseSha func(childComplexity int) int
 		Changed func(childComplexity int) int
@@ -1596,6 +1633,13 @@ type ComplexityRoot struct {
 		Number   func(childComplexity int) int
 	}
 
+	OpenBranchCounts struct {
+		MovingCount      func(childComplexity int) int
+		NeedsViewerCount func(childComplexity int) int
+		OpenCount        func(childComplexity int) int
+		QueuedCount      func(childComplexity int) int
+	}
+
 	Organization struct {
 		APIKeys                 func(childComplexity int) int
 		AcceptsJoinRequests     func(childComplexity int) int
@@ -1697,6 +1741,11 @@ type ComplexityRoot struct {
 		GitData      func(childComplexity int) int
 		Repositories func(childComplexity int) int
 		RunArtifacts func(childComplexity int) int
+	}
+
+	Outcomes struct {
+		FailureCount func(childComplexity int) int
+		SuccessCount func(childComplexity int) int
 	}
 
 	OverviewAgent struct {
@@ -2036,6 +2085,8 @@ type ComplexityRoot struct {
 		Runs                     func(childComplexity int, sha *string, job *string, branch *string, branchID *string, states []RunState, query *string, first int, after *string) int
 		Secrets                  func(childComplexity int) int
 		Slug                     func(childComplexity int) int
+		Standing                 func(childComplexity int) int
+		Statistics               func(childComplexity int, from *string, to *string, zone *string) int
 		Summary                  func(childComplexity int) int
 		Tags                     func(childComplexity int) int
 		Tree                     func(childComplexity int, ref string, path string) int
@@ -2061,6 +2112,11 @@ type ComplexityRoot struct {
 		Through func(childComplexity int) int
 	}
 
+	RepositoryIssueCounts struct {
+		BlockedCount func(childComplexity int) int
+		OpenCount    func(childComplexity int) int
+	}
+
 	RepositoryReviewer struct {
 		Agent        func(childComplexity int) int
 		AgentName    func(childComplexity int) int
@@ -2074,6 +2130,27 @@ type ComplexityRoot struct {
 		Repositories func(childComplexity int) int
 		Required     func(childComplexity int) int
 		ReviewerID   func(childComplexity int) int
+	}
+
+	RepositoryStanding struct {
+		Branches        func(childComplexity int) int
+		Issues          func(childComplexity int) int
+		Main            func(childComplexity int) int
+		RunningRunCount func(childComplexity int) int
+	}
+
+	RepositoryStatistics struct {
+		Agents            func(childComplexity int) int
+		Days              func(childComplexity int) int
+		Deliveries        func(childComplexity int) int
+		From              func(childComplexity int) int
+		GitDataBytes      func(childComplexity int) int
+		MergedBranchCount func(childComplexity int) int
+		People            func(childComplexity int) int
+		PushToLiveSeconds func(childComplexity int) int
+		Runs              func(childComplexity int) int
+		To                func(childComplexity int) int
+		Zone              func(childComplexity int) int
 	}
 
 	RepositorySummary struct {
@@ -2827,6 +2904,8 @@ type RepositoryResolver interface {
 	Reviewers(ctx context.Context, obj *Repository) ([]*RepositoryReviewer, error)
 	Secrets(ctx context.Context, obj *Repository) ([]*Secret, error)
 	JobPrincipals(ctx context.Context, obj *Repository) ([]*Grantee, error)
+	Standing(ctx context.Context, obj *Repository) (*RepositoryStanding, error)
+	Statistics(ctx context.Context, obj *Repository, from *string, to *string, zone *string) (*RepositoryStatistics, error)
 	Webhooks(ctx context.Context, obj *Repository) ([]*Webhook, error)
 }
 type RunResolver interface {
@@ -4874,6 +4953,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.CommitApproval.By(childComplexity), true
 
+	case "CommitAuthors.count":
+		if e.ComplexityRoot.CommitAuthors.Count == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CommitAuthors.Count(childComplexity), true
+	case "CommitAuthors.latest":
+		if e.ComplexityRoot.CommitAuthors.Latest == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CommitAuthors.Latest(childComplexity), true
+
 	case "CommitBranch.archived":
 		if e.ComplexityRoot.CommitBranch.Archived == nil {
 			break
@@ -4904,6 +4996,31 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.CommitBranch.Number(childComplexity), true
+
+	case "CommitDay.agentCommitCount":
+		if e.ComplexityRoot.CommitDay.AgentCommitCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CommitDay.AgentCommitCount(childComplexity), true
+	case "CommitDay.automationCommitCount":
+		if e.ComplexityRoot.CommitDay.AutomationCommitCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CommitDay.AutomationCommitCount(childComplexity), true
+	case "CommitDay.date":
+		if e.ComplexityRoot.CommitDay.Date == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CommitDay.Date(childComplexity), true
+	case "CommitDay.peopleCommitCount":
+		if e.ComplexityRoot.CommitDay.PeopleCommitCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CommitDay.PeopleCommitCount(childComplexity), true
 
 	case "CommitLanding.approvals":
 		if e.ComplexityRoot.CommitLanding.Approvals == nil {
@@ -7938,6 +8055,105 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.LogFindingPage.NextCursor(childComplexity), true
 
+	case "MainDelivery.commit":
+		if e.ComplexityRoot.MainDelivery.Commit == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MainDelivery.Commit(childComplexity), true
+	case "MainDelivery.endedAt":
+		if e.ComplexityRoot.MainDelivery.EndedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MainDelivery.EndedAt(childComplexity), true
+	case "MainDelivery.kind":
+		if e.ComplexityRoot.MainDelivery.Kind == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MainDelivery.Kind(childComplexity), true
+	case "MainDelivery.number":
+		if e.ComplexityRoot.MainDelivery.Number == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MainDelivery.Number(childComplexity), true
+	case "MainDelivery.state":
+		if e.ComplexityRoot.MainDelivery.State == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MainDelivery.State(childComplexity), true
+
+	case "MainEnvironment.commit":
+		if e.ComplexityRoot.MainEnvironment.Commit == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MainEnvironment.Commit(childComplexity), true
+	case "MainEnvironment.delivery":
+		if e.ComplexityRoot.MainEnvironment.Delivery == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MainEnvironment.Delivery(childComplexity), true
+	case "MainEnvironment.health":
+		if e.ComplexityRoot.MainEnvironment.Health == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MainEnvironment.Health(childComplexity), true
+	case "MainEnvironment.id":
+		if e.ComplexityRoot.MainEnvironment.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MainEnvironment.ID(childComplexity), true
+	case "MainEnvironment.paused":
+		if e.ComplexityRoot.MainEnvironment.Paused == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MainEnvironment.Paused(childComplexity), true
+	case "MainEnvironment.since":
+		if e.ComplexityRoot.MainEnvironment.Since == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MainEnvironment.Since(childComplexity), true
+	case "MainEnvironment.state":
+		if e.ComplexityRoot.MainEnvironment.State == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MainEnvironment.State(childComplexity), true
+	case "MainEnvironment.target":
+		if e.ComplexityRoot.MainEnvironment.Target == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MainEnvironment.Target(childComplexity), true
+
+	case "MainStanding.commit":
+		if e.ComplexityRoot.MainStanding.Commit == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MainStanding.Commit(childComplexity), true
+	case "MainStanding.environments":
+		if e.ComplexityRoot.MainStanding.Environments == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MainStanding.Environments(childComplexity), true
+	case "MainStanding.state":
+		if e.ComplexityRoot.MainStanding.State == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MainStanding.State(childComplexity), true
+
 	case "MarkdownDiff.baseSHA":
 		if e.ComplexityRoot.MarkdownDiff.BaseSha == nil {
 			break
@@ -10327,6 +10543,31 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.NumberedBranch.Number(childComplexity), true
 
+	case "OpenBranchCounts.movingCount":
+		if e.ComplexityRoot.OpenBranchCounts.MovingCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.OpenBranchCounts.MovingCount(childComplexity), true
+	case "OpenBranchCounts.needsViewerCount":
+		if e.ComplexityRoot.OpenBranchCounts.NeedsViewerCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.OpenBranchCounts.NeedsViewerCount(childComplexity), true
+	case "OpenBranchCounts.openCount":
+		if e.ComplexityRoot.OpenBranchCounts.OpenCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.OpenBranchCounts.OpenCount(childComplexity), true
+	case "OpenBranchCounts.queuedCount":
+		if e.ComplexityRoot.OpenBranchCounts.QueuedCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.OpenBranchCounts.QueuedCount(childComplexity), true
+
 	case "Organization.apiKeys":
 		if e.ComplexityRoot.Organization.APIKeys == nil {
 			break
@@ -10949,6 +11190,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.OrganizationUsage.RunArtifacts(childComplexity), true
+
+	case "Outcomes.failureCount":
+		if e.ComplexityRoot.Outcomes.FailureCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Outcomes.FailureCount(childComplexity), true
+	case "Outcomes.successCount":
+		if e.ComplexityRoot.Outcomes.SuccessCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Outcomes.SuccessCount(childComplexity), true
 
 	case "OverviewAgent.agent":
 		if e.ComplexityRoot.OverviewAgent.Agent == nil {
@@ -12596,6 +12850,23 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Repository.Slug(childComplexity), true
+	case "Repository.standing":
+		if e.ComplexityRoot.Repository.Standing == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Repository.Standing(childComplexity), true
+	case "Repository.statistics":
+		if e.ComplexityRoot.Repository.Statistics == nil {
+			break
+		}
+
+		args, err := ec.field_Repository_statistics_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Repository.Statistics(childComplexity, args["from"].(*string), args["to"].(*string), args["zone"].(*string)), true
 	case "Repository.summary":
 		if e.ComplexityRoot.Repository.Summary == nil {
 			break
@@ -12716,6 +12987,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.RepositoryGrant.Through(childComplexity), true
 
+	case "RepositoryIssueCounts.blockedCount":
+		if e.ComplexityRoot.RepositoryIssueCounts.BlockedCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepositoryIssueCounts.BlockedCount(childComplexity), true
+	case "RepositoryIssueCounts.openCount":
+		if e.ComplexityRoot.RepositoryIssueCounts.OpenCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepositoryIssueCounts.OpenCount(childComplexity), true
+
 	case "RepositoryReviewer.agent":
 		if e.ComplexityRoot.RepositoryReviewer.Agent == nil {
 			break
@@ -12788,6 +13072,98 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.RepositoryReviewer.ReviewerID(childComplexity), true
+
+	case "RepositoryStanding.branches":
+		if e.ComplexityRoot.RepositoryStanding.Branches == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepositoryStanding.Branches(childComplexity), true
+	case "RepositoryStanding.issues":
+		if e.ComplexityRoot.RepositoryStanding.Issues == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepositoryStanding.Issues(childComplexity), true
+	case "RepositoryStanding.main":
+		if e.ComplexityRoot.RepositoryStanding.Main == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepositoryStanding.Main(childComplexity), true
+	case "RepositoryStanding.runningRunCount":
+		if e.ComplexityRoot.RepositoryStanding.RunningRunCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepositoryStanding.RunningRunCount(childComplexity), true
+
+	case "RepositoryStatistics.agents":
+		if e.ComplexityRoot.RepositoryStatistics.Agents == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepositoryStatistics.Agents(childComplexity), true
+	case "RepositoryStatistics.days":
+		if e.ComplexityRoot.RepositoryStatistics.Days == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepositoryStatistics.Days(childComplexity), true
+	case "RepositoryStatistics.deliveries":
+		if e.ComplexityRoot.RepositoryStatistics.Deliveries == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepositoryStatistics.Deliveries(childComplexity), true
+	case "RepositoryStatistics.from":
+		if e.ComplexityRoot.RepositoryStatistics.From == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepositoryStatistics.From(childComplexity), true
+	case "RepositoryStatistics.gitDataBytes":
+		if e.ComplexityRoot.RepositoryStatistics.GitDataBytes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepositoryStatistics.GitDataBytes(childComplexity), true
+	case "RepositoryStatistics.mergedBranchCount":
+		if e.ComplexityRoot.RepositoryStatistics.MergedBranchCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepositoryStatistics.MergedBranchCount(childComplexity), true
+	case "RepositoryStatistics.people":
+		if e.ComplexityRoot.RepositoryStatistics.People == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepositoryStatistics.People(childComplexity), true
+	case "RepositoryStatistics.pushToLiveSeconds":
+		if e.ComplexityRoot.RepositoryStatistics.PushToLiveSeconds == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepositoryStatistics.PushToLiveSeconds(childComplexity), true
+	case "RepositoryStatistics.runs":
+		if e.ComplexityRoot.RepositoryStatistics.Runs == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepositoryStatistics.Runs(childComplexity), true
+	case "RepositoryStatistics.to":
+		if e.ComplexityRoot.RepositoryStatistics.To == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepositoryStatistics.To(childComplexity), true
+	case "RepositoryStatistics.zone":
+		if e.ComplexityRoot.RepositoryStatistics.Zone == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RepositoryStatistics.Zone(childComplexity), true
 
 	case "RepositorySummary.icon":
 		if e.ComplexityRoot.RepositorySummary.Icon == nil {
@@ -20706,6 +21082,142 @@ type OverviewRepository {
   jobMinutes: Int64!
   jobs: Int64!
 }
+
+extend type Repository {
+  "How the repository stands now: where main runs, and its open branches, running runs and open issues; takes repo.read."
+  standing: RepositoryStanding! @visitor
+  "What the repository did over the days from from to to, both included, written as 2026-11-01, in the IANA time zone zone: to is today there when absent, from the 30th day before to, to itself counted, and zone UTC. At most 92 days; takes repo.read."
+  statistics(from: String, to: String, zone: String): RepositoryStatistics! @visitor
+}
+
+"How a repository stands now, as the viewer sees it."
+type RepositoryStanding {
+  main: MainStanding!
+  branches: OpenBranchCounts!
+  "The job runs that are running, those that wait or are queued left out."
+  runningRunCount: Int64!
+  "Its open issues; null for a viewer who doesn't read them."
+  issues: RepositoryIssueCounts
+}
+
+"A repository's default branch, and where it runs."
+type MainStanding {
+  "The commit it is at; null before its first."
+  commit: String
+  "The worst of its environments' states, and UNDELIVERED with none."
+  state: Liveness!
+  "The environments that follow it, but those in dry mode, by target."
+  environments: [MainEnvironment!]!
+}
+
+"How far an environment that follows main got with it."
+enum Liveness {
+  "Its newest delivery failed."
+  FAILED
+  "Its objects aren't all well."
+  UNHEALTHY
+  "A delivery, or the rollout after it, is on its way."
+  DELIVERING
+  "It got no commit yet."
+  UNDELIVERED
+  "It runs its commit well."
+  LIVE
+}
+
+"An environment that follows main."
+type MainEnvironment {
+  id: ID!
+  target: PrincipalRef!
+  state: Liveness!
+  "The commit it holds; null before its first delivery."
+  commit: String
+  "When a delivery brought that commit there; null when that isn't known any more."
+  since: Time
+  health: EnvironmentHealth!
+  "A paused environment takes no delivery until resumed."
+  paused: Boolean!
+  "Its newest delivery, but those cancelled and the dry ones; null before one."
+  delivery: MainDelivery
+}
+
+"A delivery to an environment that follows main."
+type MainDelivery {
+  "Counts the repository's deliveries from 1."
+  number: Int64!
+  kind: DeliveryKind!
+  "The commit it delivers."
+  commit: String!
+  state: DeliveryState!
+  "When it succeeded or failed; null while it is on its way."
+  endedAt: Time
+}
+
+"A repository's live branches, but main, that aren't merged."
+type OpenBranchCounts {
+  openCount: Int64!
+  "Those whose head moved in the last 7 days; the others are quiet."
+  movingCount: Int64!
+  "Those that wait for the viewer to fix, review or merge them, over the 1,000 that moved last; null to a visitor."
+  needsViewerCount: Int64
+  "Those the merge queue holds; null to a visitor."
+  queuedCount: Int64
+}
+
+"A repository's open issues, epics left out."
+type RepositoryIssueCounts {
+  openCount: Int64!
+  "Those of them that are Blocked."
+  blockedCount: Int64!
+}
+
+"What a repository did over a period of days in a time zone."
+type RepositoryStatistics {
+  "The period's first day, such as 2026-11-01."
+  from: String!
+  "The period's last day."
+  to: String!
+  "The time zone its days begin and end in."
+  zone: String!
+  "The branches merged into main."
+  mergedBranchCount: Int64!
+  "The median time from the push of a merged head until every environment that follows main held the merge, over the merges that went live in the period; null when none did, as when no environment follows main."
+  pushToLiveSeconds: Int64
+  runs: Outcomes!
+  deliveries: Outcomes!
+  "Every day of the period, first to last."
+  days: [CommitDay!]!
+  "The people who wrote the period's commits, and authors Cobranch doesn't know."
+  people: CommitAuthors!
+  "The agents who did."
+  agents: CommitAuthors!
+  "The size of its Git data now, in bytes."
+  gitDataBytes: Int64!
+}
+
+"How job runs or deliveries ended over a period's days in UTC. One that was cancelled counts in neither."
+type Outcomes {
+  successCount: Int64!
+  failureCount: Int64!
+}
+
+"The commits made on one day and first pushed in the period, merges left out: those that a live branch or tag holds, a commit rebased or cherry-picked counted once."
+type CommitDay {
+  "The day, such as 2026-11-05."
+  date: String!
+  "Those that people wrote, and authors Cobranch doesn't know."
+  peopleCommitCount: Int64!
+  "Those that agents wrote."
+  agentCommitCount: Int64!
+  "Those of everything else, such as a job."
+  automationCommitCount: Int64!
+}
+
+"Who wrote a period's commits."
+type CommitAuthors {
+  count: Int64!
+  "Those of them who wrote last, latest first, at most 10; without those Cobranch doesn't know, or the viewer may not see."
+  latest: [PrincipalRef!]!
+}
 `, BuiltIn: false},
 	{Name: "../../../api/graphql/webhooks.graphqls", Input: `# The webhooks of an organization and of its repositories: where Cobranch posts their events, signed, and how each post
 # went (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/mcp-server.mdx, "Events").
@@ -21821,6 +22333,16 @@ func (ec *executionContext) childFields_CommitApproval(ctx context.Context, fiel
 	return nil, fmt.Errorf("no field named %q was found under type CommitApproval", field.Name)
 }
 
+func (ec *executionContext) childFields_CommitAuthors(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "count":
+		return ec.fieldContext_CommitAuthors_count(ctx, field)
+	case "latest":
+		return ec.fieldContext_CommitAuthors_latest(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type CommitAuthors", field.Name)
+}
+
 func (ec *executionContext) childFields_CommitBranch(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "number":
@@ -21835,6 +22357,20 @@ func (ec *executionContext) childFields_CommitBranch(ctx context.Context, field 
 		return ec.fieldContext_CommitBranch_issues(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type CommitBranch", field.Name)
+}
+
+func (ec *executionContext) childFields_CommitDay(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "date":
+		return ec.fieldContext_CommitDay_date(ctx, field)
+	case "peopleCommitCount":
+		return ec.fieldContext_CommitDay_peopleCommitCount(ctx, field)
+	case "agentCommitCount":
+		return ec.fieldContext_CommitDay_agentCommitCount(ctx, field)
+	case "automationCommitCount":
+		return ec.fieldContext_CommitDay_automationCommitCount(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type CommitDay", field.Name)
 }
 
 func (ec *executionContext) childFields_CommitLanding(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -23281,6 +23817,56 @@ func (ec *executionContext) childFields_LogFindingPage(ctx context.Context, fiel
 	return nil, fmt.Errorf("no field named %q was found under type LogFindingPage", field.Name)
 }
 
+func (ec *executionContext) childFields_MainDelivery(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "number":
+		return ec.fieldContext_MainDelivery_number(ctx, field)
+	case "kind":
+		return ec.fieldContext_MainDelivery_kind(ctx, field)
+	case "commit":
+		return ec.fieldContext_MainDelivery_commit(ctx, field)
+	case "state":
+		return ec.fieldContext_MainDelivery_state(ctx, field)
+	case "endedAt":
+		return ec.fieldContext_MainDelivery_endedAt(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type MainDelivery", field.Name)
+}
+
+func (ec *executionContext) childFields_MainEnvironment(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_MainEnvironment_id(ctx, field)
+	case "target":
+		return ec.fieldContext_MainEnvironment_target(ctx, field)
+	case "state":
+		return ec.fieldContext_MainEnvironment_state(ctx, field)
+	case "commit":
+		return ec.fieldContext_MainEnvironment_commit(ctx, field)
+	case "since":
+		return ec.fieldContext_MainEnvironment_since(ctx, field)
+	case "health":
+		return ec.fieldContext_MainEnvironment_health(ctx, field)
+	case "paused":
+		return ec.fieldContext_MainEnvironment_paused(ctx, field)
+	case "delivery":
+		return ec.fieldContext_MainEnvironment_delivery(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type MainEnvironment", field.Name)
+}
+
+func (ec *executionContext) childFields_MainStanding(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "commit":
+		return ec.fieldContext_MainStanding_commit(ctx, field)
+	case "state":
+		return ec.fieldContext_MainStanding_state(ctx, field)
+	case "environments":
+		return ec.fieldContext_MainStanding_environments(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type MainStanding", field.Name)
+}
+
 func (ec *executionContext) childFields_MarkdownDiff(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "baseSHA":
@@ -23685,6 +24271,20 @@ func (ec *executionContext) childFields_NumberedBranch(ctx context.Context, fiel
 	return nil, fmt.Errorf("no field named %q was found under type NumberedBranch", field.Name)
 }
 
+func (ec *executionContext) childFields_OpenBranchCounts(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "openCount":
+		return ec.fieldContext_OpenBranchCounts_openCount(ctx, field)
+	case "movingCount":
+		return ec.fieldContext_OpenBranchCounts_movingCount(ctx, field)
+	case "needsViewerCount":
+		return ec.fieldContext_OpenBranchCounts_needsViewerCount(ctx, field)
+	case "queuedCount":
+		return ec.fieldContext_OpenBranchCounts_queuedCount(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type OpenBranchCounts", field.Name)
+}
+
 func (ec *executionContext) childFields_Organization(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "id":
@@ -23889,6 +24489,16 @@ func (ec *executionContext) childFields_OrganizationUsage(ctx context.Context, f
 		return ec.fieldContext_OrganizationUsage_byRepository(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type OrganizationUsage", field.Name)
+}
+
+func (ec *executionContext) childFields_Outcomes(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "successCount":
+		return ec.fieldContext_Outcomes_successCount(ctx, field)
+	case "failureCount":
+		return ec.fieldContext_Outcomes_failureCount(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type Outcomes", field.Name)
 }
 
 func (ec *executionContext) childFields_OverviewAgent(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -24553,6 +25163,10 @@ func (ec *executionContext) childFields_Repository(ctx context.Context, field gr
 		return ec.fieldContext_Repository_secrets(ctx, field)
 	case "jobPrincipals":
 		return ec.fieldContext_Repository_jobPrincipals(ctx, field)
+	case "standing":
+		return ec.fieldContext_Repository_standing(ctx, field)
+	case "statistics":
+		return ec.fieldContext_Repository_statistics(ctx, field)
 	case "webhooks":
 		return ec.fieldContext_Repository_webhooks(ctx, field)
 	}
@@ -24589,6 +25203,16 @@ func (ec *executionContext) childFields_RepositoryGrant(ctx context.Context, fie
 	return nil, fmt.Errorf("no field named %q was found under type RepositoryGrant", field.Name)
 }
 
+func (ec *executionContext) childFields_RepositoryIssueCounts(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "openCount":
+		return ec.fieldContext_RepositoryIssueCounts_openCount(ctx, field)
+	case "blockedCount":
+		return ec.fieldContext_RepositoryIssueCounts_blockedCount(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type RepositoryIssueCounts", field.Name)
+}
+
 func (ec *executionContext) childFields_RepositoryReviewer(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "level":
@@ -24617,6 +25241,48 @@ func (ec *executionContext) childFields_RepositoryReviewer(ctx context.Context, 
 		return ec.fieldContext_RepositoryReviewer_maxDiffLines(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type RepositoryReviewer", field.Name)
+}
+
+func (ec *executionContext) childFields_RepositoryStanding(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "main":
+		return ec.fieldContext_RepositoryStanding_main(ctx, field)
+	case "branches":
+		return ec.fieldContext_RepositoryStanding_branches(ctx, field)
+	case "runningRunCount":
+		return ec.fieldContext_RepositoryStanding_runningRunCount(ctx, field)
+	case "issues":
+		return ec.fieldContext_RepositoryStanding_issues(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type RepositoryStanding", field.Name)
+}
+
+func (ec *executionContext) childFields_RepositoryStatistics(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "from":
+		return ec.fieldContext_RepositoryStatistics_from(ctx, field)
+	case "to":
+		return ec.fieldContext_RepositoryStatistics_to(ctx, field)
+	case "zone":
+		return ec.fieldContext_RepositoryStatistics_zone(ctx, field)
+	case "mergedBranchCount":
+		return ec.fieldContext_RepositoryStatistics_mergedBranchCount(ctx, field)
+	case "pushToLiveSeconds":
+		return ec.fieldContext_RepositoryStatistics_pushToLiveSeconds(ctx, field)
+	case "runs":
+		return ec.fieldContext_RepositoryStatistics_runs(ctx, field)
+	case "deliveries":
+		return ec.fieldContext_RepositoryStatistics_deliveries(ctx, field)
+	case "days":
+		return ec.fieldContext_RepositoryStatistics_days(ctx, field)
+	case "people":
+		return ec.fieldContext_RepositoryStatistics_people(ctx, field)
+	case "agents":
+		return ec.fieldContext_RepositoryStatistics_agents(ctx, field)
+	case "gitDataBytes":
+		return ec.fieldContext_RepositoryStatistics_gitDataBytes(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type RepositoryStatistics", field.Name)
 }
 
 func (ec *executionContext) childFields_RepositorySummary(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -31412,6 +32078,36 @@ func (ec *executionContext) field_Repository_runs_args(ctx context.Context, rawA
 		return nil, err
 	}
 	args["after"] = arg7
+	return args, nil
+}
+
+func (ec *executionContext) field_Repository_statistics_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "from",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["from"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "to",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["to"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "zone",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["zone"] = arg2
 	return args, nil
 }
 
@@ -39979,6 +40675,61 @@ func (ec *executionContext) fieldContext_CommitApproval_at(_ context.Context, fi
 	return graphql.NewScalarFieldContext("CommitApproval", field, false, false, "Time")
 }
 
+func (ec *executionContext) _CommitAuthors_count(ctx context.Context, field graphql.CollectedField, obj *CommitAuthors) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CommitAuthors_count(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Count, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CommitAuthors_count(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CommitAuthors", field, false, false, "Int64")
+}
+
+func (ec *executionContext) _CommitAuthors_latest(ctx context.Context, field graphql.CollectedField, obj *CommitAuthors) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CommitAuthors_latest(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Latest, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*PrincipalRef) graphql.Marshaler {
+			return ec.marshalNPrincipalRef2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐPrincipalRefᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CommitAuthors_latest(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CommitAuthors",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_PrincipalRef(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _CommitBranch_number(ctx context.Context, field graphql.CollectedField, obj *CommitBranch) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -40101,6 +40852,98 @@ func (ec *executionContext) fieldContext_CommitBranch_issues(_ context.Context, 
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _CommitDay_date(ctx context.Context, field graphql.CollectedField, obj *CommitDay) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CommitDay_date(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Date, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CommitDay_date(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CommitDay", field, false, false, "String")
+}
+
+func (ec *executionContext) _CommitDay_peopleCommitCount(ctx context.Context, field graphql.CollectedField, obj *CommitDay) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CommitDay_peopleCommitCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PeopleCommitCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CommitDay_peopleCommitCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CommitDay", field, false, false, "Int64")
+}
+
+func (ec *executionContext) _CommitDay_agentCommitCount(ctx context.Context, field graphql.CollectedField, obj *CommitDay) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CommitDay_agentCommitCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AgentCommitCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CommitDay_agentCommitCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CommitDay", field, false, false, "Int64")
+}
+
+func (ec *executionContext) _CommitDay_automationCommitCount(ctx context.Context, field graphql.CollectedField, obj *CommitDay) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CommitDay_automationCommitCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AutomationCommitCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CommitDay_automationCommitCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CommitDay", field, false, false, "Int64")
 }
 
 func (ec *executionContext) _CommitLanding_at(ctx context.Context, field graphql.CollectedField, obj *CommitLanding) (ret graphql.Marshaler) {
@@ -52230,6 +53073,401 @@ func (ec *executionContext) fieldContext_LogFindingPage_nextCursor(_ context.Con
 	return graphql.NewScalarFieldContext("LogFindingPage", field, false, false, "String")
 }
 
+func (ec *executionContext) _MainDelivery_number(ctx context.Context, field graphql.CollectedField, obj *MainDelivery) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MainDelivery_number(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Number, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MainDelivery_number(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MainDelivery", field, false, false, "Int64")
+}
+
+func (ec *executionContext) _MainDelivery_kind(ctx context.Context, field graphql.CollectedField, obj *MainDelivery) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MainDelivery_kind(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Kind, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v DeliveryKind) graphql.Marshaler {
+			return ec.marshalNDeliveryKind2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDeliveryKind(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MainDelivery_kind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MainDelivery", field, false, false, "DeliveryKind")
+}
+
+func (ec *executionContext) _MainDelivery_commit(ctx context.Context, field graphql.CollectedField, obj *MainDelivery) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MainDelivery_commit(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Commit, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MainDelivery_commit(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MainDelivery", field, false, false, "String")
+}
+
+func (ec *executionContext) _MainDelivery_state(ctx context.Context, field graphql.CollectedField, obj *MainDelivery) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MainDelivery_state(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.State, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v DeliveryState) graphql.Marshaler {
+			return ec.marshalNDeliveryState2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDeliveryState(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MainDelivery_state(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MainDelivery", field, false, false, "DeliveryState")
+}
+
+func (ec *executionContext) _MainDelivery_endedAt(ctx context.Context, field graphql.CollectedField, obj *MainDelivery) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MainDelivery_endedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.EndedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_MainDelivery_endedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MainDelivery", field, false, false, "Time")
+}
+
+func (ec *executionContext) _MainEnvironment_id(ctx context.Context, field graphql.CollectedField, obj *MainEnvironment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MainEnvironment_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MainEnvironment_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MainEnvironment", field, false, false, "ID")
+}
+
+func (ec *executionContext) _MainEnvironment_target(ctx context.Context, field graphql.CollectedField, obj *MainEnvironment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MainEnvironment_target(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Target, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *PrincipalRef) graphql.Marshaler {
+			return ec.marshalNPrincipalRef2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐPrincipalRef(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MainEnvironment_target(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MainEnvironment",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_PrincipalRef(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _MainEnvironment_state(ctx context.Context, field graphql.CollectedField, obj *MainEnvironment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MainEnvironment_state(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.State, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v Liveness) graphql.Marshaler {
+			return ec.marshalNLiveness2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐLiveness(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MainEnvironment_state(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MainEnvironment", field, false, false, "Liveness")
+}
+
+func (ec *executionContext) _MainEnvironment_commit(ctx context.Context, field graphql.CollectedField, obj *MainEnvironment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MainEnvironment_commit(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Commit, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_MainEnvironment_commit(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MainEnvironment", field, false, false, "String")
+}
+
+func (ec *executionContext) _MainEnvironment_since(ctx context.Context, field graphql.CollectedField, obj *MainEnvironment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MainEnvironment_since(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Since, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_MainEnvironment_since(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MainEnvironment", field, false, false, "Time")
+}
+
+func (ec *executionContext) _MainEnvironment_health(ctx context.Context, field graphql.CollectedField, obj *MainEnvironment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MainEnvironment_health(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Health, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v EnvironmentHealth) graphql.Marshaler {
+			return ec.marshalNEnvironmentHealth2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐEnvironmentHealth(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MainEnvironment_health(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MainEnvironment", field, false, false, "EnvironmentHealth")
+}
+
+func (ec *executionContext) _MainEnvironment_paused(ctx context.Context, field graphql.CollectedField, obj *MainEnvironment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MainEnvironment_paused(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Paused, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MainEnvironment_paused(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MainEnvironment", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _MainEnvironment_delivery(ctx context.Context, field graphql.CollectedField, obj *MainEnvironment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MainEnvironment_delivery(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Delivery, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *MainDelivery) graphql.Marshaler {
+			return ec.marshalOMainDelivery2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐMainDelivery(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_MainEnvironment_delivery(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MainEnvironment",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_MainDelivery(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _MainStanding_commit(ctx context.Context, field graphql.CollectedField, obj *MainStanding) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MainStanding_commit(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Commit, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_MainStanding_commit(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MainStanding", field, false, false, "String")
+}
+
+func (ec *executionContext) _MainStanding_state(ctx context.Context, field graphql.CollectedField, obj *MainStanding) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MainStanding_state(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.State, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v Liveness) graphql.Marshaler {
+			return ec.marshalNLiveness2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐLiveness(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MainStanding_state(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MainStanding", field, false, false, "Liveness")
+}
+
+func (ec *executionContext) _MainStanding_environments(ctx context.Context, field graphql.CollectedField, obj *MainStanding) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MainStanding_environments(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Environments, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*MainEnvironment) graphql.Marshaler {
+			return ec.marshalNMainEnvironment2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐMainEnvironmentᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MainStanding_environments(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MainStanding",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_MainEnvironment(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _MarkdownDiff_baseSHA(ctx context.Context, field graphql.CollectedField, obj *MarkdownDiff) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -61690,6 +62928,98 @@ func (ec *executionContext) fieldContext_NumberedBranch_archived(_ context.Conte
 	return graphql.NewScalarFieldContext("NumberedBranch", field, false, false, "Boolean")
 }
 
+func (ec *executionContext) _OpenBranchCounts_openCount(ctx context.Context, field graphql.CollectedField, obj *OpenBranchCounts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_OpenBranchCounts_openCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.OpenCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_OpenBranchCounts_openCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("OpenBranchCounts", field, false, false, "Int64")
+}
+
+func (ec *executionContext) _OpenBranchCounts_movingCount(ctx context.Context, field graphql.CollectedField, obj *OpenBranchCounts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_OpenBranchCounts_movingCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.MovingCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_OpenBranchCounts_movingCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("OpenBranchCounts", field, false, false, "Int64")
+}
+
+func (ec *executionContext) _OpenBranchCounts_needsViewerCount(ctx context.Context, field graphql.CollectedField, obj *OpenBranchCounts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_OpenBranchCounts_needsViewerCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.NeedsViewerCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int64) graphql.Marshaler {
+			return ec.marshalOInt642ᚖint64(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_OpenBranchCounts_needsViewerCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("OpenBranchCounts", field, false, false, "Int64")
+}
+
+func (ec *executionContext) _OpenBranchCounts_queuedCount(ctx context.Context, field graphql.CollectedField, obj *OpenBranchCounts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_OpenBranchCounts_queuedCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.QueuedCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int64) graphql.Marshaler {
+			return ec.marshalOInt642ᚖint64(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_OpenBranchCounts_queuedCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("OpenBranchCounts", field, false, false, "Int64")
+}
+
 func (ec *executionContext) _Organization_id(ctx context.Context, field graphql.CollectedField, obj *Organization) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -64477,6 +65807,52 @@ func (ec *executionContext) fieldContext_OrganizationUsage_byRepository(_ contex
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _Outcomes_successCount(ctx context.Context, field graphql.CollectedField, obj *Outcomes) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Outcomes_successCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SuccessCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Outcomes_successCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Outcomes", field, false, false, "Int64")
+}
+
+func (ec *executionContext) _Outcomes_failureCount(ctx context.Context, field graphql.CollectedField, obj *Outcomes) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Outcomes_failureCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.FailureCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Outcomes_failureCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Outcomes", field, false, false, "Int64")
 }
 
 func (ec *executionContext) _OverviewAgent_agent(ctx context.Context, field graphql.CollectedField, obj *OverviewAgent) (ret graphql.Marshaler) {
@@ -71298,6 +72674,82 @@ func (ec *executionContext) fieldContext_Repository_jobPrincipals(_ context.Cont
 	return fc, nil
 }
 
+func (ec *executionContext) _Repository_standing(ctx context.Context, field graphql.CollectedField, obj *Repository) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Repository_standing(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Repository().Standing(ctx, obj)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *RepositoryStanding) graphql.Marshaler {
+			return ec.marshalNRepositoryStanding2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐRepositoryStanding(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Repository_standing(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Repository",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_RepositoryStanding(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Repository_statistics(ctx context.Context, field graphql.CollectedField, obj *Repository) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Repository_statistics(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Repository().Statistics(ctx, obj, fc.Args["from"].(*string), fc.Args["to"].(*string), fc.Args["zone"].(*string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *RepositoryStatistics) graphql.Marshaler {
+			return ec.marshalNRepositoryStatistics2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐRepositoryStatistics(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Repository_statistics(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Repository",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_RepositoryStatistics(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Repository_statistics_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Repository_webhooks(ctx context.Context, field graphql.CollectedField, obj *Repository) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -71562,6 +73014,52 @@ func (ec *executionContext) _RepositoryGrant_since(ctx context.Context, field gr
 }
 func (ec *executionContext) fieldContext_RepositoryGrant_since(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("RepositoryGrant", field, false, false, "Time")
+}
+
+func (ec *executionContext) _RepositoryIssueCounts_openCount(ctx context.Context, field graphql.CollectedField, obj *RepositoryIssueCounts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepositoryIssueCounts_openCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.OpenCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RepositoryIssueCounts_openCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RepositoryIssueCounts", field, false, false, "Int64")
+}
+
+func (ec *executionContext) _RepositoryIssueCounts_blockedCount(ctx context.Context, field graphql.CollectedField, obj *RepositoryIssueCounts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepositoryIssueCounts_blockedCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.BlockedCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RepositoryIssueCounts_blockedCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RepositoryIssueCounts", field, false, false, "Int64")
 }
 
 func (ec *executionContext) _RepositoryReviewer_level(ctx context.Context, field graphql.CollectedField, obj *RepositoryReviewer) (ret graphql.Marshaler) {
@@ -71847,6 +73345,423 @@ func (ec *executionContext) _RepositoryReviewer_maxDiffLines(ctx context.Context
 }
 func (ec *executionContext) fieldContext_RepositoryReviewer_maxDiffLines(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("RepositoryReviewer", field, false, false, "Int")
+}
+
+func (ec *executionContext) _RepositoryStanding_main(ctx context.Context, field graphql.CollectedField, obj *RepositoryStanding) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepositoryStanding_main(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Main, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *MainStanding) graphql.Marshaler {
+			return ec.marshalNMainStanding2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐMainStanding(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RepositoryStanding_main(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RepositoryStanding",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_MainStanding(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RepositoryStanding_branches(ctx context.Context, field graphql.CollectedField, obj *RepositoryStanding) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepositoryStanding_branches(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Branches, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *OpenBranchCounts) graphql.Marshaler {
+			return ec.marshalNOpenBranchCounts2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐOpenBranchCounts(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RepositoryStanding_branches(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RepositoryStanding",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_OpenBranchCounts(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RepositoryStanding_runningRunCount(ctx context.Context, field graphql.CollectedField, obj *RepositoryStanding) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepositoryStanding_runningRunCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RunningRunCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RepositoryStanding_runningRunCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RepositoryStanding", field, false, false, "Int64")
+}
+
+func (ec *executionContext) _RepositoryStanding_issues(ctx context.Context, field graphql.CollectedField, obj *RepositoryStanding) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepositoryStanding_issues(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Issues, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *RepositoryIssueCounts) graphql.Marshaler {
+			return ec.marshalORepositoryIssueCounts2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐRepositoryIssueCounts(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_RepositoryStanding_issues(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RepositoryStanding",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_RepositoryIssueCounts(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RepositoryStatistics_from(ctx context.Context, field graphql.CollectedField, obj *RepositoryStatistics) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepositoryStatistics_from(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.From, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RepositoryStatistics_from(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RepositoryStatistics", field, false, false, "String")
+}
+
+func (ec *executionContext) _RepositoryStatistics_to(ctx context.Context, field graphql.CollectedField, obj *RepositoryStatistics) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepositoryStatistics_to(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.To, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RepositoryStatistics_to(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RepositoryStatistics", field, false, false, "String")
+}
+
+func (ec *executionContext) _RepositoryStatistics_zone(ctx context.Context, field graphql.CollectedField, obj *RepositoryStatistics) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepositoryStatistics_zone(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Zone, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RepositoryStatistics_zone(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RepositoryStatistics", field, false, false, "String")
+}
+
+func (ec *executionContext) _RepositoryStatistics_mergedBranchCount(ctx context.Context, field graphql.CollectedField, obj *RepositoryStatistics) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepositoryStatistics_mergedBranchCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.MergedBranchCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RepositoryStatistics_mergedBranchCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RepositoryStatistics", field, false, false, "Int64")
+}
+
+func (ec *executionContext) _RepositoryStatistics_pushToLiveSeconds(ctx context.Context, field graphql.CollectedField, obj *RepositoryStatistics) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepositoryStatistics_pushToLiveSeconds(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PushToLiveSeconds, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int64) graphql.Marshaler {
+			return ec.marshalOInt642ᚖint64(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_RepositoryStatistics_pushToLiveSeconds(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RepositoryStatistics", field, false, false, "Int64")
+}
+
+func (ec *executionContext) _RepositoryStatistics_runs(ctx context.Context, field graphql.CollectedField, obj *RepositoryStatistics) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepositoryStatistics_runs(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Runs, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *Outcomes) graphql.Marshaler {
+			return ec.marshalNOutcomes2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐOutcomes(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RepositoryStatistics_runs(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RepositoryStatistics",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Outcomes(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RepositoryStatistics_deliveries(ctx context.Context, field graphql.CollectedField, obj *RepositoryStatistics) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepositoryStatistics_deliveries(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Deliveries, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *Outcomes) graphql.Marshaler {
+			return ec.marshalNOutcomes2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐOutcomes(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RepositoryStatistics_deliveries(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RepositoryStatistics",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Outcomes(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RepositoryStatistics_days(ctx context.Context, field graphql.CollectedField, obj *RepositoryStatistics) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepositoryStatistics_days(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Days, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*CommitDay) graphql.Marshaler {
+			return ec.marshalNCommitDay2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐCommitDayᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RepositoryStatistics_days(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RepositoryStatistics",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_CommitDay(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RepositoryStatistics_people(ctx context.Context, field graphql.CollectedField, obj *RepositoryStatistics) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepositoryStatistics_people(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.People, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *CommitAuthors) graphql.Marshaler {
+			return ec.marshalNCommitAuthors2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐCommitAuthors(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RepositoryStatistics_people(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RepositoryStatistics",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_CommitAuthors(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RepositoryStatistics_agents(ctx context.Context, field graphql.CollectedField, obj *RepositoryStatistics) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepositoryStatistics_agents(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Agents, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *CommitAuthors) graphql.Marshaler {
+			return ec.marshalNCommitAuthors2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐCommitAuthors(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RepositoryStatistics_agents(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RepositoryStatistics",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_CommitAuthors(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RepositoryStatistics_gitDataBytes(ctx context.Context, field graphql.CollectedField, obj *RepositoryStatistics) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RepositoryStatistics_gitDataBytes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.GitDataBytes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RepositoryStatistics_gitDataBytes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RepositoryStatistics", field, false, false, "Int64")
 }
 
 func (ec *executionContext) _RepositorySummary_openBranches(ctx context.Context, field graphql.CollectedField, obj *RepositorySummary) (ret graphql.Marshaler) {
@@ -87102,6 +89017,44 @@ func (ec *executionContext) _CommitApproval(ctx context.Context, sel ast.Selecti
 	return out
 }
 
+var commitAuthorsImplementors = []string{"CommitAuthors"}
+
+func (ec *executionContext) _CommitAuthors(ctx context.Context, sel ast.SelectionSet, obj *CommitAuthors) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, commitAuthorsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("CommitAuthors")
+		case "count":
+			out.Values[i] = ec._CommitAuthors_count(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "latest":
+			out.Values[i] = ec._CommitAuthors_latest(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var commitBranchImplementors = []string{"CommitBranch"}
 
 func (ec *executionContext) _CommitBranch(ctx context.Context, sel ast.SelectionSet, obj *CommitBranch) graphql.Marshaler {
@@ -87139,6 +89092,54 @@ func (ec *executionContext) _CommitBranch(ctx context.Context, sel ast.Selection
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._CommitBranch_issues(ctx, field, obj)
 				})
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var commitDayImplementors = []string{"CommitDay"}
+
+func (ec *executionContext) _CommitDay(ctx context.Context, sel ast.SelectionSet, obj *CommitDay) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, commitDayImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("CommitDay")
+		case "date":
+			out.Values[i] = ec._CommitDay_date(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "peopleCommitCount":
+			out.Values[i] = ec._CommitDay_peopleCommitCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "agentCommitCount":
+			out.Values[i] = ec._CommitDay_agentCommitCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "automationCommitCount":
+			out.Values[i] = ec._CommitDay_automationCommitCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -91776,6 +93777,170 @@ func (ec *executionContext) _LogFindingPage(ctx context.Context, sel ast.Selecti
 	return out
 }
 
+var mainDeliveryImplementors = []string{"MainDelivery"}
+
+func (ec *executionContext) _MainDelivery(ctx context.Context, sel ast.SelectionSet, obj *MainDelivery) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, mainDeliveryImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("MainDelivery")
+		case "number":
+			out.Values[i] = ec._MainDelivery_number(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "kind":
+			out.Values[i] = ec._MainDelivery_kind(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "commit":
+			out.Values[i] = ec._MainDelivery_commit(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "state":
+			out.Values[i] = ec._MainDelivery_state(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "endedAt":
+			out.Values[i] = ec._MainDelivery_endedAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var mainEnvironmentImplementors = []string{"MainEnvironment"}
+
+func (ec *executionContext) _MainEnvironment(ctx context.Context, sel ast.SelectionSet, obj *MainEnvironment) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, mainEnvironmentImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("MainEnvironment")
+		case "id":
+			out.Values[i] = ec._MainEnvironment_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "target":
+			out.Values[i] = ec._MainEnvironment_target(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "state":
+			out.Values[i] = ec._MainEnvironment_state(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "commit":
+			out.Values[i] = ec._MainEnvironment_commit(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "since":
+			out.Values[i] = ec._MainEnvironment_since(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "health":
+			out.Values[i] = ec._MainEnvironment_health(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "paused":
+			out.Values[i] = ec._MainEnvironment_paused(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "delivery":
+			out.Values[i] = ec._MainEnvironment_delivery(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var mainStandingImplementors = []string{"MainStanding"}
+
+func (ec *executionContext) _MainStanding(ctx context.Context, sel ast.SelectionSet, obj *MainStanding) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, mainStandingImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("MainStanding")
+		case "commit":
+			out.Values[i] = ec._MainStanding_commit(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "state":
+			out.Values[i] = ec._MainStanding_state(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "environments":
+			out.Values[i] = ec._MainStanding_environments(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var markdownDiffImplementors = []string{"MarkdownDiff"}
 
 func (ec *executionContext) _MarkdownDiff(ctx context.Context, sel ast.SelectionSet, obj *MarkdownDiff) graphql.Marshaler {
@@ -94117,6 +96282,54 @@ func (ec *executionContext) _NumberedBranch(ctx context.Context, sel ast.Selecti
 	return out
 }
 
+var openBranchCountsImplementors = []string{"OpenBranchCounts"}
+
+func (ec *executionContext) _OpenBranchCounts(ctx context.Context, sel ast.SelectionSet, obj *OpenBranchCounts) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, openBranchCountsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("OpenBranchCounts")
+		case "openCount":
+			out.Values[i] = ec._OpenBranchCounts_openCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "movingCount":
+			out.Values[i] = ec._OpenBranchCounts_movingCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "needsViewerCount":
+			out.Values[i] = ec._OpenBranchCounts_needsViewerCount(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "queuedCount":
+			out.Values[i] = ec._OpenBranchCounts_queuedCount(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var organizationImplementors = []string{"Organization"}
 
 func (ec *executionContext) _Organization(ctx context.Context, sel ast.SelectionSet, obj *Organization) graphql.Marshaler {
@@ -94716,6 +96929,44 @@ func (ec *executionContext) _OrganizationUsage(ctx context.Context, sel ast.Sele
 			}
 		case "byRepository":
 			out.Values[i] = ec._OrganizationUsage_byRepository(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var outcomesImplementors = []string{"Outcomes"}
+
+func (ec *executionContext) _Outcomes(ctx context.Context, sel ast.SelectionSet, obj *Outcomes) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, outcomesImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("Outcomes")
+		case "successCount":
+			out.Values[i] = ec._Outcomes_successCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "failureCount":
+			out.Values[i] = ec._Outcomes_failureCount(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -96971,6 +99222,18 @@ func (ec *executionContext) _Repository(ctx context.Context, sel ast.SelectionSe
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Repository_jobPrincipals(ctx, field, obj)
 				})
+		case "standing":
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Repository_standing(ctx, field, obj)
+				})
+		case "statistics":
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Repository_statistics(ctx, field, obj)
+				})
 		case "webhooks":
 			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
 				true, true,
@@ -97095,6 +99358,44 @@ func (ec *executionContext) _RepositoryGrant(ctx context.Context, sel ast.Select
 	return out
 }
 
+var repositoryIssueCountsImplementors = []string{"RepositoryIssueCounts"}
+
+func (ec *executionContext) _RepositoryIssueCounts(ctx context.Context, sel ast.SelectionSet, obj *RepositoryIssueCounts) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, repositoryIssueCountsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("RepositoryIssueCounts")
+		case "openCount":
+			out.Values[i] = ec._RepositoryIssueCounts_openCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "blockedCount":
+			out.Values[i] = ec._RepositoryIssueCounts_blockedCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var repositoryReviewerImplementors = []string{"RepositoryReviewer"}
 
 func (ec *executionContext) _RepositoryReviewer(ctx context.Context, sel ast.SelectionSet, obj *RepositoryReviewer) graphql.Marshaler {
@@ -97163,6 +99464,137 @@ func (ec *executionContext) _RepositoryReviewer(ctx context.Context, sel ast.Sel
 			}
 		case "maxDiffLines":
 			out.Values[i] = ec._RepositoryReviewer_maxDiffLines(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var repositoryStandingImplementors = []string{"RepositoryStanding"}
+
+func (ec *executionContext) _RepositoryStanding(ctx context.Context, sel ast.SelectionSet, obj *RepositoryStanding) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, repositoryStandingImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("RepositoryStanding")
+		case "main":
+			out.Values[i] = ec._RepositoryStanding_main(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "branches":
+			out.Values[i] = ec._RepositoryStanding_branches(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "runningRunCount":
+			out.Values[i] = ec._RepositoryStanding_runningRunCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "issues":
+			out.Values[i] = ec._RepositoryStanding_issues(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var repositoryStatisticsImplementors = []string{"RepositoryStatistics"}
+
+func (ec *executionContext) _RepositoryStatistics(ctx context.Context, sel ast.SelectionSet, obj *RepositoryStatistics) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, repositoryStatisticsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("RepositoryStatistics")
+		case "from":
+			out.Values[i] = ec._RepositoryStatistics_from(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "to":
+			out.Values[i] = ec._RepositoryStatistics_to(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "zone":
+			out.Values[i] = ec._RepositoryStatistics_zone(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "mergedBranchCount":
+			out.Values[i] = ec._RepositoryStatistics_mergedBranchCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "pushToLiveSeconds":
+			out.Values[i] = ec._RepositoryStatistics_pushToLiveSeconds(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "runs":
+			out.Values[i] = ec._RepositoryStatistics_runs(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "deliveries":
+			out.Values[i] = ec._RepositoryStatistics_deliveries(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "days":
+			out.Values[i] = ec._RepositoryStatistics_days(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "people":
+			out.Values[i] = ec._RepositoryStatistics_people(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "agents":
+			out.Values[i] = ec._RepositoryStatistics_agents(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "gitDataBytes":
+			out.Values[i] = ec._RepositoryStatistics_gitDataBytes(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -101259,6 +103691,38 @@ func (ec *executionContext) marshalNCommitApproval2ᚖcobranchᚗdevᚋinternal�
 	return ec._CommitApproval(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNCommitAuthors2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐCommitAuthors(ctx context.Context, sel ast.SelectionSet, v *CommitAuthors) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "CommitAuthors!")
+		return graphql.Null
+	}
+	return ec._CommitAuthors(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNCommitDay2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐCommitDayᚄ(ctx context.Context, sel ast.SelectionSet, v []*CommitDay) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNCommitDay2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐCommitDay(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNCommitDay2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐCommitDay(ctx context.Context, sel ast.SelectionSet, v *CommitDay) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "CommitDay!")
+		return graphql.Null
+	}
+	return ec._CommitDay(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNCommitPage2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐCommitPage(ctx context.Context, sel ast.SelectionSet, v *CommitPage) graphql.Marshaler {
 	if v == nil {
 		graphql.AddInvalidNullError(ctx, "CommitPage!")
@@ -102796,6 +105260,16 @@ func (ec *executionContext) marshalNLiveStop2ᚖcobranchᚗdevᚋinternalᚋadap
 	return ec._LiveStop(ctx, sel, v)
 }
 
+func (ec *executionContext) unmarshalNLiveness2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐLiveness(ctx context.Context, v any) (Liveness, error) {
+	var res Liveness
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNLiveness2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐLiveness(ctx context.Context, sel ast.SelectionSet, v Liveness) graphql.Marshaler {
+	return v
+}
+
 func (ec *executionContext) marshalNLogFinding2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐLogFindingᚄ(ctx context.Context, sel ast.SelectionSet, v []*LogFinding) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
@@ -102831,6 +105305,38 @@ func (ec *executionContext) marshalNLogFindingPage2ᚖcobranchᚗdevᚋinternal�
 func (ec *executionContext) unmarshalNLogFindingPatch2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐLogFindingPatch(ctx context.Context, v any) (LogFindingPatch, error) {
 	res, err := ec.unmarshalInputLogFindingPatch(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNMainEnvironment2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐMainEnvironmentᚄ(ctx context.Context, sel ast.SelectionSet, v []*MainEnvironment) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNMainEnvironment2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐMainEnvironment(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNMainEnvironment2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐMainEnvironment(ctx context.Context, sel ast.SelectionSet, v *MainEnvironment) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "MainEnvironment!")
+		return graphql.Null
+	}
+	return ec._MainEnvironment(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNMainStanding2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐMainStanding(ctx context.Context, sel ast.SelectionSet, v *MainStanding) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "MainStanding!")
+		return graphql.Null
+	}
+	return ec._MainStanding(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNMainStatus2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐMainStatus(ctx context.Context, v any) (MainStatus, error) {
@@ -103255,6 +105761,14 @@ func (ec *executionContext) unmarshalNNewWebhook2cobranchᚗdevᚋinternalᚋada
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
+func (ec *executionContext) marshalNOpenBranchCounts2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐOpenBranchCounts(ctx context.Context, sel ast.SelectionSet, v *OpenBranchCounts) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "OpenBranchCounts!")
+		return graphql.Null
+	}
+	return ec._OpenBranchCounts(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNOrganization2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐOrganizationᚄ(ctx context.Context, sel ast.SelectionSet, v []*Organization) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
@@ -103324,6 +105838,14 @@ func (ec *executionContext) unmarshalNOrganizationVisibility2cobranchᚗdevᚋin
 
 func (ec *executionContext) marshalNOrganizationVisibility2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐOrganizationVisibility(ctx context.Context, sel ast.SelectionSet, v OrganizationVisibility) graphql.Marshaler {
 	return v
+}
+
+func (ec *executionContext) marshalNOutcomes2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐOutcomes(ctx context.Context, sel ast.SelectionSet, v *Outcomes) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "Outcomes!")
+		return graphql.Null
+	}
+	return ec._Outcomes(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNOverviewAgent2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐOverviewAgentᚄ(ctx context.Context, sel ast.SelectionSet, v []*OverviewAgent) graphql.Marshaler {
@@ -103900,6 +106422,22 @@ func (ec *executionContext) marshalNRepositoryReviewer2ᚖcobranchᚗdevᚋinter
 		return graphql.Null
 	}
 	return ec._RepositoryReviewer(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNRepositoryStanding2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐRepositoryStanding(ctx context.Context, sel ast.SelectionSet, v *RepositoryStanding) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "RepositoryStanding!")
+		return graphql.Null
+	}
+	return ec._RepositoryStanding(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNRepositoryStatistics2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐRepositoryStatistics(ctx context.Context, sel ast.SelectionSet, v *RepositoryStatistics) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "RepositoryStatistics!")
+		return graphql.Null
+	}
+	return ec._RepositoryStatistics(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNRepositoryUsage2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐRepositoryUsageᚄ(ctx context.Context, sel ast.SelectionSet, v []*RepositoryUsage) graphql.Marshaler {
@@ -106299,6 +108837,13 @@ func (ec *executionContext) marshalOLinkVerb2ᚖcobranchᚗdevᚋinternalᚋadap
 	return v
 }
 
+func (ec *executionContext) marshalOMainDelivery2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐMainDelivery(ctx context.Context, sel ast.SelectionSet, v *MainDelivery) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._MainDelivery(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalOMap2map(ctx context.Context, v any) (map[string]any, error) {
 	if v == nil {
 		return nil, nil
@@ -106677,6 +109222,13 @@ func (ec *executionContext) marshalORepository2ᚖcobranchᚗdevᚋinternalᚋad
 		return graphql.Null
 	}
 	return ec._Repository(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalORepositoryIssueCounts2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐRepositoryIssueCounts(ctx context.Context, sel ast.SelectionSet, v *RepositoryIssueCounts) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._RepositoryIssueCounts(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalORepositorySummary2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐRepositorySummary(ctx context.Context, sel ast.SelectionSet, v *RepositorySummary) graphql.Marshaler {

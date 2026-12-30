@@ -37,6 +37,30 @@ func (r *organizationResolver) Overview(ctx context.Context, obj *Organization, 
 	return organizationOverview(o), nil
 }
 
+// Standing is the resolver for the standing field.
+func (r *repositoryResolver) Standing(ctx context.Context, obj *Repository) (*RepositoryStanding, error) {
+	st, err := resolveRepo(ctx, obj, r.Overview.RepositoryStanding, "reading how the repository stands")
+	if err != nil {
+		return nil, err
+	}
+	return repositoryStanding(st), nil
+}
+
+// Statistics is the resolver for the statistics field.
+func (r *repositoryResolver) Statistics(ctx context.Context, obj *Repository, from *string, to *string, zone *string) (*RepositoryStatistics, error) {
+	p, err := overview.StatisticsPeriodIn(orEmpty(from), orEmpty(to), orEmpty(zone), time.Now())
+	if err != nil {
+		return nil, fail(ctx, err, "repository", "reading the period")
+	}
+	st, err := resolveRepo(ctx, obj, func(ctx context.Context, v overview.Viewer, repoID uuid.UUID) (overview.RepositoryStatistics, error) {
+		return r.Overview.RepositoryStatistics(ctx, v, repoID, p)
+	}, "reading the repository's statistics")
+	if err != nil {
+		return nil, err
+	}
+	return repositoryStatistics(st), nil
+}
+
 // Usage is the resolver for the usage field.
 func (r *userResolver) Usage(ctx context.Context, obj *User) (*ViewerUsage, error) {
 	creationQuota, err := resolveUser(ctx, r.Orgs.CreationQuota, "counting the organizations the viewer created")

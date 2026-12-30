@@ -145,13 +145,13 @@ func TestCommitLandingsOfRewrittenMerge(t *testing.T) {
 	}
 }
 
-// TestCommitLandingsMigrationBackfills checks that migration 00193 finds the push that brought each commit pushed before
+// TestCommitLandingsMigrationBackfills checks that migration 00194 finds the push that brought each commit pushed before
 // it into main: a merge's own and its branch's commits by the merge, and none for what main never held or lost.
 func TestCommitLandingsMigrationBackfills(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	pool := testDatabase(t)
-	if err := newSchema(t, pool, migrationsBefore(t, "00193")).Migrate(ctx); err != nil {
+	if err := newSchema(t, pool, migrationsBefore(t, "00194")).Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
 	f := &backfillFixture{t: t, pool: pool, repo: insertRepositories(ctx, t, pool, map[string][]string{"website": {"website"}})["website"],

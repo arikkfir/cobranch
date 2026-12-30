@@ -375,14 +375,14 @@ func TestBranchStopsPushedAt(t *testing.T) {
 	}
 }
 
-// TestBranchPushTimesMigrationBackfills checks that migration 00192 finds when a push last moved each branch of before
+// TestBranchPushTimesMigrationBackfills checks that migration 00193 finds when a push last moved each branch of before
 // it: not when the branch was archived or restored, nor when another branch of its name was pushed, and when its head
 // first was for one that has another name since.
 func TestBranchPushTimesMigrationBackfills(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	pool := testDatabase(t)
-	if err := newSchema(t, pool, migrationsBefore(t, "00192")).Migrate(ctx); err != nil {
+	if err := newSchema(t, pool, migrationsBefore(t, "00193")).Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
 	f := &backfillFixture{t: t, pool: pool, repo: insertRepositories(ctx, t, pool, map[string][]string{"website": {"website"}})["website"],
