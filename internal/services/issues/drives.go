@@ -83,9 +83,10 @@ type Plan struct {
 	// once they are gone.
 	AnsweredBy *Principal
 	AnsweredAt *time.Time
-	// ReplyID is the message that asks for changes to it, and Request what it says; uuid.Nil and empty for none.
+	// ReplyID is the message whoever answered it wrote with their answer, and Reply what it says: the changes they ask
+	// for, or, with a yes, their answers to its questions; uuid.Nil and empty for none.
 	ReplyID uuid.UUID
-	Request string
+	Reply   string
 }
 
 // Drive is one agent's work on one issue, from its assignment until the issue closes or leaves the agent. Its tasks do

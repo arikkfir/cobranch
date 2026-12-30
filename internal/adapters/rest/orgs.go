@@ -133,6 +133,7 @@ var conflicts = map[error]string{
 	chats.ErrIDTaken:             "chat.id_taken",
 	chats.ErrDeleted:             "message.deleted",
 	chats.ErrPlan:                "message.plan",
+	chats.ErrPlanReply:           "message.plan_reply",
 	chats.ErrBranchArchived:      "branch.archived",
 	code.ErrRunEnded:             "run.ended",
 	artifacts.ErrFileVersion:     "artifact.file_version",

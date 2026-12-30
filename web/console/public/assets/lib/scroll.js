@@ -86,12 +86,3 @@ export function onScroll(listener) {
 // setAnchored turns the page's scroll anchoring on, as it is by default, or off: with it, the browser holds what shows
 // still as the parts above it change.
 export const setAnchored = (anchored) => { root().style.overflowAnchor = anchored ? "" : "none"; };
-
-// unanchored makes change with the page's scroll anchoring off: for a part that leaves the page, the browser would hold
-// the next one still instead, scrolling the page up by the part's height.
-export function unanchored(change) {
-  setAnchored(false);
-  change();
-  void root().offsetHeight; // lays the change out while anchoring is off
-  setAnchored(true);
-}

@@ -40,7 +40,7 @@ JOIN LATERAL (SELECT c.body FROM chat_messages c WHERE c.thread_id = t.thread_id
 WHERE d.issue_id = ANY (@issue_ids::uuid[]) AND d.state = 'needs_you' AND d.needs = 'answer';
 
 -- DrivePlans lists a drive's plans, the first first, with what each says, empty once its message was deleted, its
--- thread, the number of the task that wrote it, who answered it and what they asked for.
+-- thread, the number of the task that wrote it, who answered it and what they wrote with it.
 -- name: DrivePlans :many
 SELECT p.number, p.state, p.message_id, m.thread_id, m.body, p.posted_at, t.number AS task_number, p.answered_by, a.display_name AS answerer_name,
     a.username AS answerer_username, p.answered_at, p.reply_id, coalesce(r.body, '')::text AS reply
@@ -115,3 +115,7 @@ SELECT head FROM branches WHERE repo_id = @repo_id AND name = @name AND archived
 -- IsPlan reports whether a message of a chat is a plan of a drive.
 -- name: IsPlan :one
 SELECT EXISTS (SELECT 1 FROM drive_plans WHERE message_id = @message_id);
+
+-- IsLivePlanReply reports whether a person answered a plan of a drive with a message of its chat, while the drive lives.
+-- name: IsLivePlanReply :one
+SELECT EXISTS (SELECT 1 FROM drive_plans p JOIN drives d ON d.id = p.drive_id WHERE p.reply_id = @message_id::uuid AND d.state <> 'ended');

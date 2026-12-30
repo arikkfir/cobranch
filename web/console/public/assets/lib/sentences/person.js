@@ -2,7 +2,7 @@
 // name, or you, the viewer, on their own page.
 
 import { andList, capitalized, plural } from "../format.js";
-import { ordinal } from "../mergequeue.js";
+import { isTakenOut, ordinal } from "../mergequeue.js";
 import { stopsLine } from "./stops.js";
 import { inWords } from "./words.js";
 
@@ -52,7 +52,7 @@ const queueLooks = { running: ["info", "In queue"], failed: ["danger", "Taken ou
 // what it waits for. need is why it waits for the viewer, if it does.
 export function branchStanding({ stops, checks = [] }, need) {
   if (need === "review") return { tone: "warning", glyph: "eye", word: "Review", says: "asks for your review" };
-  if (need === "merge") return { tone: "warning", glyph: "git-merge", word: "Merge", says: "is ready for you to merge" };
+  if (need === "merge" && !isTakenOut(stops)) return { tone: "warning", glyph: "git-merge", word: "Merge", says: "is ready for you to merge" };
   const { at } = stops, { state, position } = stops[at] ?? {}, [glyph, word] = stopLooks[at]; // a visitor doesn't read the queue
   if (at === "queue") {
     const [tone, queueWord] = queueLooks[state] ?? ["success", "Ready"];

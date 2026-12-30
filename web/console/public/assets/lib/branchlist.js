@@ -9,7 +9,7 @@ import { h } from "./dom.js";
 import { replaceKeeping } from "./keepstate.js";
 import { keepInAddress, listPath } from "./listpath.js";
 import { readTagged } from "./live.js";
-import { shownStatus } from "./mergequeue.js";
+import { isTakenOut, shownStatus } from "./mergequeue.js";
 import { visiting } from "./organization.js";
 import { authorFace } from "./principal.js";
 import { go, render } from "./router.js";
@@ -115,7 +115,7 @@ function statusFilter(branches, current) {
 // rowsOf is branches as Rows of stops on their way to main. The first of them that the viewer may merge has the page's primary
 // button.
 function rowsOf(ctx, branches, needs) {
-  const first = branches.find((b) => needs.get(b.id) === "merge"), waitingCount = branches.filter((b) => needs.has(b.id)).length;
+  const first = branches.find((b) => needs.get(b.id) === "merge" && !isTakenOut(b.stops)), waitingCount = branches.filter((b) => needs.has(b.id)).length;
   return stopRows("Branches", ["Push", "Checks", "Preview", "Review", "Queue", h("code", {}, "main")], branches.map((b) => branchRow(ctx, b, needs.get(b.id), b === first)),
     { toMain: { caption: ["Sorted by how close each branch is to ", h("code", {}, "main")], others: waitingCount && waitingCount < branches.length ? "Moving without you" : null } });
 }

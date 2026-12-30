@@ -156,6 +156,7 @@ export const conversationSpecimens = () => [
       ["Asks nobody", ground(statusReply("unasked", "Nobody will answer this: it asks no agent. Pick one with Ask, or type @, to give it a task in this thread."))],
       ["May not ask", ground(statusReply("unasked", "Nobody will answer this: only you read this conversation, and asking an agent takes the Assign tasks permission."))],
       ["No agents", ground(statusReply("unasked", ["Nobody will answer this: the organization has no agents yet. ", link("Create one", "#", { inSentence: true }), " to ask it here."]))],
+      ["A plan waits", ground(statusReply("unasked", [principal(builder), " still waits: a comment doesn't answer its plan. ", link("Answer the plan", "#", { inSentence: true })]))],
       ["Failed", ground(failed())],
       ["Cancelled", ground(statusReply("cancelled", [principal(builder), " won't answer: task ", link("#212", "#", { inSentence: true }), " was cancelled by ", principal(noa), "."], h("time", {}, "2 minutes ago")))],
       ["Ended, no answer", ground(statusReply("succeeded", [principal(builder), " ended task ", link("#212", "#", { inSentence: true }), " without answering here."], h("time", {}, "2 minutes ago")))],

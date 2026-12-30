@@ -37,6 +37,9 @@ export const shownStatus = (b) => (b.status === "ready" && b.autoMerge && b.auto
 // mayMerge is whether the viewer may merge b into its base, once it is Ready: with repo.merge, while it isn't merged.
 export const mayMerge = (b, can) => Boolean(b.base) && b.status !== "merged" && can("repo.merge");
 
+// isTakenOut is whether the queue took out a branch, by its stops, and nothing was pushed to it since.
+export const isTakenOut = ({ at, queue }) => at === "queue" && queue?.state === "failed";
+
 // ejectedWhy says why the queue ejected a branch, from its autoMergeEnded. It names the required annotation that failed
 // on the candidate. Without one, it says what the API's message says, such as a conflict with the base or the timeout.
 export function ejectedWhy(ended) {

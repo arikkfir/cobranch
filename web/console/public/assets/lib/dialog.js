@@ -40,10 +40,11 @@ export const dialogLink = (href, open) => ({ href, onclick: (e) => {
 } });
 
 // openDialog opens a dialog of the rest, as dialog takes it (lib/ui/overlay.js), whose action calls submit once its
-// fields are valid. It closes once submit's promise is kept. When that fails it stays, to try again, and says why over
-// its body, unless the error is marked shown: a field then says what is wrong with it. question, where given, answers what
-// the x, Escape and a press on the scrim ask before what was written goes, the title, the text and the button that ask
-// takes, or nothing while there is nothing to lose. They do nothing while the action runs, and neither does Back.
+// fields are valid, and whose second action, where it has one, calls it with true. It closes once submit's promise is
+// kept. When that fails it stays, to try again, and says why over its body, unless the error is marked shown: a field then
+// says what is wrong with it. question, where given, answers what the x, Escape and a press on the scrim ask before what
+// was written goes, the title, the text and the button that ask takes, or nothing while there is nothing to lose. They do
+// nothing while the action runs, and neither does Back.
 export function openDialog({ submit, question, ...drawn }) {
   let isBusy = false;
   const leave = async () => {
@@ -53,21 +54,28 @@ export function openDialog({ submit, question, ...drawn }) {
     if (asked) await ask(...asked, async () => { isLeft = true; });
     if (isLeft) el.close();
   };
-  const { el, form, button, refusal } = dialog({ ...drawn, ...(question ? { leave } : {}) });
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
+  const { el, form, button, second, refusal } = dialog({ ...drawn, ...(question ? { leave } : {}) });
+  const act = async (isSecond) => {
+    const [pressed, waits] = isSecond ? [second, button] : [button, second];
     isBusy = true;
-    showBusy(button);
+    showBusy(pressed);
+    if (waits) waits.disabled = true;
     refusal.el.hidden = true;
     try {
-      await submit();
+      await submit(isSecond);
       el.close();
     } catch (err) {
       if (!err.shown) refusal.fail(err);
-      showReady(button);
+      showReady(pressed);
+      if (waits) waits.disabled = false;
       isBusy = false;
     }
+  };
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    act(false);
   });
+  second?.addEventListener("click", () => { if (form.reportValidity()) act(true); });
   return showDialog(el, () => isBusy);
 }
 

@@ -20,7 +20,7 @@ type Drives interface {
 	FollowDrive(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) (<-chan issues.Drive, error)
 	PostPlan(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int, body string) (issues.Drive, bool, error)
 	WriteNotes(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int, body string) (issues.Drive, error)
-	ApprovePlan(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number, planNumber int) (issues.Drive, error)
+	ApprovePlan(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number, planNumber int, body string) (issues.Drive, error)
 	RequestPlanChanges(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number, planNumber int, body string) (issues.Drive, error)
 	PauseDrive(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) (issues.Drive, error)
 	ResumeDrive(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) (issues.Drive, error)
@@ -66,8 +66,14 @@ func driveOf(d issues.Drive) issuesapi.Drive {
 }
 
 func drivePlan(p issues.Plan) issuesapi.DrivePlan {
-	return issuesapi.DrivePlan{Number: p.Number, State: issuesapi.DrivePlanState(p.State), MessageID: p.MessageID, ThreadID: p.ThreadID, Body: p.Body, TaskNumber: unlessZero(p.TaskNumber),
-		PostedAt: p.PostedAt.UTC(), AnsweredBy: issuePrincipal(p.AnsweredBy), AnsweredAt: utc(p.AnsweredAt), ReplyID: optionalID(p.ReplyID), Request: optional(p.Request)}
+	out := issuesapi.DrivePlan{Number: p.Number, State: issuesapi.DrivePlanState(p.State), MessageID: p.MessageID, ThreadID: p.ThreadID, Body: p.Body, TaskNumber: unlessZero(p.TaskNumber),
+		PostedAt: p.PostedAt.UTC(), AnsweredBy: issuePrincipal(p.AnsweredBy), AnsweredAt: utc(p.AnsweredAt), ReplyID: optionalID(p.ReplyID)}
+	if p.State == issues.PlanApproved {
+		out.Answers = optional(p.Reply)
+	} else {
+		out.Request = optional(p.Reply)
+	}
+	return out
 }
 
 // taggedDrive is d as the API shows it, with its ETag, which digests how it reads: its task's state and its agent's name
@@ -166,7 +172,11 @@ func (a api) WriteIssueNotes(ctx context.Context, req issuesapi.WriteIssueNotesR
 // ApproveIssuePlan approves the plan an issue's agent waits on.
 func (a api) ApproveIssuePlan(ctx context.Context, req issuesapi.ApproveIssuePlanRequestObject) (issuesapi.ApproveIssuePlanResponseObject, error) {
 	body, tag, err := a.directDrive(ctx, req.Org, func(v orgs.Viewer, orgID uuid.UUID) (issues.Drive, error) {
-		return a.issues.ApprovePlan(ctx, v, orgID, req.Number, req.Plan)
+		var answers string
+		if req.Body != nil && req.Body.Body != nil {
+			answers = *req.Body.Body
+		}
+		return a.issues.ApprovePlan(ctx, v, orgID, req.Number, req.Plan, answers)
 	})
 	if err != nil {
 		return nil, err

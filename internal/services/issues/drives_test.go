@@ -118,7 +118,7 @@ func TestDriveFromAssignmentToWork(t *testing.T) {
 		t.Fatalf("the plan's message = %+v, %v; want the plan, in its thread", m, err)
 	}
 
-	d, err = f.service.ApprovePlan(context.Background(), f.olivia, f.acme.ID, issue.Number, 1)
+	d, err = f.service.ApprovePlan(context.Background(), f.olivia, f.acme.ID, issue.Number, 1, "")
 	if err != nil {
 		t.Fatalf("ApprovePlan: %v", err)
 	}
@@ -253,13 +253,10 @@ func TestRequestPlanChanges(t *testing.T) {
 	}
 	stands(t, d, issues.DrivePlanning, "", 2, agents.TaskQueued)
 	p := d.Plans[0]
-	if p.State != issues.PlanChangesAsked || p.Request != "Keep the old session." || p.AnsweredBy.ID != f.olivia.ID {
+	if p.State != issues.PlanChangesAsked || p.Reply != "Keep the old session." || p.AnsweredBy.ID != f.olivia.ID {
 		t.Errorf("the plan = %+v; want Olivia's changes", p)
 	}
-	subj, _ := f.chats.Issue(context.Background(), f.acme.ID, issue.Number)
-	if m, err := f.chats.Message(context.Background(), subj, p.ReplyID); err != nil || m.ThreadID != p.ThreadID || m.Body != p.Request {
-		t.Errorf("the reply = %+v, %v; want the changes in the plan's thread", m, err)
-	}
+	f.replied(t, issue, p)
 	again := f.task(t, 2)
 	if again.Kind != issues.KindPlanTask || again.SHA != websiteHead || !strings.Contains(again.Instructions, "Keep the old session.") || !strings.Contains(again.Instructions, thePlan) {
 		t.Errorf("the next task = %+v; want one that plans again, from plan 1 and the changes", again)
@@ -272,8 +269,69 @@ func TestRequestPlanChanges(t *testing.T) {
 	if p := d.NewestPlan(); p.Number != 2 || p.State != issues.PlanWaiting || d.Needs != issues.NeedsApproval {
 		t.Errorf("the newest plan = %+v; want plan 2, which waits", p)
 	}
-	if _, err := f.service.ApprovePlan(context.Background(), f.max, f.acme.ID, issue.Number, 1); !errors.Is(err, issues.ErrPlanAnswered) {
+	if _, err := f.service.ApprovePlan(context.Background(), f.max, f.acme.ID, issue.Number, 1, ""); !errors.Is(err, issues.ErrPlanAnswered) {
 		t.Errorf("approving plan 1 = %v; want %v", err, issues.ErrPlanAnswered)
+	}
+}
+
+// TestApprovePlanWithAnswers has Olivia answer the plan's questions with her yes: the next task, and the one after a
+// pause, get the answers with the plan.
+func TestApprovePlanWithAnswers(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name, body, reply string
+		toldCount         int
+	}{
+		{name: "none"},
+		{name: "blank ones", body: " \n"},
+		{name: "answers", body: " Option B.\n", reply: "Option B.", toldCount: 2},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newAgentFixture(t)
+			issue := f.planned(t)
+			d, err := f.service.ApprovePlan(context.Background(), f.olivia, f.acme.ID, issue.Number, 1, tt.body)
+			if err != nil {
+				t.Fatalf("ApprovePlan: %v", err)
+			}
+			stands(t, d, issues.DriveWorking, "", 2, agents.TaskQueued)
+			p := d.Plans[0]
+			if p.State != issues.PlanApproved || p.Reply != tt.reply || (p.ReplyID == uuid.Nil) != (tt.reply == "") {
+				t.Errorf("the plan = %+v; want it approved with %q", p, tt.reply)
+			}
+			f.pause(t, issue)
+			if _, err := f.service.ResumeDrive(context.Background(), f.max, f.acme.ID, issue.Number); err != nil {
+				t.Fatalf("ResumeDrive: %v", err)
+			}
+			told := f.task(t, 2).Instructions + f.task(t, 3).Instructions
+			if strings.Count(told, thePlan) != 2 || strings.Count(told, "## The answers to your plan\n\n"+tt.reply) != tt.toldCount {
+				t.Errorf("tasks 2 and 3 are told %q; want the plan, and its answers %d times", told, tt.toldCount)
+			}
+			if tt.reply != "" {
+				f.replied(t, issue, p)
+			}
+		})
+	}
+}
+
+func TestApprovePlanWithTooLongAnswers(t *testing.T) {
+	t.Parallel()
+	f := newAgentFixture(t)
+	issue := f.planned(t)
+	_, err := f.service.ApprovePlan(context.Background(), f.olivia, f.acme.ID, issue.Number, 1, strings.Repeat("a", chats.MaxBody+1))
+	failed(t, "ApprovePlan", err, &orgs.ValidationError{})
+	stands(t, f.drive(t, issue), issues.DriveNeedsYou, issues.NeedsApproval, 1, agents.TaskSucceeded)
+}
+
+// replied fails the test unless the reply to p, one of issue's plans, is posted in the plan's thread.
+func (f *agentFixture) replied(t *testing.T, issue issues.Issue, p issues.Plan) {
+	t.Helper()
+	subj, err := f.chats.Issue(context.Background(), f.acme.ID, issue.Number)
+	if err != nil {
+		t.Fatalf("the issue's chat: %v", err)
+	}
+	if m, err := f.chats.Message(context.Background(), subj, p.ReplyID); err != nil || m.ThreadID != p.ThreadID || m.Body != p.Reply {
+		t.Errorf("the reply = %+v, %v; want %q in the plan's thread", m, err, p.Reply)
 	}
 }
 
@@ -281,7 +339,7 @@ func TestDirectADrive(t *testing.T) {
 	t.Parallel()
 	do := map[string]func(f *agentFixture, v issues.Viewer, number int) (issues.Drive, error){
 		"approve": func(f *agentFixture, v issues.Viewer, number int) (issues.Drive, error) {
-			return f.service.ApprovePlan(context.Background(), v, f.acme.ID, number, 1)
+			return f.service.ApprovePlan(context.Background(), v, f.acme.ID, number, 1, "")
 		},
 		"request changes": func(f *agentFixture, v issues.Viewer, number int) (issues.Drive, error) {
 			return f.service.RequestPlanChanges(context.Background(), v, f.acme.ID, number, 1, "Change it.")
@@ -405,7 +463,7 @@ func (f *agentFixture) approved(t *testing.T) issues.Issue {
 // approve has Max approve the issue's first plan, and its next task, task 2, run.
 func (f *agentFixture) approve(t *testing.T, issue issues.Issue) {
 	t.Helper()
-	if _, err := f.service.ApprovePlan(context.Background(), f.max, f.acme.ID, issue.Number, 1); err != nil {
+	if _, err := f.service.ApprovePlan(context.Background(), f.max, f.acme.ID, issue.Number, 1, ""); err != nil {
 		t.Fatalf("ApprovePlan: %v", err)
 	}
 	f.tasks.SetState(f.acme.ID, 2, agents.TaskRunning)
@@ -419,7 +477,7 @@ func TestAnswerWhilePaused(t *testing.T) {
 	if _, err := f.service.PauseDrive(ctx, f.max, f.acme.ID, issue.Number); err != nil {
 		t.Fatal(err)
 	}
-	d, err := f.service.ApprovePlan(ctx, f.max, f.acme.ID, issue.Number, 1)
+	d, err := f.service.ApprovePlan(ctx, f.max, f.acme.ID, issue.Number, 1, "")
 	if err != nil || d.State != issues.DriveWorking || len(f.tasks.KeptTasks()) != 1 {
 		t.Fatalf("approving while paused = %s with %d tasks, %v; want Working with the first alone", d.State, len(f.tasks.KeptTasks()), err)
 	}
@@ -448,7 +506,7 @@ func TestWorkSaysWhatAnEarlierTaskLeft(t *testing.T) {
 		{"the first to work, on a plan approved while paused", func(f *agentFixture, t *testing.T) {
 			issue := f.planned(t)
 			f.pause(t, issue)
-			if _, err := f.service.ApprovePlan(context.Background(), f.max, f.acme.ID, issue.Number, 1); err != nil {
+			if _, err := f.service.ApprovePlan(context.Background(), f.max, f.acme.ID, issue.Number, 1, ""); err != nil {
 				t.Fatalf("ApprovePlan: %v", err)
 			}
 			resume(f, t, issue)
@@ -463,7 +521,7 @@ func TestWorkSaysWhatAnEarlierTaskLeft(t *testing.T) {
 			if _, _, err := f.service.PostPlan(f.working(t, 2), f.builderViewer(), f.acme.ID, issue.Number, "Two branches."); err != nil {
 				t.Fatalf("PostPlan: %v", err)
 			}
-			if _, err := f.service.ApprovePlan(context.Background(), f.max, f.acme.ID, issue.Number, 2); err != nil {
+			if _, err := f.service.ApprovePlan(context.Background(), f.max, f.acme.ID, issue.Number, 2, ""); err != nil {
 				t.Fatalf("ApprovePlan: %v", err)
 			}
 		}, 3, true},
@@ -635,7 +693,7 @@ func TestDriveEnds(t *testing.T) {
 			}
 			ctx := context.Background()
 			for call, act := range map[string]func() (issues.Drive, error){
-				"ApprovePlan": func() (issues.Drive, error) { return f.service.ApprovePlan(ctx, f.max, f.acme.ID, issue.Number, 1) },
+				"ApprovePlan": func() (issues.Drive, error) { return f.service.ApprovePlan(ctx, f.max, f.acme.ID, issue.Number, 1, "") },
 				"PauseDrive":  func() (issues.Drive, error) { return f.service.PauseDrive(ctx, f.max, f.acme.ID, issue.Number) },
 				"ResumeDrive": func() (issues.Drive, error) { return f.service.ResumeDrive(ctx, f.max, f.acme.ID, issue.Number) },
 			} {
@@ -763,7 +821,7 @@ func TestApproveOnceTheAssignerIsGone(t *testing.T) {
 			f := newAgentFixture(t)
 			issue := f.planned(t)
 			tt.gone(f)
-			if _, err := f.service.ApprovePlan(context.Background(), f.olivia, f.acme.ID, issue.Number, 1); !errors.Is(err, issues.ErrAssignerGone) {
+			if _, err := f.service.ApprovePlan(context.Background(), f.olivia, f.acme.ID, issue.Number, 1, ""); !errors.Is(err, issues.ErrAssignerGone) {
 				t.Fatalf("ApprovePlan = %v; want %v", err, issues.ErrAssignerGone)
 			}
 			d, err := f.service.Drive(context.Background(), f.olivia, f.acme.ID, issue.Number)
@@ -780,10 +838,10 @@ func TestApproveADeletedPlan(t *testing.T) {
 	issue := f.planned(t)
 	f.store.Drives[0].Plans[0].Body = "" // as the database reads it once its message was deleted
 	ctx := context.Background()
-	if _, err := f.service.ApprovePlan(ctx, f.max, f.acme.ID, issue.Number, 1); !errors.Is(err, issues.ErrPlanDeleted) {
+	if _, err := f.service.ApprovePlan(ctx, f.max, f.acme.ID, issue.Number, 1, ""); !errors.Is(err, issues.ErrPlanDeleted) {
 		t.Errorf("approving it = %v; want %v", err, issues.ErrPlanDeleted)
 	}
-	if _, err := f.service.ApprovePlan(ctx, f.max, f.acme.ID, issue.Number, 2); !errors.Is(err, issues.ErrPlanNotFound) {
+	if _, err := f.service.ApprovePlan(ctx, f.max, f.acme.ID, issue.Number, 2, ""); !errors.Is(err, issues.ErrPlanNotFound) {
 		t.Errorf("approving a plan it never posted = %v; want %v", err, issues.ErrPlanNotFound)
 	}
 	approved := issues.Drive{Plans: []issues.Plan{{Number: 1, State: issues.PlanApproved}}}

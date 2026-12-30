@@ -172,16 +172,20 @@ func TestDrive(t *testing.T) {
 		t.Fatal(err)
 	}
 	d = f.stands(t, issues.DrivePlanning, "", 2, agents.TaskQueued)
-	if p := d.Plans[0]; p.State != issues.PlanChangesAsked || p.Request != "Test it too." || p.ReplyID == uuid.Nil || p.AnsweredBy == nil || p.AnsweredBy.ID != f.olivia || p.AnsweredAt == nil {
+	if p := d.Plans[0]; p.State != issues.PlanChangesAsked || p.Reply != "Test it too." || p.ReplyID == uuid.Nil || p.AnsweredBy == nil || p.AnsweredBy.ID != f.olivia || p.AnsweredAt == nil {
 		t.Errorf("the answered plan = %+v", p)
 	}
 	f.starts(t, 2)
 	f.plans(t, 2, "I fix it, and test it.")
 	// The yes can come before the planning task ended, which it then cancels.
-	if _, err := f.issues.ApprovePlan(ctx, f.person, f.acme.ID, 1, 2); err != nil {
+	if _, err := f.issues.ApprovePlan(ctx, f.person, f.acme.ID, 1, 2, "Option B."); err != nil {
 		t.Fatal(err)
 	}
-	f.stands(t, issues.DriveWorking, "", 3, agents.TaskQueued)
+	d = f.stands(t, issues.DriveWorking, "", 3, agents.TaskQueued)
+	if p := d.Plans[1]; p.State != issues.PlanApproved || p.Reply != "Option B." || p.ReplyID == uuid.Nil {
+		t.Errorf("the approved plan = %+v; want its answers", p)
+	}
+	f.checkReplies(t, d, chats.ErrPlanReply)
 	for number, want := range map[int64]agents.TaskState{2: agents.TaskCancelled, 3: agents.TaskQueued} {
 		if task, err := f.a.Task(ctx, f.acme.ID, number); err != nil || task.State != want || task.DriveID != d.ID || task.ThreadID != plan.ThreadID {
 			t.Errorf("task %d = %+v, %v; want %s in the plan's thread", number, task, err, want)
@@ -205,7 +209,27 @@ func TestDrive(t *testing.T) {
 	if d.EndReason != issues.EndIssueClosed || d.EndedAt == nil {
 		t.Errorf("the drive ended for %q at %v", d.EndReason, d.EndedAt)
 	}
+	f.checkReplies(t, d, nil)
 	f.checkRecord(t)
+}
+
+// checkReplies edits and deletes what Olivia answered each plan of d with, the drive of ACME-1, and fails t unless each
+// answers want.
+func (f *driveFixture) checkReplies(t *testing.T, d issues.Drive, want error) {
+	t.Helper()
+	ctx := context.Background()
+	subj, err := f.s.Issue(ctx, f.acme.ID, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range d.Plans {
+		if _, err := f.s.Edit(ctx, f.olivia, subj, p.ReplyID, -1, "Drop the table."); !errors.Is(err, want) {
+			t.Errorf("editing the reply to plan %d = %v, want %v", p.Number, err, want)
+		}
+		if err := f.s.Delete(ctx, f.olivia, subj, p.ReplyID, -1); !errors.Is(err, want) {
+			t.Errorf("deleting the reply to plan %d = %v, want %v", p.Number, err, want)
+		}
+	}
 }
 
 // checkFirstPlan checks the first plan of d, the drive of ACME-1, and its message, which nobody edits, and answers it.
@@ -414,7 +438,7 @@ func TestDriveTokens(t *testing.T) {
 	}
 	f.starts(t, 1)
 	f.plans(t, 1, "I fix it.")
-	if _, err := f.issues.ApprovePlan(ctx, f.person, f.acme.ID, 1, 1); err != nil {
+	if _, err := f.issues.ApprovePlan(ctx, f.person, f.acme.ID, 1, 1, ""); err != nil {
 		t.Fatal(err)
 	}
 	if !pushes(2) {
@@ -431,7 +455,7 @@ func TestDriveRaces(t *testing.T) {
 	issue := f.assignScout(t)
 	f.starts(t, 1)
 	f.plans(t, 1, "I fix it.")
-	approve := func() (issues.Drive, error) { return f.issues.ApprovePlan(ctx, f.person, f.acme.ID, 1, 1) }
+	approve := func() (issues.Drive, error) { return f.issues.ApprovePlan(ctx, f.person, f.acme.ID, 1, 1, "") }
 	answers := []func() (issues.Drive, error){approve, approve, func() (issues.Drive, error) {
 		return f.issues.RequestPlanChanges(ctx, f.person, f.acme.ID, 1, 1, "Test it.")
 	}}
@@ -528,7 +552,7 @@ func TestDriveNotes(t *testing.T) {
 		t.Fatalf("the issue's artifacts = %+v, %v; want the notes, open to its readers", listed, err)
 	}
 	f.plans(t, 1, "I fix it.")
-	if _, err := f.issues.ApprovePlan(ctx, f.person, f.acme.ID, 1, 1); err != nil {
+	if _, err := f.issues.ApprovePlan(ctx, f.person, f.acme.ID, 1, 1, ""); err != nil {
 		t.Fatal(err)
 	}
 	f.starts(t, 2)
@@ -662,7 +686,7 @@ func TestDriveWorkspace(t *testing.T) {
 	f.plans(t, 1, "I fix it.")
 	f.moves(t, 1, 1, agents.TaskSucceeded)
 	keeps("while the plan waits", time.Now(), first.DriveID)
-	if _, err := f.issues.ApprovePlan(ctx, f.person, f.acme.ID, 1, 1); err != nil {
+	if _, err := f.issues.ApprovePlan(ctx, f.person, f.acme.ID, 1, 1, ""); err != nil {
 		t.Fatal(err)
 	}
 	second := claims(2, 2, first.ID)

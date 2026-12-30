@@ -78,7 +78,7 @@ func (s *story) plan(ctx context.Context, body, found string) error {
 // buildOrderHistory has Rosa approve Builder's second plan, and Builder push it: a commit whose test fails, and one that
 // passes, which Critic approves and which waits for a person to merge it.
 func (s *story) buildOrderHistory(ctx context.Context) error {
-	if _, err := s.issues.ApprovePlan(ctx, s.people[rosa].User, s.org.ID, ordersNumber, 2); err != nil {
+	if _, err := s.issues.ApprovePlan(ctx, s.people[rosa].User, s.org.ID, ordersNumber, 2, ""); err != nil {
 		return fmt.Errorf("approving the plan: %w", err)
 	}
 	w, err := s.startShift(ctx, s.builder)

@@ -394,6 +394,10 @@ var ErrDeleted = errors.New("the message was deleted")
 // their yes, so its agent posts a new version of it instead.
 var ErrPlan = errors.New("the message is a plan: post a new version of it instead")
 
+// ErrPlanReply is an edit or a deletion of what a person answered an agent's plan with, while the agent works on the
+// issue: its next tasks are told those words, so they stay as they were given.
+var ErrPlanReply = errors.New("the message answers a plan its agent works from: it stays as it is until the agent's work on the issue ends")
+
 // ValidateBody reports whether body is a message: not blank, and at most MaxBody characters of UTF-8.
 func ValidateBody(body string) error {
 	return code.ValidateMessage("body", body) //nolint:wrapcheck // a validation error is the caller's answer as it is

@@ -2,6 +2,7 @@ package graphql
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"cobranch.dev/internal/services/agents"
@@ -59,8 +60,8 @@ func TestDrives(t *testing.T) {
 		{name: "Max asks for changes", viewer: maxim, document: direct("requestIssuePlanChanges", `, plan: 1, body: "Test it too."`, "state needs task { number } plans { state request answeredBy { displayName } }"),
 			want: []string{`"state":"PLANNING","needs":null,"task":{"number":5},"plans":[{"state":"CHANGES_ASKED","request":"Test it too.","answeredBy":{"displayName":"Max"}}]`}},
 		{name: "nothing to resume", viewer: maxim, document: direct("resumeIssueDrive", "", "id"), wantCode: conflict, wantReason: "drive.runs"},
-		{name: "Max approves the next plan", viewer: oncePlanned(5, "I fix it, and test it.", maxim), document: direct("approveIssuePlan", ", plan: 2", "state task { number state } plans { state }"),
-			want: []string{`"state":"WORKING","task":{"number":6,"state":"QUEUED"},"plans":[{"state":"CHANGES_ASKED"},{"state":"APPROVED"}]`}},
+		{name: "Max approves the next plan", viewer: oncePlanned(5, "I fix it, and test it.", maxim), document: direct("approveIssuePlan", `, plan: 2, body: "Option B."`, "state task { number state } plans { state request answers }"),
+			want: []string{`"state":"WORKING","task":{"number":6,"state":"QUEUED"},"plans":[{"state":"CHANGES_ASKED","request":"Test it too.","answers":null},{"state":"APPROVED","request":null,"answers":"Option B."}]`}},
 		{name: "once", viewer: maxim, document: direct("approveIssuePlan", ", plan: 2", "id"), wantCode: conflict, wantReason: "plan.answered"},
 		{name: "Scout wrote no notes", viewer: maxim, document: notes, want: []string{`"issueDrive":{"notes":null}`}},
 		{name: "until it did", viewer: onceNoted(6, maxim), document: notes, want: []string{`"issueDrive":{"notes":{"artifactID":"`, `","taskNumber":6}}`}},
@@ -77,6 +78,35 @@ func TestDrives(t *testing.T) {
 	}
 	var ids chatIDs
 	for _, s := range steps {
+		s.run(t, f, &ids)
+	}
+}
+
+// TestPlanReply has Max change his mind about what he answered Scout's plan with: his words stay while Scout works.
+func TestPlanReply(t *testing.T) {
+	t.Parallel()
+	f := newOrgFixture()
+	withIssues(maxim)(f)
+	f.query(&f.max, `mutation { updateIssue(organizationID: "`+f.acme.ID.String()+`", number: 1, input: {assigneeID: "`+f.scout.ID.String()+`"}) { id } }`)
+	oncePlanned(4, "I fix it.", maxim)(f)
+	body := f.query(&f.max, `mutation { approveIssuePlan(organizationID: "`+f.acme.ID.String()+`", number: 1, plan: 1, body: "Option B.") { plans { threadID replyID } } }`)
+	var answered struct {
+		Data struct {
+			ApproveIssuePlan struct {
+				Plans []struct{ ThreadID, ReplyID string }
+			}
+		}
+	}
+	if err := json.Unmarshal([]byte(body), &answered); err != nil || len(answered.Data.ApproveIssuePlan.Plans) != 1 {
+		t.Fatalf("Max's answers: %s, %v", body, err)
+	}
+	plan := answered.Data.ApproveIssuePlan.Plans[0]
+	ids := chatIDs{thread: plan.ThreadID, message: plan.ReplyID}
+	const reply = `(organizationID: "{org}", number: 1, threadID: "{thread}", messageID: "{message}"`
+	for _, s := range []chatStep{
+		{name: "nobody edits them", viewer: maxim, document: `mutation { editIssueChatMessage` + reply + `, body: "Option A.") { id } }`, wantCode: conflict, wantReason: "message.plan_reply"},
+		{name: "or deletes them", viewer: maxim, document: `mutation { deleteIssueChatMessage` + reply + `) }`, wantCode: conflict, wantReason: "message.plan_reply"},
+	} {
 		s.run(t, f, &ids)
 	}
 }

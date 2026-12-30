@@ -289,9 +289,13 @@ export function threadBoard(s, o) {
     }
   };
 
-  // planAnswer is what goes under a message of an issue's agent, for the plan it may hold: the viewer answers one when they
-  // may post here and ask the organization's agents.
-  const planAnswer = s.drive ? planAnswers(s.drive, { answers: post && s.ask, takeFiles: s.takeFiles, signal, fail, atBottom, keepDown, keepWords: (words, v) => keepReply(v, words) }) : () => null;
+  // plans shows, under a message of an issue's agent, the plan it may hold: the viewer answers one when they may post here
+  // and ask the organization's agents. It is null for a conversation about anything else.
+  const plans = s.drive ? planAnswers(s.drive, { answers: post && s.ask, takeFiles: s.takeFiles, signal, fail, atBottom, keepDown, keepWords: (words, v) => keepReply(v, words),
+    changed: () => threadViews.forEach((v) => {
+      v.messages.forEach(offerChanges);
+      settle(v);
+    }) }) : null;
 
   const artifacts = new Map(); // the artifacts the thread's cards name, by ID, read once each
 
@@ -362,13 +366,16 @@ export function threadBoard(s, o) {
     const old = v.messages.get(m.id);
     if (old && old.m.version > m.version) return;
     if (old && old.editing) return void (old.pending = m);
-    const { el, editButton } = messageView(v, m);
-    if (old) put(old.el, el);
-    else v.list.append(el);
-    v.messages.set(m.id, { m, el, editButton });
+    const entry = { m, ...messageView(v, m) };
+    if (old) put(old.el, entry.el);
+    else v.list.append(entry.el);
+    v.messages.set(m.id, entry);
+    offerChanges(entry);
     settle(v);
     if (o.single) o.drawn(v);
   };
+  // offerChanges shows the buttons that edit and delete a message to a viewer who may, unless an issue's agent works from what it says.
+  const offerChanges = ({ m, editButton, deleteButton }) => [editButton, deleteButton].forEach((b) => { if (b) b.hidden = Boolean(plans?.holds(m.id)); });
   // byAgent says whether an agent posted m.
   const byAgent = (m) => !!m.taskNumber || !!(m.author && agents.has(m.author.id));
   // timeOf is when something at was, as the conversation shows a time.
@@ -396,12 +403,15 @@ export function threadBoard(s, o) {
       orgPages.has("agents") ? link("Create one", base + org + "/agents", { inSentence: true, "data-nav": "" }) : "An admin creates one", " to ask it here."];
     return ["Nobody will answer this: it asks no agent. Pick one with Ask, or type @, to give it a task in this thread."];
   };
+  // unanswered is why a comment on an issue does nothing for the plan that its agent waits with, and the way to answer it.
+  const unanswered = (plan) => [principal(plan.agent, { agent: true }), " still waits: a comment doesn't answer its plan. ",
+    link("Answer the plan", "#message-" + plan.messageID, { inSentence: true, onclick: (e) => { if (plans.open()) e.preventDefault(); } })];
   // nameOf is the name of p, a person or an agent, as one line of words says it.
   const nameOf = (p) => (me && p.id === me.id ? "you" : shownPrincipal(p).name);
   // statusOf is the status a thread's end shows, if any: that an agent works on its answer, why the task its last ask
-  // started ended without answering, or, in a private conversation, why the viewer's last message gets no answer. A task
-  // that waits shows its state on the asked row instead and reads what follows the ask, replies included; a thread an
-  // agent answered last shows nothing.
+  // started ended without answering, on an issue, that the viewer's comment answers no plan while one waits for them, or,
+  // in a private conversation, why the viewer's last message gets no answer. A task that waits shows its state on the
+  // asked row instead and reads what follows the ask, replies included; a thread an agent answered last shows nothing.
   const statusOf = (v) => {
     const ms = [...v.messages.values()].map((e) => e.m).filter((m) => !m.deletedAt);
     const last = ms[ms.length - 1];
@@ -416,7 +426,10 @@ export function threadBoard(s, o) {
       // agent posted nothing after the ask.
       if (t.state !== "succeeded" || !ms.slice(at + 1).some(byAgent)) return statusReply(t.state, ending(t), t.endedAt ? timeOf(t.endedAt) : null);
     }
-    if (byAgent(last) || !s.alone || last.askedTaskNumber || !last.author || last.author.id !== me.id) return null;
+    if (byAgent(last) || last.askedTaskNumber || !last.author || last.author.id !== me?.id) return null;
+    const plan = plans?.waiting();
+    if (plan && last.createdAt > plan.postedAt) return statusReply("unasked", unanswered(plan));
+    if (!s.alone) return null;
     if (s.ask && !agentRoster) agentsToAsk().then(() => holdEnd(() => settle(v)), () => {});
     const why = nobody();
     return why ? statusReply("unasked", why) : null;
@@ -438,7 +451,7 @@ export function threadBoard(s, o) {
     askedState.replaceChildren(statusWord(...(taskStates[t.state] || ["neutral", "circle-dashed", t.state]), { title: t.reason || null }));
     askedState.hidden = false;
   };
-  // messageView is the element of m, one of the messages of v's thread, and the button that edits it, if the viewer may.
+  // messageView is the element of m, one of the messages of v's thread, and the buttons that edit and delete it, if the viewer may.
   const messageView = (v, m) => {
     const mine = !!(me && m.author && m.author.id === me.id); // a signed-out visitor wrote nothing
     const agent = !!m.taskNumber || (m.author && agents.has(m.author.id));
@@ -480,9 +493,10 @@ export function threadBoard(s, o) {
       }, (err) => fail(err, v));
     };
     const editButton = mine && post && !m.deletedAt ? act("pencil", "Edit", edit) : null;
+    const deleteButton = !m.deletedAt && ((mine && post) || moderate) ? act("x", "Delete", remove) : null;
     const actions = m.deletedAt ? [] : [act("copy", "Copy", copy(m.body, "copy", "Copy")),
       m.url ? act("link", "Copy link", copy(new URL(m.url, location.href).href, "link", "Copy link")) : null,
-      editButton, (mine && post) || moderate ? act("x", "Delete", remove) : null].filter(Boolean);
+      editButton, deleteButton].filter(Boolean);
     const gone = "Someone since gone";
     const who = m.author ? principalParts(m.author, { agent, size: faceSize }) : { avatar: agent ? agentAvatar(gone, { size: faceSize }) : unclaimedAvatar("", { size: faceSize }), name: gone };
     // A message that asked an agent names it, links the task it asked for, and shows the task's state as it changes.
@@ -496,11 +510,11 @@ export function threadBoard(s, o) {
     const isFirst = !v.messages.size || v.messages.keys().next().value === m.id;
     const el = message({ ...who, label: m.author ? shownPrincipal(m.author).name : gone, when: timeOf(m.createdAt), edited: m.editedAt ? "Edited " + whenExactly(m.editedAt) : null, actions, onLine, id: idOf("message-" + m.id),
       agent: !agent ? null : m.taskNumber ? { href: taskAt(m.author, m.taskNumber), "data-nav": "", title: "An agent posted it, working task #" + m.taskNumber + "." } : {} },
-    content, m.artifact && !m.deletedAt ? artifactOf(m.artifact) : null, isFirst ? v.anchor : null, m.taskNumber ? planAnswer(m, v) : null,
+    content, m.artifact && !m.deletedAt ? artifactOf(m.artifact) : null, isFirst ? v.anchor : null, m.taskNumber ? plans?.under(m, v) : null,
     m.askedTaskNumber ? messageAsked(m.askedAgent ? principal(m.askedAgent, { agent: true }) : "an agent since gone", link("#" + m.askedTaskNumber, taskAt(m.askedAgent, m.askedTaskNumber), { "data-nav": "" }), askedState) : null);
     // The message a link names is marked, wherever it shows.
     markLinked(el, m.id === linkedMessage());
-    return { el, editButton };
+    return { el, editButton, deleteButton };
   };
   // linesOf is the link to the lines thread t is on, by its file's name, with its whole path and commit under the pointer;
   // null for one on none, and in a diff, which shows them.
@@ -560,8 +574,10 @@ export function threadBoard(s, o) {
     v.replyButton = post && !o.single ? ghostButton("Reply", { size: "xs", onclick: () => replying(v) }) : null;
     return v.replyButton || resolve || more ? threadFoot(v.replyButton, resolve, more) : null;
   };
-  // replying opens a thread's reply under its actions, which Escape closes, with Add to review with o.draftReply.
+  // replying opens a thread's reply under its actions, which Escape closes, with Add to review with o.draftReply. In the
+  // thread of a plan that waits for the viewer, the form of their answer to it is the reply.
   const replying = (v) => {
+    if (plans?.open(v.t.id)) return;
     if (!v.reply) openReply(v);
     v.reply.text.focus();
   };

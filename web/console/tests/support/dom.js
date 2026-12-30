@@ -140,6 +140,9 @@ class Element extends Listening {
     if (this.isConnected) around.push(document, ...(window instanceof Listening ? [window] : []));
     tell(event, this, around);
   }
+  scrollIntoView() {}
+  // reportValidity says whether a form's fields hold what they must, which a test that has one refuse writes over.
+  reportValidity() { return true; }
   // click presses the element, which does nothing while it is disabled.
   click() { if (!this.disabled) this.dispatchEvent({ type: "click", bubbles: true }); }
   // insert puts nodes at index among the element's own, which stay where they are, and keep the focus, as in a browser.

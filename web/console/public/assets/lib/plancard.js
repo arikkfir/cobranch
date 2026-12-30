@@ -1,5 +1,5 @@
 // A plan that waits for a yes, on the page of the issue that it is for (Figma "What a plan shows", docs/cobranch/designs/issues.mdx,
-// "Agents"): the plan as its agent wrote it, and Approve and Ask for changes for whoever may answer it. The same plan is answered
+// "Agents"): the plan as its agent wrote it, and Approve and Answer or ask for changes for whoever may answer it. The same plan is answered
 // under its message in the comments (lib/plan.js), and an answer in one place shows in the other as each follows the agent's work.
 
 import { directsAgents, takeButton } from "./agentatwork.js";
@@ -11,8 +11,7 @@ import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { atWhen, capitalized } from "./format.js";
 import { pause, readTagged } from "./live.js";
-import { mentionMenu } from "./mentionmenu.js";
-import { answerPlan } from "./plan.js";
+import { answerField, answerOf, answerPlan, answerSenders, answerWords } from "./plan.js";
 import { answeredFirst, answeredMeanwhile, askedFor, refusedSays, waitingPlan } from "./sentences/journey.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { card, cardBody, noticeWith } from "./ui/containers.js";
@@ -23,18 +22,16 @@ import { statusIcon } from "./ui/status.js";
 // requestNotice is what somebody asked to change in plan, and who and when.
 export const requestNotice = (plan) => noticeWith({ tone: "neutral", lead: null, title: askedFor(plan), text: h("span", { class: "issue-request" }, plan.request ?? "") });
 
-const changesField = () => mentionMenu(textArea({ required: true, maxlength: 20000, rows: 3, placeholder: "What should change?", "aria-label": "What should change?" }));
-
 // planCard is the card of the plan of drive that waits, whose message the viewer may read, or null once it was deleted: els, and
 // actions, its answers for a phone's foot, where the card has none. kept.check hears that the issue changed: a plan that somebody
-// answered while the viewer wrote what should change says so, and keeps their words. onClose is for a card that opened under the issue's
-// row on its epic's page (lib/epicplans.js): it names the issue, closes, and asks what should change in a dialog, since the row may be
+// answered while the viewer wrote theirs says so, and keeps their words. onClose is for a card that opened under the issue's
+// row on its epic's page (lib/epicplans.js): it names the issue, closes, and takes the viewer's words in a dialog, since the row may be
 // drawn again meanwhile.
 export function planCard(page, drive, message, kept, { onClose = null } = {}) {
   const { org, issue, path, refresh } = page, plan = waitingPlan(drive), name = drive.agent.displayName, before = drive.plans.findLast(({ state }) => state === "changes_asked");
   const directs = directsAgents(page.can), isGone = !plan.body, refused = h("div", { hidden: true }), answers = h("div", { class: "plan-card-answers" });
   const foot = h("p", { class: "issue-journey-foot" });
-  // text is where the viewer writes what should change, once they do, and phoneWays the answers at a phone's foot.
+  // text is where the viewer writes their answer, once they do, and phoneWays the answers at a phone's foot.
   let text = null, phoneWays = null, isSending = false;
 
   const refuse = (err) => {
@@ -86,32 +83,32 @@ export function planCard(page, drive, message, kept, { onClose = null } = {}) {
     foot.replaceChildren(words);
   };
   const closes = onClose && ghostButton("Close", { size: "l", onclick: onClose });
-  const askWord = isGone ? "Ask for another plan" : "Ask for changes";
+  const words = answerWords(isGone), another = "plan " + (plan.number + 1);
+  const becomes = "Your words are a reply under the plan. " + (isGone ? name + " answers with " + another + ", and still pushes nothing before a yes."
+    : "With a yes, " + name + " works by both. Asked for changes, it answers with " + another + ".");
   const askHere = () => {
-    text = changesField();
-    const send = primaryButton(askWord, { size: "m", type: "submit" });
+    text = answerField(isGone, 3);
     show([h("form", { class: "plan-card-form", onsubmit: (e) => {
       e.preventDefault();
-      answerWith(send, "request-changes", { body: text.value });
-    } }, markCode(text), h("div", { class: "issue-journey-actions" }, send, ghostButton("Cancel", { size: "m", onclick: () => { text = null; ways(); } })))],
-    "Your words are a reply under the plan. " + name + " answers with plan " + (plan.number + 1) + ", and still pushes nothing before a yes.");
+      answerWith(e.submitter, answerOf(e), { body: text.value });
+    } }, markCode(text), h("div", { class: "issue-journey-actions" }, answerSenders(isGone, "m"), ghostButton("Cancel", { size: "m", onclick: () => { text = null; ways(); } })))], becomes);
     text.focus();
   };
   // On a phone, and over an epic, a sheet asks, over the card: what the card then says, it says under the sheet.
   const askInSheet = () => {
-    const field = changesField();
-    openDialog({ title: "What should change?", action: askWord, body: [markCode(field), h("p", { class: "issue-journey-foot" }, "Your words are a reply under the plan. " + name + " answers with plan " + (plan.number + 1) + ".")],
-      submit: () => {
+    const field = answerField(isGone, 3);
+    openDialog({ title: isGone ? "What should change?" : words.open, action: words.approve ?? words.ask, also: words.approve && words.ask, body: [markCode(field), h("p", { class: "issue-journey-foot" }, becomes)],
+      submit: (isAlso) => {
         text = field;
-        return send("request-changes", { body: field.value }).catch((err) => {
+        return send(isGone || isAlso ? "request-changes" : "approve", { body: field.value }).catch((err) => {
           text = null;
           if (err.code !== "drive.assigner_gone") throw err;
           refuse(err);
         });
       } });
   };
-  const waysOf = (size, ask) => [isGone ? null : primaryButton("Approve", { size, glyph: "check", onclick: (e) => answerWith(e.currentTarget, "approve") }),
-    (isGone ? primaryButton : secondaryButton)(askWord, { size, onclick: ask })].filter(Boolean);
+  const waysOf = (size, ask, open = words.open) => [isGone ? null : primaryButton("Approve", { size, glyph: "check", onclick: (e) => answerWith(e.currentTarget, "approve") }),
+    (isGone ? primaryButton : secondaryButton)(open, { size, onclick: ask })].filter(Boolean);
   const ways = () => show(!directs ? [closes].filter(Boolean) : [h("div", { class: "issue-journey-actions" }, waysOf(onClose ? "l" : "m", onClose ? askInSheet : askHere), onClose || isGone ? null : h("span", { class: "plan-card-stuck" }, "Plan " + plan.number + " waits for a yes"), closes)],
     onClose ? "" : !directs ? "Whoever may give agents work here can say yes, or ask for changes." : drive.pausedAt ? name + " starts on it once someone resumes it." : isGone ? name + " pushes nothing before a yes." : "The plan binds it. For anything else it posts a new version, and waits again.");
 
@@ -146,11 +143,11 @@ export function planCard(page, drive, message, kept, { onClose = null } = {}) {
       }
     }
   };
-  phoneWays = directs ? waysOf("l", askInSheet) : null;
+  phoneWays = directs ? waysOf("l", askInSheet, words.openShort) : null;
   return { els: [el], actions: phoneWays && [...phoneWays] };
 }
 
-// wroteCard is what became of plan while the viewer wrote what should change in it, with their words, to post as a comment under
+// wroteCard is what became of plan while the viewer wrote their answer to it, with their words, to post as a comment under
 // the plan or let go.
 function wroteCard({ path, refresh }, drive, plan, words) {
   const { title, text: says } = answeredMeanwhile(drive, plan), text = textArea({ required: true, maxlength: 20000, rows: 3, "aria-label": "What you wrote" });

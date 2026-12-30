@@ -114,7 +114,7 @@ a.row-branch { text-decoration: none; }
 a.row-branch:hover { text-decoration: underline; }
 
 /* Pattern/Plan: what became of an agent's plan, under the message that holds it: a line after its icon, then, while it
-   waits, Approve and Ask for changes for whoever may answer it, or what they ask for (lib/plan.js). */
+   waits, Approve and Answer or ask for changes for whoever may answer it, or the form of their words (lib/plan.js). */
 .plan-answer { display: flex; flex-direction: column; gap: var(--space-8); padding-top: var(--space-8); }
 .plan-answer[hidden] { display: none; }
 .plan-answer-kept { margin: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); }

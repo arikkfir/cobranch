@@ -134,6 +134,22 @@ test("a dialog's action is busy while it runs, and closes the dialog once it is 
   assert.equal(body.contains(el), false);
 });
 
+test("a dialog's second action tells which was pressed, and the first waits meanwhile", async () => {
+  const pressed = [], tries = [Promise.reject(new Error("No network.")), Promise.resolve()];
+  const el = openDialog({ title: "Answer or ask for changes", body: h("textarea", {}), action: "Approve with answers", also: "Ask for changes", submit: (isSecond) => { pressed.push(isSecond); return tries.shift(); } });
+  const approve = buttonIn(el, "Approve with answers"), changes = buttonIn(el, "Ask for changes");
+  el.querySelector("form").reportValidity = () => false;
+  changes.click();
+  assert.deepEqual([pressed, buttonIn(el, "Cancel")], [[], undefined], "a field that holds nothing says so first");
+  el.querySelector("form").reportValidity = () => true;
+  changes.click();
+  assert.deepEqual([changes.disabled, approve.disabled], [true, true]);
+  await settled();
+  assert.deepEqual([body.contains(el), changes.disabled, approve.disabled], [true, false, false], "it stays, to try again");
+  await submit(el);
+  assert.deepEqual([pressed, body.contains(el)], [[true, false], false]);
+});
+
 test("a dialog whose action fails stays, to try again, and says why unless a field does", async (t) => {
   const cases = [
     { name: "it says why", err: new Error("It is taken."), says: "It is taken." },

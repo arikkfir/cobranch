@@ -121,7 +121,7 @@ type DrivePlansRow struct {
 }
 
 // DrivePlans lists a drive's plans, the first first, with what each says, empty once its message was deleted, its
-// thread, the number of the task that wrote it, who answered it and what they asked for.
+// thread, the number of the task that wrote it, who answered it and what they wrote with it.
 func (q *Queries) DrivePlans(ctx context.Context, driveID uuid.UUID) ([]DrivePlansRow, error) {
 	rows, err := q.db.Query(ctx, drivePlans, driveID)
 	if err != nil {
@@ -252,6 +252,18 @@ func (q *Queries) InsertDrivePlan(ctx context.Context, arg InsertDrivePlanParams
 		arg.TaskID,
 	)
 	return err
+}
+
+const isLivePlanReply = `-- name: IsLivePlanReply :one
+SELECT EXISTS (SELECT 1 FROM drive_plans p JOIN drives d ON d.id = p.drive_id WHERE p.reply_id = $1::uuid AND d.state <> 'ended')
+`
+
+// IsLivePlanReply reports whether a person answered a plan of a drive with a message of its chat, while the drive lives.
+func (q *Queries) IsLivePlanReply(ctx context.Context, messageID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, isLivePlanReply, messageID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const isPlan = `-- name: IsPlan :one

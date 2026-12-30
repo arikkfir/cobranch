@@ -205,7 +205,8 @@ func (f *orgFixture) addIssues() {
 	f.issueStore = issuestest.NewStore(f.store)
 	f.issueStore.Repos[f.website.ID] = f.website
 	f.issueStore.Agents[f.scout.ID] = f.acme.ID
-	f.issueStore.Tasks, f.agentStore.IssueOf, f.chatStore.IsPlan = f.agentStore, f.issueStore.Named, f.issueStore.IsPlan
+	f.issueStore.Tasks, f.agentStore.IssueOf = f.agentStore, f.issueStore.Named
+	f.chatStore.IsPlan, f.chatStore.IsLivePlanReply = f.issueStore.IsPlan, f.issueStore.IsLivePlanReply
 	f.store.AddUser(f.scout.ID, f.scout.Name)
 	f.issues = issues.NewService(f.issueStore, markdown.New(nil, nil), auth.NewAuthorizer(f.store)).WithAgents(f.agents, f.agentStore, issuestest.Comments{Store: f.chatStore, Issues: f.issueStore}).WithFiles(f.artifacts)
 	f.issues.SetClock(func() time.Time { return now })

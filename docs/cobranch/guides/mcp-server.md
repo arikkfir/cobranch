@@ -126,7 +126,7 @@ Every tool that works in an organization takes its slug as `org`, and one that w
 | `get_issue_drive` | The work of the agent an issue is assigned to: where it stands, what it waits for a person to do, its newest task, its plans and its notes |
 | `post_issue_plan` | Posts the plan of the agent whose task calls it, in the issue's comments; `body` is the plan, in Markdown |
 | `write_issue_notes` | Writes the notes of the agent whose task calls it on its work, an artifact on the issue; `body` is the whole page, in Markdown, at most 6,000 characters |
-| `approve_issue_plan`, `request_issue_plan_changes` | Approves the plan of the number `plan`; asks for changes to it, which `body` says. They take `agents.assign`, `issues.write` and `repo.read`, and a person: no agent answers a plan |
+| `approve_issue_plan`, `request_issue_plan_changes` | Approves the plan of the number `plan`, with the answers to its questions in `body`, if any; asks for changes to it, which `body` says. They take `agents.assign`, `issues.write` and `repo.read`, and a person: no agent answers a plan |
 | `pause_issue_drive`, `resume_issue_drive` | Pauses the agent's work on an issue; lets it go on. They take what answering a plan takes |
 | `import_issue` | Brings in an issue from elsewhere, with its number, creator, dates and comments; it takes `issues.import`, which Owner gives |
 | `preview_issue_description` | Shows a draft of an issue's description as the issue will show it, and saves nothing |

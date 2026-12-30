@@ -4,12 +4,12 @@
 import { hiddenTask } from "../agent.js";
 import { branchStatuses } from "../branchdata.js";
 import { andList, capitalized, clock, money, plural } from "../format.js";
-import { shownStatus } from "../mergequeue.js";
+import { isTakenOut, shownStatus } from "../mergequeue.js";
 import { latestReviews } from "../reviewerdata.js";
 import { plainSubject } from "../subjectline.js";
 import { firstLine, needWords, planTask, workTitle } from "./agents.js";
 import { stopsLine } from "./stops.js";
-import { countOf, inFigures, opening, sentences } from "./words.js";
+import { countOf, inFigures, opening, sentence, sentences, unstopped } from "./words.js";
 
 const firstNameOf = (displayName) => displayName.trim().split(/\s+/)[0];
 
@@ -80,9 +80,17 @@ function blockedWords(b) {
   return [stopsLine(b.stops) + "."];
 }
 
+// takenOutWords say why the merge queue took branch b out. A message that starts with b's name keeps the name as it is.
+function takenOutWords({ name, autoMergeEnded, stops }) {
+  const message = stops.queue.message ?? "";
+  if (autoMergeEnded?.annotation) return "Its check " + autoMergeEnded.annotation + " failed with main merged in.";
+  return name && message.startsWith(name) ? unstopped(message) + "." : sentence(message);
+}
+
 // branchNeed says why branch b waits for the viewer, whose need is fix, review or merge: what it needs, in a tone, more on
 // that, and the word of the button that leads to it, or does it. counts are its diff's, once they are read.
 export function branchNeed(b, need, counts = null) {
+  if (need !== "review" && isTakenOut(b.stops)) return { needs: "Taken out of the merge queue.", tone: "danger", more: takenOutWords(b), act: "See why" };
   if (need === "merge") return { needs: "Ready, and yours to merge.", tone: "success", more: readyWords(b), act: "Merge" };
   if (need === "review") return { needs: "It waits for your review.", tone: "warning", more: broughtWords(b.stops, counts), act: "Review" };
   const [needs, more = ""] = blockedWords(b);

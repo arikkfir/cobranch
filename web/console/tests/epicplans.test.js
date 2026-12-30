@@ -47,7 +47,7 @@ test("the plan opens in the row, stays open as the row is drawn again, and close
   const t = tableFor(directs);
   press(shown(t), "Read the plan");
   await settled();
-  assert.deepEqual([wordsOf(app.querySelector("h2")), buttonsOf(app)], ["Builder\u2019s plan 1 for ACME-5 waits for a yes", ["Approve", "Ask for changes", "Close"]]);
+  assert.deepEqual([wordsOf(app.querySelector("h2")), buttonsOf(app)], ["Builder\u2019s plan 1 for ACME-5 waits for a yes", ["Approve", "Answer or ask for changes", "Close"]]);
   assert.match(wordsOf(app), /What I will do/);
   const again = shown(t);
   assert.equal(buttonsOf(again).length, 3);
@@ -83,10 +83,10 @@ test("what the viewer wrote stays under the row once somebody else answered, unt
   statuses[place + "/drive/plans/1/request-changes"] = 409;
   problemCodes[place + "/drive/plans/1/request-changes"] = "plan.answered";
   answers[place + "/drive"] = { ...drive, state: "working", needs: undefined, plans: [{ ...drive.plans[0], state: "approved", answeredBy: noa, answeredAt: at }] };
-  press(app, "Ask for changes");
+  press(app, "Answer or ask for changes");
   const sheet = document.querySelectorAll("dialog").at(-1);
   sheet.querySelector("textarea").value = "Leave the button.";
-  sheet.querySelector("form").requestSubmit();
+  press(sheet, "Ask for changes");
   await settled();
   await settled();
   assert.match(wordsOf(shown(t, moved)), /Noa approved plan 1 while you wrote/);

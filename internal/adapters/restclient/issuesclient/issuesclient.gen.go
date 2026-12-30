@@ -130,6 +130,9 @@ type DrivePlan struct {
 	// AnsweredBy Who approved it or asked for changes to it; absent while nobody has, and once they are gone.
 	AnsweredBy *externalRef0.Principal `json:"answeredBy,omitempty"`
 
+	// Answers The answers to its questions that came with its approval, in Markdown; absent for none.
+	Answers *string `json:"answers,omitempty"`
+
 	// Body What it says, in Markdown; empty once its message was deleted.
 	Body      string             `json:"body"`
 	MessageID openapi_types.UUID `json:"messageID"`
@@ -138,7 +141,7 @@ type DrivePlan struct {
 	Number   int       `json:"number"`
 	PostedAt time.Time `json:"postedAt"`
 
-	// ReplyID The message that asks for changes to it; absent for none.
+	// ReplyID The message whoever answered it wrote with their answer: the changes they ask for, or their answers to its questions; absent for none.
 	ReplyID *openapi_types.UUID `json:"replyID,omitempty"`
 
 	// Request The changes asked for, in Markdown; absent for none.
