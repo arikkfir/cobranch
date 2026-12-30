@@ -94,13 +94,14 @@ function components() {
 }
 
 // followReader has markSection, given its ID, mark the one of sections that the page's reader is at: the last to reach the
-// top of what shows, where a link to it brings it (.specimens, pages/help.css), or the first.
+// top of what shows, where a link to it brings it (.specimens, pages/help.css), or the first. The page before it may still
+// show, and scroll, until this one has drawn (lib/swap.js); once this one has left, it stops.
 function followReader(sections, markSection) {
-  let marked = sections[0], isShown = false;
+  let marked = sections[0];
   markSection(marked.id);
   const stop = onScroll(() => {
-    if (!shows(sections[0])) return isShown ? stop() : null;
-    isShown = true;
+    if (!sections[0].isConnected) return stop();
+    if (!shows(sections[0])) return;
     const reached = sections.findLast((el) => el.getBoundingClientRect().top <= viewport().top + 24) || sections[0];
     if (reached !== marked) markSection((marked = reached).id);
   });

@@ -114,7 +114,7 @@ func newOrgFixture() *orgFixture {
 	store.AddMember(f.acme.ID, f.olivia.User.ID, auth.RoleOwner)
 	store.AddMember(f.acme.ID, f.max.User.ID, auth.RoleMember)
 	f.invitation = orgs.Invitation{ID: uuid.New(), OrgID: f.acme.ID, OrgSlug: "acme", OrgName: "Acme", Email: "nia@example.com", RoleID: auth.RoleMember,
-		InvitedBy: f.olivia.User.ID, State: orgs.StatePending, CreatedAt: now, ExpiresAt: now.Add(time.Hour)}
+		InvitedBy: f.olivia.User.ID, InviterName: "Olivia", InviterUsername: "olivia", State: orgs.StatePending, CreatedAt: now, ExpiresAt: now.Add(time.Hour)}
 	store.Invites[f.invitation.ID] = f.invitation
 	f.repoStore = repostest.NewStore(store)
 	f.repos = repos.NewService(f.repoStore, auth.NewAuthorizer(store))
@@ -315,8 +315,8 @@ func TestOrganizationQueries(t *testing.T) {
 		{name: "the viewer's organizations and permissions", viewer: olivia,
 			document: fixed(`{ viewer { permissions organizations { slug name viewerPermissions acceptsJoinRequests } } }`),
 			want:     []string{`"permissions":[]`, `"slug":"acme"`, `"org.manage"`, `"acceptsJoinRequests":true`}},
-		{name: "Nia may create organizations", viewer: nia, document: fixed(`{ viewer { permissions organizations { slug } invitations { organizationSlug email } } }`),
-			want: []string{`"permissions":["orgs.create"]`, `"organizations":[]`, `"organizationSlug":"acme","email":"nia@example.com"`}},
+		{name: "Nia may create organizations", viewer: nia, document: fixed(`{ viewer { permissions organizations { slug } invitations { organizationSlug email invitedBy { displayName username } } } }`),
+			want: []string{`"permissions":["orgs.create"]`, `"organizations":[]`, `"organizationSlug":"acme","email":"nia@example.com","invitedBy":{"displayName":"Olivia","username":"olivia"}`}},
 		{name: "an organization by a former slug", viewer: maxim, document: fixed(`{ organization(slug: "acme-corp") { slug members { displayName roles { name } } } }`),
 			want: []string{`"slug":"acme"`, `"displayName":"Max","roles":[{"name":"Member"}]`, `"displayName":"Olivia","roles":[{"name":"Owner"}]`}},
 		{name: "an organization the viewer isn't in", viewer: nia, document: fixed(`{ organization(slug: "acme") { slug } }`), want: []string{`{"data":{"organization":null}}`}},

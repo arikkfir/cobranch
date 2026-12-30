@@ -88,6 +88,11 @@ WHERE m.org_id = $1 AND e.email = $2 AND e.verified;
 SELECT g.principal_id, sqlc.embed(r) FROM grants g JOIN roles r ON r.id = g.role_id
 WHERE g.scope = 'organization' AND g.scope_id = @org_id::uuid ORDER BY g.principal_id, r.name;
 
+-- OrganizationRolesOf lists the roles one principal holds at the organization, by name.
+-- name: OrganizationRolesOf :many
+SELECT sqlc.embed(r) FROM grants g JOIN roles r ON r.id = g.role_id
+WHERE g.scope = 'organization' AND g.scope_id = @org_id::uuid AND g.principal_id = @principal_id ORDER BY r.name, r.id;
+
 -- InsertGrant gives the principal the role at the scope, once: a grant it has is kept as it is.
 -- name: InsertGrant :execrows
 INSERT INTO grants (principal_id, role_id, scope, scope_id, source) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING;

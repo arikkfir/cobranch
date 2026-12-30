@@ -2,6 +2,7 @@ package orgs_test
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -75,6 +76,9 @@ func TestPrincipal(t *testing.T) {
 			slugs := []string{}
 			for _, org := range got.Organizations {
 				slugs = append(slugs, org.Slug)
+				if want, _ := f.store.RolesOf(t.Context(), org.ID, got.ID); len(org.Roles) == 0 || !reflect.DeepEqual(org.Roles, want) {
+					t.Errorf("roles at %s = %+v, want %+v", org.Slug, org.Roles, want)
+				}
 			}
 			if got.Kind != tt.wantKind || got.Username == "" || got.DisplayName == "" || !slices.Equal(slugs, tt.wantOrgs) {
 				t.Errorf("Principal() = %+v in %v, want a %s in %v", got.Principal, slugs, tt.wantKind, tt.wantOrgs)
