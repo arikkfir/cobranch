@@ -31,12 +31,11 @@ export async function setupPart({ org, can, agent, refresh }) {
   // patches a field whose value isn't as its word has it.
   const fieldOf = (field, valueOf) => (value, ifMatch) => api("PATCH", path, { [field]: valueOf(value) }, ifMatch);
   const part = { org, can, agent, providers, labels, grants, changed, save, manages, fieldOf, write: writes ? save : null, set: manages ? save : null };
-  // Whoever lets the agent read a secret gives it a role on that secret, which takes reading it too.
-  const picksReaders = grants && can("secrets.read"), pick = manages ? () => pickModel({ org, agent, models, providers, picksReaders, save }) : null;
+  const pick = manages ? () => pickModel({ org, agent, models, providers, grants, save }) : null;
   const gone = agent.retiredAt || inCatalog(models, agent) ? null
     : notice("warning", "Its model is gone", "The installation\u2019s catalog no longer has " + agent.model + ", so its tasks fail until it has another.", pick ? secondaryButton("Pick another", { size: "m", onclick: pick }) : null);
   const column = h("div", { class: "agent-column" }, gone, settingsCard({ title: "How " + agent.name + " is set up", ...aboutIt(part) },
-    sentences(nameSentence(part), purposeSentence(part), modelSentence(part, pick), imageSentence(part), capSentence(part), rolesSentence(part), secretsSentence(part, picksReaders),
+    sentences(nameSentence(part), purposeSentence(part), modelSentence(part, pick), imageSentence(part), capSentence(part), rolesSentence(part), secretsSentence(part),
       own ? sentence(h("span", { class: "agent-setup-rule" }, "Assigned an issue, it writes a plan first and waits for a person\u2019s yes.")) : null)), instructionsCard(part));
   return column;
 }
@@ -113,9 +112,9 @@ function rolesSentence({ org, agent, labels, grants, changed }) {
 }
 
 // secretsSentence says which secrets the agent's tasks receive, each a word that opens them all.
-function secretsSentence({ org, agent, manages, save }, picksReaders) {
+function secretsSentence({ org, agent, grants, manages, save }) {
   const names = Object.keys(agent.secrets).sort((a, b) => a.localeCompare(b));
-  return sentence(agent.retiredAt ? "It received " : "It receives ", secretsSaid(names, (words) => editableWord("Secrets", words, { code: names.length > 0, opens: manages ? () => changeSecrets({ org, agent, picksReaders, save }) : null })), ".");
+  return sentence(agent.retiredAt ? "It received " : "It receives ", secretsSaid(names, (words) => editableWord("Secrets", words, { code: names.length > 0, opens: manages ? () => changeSecrets({ org, agent, grants, save }) : null })), ".");
 }
 
 // instructionsCard is what the agent is told before every task, with the way to change it, for whoever may. A retired agent

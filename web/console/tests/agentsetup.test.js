@@ -164,6 +164,19 @@ test("secrets are sent by their variables, and the agent may read those it could
   assert.deepEqual(sent, [["PUT", path + "/secrets", { secrets: { GO: "x", NPM: "n", OLD: "gone" } }], ["POST", prefix + "/secrets/x/access", { principalID: "a1" }]]);
 });
 
+test("whoever manages grants may let it read a secret, and hears when they can't read that secret themselves", async () => {
+  const { word } = await setup(builder, everything.filter((permission) => permission !== "secrets.read"));
+  assert.equal((await opened(word("Model"))).dialog.querySelector(".form-field-options").hidden, false);
+  const { dialog, rows, press, refusal } = await opened(word("Secrets"));
+  press("Add a secret");
+  rows()[0][0].value = "GO";
+  await choose(rows()[0][1], "x");
+  statuses[prefix + "/secrets/x/access"] = 403;
+  await submit(dialog);
+  delete statuses[prefix + "/secrets/x/access"];
+  assert.match(refusal(), /^Its tasks receive them, but Builder may not read proxy: /);
+});
+
 test("nobody lets an agent read a secret that a role of it reads already", async () => {
   const reader = answers[path + "/secrets"] = { ...builder, grants: [{ roleID: "m", roleName: "Member" }] };
   const { word } = await setup(reader);

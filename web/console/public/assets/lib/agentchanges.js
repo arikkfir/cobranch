@@ -21,9 +21,9 @@ const agentPath = (org, agent) => "/orgs/" + org.slug + "/agents/" + agent.id;
 const modelOf = (a) => (a.model ? modelKey(a.provider, a.model) : "");
 
 // pickModel asks which of models, the organization's, agent runs on, with what a million tokens cost, and lets it read the
-// key of the model's provider, one of providers, for a viewer who may let it, as picksReaders says. A model that the catalog
+// key of the model's provider, one of providers, for a viewer who manages grants, as grants says. A model that the catalog
 // lacks stays picked, in error, until another is. save is the page's save of the agent's values (lib/settingvalues.js).
-export function pickModel({ org, agent, models, providers, picksReaders, save }) {
+export function pickModel({ org, agent, models, providers, grants, save }) {
   const current = modelOf(agent), groups = modelGroups(models ?? [], current), isOffered = !current || groups.some((group) => group.choices.some(({ value }) => value === current));
   const model = select([["", "No model"], ...groups.map(({ label, choices }) => ({ label, choices: choices.map(({ value, text }) => [value, text]) })), isOffered ? null : [current, agent.model]], { size: "l", value: current });
   const field = formField("Model", model, ["What a million tokens cost, in and out. The organization\u2019s models are in Settings, under ", link("Models", base + org.slug + "/settings/models", { "data-nav": "", inSentence: true }), "."]);
@@ -31,7 +31,7 @@ export function pickModel({ org, agent, models, providers, picksReaders, save })
   const providerOf = () => providers.find((p) => p.name === model.value.split("\n")[0]);
   const follow = () => {
     const provider = providerOf();
-    key.hidden = !(picksReaders && provider?.secretID);
+    key.hidden = !(grants && provider?.secretID);
     if (provider) keyWords.replaceChildren("Let it read " + providerName(provider.name) + "\u2019s key");
     if (models && !isOffered && model.value === current) showError(field, "The catalog no longer has it. Pick another.");
     else showHelp(field);
@@ -87,8 +87,8 @@ async function ownSecrets(org) {
 const readsEvery = (agent) => agent.grants.some((g) => !g.repositorySlug && roles.find((r) => r.id === g.roleID)?.permissions?.includes("secrets.read"));
 
 // changeSecrets asks which secrets agent's tasks receive, each by the variable it goes in, of those that the viewer manages
-// beside those it has already, and lets the agent read those it can't read yet. picksReaders and save are as pickModel's.
-export async function changeSecrets({ org, agent, picksReaders, save }) {
+// beside those it has already, and lets the agent read those it can't read yet. grants and save are as pickModel's.
+export async function changeSecrets({ org, agent, grants, save }) {
   const own = await ownSecrets(org);
   const make = (line) => {
     const [variable, id] = line ?? ["", ""];
@@ -100,13 +100,13 @@ export async function changeSecrets({ org, agent, picksReaders, save }) {
   const letsRead = checkbox({ checked: true });
   const keep = save("secrets", (secrets, ifMatch) => api("PUT", agentPath(org, agent) + "/secrets", { secrets }, ifMatch), (a) => inOrder(a.secrets));
   return openDialog({ title: "What " + agent.name + " receives", action: "Save",
-    body: [rows.el, picksReaders ? optionsField("Reading them", [option(letsRead, "Let it read those it can\u2019t read yet", "A task gets only the secrets that its agent may read.")]) : dialogNote("A task gets only the secrets that its agent may read.")],
+    body: [rows.el, grants ? optionsField("Reading them", [option(letsRead, "Let it read those it can\u2019t read yet", "A task gets only the secrets that its agent may read.")]) : dialogNote("A task gets only the secrets that its agent may read.")],
     submit: async () => {
       const lines = rows.values(), twice = lines.find(([variable], i) => lines.findIndex((line) => line[0] === variable) !== i);
       if (twice) throw new Error("Two secrets can\u2019t go in " + twice[0] + ". Name another variable for one of them.");
       const secrets = inOrder(Object.fromEntries(lines));
       if (JSON.stringify(secrets) !== JSON.stringify(inOrder(agent.secrets))) await keep(secrets);
-      if (!picksReaders || !letsRead.checked || readsEvery(agent)) return;
+      if (!grants || !letsRead.checked || readsEvery(agent)) return;
       for (const secret of own.filter((s) => Object.values(secrets).includes(s.id) && !s.access?.some((one) => one.principalID === agent.id))) {
         await api("POST", "/orgs/" + org.slug + "/secrets/" + secret.id + "/access", { principalID: agent.id })
           .catch((err) => { if (err.code !== "grant.exists") throw new Error("Its tasks receive them, but " + agent.name + " may not read " + secret.name + ": " + err.message); });
