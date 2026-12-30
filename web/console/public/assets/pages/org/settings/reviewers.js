@@ -23,11 +23,11 @@ export default ({ org, main, can }) => showReviewers(org, main, can);
 // showReviewers draws the page from the reviewers, which it follows while it shows, and again once they change, here or
 // elsewhere.
 async function showReviewers(org, main, can) {
-  const path = "/orgs/" + org.slug + "/reviewers", manages = can("org.manage");
+  const path = "/orgs/" + org.slug + "/reviewers", manages = can("org.manage"), seesAll = can("repo.read");
   const error = failure(), refresh = () => showReviewers(org, main, can);
   const list = await readTagged(path), { reviewers } = list.data;
   const edit = (r) => editReviewer(org, path, r, refresh).catch(error.fail);
-  const rows = reviewers.map((r) => reviewerRow(org, r, manages, () => edit(r), () => remove(path, r, refresh)));
+  const rows = reviewers.map((r) => reviewerRow(org, r, { manages, seesAll }, () => edit(r), () => remove(path, r, seesAll, refresh)));
   const { listing, search } = filteredList(rows, "Filter reviewers", "No reviewer matches.", "Look for another agent, a repository or what it is told.");
   main.replaceChildren(error.el, settingsCard({ title: "Reviewers", about: "Agents that review a push without being asked, in every repository or the ones you name.",
     actions: [search, manages ? primaryButton("Add a reviewer", { size: "l", glyph: "plus", onclick: () => edit(null) }) : null],
@@ -38,17 +38,17 @@ async function showReviewers(org, main, can) {
 }
 
 // reviewerRow is a reviewer: its agent, over the pushes it reviews and what it is told, and whether a merge waits for it. One
-// whose patterns take no repository today says so to whoever manages the organization, who alone surely sees them all.
-function reviewerRow(org, r, manages, change, remove) {
-  const { avatar, name } = principalParts(r.agent, { agent: true, org, size: 32 }), line = reviewerLine(r, manages);
+// whose patterns take no repository today says so to a viewer who reads every repository of the organization (seesAll).
+function reviewerRow(org, r, { manages, seesAll }, change, remove) {
+  const { avatar, name } = principalParts(r.agent, { agent: true, org, size: 32 }), line = reviewerLine(r, seesAll);
   return listRow({ lead: avatar, title: name, meta: line, wrapped: true, "data-filter": [r.agent.displayName, r.agent.username, line, ...r.takes, r.instructions].filter(Boolean).join(" ").toLowerCase() },
-    manages && !r.takes.length ? statusWord("warning", "triangle-alert", "Nothing to review") : null,
+    seesAll && !r.takes.length ? statusWord("warning", "triangle-alert", "Nothing to review") : null,
     r.required ? statusWord("warning", null, "Required") : rowAside("Optional"),
     manages ? moreButton("More for the reviewer " + r.agent.displayName, () => [menuItem("Change it", { glyph: "pencil", onclick: change }), menuItem("Delete it", { glyph: "trash-2", danger: true, onclick: remove })]) : null);
 }
 
 // remove asks before it deletes reviewer r, at the version that the page shows.
-const remove = (path, r, refresh) => openDialog({ title: "Delete this reviewer?", action: "Delete", danger: true, body: h("p", {}, goneWords(r)),
+const remove = (path, r, seesAll, refresh) => openDialog({ title: "Delete this reviewer?", action: "Delete", danger: true, body: h("p", {}, goneWords(r, seesAll)),
   submit: () => api("DELETE", path + "/" + r.id, undefined, { "If-Match": '"' + r.version + '"' }).then(refresh) });
 
 // editReviewer asks who reviews, one of the organization's own agents, which pushes, by patterns, what it is told and whether a

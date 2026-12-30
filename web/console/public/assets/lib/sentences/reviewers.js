@@ -50,11 +50,11 @@ const told = (r) => {
 // reviewerLine says all that of reviewer r. seesAll is whether the viewer sees every repository of the organization: the API
 // names, among those that r takes today, only the ones that they read.
 export const reviewerLine = (r, seesAll) => [pushesSaid(r) + ", " + placesSaid(r, seesAll), told(r), r.include.length ? "also reads " + andList(r.include) + " of main" : null,
-  r.maxDiffLines === usualLineCount ? null : "a change of up to " + r.maxDiffLines.toLocaleString("en") + " lines"].filter(Boolean).join(" · ");
+  r.maxDiffLines === usualLineCount ? null : "a change of up to " + r.maxDiffLines.toLocaleString("en") + (r.maxDiffLines === 1 ? " line" : " lines")].filter(Boolean).join(" · ");
 
-// goneWords says what stops once reviewer r goes, and what stays.
-export function goneWords(r) {
-  const where = takesEverything(r.repositories) ? "every repository" : named(r.takes);
-  return (r.takes.length ? r.agent.displayName + " stops reviewing the pushes of " + where + (r.required ? ", and no merge there waits for it" : "") + "."
-    : r.agent.displayName + " reviews nothing today, as its patterns take no repository.") + " Its reviews so far stay, and so does the agent.";
+// goneWords says what stops once reviewer r goes, and what stays, with seesAll as reviewerLine takes it.
+export function goneWords(r, seesAll) {
+  const where = takesEverything(r.repositories) ? "every repository" : seesAll ? named(r.takes) : "the repositories that its patterns take";
+  return (seesAll && !r.takes.length ? r.agent.displayName + " reviews nothing today, as its patterns take no repository."
+    : r.agent.displayName + " stops reviewing the pushes of " + where + (r.required ? ", and no merge there waits for it" : "") + ".") + " Its reviews so far stay, and so does the agent.";
 }

@@ -23,11 +23,12 @@ beforeEach(() => {
   Object.assign(answers, { [path]: { reviewers: [critic, linker, idle] }, [path + "/r1"]: {}, [path + "/r2"]: {}, "/orgs/acme/agents": { agents } });
 });
 
-// reviewers draws the page for a viewer who manages the organization, unless manages is false.
-async function reviewers(manages = true) {
+// reviewers draws the page for a viewer who holds permissions at the organization: one who manages it and reads its
+// repositories, unless it is given others.
+async function reviewers(permissions = ["org.manage", "repo.read"]) {
   const main = h("main", { class: "page" });
   document.body.replaceChildren(main);
-  await show({ org: acme, main, can: (permission) => permission === "org.manage" && manages });
+  await show({ org: acme, main, can: (permission) => permissions.includes(permission) });
   const button = (name) => main.querySelectorAll("button").find((el) => (el.getAttribute("aria-label") ?? el.textContent).startsWith(name));
   return { main, rows: () => main.querySelectorAll(".list-row").map(says), button };
 }
@@ -41,22 +42,34 @@ const confirm = () => { dialog().querySelector("form").dispatchEvent({ type: "su
 test("a reviewer's row says what it reviews and whether a merge waits for it", async (t) => {
   const criticSays = ["Critic", "Every push, in every repository · “Look for races.”", "Required"];
   const linkerSays = ["Linker", "Pushes that touch docs/** or *.md, in web · no instructions beyond its own · also reads docs/style.md of main · a change of up to 800 lines", "Optional"];
+  const [idleSays, idleSaysToday] = ["", ", which is no repository today"].map((today) => ["Idle", "Every push, in old" + today + " · no instructions beyond its own"]);
   await t.test("to whoever manages the organization", async () => {
     const { rows } = await reviewers();
     assert.deepEqual(rows(), [[...criticSays, "More for the reviewer Critic"], [...linkerSays, "More for the reviewer Linker"],
-      ["Idle", "Every push, in old, which is no repository today · no instructions beyond its own", "Nothing to review", "Optional", "More for the reviewer Idle"]]);
+      [...idleSaysToday, "Nothing to review", "Optional", "More for the reviewer Idle"]]);
   });
   // The API names only the repositories that the viewer reads, so a reviewer of none of those may still have some to review.
   await t.test("to whoever reads it, with nothing about repositories they may not see", async () => {
-    const { rows, button } = await reviewers(false);
-    assert.deepEqual([rows(), button("Add a reviewer")], [[criticSays, linkerSays, ["Idle", "Every push, in old · no instructions beyond its own", "Optional"]], undefined]);
+    const { rows, button } = await reviewers([]);
+    assert.deepEqual([rows(), button("Add a reviewer")], [[criticSays, linkerSays, [...idleSays, "Optional"]], undefined]);
+  });
+  await t.test("to whoever reads every repository, but manages nothing", async () => {
+    const { rows } = await reviewers(["repo.read"]);
+    assert.deepEqual(rows(), [criticSays, linkerSays, [...idleSaysToday, "Nothing to review", "Optional"]]);
+  });
+  await t.test("to whoever manages the organization, but may not read its repositories", async () => {
+    const { rows, button } = await reviewers(["org.manage"]);
+    assert.deepEqual(rows()[2], [...idleSays, "Optional", "More for the reviewer Idle"]);
+    pick(button("More for the reviewer Idle"), "Delete it");
+    assert.ok(dialog().textContent.includes("Idle stops reviewing the pushes of the repositories that its patterns take."));
+    dialog().remove();
   });
 });
 
 test("without a reviewer, the page says who may have one", async () => {
   answers[path] = { reviewers: [] };
-  const words = async (manages) => (await reviewers(manages)).main.querySelector(".status-sentence").textContent;
-  assert.deepEqual([await words(true), await words(false)], ["you add one here", "somebody adds one here"].map((who) => "No reviewers yet. Nothing reviews a push by itself until " + who + ", or a repository does in its cobranch.yaml."));
+  const words = async (permissions) => (await reviewers(permissions)).main.querySelector(".status-sentence").textContent;
+  assert.deepEqual([await words(["org.manage"]), await words([])], ["you add one here", "somebody adds one here"].map((who) => "No reviewers yet. Nothing reviews a push by itself until " + who + ", or a repository does in its cobranch.yaml."));
 });
 
 test("a new reviewer is one of the organization's own agents, and what is left empty is left out", async () => {

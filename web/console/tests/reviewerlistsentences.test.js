@@ -25,6 +25,7 @@ test("a reviewer says which pushes it reviews, where, and what it is told", asyn
     { name: "every branch but one, and every path but some", reviewer: reviewer({ repositories: ["web"], branches: ["!main"], paths: ["!docs/**", "!*.md"] }), want: "Pushes to any branch but main that touch anything but docs/** or *.md, in web" + told },
     { name: "a heading first in what it is told, and nothing else usual", reviewer: reviewer({ repositories: ["web"], instructions: "\n## Races\nLook for them.", include: ["docs/review.md", "docs/style.md"], maxDiffLines: 12000 }),
       want: "Every push, in web · “Races” · also reads docs/review.md and docs/style.md of main · a change of up to 12,000 lines" },
+    { name: "a change of one line at most", reviewer: reviewer({ repositories: ["web"], maxDiffLines: 1 }), want: "Every push, in web" + told + " · a change of up to 1 line" },
     { name: "a long line, cut", reviewer: reviewer({ repositories: ["web"], instructions: "a".repeat(139) + " and more" }), want: "Every push, in web · “" + "a".repeat(139) + "…”" },
     { name: "nothing", reviewer: reviewer({ repositories: ["web"], instructions: undefined }), want: "Every push, in web · no instructions beyond its own" },
   ];
@@ -37,6 +38,8 @@ test("a reviewer to delete says what stops, and what stays", async (t) => {
     { name: "optional, everywhere", reviewer: reviewer(), want: "Critic stops reviewing the pushes of every repository." + stays },
     { name: "required, in some", reviewer: reviewer({ repositories: ["web", "api"], takes: ["api", "web"], required: true }), want: "Critic stops reviewing the pushes of api and web, and no merge there waits for it." + stays },
     { name: "nowhere", reviewer: reviewer({ repositories: ["old"], takes: [] }), want: "Critic reviews nothing today, as its patterns take no repository." + stays },
+    { name: "everywhere, to a viewer who may not see every repository", reviewer: reviewer({ takes: [], required: true }), seesAll: false, want: "Critic stops reviewing the pushes of every repository, and no merge there waits for it." + stays },
+    { name: "in some, to a viewer who may not see them all", reviewer: reviewer({ repositories: ["team-*"], takes: ["team-a"] }), seesAll: false, want: "Critic stops reviewing the pushes of the repositories that its patterns take." + stays },
   ];
-  for (const c of cases) await t.test(c.name, () => assert.equal(goneWords(c.reviewer), c.want));
+  for (const c of cases) await t.test(c.name, () => assert.equal(goneWords(c.reviewer, c.seesAll ?? true), c.want));
 });
