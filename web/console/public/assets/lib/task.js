@@ -44,7 +44,7 @@ const inSentence = (org) => ({
 // them do. What t asks in private is theirs to answer, since nobody else reads it.
 async function mayAnswer(org, t, can) {
   if (!activeTask(t) || !can("agents.assign")) return false;
-  const permission = t.issue ? "issues.write" : "messages.post", path = t.issue ? "/issues/" + t.issue.number : t.repositorySlug ? "/repos/" + t.repositorySlug : null;
+  const permission = "messages.post", path = t.issue ? "/issues/" + t.issue.number : t.repositorySlug ? "/repos/" + t.repositorySlug : null;
   if (t.private || can(permission)) return true;
   // An issue or a repository that the viewer doesn't read is none.
   return Boolean(path) && api("GET", "/orgs/" + org.slug + path).then(({ viewerPermissions }) => viewerPermissions.includes(permission), () => false);

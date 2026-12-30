@@ -79,13 +79,15 @@ BEGIN
     INSERT INTO chat_messages (id, thread_id, org_id, author_id, body) VALUES (gen_random_uuid(), thread, org, author, 'On the branch');
     INSERT INTO chat_threads (id, org_id, issue_id) VALUES (gen_random_uuid(), org, issue) RETURNING id INTO thread;
     INSERT INTO chat_messages (id, thread_id, org_id, author_id, body) VALUES (gen_random_uuid(), thread, org, author, 'On the issue');
+    INSERT INTO chat_threads (id, org_id, repo_id, delivery_id) VALUES (gen_random_uuid(), org, repo, delivery) RETURNING id INTO thread;
+    INSERT INTO chat_messages (id, thread_id, org_id, author_id, body) VALUES (gen_random_uuid(), thread, org, author, 'On the delivery');
     INSERT INTO chat_threads (id, org_id, issue_id) VALUES (gen_random_uuid(), org, loose_issue) RETURNING id INTO thread;
     INSERT INTO chat_messages (id, thread_id, org_id, author_id, body) VALUES (gen_random_uuid(), thread, org, author, 'On the private repository');
     INSERT INTO conversations (id, org_id, owner_id, repo_id) VALUES (conversation, org, author, repo);
     INSERT INTO chat_threads (id, org_id, conversation_id) VALUES (gen_random_uuid(), org, conversation) RETURNING id INTO thread;
     INSERT INTO chat_messages (id, thread_id, org_id, author_id, body) VALUES (gen_random_uuid(), thread, org, author, 'Between us');
     INSERT INTO events (actor_id, org_id, kind, subject_id) VALUES
-        (author, org, 'issue.created', issue), (author, org, 'issue.drive_approved', issue), (author, org, 'chat.message', issue), (author, org, 'chat.message', branch),
+        (author, org, 'issue.created', issue), (author, org, 'issue.drive_approved', issue), (author, org, 'chat.message', issue), (author, org, 'chat.message', branch), (author, org, 'chat.message', delivery),
         (author, org, 'issue.created', loose_issue), (author, org, 'chat.message', loose_issue),
         (author, org, 'chat.message', conversation), (author, org, 'repository.created', repo);
     INSERT INTO events (actor_id, org_id, kind, subject_id, details)

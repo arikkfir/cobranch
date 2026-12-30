@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/orgs"
 	"cobranch.dev/internal/services/orgs/orgstest"
@@ -33,7 +34,7 @@ func TestOneIssue(t *testing.T) {
 		permissions []string
 	}{
 		{issues.RoleReader, auth.ErrForbidden, []string{issues.PermRead}},
-		{issues.RoleEditor, nil, []string{issues.PermRead, issues.PermWrite}},
+		{issues.RoleEditor, nil, []string{issues.PermRead, issues.PermWrite, chats.PermPost}},
 	} {
 		t.Run(string(tc.role), func(t *testing.T) {
 			t.Parallel()

@@ -427,7 +427,7 @@ func TestIssueAccess(t *testing.T) {
 		{name: "a Developer shares one", viewer: withIssues(maxim), document: onIssue(`shareIssue(organizationID: "$org", number: 1, principalID: "$max", role: READER)`),
 			wantCode: forbidden},
 		{name: "whom it is shared with", viewer: shared(maxim), document: fixed(`{ organization(slug: "acme") { issue(number: 1) { viewerPermissions access { displayName kind role } } } }`),
-			want: []string{`"viewerPermissions":["issues.read","issues.write"],"access":[{"displayName":"Max","kind":"user","role":"EDITOR"}]`}},
+			want: []string{`"viewerPermissions":["issues.read","issues.write","messages.post"],"access":[{"displayName":"Max","kind":"user","role":"EDITOR"}]`}},
 		{name: "the Owner takes it back", viewer: shared(olivia), document: onIssue(`unshareIssue(organizationID: "$org", number: 1, principalID: "$max")`),
 			want: []string{`"unshareIssue":true`}},
 		{name: "what nobody holds", viewer: withIssues(olivia), document: onIssue(`unshareIssue(organizationID: "$org", number: 1, principalID: "$max")`),

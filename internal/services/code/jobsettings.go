@@ -288,7 +288,7 @@ func parseSecrets(node *yaml.Node) (map[string]uuid.UUID, error) {
 }
 
 // parsePermissions reads what a job's runs may do: repository permissions, each once, sorted. A run reaches no
-// agent's artifact, so a job declares no artifact permission.
+// agent's artifact, so a job declares no artifact permission. The issues' permissions bring the messages'.
 func parsePermissions(node *yaml.Node) ([]string, error) {
 	if node.Kind != yaml.SequenceNode {
 		return nil, &SettingsError{Line: node.Line, Message: "permissions must be a list of repository permissions"}
@@ -306,6 +306,7 @@ func parsePermissions(node *yaml.Node) ([]string, error) {
 		}
 		out = append(out, n.Value)
 	}
+	out = auth.WithMessagePermissions(out)
 	slices.Sort(out)
 	return out, nil
 }

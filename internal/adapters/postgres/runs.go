@@ -375,6 +375,8 @@ func rerunOf(ctx context.Context, q *queries.Queries, row queries.RunForUpdateRo
 	if err := json.Unmarshal(old.Definition, &r.job); err != nil {
 		return newRun{}, fmt.Errorf("decoding run #%d's definition: %w", old.Number, err)
 	}
+	// The old run may be from before the messages had permissions of their own.
+	r.job.Permissions = auth.WithMessagePermissions(r.job.Permissions)
 	r.event.RepoID, r.event.SHA, r.event.Ref, r.event.CauseRunID = old.RepoID, old.Sha, old.Ref, uuid.Nil
 	if old.CauseRunID != nil {
 		r.event.CauseRunID = *old.CauseRunID

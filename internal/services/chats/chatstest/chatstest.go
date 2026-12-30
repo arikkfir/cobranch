@@ -19,7 +19,7 @@ import (
 )
 
 // Store is a chats.Store in memory: each repository's branches by name, those archived, the commits it holds, each organization's
-// issues by number, the organizations, repositories and agents conversations are about, and the chats' threads,
+// issues by number, each repository's deliveries by number, the organizations, repositories and agents conversations are about, and the chats' threads,
 // messages and updates. Names names the principals by ID, Tasks numbers
 // the agents' tasks by ID, and TaskAgents names their agents; Now is the time it records changes at. Transact undoes
 // what its function changed when it fails. It is safe for concurrent use, so a test may change it while a follower
@@ -28,6 +28,7 @@ type Store struct {
 	mu         sync.Mutex
 	branches   map[uuid.UUID]map[string]chats.Subject
 	issues     map[uuid.UUID]map[int]chats.Subject
+	deliveries map[uuid.UUID]map[int]chats.Subject
 	orgs       map[uuid.UUID]string
 	repos      map[uuid.UUID]map[uuid.UUID]chats.Subject
 	agents     map[uuid.UUID]map[uuid.UUID]string
@@ -68,7 +69,7 @@ var _ chats.Store = (*Store)(nil)
 
 // NewStore returns an empty Store.
 func NewStore() *Store {
-	return &Store{branches: map[uuid.UUID]map[string]chats.Subject{}, issues: map[uuid.UUID]map[int]chats.Subject{}, orgs: map[uuid.UUID]string{},
+	return &Store{branches: map[uuid.UUID]map[string]chats.Subject{}, issues: map[uuid.UUID]map[int]chats.Subject{}, deliveries: map[uuid.UUID]map[int]chats.Subject{}, orgs: map[uuid.UUID]string{},
 		repos: map[uuid.UUID]map[uuid.UUID]chats.Subject{}, agents: map[uuid.UUID]map[uuid.UUID]string{}, heads: map[uuid.UUID]string{}, archived: map[uuid.UUID]bool{}, commits: map[uuid.UUID]map[string]bool{},
 		threads: map[uuid.UUID]*thread{}, messages: map[uuid.UUID]*chats.Message{}, asks: map[uuid.UUID]uuid.UUID{}, Names: map[uuid.UUID]string{},
 		Tasks: map[uuid.UUID]int64{}, TaskAgents: map[uuid.UUID]chats.Principal{}, Artifacts: map[uuid.UUID]chats.ArtifactRef{}}
@@ -104,6 +105,21 @@ func (s *Store) SetIssue(subj chats.Subject) chats.Subject {
 		s.issues[subj.OrgID] = map[int]chats.Subject{}
 	}
 	s.issues[subj.OrgID][subj.Number] = subj
+	return subj
+}
+
+// SetDelivery makes subj's delivery one of its repository's, by its number, and answers subj with a delivery ID when it
+// had none.
+func (s *Store) SetDelivery(subj chats.Subject) chats.Subject {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if subj.DeliveryID == uuid.Nil {
+		subj.DeliveryID = uuid.New()
+	}
+	if s.deliveries[subj.RepoID] == nil {
+		s.deliveries[subj.RepoID] = map[int]chats.Subject{}
+	}
+	s.deliveries[subj.RepoID][subj.Number] = subj
 	return subj
 }
 
@@ -238,6 +254,17 @@ func (s *Store) Issue(_ context.Context, orgID uuid.UUID, number int) (chats.Sub
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	subj, ok := s.issues[orgID][number]
+	if !ok {
+		return chats.Subject{}, repos.ErrNotFound
+	}
+	return subj, nil
+}
+
+// Delivery finds one of the repository's deliveries by number as a chat's subject, or repos.ErrNotFound.
+func (s *Store) Delivery(_ context.Context, repoID uuid.UUID, number int) (chats.Subject, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	subj, ok := s.deliveries[repoID][number]
 	if !ok {
 		return chats.Subject{}, repos.ErrNotFound
 	}
@@ -460,8 +487,15 @@ func (s *Store) Post(_ context.Context, by chats.Poster, subj chats.Subject, thr
 		}
 		return s.view(m), false, nil
 	}
+	answered := s.withMessages(s.threads[threadID].Thread).Messages[0].ID
+	if content.AnsweredMessageID != uuid.Nil {
+		answered = content.AnsweredMessageID
+		if m, ok := s.messages[answered]; !ok || m.ThreadID != threadID {
+			return chats.Message{}, false, chats.ErrNoAnswered
+		}
+	}
 	s.messages[id] = &chats.Message{ID: id, ThreadID: threadID, Body: content.Body, Author: s.principal(by.ID), Task: s.task(by.TaskID),
-		Artifact: s.card(content.ArtifactID), CreatedAt: s.Now, Version: 1}
+		Artifact: s.card(content.ArtifactID), AnsweredMessageID: &answered, CreatedAt: s.Now, Version: 1}
 	s.ask(id, by)
 	s.threads[threadID].Version++
 	s.record(subj, chats.MessagePosted, threadID, &id)

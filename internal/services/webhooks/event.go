@@ -129,7 +129,7 @@ type Epic struct {
 	Identifier string    `json:"identifier"`
 }
 
-// Thread is a thread of a branch's chat or an issue's, which the event's Branch or Issue names.
+// Thread is a thread of the chat of a branch, an issue or a delivery, which the event's Branch, Issue or Delivery names.
 type Thread struct {
 	ID  uuid.UUID `json:"id"`
 	URL string    `json:"url,omitempty"`
@@ -160,7 +160,8 @@ type Job struct {
 	Name string    `json:"name"`
 }
 
-// EventDelivery is a delivery into an environment, by its number in its repository, and how it ended. Tag is the tag
+// EventDelivery is a delivery into an environment, by its number in its repository, and how it ended, or where it stands
+// for a message posted on it. Tag is the tag
 // it delivers into a target's environment of tags. DryRun says it applied nothing. Branches are the branches whose
 // merges into main it carries since the environment's delivery
 // that last succeeded, each with the head merged, the 50 merged last at most: a delivery of main's commit names them,
@@ -261,12 +262,13 @@ func (e *Event) addURLs(api string) {
 		for i := range e.Delivery.Branches {
 			branchURL(&e.Delivery.Branches[i])
 		}
+		chat = e.Delivery.URL + "/chat"
 	}
 	e.addChatURLs(chat)
 }
 
-// addChatURLs sets the URLs of e's thread and message in chat, the chat of its branch or its issue; none when chat is
-// empty.
+// addChatURLs sets the URLs of e's thread and message in chat, the chat of its branch, its issue or its delivery; none when
+// chat is empty.
 func (e *Event) addChatURLs(chat string) {
 	if chat == "" || e.Thread == nil {
 		return

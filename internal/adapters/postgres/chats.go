@@ -22,8 +22,8 @@ import (
 // foreignKeyViolation is PostgreSQL's error code for a row that names a row that isn't there.
 const foreignKeyViolation = "23503"
 
-// ChatStore keeps the branches' chats (db/migrations/00022_chats.sql), the issues' (00039_issue_chats.sql) and the
-// private conversations (00048_conversations.sql): chats.Store on PostgreSQL, through the queries sqlc generates from
+// ChatStore keeps the branches' chats (db/migrations/00022_chats.sql), the issues' (00039_issue_chats.sql), the
+// private conversations (00048_conversations.sql) and the deliveries' (00202_answers_and_delivery_threads.sql): chats.Store on PostgreSQL, through the queries sqlc generates from
 // db/queries. Each change runs in a transaction that acts for its principal, holds the chat's lock, appends the chat's
 // event and notifies the servers that listen.
 type ChatStore struct {
@@ -96,6 +96,19 @@ func (s *ChatStore) Issue(ctx context.Context, orgID uuid.UUID, number int) (cha
 	}
 	return chats.Subject{OrgID: row.OrgID, IssueID: row.ID, Number: int(row.Number), IssueIdentifier: row.IssueKey + "-" + strconv.Itoa(int(row.Number)),
 		IssueRepoID: row.RepoID, OrgSlug: row.OrgSlug}, nil
+}
+
+// Delivery finds one of the repository's deliveries by number as a chat's subject, or repos.ErrNotFound (chats.Store).
+func (s *ChatStore) Delivery(ctx context.Context, repoID uuid.UUID, number int) (chats.Subject, error) {
+	row, err := s.db.Of(Repositories, repoID).DeliveryChatSubject(ctx, repoID, int64(number))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return chats.Subject{}, repos.ErrNotFound
+	}
+	if err != nil {
+		return chats.Subject{}, fmt.Errorf("finding delivery %d: %w", number, err)
+	}
+	return chats.Subject{OrgID: row.OrgID, RepoID: row.RepoID, DeliveryID: row.ID, EnvironmentID: row.EnvironmentID, Number: int(row.Number),
+		Branch: orEmpty(row.Branch), Head: orEmpty(row.Sha), OrgSlug: row.OrgSlug, RepoSlug: row.RepoSlug}, nil
 }
 
 // Conversation finds owner's private conversation about the organization, its repository repoID or with its agent
@@ -321,7 +334,7 @@ func chatMessages(ctx context.Context, q *queries.Queries, subj chats.Subject, i
 }
 
 // changeChat runs fn in a transaction that acts for actor and holds the subject's chat, whose branch must still be
-// there, live or archived; an issue's is held from deletion meanwhile; either is repos.ErrNotFound once it is gone.
+// there, live or archived; an issue's or a delivery's is held from deletion meanwhile; either is repos.ErrNotFound once it is gone.
 // Unless fn changed nothing, it then appends the chat's event of the kind fn answers, about the thread and the message,
 // if any, and notifies the servers that listen.
 func (s *ChatStore) changeChat(ctx context.Context, actor uuid.UUID, subj chats.Subject, what string, fn func(ctx context.Context, q *queries.Queries) (chats.UpdateKind, chatEvent, error)) error {
@@ -346,8 +359,8 @@ func holdChat(ctx context.Context, q *queries.Queries, subj chats.Subject) error
 	return there(ctx, q, subj)
 }
 
-// there checks that the subject's chat takes changes: that its issue is there, or its conversation, which it makes the
-// first time, and then holds either from deletion until the transaction ends; or that its branch is, live or archived.
+// there checks that the subject's chat takes changes: that its issue or its delivery is there, or its conversation, which it
+// makes the first time, and then holds it from deletion until the transaction ends; or that its branch is, live or archived.
 func there(ctx context.Context, q *queries.Queries, subj chats.Subject) error {
 	if subj.Private() {
 		return holdConversation(ctx, q, subj)
@@ -357,6 +370,14 @@ func there(ctx context.Context, q *queries.Queries, subj chats.Subject) error {
 			return repos.ErrNotFound
 		} else if err != nil {
 			return fmt.Errorf("holding the chat's issue: %w", err)
+		}
+		return nil
+	}
+	if subj.Kind() == chats.KindDelivery {
+		if _, err := q.HoldDelivery(ctx, subj.DeliveryID); errors.Is(err, pgx.ErrNoRows) {
+			return repos.ErrNotFound
+		} else if err != nil {
+			return fmt.Errorf("holding the chat's delivery: %w", err)
 		}
 		return nil
 	}
@@ -403,6 +424,8 @@ func chatChanged(ctx context.Context, q *queries.Queries, actor uuid.UUID, subj 
 		details = map[string]any{"conversation": subj.ConversationID, "thread": e.Thread}
 	case subj.OfIssue():
 		details = map[string]any{"issue": subj.IssueID, "thread": e.Thread}
+	case subj.Kind() == chats.KindDelivery:
+		details["delivery"] = subj.DeliveryID
 	}
 	if e.Message != nil {
 		details["message"] = *e.Message
@@ -464,6 +487,8 @@ func insertThread(ctx context.Context, q *queries.Queries, by chats.Poster, subj
 		p.RepoID, p.BranchID, p.ConversationID = nil, nil, &subj.ConversationID
 	case subj.OfIssue():
 		p.RepoID, p.BranchID, p.IssueID = nil, nil, &subj.IssueID
+	case subj.Kind() == chats.KindDelivery:
+		p.BranchID, p.DeliveryID = nil, &subj.DeliveryID
 	}
 	if anchor != nil {
 		start, end := int32(anchor.StartLine), int32(anchor.EndLine) //nolint:gosec // lines a file holds fit
@@ -482,7 +507,8 @@ func insertThread(ctx context.Context, q *queries.Queries, by chats.Poster, subj
 }
 
 // Post posts message id to one of the subject's threads for by, and answers it and true; or answers the message of id
-// that is there and false, and chats.ErrIDTaken when it isn't the thread's (chats.Store).
+// that is there and false, and chats.ErrIDTaken when it isn't the thread's; chats.ErrNoAnswered when the message it
+// answers isn't the thread's (chats.Store).
 func (s *ChatStore) Post(ctx context.Context, by chats.Poster, subj chats.Subject, threadID, id uuid.UUID, content chats.MessageContent) (chats.Message, bool, error) {
 	var out chats.Message
 	created := false
@@ -494,8 +520,11 @@ func (s *ChatStore) Post(ctx context.Context, by chats.Poster, subj chats.Subjec
 		if _, found := threads[threadID]; !found {
 			return "", chatEvent{}, repos.ErrNotFound
 		}
+		if err := answerable(ctx, q, subj, threadID, content.AnsweredMessageID); err != nil {
+			return "", chatEvent{}, err
+		}
 		_, err = q.InsertChatMessage(ctx, queries.InsertChatMessageParams{ID: id, ThreadID: threadID, OrgID: subj.OrgID, AuthorID: &by.ID, Body: content.Body,
-			TaskID: taskOf(by), AskedTaskID: idOrNil(by.AskedTaskID), ArtifactID: idOrNil(content.ArtifactID)})
+			TaskID: taskOf(by), AskedTaskID: idOrNil(by.AskedTaskID), ArtifactID: idOrNil(content.ArtifactID), AnsweredMessageID: idOrNil(content.AnsweredMessageID)})
 		if errors.Is(err, pgx.ErrNoRows) { // one of its ID is there
 			out, err = chatMessage(ctx, q, subj, id)
 			if errors.Is(err, repos.ErrNotFound) || err == nil && out.ThreadID != threadID {
@@ -514,6 +543,19 @@ func (s *ChatStore) Post(ctx context.Context, by chats.Poster, subj chats.Subjec
 		return chats.MessagePosted, chatEvent{Thread: threadID, Message: &id}, err
 	})
 	return out, created, err
+}
+
+// answerable reports whether a message of the subject's thread may answer the message id: one of the thread's, deleted
+// or not, or none for uuid.Nil; chats.ErrNoAnswered otherwise.
+func answerable(ctx context.Context, q *queries.Queries, subj chats.Subject, threadID, id uuid.UUID) error {
+	if id == uuid.Nil {
+		return nil
+	}
+	m, err := chatMessage(ctx, q, subj, id)
+	if errors.Is(err, repos.ErrNotFound) || err == nil && m.ThreadID != threadID {
+		return chats.ErrNoAnswered
+	}
+	return err
 }
 
 // Edit changes the body of a live message of the subject's, at version or at any version for chats.AnyVersion, or
@@ -676,7 +718,7 @@ func chatMessageOf(r queries.ChatMessagesByIDRow, tasks map[uuid.UUID]queries.Ch
 	m := r.ChatMessage
 	out := chats.Message{ID: m.ID, ThreadID: m.ThreadID, ThreadAnchored: threadAnchored, Body: m.Body, Author: principalOf(m.AuthorID, r.AuthorName, r.AuthorUsername), CreatedAt: m.CreatedAt,
 		EditedAt: m.EditedAt, DeletedAt: m.DeletedAt, DeletedBy: principalOf(m.DeletedBy, r.DeleterName, r.DeleterUsername),
-		Artifact: cardOf(m, r.ArtifactTitle, r.ArtifactKind), ReviewID: m.ReviewID, Version: m.Version}
+		Artifact: cardOf(m, r.ArtifactTitle, r.ArtifactKind), ReviewID: m.ReviewID, AnsweredMessageID: m.AnsweredMessageID, Version: m.Version}
 	if m.TaskID != nil {
 		if t, found := tasks[*m.TaskID]; found {
 			out.Task = &chats.TaskRef{ID: t.ID, Number: t.Number}

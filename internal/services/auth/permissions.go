@@ -23,8 +23,8 @@ var (
 	// repository or at its organization, and through its audiences.
 	ArtifactPermissions = []string{"artifacts.list", "artifacts.read", "artifacts.write", "artifacts.manage"}
 	// IssuePermissions are the permissions held on one issue: through a grant on it, on its repository or at its
-	// organization. A grant on it gives issues.read, or issues.write too.
-	IssuePermissions = []string{"issues.read", "issues.write", "issues.manage"}
+	// organization. A grant on it gives issues.read, or issues.write and messages.post too.
+	IssuePermissions = []string{"issues.read", "issues.write", "issues.manage", "messages.post", "messages.moderate"}
 	// PersonPermissions are the artifact permissions a grant on a person gives on the artifacts they own, and that
 	// everyone holds on their own.
 	PersonPermissions = []string{"artifacts.list", "artifacts.read"}
@@ -33,6 +33,18 @@ var (
 	// clamp").
 	VisitorPermissions = []string{"org.view", "repo.read", "issues.read", "artifacts.list", "artifacts.read"}
 )
+
+// WithMessagePermissions is permissions, as a repository's /cobranch.yaml lists them, with messages.post beside
+// issues.write and messages.moderate beside issues.manage: a file written while those let their holder comment on issues,
+// and delete others' comments, still does.
+func WithMessagePermissions(permissions []string) []string {
+	for _, p := range [][2]string{{"issues.write", "messages.post"}, {"issues.manage", "messages.moderate"}} {
+		if slices.Contains(permissions, p[0]) && !slices.Contains(permissions, p[1]) {
+			permissions = append(slices.Clone(permissions), p[1])
+		}
+	}
+	return permissions
+}
 
 // Permissions is every permission of the catalog, each once: issues.read, issues.write and issues.manage are
 // organization permissions and repository ones.

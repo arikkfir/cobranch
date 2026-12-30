@@ -802,6 +802,29 @@ func (ec *executionContext) fieldContext_ChatMessage_reviewID(_ context.Context,
 	return graphql.NewScalarFieldContext("ChatMessage", field, false, false, "ID")
 }
 
+func (ec *executionContext) _ChatMessage_answeredMessageID(ctx context.Context, field graphql.CollectedField, obj *models.ChatMessage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChatMessage_answeredMessageID(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AnsweredMessageID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOID2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ChatMessage_answeredMessageID(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChatMessage", field, false, false, "ID")
+}
+
 func (ec *executionContext) _ChatMessage_version(ctx context.Context, field graphql.CollectedField, obj *models.ChatMessage) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -1823,7 +1846,7 @@ func (ec *executionContext) unmarshalInputChatMessageInput(ctx context.Context, 
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"id", "body", "askedAgentID", "artifactID"}
+	fieldsInOrder := [...]string{"id", "body", "askedAgentID", "artifactID", "answeredMessageID"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -1858,6 +1881,13 @@ func (ec *executionContext) unmarshalInputChatMessageInput(ctx context.Context, 
 				return it, err
 			}
 			it.ArtifactID = data
+		case "answeredMessageID":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("answeredMessageID"))
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.AnsweredMessageID = data
 		}
 	}
 	return it, nil
@@ -2137,6 +2167,11 @@ func (ec *executionContext) _ChatMessage(ctx context.Context, sel ast.SelectionS
 			}
 		case "reviewID":
 			out.Values[i] = ec._ChatMessage_reviewID(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "answeredMessageID":
+			out.Values[i] = ec._ChatMessage_answeredMessageID(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}

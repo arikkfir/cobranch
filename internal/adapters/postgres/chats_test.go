@@ -170,6 +170,11 @@ func TestChatStorePost(t *testing.T) {
 	if _, _, err := f.s.Post(ctx, chats.Poster{ID: f.nia}, f.feature, second.ID, reply, chats.MessageContent{Body: "Because"}); !errors.Is(err, chats.ErrIDTaken) {
 		t.Errorf("Post(another thread's message's ID) = %v, want %v", err, chats.ErrIDTaken)
 	}
+	for name, answered := range map[string]uuid.UUID{"another thread's message": second.Messages[0].ID, "no message": v7()} {
+		if _, _, err := f.s.Post(ctx, chats.Poster{ID: f.nia}, f.feature, first.ID, v7(), chats.MessageContent{Body: "Hm", AnsweredMessageID: answered}); !errors.Is(err, chats.ErrNoAnswered) {
+			t.Errorf("Post(answering %s) = %v, want %v", name, err, chats.ErrNoAnswered)
+		}
+	}
 	main, err := f.s.Subject(ctx, f.website.ID, "main")
 	if err != nil {
 		t.Fatal(err)
@@ -179,6 +184,36 @@ func TestChatStorePost(t *testing.T) {
 	}
 	if n := count(t, f.pool, "SELECT count(*) FROM audit_log WHERE table_name IN ('chat_threads', 'chat_messages') AND principal_id = $1", f.nia); n != 4 {
 		t.Errorf("Nia's audit rows = %d, want 4: a thread, two messages and the version of the thread she answered", n)
+	}
+}
+
+// TestChatStoreAnswers checks that a message answers the one it names, a deleted one too, or its thread's first, which
+// answers none.
+func TestChatStoreAnswers(t *testing.T) {
+	t.Parallel()
+	f := newChatFixture(t)
+	ctx := context.Background()
+	thread := f.started(t, f.max, "Why?")
+	first, reply, deeper := thread.Messages[0].ID, v7(), v7()
+	post := func(id, answered uuid.UUID) {
+		t.Helper()
+		if _, _, err := f.s.Post(ctx, chats.Poster{ID: f.nia}, f.feature, thread.ID, id, chats.MessageContent{Body: "Because", AnsweredMessageID: answered}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	post(reply, uuid.Nil)
+	if err := f.s.Delete(ctx, f.nia, f.feature, reply, chats.AnyVersion); err != nil {
+		t.Fatal(err)
+	}
+	post(deeper, reply)
+	got, err := f.s.Thread(ctx, f.feature, thread.ID)
+	if err != nil || len(got.Messages) != 3 {
+		t.Fatalf("Thread() = %+v, %v; want three messages", got, err)
+	}
+	for i, want := range []uuid.UUID{uuid.Nil, first, reply} {
+		if m := got.Messages[i]; want == uuid.Nil && m.AnsweredMessageID != nil || want != uuid.Nil && (m.AnsweredMessageID == nil || *m.AnsweredMessageID != want) {
+			t.Errorf("message %d answers %v, want %s", i, m.AnsweredMessageID, want)
+		}
 	}
 }
 

@@ -21,6 +21,7 @@ type Chats interface {
 	Branch(ctx context.Context, v chats.Viewer, repoID uuid.UUID, name string) (chats.Subject, error)
 	ArchivedBranch(ctx context.Context, v chats.Viewer, repoID, branchID uuid.UUID) (chats.Subject, error)
 	Issue(ctx context.Context, v chats.Viewer, orgID uuid.UUID, number int) (chats.Subject, error)
+	Delivery(ctx context.Context, v chats.Viewer, repoID uuid.UUID, number int) (chats.Subject, error)
 	Organization(ctx context.Context, v chats.Viewer, orgID uuid.UUID) (chats.Subject, error)
 	Repository(ctx context.Context, v chats.Viewer, orgID, repoID uuid.UUID) (chats.Subject, error)
 	Agent(ctx context.Context, v chats.Viewer, orgID, agentID uuid.UUID) (chats.Subject, error)
@@ -76,6 +77,10 @@ func chatMessage(m chats.Message) *models.ChatMessage {
 	if m.ReviewID != nil {
 		id := m.ReviewID.String()
 		out.ReviewID = &id
+	}
+	if m.AnsweredMessageID != nil {
+		id := m.AnsweredMessageID.String()
+		out.AnsweredMessageID = &id
 	}
 	return out
 }
@@ -156,6 +161,19 @@ func (r *Resolver) issueChatOf(ctx context.Context, organizationID string, numbe
 	return v, subj, nil
 }
 
+// deliveryChatOf is the viewer and the chat of the repository's delivery that a mutation names.
+func (r *Resolver) deliveryChatOf(ctx context.Context, repositoryID string, number int) (chats.Viewer, chats.Subject, error) {
+	v, repoID, err := codeRepo(ctx, repositoryID)
+	if err != nil {
+		return chats.Viewer{}, chats.Subject{}, err
+	}
+	subj, err := r.Chats.Delivery(ctx, v, repoID, number)
+	if err != nil {
+		return chats.Viewer{}, chats.Subject{}, fail(ctx, err, "delivery", "finding the chat")
+	}
+	return v, subj, nil
+}
+
 // chatPage reads a page of the subject's chat, of at most first threads, from the one before after names.
 func (r *Resolver) chatPage(ctx context.Context, v chats.Viewer, subj chats.Subject, first int, after *string) (*models.ChatPage, error) {
 	before := uuid.Nil
@@ -214,6 +232,9 @@ func (r *Resolver) postMessage(ctx context.Context, v chats.Viewer, subj chats.S
 		if in.ArtifactID, err = cardID(ctx, *input.ArtifactID); err != nil {
 			return nil, err
 		}
+	}
+	if in.AnsweredMessageID, err = answeredID(ctx, input.AnsweredMessageID); err != nil {
+		return nil, err
 	}
 	m, err := r.Chats.Post(ctx, v, subj, threadID, in)
 	if err != nil {
@@ -312,6 +333,19 @@ func cardID(ctx context.Context, id string) (uuid.UUID, error) {
 	if err != nil {
 		return uuid.Nil, fail(ctx, &orgs.ValidationError{Field: "artifactID", Code: "message.artifact_invalid",
 			Message: "a message names an artifact of its organization that its poster reads"}, "", "")
+	}
+	return parsedID, nil
+}
+
+// answeredID is the ID of the message a new one answers, uuid.Nil for none; one that isn't an ID is refused as one the
+// thread doesn't have.
+func answeredID(ctx context.Context, id *string) (uuid.UUID, error) {
+	if id == nil {
+		return uuid.Nil, nil
+	}
+	parsedID, err := uuid.Parse(*id)
+	if err != nil {
+		return uuid.Nil, fail(ctx, chats.ErrNoAnswered, "", "")
 	}
 	return parsedID, nil
 }

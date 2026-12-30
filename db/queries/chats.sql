@@ -25,6 +25,14 @@ SELECT i.id, i.org_id, i.number, i.repo_id, o.slug AS org_slug, o.issue_key
 FROM issues i JOIN organizations o ON o.id = i.org_id
 WHERE i.org_id = $1 AND i.number = $2;
 
+-- DeliveryChatSubject finds one of a repository's deliveries by number, as the subject of its chat, with its
+-- environment and the branch and the commit it delivers, none of either for one that has none, and the slugs of the
+-- repository and its organization.
+-- name: DeliveryChatSubject :one
+SELECT d.id, d.org_id, d.repo_id, d.number, d.environment_id, d.sha, e.branch, r.slug AS repo_slug, o.slug AS org_slug
+FROM deliveries d JOIN environments e ON e.id = d.environment_id JOIN repositories r ON r.id = d.repo_id JOIN organizations o ON o.id = d.org_id
+WHERE d.repo_id = $1 AND d.number = $2;
+
 -- OrganizationConversationSubject finds an organization, as the subject of a person's conversation about it, with its
 -- slug.
 -- name: OrganizationConversationSubject :one
@@ -84,26 +92,26 @@ SELECT seq::bigint AS seq, kind, details FROM events
 WHERE subject_id = @subject_id AND kind LIKE 'chat.%' AND seq > @after::bigint
 ORDER BY seq LIMIT @lim;
 
--- ChatThreads lists at most lim of the chat threads of an organization's subject, a branch, an issue or a conversation,
--- newest first, from the one before before names, or from the newest when it is null, with the display names of their
--- starters and resolvers, and the commit each one's review reviewed.
+-- ChatThreads lists at most lim of the chat threads of an organization's subject, a branch, an issue, a delivery or a
+-- conversation, newest first, from the one before before names, or from the newest when it is null, with the display
+-- names of their starters and resolvers, and the commit each one's review reviewed.
 -- name: ChatThreads :many
 SELECT sqlc.embed(t), s.display_name AS starter_name, s.username AS starter_username, rb.display_name AS resolver_name,
     rb.username AS resolver_username, rv.sha AS reviewed_sha
 FROM chat_threads t LEFT JOIN principals s ON s.id = t.created_by LEFT JOIN principals rb ON rb.id = t.resolved_by
 LEFT JOIN reviews rv ON rv.id = t.review_id
-WHERE t.org_id = @org_id AND (t.branch_id = @subject_id::uuid OR t.issue_id = @subject_id::uuid OR t.conversation_id = @subject_id::uuid)
+WHERE t.org_id = @org_id AND (t.branch_id = @subject_id::uuid OR t.issue_id = @subject_id::uuid OR t.conversation_id = @subject_id::uuid OR t.delivery_id = @subject_id::uuid)
   AND (sqlc.narg(before)::uuid IS NULL OR t.id < sqlc.narg(before)::uuid)
 ORDER BY t.id DESC LIMIT @lim;
 
--- ChatThreadsByID finds those of the chat threads of an organization's subject, a branch, an issue or a conversation,
--- that ids name, with the display names of their starters and resolvers, and the commit each one's review reviewed.
+-- ChatThreadsByID finds those of the chat threads of an organization's subject, a branch, an issue, a delivery or a
+-- conversation, that ids name, with the display names of their starters and resolvers, and the commit each one's review reviewed.
 -- name: ChatThreadsByID :many
 SELECT sqlc.embed(t), s.display_name AS starter_name, s.username AS starter_username, rb.display_name AS resolver_name,
     rb.username AS resolver_username, rv.sha AS reviewed_sha
 FROM chat_threads t LEFT JOIN principals s ON s.id = t.created_by LEFT JOIN principals rb ON rb.id = t.resolved_by
 LEFT JOIN reviews rv ON rv.id = t.review_id
-WHERE t.org_id = @org_id AND (t.branch_id = @subject_id::uuid OR t.issue_id = @subject_id::uuid OR t.conversation_id = @subject_id::uuid) AND t.id = ANY (@ids::uuid[]);
+WHERE t.org_id = @org_id AND (t.branch_id = @subject_id::uuid OR t.issue_id = @subject_id::uuid OR t.conversation_id = @subject_id::uuid OR t.delivery_id = @subject_id::uuid) AND t.id = ANY (@ids::uuid[]);
 
 -- ChatMessagesOf lists the messages of the threads that thread_ids name, by thread and then in the order they were
 -- posted, with the display names of their authors and deleters, and the title and kind of the artifact each names.
@@ -132,20 +140,22 @@ SELECT t.id, t.number, t.agent_id, ag.name AS agent_name, agp.username AS agent_
 FROM agent_tasks t LEFT JOIN agents ag ON ag.principal_id = t.agent_id LEFT JOIN principals agp ON agp.id = t.agent_id
 WHERE t.id = ANY (@ids::uuid[]);
 
--- InsertChatThread starts a thread of a branch's chat, in its repository, of an issue's or of a conversation, perhaps a
--- comment of a review, now or at created_at: none when one of its ID is there already.
+-- InsertChatThread starts a thread of a branch's chat or a delivery's, in its repository, of an issue's or of a
+-- conversation, perhaps a comment of a review, now or at created_at: none when one of its ID is there already.
 -- name: InsertChatThread :one
-INSERT INTO chat_threads (id, org_id, repo_id, branch_id, issue_id, conversation_id, sha, path, start_line, end_line, created_by, review_id, created_at)
-VALUES (@id, @org_id, sqlc.narg(repo_id), sqlc.narg(branch_id), sqlc.narg(issue_id), sqlc.narg(conversation_id), sqlc.narg(sha), sqlc.narg(path),
+INSERT INTO chat_threads (id, org_id, repo_id, branch_id, issue_id, conversation_id, delivery_id, sha, path, start_line, end_line, created_by, review_id, created_at)
+VALUES (@id, @org_id, sqlc.narg(repo_id), sqlc.narg(branch_id), sqlc.narg(issue_id), sqlc.narg(conversation_id), sqlc.narg(delivery_id), sqlc.narg(sha), sqlc.narg(path),
         sqlc.narg(start_line), sqlc.narg(end_line), @created_by, sqlc.narg(review_id), coalesce(sqlc.narg(created_at)::timestamptz, now()))
 ON CONFLICT (id) DO NOTHING
 RETURNING *;
 
 -- InsertChatMessage posts a message, perhaps from an agent's task, perhaps asking an agent for a task, perhaps naming
--- an artifact, perhaps a reply a review sends, now or at created_at: none when one of its ID is there already.
+-- an artifact, perhaps a reply a review sends, now or at created_at: none when one of its ID is there already. It
+-- answers the message answered_message_id names, or its thread's first message, which itself answers none.
 -- name: InsertChatMessage :one
-INSERT INTO chat_messages (id, thread_id, org_id, author_id, body, task_id, asked_task_id, artifact_id, review_id, created_at)
+INSERT INTO chat_messages (id, thread_id, org_id, author_id, body, task_id, asked_task_id, artifact_id, review_id, answered_message_id, created_at)
 VALUES (@id, @thread_id, @org_id, @author_id, @body, sqlc.narg(task_id), sqlc.narg(asked_task_id), sqlc.narg(artifact_id), sqlc.narg(review_id),
+        coalesce(sqlc.narg(answered_message_id)::uuid, (SELECT f.id FROM chat_messages f WHERE f.thread_id = @thread_id ORDER BY f.created_at, f.id LIMIT 1)),
         coalesce(sqlc.narg(created_at)::timestamptz, now()))
 ON CONFLICT (id) DO NOTHING
 RETURNING *;
@@ -200,6 +210,11 @@ SELECT (archived_at IS NOT NULL)::boolean AS archived FROM branches WHERE id = $
 -- doesn't race its deletion.
 -- name: HoldIssue :one
 SELECT id FROM issues WHERE id = $1 FOR KEY SHARE;
+
+-- HoldDelivery finds a delivery and keeps it from being deleted until the transaction ends, so that a change to its chat
+-- doesn't race its deletion.
+-- name: HoldDelivery :one
+SELECT id FROM deliveries WHERE id = $1 FOR KEY SHARE;
 
 -- ChatArtifact finds an artifact as a message's card names it: its organization, title and kind.
 -- name: ChatArtifact :one

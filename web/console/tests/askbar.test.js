@@ -97,7 +97,7 @@ test("the bar shows where its viewer may start a thread in the page's conversati
     { name: "a page of a branch that isn't live any more", of: "a branch that isn't live", want: false },
     { name: "an archived branch's", of: "an archived branch", want: true },
     { name: "an issue's", of: "issue", want: true },
-    { name: "an issue's, for who may only read it", of: "issue", can: without("issues.write"), want: false },
+    { name: "an issue's, for who may only read it", of: "issue", can: without("messages.post"), want: false },
     { name: "a page without a conversation", want: false },
   ];
   for (const { name, of, can = everything, want } of cases) {

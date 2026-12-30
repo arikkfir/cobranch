@@ -140,6 +140,12 @@ func TestCodeStoreRerunsRuns(t *testing.T) {
 	if _, err := f.c.RerunRun(ctx, f.max, repo, 9); !errors.Is(err, repos.ErrNotFound) {
 		t.Errorf("RerunRun(#9) = %v, want ErrNotFound", err)
 	}
+	cancel(3)
+	// As a run queued before the messages had permissions of their own.
+	exec(ctx, t, f.pool, `UPDATE job_runs SET definition = jsonb_set(definition, '{permissions}', '["issues.write"]') WHERE repo_id = $1`, repo)
+	if old, err := f.c.RerunRun(ctx, f.max, repo, 3); err != nil || !slices.Equal(old.Definition.Permissions, []string{"issues.write", "messages.post"}) {
+		t.Errorf("RerunRun(#3) = %+v, %v, want it to post messages too", old, err)
+	}
 }
 
 // chainFile declares a build on every push, a deploy that follows the build's annotation, QA's or a person's check,

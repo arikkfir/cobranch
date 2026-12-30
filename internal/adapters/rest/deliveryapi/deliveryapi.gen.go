@@ -1038,9 +1038,6 @@ type RenderChart struct {
 	Version string `json:"version"`
 }
 
-// DeliveryNumber defines model for deliveryNumber.
-type DeliveryNumber = int64
-
 // EnvironmentID defines model for environmentID.
 type EnvironmentID = openapi_types.UUID
 
@@ -1207,49 +1204,49 @@ type ServerInterface interface {
 	ListArchivedBranchDeliveries(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, params ListArchivedBranchDeliveriesParams)
 	// GetDelivery One of the repository's deliveries by its number; takes repo.read.
 	// (GET /orgs/{org}/repos/{repo}/deliveries/{number})
-	GetDelivery(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber, params GetDeliveryParams)
+	GetDelivery(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params GetDeliveryParams)
 	// ListDeliveryBucketRoots What the pods of one of the repository's deliveries reported of its bucket roots, in the order it planned them; takes repo.read. Empty for a delivery that publishes none, or whose pods reported nothing yet.
 	// (GET /orgs/{org}/repos/{repo}/deliveries/{number}/bucket-roots)
-	ListDeliveryBucketRoots(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber, params ListDeliveryBucketRootsParams)
+	ListDeliveryBucketRoots(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params ListDeliveryBucketRootsParams)
 	// ReportDeliveryBucketRoot Keeps what the pod of one of the repository's deliveries reports of one of its bucket roots, over what it reported of that root before; takes the delivery's own token, which only its pods hold. A delivery that no longer runs its roots, or that publishes no root of that name, answers 409 delivery.not_publishing_bucket.
 	// (POST /orgs/{org}/repos/{repo}/deliveries/{number}/bucket-roots)
-	ReportDeliveryBucketRoot(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber)
+	ReportDeliveryBucketRoot(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber)
 	// GetDeliveryIDToken Issues a delivery that runs Terraform roots or image roots a short-lived ID token that says what it is, for an audience; takes that delivery's own token.
 	// (GET /orgs/{org}/repos/{repo}/deliveries/{number}/id-token)
-	GetDeliveryIDToken(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber, params GetDeliveryIDTokenParams)
+	GetDeliveryIDToken(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params GetDeliveryIDTokenParams)
 	// ListDeliveryImageRoots What the pods of one of the repository's deliveries reported of its image roots, in the order it planned them; takes repo.read. Empty for a delivery that copies none, or whose pods reported nothing yet.
 	// (GET /orgs/{org}/repos/{repo}/deliveries/{number}/image-roots)
-	ListDeliveryImageRoots(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber, params ListDeliveryImageRootsParams)
+	ListDeliveryImageRoots(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params ListDeliveryImageRootsParams)
 	// ReportDeliveryImageRoot Keeps what the pod of one of the repository's deliveries reports of one of its image roots, over what it reported of that root before; takes the delivery's own token, which only its pods hold. A delivery that no longer runs its roots, or that copies no root of that name, answers 409 delivery.not_copying_image.
 	// (POST /orgs/{org}/repos/{repo}/deliveries/{number}/image-roots)
-	ReportDeliveryImageRoot(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber)
+	ReportDeliveryImageRoot(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber)
 	// GetDeliveryLogStream Streams one of the repository's deliveries while it runs, as server-sent events; takes repo.read. Event `state` holds the delivery as getDelivery answers it: the stream sends it at once, and again each time the delivery changes. Event `roots` holds the delivery's roots as listDeliveryRoots answers them: at once, and again each time a root changes. Event `lines` holds new lines of one log of one root, a DeliveryLogLines, at most every tenth of a second for each log. The stream follows the pod of each root while the root runs or applies, several at once. Once a root ended, it sends the lines the controller kept of each log it didn't follow. The ID of a `lines` event counts the lines sent of each log, by root and container, such as `network/cobranch-checkout:14,network/terraform:120`. Event `end` holds the delivery as it ended, and the stream closes after it. A delivery that already ended answers `state` and `end` at once: read its logs with getDeliveryLogs. A visitor gets `state` and `end` alone, as a visitor reads no roots and no logs. A comment every 15 seconds keeps the connection open. A stream lasts an hour at most, and ends at once when the server stops: open it again with the last ID. A caller holds 10 streams open at most, past which it answers 429 (`log_stream.limit`).
 	// (GET /orgs/{org}/repos/{repo}/deliveries/{number}/log-stream)
-	GetDeliveryLogStream(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber, params GetDeliveryLogStreamParams)
+	GetDeliveryLogStream(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params GetDeliveryLogStreamParams)
 	// GetDeliveryLogs The logs of one of the repository's deliveries' roots, by root in the order the delivery planned them, each root's preparation first and its own container last, with the values the delivery masks hidden and the escape sequences a terminal reads as the command wrote them: as the controller kept them once the root ended, from its pod while it runs, when they are live and grow; takes repo.read. A root that never started a pod has none, and a visitor reads none.
 	// (GET /orgs/{org}/repos/{repo}/deliveries/{number}/logs)
-	GetDeliveryLogs(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber, params GetDeliveryLogsParams)
+	GetDeliveryLogs(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params GetDeliveryLogsParams)
 	// GetDeliveryLog The log of one container of one of a delivery's roots as text, bytes that aren't UTF-8 read as U+FFFD, as getDeliveryLogs reads them; takes repo.read. A container that hasn't logged answers 404, as every one does to a visitor.
 	// (GET /orgs/{org}/repos/{repo}/deliveries/{number}/logs/{root}/{container})
-	GetDeliveryLog(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber, root string, container string, params GetDeliveryLogParams)
+	GetDeliveryLog(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, root string, container string, params GetDeliveryLogParams)
 	// UploadManifests Keeps the render of one root of one of the repository's deliveries, as that root's pod uploads it, once, while the root runs; takes the delivery's own token, which only its pods hold. The controller then applies it. A delivery that doesn't render, that runs no such root, or whose root has its render, answers 409 delivery.not_rendering; a render past 16 MiB, 413 render.too_large.
 	// (POST /orgs/{org}/repos/{repo}/deliveries/{number}/manifests)
-	UploadManifests(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber, params UploadManifestsParams)
+	UploadManifests(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params UploadManifestsParams)
 	// ReportDeliveryRelease Keeps what the pod of one of the repository's deliveries reports of the release of one of its Helm roots once Helm is done, over what it reported of that root before; takes the delivery's own token, which only its pod holds. The controller then records the release and the objects it holds. A delivery that ended, or that runs no Helm root of that name now, answers 409 delivery.not_running_release.
 	// (POST /orgs/{org}/repos/{repo}/deliveries/{number}/releases)
-	ReportDeliveryRelease(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber)
+	ReportDeliveryRelease(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber)
 	// ListDeliveryRoots The roots one of the repository's deliveries runs, each in a pod of its own, in the order it planned them; takes repo.read. A delivery that hasn't planned its roots yet has none, and a visitor reads none, since a root's reason says what its command, or the target's cluster, answered.
 	// (GET /orgs/{org}/repos/{repo}/deliveries/{number}/roots)
-	ListDeliveryRoots(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber)
+	ListDeliveryRoots(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber)
 	// StartDelivery Queues one of the repository's deliveries that waits for a member, its tip pushed from outside the organization, for the viewer; takes delivery.run. A delivery that doesn't wait answers 409 delivery.not_waiting.
 	// (POST /orgs/{org}/repos/{repo}/deliveries/{number}/start)
-	StartDelivery(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber)
+	StartDelivery(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber)
 	// ListDeliveryTerraformRoots What the pod of one of the repository's deliveries reported of its Terraform roots, in the order it runs them; takes repo.read. Empty for a delivery that runs none, or whose pod reported nothing yet.
 	// (GET /orgs/{org}/repos/{repo}/deliveries/{number}/terraform-roots)
-	ListDeliveryTerraformRoots(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber, params ListDeliveryTerraformRootsParams)
+	ListDeliveryTerraformRoots(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params ListDeliveryTerraformRootsParams)
 	// ReportDeliveryTerraformRoot Keeps what the pod of one of the repository's deliveries reports of one of its Terraform roots, over what it reported of that root before; takes the delivery's own token, which only its pod holds. A delivery that ended, or that runs no root of that name, answers 409 delivery.not_running_terraform.
 	// (POST /orgs/{org}/repos/{repo}/deliveries/{number}/terraform-roots)
-	ReportDeliveryTerraformRoot(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber)
+	ReportDeliveryTerraformRoot(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber)
 	// ListEnvironments The repository's environments, by target and then branch, each with its newest delivery; takes repo.read. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
 	// (GET /orgs/{org}/repos/{repo}/environments)
 	ListEnvironments(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, params ListEnvironmentsParams)
@@ -1433,7 +1430,7 @@ func (siw *ServerInterfaceWrapper) GetDelivery(w http.ResponseWriter, r *http.Re
 	}
 
 	// ------------- Path parameter "number" -------------
-	var number DeliveryNumber
+	var number externalRef0.DeliveryNumber
 
 	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
 	if err != nil {
@@ -1501,7 +1498,7 @@ func (siw *ServerInterfaceWrapper) ListDeliveryBucketRoots(w http.ResponseWriter
 	}
 
 	// ------------- Path parameter "number" -------------
-	var number DeliveryNumber
+	var number externalRef0.DeliveryNumber
 
 	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
 	if err != nil {
@@ -1569,7 +1566,7 @@ func (siw *ServerInterfaceWrapper) ReportDeliveryBucketRoot(w http.ResponseWrite
 	}
 
 	// ------------- Path parameter "number" -------------
-	var number DeliveryNumber
+	var number externalRef0.DeliveryNumber
 
 	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
 	if err != nil {
@@ -1613,7 +1610,7 @@ func (siw *ServerInterfaceWrapper) GetDeliveryIDToken(w http.ResponseWriter, r *
 	}
 
 	// ------------- Path parameter "number" -------------
-	var number DeliveryNumber
+	var number externalRef0.DeliveryNumber
 
 	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
 	if err != nil {
@@ -1673,7 +1670,7 @@ func (siw *ServerInterfaceWrapper) ListDeliveryImageRoots(w http.ResponseWriter,
 	}
 
 	// ------------- Path parameter "number" -------------
-	var number DeliveryNumber
+	var number externalRef0.DeliveryNumber
 
 	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
 	if err != nil {
@@ -1741,7 +1738,7 @@ func (siw *ServerInterfaceWrapper) ReportDeliveryImageRoot(w http.ResponseWriter
 	}
 
 	// ------------- Path parameter "number" -------------
-	var number DeliveryNumber
+	var number externalRef0.DeliveryNumber
 
 	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
 	if err != nil {
@@ -1785,7 +1782,7 @@ func (siw *ServerInterfaceWrapper) GetDeliveryLogStream(w http.ResponseWriter, r
 	}
 
 	// ------------- Path parameter "number" -------------
-	var number DeliveryNumber
+	var number externalRef0.DeliveryNumber
 
 	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
 	if err != nil {
@@ -1853,7 +1850,7 @@ func (siw *ServerInterfaceWrapper) GetDeliveryLogs(w http.ResponseWriter, r *htt
 	}
 
 	// ------------- Path parameter "number" -------------
-	var number DeliveryNumber
+	var number externalRef0.DeliveryNumber
 
 	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
 	if err != nil {
@@ -1926,7 +1923,7 @@ func (siw *ServerInterfaceWrapper) GetDeliveryLog(w http.ResponseWriter, r *http
 	}
 
 	// ------------- Path parameter "number" -------------
-	var number DeliveryNumber
+	var number externalRef0.DeliveryNumber
 
 	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
 	if err != nil {
@@ -2017,7 +2014,7 @@ func (siw *ServerInterfaceWrapper) UploadManifests(w http.ResponseWriter, r *htt
 	}
 
 	// ------------- Path parameter "number" -------------
-	var number DeliveryNumber
+	var number externalRef0.DeliveryNumber
 
 	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
 	if err != nil {
@@ -2077,7 +2074,7 @@ func (siw *ServerInterfaceWrapper) ReportDeliveryRelease(w http.ResponseWriter, 
 	}
 
 	// ------------- Path parameter "number" -------------
-	var number DeliveryNumber
+	var number externalRef0.DeliveryNumber
 
 	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
 	if err != nil {
@@ -2121,7 +2118,7 @@ func (siw *ServerInterfaceWrapper) ListDeliveryRoots(w http.ResponseWriter, r *h
 	}
 
 	// ------------- Path parameter "number" -------------
-	var number DeliveryNumber
+	var number externalRef0.DeliveryNumber
 
 	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
 	if err != nil {
@@ -2165,7 +2162,7 @@ func (siw *ServerInterfaceWrapper) StartDelivery(w http.ResponseWriter, r *http.
 	}
 
 	// ------------- Path parameter "number" -------------
-	var number DeliveryNumber
+	var number externalRef0.DeliveryNumber
 
 	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
 	if err != nil {
@@ -2209,7 +2206,7 @@ func (siw *ServerInterfaceWrapper) ListDeliveryTerraformRoots(w http.ResponseWri
 	}
 
 	// ------------- Path parameter "number" -------------
-	var number DeliveryNumber
+	var number externalRef0.DeliveryNumber
 
 	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
 	if err != nil {
@@ -2277,7 +2274,7 @@ func (siw *ServerInterfaceWrapper) ReportDeliveryTerraformRoot(w http.ResponseWr
 	}
 
 	// ------------- Path parameter "number" -------------
-	var number DeliveryNumber
+	var number externalRef0.DeliveryNumber
 
 	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
 	if err != nil {
@@ -3212,9 +3209,9 @@ func (response ListArchivedBranchDeliveriesdefaultApplicationProblemPlusJSONResp
 }
 
 type GetDeliveryRequestObject struct {
-	Org    externalRef0.Org  `json:"org"`
-	Repo   externalRef0.Repo `json:"repo"`
-	Number DeliveryNumber    `json:"number"`
+	Org    externalRef0.Org            `json:"org"`
+	Repo   externalRef0.Repo           `json:"repo"`
+	Number externalRef0.DeliveryNumber `json:"number"`
 	Params GetDeliveryParams
 }
 
@@ -3306,9 +3303,9 @@ func (response GetDeliverydefaultApplicationProblemPlusJSONResponse) VisitGetDel
 }
 
 type ListDeliveryBucketRootsRequestObject struct {
-	Org    externalRef0.Org  `json:"org"`
-	Repo   externalRef0.Repo `json:"repo"`
-	Number DeliveryNumber    `json:"number"`
+	Org    externalRef0.Org            `json:"org"`
+	Repo   externalRef0.Repo           `json:"repo"`
+	Number externalRef0.DeliveryNumber `json:"number"`
 	Params ListDeliveryBucketRootsParams
 }
 
@@ -3402,9 +3399,9 @@ func (response ListDeliveryBucketRootsdefaultApplicationProblemPlusJSONResponse)
 }
 
 type ReportDeliveryBucketRootRequestObject struct {
-	Org    externalRef0.Org  `json:"org"`
-	Repo   externalRef0.Repo `json:"repo"`
-	Number DeliveryNumber    `json:"number"`
+	Org    externalRef0.Org            `json:"org"`
+	Repo   externalRef0.Repo           `json:"repo"`
+	Number externalRef0.DeliveryNumber `json:"number"`
 	Body   *ReportDeliveryBucketRootJSONRequestBody
 }
 
@@ -3516,9 +3513,9 @@ func (response ReportDeliveryBucketRootdefaultApplicationProblemPlusJSONResponse
 }
 
 type GetDeliveryIDTokenRequestObject struct {
-	Org    externalRef0.Org  `json:"org"`
-	Repo   externalRef0.Repo `json:"repo"`
-	Number DeliveryNumber    `json:"number"`
+	Org    externalRef0.Org            `json:"org"`
+	Repo   externalRef0.Repo           `json:"repo"`
+	Number externalRef0.DeliveryNumber `json:"number"`
 	Params GetDeliveryIDTokenParams
 }
 
@@ -3638,9 +3635,9 @@ func (response GetDeliveryIDTokendefaultApplicationProblemPlusJSONResponse) Visi
 }
 
 type ListDeliveryImageRootsRequestObject struct {
-	Org    externalRef0.Org  `json:"org"`
-	Repo   externalRef0.Repo `json:"repo"`
-	Number DeliveryNumber    `json:"number"`
+	Org    externalRef0.Org            `json:"org"`
+	Repo   externalRef0.Repo           `json:"repo"`
+	Number externalRef0.DeliveryNumber `json:"number"`
 	Params ListDeliveryImageRootsParams
 }
 
@@ -3734,9 +3731,9 @@ func (response ListDeliveryImageRootsdefaultApplicationProblemPlusJSONResponse) 
 }
 
 type ReportDeliveryImageRootRequestObject struct {
-	Org    externalRef0.Org  `json:"org"`
-	Repo   externalRef0.Repo `json:"repo"`
-	Number DeliveryNumber    `json:"number"`
+	Org    externalRef0.Org            `json:"org"`
+	Repo   externalRef0.Repo           `json:"repo"`
+	Number externalRef0.DeliveryNumber `json:"number"`
 	Body   *ReportDeliveryImageRootJSONRequestBody
 }
 
@@ -3848,9 +3845,9 @@ func (response ReportDeliveryImageRootdefaultApplicationProblemPlusJSONResponse)
 }
 
 type GetDeliveryLogStreamRequestObject struct {
-	Org    externalRef0.Org  `json:"org"`
-	Repo   externalRef0.Repo `json:"repo"`
-	Number DeliveryNumber    `json:"number"`
+	Org    externalRef0.Org            `json:"org"`
+	Repo   externalRef0.Repo           `json:"repo"`
+	Number externalRef0.DeliveryNumber `json:"number"`
 	Params GetDeliveryLogStreamParams
 }
 
@@ -3985,9 +3982,9 @@ func (response GetDeliveryLogStreamdefaultApplicationProblemPlusJSONResponse) Vi
 }
 
 type GetDeliveryLogsRequestObject struct {
-	Org    externalRef0.Org  `json:"org"`
-	Repo   externalRef0.Repo `json:"repo"`
-	Number DeliveryNumber    `json:"number"`
+	Org    externalRef0.Org            `json:"org"`
+	Repo   externalRef0.Repo           `json:"repo"`
+	Number externalRef0.DeliveryNumber `json:"number"`
 	Params GetDeliveryLogsParams
 }
 
@@ -4071,11 +4068,11 @@ func (response GetDeliveryLogsdefaultApplicationProblemPlusJSONResponse) VisitGe
 }
 
 type GetDeliveryLogRequestObject struct {
-	Org       externalRef0.Org  `json:"org"`
-	Repo      externalRef0.Repo `json:"repo"`
-	Number    DeliveryNumber    `json:"number"`
-	Root      string            `json:"root"`
-	Container string            `json:"container"`
+	Org       externalRef0.Org            `json:"org"`
+	Repo      externalRef0.Repo           `json:"repo"`
+	Number    externalRef0.DeliveryNumber `json:"number"`
+	Root      string                      `json:"root"`
+	Container string                      `json:"container"`
 	Params    GetDeliveryLogParams
 }
 
@@ -4171,9 +4168,9 @@ func (response GetDeliveryLogdefaultApplicationProblemPlusJSONResponse) VisitGet
 }
 
 type UploadManifestsRequestObject struct {
-	Org    externalRef0.Org  `json:"org"`
-	Repo   externalRef0.Repo `json:"repo"`
-	Number DeliveryNumber    `json:"number"`
+	Org    externalRef0.Org            `json:"org"`
+	Repo   externalRef0.Repo           `json:"repo"`
+	Number externalRef0.DeliveryNumber `json:"number"`
 	Params UploadManifestsParams
 	Body   io.Reader
 }
@@ -4286,9 +4283,9 @@ func (response UploadManifestsdefaultApplicationProblemPlusJSONResponse) VisitUp
 }
 
 type ReportDeliveryReleaseRequestObject struct {
-	Org    externalRef0.Org  `json:"org"`
-	Repo   externalRef0.Repo `json:"repo"`
-	Number DeliveryNumber    `json:"number"`
+	Org    externalRef0.Org            `json:"org"`
+	Repo   externalRef0.Repo           `json:"repo"`
+	Number externalRef0.DeliveryNumber `json:"number"`
 	Body   *ReportDeliveryReleaseJSONRequestBody
 }
 
@@ -4400,9 +4397,9 @@ func (response ReportDeliveryReleasedefaultApplicationProblemPlusJSONResponse) V
 }
 
 type ListDeliveryRootsRequestObject struct {
-	Org    externalRef0.Org  `json:"org"`
-	Repo   externalRef0.Repo `json:"repo"`
-	Number DeliveryNumber    `json:"number"`
+	Org    externalRef0.Org            `json:"org"`
+	Repo   externalRef0.Repo           `json:"repo"`
+	Number externalRef0.DeliveryNumber `json:"number"`
 }
 
 type ListDeliveryRootsResponseObject interface {
@@ -4471,9 +4468,9 @@ func (response ListDeliveryRootsdefaultApplicationProblemPlusJSONResponse) Visit
 }
 
 type StartDeliveryRequestObject struct {
-	Org    externalRef0.Org  `json:"org"`
-	Repo   externalRef0.Repo `json:"repo"`
-	Number DeliveryNumber    `json:"number"`
+	Org    externalRef0.Org            `json:"org"`
+	Repo   externalRef0.Repo           `json:"repo"`
+	Number externalRef0.DeliveryNumber `json:"number"`
 }
 
 type StartDeliveryResponseObject interface {
@@ -4580,9 +4577,9 @@ func (response StartDeliverydefaultApplicationProblemPlusJSONResponse) VisitStar
 }
 
 type ListDeliveryTerraformRootsRequestObject struct {
-	Org    externalRef0.Org  `json:"org"`
-	Repo   externalRef0.Repo `json:"repo"`
-	Number DeliveryNumber    `json:"number"`
+	Org    externalRef0.Org            `json:"org"`
+	Repo   externalRef0.Repo           `json:"repo"`
+	Number externalRef0.DeliveryNumber `json:"number"`
 	Params ListDeliveryTerraformRootsParams
 }
 
@@ -4676,9 +4673,9 @@ func (response ListDeliveryTerraformRootsdefaultApplicationProblemPlusJSONRespon
 }
 
 type ReportDeliveryTerraformRootRequestObject struct {
-	Org    externalRef0.Org  `json:"org"`
-	Repo   externalRef0.Repo `json:"repo"`
-	Number DeliveryNumber    `json:"number"`
+	Org    externalRef0.Org            `json:"org"`
+	Repo   externalRef0.Repo           `json:"repo"`
+	Number externalRef0.DeliveryNumber `json:"number"`
 	Body   *ReportDeliveryTerraformRootJSONRequestBody
 }
 
@@ -5920,7 +5917,7 @@ func (sh *strictHandler) ListArchivedBranchDeliveries(w http.ResponseWriter, r *
 }
 
 // GetDelivery operation middleware
-func (sh *strictHandler) GetDelivery(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber, params GetDeliveryParams) {
+func (sh *strictHandler) GetDelivery(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params GetDeliveryParams) {
 	var request GetDeliveryRequestObject
 
 	request.Org = org
@@ -5949,7 +5946,7 @@ func (sh *strictHandler) GetDelivery(w http.ResponseWriter, r *http.Request, org
 }
 
 // ListDeliveryBucketRoots operation middleware
-func (sh *strictHandler) ListDeliveryBucketRoots(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber, params ListDeliveryBucketRootsParams) {
+func (sh *strictHandler) ListDeliveryBucketRoots(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params ListDeliveryBucketRootsParams) {
 	var request ListDeliveryBucketRootsRequestObject
 
 	request.Org = org
@@ -5978,7 +5975,7 @@ func (sh *strictHandler) ListDeliveryBucketRoots(w http.ResponseWriter, r *http.
 }
 
 // ReportDeliveryBucketRoot operation middleware
-func (sh *strictHandler) ReportDeliveryBucketRoot(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber) {
+func (sh *strictHandler) ReportDeliveryBucketRoot(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber) {
 	var request ReportDeliveryBucketRootRequestObject
 
 	request.Org = org
@@ -6013,7 +6010,7 @@ func (sh *strictHandler) ReportDeliveryBucketRoot(w http.ResponseWriter, r *http
 }
 
 // GetDeliveryIDToken operation middleware
-func (sh *strictHandler) GetDeliveryIDToken(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber, params GetDeliveryIDTokenParams) {
+func (sh *strictHandler) GetDeliveryIDToken(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params GetDeliveryIDTokenParams) {
 	var request GetDeliveryIDTokenRequestObject
 
 	request.Org = org
@@ -6042,7 +6039,7 @@ func (sh *strictHandler) GetDeliveryIDToken(w http.ResponseWriter, r *http.Reque
 }
 
 // ListDeliveryImageRoots operation middleware
-func (sh *strictHandler) ListDeliveryImageRoots(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber, params ListDeliveryImageRootsParams) {
+func (sh *strictHandler) ListDeliveryImageRoots(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params ListDeliveryImageRootsParams) {
 	var request ListDeliveryImageRootsRequestObject
 
 	request.Org = org
@@ -6071,7 +6068,7 @@ func (sh *strictHandler) ListDeliveryImageRoots(w http.ResponseWriter, r *http.R
 }
 
 // ReportDeliveryImageRoot operation middleware
-func (sh *strictHandler) ReportDeliveryImageRoot(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber) {
+func (sh *strictHandler) ReportDeliveryImageRoot(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber) {
 	var request ReportDeliveryImageRootRequestObject
 
 	request.Org = org
@@ -6106,7 +6103,7 @@ func (sh *strictHandler) ReportDeliveryImageRoot(w http.ResponseWriter, r *http.
 }
 
 // GetDeliveryLogStream operation middleware
-func (sh *strictHandler) GetDeliveryLogStream(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber, params GetDeliveryLogStreamParams) {
+func (sh *strictHandler) GetDeliveryLogStream(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params GetDeliveryLogStreamParams) {
 	var request GetDeliveryLogStreamRequestObject
 
 	request.Org = org
@@ -6135,7 +6132,7 @@ func (sh *strictHandler) GetDeliveryLogStream(w http.ResponseWriter, r *http.Req
 }
 
 // GetDeliveryLogs operation middleware
-func (sh *strictHandler) GetDeliveryLogs(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber, params GetDeliveryLogsParams) {
+func (sh *strictHandler) GetDeliveryLogs(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params GetDeliveryLogsParams) {
 	var request GetDeliveryLogsRequestObject
 
 	request.Org = org
@@ -6164,7 +6161,7 @@ func (sh *strictHandler) GetDeliveryLogs(w http.ResponseWriter, r *http.Request,
 }
 
 // GetDeliveryLog operation middleware
-func (sh *strictHandler) GetDeliveryLog(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber, root string, container string, params GetDeliveryLogParams) {
+func (sh *strictHandler) GetDeliveryLog(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, root string, container string, params GetDeliveryLogParams) {
 	var request GetDeliveryLogRequestObject
 
 	request.Org = org
@@ -6195,7 +6192,7 @@ func (sh *strictHandler) GetDeliveryLog(w http.ResponseWriter, r *http.Request, 
 }
 
 // UploadManifests operation middleware
-func (sh *strictHandler) UploadManifests(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber, params UploadManifestsParams) {
+func (sh *strictHandler) UploadManifests(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params UploadManifestsParams) {
 	var request UploadManifestsRequestObject
 
 	request.Org = org
@@ -6226,7 +6223,7 @@ func (sh *strictHandler) UploadManifests(w http.ResponseWriter, r *http.Request,
 }
 
 // ReportDeliveryRelease operation middleware
-func (sh *strictHandler) ReportDeliveryRelease(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber) {
+func (sh *strictHandler) ReportDeliveryRelease(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber) {
 	var request ReportDeliveryReleaseRequestObject
 
 	request.Org = org
@@ -6261,7 +6258,7 @@ func (sh *strictHandler) ReportDeliveryRelease(w http.ResponseWriter, r *http.Re
 }
 
 // ListDeliveryRoots operation middleware
-func (sh *strictHandler) ListDeliveryRoots(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber) {
+func (sh *strictHandler) ListDeliveryRoots(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber) {
 	var request ListDeliveryRootsRequestObject
 
 	request.Org = org
@@ -6289,7 +6286,7 @@ func (sh *strictHandler) ListDeliveryRoots(w http.ResponseWriter, r *http.Reques
 }
 
 // StartDelivery operation middleware
-func (sh *strictHandler) StartDelivery(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber) {
+func (sh *strictHandler) StartDelivery(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber) {
 	var request StartDeliveryRequestObject
 
 	request.Org = org
@@ -6317,7 +6314,7 @@ func (sh *strictHandler) StartDelivery(w http.ResponseWriter, r *http.Request, o
 }
 
 // ListDeliveryTerraformRoots operation middleware
-func (sh *strictHandler) ListDeliveryTerraformRoots(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber, params ListDeliveryTerraformRootsParams) {
+func (sh *strictHandler) ListDeliveryTerraformRoots(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params ListDeliveryTerraformRootsParams) {
 	var request ListDeliveryTerraformRootsRequestObject
 
 	request.Org = org
@@ -6346,7 +6343,7 @@ func (sh *strictHandler) ListDeliveryTerraformRoots(w http.ResponseWriter, r *ht
 }
 
 // ReportDeliveryTerraformRoot operation middleware
-func (sh *strictHandler) ReportDeliveryTerraformRoot(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number DeliveryNumber) {
+func (sh *strictHandler) ReportDeliveryTerraformRoot(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber) {
 	var request ReportDeliveryTerraformRootRequestObject
 
 	request.Org = org

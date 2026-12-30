@@ -275,6 +275,13 @@ func TestPost(t *testing.T) {
 	if again, err := f.service.Post(ctx, f.ci, f.feature, th.ID, chats.MessageInput{ID: id, Body: "Because"}); err != nil || again.ID != id {
 		t.Errorf("Post() again = %+v, %v; want the message", again, err)
 	}
+	if first := th.Messages[0]; first.AnsweredMessageID != nil || m.AnsweredMessageID == nil || *m.AnsweredMessageID != first.ID {
+		t.Errorf("the first message answers %v and its reply %v; want none and the first", first.AnsweredMessageID, m.AnsweredMessageID)
+	}
+	if deeper, err := f.service.Post(ctx, f.dev, f.feature, th.ID, chats.MessageInput{Body: "I see", AnsweredMessageID: id}); err != nil || deeper.AnsweredMessageID == nil ||
+		*deeper.AnsweredMessageID != id {
+		t.Errorf("Post(answering the reply) = %+v, %v; want it to answer %s", deeper, err, id)
+	}
 	other := f.start(t, f.dev, "Else")
 	tests := []struct {
 		name    string
@@ -289,6 +296,8 @@ func TestPost(t *testing.T) {
 		{name: "a reader's", viewer: f.rae, thread: th.ID, in: chats.MessageInput{Body: "Hi"}, wantErr: auth.ErrForbidden},
 		{name: "an outsider's", viewer: f.nia, thread: th.ID, in: chats.MessageInput{Body: "Hi"}, wantErr: repos.ErrNotFound},
 		{name: "blank", viewer: f.dev, thread: th.ID, in: chats.MessageInput{Body: ""}, wantErr: invalid("body.empty")},
+		{name: "answering another thread's message", viewer: f.dev, thread: other.ID, in: chats.MessageInput{Body: "Hi", AnsweredMessageID: id}, wantErr: invalid("message.not_found")},
+		{name: "answering no message", viewer: f.dev, thread: th.ID, in: chats.MessageInput{Body: "Hi", AnsweredMessageID: uuid.New()}, wantErr: invalid("message.not_found")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

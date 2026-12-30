@@ -680,6 +680,8 @@ type ChatMessage struct {
 	Artifact *ChatArtifact `json:"artifact,omitempty"`
 	// The review that sent it as its reply to the thread; null for a message posted on its own, for a review's comment, whose thread carries the review instead, and once the review is gone.
 	ReviewID *string `json:"reviewID,omitempty"`
+	// The message of its thread it answers, deleted or not; null for the thread's first message, which answers none.
+	AnsweredMessageID *string `json:"answeredMessageID,omitempty"`
 	// Counts its changes from 1: an edit or a deletion names it as expectedVersion to refuse one made meanwhile.
 	Version int `json:"version"`
 }
@@ -694,6 +696,8 @@ type ChatMessageInput struct {
 	AskedAgentID *string `json:"askedAgentID,omitempty"`
 	// An artifact of the organization that the poster reads, which the message names as its card; any other is refused (BAD_USER_INPUT, message.artifact_invalid).
 	ArtifactID *string `json:"artifactID,omitempty"`
+	// The message of the thread it answers, a deleted one too; the thread's first when it is left out, and refused for one the thread doesn't have (BAD_USER_INPUT, message.not_found).
+	AnsweredMessageID *string `json:"answeredMessageID,omitempty"`
 }
 
 // A page of a branch's chat.
@@ -1499,7 +1503,7 @@ type Issue struct {
 	Group []string `json:"group,omitempty"`
 	// Counts its changes from 1: a change names it in expectedVersion to refuse one made meanwhile.
 	Version int `json:"version"`
-	// Which of issues.read, issues.write and issues.manage the viewer holds on it: on the issue itself, on its repository or at the organization.
+	// Which of issues.read, issues.write, issues.manage, messages.post and messages.moderate the viewer holds on it: on the issue itself, on its repository or at the organization.
 	ViewerPermissions []string `json:"viewerPermissions"`
 	// Whom it is shared with: the roles principals hold on the issue itself, by name. Whoever reads its repository's issues reads it too, and isn't listed. Null for a viewer without org.read.
 	Access []*IssueGrant `json:"access,omitempty"`
