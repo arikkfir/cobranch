@@ -3,7 +3,7 @@
 // agentpagesentences.test.js. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { answers, asked, settled } from "./support/shell.js";
+import { answers, asked, settled, statuses } from "./support/shell.js";
 
 const { setMe } = await import("../public/assets/lib/state.js");
 const { h } = await import("../public/assets/lib/dom.js");
@@ -25,10 +25,12 @@ const entries = [{ seq: 1, kind: "input", createdAt: ago(6), body: { text: "Rota
   { seq: 3, kind: "result", createdAt: ago(4), body: { callId: "c1", text: "a\nb\nc" } }];
 const everything = ["org.read", "issues.read", "issues.write", "agents.assign", "org.manage", "org.principals.manage"];
 
-// sent are the changes that the page sends, each its method, its path, its body and the version it changes.
-const sent = [], read = globalThis.fetch;
+// sent are the changes that the page sends, each its method, its path, its body and the version it changes, and olderPaths
+// is where the list at each path goes on.
+const sent = [], olderPaths = {}, read = globalThis.fetch;
 globalThis.fetch = (url, options = {}) => {
-  if (!options.method || options.method === "GET") return read(url, options);
+  const path = new URL(url, location.href).pathname.replace(/^\/v1/, "");
+  if (!options.method || options.method === "GET") return read(url, options).then((r) => ({ ...r, headers: { get: (name) => (name === "Link" && olderPaths[path] ? `</v1${olderPaths[path]}>; rel="next"` : r.headers.get(name)) } }));
   sent.push([options.method, new URL(url, location.href).pathname.replace(/^\/v1\/orgs\/acme/, ""), options.body ? JSON.parse(options.body) : undefined, options.headers?.["If-Match"]]);
   return Promise.resolve({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({}) });
 };
@@ -178,6 +180,23 @@ test("its tasks, the newest first, and more of them on asking", async () => {
   assert.deepEqual([rows().length, buttonOf(main, "Show more")], [32, undefined]);
   assert.deepEqual([wordsOf(rows().at(-1).querySelector(".list-row-meta")), wordsOf(rows().at(-1).querySelector(".list-row-ends").children[0])], ["It reached its cap.", "Ended at its cap"]);
   assert.equal(wordsOf(main.querySelector(".agent-foot")), "3 tasks this month: 1 succeeded, 1 failed at the cap and 1 goes on.");
+});
+
+test("tasks older than the first page, which show on asking again after a read that failed", async () => {
+  const older = prefix + "/older-tasks";
+  olderPaths[prefix + "/tasks"] = older;
+  answers[prefix + "/tasks"] = { tasks: [running, ended] };
+  answers[older] = { tasks: [capped] };
+  statuses[older] = 500;
+  const main = await drawn("tasks"), more = () => buttonOf(main, "Show more"), shown = () => [main.querySelectorAll(".list-row").length, more()?.disabled, textsOf(main, ".notice").filter(Boolean)];
+  more().click();
+  await settled();
+  assert.deepEqual(shown(), [2, false, ["Refused"]]);
+  delete statuses[older];
+  more().click();
+  await settled();
+  delete olderPaths[prefix + "/tasks"];
+  assert.deepEqual(shown(), [3, undefined, []]);
 });
 
 test("its setup, with the way to change it for one who may", async () => {

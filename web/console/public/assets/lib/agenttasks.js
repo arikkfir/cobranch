@@ -9,8 +9,8 @@ import { principalParts } from "./principal.js";
 import { monthOutcomes, taskEnded, taskGiven } from "./sentences/agent.js";
 import { firstLine, keyedTitle } from "./sentences/agents.js";
 import { subjectLine } from "./subjectline.js";
-import { secondaryButton, showBusy } from "./ui/actions.js";
-import { emptyCard, listOf, listRow, rowAside } from "./ui/containers.js";
+import { secondaryButton, showBusy, showReady } from "./ui/actions.js";
+import { emptyCard, failure, listOf, listRow, rowAside } from "./ui/containers.js";
 import { statusIcon, statusWord } from "./ui/status.js";
 
 // shownStep is how many tasks show at first, and how many more each time the viewer asks for more.
@@ -23,18 +23,24 @@ export function tasksPart({ org, agent, tasks, next, standing, kept }) {
   const older = kept.older ??= { tasks: [], next }, el = h("div", { class: "agent-column" });
   kept.shownCount ??= shownStep;
   const draw = () => {
+    const { el: refused, fail } = failure();
     const all = [...tasks, ...older.tasks.filter((t) => t.number < tasks.at(-1).number)], hasMore = all.length > kept.shownCount || older.next;
     const more = hasMore ? secondaryButton("Show more", { size: "m", onclick: async () => {
       if (all.length < kept.shownCount + shownStep && older.next) {
         showBusy(more);
-        const page = await apiPage(older.next);
-        older.tasks.push(...page.data.tasks.map((t) => shownTask(t)));
-        older.next = page.next;
+        try {
+          const page = await apiPage(older.next);
+          older.tasks.push(...page.data.tasks.map((t) => shownTask(t)));
+          older.next = page.next;
+        } catch (err) {
+          showReady(more);
+          return fail(err);
+        }
       }
       kept.shownCount += shownStep;
       draw();
     } }) : null;
-    el.replaceChildren(listOf(all.slice(0, kept.shownCount).map((t) => taskRow(org, t)), { flush: true }), h("div", { class: "agent-foot" }, standing.month ? h("p", {}, monthOutcomes(standing.month)) : null, more));
+    el.replaceChildren(listOf(all.slice(0, kept.shownCount).map((t) => taskRow(org, t)), { flush: true }), refused, h("div", { class: "agent-foot" }, standing.month ? h("p", {}, monthOutcomes(standing.month)) : null, more));
   };
   draw();
   return el;

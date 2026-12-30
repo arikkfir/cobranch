@@ -91,7 +91,8 @@ test("agentSpend", async (t) => {
       want: ["December so far: $1.00 over three tasks.", "Two tasks ended at their cap, one has yet to end, and the dearest took $0.50."] },
     { name: "tasks that the viewer doesn't see", report: { agents: [agent(1)], models: [{ spentUSD: "1" }] }, want: ["December so far: $1.00 over one task.", ""] },
     { name: "nothing yet", report: { agents: [agent(0)], models: [{ spentUSD: "0" }] }, want: ["December so far: nothing spent.", "What each agent and each model costs shows here once a task has run."] },
-    { name: "no agents", report: { agents: [], models: [] }, want: ["No agents yet, so nothing is spent.", "What each one costs shows here once it has worked."] },
+    { name: "no agents, with spend on the repositories' icons", report: { agents: [], models: [{ spentUSD: "0.02" }] }, want: ["No agents yet.", "December\u2019s spend so far went on picking the repositories\u2019 icons."] },
+    { name: "no agents", report: { agents: [], models: [{ spentUSD: "0" }] }, want: ["No agents yet, so nothing is spent.", "What each one costs shows here once it has worked."] },
   ];
   for (const c of cases) await t.test(c.name, () => assert.deepEqual(agentSpend("December", c.report), c.want));
 });

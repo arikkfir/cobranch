@@ -75,10 +75,10 @@ export function jobsOf(period, { totals, byJob }) {
 // /v1/orgs/<org>/spend) named monthName: what they spent, how many tasks ended at their cap or still run, and what the
 // dearest one took, where the viewer sees it.
 export function agentSpend(monthName, { agents, models }) {
-  if (!agents.length) return ["No agents yet, so nothing is spent.", "What each one costs shows here once it has worked."];
   const sum = (list, figure) => list.reduce((total, one) => total + Number(figure(one)), 0);
   // The month's spend is its models': their calls for the agents' tasks and for the picks of the repositories' icons.
   const spent = sum(models, (m) => m.spentUSD), taskCount = sum(agents, (a) => a.tasks), cappedCount = sum(agents, (a) => a.failedOnCap), activeCount = sum(agents, (a) => a.active);
+  if (!agents.length) return spent ? ["No agents yet.", monthName + "\u2019s spend so far went on picking the repositories\u2019 icons."] : ["No agents yet, so nothing is spent.", "What each one costs shows here once it has worked."];
   if (!spent && !taskCount) return [monthName + " so far: nothing spent.", "What each agent and each model costs shows here once a task has run."];
   const dearest = agents.filter((a) => a.costliestTask).sort((a, b) => b.costliestTask.spentUSD - a.costliestTask.spentUSD)[0];
   const clauses = [cappedCount && countOf(cappedCount, "task") + " ended at " + (cappedCount === 1 ? "its" : "their") + " cap", activeCount && inWords(activeCount) + (activeCount === 1 ? " has" : " have") + " yet to end",
