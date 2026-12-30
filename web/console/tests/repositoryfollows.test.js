@@ -26,7 +26,7 @@ const org = { id: "o1", slug: "acme", name: "Acme", visibility: "private", viewe
 const repo = { id: "r1", slug: "web", name: "Website", description: "", visibility: "private", viewerPermissions: ["repo.read", "repo.manage", "issues.read"] };
 const standing = { main: { state: "undelivered", environments: [] }, branches: { openCount: 3, movingCount: 2 }, runningRunCount: 1, issues: { openCount: 4 } };
 const answers = { "/orgs/acme/repos/web": repo, "/orgs/acme/repos/web/standing": standing, "/orgs/acme/repos/web/mirrors": { mirrors: [] }, "/orgs/acme/agents": { agents: [] },
-  "/orgs/acme/spend": { agents: [] }, "/installation": { publicAccess: "allowed" } };
+  "/orgs/acme/tasks": { tasks: [] }, "/orgs/acme/spend": { agents: [] }, "/installation": { publicAccess: "allowed" } };
 let reads = []; // the API paths read outright, in order
 let waits = []; // the reads that wait for a change, each { path, change } until the page abandons it
 globalThis.fetch = (url, { headers = {}, signal } = {}) => {

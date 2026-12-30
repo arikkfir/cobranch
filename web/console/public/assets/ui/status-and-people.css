@@ -133,7 +133,9 @@ button.status-word { padding: 0; border: 0; background: none; cursor: pointer; }
 .agent-card-facts dt { flex: none; color: var(--color-fg-muted); }
 .agent-card-facts dd { min-width: 0; margin: 0; overflow: hidden; color: var(--color-fg-default); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
 .agent-card-facts > div > .agent-card-lacking { color: var(--color-status-warning-fg); }
-.agent-card-facts dd > code { font: var(--text-code-small-regular); }
+.agent-card-facts dd code { font: var(--text-code-small-regular); }
+.agent-card-facts > div:has(> .agent-card-names) { align-items: flex-start; }
+.agent-card-facts > div > .agent-card-names { text-align: right; white-space: normal; overflow-wrap: anywhere; }
 .agent-card-actions { display: flex; gap: var(--space-8); opacity: 0; }
 .agent-card-actions > :first-child:not(:only-child) { flex: 1; }
 .agent-card:is(:hover, :focus-within) > .agent-card-actions { opacity: 1; }

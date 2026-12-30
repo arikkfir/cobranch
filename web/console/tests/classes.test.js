@@ -178,7 +178,7 @@ function drawnStatusAndPeople() {
     ...[16, 14].flatMap((size) => [...tones, "merged"].map((tone) => statusIcon(tone, "check", "Passed", { size }))), ...[24, 32, 40].flatMap((size) => tones.map((tone) => statusDisc(tone, "check", { size }))),
     codeChip("main"), key("⌘K"), ...["present", "working", "free", "retired"].map((state) => agentAvatar("Builder", { state })), machineAvatar("ci/test"), unclaimedAvatar(), ...[24, 28].map((size) => avatarStack("Who works on it", faces, { size })),
     principal(null, "Noa Levi"), principalFace(faces[0]), principalCard(faces[0], "Noa Levi", { username: "noa", words: "What it does." }),
-    agentCard({ name: "Builder", about: "Builds", now: { title: "KF-1", line: "for 6 min", working: true, ask: { words: "Answer it" } }, facts: [["Runs on", h("code", {}, "small")], ["Runs on", "No model yet", true]], actions: ["Open"] }),
+    agentCard({ name: "Builder", about: "Builds", now: { title: "KF-1", line: "for 6 min", working: true, ask: { words: "Answer it" } }, facts: [["Runs on", h("code", {}, "small")], ["Runs on", "No model yet", true], ["May", ["repo.read"]]], actions: ["Open"] }),
     smallAgentCard({ name: "Link checker", place: "docs", about: "Reads every page" })];
 }
 function drawnContainers() {
