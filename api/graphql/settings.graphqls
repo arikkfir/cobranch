@@ -18,8 +18,7 @@ type OrganizationSettingsSummary {
   reviewers: ReviewersSummary!
   "Null without org.manage."
   publication: PublicationSummary
-  "Null without org.manage."
-  models: ModelsSummary
+  models: ModelsSummary!
 }
 
 "An organization's people, and those who wait to join."
@@ -60,7 +59,7 @@ type SecretsSummary {
 "An organization's own webhooks, its repositories' left out."
 type WebhooksSummary {
   webhookCount: Int64!
-  "Those whose newest event that was tried has not been delivered, given up on or still being tried again."
+  "Those whose newest event that was tried has not been delivered: given up on, or still being tried again."
   failingWebhookCount: Int64!
 }
 

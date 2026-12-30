@@ -7590,8 +7590,8 @@ type OrganizationSettingsSummary struct {
 	// Members An organization's people, and those who wait to join.
 	Members MembersSummary `json:"members"`
 
-	// Models Absent without org.manage.
-	Models *ModelsSummary `json:"models,omitempty"`
+	// Models An organization's model providers, and the models its agents run on.
+	Models ModelsSummary `json:"models"`
 
 	// Publication Absent without org.manage.
 	Publication *PublicationSummary `json:"publication,omitempty"`
@@ -9514,7 +9514,7 @@ type WebhookList struct {
 
 // WebhooksSummary An organization's webhooks.
 type WebhooksSummary struct {
-	// FailingWebhookCount Those whose newest event that was tried has not been delivered, given up on or still being tried again.
+	// FailingWebhookCount Those whose newest event that was tried has not been delivered: given up on, or still being tried again.
 	FailingWebhookCount int64 `json:"failingWebhookCount"`
 
 	// WebhookCount The organization's own webhooks, its repositories' left out.

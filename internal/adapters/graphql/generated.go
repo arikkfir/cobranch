@@ -19636,8 +19636,7 @@ type OrganizationSettingsSummary {
   reviewers: ReviewersSummary!
   "Null without org.manage."
   publication: PublicationSummary
-  "Null without org.manage."
-  models: ModelsSummary
+  models: ModelsSummary!
 }
 
 "An organization's people, and those who wait to join."
@@ -19678,7 +19677,7 @@ type SecretsSummary {
 "An organization's own webhooks, its repositories' left out."
 type WebhooksSummary {
   webhookCount: Int64!
-  "Those whose newest event that was tried has not been delivered, given up on or still being tried again."
+  "Those whose newest event that was tried has not been delivered: given up on, or still being tried again."
   failingWebhookCount: Int64!
 }
 
@@ -61969,10 +61968,10 @@ func (ec *executionContext) _OrganizationSettingsSummary_models(ctx context.Cont
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *ModelsSummary) graphql.Marshaler {
-			return ec.marshalOModelsSummary2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐModelsSummary(ctx, selections, v)
+			return ec.marshalNModelsSummary2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐModelsSummary(ctx, selections, v)
 		},
 		true,
-		false,
+		true,
 	)
 }
 func (ec *executionContext) fieldContext_OrganizationSettingsSummary_models(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
@@ -91083,7 +91082,7 @@ func (ec *executionContext) _OrganizationSettingsSummary(ctx context.Context, se
 			}
 		case "models":
 			out.Values[i] = ec._OrganizationSettingsSummary_models(ctx, field, obj)
-			if out.Values[i] == graphql.RequiredNull {
+			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
 		default:
@@ -99175,6 +99174,14 @@ func (ec *executionContext) marshalNModelSpend2ᚖcobranchᚗdevᚋinternalᚋad
 	return ec._ModelSpend(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNModelsSummary2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐModelsSummary(ctx context.Context, sel ast.SelectionSet, v *ModelsSummary) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ModelsSummary!")
+		return graphql.Null
+	}
+	return ec._ModelsSummary(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNMyTask2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐMyTask(ctx context.Context, sel ast.SelectionSet, v *MyTask) graphql.Marshaler {
 	if v == nil {
 		graphql.AddInvalidNullError(ctx, "MyTask!")
@@ -102296,13 +102303,6 @@ func (ec *executionContext) marshalOMirrorVisibility2ᚖcobranchᚗdevᚋinterna
 		return graphql.Null
 	}
 	return v
-}
-
-func (ec *executionContext) marshalOModelsSummary2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐModelsSummary(ctx context.Context, sel ast.SelectionSet, v *ModelsSummary) graphql.Marshaler {
-	if v == nil {
-		return graphql.Null
-	}
-	return ec._ModelsSummary(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalOMyTaskConversation2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐMyTaskConversation(ctx context.Context, sel ast.SelectionSet, v *MyTaskConversation) graphql.Marshaler {

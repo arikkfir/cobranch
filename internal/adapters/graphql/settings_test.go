@@ -35,12 +35,13 @@ func TestSettingsSummaryQueries(t *testing.T) {
 		`connectedApps { appCount } secrets { secretCount } webhooks { webhookCount failingWebhookCount } usage { nearestLimit { resource amount limit } } agents { agentCount } ` +
 		`reviewers { reviewerCount requiredReviewerCount } publication { newestCheck { state openFindingCount cleared } } models { providerCount brokenProviderCount usedModelCount } }`)
 	const everyMembers = `"usage":{"nearestLimit":{"resource":"REPOSITORIES","amount":1,"limit":2}},"agents":{"agentCount":4},"reviewers":{"reviewerCount":2,"requiredReviewerCount":1}`
+	const models = `"models":{"providerCount":2,"brokenProviderCount":1,"usedModelCount":3}`
 	runOrgCases(t, []orgCase{
 		{name: "an owner", viewer: olivia, document: onSettings(ask), want: []string{`"settingsSummary":{"members":{"memberCount":2,"invitationCount":0,"joinRequestCount":1},"roles":{"roleCount":5,"ownRoleCount":1}`,
 			`"apiKeys":{"apiKeyCount":3,"unusedAPIKeyCount":1},"connectedApps":{"appCount":2},"secrets":{"secretCount":9},"webhooks":{"webhookCount":2,"failingWebhookCount":1}`, everyMembers,
-			`"publication":{"newestCheck":{"state":"DONE","openFindingCount":0,"cleared":true}},"models":{"providerCount":2,"brokenProviderCount":1,"usedModelCount":3}`}},
+			`"publication":{"newestCheck":{"state":"DONE","openFindingCount":0,"cleared":true}},` + models}},
 		{name: "a member", viewer: maxim, document: onSettings(ask), want: []string{`"settingsSummary":{"members":{"memberCount":2,"invitationCount":null,"joinRequestCount":null},"roles":{"roleCount":5,"ownRoleCount":1}`,
-			`"apiKeys":null,"connectedApps":null,"secrets":null,"webhooks":null`, everyMembers, `"publication":null,"models":null`}},
+			`"apiKeys":null,"connectedApps":null,"secrets":null,"webhooks":null`, everyMembers, `"publication":null,` + models}},
 		{name: "before the first check, without limits", viewer: olivia, document: ask, want: []string{`"usage":{"nearestLimit":null}`, `"publication":{"newestCheck":null}`}},
 		{name: "an outsider", viewer: nia, document: onSettings(ask), want: []string{`"organization":null`}},
 	})

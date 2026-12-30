@@ -12,7 +12,7 @@ var limitedResources = map[overview.LimitedResource]LimitedResource{overview.Lim
 func settingsSummary(s overview.SettingsSummary) *OrganizationSettingsSummary {
 	out := &OrganizationSettingsSummary{Members: (*MembersSummary)(&s.Members), Roles: (*RolesSummary)(&s.Roles), APIKeys: (*APIKeysSummary)(s.APIKeys),
 		ConnectedApps: (*ConnectedAppsSummary)(s.ConnectedApps), Secrets: (*SecretsSummary)(s.Secrets), Webhooks: (*WebhooksSummary)(s.Webhooks),
-		Usage: &UsageSummary{}, Agents: (*AgentsSummary)(&s.Agents), Reviewers: (*ReviewersSummary)(&s.Reviewers), Models: (*ModelsSummary)(s.Models)}
+		Usage: &UsageSummary{}, Agents: (*AgentsSummary)(&s.Agents), Reviewers: (*ReviewersSummary)(&s.Reviewers), Models: (*ModelsSummary)(&s.Models)}
 	if l := s.NearestLimit; l != nil {
 		out.Usage.NearestLimit = &NearestLimit{Resource: limitedResources[l.Resource], Amount: l.Used, Limit: l.Limit}
 	}

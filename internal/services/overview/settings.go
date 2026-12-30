@@ -58,7 +58,7 @@ type SettingsSummary struct {
 	Agents       AgentsSummary
 	Reviewers    ReviewersSummary
 	Publication  *PublicationSummary
-	Models       *ModelsSummary
+	Models       ModelsSummary
 }
 
 // MembersSummary counts an organization's members, and the invitations and the requests to join that wait: both nil
@@ -178,7 +178,7 @@ func (s *Service) settingsSummary(ctx context.Context, v Viewer, orgID uuid.UUID
 
 // open is c for a viewer holding permissions at the organization, org.read among them: the parts they may open.
 func (c SettingsCounts) open(permissions []string) SettingsSummary {
-	summary := SettingsSummary{Members: c.Members, Roles: c.Roles, Agents: c.Agents, Reviewers: c.Reviewers}
+	summary := SettingsSummary{Members: c.Members, Roles: c.Roles, Agents: c.Agents, Reviewers: c.Reviewers, Models: c.Models}
 	if !slices.Contains(permissions, orgs.PermMembersManage) {
 		summary.Members.InvitationCount, summary.Members.JoinRequestCount = nil, nil
 	}
@@ -190,9 +190,6 @@ func (c SettingsCounts) open(permissions []string) SettingsSummary {
 	}
 	if slices.Contains(permissions, webhooks.PermManage) {
 		summary.Webhooks = &c.Webhooks
-	}
-	if slices.Contains(permissions, orgs.PermManage) {
-		summary.Models = &c.Models
 	}
 	return summary
 }

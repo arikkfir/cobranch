@@ -2591,8 +2591,7 @@ type OrganizationSettingsSummary struct {
 	Reviewers *ReviewersSummary `json:"reviewers"`
 	// Null without org.manage.
 	Publication *PublicationSummary `json:"publication,omitempty"`
-	// Null without org.manage.
-	Models *ModelsSummary `json:"models,omitempty"`
+	Models      *ModelsSummary      `json:"models"`
 }
 
 // What an organization's agents spent in a month, from its first moment until the next month's, in a time zone. Amounts are US dollars, as decimals with at most six digits after the point, such as 3.00.
@@ -3921,7 +3920,7 @@ type WebhookHeaderInput struct {
 // An organization's own webhooks, its repositories' left out.
 type WebhooksSummary struct {
 	WebhookCount int64 `json:"webhookCount"`
-	// Those whose newest event that was tried has not been delivered, given up on or still being tried again.
+	// Those whose newest event that was tried has not been delivered: given up on, or still being tried again.
 	FailingWebhookCount int64 `json:"failingWebhookCount"`
 }
 

@@ -14547,7 +14547,7 @@ components:
       description: >-
         How each part of an organization's settings stands, in a few counts each. A part that takes a permission of its
         own is absent for a viewer without it.
-      required: [members, roles, usage, agents, reviewers]
+      required: [members, roles, usage, agents, reviewers, models]
       properties:
         members:
           $ref: "#/components/schemas/MembersSummary"
@@ -14576,7 +14576,6 @@ components:
           description: Absent without org.manage.
         models:
           $ref: "#/components/schemas/ModelsSummary"
-          description: Absent without org.manage.
     MembersSummary:
       type: object
       description: An organization's people, and those who wait to join.
@@ -14650,7 +14649,7 @@ components:
         failingWebhookCount:
           type: integer
           format: int64
-          description: Those whose newest event that was tried has not been delivered, given up on or still being tried again.
+          description: "Those whose newest event that was tried has not been delivered: given up on, or still being tried again."
     UsageSummary:
       type: object
       description: What an organization takes of what its limits cap, as the limit it is nearest to.

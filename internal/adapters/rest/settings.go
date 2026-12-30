@@ -37,7 +37,8 @@ func settingsSummary(s overview.SettingsSummary) OrganizationSettingsSummary {
 		Members:       MembersSummary{MemberCount: s.Members.MemberCount, InvitationCount: s.Members.InvitationCount, JoinRequestCount: s.Members.JoinRequestCount},
 		Roles:         RolesSummary{RoleCount: s.Roles.RoleCount, OwnRoleCount: s.Roles.OwnRoleCount},
 		ConnectedApps: (*ConnectedAppsSummary)(s.ConnectedApps), Secrets: (*SecretsSummary)(s.Secrets), Agents: AgentsSummary(s.Agents),
-		Reviewers: ReviewersSummary{ReviewerCount: s.Reviewers.ReviewerCount, RequiredReviewerCount: s.Reviewers.RequiredReviewerCount}}
+		Reviewers: ReviewersSummary{ReviewerCount: s.Reviewers.ReviewerCount, RequiredReviewerCount: s.Reviewers.RequiredReviewerCount},
+		Models:    ModelsSummary{ProviderCount: s.Models.ProviderCount, BrokenProviderCount: s.Models.BrokenProviderCount, UsedModelCount: s.Models.UsedModelCount}}
 	if k := s.APIKeys; k != nil {
 		out.ApiKeys = &APIKeysSummary{ApiKeyCount: k.APIKeyCount, UnusedAPIKeyCount: k.UnusedAPIKeyCount}
 	}
@@ -46,9 +47,6 @@ func settingsSummary(s overview.SettingsSummary) OrganizationSettingsSummary {
 	}
 	if l := s.NearestLimit; l != nil {
 		out.Usage.NearestLimit = &NearestLimit{Resource: NearestLimitResource(l.Resource), Amount: l.Used, Limit: l.Limit}
-	}
-	if m := s.Models; m != nil {
-		out.Models = &ModelsSummary{ProviderCount: m.ProviderCount, BrokenProviderCount: m.BrokenProviderCount, UsedModelCount: m.UsedModelCount}
 	}
 	if s.Publication != nil {
 		out.Publication = &PublicationSummary{}

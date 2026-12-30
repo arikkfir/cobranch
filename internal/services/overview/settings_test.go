@@ -50,7 +50,7 @@ func openedParts(s overview.SettingsSummary) []string {
 		name     string
 		isOpened bool
 	}{{"invitations", s.Members.InvitationCount != nil}, {"requests", s.Members.JoinRequestCount != nil}, {"API keys", s.APIKeys != nil}, {"apps", s.ConnectedApps != nil},
-		{"secrets", s.Secrets != nil}, {"webhooks", s.Webhooks != nil}, {"publication", s.Publication != nil}, {"models", s.Models != nil}} {
+		{"secrets", s.Secrets != nil}, {"webhooks", s.Webhooks != nil}, {"publication", s.Publication != nil}} {
 		if part.isOpened {
 			opened = append(opened, part.name)
 		}
@@ -75,7 +75,7 @@ func TestSettingsSummary(t *testing.T) {
 		{name: "who manages API keys", permissions: []string{"org.read", "org.principals.manage"}, wantOpened: []string{"API keys", "apps"}},
 		{name: "who manages secrets", permissions: []string{"org.read", "secrets.manage"}, wantOpened: []string{"secrets"}},
 		{name: "who manages webhooks", permissions: []string{"org.read", "webhooks.manage"}, wantOpened: []string{"webhooks"}},
-		{name: "who manages the organization", permissions: []string{"org.read", "org.manage"}, wantOpened: []string{"publication", "models"}},
+		{name: "who manages the organization", permissions: []string{"org.read", "org.manage"}, wantOpened: []string{"publication"}},
 		{name: "a visitor", permissions: []string{"org.view"}, wantErr: orgs.ErrNotFound},
 		{name: "nobody of the organization's", wantErr: orgs.ErrNotFound},
 		{name: "the store failing", permissions: []string{"org.read"}, fail: boom, wantErr: boom},
@@ -99,7 +99,7 @@ func TestSettingsSummary(t *testing.T) {
 			if opened := openedParts(got); !slices.Equal(opened, tt.wantOpened) {
 				t.Errorf("SettingsSummary() opens %v, want %v", opened, tt.wantOpened)
 			}
-			if got.Members.MemberCount != 6 || got.Roles != counts.Roles || got.Agents != counts.Agents || got.Reviewers != counts.Reviewers {
+			if got.Members.MemberCount != 6 || got.Roles != counts.Roles || got.Agents != counts.Agents || got.Reviewers != counts.Reviewers || got.Models != counts.Models {
 				t.Errorf("SettingsSummary() = %+v, want what %+v holds of what every member opens", got, counts)
 			}
 		})
@@ -115,11 +115,11 @@ func TestSettingsSummaryCounts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SettingsSummary() error = %v", err)
 	}
-	if opened := openedParts(got); len(opened) != 8 {
+	if opened := openedParts(got); len(opened) != 7 {
 		t.Fatalf("SettingsSummary() opens %v to an owner, want every part", opened)
 	}
 	if *got.Members.InvitationCount != 2 || *got.Members.JoinRequestCount != 1 || *got.APIKeys != counts.APIKeys || *got.ConnectedApps != counts.ConnectedApps ||
-		*got.Secrets != counts.Secrets || *got.Webhooks != counts.Webhooks || *got.Models != counts.Models {
+		*got.Secrets != counts.Secrets || *got.Webhooks != counts.Webhooks || got.Models != counts.Models {
 		t.Errorf("SettingsSummary() = %+v, want %+v", got, counts)
 	}
 	if got.Publication.NewestCheck != nil || got.NearestLimit != nil {

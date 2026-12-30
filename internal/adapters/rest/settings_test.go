@@ -61,7 +61,8 @@ func TestOrganizationSettingsSummary(t *testing.T) {
 			"webhooks":{"webhookCount":2,"failingWebhookCount":1},"usage":{"nearestLimit":{"resource":"repositories","amount":1,"limit":2}},"agents":{"agentCount":4},
 			"reviewers":{"reviewerCount":2,"requiredReviewerCount":1},"publication":{},"models":{"providerCount":2,"brokenProviderCount":1,"usedModelCount":3}}`, true)},
 		{name: "a member", viewer: maxim, method: "GET", path: onSettings(path), wantStatus: 200, check: showsSettings(`{"members":{"memberCount":2},"roles":{"roleCount":5,"ownRoleCount":1},
-			"usage":{"nearestLimit":{"resource":"repositories","amount":1,"limit":2}},"agents":{"agentCount":4},"reviewers":{"reviewerCount":2,"requiredReviewerCount":1}}`, false)},
+			"usage":{"nearestLimit":{"resource":"repositories","amount":1,"limit":2}},"agents":{"agentCount":4},"reviewers":{"reviewerCount":2,"requiredReviewerCount":1},
+			"models":{"providerCount":2,"brokenProviderCount":1,"usedModelCount":3}}`, false)},
 		{name: "before the first check, without limits", viewer: olivia, method: "GET", path: fixed(path), wantStatus: 200,
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
 				got := decode[OrganizationSettingsSummary](t, body)
